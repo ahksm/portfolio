@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Abdurakhman Kasymov — Full-Stack Web Developer</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./node_modules/three/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+
+    <div id="loading-screen" class="loading-screen">
+      <div class="loading-inner">
+        <p class="loading-title">Voxel Portfolio</p>
+        <div class="loading-bar">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+        <p class="loading-status">
+          <span id="loading-label">Loading</span><span id="loading-percent">0%</span>
+        </p>
+      </div>
+    </div>
+
+    <section id="start-screen" class="panel start-panel">
+      <p class="eyebrow">Full-Stack Web Developer · AI-first</p>
+      <h1 id="hero-title">Abdurakhman Kasymov</h1>
+      <p class="nickname">@akasymov</p>
+      <p class="summary">
+        Step onto a floating shrine and explore my work. A fox-fire spirit
+        guides you between glowing lanterns — click one to read about me, my
+        projects, my stack, and how to get in touch.
+      </p>
+      <button id="play-button" class="pixel-button" type="button">Enter World</button>
+    </section>
+
+    <div id="hud" class="hud" aria-hidden="true">
+      <div id="tutorial" class="tutorial" hidden></div>
+      <div id="advancement" class="advancement" hidden>
+        <span class="adv-icon"></span>
+        <span class="adv-text"><span class="adv-kicker">Advancement Made!</span><span class="adv-title"></span></span>
+      </div>
+      <div id="crosshair" class="crosshair"></div>
+      <div class="stats">
+        <div id="hearts" class="hearts"></div>
+        <div id="hunger" class="hunger"></div>
+      </div>
+      <div id="item-name" class="item-name"></div>
+      <div id="holo-links" class="holo-links" hidden></div>
+      <div id="hotbar" class="hotbar"></div>
+      <div id="toast" class="toast"></div>
+
+      <div id="touch-ui" class="touch-ui" hidden>
+        <div id="touch-look" class="touch-look"></div>
+        <div id="touch-stick" class="touch-stick"><span id="touch-thumb" class="touch-thumb"></span></div>
+        <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲</button>
+        <button id="touch-sneak" class="touch-btn touch-sneak" type="button" aria-label="Sneak">▼</button>
+        <div id="touch-holo-nav" class="touch-holo-nav" hidden>
+          <button id="touch-prev" class="touch-btn" type="button" aria-label="Previous">◀</button>
+          <button id="touch-close" class="touch-btn" type="button" aria-label="Close">✕</button>
+          <button id="touch-next" class="touch-btn" type="button" aria-label="Next">▶</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="rotate-screen" class="rotate-screen" aria-hidden="true">
+      <div class="rotate-inner">
+        <div class="rotate-icon">▭</div>
+        <p class="rotate-title">Rotate your device</p>
+        <p class="rotate-sub">This world plays best in landscape — turn your phone sideways to continue.</p>
+      </div>
+    </div>
+
+    <section id="book-modal" class="book" hidden>
+      <div class="book-page">
+        <div class="book-content">
+          <div id="book-heading" class="book-heading"></div>
+          <div id="book-body" class="book-body"></div>
+          <div id="book-links" class="book-links"></div>
+          <div class="book-footer">
+            <button id="book-prev" class="book-arrow" type="button" aria-label="Previous page">◀</button>
+            <span id="book-pageno" class="book-pageno"></span>
+            <button id="book-next" class="book-arrow" type="button" aria-label="Next page">▶</button>
+          </div>
+        </div>
+      </div>
+      <button id="book-done" class="pixel-button" type="button">Done</button>
+    </section>
+
+    <section id="help-modal" class="panel help-panel" hidden>
+      <p class="eyebrow">Controls</p>
+      <h2>How to explore</h2>
+      <p>
+        Walk up to a glowing lantern and click it to open a panel. Scroll or
+        use ← → to flip pages. Click a link button to open it.
+      </p>
+      <div class="controls-grid">
+        <span>Move</span><strong>W A S D</strong>
+        <span>Look</span><strong>Mouse</strong>
+        <span>Jump</span><strong>Space</strong>
+        <span>Sprint</span><strong>Double-tap W</strong>
+        <span>Open / link</span><strong>Click</strong>
+        <span>Hotbar item</span><strong>Right click</strong>
+        <span>Select slot</span><strong>1 - 9 / wheel</strong>
+      </div>
+      <button id="close-help" class="pixel-button" type="button">Close</button>
+    </section>
+
+    <div id="fade" class="fade"></div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

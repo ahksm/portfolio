@@ -1,0 +1,12 @@
+import { chromium } from "file:///C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright/index.mjs";
+const b = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs=[]; p.on("pageerror",e=>errs.push(e.message));
+await p.goto("http://localhost:4173", { waitUntil: "networkidle" });
+await p.waitForTimeout(3500);
+await p.evaluate(()=>{ const v=window.__voxel; v.setDay(true); const s=document.querySelector("#start-screen"); if(s)s.hidden=true; const ls=document.querySelector("#loading-screen"); if(ls)ls.hidden=true; v.camera.far=900;
+  const sp=v.importedInfo().spawn; v.camera.position.set(sp.x, sp.y, sp.z+0.2); v.camera.lookAt(sp.x, sp.y-0.1, sp.z-4); v.camera.updateProjectionMatrix(); });
+await p.waitForTimeout(300);
+await p.screenshot({path:"work/qa/name-north.png"});
+console.log(JSON.stringify({errs},null,2));
+await b.close();

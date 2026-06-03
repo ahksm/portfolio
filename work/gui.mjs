@@ -1,0 +1,14 @@
+import { chromium } from "file:///C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright/index.mjs";
+const b = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const p = await b.newPage({ viewport: { width: 1100, height: 760 } });
+const errs=[]; p.on("pageerror",e=>errs.push(e.message)); p.on("console",m=>{if(m.type()==="error")errs.push(m.text());});
+await p.goto("http://localhost:4173", { waitUntil: "networkidle" });
+await p.waitForTimeout(1600);
+await p.screenshot({ path: "work/qa/gui-start.png" });
+await p.evaluate(() => { document.querySelector("#start-screen").hidden = true; window.__voxel.interactables[2].activate(); });
+await p.waitForTimeout(300);
+await p.click("#book-next");
+await p.waitForTimeout(250);
+await p.screenshot({ path: "work/qa/gui-book.png" });
+console.log(JSON.stringify({ errs }, null, 2));
+await b.close();

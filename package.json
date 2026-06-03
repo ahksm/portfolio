@@ -1,0 +1,13 @@
+{
+  "name": "voxel-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "bundle-models": "node work/bundle-models.mjs"
+  },
+  "dependencies": {
+    "three": "^0.165.0"
+  }
+}

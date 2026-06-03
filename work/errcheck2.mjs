@@ -1,0 +1,10 @@
+import { chromium } from "file:///C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright/index.mjs";
+const b = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const p = await b.newPage();
+const errs=[]; p.on("pageerror",e=>errs.push("pageerror: "+e.message+"\n"+(e.stack||"").split("\n").slice(0,3).join("\n")));
+p.on("console",m=>{ if(m.type()==="error") errs.push("console: "+m.text()); });
+await p.goto("http://localhost:4173", { waitUntil: "networkidle" });
+await p.waitForTimeout(6000);
+const ls = await p.evaluate(()=>({ hidden: document.querySelector("#loading-screen")?.hidden, pct: document.querySelector("#loading-percent")?.textContent, voxel: typeof window.__voxel }));
+console.log(JSON.stringify({ errs, ls }, null, 2));
+await b.close();

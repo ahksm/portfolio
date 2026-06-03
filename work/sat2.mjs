@@ -1,0 +1,10 @@
+import { chromium } from "file:///C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright/index.mjs";
+const b = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+const errs=[]; p.on("pageerror",e=>errs.push(e.message));
+await p.goto("http://localhost:4173", { waitUntil: "networkidle" });
+await p.waitForTimeout(3200);
+await p.evaluate(()=>{const v=window.__voxel;v.setDay(true);const s=document.querySelector("#start-screen");if(s)s.hidden=true;const ls=document.querySelector("#loading-screen");if(ls)ls.hidden=true;v.camera.far=900;v.camera.position.set(14,12,30);v.camera.lookAt(-2,10,0);v.camera.updateProjectionMatrix();});
+await p.waitForTimeout(200); await p.screenshot({path:"work/qa/sat-close.png"});
+console.log(JSON.stringify({errs},null,2));
+await b.close();

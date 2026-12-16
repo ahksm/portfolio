@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { dirname } from "node:path";
 import { build } from "esbuild";
 import sharp from "sharp";
 import { loadAndParseConfig } from "@cloudflare/config";
@@ -25,16 +26,19 @@ const css = readFileSync("src/styles.css", "utf8");
 const pages = Object.fromEntries(["index.html", "404.html", "credits.html"].map((name) => [name, readFileSync(name, "utf8")]));
 
 // ---- Assets ----
-for (const dir of ["fonts", "imported", "licenses", "sounds"]) {
-  cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true, filter: (src) => !src.endsWith("README.txt") });
-}
 for (const name of ["favicon.svg", "og.jpg"]) cpSync(`assets/${name}`, `${out}/assets/${name}`);
 cpSync("robots.txt", `${out}/robots.txt`);
-
-mkdirSync(`${out}/assets/portfolio`);
-for (const name of readdirSync("assets/portfolio").filter((file) => /\.(png|jpe?g)$/.test(file))) {
-  await sharp(`assets/portfolio/${name}`).resize({ width: 1536, withoutEnlargement: true }).webp({ quality: 82 })
-    .toFile(`${out}/assets/portfolio/${name.replace(/\.\w+$/, ".webp")}`);
+const folders = readdirSync("assets").filter((name) => statSync(`assets/${name}`).isDirectory());
+for (const dir of folders.filter((name) => name !== "minecraft" && name !== "portfolio")) {
+  cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true });
+}
+// Pictures of the projects: whatever the format of the source, the site gets a WebP.
+for (const name of walk("assets/portfolio").filter((file) => !file.endsWith(".txt"))) {
+  const from = `assets/portfolio/${name}`, to = `${out}/assets/portfolio/${name}`;
+  mkdirSync(dirname(to), { recursive: true });
+  const picture = /\.(png|jpe?g)$/;
+  if (picture.test(name)) await sharp(from).resize({ width: 1536, withoutEnlargement: true }).webp({ quality: 82 }).toFile(to.replace(picture, ".webp"));
+  else if (!/\.webp$/.test(name) || !existsSync(from.replace(/webp$/, "png"))) cpSync(from, to);
 }
 
 const from = "assets/minecraft";
@@ -76,7 +80,9 @@ console.log(`textures: ${refs.size - absent.length} from ${from}${absent.length 
 
 // ---- Addresses that change with the content, so browsers may keep the files for a year ----
 // The code says ./assets/minecraft/…; the site serves the same file from /a/<hash>/minecraft/….
-const versioned = ["fonts", "imported", "minecraft", "portfolio", "sounds"];
+// The licences and the résumé keep a fixed address, because people link to them.
+const versioned = folders.filter((name) => name !== "licenses");
+renameSync(`${out}/assets/portfolio/resume.pdf`, `${out}/resume.pdf`);
 const digest = createHash("sha256");
 for (const dir of versioned) {
   for (const name of walk(`${out}/assets/${dir}`)) digest.update(`${dir}/${name}\0`).update(readFileSync(`${out}/assets/${dir}/${name}`));
@@ -84,7 +90,7 @@ for (const dir of versioned) {
 const base = `/a/${digest.digest("hex").slice(0, 10)}`;
 mkdirSync(`${out}${base}`, { recursive: true });
 for (const dir of versioned) renameSync(`${out}/assets/${dir}`, `${out}${base}/${dir}`);
-const address = (text) => text.replace(new RegExp(`(?:\\.{1,2})?/assets/(${versioned.join("|")})\\b`, "g"), `${base}/$1`);
+const address = (text) => text.replaceAll("./assets/portfolio/resume.pdf", "/resume.pdf").replace(new RegExp(`(?:\\.{1,2})?/assets/(${versioned.join("|")})\\b`, "g"), `${base}/$1`);
 
 const manifest = `${out}${base}/sounds/audio-manifest.json`;
 writeFileSync(manifest, address(readFileSync(manifest, "utf8")));
@@ -131,6 +137,9 @@ writeFileSync(`${out}/_headers`, `/*
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/*
+  Cache-Control: public, max-age=3600
+
+/resume.pdf
   Cache-Control: public, max-age=3600
 `);
 

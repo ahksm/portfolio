@@ -19,6 +19,9 @@ const mimeTypes = {
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
   ".mcmeta": "application/json; charset=utf-8",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
+  ".txt": "text/plain; charset=utf-8",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf"

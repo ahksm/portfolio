@@ -8,6 +8,7 @@ import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
 import { createPostFx } from "./postfx.js";
 import { onChange, setSetting, settings } from "./settings.js";
 import { portfolio } from "./portfolio.js";
+import { createLanterns } from "./lanterns.js";
 
 
 
@@ -209,37 +210,23 @@ const importedShape = new Map(); // centered key -> collision boxes [x0,y0,z0,x1
 const importedObjects = [];      // instanced meshes + banner meshes (cleared on dimension swap)
 let importedSpawn = null;        // THREE.Vector3 eye position
 
-// Spirit Lanterns: clickable holographic portfolio + kitsune wisp guide.
-const lanterns = [];
-let hologramMesh = null;
-let hologramGlow = null;
-let hologramSection = null;
-let hologramAnchor = null;
-let hologramFade = 0;       // current opacity 0..1
-let hologramTarget = 0;     // target opacity
-let hologramPage = 0;       // current page within a multi-page section (projects)
-let hologramLinkRects = []; // clickable link hot-zones on the panel, in canvas px
-let hologramCanvasW = 1;
-let hologramCanvasH = 1;
-const PORTFOLIO_IMG = "./assets/portfolio"; // drop <slug>.png here for project screenshots
-let spiritGuide = null;
-let namePlaque = null;
-let lastHoveredSection = null;
+// The lantern ring, its panels and the fox-fire (lanterns.js).
+let spirits = null;
+let hologramSection = null; // id of the open panel
+let hologramTarget = 0;     // 1 while a panel is open
 const visitedSections = new Set();
-const _spiritDir = new THREE.Vector3();
-const _spiritRight = new THREE.Vector3();
-const _spiritTarget = new THREE.Vector3();
 // Section definitions (declared up here so buildImportedWorld can use them at init).
 const LANTERN_SECTIONS = [
   { id: "about", title: { en: "About Me", ru: "Обо мне" }, kanji: "私", color: 0xffc24d, icon: "apple" },
   { id: "projects", title: { en: "Projects", ru: "Проекты" }, kanji: "作", color: 0xff7a45, icon: "writable_book" },
-  { id: "experience", title: { en: "Experience", ru: "Опыт работы" }, kanji: "歴", color: 0xc792ff, icon: "clock" },
+  { id: "experience", title: { en: "Experience", ru: "Опыт работы" }, kanji: "歴", color: 0xc792ff, icon: "clock_00" },
   { id: "skills", title: { en: "Skills", ru: "Навыки" }, kanji: "技", color: 0x59c7ff, icon: "diamond_pickaxe" },
-  { id: "contact", title: { en: "Contact", ru: "Контакты" }, kanji: "縁", color: 0x8be05a, icon: "paper" }
+  { id: "contact", title: { en: "Contact", ru: "Контакты" }, kanji: "縁", color: 0x8be05a, icon: "paper" },
+  { id: "github", title: { en: "Commits", ru: "Коммиты" }, kanji: "録", color: 0x4de3c8, icon: "diamond" }
 ];
 
 // ---- i18n: language state + helpers ----
-let lang = "en";
+let lang = settings.lang;
 function L(v) {
   return (v && typeof v === "object" && !Array.isArray(v) && ("en" in v || "ru" in v)) ? (v[lang] ?? v.en) : v;
 }
@@ -248,18 +235,12 @@ const UI = {
     eyebrow: "Full-Stack Engineer · ERP & B2B SaaS",
     summary: "Step onto a floating shrine and explore my work. A fox-fire spirit guides you between glowing lanterns — click one to read about me, my projects, my stack, and how to get in touch.",
     enter: "Enter World",
-    contactIntro: "Let's build something together.",
-    liveWork: "Live work:",
-    flip: "scroll / ← → to flip",
     hint: '<span class="key">M</span> Music&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">H</span> Help&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">T</span> Day/Night'
   },
   ru: {
     eyebrow: "Full-Stack инженер · ERP и B2B SaaS",
     summary: "Войдите в плавающее святилище и исследуйте мои работы. Лисий огонёк ведёт вас между светящимися фонарями — нажмите на любой, чтобы узнать обо мне, проектах, стеке и как со мной связаться.",
     enter: "Войти в мир",
-    contactIntro: "Давайте создадим что-то вместе.",
-    liveWork: "Живые проекты:",
-    flip: "колесо / ← → листать",
     hint: '<span class="key">M</span> Музыка&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">H</span> Помощь&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">T</span> День/Ночь'
   }
 };
@@ -514,7 +495,8 @@ window.__voxel = { scene, camera, controls, blockMap, interactables, portalBlock
   stats: () => ({ quality, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio: renderer.getPixelRatio() }),
   importedInfo: () => ({ solids: importedSolids.size, shapes: importedShape.size, spawn: importedSpawn }),
   openHologram: (id) => openHologram(id),
-  lanternPositions: () => lanterns.map((g) => [g.position.x, g.position.y, g.position.z, g.userData.section]),
+  lanternPositions: () => spirits.lanterns.map(({ group, section }) => [...group.position.toArray(), section.id]),
+  spirits: () => spirits, useAt,
   isSolidAt };
 
 playButton.addEventListener("click", () => {
@@ -523,6 +505,7 @@ playButton.addEventListener("click", () => {
   audio.unlock();
   audio.sfx("click");
   audio.startPlaylist("game");
+  spirits?.preload();
   if (IS_TOUCH) {
     enterTouchMode();
   } else {
@@ -569,6 +552,7 @@ function toggleDay() {
 }
 function toggleLanguage() {
   lang = lang === "en" ? "ru" : "en";
+  setSetting("lang", lang);
   applyLanguage();
   audio.unlock();
   audio.sfx("click", { volume: 0.4 });
@@ -584,25 +568,18 @@ function applyLanguage() {
   if (playButton) playButton.textContent = T("enter");
   const hero = document.querySelector("#hero-title");
   if (hero && typeof mcFont !== "undefined" && mcFont) renderPixelHeading(hero, L(portfolio.owner), 4);
-  const swap = (sprite, canvas) => {
-    if (!sprite) return;
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter;
-    if (sprite.material.map) sprite.material.map.dispose();
-    sprite.material.map = tex; sprite.material.needsUpdate = true;
-  };
-  for (const g of lanterns) {
-    const sec = g.userData.label && g.userData.label.userData.sec;
-    if (sec) swap(g.userData.label, labelCanvas(L(sec.title)));
-  }
-  swap(namePlaque, namePlaque ? namePlaqueCanvas() : null);
-  if (hologramSection && hologramTarget > 0) renderHologramPage();
   if (tutStep >= 0) showTutorialStep();
 }
 applyLanguage(); // set initial UI text + lantern/plaque labels for the default language
 
 // No "resume" screen: leaving pointer lock (Esc) just shows the cursor; click to re-lock.
-renderer.domElement.addEventListener("click", () => {
+let lockedClick = false; // the mouse button went down while the pointer was locked
+let freeCursor = null; // where the cursor is while the pointer is not locked
+renderer.domElement.addEventListener("pointermove", (event) => {
+  freeCursor = event.pointerType === "mouse" ? screenPoint(event.clientX, event.clientY) : null;
+});
+renderer.domElement.addEventListener("click", (event) => {
+  if (!modalOpen && startScreen.hidden && !lockedClick && !touchActive && useAt(event.clientX, event.clientY)) return;
   if (!modalOpen && startScreen.hidden && !controls.isLocked && !touchActive) {
     controls.lock();
   }
@@ -726,45 +703,6 @@ function enterTouchMode() {
 function setTouchHoloNav(show) {
   const nav = document.querySelector("#touch-holo-nav");
   if (nav) nav.hidden = !(show && touchActive);
-}
-
-// The clickable HTML link bar that mirrors the open hologram's links.
-function holoLinksFor(secId, page) {
-  const out = [];
-  if (secId === "projects") {
-    const p = portfolio.projects[page];
-    if (p && p.live) out.push({ label: "Open " + shortUrl(p.live), href: p.live });
-    if (p && p.extra) out.push({ label: p.extra, href: "https://" + p.extra.replace(/^https?:\/\//, "") });
-  } else if (secId === "experience") {
-    const e = portfolio.experience[page];
-    if (e && e.live) out.push({ label: "Open " + shortUrl(e.live), href: e.live });
-  } else if (secId === "contact") {
-    const L = portfolio.links || {};
-    if (L.telegram) out.push({ label: "Telegram", href: L.telegram });
-    if (L.email) out.push({ label: "Email", href: L.email });
-    if (L.github) out.push({ label: "GitHub", href: L.github });
-    if (L.linkedin) out.push({ label: "LinkedIn", href: L.linkedin });
-    if (portfolio.resume) out.push({ label: "Résumé", href: portfolio.resume });
-  }
-  return out;
-}
-function showHoloLinks(secId, page) {
-  const el = document.querySelector("#holo-links");
-  if (!el) return;
-  const links = holoLinksFor(secId, page);
-  el.innerHTML = "";
-  if (!links.length) { el.hidden = true; return; }
-  links.forEach((l, i) => {
-    const a = document.createElement("a");
-    a.href = l.href; a.target = "_blank"; a.rel = "noopener noreferrer";
-    a.textContent = `${i + 1}  ${l.label}`; // number = keyboard shortcut to open it
-    el.append(a);
-  });
-  el.hidden = false;
-}
-function hideHoloLinks() {
-  const el = document.querySelector("#holo-links");
-  if (el) { el.hidden = true; el.innerHTML = ""; }
 }
 
 function initTouchControls() {
@@ -1256,12 +1194,7 @@ function clearWorld() {
   importedObjects.length = 0;
   importedSolids.clear();
   importedShape.clear();
-  lanterns.length = 0;
-  spiritGuide = null;
-  hologramSection = null;
-  hologramTarget = 0;
-  hologramFade = 0;
-  if (hologramMesh) hologramMesh.visible = false;
+  closeHologram();
   vault.open = false;
   vault.cells = [];
   vault.exit = null;
@@ -1402,22 +1335,6 @@ function computeLighting() {
 }
 
 // A soft round sprite (radial gradient) used for the sun/moon.
-function makeDiscSprite(coreHex, edgeHex) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  grad.addColorStop(0, `#${coreHex.toString(16).padStart(6, "0")}`);
-  grad.addColorStop(0.6, `#${edgeHex.toString(16).padStart(6, "0")}`);
-  grad.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 64);
-  const texture = new THREE.CanvasTexture(canvas);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, fog: false }));
-  return sprite;
-}
-
 function respawn() {
   const eye = currentDimension === "nether"
     ? new THREE.Vector3(0, 2.2, 5)
@@ -1587,7 +1504,7 @@ async function loadImportedAssets(baker) {
   importedWorld = w;
   importedBanners = b || [];
   importedSpawn = findSpawn(w);
-  const lamps = LANTERN_SECTIONS.map((_, i) => lanternSpot(i).toArray());
+  const lamps = LANTERN_SECTIONS.map((_, i) => lanternSpot(i).round().toArray());
   const textures = `${MC_ASSETS}/textures`;
   [world, sky] = await Promise.all([
     createWorld({ data: w, baker, texturesBase: textures, lamps, collides: (name) => !IMPORT_NONCOLLIDE.test(name) }),
@@ -1607,14 +1524,6 @@ async function loadImportedAssets(baker) {
   world.group.add(...await buildBanners());
   sky.setHeights(world.heights);
   sky.onShadowsNeeded(aimSun);
-
-  // Preload project screenshots if present (drop <slug>.webp|png|jpg in assets/portfolio).
-  for (const p of portfolio.projects) {
-    const tryLoad = ([ext, ...rest]) => ext && loadImage(`${PORTFOLIO_IMG}/${p.slug}.${ext}`)
-      .then((img) => { p._img = img; })
-      .catch(() => tryLoad(rest));
-    tryLoad(["webp", "png", "jpg"]);
-  }
 }
 
 // Spawn in the middle of the central building, on the top glass disc of its well.
@@ -1715,9 +1624,6 @@ async function buildBanners() {
   }));
 }
 
-function loadImage(src) {
-  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-}
 function tintRegion(img, sx, sy, sw, sh, hex) {
   const c = document.createElement("canvas"); c.width = sw; c.height = sh;
   const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
@@ -1792,506 +1698,54 @@ function drawFrame(delta) {
   watchFrameRate(delta);
 }
 
-// ---------- Spirit Lanterns (clickable holographic portfolio) + kitsune guide ----------
+// ---------- Lanterns, panels, fox-fire (lanterns.js) ----------
 
-function shortUrl(u) { return (u || "").replace(/^https?:\/\//, "").replace(/^mailto:/, ""); }
-function wrapText(text, n) {
-  const words = (text || "").split(" ");
-  const lines = [];
-  let cur = "";
-  for (const w of words) { if ((cur + " " + w).trim().length > n) { lines.push(cur.trim()); cur = w; } else { cur += " " + w; } }
-  if (cur.trim()) lines.push(cur.trim());
-  return lines;
-}
-function sectionLines(id) {
-  if (id === "about") return [...L(portfolio.about)];
-  if (id === "skills") return L(portfolio.skills).map((s) => "• " + s);
-  if (id === "contact") {
-    // Links render as clickable buttons (drawLinkButtons); here just the prose.
-    return [T("contactIntro"), "", T("liveWork"), "  sorevis.com · ironlab.uz", "  anilay.com · montix.ai"];
-  }
-  return []; // projects render as cards, not text lines
-}
-
-function spriteFromCanvas(canvas, worldW) {
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearFilter;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
-  const s = new THREE.Sprite(mat);
-  s.scale.set(worldW, worldW * canvas.height / canvas.width, 1);
-  return s;
-}
-
-function labelCanvas(text) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 80;
-  const x = c.getContext("2d");
-  x.font = "bold 34px Monocraft, monospace"; x.textAlign = "center"; x.textBaseline = "middle";
-  x.fillStyle = "rgba(0,0,0,0.55)"; x.fillText(text, 130, 44);
-  x.fillStyle = "#fff7e0"; x.fillText(text, 128, 42);
-  return c;
-}
-function makeLabelSprite(sec) {
-  const s = spriteFromCanvas(labelCanvas(L(sec.title)), 1.5);
-  s.userData.sec = sec;
-  return s;
-}
-
-// A dark kanji painted on the lantern's paper (front decal).
-function makeKanjiDecal(sec) {
-  const c = document.createElement("canvas"); c.width = 64; c.height = 64;
-  const x = c.getContext("2d");
-  x.font = "52px serif"; x.textAlign = "center"; x.textBaseline = "middle";
-  x.fillStyle = "rgba(38,20,10,0.82)"; x.fillText(sec.kanji, 32, 36);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(
-    new THREE.PlaneGeometry(0.44, 0.44),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
-  );
-}
-
-// Uses the REAL Minecraft lantern block model (fully textured + glowing), scaled
-// up and wrapped in a section-coloured foxfire halo + a hanging chain & title.
-function makeLanternMesh(sec) {
-  const g = new THREE.Group();
-  const lm = blockModels.lantern || blockModels.sea_lantern || blockModels.glow;
-  const body = new THREE.Mesh(lm.geometry, lm.materials);
-  body.scale.setScalar(2.3); // smaller lantern
-  body.position.y = -0.05;
-  // section-coloured glow behind the lantern so each reads as its own colour
-  const halo = makeDiscSprite(sec.color, sec.color);
-  halo.scale.setScalar(1.1);
-  halo.material.blending = THREE.AdditiveBlending;
-  halo.material.depthWrite = false;
-  halo.material.opacity = 0.36;
-  const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.5, 5), new THREE.MeshBasicMaterial({ color: 0x2a2118 }));
-  chain.position.y = 0.66;
-  const label = makeLabelSprite(sec); label.position.y = 0.98;
-  g.add(halo, body, chain, label);
-  g.userData.body = body;
-  g.userData.halo = halo;
-  g.userData.label = label;
-  g.userData.sec = sec;
-  return g;
-}
-
-// Places on a ring around the spawn, near eye level, clear of the pillars.
+// Places on a ring around the spawn, clockwise; the first two stand on both sides of the name.
 function lanternSpot(i) {
-  const a = (i / LANTERN_SECTIONS.length) * Math.PI * 2 + Math.PI / 4;
+  const a = (i / LANTERN_SECTIONS.length - 1 / 3) * Math.PI * 2;
   return new THREE.Vector3(importedSpawn.x + Math.cos(a) * 4.8, importedSpawn.y - 0.35, importedSpawn.z + Math.sin(a) * 4.8);
 }
 
-function buildSpiritLanterns(spawnEye) {
-  lanterns.length = 0;
+function buildSpiritLanterns() {
+  spirits ??= createLanterns({
+    camera, renderer, sections: LANTERN_SECTIONS, spot: lanternSpot, model: blockModels.lantern, touch: IS_TOUCH,
+    plaqueSpot: importedSpawn.clone().add(new THREE.Vector3(0, 1.3, -4.4)),
+    hooks: {
+      onToggle(id) { hologramSection = id; hologramTarget = id ? 1 : 0; document.body.classList.toggle("reading", Boolean(id)); setTouchHoloNav(Boolean(id)); },
+      onPage(id, projectSlug) {},
+      onLink(href) {},
+      onHover(section) { if (section) showItemName(L(section.title)); },
+      click: (volume, pitch) => audio.sfx("click", { volume, rateMin: pitch * 0.95, rateMax: pitch * 1.05 })
+    }
+  });
+  scene.add(spirits.root);
+  importedObjects.push(spirits.root);
   visitedSections.clear();
-  const cx = spawnEye.x, cz = spawnEye.z;
-  const ly = spawnEye.y - 0.35; // raised so the lanterns hang nearer eye level
-  const R = 4.8; // out from centre, with clearance from the shaft walls for the labels
-  LANTERN_SECTIONS.forEach((sec, i) => {
-    const a = (i / LANTERN_SECTIONS.length) * Math.PI * 2 + Math.PI / 4;
-    const lx = cx + Math.cos(a) * R, lz = cz + Math.sin(a) * R;
-    const g = makeLanternMesh(sec);
-    g.position.set(lx, ly, lz);
-    g.userData.baseY = ly; g.userData.phase = i * 1.5; g.userData.section = sec.id;
-    scene.add(g);
-    importedObjects.push(g);
-    registerInteractable({ pos: new THREE.Vector3(lx, ly, lz), range: 7, mesh: g.userData.body, prompt: `read ${L(sec.title)}`, activate: () => openHologram(sec.id) });
-    lanterns.push(g);
-  });
-
-  // Floating name/title plaque — a billboard at eye level on the north side of
-  // the ring (open air, no beam, so it doesn't block the view or clip blocks).
-  namePlaque = spriteFromCanvas(namePlaqueCanvas(), 3.6);
-  namePlaque.position.set(cx, spawnEye.y, cz - 2.7);
-  scene.add(namePlaque); importedObjects.push(namePlaque);
-
-  spawnSpiritGuide(spawnEye);
-}
-
-function namePlaqueCanvas() {
-  const W = 820, H = 180;
-  const nc = document.createElement("canvas"); nc.width = W; nc.height = H;
-  const nx = nc.getContext("2d");
-  nx.textAlign = "center"; nx.textBaseline = "middle";
-  const name = L(portfolio.owner);
-  let fs = 56; nx.font = `bold ${fs}px Monocraft, monospace`;
-  while (nx.measureText(name).width > W - 48 && fs > 22) { fs -= 2; nx.font = `bold ${fs}px Monocraft, monospace`; }
-  nx.fillStyle = "rgba(0,0,0,0.55)"; nx.fillText(name, W / 2 + 2, 60);
-  nx.fillStyle = "#fff7e0"; nx.fillText(name, W / 2, 58);
-  nx.font = "22px Monocraft, monospace";
-  nx.fillStyle = "#8fe0c8"; nx.fillText("@akasymov", W / 2, 100);
-  const role = L(portfolio.role);
-  let rs = 28; nx.font = `${rs}px Monocraft, monospace`;
-  while (nx.measureText(role).width > W - 48 && rs > 16) { rs -= 2; nx.font = `${rs}px Monocraft, monospace`; }
-  nx.fillStyle = "#ffd9a0"; nx.fillText(role, W / 2, 140);
-  return nc;
-}
-
-// A small glowing kitsune-bi (fox-fire) wisp that follows the player and drifts
-// toward the next un-read lantern.
-function spawnSpiritGuide(spawnEye) {
-  const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfff0b0 }));
-  const halo = makeDiscSprite(0xffe1a0, 0xff7a2a); halo.scale.setScalar(0.42);
-  halo.material.blending = THREE.AdditiveBlending; halo.material.depthWrite = false;
-  const innerGlow = makeDiscSprite(0xffffff, 0xaee0ff); innerGlow.scale.setScalar(0.2);
-  innerGlow.material.blending = THREE.AdditiveBlending; innerGlow.material.depthWrite = false;
-  g.add(core, halo, innerGlow);
-  g.position.copy(spawnEye);
-  scene.add(g); importedObjects.push(g);
-  // A comet-like foxfire tail that lags behind the head.
-  const trail = [];
-  for (let i = 0; i < 7; i += 1) {
-    const k = 1 - i / 7;
-    const m = makeDiscSprite(0xffc878, 0xff5a14);
-    m.material.blending = THREE.AdditiveBlending; m.material.depthWrite = false;
-    m.material.opacity = 0.42 * k;
-    m.scale.setScalar(0.22 * k + 0.04);
-    m.position.copy(spawnEye);
-    scene.add(m); importedObjects.push(m);
-    trail.push(m);
-  }
-  g.userData = { core, halo, trail };
-  spiritGuide = g;
-}
-
-function hologramPageCount(secId) {
-  if (secId === "projects") return portfolio.projects.length;
-  if (secId === "experience") return portfolio.experience.length;
-  return 1;
-}
-
-function roundRect(x, rx, ry, w, h, r) {
-  x.beginPath();
-  x.moveTo(rx + r, ry); x.arcTo(rx + w, ry, rx + w, ry + h, r); x.arcTo(rx + w, ry + h, rx, ry + h, r);
-  x.arcTo(rx, ry + h, rx, ry, r); x.arcTo(rx, ry, rx + w, ry, r); x.closePath();
-}
-
-// Shared holographic chrome: teal glass, kanji watermark, scanlines, glowing
-// accent frame with corner ticks, header + optional footer.
-function drawHoloChrome(x, W, H, hex, title, kanji, footer) {
-  x.fillStyle = "rgba(7,17,24,0.9)"; x.fillRect(0, 0, W, H);
-  x.save();
-  x.globalAlpha = 0.08; x.fillStyle = hex; x.font = "300px serif";
-  x.textAlign = "right"; x.textBaseline = "bottom"; x.fillText(kanji, W - 8, H + 34);
-  x.restore();
-  x.fillStyle = "rgba(150,225,255,0.05)";
-  for (let yy = 0; yy < H; yy += 4) x.fillRect(0, yy, W, 1);
-  x.strokeStyle = hex; x.lineWidth = 4; x.strokeRect(7, 7, W - 14, H - 14);
-  x.strokeStyle = "rgba(150,225,255,0.5)"; x.lineWidth = 1; x.strokeRect(13, 13, W - 26, H - 26);
-  x.strokeStyle = hex; x.lineWidth = 3; const c = 22;
-  [[16, 16, 1, 1], [W - 16, 16, -1, 1], [16, H - 16, 1, -1], [W - 16, H - 16, -1, -1]].forEach(([px, py, sx, sy]) => {
-    x.beginPath(); x.moveTo(px, py + sy * c); x.lineTo(px, py); x.lineTo(px + sx * c, py); x.stroke();
-  });
-  x.textAlign = "left"; x.textBaseline = "top";
-  x.fillStyle = hex; x.font = "bold 40px Monocraft, monospace"; x.fillText(title, 40, 28);
-  x.fillStyle = hex; x.fillRect(40, 78, 210, 3);
-  if (footer) {
-    x.fillStyle = "rgba(190,235,255,0.85)"; x.font = "19px Monocraft, monospace"; x.textAlign = "center";
-    x.fillText(footer, W / 2, H - 40); x.textAlign = "left";
-  }
-}
-
-function drawTagChips(x, tags, px, py, maxX, hex) {
-  x.font = "17px Monocraft, monospace"; x.textBaseline = "middle";
-  let cx = px, cy = py;
-  for (const tag of tags) {
-    const w = x.measureText(tag).width + 22;
-    if (cx + w > maxX) { cx = px; cy += 34; }
-    x.fillStyle = "rgba(150,225,255,0.1)"; roundRect(x, cx, cy, w, 26, 6); x.fill();
-    x.strokeStyle = hex; x.lineWidth = 1.2; roundRect(x, cx, cy, w, 26, 6); x.stroke();
-    x.fillStyle = "#dff3ff"; x.fillText(tag, cx + 11, cy + 14);
-    cx += w + 8;
-  }
-  x.textBaseline = "top";
-  return cy + 38;
-}
-
-// The reserved project screenshot slot — draws the loaded image if present
-// (assets/portfolio/<slug>.png), otherwise a captioned placeholder frame.
-function drawScreenshotSlot(x, px, py, w, h, project, hex) {
-  x.save();
-  x.fillStyle = "rgba(3,10,14,0.9)"; roundRect(x, px, py, w, h, 8); x.fill();
-  if (project._img) {
-    // Contain-fit: show the WHOLE design, centred, with the dark slot as letterbox.
-    const img = project._img, ir = img.width / img.height, br = w / h;
-    let dw, dh;
-    if (ir > br) { dw = w; dh = w / ir; } else { dh = h; dw = h * ir; }
-    const dx = px + (w - dw) / 2, dy = py + (h - dh) / 2;
-    roundRect(x, px, py, w, h, 8); x.clip();
-    // Pull the brightest whites below the bloom threshold so the screenshot
-    // doesn't blow out / glow on the holographic panel.
-    x.filter = "brightness(0.8)";
-    x.drawImage(img, dx, dy, dw, dh);
-    x.filter = "none";
-  } else {
-    x.strokeStyle = hex; x.lineWidth = 1.5; x.setLineDash([8, 6]);
-    roundRect(x, px + 2, py + 2, w - 4, h - 4, 6); x.stroke(); x.setLineDash([]);
-    x.fillStyle = "rgba(190,235,255,0.6)"; x.textAlign = "center"; x.textBaseline = "middle";
-    x.font = "20px Monocraft, monospace"; x.fillText("[ screenshot ]", px + w / 2, py + h / 2 - 12);
-    x.font = "16px Monocraft, monospace"; x.fillStyle = "rgba(190,235,255,0.4)";
-    x.fillText(shortUrl(project.live), px + w / 2, py + h / 2 + 16);
-    x.textAlign = "left"; x.textBaseline = "top";
-  }
-  x.restore();
-}
-
-// Draws a row (or rows) of clickable link pills near the bottom of the panel and
-// records their pixel hot-zones in hologramLinkRects. Returns the rows used.
-const LINK_H = 38, LINK_PADL = 16, LINK_PADR = 8, LINK_SQ = 26, LINK_LBLGAP = 12, LINK_GAP = 12;
-const LINK_FONT = "bold 17px Monocraft, monospace";
-function linkButtonWidth(x, label) {
-  x.font = LINK_FONT;
-  return LINK_PADL + x.measureText(label.toUpperCase()).width + LINK_LBLGAP + LINK_SQ + LINK_PADR;
-}
-function linkRows(x, W, links) {
-  if (!links.length) return 0;
-  let rows = 1, used = 40;
-  for (const l of links) {
-    const w = linkButtonWidth(x, l.label);
-    if (used + w > W - 40 && used > 40) { rows += 1; used = 40; }
-    used += w + LINK_GAP;
-  }
-  return rows;
-}
-// Link buttons: a snug-to-text label followed by a small accent square holding an
-// arrow — a clear, compact call-to-action, distinct from the outline tag chips.
-function drawLinkButtons(x, startY, W, hex, links) {
-  x.textBaseline = "middle";
-  const h = LINK_H, sq = LINK_SQ;
-  let cx = 40, cy = startY;
-  for (const l of links) {
-    const label = l.label.toUpperCase();
-    const w = linkButtonWidth(x, l.label);
-    if (cx + w > W - 40 && cx > 40) { cx = 40; cy += h + 12; }
-    // body: dark glass with a glowing accent outline (width fits the text)
-    x.fillStyle = "rgba(9,22,30,0.74)"; roundRect(x, cx, cy, w, h, 8); x.fill();
-    x.strokeStyle = hex; x.lineWidth = 2; roundRect(x, cx, cy, w, h, 8); x.stroke();
-    // label
-    x.font = LINK_FONT; x.fillStyle = "#eaf6ff"; x.textAlign = "left";
-    x.fillText(label, cx + LINK_PADL, cy + h / 2 + 1);
-    // icon square with arrow
-    const sx = cx + LINK_PADL + x.measureText(label).width + LINK_LBLGAP;
-    const sy = cy + (h - sq) / 2;
-    x.save(); x.shadowColor = hex; x.shadowBlur = 8;
-    x.fillStyle = hex; roundRect(x, sx, sy, sq, sq, 5); x.fill();
-    x.restore();
-    x.fillStyle = "#06141c"; x.font = "bold 18px Monocraft, monospace"; x.textAlign = "center";
-    x.fillText("→", sx + sq / 2, sy + sq / 2 + 1);
-    x.textAlign = "left";
-    hologramLinkRects.push({ x: cx, y: cy, w, h, href: l.href });
-    cx += w + LINK_GAP;
-  }
-  x.textBaseline = "top";
-}
-
-// Renders one page of a section to a canvas (projects = one card per project).
-function drawHologramPage(sec, page) {
-  hologramLinkRects = [];
-  const wide = sec.id === "projects" || sec.id === "experience";
-  const W = wide ? 880 : 780;
-  const hex = "#" + sec.color.toString(16).padStart(6, "0");
-  const c = document.createElement("canvas");
-  const x = c.getContext("2d");
-  const title = L(sec.title);
-  const links = holoLinksFor(sec.id, page);
-
-  if (sec.id === "projects") {
-    const p = portfolio.projects[page];
-    const blurbLines = wrapText(L(p.blurb), 64);
-    const shotY = 112, shotH = Math.round((W - 80) * 2 / 3);
-    c.width = W;
-    const rows = linkRows(x, W, links);
-    const H = shotY + shotH + 84 + blurbLines.length * 27 + rows * 54 + 64;
-    c.height = H;
-    drawHoloChrome(x, W, H, hex, p.title, sec.kanji, `◂   ${page + 1} / ${portfolio.projects.length}   ▸      ${T("flip")}`);
-    x.fillStyle = "rgba(190,235,255,0.82)"; x.font = "19px Monocraft, monospace";
-    x.fillText(L(p.role), 40, 88);
-    drawScreenshotSlot(x, 40, shotY, W - 80, shotH, p, hex);
-    let yy = drawTagChips(x, p.tags, 40, shotY + shotH + 18, W - 40, hex);
-    x.fillStyle = "#dbeefb"; x.font = "20px Monocraft, monospace"; yy += 6;
-    for (const ln of blurbLines) { x.fillText(ln, 40, yy); yy += 27; }
-    drawLinkButtons(x, H - rows * 54 - 50, W, hex, links);
-  } else if (sec.id === "experience") {
-    const e = portfolio.experience[page];
-    const hasMeta = Boolean(e.role || e.dates);
-    const bulletLines = [];
-    for (const b of L(e.bullets)) {
-      const w = wrapText(b, 64);
-      w.forEach((ln, i) => bulletLines.push((i === 0 ? "•  " : "   ") + ln));
-      bulletLines.push("");
-    }
-    const top = hasMeta ? 158 : 116;
-    c.width = W;
-    const rows = linkRows(x, W, links);
-    const H = top + bulletLines.length * 27 + rows * 54 + 64;
-    c.height = H;
-    drawHoloChrome(x, W, H, hex, L(e.company), sec.kanji, `◂   ${page + 1} / ${portfolio.experience.length}   ▸      ${T("flip")}`);
-    if (e.role) { x.fillStyle = "#dbeefb"; x.font = "21px Monocraft, monospace"; x.fillText(L(e.role), 40, 92); }
-    if (e.dates) { x.fillStyle = "rgba(190,235,255,0.72)"; x.font = "17px Monocraft, monospace"; x.fillText(L(e.dates), 40, 122); }
-    x.fillStyle = "#dbeefb"; x.font = "19px Monocraft, monospace";
-    let yy = top; for (const ln of bulletLines) { x.fillText(ln, 40, yy); yy += 27; }
-    if (links.length) drawLinkButtons(x, H - rows * 54 - 44, W, hex, links);
-  } else {
-    const raw = sectionLines(sec.id);
-    const lines = [];
-    for (const ln of raw) {
-      if (!ln) { lines.push(""); continue; }
-      for (const w of wrapText(ln, 54)) lines.push(w);
-    }
-    const headH = 110, lineH = 30;
-    c.width = W;
-    const rows = linkRows(x, W, links);
-    const H = Math.max(300, headH + lines.length * lineH + rows * 54 + 44);
-    c.height = H;
-    drawHoloChrome(x, W, H, hex, title, sec.kanji, null);
-    x.fillStyle = "#dbeefb"; x.font = "21px Monocraft, monospace";
-    let yy = headH; for (const ln of lines) { x.fillText(ln, 40, yy); yy += lineH; }
-    if (links.length) drawLinkButtons(x, H - rows * 54 - 14, W, hex, links);
-  }
-  return c;
-}
-
-function ensureHologramMesh() {
-  if (hologramMesh) return;
-  hologramMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  hologramMesh.renderOrder = 999;
-  hologramGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x6fe0ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  hologramGlow.position.z = -0.02; hologramGlow.scale.set(1.05, 1.08, 1);
-  hologramMesh.add(hologramGlow);
-  hologramMesh.renderOrder = 999;
-  scene.add(hologramMesh);
-}
-
-function renderHologramPage() {
-  const sec = LANTERN_SECTIONS.find((s) => s.id === hologramSection);
-  if (!sec || !hologramMesh) return;
-  const canvas = drawHologramPage(sec, hologramPage);
-  hologramCanvasW = canvas.width; hologramCanvasH = canvas.height;
-  if (hologramMesh.material.map) hologramMesh.material.map.dispose();
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearFilter;
-  hologramMesh.material.map = tex; hologramMesh.material.needsUpdate = true;
-  const aspect = canvas.width / canvas.height;
-  const h = (sec.id === "projects" || sec.id === "experience") ? 3.0 : 2.6; // bigger project/experience panels
-  hologramMesh.scale.set(h * aspect, h, 1);
 }
 
 function openHologram(id) {
-  if (hologramSection === id && hologramTarget > 0) { closeHologram(); return; } // toggle
-  const sec = LANTERN_SECTIONS.find((s) => s.id === id);
-  if (!sec) return;
-  ensureHologramMesh();
-  hologramSection = id;
-  hologramPage = 0;
-  renderHologramPage();
-  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0;
-  if (dir.lengthSq() < 1e-5) dir.set(0, 0, -1);
-  dir.normalize();
-  const camPos = controls.getObject().position;
-  hologramAnchor = camPos.clone().add(dir.multiplyScalar(3.3)); hologramAnchor.y = camPos.y + 0.05;
-  hologramMesh.position.copy(hologramAnchor);
-  hologramMesh.visible = true;
-  hologramTarget = 1; hologramFade = Math.min(hologramFade, 0.25);
-  setTouchHoloNav(true);
-  audio.sfx("click", { volume: 0.45, rateMin: 0.95, rateMax: 1.05 });
+  spirits?.toggle(id);
+  if (!hologramSection) return; // it was open and has closed
   tut.traveled = true; // completes the "read a lantern" tutorial step
   visitedSections.add(id);
   if (visitedSections.size === LANTERN_SECTIONS.length) showAdvancement("The Whole Story", "knowledge_book");
 }
+function pageHologram(dir) { spirits?.turn(dir); }
+function closeHologram() { spirits?.close(); }
 
-function pageHologram(dir) {
-  if (!hologramSection || hologramTarget <= 0) return;
-  const count = hologramPageCount(hologramSection);
-  if (count <= 1) return;
-  hologramPage = (hologramPage + dir + count) % count;
-  renderHologramPage();
-  audio.sfx("click", { volume: 0.3, rateMin: 1.2, rateMax: 1.35 });
+// Uses the lantern or the place on a panel at these window coordinates (a tap, or a
+// click with a free cursor), or under the crosshair. Returns whether there was one.
+function useAt(clientX, clientY) {
+  return spirits?.use(clientX === undefined ? undefined : screenPoint(clientX, clientY)) ?? false;
 }
-
-function closeHologram() {
-  hologramTarget = 0;
-  hologramSection = null;
-  setTouchHoloNav(false);
-}
+const screenPoint = (x, y) => new THREE.Vector2((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2);
 
 function updateSpirit(delta) {
-  const t = clock.getElapsedTime();
-  // Lanterns: gentle bob + spin; brighten the one under the crosshair.
-  let hotG = null;
-  if ((controls.isLocked || touchActive) && !modalOpen && lanterns.length) {
-    raycaster.setFromCamera(centerPoint, camera);
-    const bodies = lanterns.map((g) => g.userData.body);
-    const hit = raycaster.intersectObjects(bodies, false).find((e) => e.distance <= REACH + 1.5);
-    if (hit) hotG = lanterns.find((g) => g.userData.body === hit.object) || null;
-  }
-  // Show the hovered lantern's name on-screen (replaces the clipped 3D labels).
-  const hotId = hotG ? hotG.userData.sec.id : null;
-  if (hotId !== lastHoveredSection) {
-    lastHoveredSection = hotId;
-    if (hotG) showItemName(L(hotG.userData.sec.title));
-  }
-  // Crosshair cue: highlight when a lantern (or an open hologram link) is clickable.
-  let clickable = !!hotG;
-  if (!clickable && hologramSection && hologramTarget > 0 && hologramLinkRects.length) {
-    raycaster.setFromCamera(centerPoint, camera);
-    const h2 = raycaster.intersectObject(hologramMesh, false)[0];
-    if (h2 && h2.uv) {
-      const px = h2.uv.x * hologramCanvasW, py = (1 - h2.uv.y) * hologramCanvasH;
-      clickable = hologramLinkRects.some((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
-    }
-  }
-  if (crosshairEl) crosshairEl.classList.toggle("interact", clickable);
-  for (const g of lanterns) {
-    g.position.y = g.userData.baseY + Math.sin(t * 1.6 + g.userData.phase) * 0.1;
-    g.rotation.y += delta * 0.5;
-    const isHot = g === hotG;
-    g.scale.setScalar(g.scale.x + ((isHot ? 1.22 : 1) - g.scale.x) * Math.min(1, delta * 10));
-    if (g.userData.halo) g.userData.halo.material.opacity = isHot ? 0.55 : 0.36;
-  }
-
-  // Hologram: billboard to the camera + fade. Hold it perfectly steady while the
-  // player is looking at it (so the screenshot/text don't blink); a faint shimmer
-  // otherwise.
-  if (hologramMesh && hologramMesh.visible) {
-    hologramFade += (hologramTarget - hologramFade) * Math.min(1, delta * 6);
-    let looking = false;
-    if (hologramTarget > 0 && (controls.isLocked || touchActive)) {
-      raycaster.setFromCamera(centerPoint, camera);
-      looking = raycaster.intersectObject(hologramMesh, false).length > 0;
-    }
-    const flick = looking ? 1 : (0.985 + Math.sin(t * 6) * 0.015); // steady when read, faint shimmer otherwise
-    hologramMesh.material.opacity = hologramFade * flick;
-    if (hologramGlow) hologramGlow.material.opacity = hologramFade * 0.2 * flick;
-    const camPos = controls.getObject().position;
-    if (hologramAnchor) hologramMesh.position.set(hologramAnchor.x, hologramAnchor.y, hologramAnchor.z);
-    hologramMesh.lookAt(camPos.x, hologramMesh.position.y, camPos.z);
-    if (hologramTarget > 0 && hologramAnchor && camPos.distanceTo(hologramAnchor) > 7) closeHologram();
-    if (hologramTarget === 0 && hologramFade < 0.02) hologramMesh.visible = false;
-  }
-
-  // Kitsune wisp: a small flickering foxfire that hovers just to the lower-right
-  // of the camera and trails behind. It stays close (no drifting off across the
-  // view) so it never blocks sight or wanders far.
-  if (spiritGuide) {
-    camera.getWorldDirection(_spiritDir); _spiritDir.y = 0;
-    if (_spiritDir.lengthSq() < 1e-5) _spiritDir.set(0, 0, -1);
-    _spiritDir.normalize();
-    _spiritRight.set(-_spiritDir.z, 0, _spiritDir.x);
-    const camPos = controls.getObject().position;
-    _spiritTarget.copy(camPos).addScaledVector(_spiritDir, 1.1).addScaledVector(_spiritRight, 0.7);
-    _spiritTarget.y = camPos.y - 0.6 + Math.sin(t * 2.2) * 0.1; // sits below the sightline
-    spiritGuide.position.lerp(_spiritTarget, Math.min(1, delta * 3.5));
-    const fl = 0.9 + Math.sin(t * 13) * 0.08 + Math.sin(t * 29) * 0.04; // candle flicker
-    spiritGuide.userData.core.scale.setScalar(fl);
-    spiritGuide.userData.halo.material.opacity = 0.7 * fl;
-    let lead = spiritGuide.position;
-    for (const mote of spiritGuide.userData.trail) {
-      mote.position.lerp(lead, Math.min(1, delta * 12));
-      lead = mote.position;
-    }
-  }
+  if (!spirits) return;
+  const at = modalOpen || !startScreen.hidden ? null : controls.isLocked || touchActive ? undefined : freeCursor;
+  const clickable = spirits.update(clock.elapsedTime, delta, at);
+  crosshairEl?.classList.toggle("interact", clickable);
+  canvas.style.cursor = clickable ? "pointer" : "";
 }
 
 function buildTree(x, z, height = 3) {
@@ -3282,40 +2736,22 @@ function showItemName(label) {
 }
 
 function handleMouseDown(event) {
-  if (!(controls.isLocked || touchActive) || modalOpen) {
+  lockedClick = controls.isLocked || touchActive;
+  if (!lockedClick || modalOpen) {
     return;
   }
-  // A hologram link or a lantern under the crosshair takes priority (either button).
-  if (hologramSection && hologramTarget > 0 && tryHologramLinkClick()) return;
-  const item = getInteractableHit();
-  if (item) { item.activate(); return; }
+  // A panel or a lantern under the crosshair takes priority (either button).
+  if (activateLookTarget()) return;
   // Otherwise right-click "uses" the selected hotbar item (Music/Help/Day/Language).
   if (event.button === 2) travelToNav();
 }
 
-// Click a hologram link if one is under the crosshair; otherwise open the aimed
-// lantern (or, for touch, the nearest one).
+// Uses what is under the crosshair, or (for touch) the nearest lantern.
 function activateLookTarget(useNearest) {
-  if (hologramSection && hologramTarget > 0 && tryHologramLinkClick()) return;
+  if (useAt()) return true;
   const item = getInteractableHit() || (useNearest ? nearestInteractable() : null);
-  if (item) item.activate();
-}
-
-function tryHologramLinkClick() {
-  if (!hologramMesh || !hologramLinkRects.length) return false;
-  raycaster.setFromCamera(centerPoint, camera);
-  const hit = raycaster.intersectObject(hologramMesh, false)[0];
-  if (!hit || !hit.uv) return false;
-  const px = hit.uv.x * hologramCanvasW;
-  const py = (1 - hit.uv.y) * hologramCanvasH;
-  for (const r of hologramLinkRects) {
-    if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
-      window.open(r.href, "_blank", "noopener");
-      audio.sfx("click", { volume: 0.4 });
-      return true;
-    }
-  }
-  return false;
+  item?.activate();
+  return Boolean(item);
 }
 
 function getTarget() {

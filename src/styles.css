@@ -900,3 +900,6 @@ body {
   z-index: 45;
   pointer-events: auto;
 }
+/* An open panel has the screen to itself. */
+body.reading :is(.tutorial, .toast, .item-name) { visibility: hidden; }
+@media (pointer: coarse) { body.reading :is(.hotbar, .stats, .crosshair) { visibility: hidden; } }

@@ -6,18 +6,23 @@
 const LINE = 9; // line height of the game's font
 const WHITE = "#ffffff", GRAY = "#aaaaaa", GOLD = "#ffaa00", YELLOW = "#ffff55", AQUA = "#55ffff", TITLE = "#404040";
 
+const plural = (lang, n, forms) => `${n} ${forms[new Intl.PluralRules(lang).select(n)] ?? forms.other}`;
 const WORDS = {
   en: {
-    loading: "Loading…", offline: "GitHub is not answering right now.", hold: "On hold", flip: "Scroll or ← → to turn the page",
-    open: "Open", intro: "Let's build something together.", live: "Live work:", latest: "Latest commits", repos: "Public repositories",
-    total: (n) => `Contributions in the last year: ${n}`, weeks: (n) => `Last ${n} weeks, one block per day`,
-    profile: "GitHub profile", pushed: "updated", day: "a day"
+    loading: "Loading…", offline: "GitHub is not answering right now.", hold: "On hold", was: "formerly", flip: "Scroll or ← → to turn the page",
+    open: "Open", intro: "Let's build something together.", live: "Live work:", resume: "Résumé (PDF)",
+    latest: "Latest commits", repos: "Public repositories", profile: "GitHub profile", pushed: "updated", day: "a day",
+    total: (n) => `${plural("en", n, { one: "contribution", other: "contributions" })} in the last year`,
+    weeks: (n) => `the last ${n} weeks`,
+    onDay: (date, n) => `${date}: ${n ? plural("en", n, { one: "contribution", other: "contributions" }) : "no contributions"}`
   },
   ru: {
-    loading: "Загрузка…", offline: "GitHub сейчас не отвечает.", hold: "На паузе", flip: "Колесо или ← → — листать",
-    open: "Открыть", intro: "Давайте создадим что-то вместе.", live: "Работают сейчас:", latest: "Последние коммиты", repos: "Открытые репозитории",
-    total: (n) => `Вкладов за последний год: ${n}`, weeks: (n) => `Последние недели: ${n}, один блок — один день`,
-    profile: "Профиль GitHub", pushed: "обновлён", day: "в день"
+    loading: "Загрузка…", offline: "GitHub сейчас не отвечает.", hold: "На паузе", was: "ранее", flip: "Листать: колесо или ← →",
+    open: "Открыть", intro: "Давайте сделаем что-нибудь вместе.", live: "Живые проекты:", resume: "Резюме (PDF)",
+    latest: "Последние коммиты", repos: "Открытые репозитории", profile: "Профиль GitHub", pushed: "обновлён", day: "в день",
+    total: (n) => `${plural("ru", n, { one: "контрибуция", few: "контрибуции", other: "контрибуций" })} за год`,
+    weeks: (n) => `последние ${plural("ru", n, { few: "недели", other: "недель" })}`,
+    onDay: (date, n) => `${date}: ${n ? plural("ru", n, { one: "контрибуция", few: "контрибуции", other: "контрибуций" }) : "без контрибуций"}`
   }
 };
 
@@ -26,9 +31,10 @@ const BACKGROUNDS = {
   skills: "gui/advancements/backgrounds/nether", contact: "gui/advancements/backgrounds/end", github: "gui/advancements/backgrounds/stone"
 };
 // Icons beside the texts of the portfolio object, in the same order.
-const ABOUT_ICONS = ["item/name_tag", "item/nether_star", "item/diamond_pickaxe", "item/writable_book", "item/emerald"];
+const ABOUT_ICONS = ["item/name_tag", "item/diamond_pickaxe", "item/nether_star", "item/writable_book", "item/emerald"];
 const SKILL_ICONS = ["item/enchanted_book", "item/painting", "block/furnace_front_on", "block/bookshelf", "item/ender_eye", "item/redstone", "item/iron_pickaxe", "item/lead"];
-const JOB_ICONS = ["item/compass_16", "item/brush", "item/goat_horn", "item/emerald", "item/book"];
+const JOB_ICONS = ["item/brewing_stand", "item/ender_eye", "item/brush", "item/painting", "item/emerald", "item/wooden_pickaxe", "item/book"];
+const HOLD_ICON = "item/clock_00";
 // One block per day: the more contributions, the rarer the ore.
 const ORES = [[0, "block/stone"], [1, "block/coal_ore"], [3, "block/iron_ore"], [6, "block/gold_ore"], [10, "block/diamond_ore"]];
 const FRAME = "gui/sprites/advancements/task_frame_unobtained", FRAME_LIT = "gui/sprites/advancements/task_frame_obtained";
@@ -50,7 +56,7 @@ const load = (name) => new Promise((resolve, reject) => {
 export const panelArt = Promise.all([
   ...new Set([
     WINDOW, SLOT, FRAME, FRAME_LIT, BUTTON, BUTTON_LIT, BACK, BACK_LIT, NEXT, NEXT_LIT, CROSS, CROSS_LIT,
-    ...Object.values(BACKGROUNDS), ...ABOUT_ICONS, ...SKILL_ICONS, ...JOB_ICONS, ...ORES.map(([, block]) => block)
+    ...Object.values(BACKGROUNDS), ...ABOUT_ICONS, ...SKILL_ICONS, ...JOB_ICONS, HOLD_ICON, ...ORES.map(([, block]) => block)
   ])
 ].map(load).concat(
   new FontFace("Minecraft", "url(./assets/minecraft/font/minecraft.woff2)").load().then((face) => document.fonts.add(face))
@@ -147,9 +153,10 @@ class Painter {
     draw(BUTTON);
     this.hot(x, y, w, 20, target, () => draw(BUTTON_LIT));
   }
-  spriteButton(name, lit, x, y, w, h, target) {
-    this.sprite(name, x, y);
-    this.hot(x, y, w, h, target, () => this.sprite(lit, x, y));
+  // `around` widens the place to hit, for fingers.
+  spriteButton(name, lit, x, y, w, h, target, around = 0) {
+    this.sprite(name, x, y, w, h);
+    this.hot(x - around, y - around, w + 2 * around, h + 2 * around, target, () => this.sprite(lit, x, y, w, h));
   }
 }
 
@@ -159,23 +166,28 @@ class Painter {
 const inLang = (value, lang) => (value && typeof value === "object" && !Array.isArray(value) ? value[lang] ?? value.en : value);
 const host = (url) => url.replace(/^(https?:\/\/|mailto:)/, "").replace(/\/$/, "");
 
-// Puts blocks { h, draw(painter, y) } on as many pages as they need, spread out a little.
+// Puts blocks { h, gap (above it), draw(painter, y) } on as many pages as they need, spread out a little.
 function paginate(blocks, height, gap) {
   const pages = [[]];
   let used = 0;
   for (const block of blocks) {
-    const page = pages.at(-1);
-    if (page.length && used + gap + block.h > height) { pages.push([block]); used = block.h; continue; }
-    used += (page.length ? gap : 0) + block.h;
-    page.push(block);
+    const above = pages.at(-1).length ? block.gap ?? gap : 0;
+    if (above && used + above + block.h > height || used && used + block.h > height) { pages.push([block]); used = block.h; continue; }
+    used += above + block.h;
+    pages.at(-1).push(block);
   }
   return pages.map((page) => {
-    const free = height - page.reduce((sum, block) => sum + block.h, 0);
-    const space = Math.min(gap * 2.5, page.length > 1 ? free / (page.length - 1) : 0);
-    return (painter, top) => {
+    const free = height - page.reduce((sum, block, i) => sum + block.h + (i ? block.gap ?? gap : 0), 0);
+    const extra = page.length > 1 ? Math.min(gap * 1.5, free / (page.length - 1)) : 0;
+    const paint = (painter, top) => {
       let y = top;
-      for (const block of page) { block.draw(painter, Math.round(y)); y += block.h + space; }
+      page.forEach((block, i) => {
+        if (i) y += (block.gap ?? gap) + extra;
+        block.draw(painter, Math.round(y));
+        y += block.h;
+      });
     };
+    return Object.assign(paint, { height: Math.ceil(height - free + extra * (page.length - 1)) });
   });
 }
 
@@ -188,15 +200,16 @@ function about({ lang, portfolio }, box) {
       p.lines(lines, box.x + 26, y + Math.max(0, Math.floor((18 - lines.length * LINE) / 2)) + 1);
     } };
   });
-  return paginate(blocks, box.h, 6).map((draw) => ({ draw: (p) => draw(p, box.y) }));
+  return paginate(blocks, box.h, 6).map((draw) => ({ height: draw.height, draw: (p) => draw(p, box.y) }));
 }
 
 function skills({ lang, portfolio }, box) {
   const list = inLang(portfolio.skills, lang).map((line, i) => ({ icon: SKILL_ICONS[i] ?? "item/book", parts: line.split(" — ") }));
-  const w = Math.floor((box.w - 10) / 2);
+  const columns = box.w >= 300 ? 2 : 1;
+  const w = Math.floor((box.w - 10 * (columns - 1)) / columns);
   const rows = [];
-  for (let i = 0; i < list.length; i += 2) {
-    const cards = list.slice(i, i + 2).map(({ icon, parts }) => ({ icon, name: parts[0], lines: wrap(parts[1] ?? "", w - 36) }));
+  for (let i = 0; i < list.length; i += columns) {
+    const cards = list.slice(i, i + columns).map(({ icon, parts }) => ({ icon, name: parts[0], lines: wrap(parts[1] ?? "", w - 36) }));
     const h = Math.max(26, ...cards.map((card) => (card.lines.length + 1) * LINE + 2)) + 6;
     rows.push({ h, draw(p, y) {
       cards.forEach((card, column) => {
@@ -209,25 +222,33 @@ function skills({ lang, portfolio }, box) {
       });
     } });
   }
-  return paginate(rows, box.h, 4).map((draw) => ({ draw: (p) => draw(p, box.y) }));
+  return paginate(rows, box.h, 4).map((draw) => ({ height: draw.height, draw: (p) => draw(p, box.y) }));
 }
 
 function contact({ lang, portfolio }, box) {
   const words = WORDS[lang];
   const { telegram, email, github } = portfolio.links;
-  const blocks = [{ h: LINE, draw: (p, y) => p.text(words.intro, box.x + Math.floor((box.w - measure(words.intro)) / 2), y, YELLOW) }];
+  const center = (w) => box.x + Math.floor((box.w - w) / 2);
+  const intro = wrap(words.intro, box.w);
+  const blocks = [{ h: intro.length * LINE, draw: (p, y) => intro.forEach((line, i) => p.text(line, center(measure(line)), y + i * LINE, YELLOW)) }];
   const w = Math.min(box.w, 300);
-  for (const [label, href] of [["Telegram", telegram], ["Email", email], ["GitHub", github]]) {
-    blocks.push({ h: 20, draw: (p, y) => p.button(`${label}: ${host(href)}`, box.x + Math.floor((box.w - w) / 2), y, w, { href }) });
-  }
-  const live = portfolio.projects.filter((project) => project.live && !project.paused);
-  const cell = Math.min(90, Math.floor((box.w - 4 * (live.length - 1)) / live.length));
-  blocks.push({ h: 32, draw(p, y) {
-    const left = box.x + Math.floor((box.w - live.length * (cell + 4) + 4) / 2);
+  const main = [["Telegram", telegram], ["Email", email], ["GitHub", github]].filter(([, href]) => href).map(([name, href]) => {
+    const label = `${name}: ${host(href)}`;
+    return { label: measure(label) <= w - 8 ? label : host(href), href };
+  });
+  if (portfolio.resume) main.push({ label: words.resume, href: portfolio.resume });
+  for (const { label, href } of main) blocks.push({ h: 20, draw: (p, y) => p.button(label, center(w), y, w, { href }) });
+
+  const live = portfolio.projects.filter((project) => project.live && !project.paused).map((project) => ({ label: host(project.live), href: project.live }));
+  const cell = Math.max(...live.map(({ label }) => measure(label))) + 16;
+  const columns = Math.min(live.length, Math.floor((box.w + 4) / (cell + 4)));
+  const rows = Math.ceil(live.length / columns);
+  blocks.push({ h: 12 + rows * 24 - 4, gap: 8, draw(p, y) {
+    const left = center(columns * (cell + 4) - 4);
     p.text(words.live, left, y, GRAY);
-    live.forEach((project, i) => p.button(host(project.live), left + i * (cell + 4), y + 12, cell, { href: project.live }));
+    live.forEach(({ label, href }, i) => p.button(label, left + (i % columns) * (cell + 4), y + 12 + Math.floor(i / columns) * 24, cell, { href }));
   } });
-  return paginate(blocks, box.h, 3).map((draw) => ({ draw: (p) => draw(p, box.y) }));
+  return paginate(blocks, box.h, 4).map((draw) => ({ height: draw.height, draw: (p) => draw(p, box.y) }));
 }
 
 function tags(list, width) {
@@ -259,89 +280,126 @@ function projects({ lang, portfolio, imageOf }, box) {
     p.ctx.imageSmoothingEnabled = true; p.ctx.imageSmoothingQuality = "high";
     p.ctx.drawImage(image, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
     p.ctx.imageSmoothingEnabled = false;
+    if (project.live && !project.paused) p.hot(x, y, w, h, { href: project.live });
   };
-  return portfolio.projects.flatMap((project) => {
-    const title = project.title;
-    const links = project.live && !project.paused ? [{ label: `${words.open} ${host(project.live)}`, href: project.live }] : [];
-    const textOf = (width) => wrap(inLang(project.blurb, lang), width);
-    // Name, role and the pause mark; returns the height used.
-    const head = (p, x, y, w) => {
-      const size = measure(title) * 2 <= w ? 2 : 1;
-      p.text(title, x, y, WHITE, { size });
-      const role = wrap(inLang(project.role, lang), w);
+  // Name, role, former name, dates and the pause mark.
+  const head = (project, w) => {
+    const size = measure(project.title) * 2 <= w ? 2 : 1;
+    const role = wrap(inLang(project.role, lang), w);
+    const notes = [project.was && `${words.was} ${project.was}`, inLang(project.dates, lang)].filter(Boolean).flatMap((note) => wrap(note, w));
+    const hold = size * 9 + (role.length + notes.length) * LINE + 1;
+    return { h: hold + (project.paused ? 20 : 0), draw(p, x, y) {
+      p.text(project.title, x, y, WHITE, { size });
       p.lines(role, x, y + size * 9, YELLOW);
-      const hold = size * 9 + role.length * LINE + 2;
-      if (project.paused) { p.icon("item/compass_16", x, y + hold); p.text(words.hold, x + 23, y + hold + 5, GOLD); }
-      return hold + (project.paused ? 22 : 2);
-    };
-    // Wide panel: the screenshot with its tags on the left, the story on the right.
-    const left = tags(project.tags, Math.floor(box.w * 0.54));
-    const shotH = Math.min(box.h - left.h - 5, Math.floor(box.w * 0.54 / 1.5)), shotW = Math.floor(shotH * 1.5);
-    const right = box.w - shotW - 10, blurb = textOf(right);
-    const headH = 18 + wrap(inLang(project.role, lang), right).length * LINE + 4 + (project.paused ? 20 : 0);
-    if (headH + blurb.length * LINE <= box.h && right > 150) {
-      return [{ title, links, draw(p) {
-        screenshot(p, project, box.x, box.y, shotW, shotH);
-        tags(project.tags, shotW).draw(p, box.x, box.y + shotH + 5);
-        const y = box.y + head(p, box.x + shotW + 10, box.y, right);
-        p.lines(blurb, box.x + shotW + 10, y, WHITE);
-      } }];
+      p.lines(notes, x, y + size * 9 + role.length * LINE, GRAY);
+      if (project.paused) { p.icon(HOLD_ICON, x, y + hold); p.text(words.hold, x + 23, y + hold + 5, GOLD); }
+    } };
+  };
+  const textLines = (project, gap) => wrap(inLang(project.blurb, lang), box.w)
+    .map((line, i) => ({ h: LINE, gap: i ? 0 : gap, draw: (p, y) => p.text(line, box.x, y) }));
+
+  return portfolio.projects.flatMap((project) => {
+    const links = project.live && !project.paused ? [{ label: `${words.open} ${host(project.live)}`, href: project.live }] : [];
+    const page = (draw) => ({ title: project.title, project: project.slug, links, draw });
+
+    // Upright panel: everything in one column, the screenshot as large as the text allows.
+    if (box.h > box.w) {
+      const top = head(project, box.w), chips = tags(project.tags, box.w), text = textLines(project, 6);
+      const full = Math.floor(box.w / 1.5), room = box.h - top.h - chips.h - text.length * LINE - 17;
+      const h = room >= full * 0.6 ? Math.min(full, room) : full, w = Math.floor(h * 1.5);
+      return paginate([
+        { h, draw: (p, y) => screenshot(p, project, box.x + Math.floor((box.w - w) / 2), y, w, h) },
+        { h: top.h, gap: 6, draw: (p, y) => top.draw(p, box.x, y) },
+        { h: chips.h, gap: 5, draw: (p, y) => chips.draw(p, box.x, y) },
+        ...text
+      ], box.h, 0).map((draw) => page((p) => draw(p, box.y)));
     }
+
+    // Wide panel: the screenshot with its tags on the left, the story on the right.
+    // Of all sizes of the screenshot, the largest that leaves room for both.
+    for (let shotW = Math.floor(box.w * 0.6); shotW > box.w * 0.4; shotW -= 6) {
+      const shotH = Math.floor(shotW / 1.5), chips = tags(project.tags, shotW), right = box.w - shotW - 10;
+      const top = head(project, right), blurb = wrap(inLang(project.blurb, lang), right);
+      if (shotH + 5 + chips.h > box.h || top.h + 4 + blurb.length * LINE > box.h) continue;
+      return [page((p) => {
+        screenshot(p, project, box.x, box.y, shotW, shotH);
+        chips.draw(p, box.x, box.y + shotH + 5);
+        top.draw(p, box.x + shotW + 10, box.y);
+        p.lines(blurb, box.x + shotW + 10, box.y + top.h + 4, WHITE);
+      })];
+    }
+
     // Small panel: first the screenshot, then the story.
-    const w = Math.min(Math.floor(box.h * 1.5), Math.floor(box.w * 0.62)), h = Math.floor(w / 1.5), side = box.w - w - 8;
-    const story = paginate(textOf(box.w).map((line) => ({ h: LINE, draw: (p, y) => p.text(line, box.x, y) })), box.h, 0);
-    return [{ title, links, draw(p) {
+    const w = Math.min(Math.floor(box.h * 1.5), Math.floor(box.w * 0.6)), h = Math.floor(w / 1.5), side = box.w - w - 8;
+    const top = head(project, side), chips = tags(project.tags, side), beside = top.h + 3 + chips.h <= box.h;
+    const below = tags(project.tags, box.w);
+    const story = paginate([...(beside ? [] : [{ h: below.h, draw: (p, y) => below.draw(p, box.x, y) }]), ...textLines(project, 5)], box.h, 0);
+    return [page((p) => {
       screenshot(p, project, box.x, box.y, w, h);
-      const top = head(p, box.x + w + 8, box.y, side);
-      tags(project.tags, side).draw(p, box.x + w + 8, box.y + top);
-    } }, ...story.map((draw) => ({ title, links, draw: (p) => draw(p, box.y) }))];
+      top.draw(p, box.x + w + 8, box.y);
+      if (beside) chips.draw(p, box.x + w + 8, box.y + top.h + 3);
+    }), ...story.map((draw) => page((p) => draw(p, box.y)))];
   });
 }
 
+// "Jul 2026 — Present" -> "2026 — Present", "Aug — Sep 2023" -> "2023"
+function yearsOf(dates) {
+  const [from, to = ""] = dates.split(" — ");
+  const year = (text) => /\d{4}/.exec(text)?.[0];
+  const first = year(from) ?? year(to), last = year(to) ?? to;
+  return last && last !== first ? `${first} — ${last}` : first ?? "";
+}
+
 function experience({ lang, portfolio, go }, box) {
+  const words = WORDS[lang];
   const jobs = portfolio.experience;
   const wide = box.w >= 400;
-  const left = wide ? 142 : 26;
-  const x = box.x + left + 12, w = box.w - left - 12;
-  const step = Math.min(44, Math.floor((box.h - 26) / (jobs.length - 1)));
+  // Seven jobs need room: frames as on the advancement screen, plain slots where it is tight.
+  const framed = box.h >= jobs.length * 27, cell = framed ? 26 : 18;
+  const left = wide ? 150 : cell;
+  const x = box.x + left + 10, w = box.w - left - 10;
+  const step = Math.min(44, Math.floor((box.h - cell) / (jobs.length - 1)));
   const starts = [];
   const pages = [];
   jobs.forEach((job, index) => {
-    const links = job.live ? [{ label: `${WORDS[lang].open} ${host(job.live)}`, href: job.live }] : [];
+    const links = job.live ? [{ label: `${words.open} ${host(job.live)}`, href: job.live }] : [];
     const company = inLang(job.company, lang);
-    const size = wide && measure(company) * 2 <= w ? 2 : 1;
-    const head = size * 9 + (job.role ? LINE + 1 : 0) + (job.dates ? LINE + 1 : 0) + 4;
+    const name = measure(company) * 2 <= w ? [company] : wrap(company, w), size = name.length === 1 && measure(company) * 2 <= w ? 2 : 1;
+    const lines = [
+      ...wrap(inLang(job.role, lang) ?? "", w).map((line) => [line, YELLOW]),
+      ...wrap([inLang(job.dates, lang), job.was && `${words.was} ${job.was}`].filter(Boolean).join(" · "), w).map((line) => [line, GRAY])
+    ];
+    const head = name.length * size * 9 + lines.length * LINE + 6;
     const bullets = inLang(job.bullets, lang).map((text) => {
-      const lines = wrap(text, w - 9);
-      return { h: lines.length * LINE, draw(p, y) { p.text("•", x, y, GOLD); p.lines(lines, x + 9, y, WHITE); } };
+      const list = wrap(text, w - 9);
+      return { h: list.length * LINE, draw(p, y) { p.text("•", x, y, GOLD); p.lines(list, x + 9, y, WHITE); } };
     });
     starts.push(pages.length);
-    for (const body of paginate(bullets, box.h - head, wide ? 4 : 2)) {
+    for (const body of paginate(bullets, box.h - head, 3)) {
       pages.push({ title: company, links, draw(p) {
         timeline(p, index);
-        let y = box.y;
-        p.text(company, x, y, WHITE, { size }); y += size * 9;
-        if (job.role) { p.text(fit(inLang(job.role, lang), w), x, y, YELLOW); y += LINE + 1; }
-        if (job.dates) { p.text(fit(inLang(job.dates, lang), w), x, y, GRAY); y += LINE + 1; }
-        body(p, y + 4);
+        name.forEach((line, i) => p.text(line, x, box.y + i * 9, WHITE, { size }));
+        lines.forEach(([line, color], i) => p.text(line, x, box.y + name.length * size * 9 + i * LINE + 1, color));
+        body(p, box.y + head);
       } });
     }
   });
   // The jobs as a chain of advancements, newest on top; the open one is lit.
   function timeline(p, current) {
-    const last = box.y + step * (jobs.length - 1);
-    p.rect(box.x + 12, box.y + 13, 3, last - box.y, "#000000"); p.rect(box.x + 13, box.y + 13, 1, last - box.y, WHITE);
+    const middle = box.x + Math.floor(cell / 2), last = step * (jobs.length - 1);
+    p.rect(middle - 1, box.y + 9, 3, last, "#000000"); p.rect(middle, box.y + 9, 1, last, WHITE);
     jobs.forEach((job, i) => {
       const y = box.y + i * step;
-      p.sprite(i === current ? FRAME_LIT : FRAME, box.x, y);
-      p.sprite(JOB_ICONS[i] ?? "item/book", box.x + 5, y + 5, 16, 16);
+      if (framed) p.sprite(i === current ? FRAME_LIT : FRAME, box.x, y); else p.sprite(SLOT, box.x, y);
+      p.sprite(JOB_ICONS[i] ?? "item/book", middle - 8, y + cell / 2 - 8, 16, 16);
+      if (!framed && i === current) p.outline(box.x, y, cell, cell);
       if (wide) {
-        const dates = job.dates ? inLang(job.dates, lang).replace(" — ", " —\n").split("\n") : [];
-        const top = y + Math.floor((26 - LINE * (1 + dates.length)) / 2) + 1;
-        p.text(fit(inLang(job.company, lang), left - 32), box.x + 32, top, i === current ? YELLOW : WHITE);
-        p.lines(dates, box.x + 32, top + LINE, GRAY);
+        const years = yearsOf(inLang(job.dates, lang) ?? "");
+        const top = y + Math.floor((cell - LINE * (years ? 2 : 1)) / 2) + 1;
+        p.text(fit(inLang(job.company, lang), left - cell - 5), box.x + cell + 5, top, i === current ? YELLOW : WHITE);
+        p.text(years, box.x + cell + 5, top + LINE, GRAY);
       }
-      p.hot(box.x, y, wide ? left : 26, 26, { action: () => go(starts[i]) });
+      p.hot(box.x, y, left, cell, { action: () => go(starts[i]) });
     });
   }
   return pages;
@@ -361,102 +419,143 @@ function github({ lang, portfolio, github: data }, box) {
     const note = data === null ? words.loading : words.offline;
     return [{ links, draw: (p) => p.text(note, box.x + Math.floor((box.w - measure(note)) / 2), box.y + Math.floor(box.h / 2) - 4, GRAY) }];
   }
-  links.push({ label: data.repos[0].name, href: data.repos[0].url });
+  links.push({ label: `${words.open} ${data.repos[0].name}`, href: data.repos[0].url });
 
+  const narrow = box.w < 300;
+  const rowH = narrow ? 2 * LINE : LINE;
   const commitRow = (p, commit, y) => {
-    const when = ago(commit.date, lang), end = measure(when), repo = fit(commit.repo, Math.min(96, Math.floor(box.w / 4)));
-    const start = measure(repo) + 6;
-    p.text(repo, box.x, y, AQUA);
-    p.text(fit(commit.message, box.w - start - end - 8), box.x + start, y, WHITE);
-    p.text(when, box.x + box.w - end, y, GRAY);
-    p.hot(box.x - 3, y - 2, box.w + 6, 12, { href: commit.url });
+    const when = ago(commit.date, lang), end = measure(when);
+    const repo = fit(commit.repo, narrow ? box.w - end - 8 : Math.min(96, Math.floor(box.w / 4))), start = narrow ? 0 : measure(repo) + 6;
+    const below = narrow ? LINE : 0;
+    p.text(repo, box.x, y + below, AQUA);
+    p.text(fit(commit.message, box.w - start - (narrow ? 0 : end + 8)), box.x + start, y, WHITE);
+    p.text(when, box.x + box.w - end, y + below, GRAY);
+    p.hot(box.x - 3, y - 2, box.w + 6, rowH + 3, { href: commit.url });
   };
 
   // ---- The wall: weeks from left to right, days from top to bottom ----
   const { start, counts, total } = data.calendar;
   const day = (i) => new Date(Date.parse(start) + i * 86400000);
   const allWeeks = Math.ceil(counts.length / 7); // the calendar starts on a Sunday
-  const size = box.h >= 12 + 7 * 16 ? 16 : 8;
-  const weeks = Math.min(allWeeks, Math.floor(box.w / size), 28);
+  const size = !narrow && box.h >= 12 + 7 * 16 ? 16 : 8;
+  const weeks = Math.min(allWeeks, Math.floor(box.w / size / 2) * 2, 28);
+  const totalText = words.total(total);
+  const legend = ORES.map(([from, block], i) => {
+    const next = ORES[i + 1]?.[0];
+    const label = next === undefined ? `${from}+ ${words.day}` : next - from > 1 ? `${from}–${next - 1}` : `${from}`;
+    return { block, label, w: measure(label) + 18 };
+  });
+  const legendW = legend.reduce((sum, { w }) => sum + w, -8);
+  const beside = measure(totalText) + 12 + legendW <= box.w;
   const months = box.h >= 24 + 7 * size;
   const wallX = box.x + Math.floor((box.w - weeks * size) / 2), wallY = box.y + (months ? 24 : 12);
-  const oreOf = (count) => ORES.findLast(([from]) => count >= from)[1];
   const dayName = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", timeZone: "UTC" });
   const monthName = new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" });
 
   const wall = { title: words.weeks(weeks), links, draw(p) {
-    const totalText = words.total(total);
     p.text(totalText, box.x, box.y, YELLOW);
-    // Legend, as far as it fits on the same line.
-    let x = box.x + box.w;
-    for (const [i, [from, block]] of [...ORES.entries()].reverse()) {
-      const next = ORES[i + 1]?.[0];
-      const label = next === undefined ? `${from}+ ${words.day}` : next - from > 1 ? `${from}–${next - 1}` : `${from}`;
-      const w = measure(label) + 18;
-      if (x - w < box.x + measure(totalText) + 10) break;
-      x -= w;
-      p.sprite(block, x, box.y - 1, 8, 8);
-      p.text(label, x + 10, box.y, GRAY);
+    let below = wallY + 7 * size + 6;
+    let x = box.x + box.w - legendW, y = box.y;
+    if (!beside) { x = box.x; y = below; below += 13; }
+    for (const { block, label, w } of legend) {
+      p.sprite(block, x, y - 1, 8, 8);
+      p.text(label, x + 10, y, GRAY);
+      x += w;
     }
     const first = (allWeeks - weeks) * 7;
     p.rect(wallX - 1, wallY - 1, weeks * size + 2, 7 * size + 2, "#000000");
     let labelled = -1;
     for (let i = first; i < counts.length; i += 1) {
       const column = Math.floor((i - first) / 7), x0 = wallX + column * size, y0 = wallY + (i % 7) * size;
-      p.sprite(oreOf(counts[i]), x0, y0, size, size);
-      p.hot(x0, y0, size, size, { tip: `${dayName.format(day(i))}: ${counts[i]}` });
+      p.sprite(ORES.findLast(([from]) => counts[i] >= from)[1], x0, y0, size, size);
+      p.hot(x0, y0, size, size, { tip: words.onDay(dayName.format(day(i)), counts[i]) });
       const month = day(i).getUTCMonth();
       if (months && i % 7 === 0 && month !== labelled && day(i).getUTCDate() <= 7 && column < weeks - 1) {
         labelled = month;
         p.text(monthName.format(day(i)).replace(".", ""), x0, wallY - 11, GRAY);
       }
     }
-    const below = wallY + 7 * size + 6;
-    data.commits.slice(0, Math.max(0, Math.floor((box.y + box.h - below + 3) / 12))).forEach((commit, i) => commitRow(p, commit, below + i * 12));
+    const step = rowH + 3;
+    data.commits.slice(0, Math.max(0, Math.floor((box.y + box.h - below + 3) / step))).forEach((commit, i) => commitRow(p, commit, below + i * step));
   } };
 
   const list = (title, rows) => paginate(rows, box.h - 14, 3).map((draw) => ({ title, links, draw(p) {
     p.text(title, box.x, box.y, YELLOW);
     draw(p, box.y + 14);
   } }));
-  const commits = list(words.latest, data.commits.map((commit) => ({ h: 11, draw: (p, y) => commitRow(p, commit, y + 1) })));
-  const repos = list(words.repos, data.repos.map((repo) => ({ h: 11, draw(p, y) {
-    const when = `${words.pushed} ${ago(repo.pushed, lang)}`, end = measure(when);
-    const name = fit(repo.name, box.w - end - 60);
+  const commits = list(words.latest, data.commits.map((commit) => ({ h: rowH + 2, draw: (p, y) => commitRow(p, commit, y + 1) })));
+  const repos = list(words.repos, data.repos.map((repo) => ({ h: rowH + 2, draw(p, y) {
+    const when = `${words.pushed} ${ago(repo.pushed, lang)}`, end = measure(when), below = narrow ? LINE : 0;
+    const name = fit(repo.name, narrow ? box.w : box.w - end - 60);
     p.text(name, box.x, y + 1, WHITE);
-    p.text(fit(repo.language, box.w - end - measure(name) - 16), box.x + measure(name) + 8, y + 1, AQUA);
-    p.text(when, box.x + box.w - end, y + 1, GRAY);
-    p.hot(box.x - 3, y - 1, box.w + 6, 12, { href: repo.url });
+    p.text(repo.language, box.x + (narrow ? 0 : measure(name) + 8), y + 1 + below, AQUA);
+    p.text(when, box.x + box.w - end, y + 1 + below, GRAY);
+    p.hot(box.x - 3, y - 1, box.w + 6, rowH + 3, { href: repo.url });
   } })));
   return [wall, ...commits, ...repos];
 }
 
 const BUILDERS = { about, projects, experience, skills, contact, github };
 
-// How big the panel is in GUI pixels, and how many device pixels one of them takes.
-// width and height are those of the view in device pixels, ratio is devicePixelRatio.
+// How big the panel is in GUI pixels, and how many pixels of the picture one of them takes.
+// width and height are those of the picture, ratio is its number of pixels per CSS pixel.
 export function panelSize(width, height, ratio, touch) {
-  const px = Math.max(touch ? Math.ceil(1.5 * ratio) : 2, Math.floor(Math.min(width / 615, height / 342)));
+  const px = touch ? Math.max(1, Math.round(1.5 * ratio)) : Math.max(2, Math.floor(Math.min(width / 615, height / 342)));
+  const upright = height > width;
   return {
     px,
-    w: Math.max(240, Math.min(480, Math.floor(width * (touch ? 0.7 : 0.86) / px))),
-    h: Math.max(150, Math.min(260, Math.floor(height * (touch ? 0.86 : 0.76) / px)))
+    w: Math.max(200, Math.min(480, Math.floor(width * (touch ? 0.94 : 0.86) / px))),
+    h: Math.max(150, Math.min(upright ? 400 : 260, Math.floor(height * (touch ? (upright ? 0.8 : 0.9) : 0.76) / px)))
   };
+}
+
+// ---- Name tags in the world: { canvas, width, height }, sizes in font pixels ----
+function tag(lines, pad) {
+  const width = Math.max(...lines.map(({ text, size }) => measure(text) * size)) + 2 * pad;
+  const height = lines.reduce((sum, { size }) => sum + LINE * size, 2 * pad - 1);
+  const p = new Painter(width, height, 6);
+  p.rect(0, 0, width, height, "rgba(0,0,0,0.45)");
+  let y = pad;
+  for (const { text, size, color } of lines) {
+    p.text(text, (width - measure(text) * size) / 2, y, color, { size });
+    y += LINE * size;
+  }
+  return { canvas: p.canvas, width, height };
+}
+export const nameTag = (text) => tag([{ text, size: 1, color: WHITE }], 2);
+export function namePlaque(portfolio, lang) {
+  const { canvas, width, height } = tag([
+    { text: inLang(portfolio.owner, lang), size: 3, color: YELLOW },
+    { text: inLang(portfolio.role, lang), size: 2, color: WHITE },
+    { text: "@akasymov", size: 2, color: AQUA }
+  ], 5);
+  return { canvas, width: width / 2, height: height / 2 };
 }
 
 // Draws one page. section: an entry of LANTERN_SECTIONS. env: { lang, portfolio,
 // github, imageOf(project), go(page), close() }; github is null while it loads and
-// false when it failed. Returns { canvas, rects, pages, page, hover(rect | null) }.
+// false when it failed. Returns { canvas, rects, pages, page, project, hover(rect | null) }.
 export function drawPanel(section, page, env, { w, h, scale }) {
-  const p = new Painter(w, h, scale);
   const words = WORDS[env.lang];
   const boxFor = (footer) => ({ x: 16, y: 24, w: w - 32, h: h - 39 - footer });
-  // The footer is there only when there is something to put on it.
-  let footer = 0;
+  // The footer holds the link buttons and the page arrows: in one row, or in two on a
+  // narrow panel. Without either there is none.
+  const arrow = env.touch ? { w: 46, h: 26 } : { w: 23, h: 13 };
+  const rowH = env.touch ? 28 : 21;
   let pages = BUILDERS[section.id](env, boxFor(0));
-  if (pages.length > 1 || pages[0].links?.length) { footer = 21; pages = BUILDERS[section.id](env, boxFor(footer)); }
+  const hasLinks = pages.some(({ links }) => links?.length), paged = pages.length > 1;
+  const pager = 2 * arrow.w + 12 + measure("00/00");
+  const linkW = ({ label }) => Math.max(80, measure(label) + 16);
+  const stacked = hasLinks && pages.some(({ links = [] }) => links.reduce((sum, link) => sum + linkW(link) + 4, 0) > w - 14 - pager);
+  const footer = hasLinks || paged ? (stacked ? rowH + 22 : rowH) : 0;
+  if (footer) pages = BUILDERS[section.id](env, boxFor(footer));
+  else if (pages[0].height) { // a short text gets a low panel
+    h -= boxFor(0).h - pages[0].height;
+    pages = BUILDERS[section.id](env, boxFor(0));
+  }
+  const p = new Painter(w, h, scale);
   page = Math.min(page, pages.length - 1);
-  const { title, links = [], draw } = pages[page];
+  const { title, project, links = [], draw } = pages[page];
 
   // Background tiles, darkened so that the text stands out; then the content; then
   // the window over both, as the game draws its advancement screen.
@@ -471,41 +570,53 @@ export function drawPanel(section, page, env, { w, h, scale }) {
 
   const name = inLang(section.title, env.lang);
   p.text(fit(title && title !== name ? `${name}: ${title}` : name, w - 34), 8, 6, TITLE, { shadow: false });
-  p.spriteButton(CROSS, CROSS_LIT, w - 18, 2, 14, 14, { action: env.close });
+  p.spriteButton(CROSS, CROSS_LIT, w - 18, 2, 14, 14, { action: env.close }, env.touch ? 9 : 0);
 
-  if (footer) {
-    let right = w - 7;
-    if (pages.length > 1) {
-      const count = `${page + 1}/${pages.length}`, room = measure(`${pages.length}/${pages.length}`);
-      p.spriteButton(NEXT, NEXT_LIT, right - 23, h - 23, 23, 13, { action: () => env.go(page + 1) });
-      p.text(count, right - 29 - room + Math.floor((room - measure(count)) / 2), h - 20, TITLE, { shadow: false });
-      p.spriteButton(BACK, BACK_LIT, right - 58 - room, h - 23, 23, 13, { action: () => env.go(page - 1) });
-      right -= 64 + room;
-    }
+  let right = w - 7;
+  if (paged) {
+    const count = `${page + 1}/${pages.length}`, y = h - 5 - Math.ceil(rowH / 2) - Math.floor(arrow.h / 2), around = env.touch ? 3 : 2;
+    const middle = stacked ? Math.floor(w / 2) : w - 7 - Math.floor(pager / 2);
+    const from = middle - Math.floor(pager / 2), to = from + pager;
+    p.spriteButton(BACK, BACK_LIT, from, y, arrow.w, arrow.h, { action: () => env.go(page - 1) }, around);
+    p.spriteButton(NEXT, NEXT_LIT, to - arrow.w, y, arrow.w, arrow.h, { action: () => env.go(page + 1) }, around);
+    p.text(count, middle - Math.floor(measure(count) / 2), y + Math.floor(arrow.h / 2) - 3, TITLE, { shadow: false });
+    if (!stacked) right = from - 4;
+  }
+  if (links.length) {
+    const y = h - 6 - footer + (stacked ? 0 : Math.floor((rowH - 21) / 2)) + 1;
+    const free = right - 7 - 4 * (links.length - 1), wanted = links.reduce((sum, link) => sum + linkW(link), 0);
     let x = 7;
-    const widest = Math.floor((right - x - 4 * (links.length - 1)) / Math.max(1, links.length));
-    for (const { label, href } of links) {
-      const width = Math.min(widest, Math.max(80, measure(label) + 16));
-      p.button(label, x, h - 26, width, { href });
+    for (const link of links) {
+      const width = Math.floor(stacked || wanted > free ? free / links.length : linkW(link));
+      p.button(link.label, x, y, width, { href: link.href });
       x += width + 4;
     }
-    if (!links.length && measure(words.flip) < right - x) p.text(words.flip, x + 2, h - 20, TITLE, { shadow: false });
-  }
+  } else if (paged && !env.touch && measure(words.flip) < right - 9) p.text(words.flip, 9, h - 20, TITLE, { shadow: false });
 
-  // Redraws only the place under the crosshair. Returns whether the canvas changed.
-  let hovered = null, under = null;
+  // Redraws only the places that change. Returns whether the canvas changed.
+  let hovered = null, clean = null, dirty = [];
+  const tooltip = (rect) => {
+    const tw = measure(rect.tip) + 8, x = Math.max(2, Math.min(w - tw - 2, Math.round(rect.x / scale) - 4)), y = Math.max(2, Math.round(rect.y / scale) - 19);
+    p.rect(x, y + 1, tw, 14, "#100010"); p.rect(x + 1, y, tw - 2, 16, "#100010");
+    p.rect(x + 1, y + 1, tw - 2, 1, "#2c0863"); p.rect(x + 1, y + 14, tw - 2, 1, "#24075a");
+    p.rect(x + 1, y + 1, 1, 14, "#2c0863"); p.rect(x + tw - 2, y + 1, 1, 14, "#2c0863");
+    p.text(rect.tip, x + 4, y + 4);
+    return { x: x * scale, y: y * scale, w: tw * scale, h: 16 * scale };
+  };
   const hover = (rect) => {
     if (rect === hovered) return false;
-    p.ctx.save(); p.ctx.resetTransform();
-    if (hovered) p.ctx.drawImage(under, hovered.x, hovered.y);
-    if (rect) {
-      under = Object.assign(document.createElement("canvas"), { width: rect.w, height: rect.h });
-      under.getContext("2d").drawImage(p.canvas, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+    if (!clean) {
+      clean = Object.assign(document.createElement("canvas"), { width: p.canvas.width, height: p.canvas.height });
+      clean.getContext("2d").drawImage(p.canvas, 0, 0);
     }
+    p.ctx.save(); p.ctx.resetTransform();
+    for (const d of dirty) { p.ctx.clearRect(d.x, d.y, d.w, d.h); p.ctx.drawImage(clean, d.x, d.y, d.w, d.h, d.x, d.y, d.w, d.h); }
     p.ctx.restore();
+    dirty = rect ? [rect] : [];
     rect?.lit();
+    if (rect?.tip) dirty.push(tooltip(rect));
     hovered = rect;
     return true;
   };
-  return { canvas: p.canvas, rects: p.rects, pages: pages.length, page, hover };
+  return { canvas: p.canvas, rects: p.rects, pages: pages.length, page, project, hover, scale, inner };
 }

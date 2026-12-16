@@ -7,9 +7,10 @@ import { createWorld, sortFarToNear, image } from "./world.js";
 import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
 import { createPostFx } from "./postfx.js";
 import { onChange, setSetting, settings } from "./settings.js";
+import { portfolio } from "./portfolio.js";
 
-// Bump this whenever shipping changes; check the console to confirm a fresh load.
-console.log("[voxel] build 38 — lanterns raised, link buttons = label + arrow-square sized to text");
+
+
 
 const canvas = document.querySelector("#world");
 const startScreen = document.querySelector("#start-screen");
@@ -237,217 +238,6 @@ const LANTERN_SECTIONS = [
   { id: "contact", title: { en: "Contact", ru: "Контакты" }, kanji: "縁", color: 0x8be05a, icon: "paper" }
 ];
 
-const portfolio = {
-  owner: { en: "Abdurakhman Kasymov", ru: "Абдурахман Касымов" },
-  role: { en: "Full-Stack Web Developer", ru: "Full-Stack веб-разработчик" },
-  tagline: {
-    en: "AI-first full-stack developer — I design, build, and ship production web products end to end.",
-    ru: "Full-stack разработчик с упором на ИИ — проектирую, разрабатываю и запускаю веб-продукты от и до."
-  },
-  links: {
-    telegram: "https://t.me/itskasy",
-    email: "mailto:abdurahmankasymov0501@gmail.com",
-    github: "https://github.com/ahksm"
-  },
-  resume: null, // set to "./assets/portfolio/resume.pdf" once provided
-  projects: [
-    {
-      slug: "kartext",
-      title: "Kartext",
-      role: { en: "Solo founder & engineer", ru: "Основатель и инженер (соло)" },
-      paused: true,
-      tags: ["Python", "Next.js 15", "Telegram Mini App", "Multimodal AI", "Uzum Pay", "Postgres", "Docker · Hetzner"],
-      blurb: {
-        en: "An AI co-pilot for sellers on Uzum, Uzbekistan's largest marketplace. Upload one product photo and Kartext generates a complete, marketplace-valid listing — title, attributes, category, description — then layers analytics, a token economy, and payments on top. Built solo: the multimodal AI pipeline, a reverse-engineered XLSM importer, Uzum Pay integration, and full production infra.",
-        ru: "AI-помощник для продавцов на Uzum — крупнейшем маркетплейсе Узбекистана. Загрузите одно фото товара, и Kartext соберёт полную, валидную карточку — заголовок, атрибуты, категорию, описание, — а сверху аналитика, токен-экономика и платежи. Сделал в одиночку: мультимодальный AI-пайплайн, реверс-инжиниринг XLSM-импортёра, интеграцию Uzum Pay и всю продакшен-инфраструктуру."
-      }
-    },
-    {
-      slug: "ironlab",
-      title: "IronLab",
-      role: { en: "Solo full-stack engineer", ru: "Full-stack разработчик (соло)" },
-      live: "https://ironlab.uz",
-      tags: ["Next.js 14", "NestJS", "Prisma", "Postgres", "aiogram", "Zoom / Meet", "Three.js"],
-      blurb: {
-        en: "An end-to-end digital-agency platform: marketing site, client portal, CRM/admin panel, and a Telegram bot + Mini App, all on one shared API. Omnichannel chat threads web and Telegram into a single conversation, timezone-aware scheduling auto-provisions Zoom/Meet links, and the Mini App logs in passwordlessly via signed initData.",
-        ru: "Платформа для диджитал-агентства от и до: маркетинговый сайт, клиентский портал, CRM/админка и Telegram-бот + Mini App на едином API. Омниканальный чат объединяет веб и Telegram в одну переписку, планировщик с учётом часовых поясов сам создаёт ссылки Zoom/Meet, а вход в Mini App — без пароля через подписанные initData."
-      }
-    },
-    {
-      slug: "anilay",
-      title: "Anilay",
-      role: { en: "Backend engineer (+ partial frontend)", ru: "Бэкенд-инженер (+ частично фронтенд)" },
-      live: "https://anilay.com",
-      tags: ["Go · Fiber", "Postgres (raw SQL)", "Redis", "LiveKit", "WebSockets", "Next.js"],
-      blurb: {
-        en: "An anime community — discovery and watch-tracking fused with a Discord-style chat and voice stack. I built the Go backend: a from-scratch real-time messaging system (WebSocket hub + Redis pub/sub that survives deploys), a raw-SQL data layer over Postgres, self-hosted LiveKit voice, and a coin economy with gamification — plus part of the Next.js frontend. (Team project.)",
-        ru: "Сообщество для любителей аниме — поиск и трекинг просмотра вместе с чатом и голосом в стиле Discord. Я сделал бэкенд на Go: систему реального времени с нуля (WebSocket-хаб + Redis pub/sub, переживающий деплои), слой данных на чистом SQL поверх Postgres, self-hosted голос на LiveKit и монетную экономику с геймификацией — плюс часть фронтенда на Next.js. (Командный проект.)"
-      }
-    },
-    {
-      slug: "montix",
-      title: "Montix",
-      role: { en: "Frontend developer", ru: "Фронтенд-разработчик" },
-      live: "https://montix.ai",
-      tags: ["Next.js 16", "React 19", "TypeScript", "Tailwind 4", "Framer Motion", "fal.ai"],
-      blurb: {
-        en: "A premium SaaS for AI image & video generation — a templates marketplace, a credit economy, and tiered subscriptions. I built the entire 19-route frontend: the generation suite, billing, partner program, and admin panel, with a custom gold-on-black design system and live fal.ai integration.",
-        ru: "Премиум SaaS для генерации изображений и видео с ИИ — маркетплейс шаблонов, кредитная экономика и подписки. Я сделал весь фронтенд из 19 страниц: студию генерации, биллинг, партнёрскую программу и админку, с фирменной золото-чёрной дизайн-системой и живой интеграцией fal.ai."
-      }
-    },
-    {
-      slug: "moodo",
-      title: "Moodo",
-      role: { en: "Full-stack developer", ru: "Full-stack разработчик" },
-      live: "https://moodo.uz",
-      tags: ["Marketplace", "Next.js", "Multi-vendor", "Catalog & filters", "Mobile web"],
-      blurb: {
-        en: "A flowers-and-gifts marketplace for Tashkent — curated bouquets from verified florists with one-hour delivery. A rich storefront with faceted catalog filters and one-click checkout, multi-vendor seller onboarding, and a responsive web + mobile experience.",
-        ru: "Маркетплейс цветов и подарков для Ташкента — авторские букеты от проверенных флористов с доставкой за час. Витрина с богатым каталогом и фасетными фильтрами, оформление в один клик, онбординг продавцов и адаптивный веб + мобайл."
-      }
-    }
-  ],
-  skills: {
-    en: [
-      "Languages — TypeScript, Python, Go",
-      "Frontend — Next.js, React, Tailwind, Three.js",
-      "Backend — NestJS, Go / Fiber, Node, REST APIs",
-      "Data — PostgreSQL, Prisma, raw SQL, Redis",
-      "AI — multimodal vision, generative imaging, LLM tool-use",
-      "Realtime — WebSockets, Redis pub/sub, LiveKit voice",
-      "Infra — Docker, Hetzner, Nginx, Cloudflare R2, CI/CD",
-      "Integrations — Telegram bots & Mini Apps, payments, OAuth"
-    ],
-    ru: [
-      "Языки — TypeScript, Python, Go",
-      "Фронтенд — Next.js, React, Tailwind, Three.js",
-      "Бэкенд — NestJS, Go / Fiber, Node, REST API",
-      "Данные — PostgreSQL, Prisma, raw SQL, Redis",
-      "ИИ — мультимодальное зрение, генерация, LLM tool-use",
-      "Реалтайм — WebSockets, Redis pub/sub, голос LiveKit",
-      "Инфра — Docker, Hetzner, Nginx, Cloudflare R2, CI/CD",
-      "Интеграции — Telegram-боты и Mini Apps, платежи, OAuth"
-    ]
-  },
-  about: {
-    en: [
-      "Abdurakhman Kasymov (@akasymov) — full-stack web developer (b. 2005), based in Tashkent, Uzbekistan (UTC+5).",
-      "",
-      "I build AI-first products end to end: backend, web, mobile, and the infrastructure they run on. My recent work weaves AI in directly — multimodal vision, generative imaging, and LLM tool-use inside real, shipping products.",
-      "",
-      "I like owning the whole stack — from reverse-engineering a marketplace importer to self-hosting real-time voice and running production ops.",
-      "",
-      "Languages: Uzbek (native), Russian (C2), English (B2).",
-      "",
-      "Open to new opportunities — let's build something."
-    ],
-    ru: [
-      "Абдурахман Касымов (@akasymov) — full-stack веб-разработчик (2005 г.р.), Ташкент, Узбекистан (UTC+5).",
-      "",
-      "Создаю продукты с упором на ИИ целиком: бэкенд, веб, мобильные приложения и инфраструктуру. В последних проектах ИИ встроен напрямую — мультимодальное зрение, генерация изображений и инструментальные вызовы LLM в реальных продуктах.",
-      "",
-      "Люблю владеть всем стеком — от реверс-инжиниринга импортёра маркетплейса до self-hosted голоса в реальном времени и эксплуатации в продакшене.",
-      "",
-      "Языки: узбекский (родной), русский (C2), английский (B2).",
-      "",
-      "Открыт к новым возможностям — давайте создадим что-то."
-    ]
-  },
-  experience: [
-    {
-      company: "Codico", dates: { en: "Jul 2025 — Feb 2026", ru: "Июль 2025 — Февраль 2026" },
-      role: { en: "Frontend Developer", ru: "Frontend-разработчик" },
-      bullets: {
-        en: [
-          "Built the client side of a web app — UI plus backend-API integration.",
-          "Designed and shipped a new, more optimized and usable interface, improving UX and performance.",
-          "Optimized existing UI and data-rendering logic for speed.",
-          "Built and configured WordPress sites for clients (themes, plugins, custom requirements)."
-        ],
-        ru: [
-          "Разрабатывал клиентскую часть веб-приложения: интерфейс и интеграцию с backend-API.",
-          "Спроектировал и внедрил новый, более оптимизированный и удобный интерфейс, улучшив UX и производительность.",
-          "Оптимизировал интерфейс и логику отображения данных для повышения скорости.",
-          "Разрабатывал и настраивал сайты на WordPress: темы, плагины, пользовательские требования."
-        ]
-      }
-    },
-    {
-      company: "Web Themes Development", dates: { en: "Oct 2023 — Apr 2025", ru: "Октябрь 2023 — Апрель 2025" },
-      role: { en: "Full-Stack Developer", ru: "Full-stack разработчик" },
-      bullets: {
-        en: [
-          "Built and maintained WordPress client sites with custom solutions.",
-          "Created custom plugins and modules tailored to client business logic.",
-          "Worked on the company's internal web products.",
-          "Used Laravel on the backend and Vue.js / React for interactive UIs.",
-          "Integrated and configured services and APIs for stable, scalable projects."
-        ],
-        ru: [
-          "Разрабатывал и поддерживал клиентские сайты на WordPress с индивидуальными решениями.",
-          "Создавал кастомные плагины и модули под бизнес-логику клиентов.",
-          "Работал над внутренними продуктами компании.",
-          "Использовал Laravel на бэкенде и Vue.js / React для интерактивных интерфейсов.",
-          "Интегрировал и настраивал сервисы и API для стабильной и масштабируемой работы."
-        ]
-      }
-    },
-    {
-      company: "amoCRM", live: "https://www.amocrm.ru", dates: { en: "Aug 2023 — Sep 2023", ru: "Август 2023 — Сентябрь 2023" },
-      role: { en: "Backend Developer", ru: "Разработчик бэкенда" },
-      bullets: {
-        en: [
-          "Developed and integrated backend solutions for amoCRM in PHP (Mezzio, Laravel).",
-          "Worked in a dev team on new features and optimizing existing ones.",
-          "Tested and debugged code for stable applications.",
-          "Documented solutions and processes for the team."
-        ],
-        ru: [
-          "Разработка и интеграция бэкенд-решений для amoCRM на PHP (Mezzio, Laravel).",
-          "Работа в команде над новыми функциями и оптимизацией существующих.",
-          "Тестирование и отладка кода для стабильной работы.",
-          "Документирование решений и процессов для команды."
-        ]
-      }
-    },
-    {
-      company: "Onebuy.io", live: "https://dev.onebuy.io", dates: { en: "Aug 2022 — Jul 2023", ru: "Август 2022 — Июль 2023" },
-      role: { en: "Junior Full-Stack Web Developer", ru: "Junior Full-Stack Web разработчик" },
-      bullets: {
-        en: [
-          "Helped build the company web platform — features and UI improvements.",
-          "Built and maintained the Vue 3 frontend with interactive, usable UIs.",
-          "Worked on the Laravel 9–10 backend: business logic, APIs, data handling.",
-          "Helped create a unified interface/component standard for consistency.",
-          "Implemented client-server logic and optimized modules for stability and performance."
-        ],
-        ru: [
-          "Участвовал в разработке веб-платформы компании: функциональность и улучшение интерфейса.",
-          "Разрабатывал и поддерживал frontend на Vue 3: интерактивные, удобные интерфейсы.",
-          "Работал с backend на Laravel 9–10: бизнес-логика, API, обработка данных.",
-          "Участвовал в создании унифицированного стандарта интерфейсов и компонентов.",
-          "Реализовывал логику клиент-сервер; оптимизировал модули для стабильности и производительности."
-        ]
-      }
-    },
-    {
-      company: { en: "Education", ru: "Образование" },
-      bullets: {
-        en: [
-          "TUIT — Computer Engineering / IT service (distance), expected 2027.",
-          "PROWEB — Web programming course (2023).",
-          "School #145."
-        ],
-        ru: [
-          "ТУИТ — Компьютерный инжиниринг / ИТ-сервис (заочно), ожидается 2027.",
-          "PROWEB — Курс веб-программирования (2023).",
-          "Школа №145."
-        ]
-      }
-    }
-  ]
-};
-
 // ---- i18n: language state + helpers ----
 let lang = "en";
 function L(v) {
@@ -455,7 +245,7 @@ function L(v) {
 }
 const UI = {
   en: {
-    eyebrow: "Full-Stack Web Developer · AI-first",
+    eyebrow: "Full-Stack Engineer · ERP & B2B SaaS",
     summary: "Step onto a floating shrine and explore my work. A fox-fire spirit guides you between glowing lanterns — click one to read about me, my projects, my stack, and how to get in touch.",
     enter: "Enter World",
     contactIntro: "Let's build something together.",
@@ -464,7 +254,7 @@ const UI = {
     hint: '<span class="key">M</span> Music&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">H</span> Help&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">T</span> Day/Night'
   },
   ru: {
-    eyebrow: "Full-Stack веб-разработчик · AI-first",
+    eyebrow: "Full-Stack инженер · ERP и B2B SaaS",
     summary: "Войдите в плавающее святилище и исследуйте мои работы. Лисий огонёк ведёт вас между светящимися фонарями — нажмите на любой, чтобы узнать обо мне, проектах, стеке и как со мной связаться.",
     enter: "Войти в мир",
     contactIntro: "Давайте создадим что-то вместе.",

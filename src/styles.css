@@ -342,21 +342,21 @@ a {
   padding-top: calc(var(--px) * 4);
 }
 
-.pause {
+.pause-menu {
   display: grid;
   grid-template-columns: repeat(2, auto);
   gap: calc(var(--px) * 4) calc(var(--px) * 8);
   margin-top: calc((var(--cy) * 2 - var(--px) * 166) * 0.25);
 }
 
-.pause h2 {
+.pause-menu h2 {
   grid-column: 1 / -1;
   height: calc(var(--px) * 18);
   margin-top: calc(var(--px) * 22);
   text-align: center;
 }
 
-.pause .wide { grid-column: 1 / -1; width: calc(var(--px) * 204); }
+.pause-menu .wide { grid-column: 1 / -1; width: calc(var(--px) * 204); }
 
 /* Server list */
 .server {
@@ -381,7 +381,7 @@ a {
 .server-name { position: absolute; top: calc(var(--px) * 2); left: calc(var(--px) * 37); color: #fff; }
 .server-name span { color: #808080; }
 .server-address { position: absolute; top: calc(var(--px) * 2); right: calc(var(--px) * 19); }
-.server-motd { position: absolute; left: calc(var(--px) * 37); right: calc(var(--px) * 4); overflow: hidden; white-space: nowrap; }
+.server-motd { position: absolute; left: calc(var(--px) * 37); right: calc(var(--px) * 4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .server-motd { top: calc(var(--px) * 22); }
 .server-motd.role { top: calc(var(--px) * 13); color: #fff; }
 .server-ping { position: absolute; top: calc(var(--px) * 2); right: calc(var(--px) * 4); width: calc(var(--px) * 10); height: calc(var(--px) * 8); background: url(../assets/minecraft/textures/gui/sprites/server_list/ping_5.png) 0 0 / 100% 100%; }
@@ -786,15 +786,15 @@ a {
 .touch .chat { top: var(--top); bottom: auto; left: var(--left); width: calc(var(--cx) - 66px - var(--left)); }
 .touch .chat p { animation-duration: 7s; }
 /* An open panel fills a phone's screen. */
-.touch.reading :is(.chat, .action-bar, .item-name, .hotbar, .stats) { visibility: hidden; }
-.reading .mc-toast.tutorial,
-.menu:not([hidden]) ~ .toasts .tutorial { visibility: hidden; }
+.touch.reading :is(.chat, .action-bar, .item-name, .hotbar, .stats, .toasts),
+.touch .menu:not([hidden]) ~ .chat,
+.reading .mc-toast.tutorial { visibility: hidden; }
 .touch .icon-keys { background-image: url(../assets/minecraft/textures/gui/controls/up.png); }
 .touch .icon-mouse { background-image: url(../assets/minecraft/textures/item/ender_eye.png); }
 
 @media (orientation: portrait) {
   .touch .toasts { top: calc(var(--top) + 52px); }
-  .touch .chat { top: auto; bottom: calc(var(--bottom) + var(--px) * 50 + 200px); width: calc(100vw - var(--px) * 40); }
+  .touch .chat { top: calc(var(--top) + 52px + var(--px) * 66); width: calc(100vw - var(--px) * 40); } /* below two toasts, above the name at the spawn */
 }
 
 /* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */
@@ -804,8 +804,8 @@ a {
   .splash { top: 62%; }
   .title-buttons { top: calc(var(--px) * 64); }
   .title-about { top: calc(var(--px) * 159); }
-  .pause { margin-top: calc((var(--cy) * 2 - var(--bottom) - var(--px) * 134) * 0.4); }
-  .pause h2 { margin-top: 0; height: calc(var(--px) * 12); }
+  .pause-menu { margin-top: calc((var(--cy) * 2 - var(--bottom) - var(--px) * 134) * 0.4); }
+  .pause-menu h2 { margin-top: 0; height: calc(var(--px) * 12); }
   .menu-title { height: calc(var(--px) * 20); line-height: calc(var(--px) * 19); }
   .menu-footer { min-height: calc(var(--px) * 25); }
   .menu[data-screen="advancements"] .menu-title,
@@ -821,7 +821,7 @@ a {
   .title-buttons { top: auto; bottom: calc(var(--bottom) + var(--cy) * 0.42); left: calc(var(--cx) - var(--wide) / 2); width: var(--wide); }
   .title-buttons .icon-button { position: relative; left: auto; }
   .title-buttons .half { width: calc(50% - var(--px) * 2); }
-  .title-buttons .icon-button ~ .half { width: calc(50% - var(--px) * 14); }
+  .title-buttons .icon-button ~ .half { flex: 1 1 auto; width: auto; }
   .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 22); display: grid; place-items: center; }
   .title-version { bottom: calc(var(--px) * 10 + var(--bottom)); }
   .splash { top: 108%; left: 72%; transform: rotate(-12deg) scale(calc(1.15 * var(--fit, 1))); animation-name: splash-small; }
@@ -829,9 +829,9 @@ a {
   .button.wide { width: var(--wide); }
   .options-grid { grid-template-columns: auto; }
   .options-grid > * { width: calc(var(--px) * 180); }
-  .pause { gap: calc(var(--px) * 4); width: var(--wide); grid-template-columns: 1fr 1fr; margin-top: calc(var(--cy) * 0.3); }
-  .pause .wide,
-  .pause .half { width: 100%; }
+  .pause-menu { gap: calc(var(--px) * 4); width: var(--wide); grid-template-columns: 1fr 1fr; margin-top: calc(var(--cy) * 0.3); }
+  .pause-menu .wide,
+  .pause-menu .half { width: 100%; }
   .menu-footer { padding: calc(var(--px) * 6) calc((100vw - var(--wide)) / 2); }
   .menu-footer .button { flex: 1 1 40%; }
   .menu-footer .button:first-child:not(.half) { flex-basis: 100%; }

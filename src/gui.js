@@ -70,6 +70,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     menu.hidden = !SCREENS[name];
     menu.dataset.screen = name;
     menu.replaceChildren(...(SCREENS[name]?.() ?? []));
+    $("#toasts").hidden = name !== null; // they would cover the buttons
+    if (!name) nextToast();
     if (!menu.hidden) {
       menu.tabIndex = -1;
       menu.focus();
@@ -99,6 +101,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     trail.length = 0;
     atTitle = true;
     $("#hud").hidden = true;
+    $("#chat").replaceChildren();
     pickSplash();
     show("title");
   }
@@ -135,7 +138,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   const SCREENS = {
     pause: () => [
-      el("div", { className: "pause" },
+      el("div", { className: "pause-menu" },
         el("h2", { textContent: t("menu.game") }),
         button(t("menu.returnToGame"), play, { className: "wide" }),
         opens("advancements", t("gui.advancements"), "half"),
@@ -319,8 +322,9 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   const shown = []; // slot -> toast or undefined
   const waiting = [];
 
-  // On a phone an open panel fills the screen, so toasts wait until it is closed.
+  // Toasts wait while a menu is open, on a phone also while a panel fills the screen.
   let reading = false;
+  const isTouch = () => document.body.classList.contains("touch");
   function setReading(on) {
     if (reading === on) return;
     reading = on;
@@ -329,8 +333,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   }
 
   function nextToast() {
-    if (reading && document.body.classList.contains("touch")) return;
-    const slots = Math.min(5, Math.max(2, Math.floor(window.innerHeight / guiPixel() / 32) - 3));
+    if (screen || (isTouch() && reading)) return;
+    const slots = isTouch() ? 2 : Math.min(5, Math.max(2, Math.floor(window.innerHeight / guiPixel() / 32) - 3));
     while (waiting.length) {
       const slot = Array.from({ length: slots }, (_, i) => i).find((i) => !shown[i]);
       if (slot === undefined) return;
@@ -370,7 +374,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     if (lines.length > 1) name.style.top = px(15 - lines.length * 4.5);
     showToast(el("div", { className: `mc-toast ${lines.length > 1 ? "long" : ""}` },
       itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(`toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
-    if (!atTitle) {
+    if (!atTitle && !isTouch()) { // a phone has no room to say it twice
       const [before, after] = t(`chat.${a.frame}`, t("chat.player")).split("%s");
       chat(before, el("span", { className: a.frame === "challenge" ? "purple" : "green", textContent: `[${pick(a.title)}]` }), after);
     }
@@ -418,7 +422,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const line = el("p", { onanimationend: () => line.remove() }, ...parts);
     const log = $("#chat");
     log.append(line);
-    const room = document.body.classList.contains("touch") ? 4 : 8;
+    const room = isTouch() ? 4 : 8;
     while (log.children.length > room) log.firstChild.remove();
   }
 

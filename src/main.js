@@ -503,8 +503,7 @@ function screenChanged(name) {
   }
   modalOpen = name !== null;
   if (!modalOpen) return;
-  releaseKeys();
-  if (document.pointerLockElement) document.exitPointerLock();
+  releasePointer();
 }
 
 function releaseKeys() {
@@ -522,11 +521,18 @@ function capturePointer() {
     if (!gui.screen && !controls.isLocked) canvas.requestPointerLock()?.catch?.(() => {});
   }, lockAfter - performance.now());
 }
+let released = false; // the pointer was given back by us, not by the visitor's Esc
+function releasePointer() {
+  releaseKeys();
+  if (!document.pointerLockElement) return;
+  released = true;
+  document.exitPointerLock();
+}
 document.addEventListener("pointerlockerror", () => { if (!gui.screen) gui.actionBar(t("bar.resume"), true); });
-controls.addEventListener("lock", () => { if (gui.screen) document.exitPointerLock(); else gui.actionBar(""); });
+controls.addEventListener("lock", () => { if (gui.screen) releasePointer(); else gui.actionBar(""); });
 controls.addEventListener("unlock", () => {
   releaseKeys();
-  if (gui.screen) return; // a menu has asked for the pointer
+  if (released) { released = false; return; }
   lockAfter = performance.now() + 1350;
   if (panelOpen() && document.hasFocus()) { // Esc closes the panel first, as it does with any screen of the game
     closeHologram();
@@ -641,6 +647,7 @@ window.addEventListener("keydown", (event) => {
   if (event.repeat) return;
 
   if (code === "Escape") {
+    lockAfter = Math.max(lockAfter, performance.now() + 300);
     if (panelOpen()) closeHologram(); else gui.open("pause");
   } else if (code === "KeyE" && panelOpen()) {
     closeHologram();
@@ -651,7 +658,7 @@ window.addEventListener("keydown", (event) => {
     if (now - lastForwardTap < 280) sprintLatch = true;
     lastForwardTap = now;
   } else if (code === "Space") {
-    wantJump = true;
+    wantJump = controls.isLocked;
   } else if (command) {
     // not a shortcut of ours
   } else if (/^Digit[1-9]$/.test(code)) {
@@ -2092,6 +2099,7 @@ function pageHologram(dir) {
 
 // Tells the interface what the visitor is reading.
 function pageRead() {
+  tutorial.read = true;
   gui.pageRead(hologramSection, hologramSection === "projects" ? portfolio.projects[hologramPage].slug : undefined);
 }
 
@@ -2991,11 +2999,11 @@ function greet() {
 }
 
 // Each hint stays until it has been followed, or for half a minute.
-const tutorial = { step: 0, shown: false, time: 0, moved: 0, turned: 0, usedSlot: false, view: new THREE.Quaternion() };
+const tutorial = { step: 0, shown: false, time: 0, moved: 0, turned: 0, usedSlot: false, read: false, view: new THREE.Quaternion() };
 const TUTORIAL = [
   { id: "move", toast: "keys", done: () => tutorial.moved > 4 },
   { id: "look", toast: "mouse", done: () => tutorial.turned > 0.8 },
-  { id: "lantern", toast: "lantern", done: () => panelOpen() },
+  { id: "lantern", toast: "lantern", done: () => tutorial.read },
   { id: "slots", toast: "map", done: () => tutorial.usedSlot },
   { id: "fly", toast: "wings", done: () => player.flying }
 ];
@@ -3008,7 +3016,7 @@ function showTutorialStep() {
     saveProgress();
     return;
   }
-  Object.assign(tutorial, { shown: true, time: 0, moved: 0, turned: 0, usedSlot: false });
+  Object.assign(tutorial, { shown: true, time: 0, moved: 0, turned: 0, usedSlot: false, read: false });
   const text = (key) => (IS_TOUCH && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
   gui.tutorial(step.toast, text(`tutorial.${step.id}`), text(`tutorial.${step.id}.text`));
 }

@@ -1,0 +1,611 @@
+// Turns the imported Minecraft world into a few merged meshes: hidden faces are
+// dropped, smooth light and corner shading are baked per vertex as the game does,
+// and a winter pass covers everything open to the sky with snow.
+import * as THREE from "three";
+
+const PX = 16;
+const CHUNK = 34;
+const DIRS = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
+const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6];
+const FACE_NAMES = ["down", "up", "north", "south", "west", "east"];
+// Corner order of the game's own block renderer (counter-clockwise from outside).
+const CORNERS = {
+  down: [[0, 0, 1], [0, 0, 0], [1, 0, 0], [1, 0, 1]],
+  up: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]],
+  north: [[1, 1, 0], [1, 0, 0], [0, 0, 0], [0, 1, 0]],
+  south: [[0, 1, 1], [0, 0, 1], [1, 0, 1], [1, 1, 1]],
+  west: [[0, 1, 0], [0, 0, 0], [0, 0, 1], [0, 1, 1]],
+  east: [[1, 1, 1], [1, 0, 1], [1, 0, 0], [1, 1, 0]]
+};
+// Texture coordinates of a point (0..16) seen from each side.
+const PROJECT = [
+  (x, y, z) => [x, 16 - z], (x, y, z) => [x, z], (x, y) => [16 - x, 16 - y],
+  (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
+];
+const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9) };
+const WHITE = [1, 1, 1];
+
+const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/.test(n);
+const isGlass = (n) => /^glass$|_stained_glass$/.test(n);
+const isPane = (n) => /glass_pane$/.test(n);
+const isFluid = (n) => n === "water" || n === "lava";
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|flower_pot|_carpet$|anvil|chest$|lantern$|banner/.test(n);
+const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
+
+function emission(name) {
+  if (/^(glowstone|sea_lantern|lava|lantern|jack_o_lantern|shroomlight)$/.test(name)) return 15;
+  if (/torch$|fire$/.test(name)) return 14;
+  if (name === "ender_chest") return 7;
+  return 0;
+}
+
+function tintFor(name) {
+  if (/^(grass_block|short_grass|tall_grass|fern|large_fern)$/.test(name)) return TINT.grass;
+  if (name === "birch_leaves") return TINT.birch;
+  if (name === "spruce_leaves") return TINT.spruce;
+  if (/_leaves$|vine/.test(name)) return TINT.foliage;
+  return WHITE;
+}
+
+// Cheap smooth noise for drifts, 0..1.
+function noise(x, z, scale) {
+  const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const fx = x / scale, fz = z / scale, ix = Math.floor(fx), iz = Math.floor(fz);
+  const u = fx - ix, v = fz - iz;
+  const a = hash(ix, iz) * (1 - u) + hash(ix + 1, iz) * u;
+  const b = hash(ix, iz + 1) * (1 - u) + hash(ix + 1, iz + 1) * u;
+  return a * (1 - v) + b * v;
+}
+
+// ---------- Textures: one array texture, one layer per 16x16 tile ----------
+
+class TextureLayers {
+  constructor(base) { this.base = base; this.info = new Map(); this.tiles = []; }
+
+  add(name, tiles, alpha) {
+    const info = { layer: this.tiles.length, frames: tiles.length, alpha };
+    this.tiles.push(...tiles);
+    this.info.set(name, info);
+    return info;
+  }
+
+  async load(paths) {
+    await Promise.all([...paths].map(async (path) => {
+      const canvas = await image(`${this.base}/${path}.png`);
+      const frames = Math.max(1, Math.floor(canvas.height / canvas.width));
+      const tiles = [];
+      for (let f = 0; f < frames; f += 1) tiles.push(tile(canvas, 0, f * canvas.width, canvas.width));
+      if (path === "block/lava_still") for (let f = frames - 2; f > 0; f -= 1) tiles.push(tiles[f]); // plays back and forth
+      this.add(path, tiles, alphaClass(tiles[0]));
+    }));
+  }
+
+  texture() {
+    const size = PX * PX * 4;
+    const data = new Uint8Array(size * this.tiles.length);
+    this.tiles.forEach((t, i) => data.set(bleed(t), i * size));
+    const texture = new THREE.DataArrayTexture(data, PX, PX, this.tiles.length);
+    texture.format = THREE.RGBAFormat;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    return texture;
+  }
+}
+
+export function image(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = img.width; c.height = img.height;
+      c.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0);
+      resolve(c);
+    };
+    img.onerror = () => reject(new Error(`no image ${src}`));
+    img.src = src;
+  });
+}
+
+function tile(source, sx, sy, size) {
+  const c = document.createElement("canvas");
+  c.width = c.height = PX;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.imageSmoothingEnabled = false;
+  x.drawImage(source, sx, sy, size, size, 0, 0, PX, PX);
+  return x.getImageData(0, 0, PX, PX).data;
+}
+
+function alphaClass(t) {
+  let cut = false;
+  for (let i = 3; i < t.length; i += 4) {
+    if (t[i] > 0 && t[i] < 255) return "blend";
+    if (t[i] === 0) cut = true;
+  }
+  return cut ? "cutout" : "solid";
+}
+
+// Gives see-through pixels the average colour so that mipmaps get no dark rims.
+function bleed(t) {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < t.length; i += 4) if (t[i + 3]) { r += t[i]; g += t[i + 1]; b += t[i + 2]; n += 1; }
+  if (!n || n === PX * PX) return t;
+  const out = new Uint8ClampedArray(t);
+  for (let i = 0; i < t.length; i += 4) if (!t[i + 3]) { out[i] = r / n; out[i + 1] = g / n; out[i + 2] = b / n; }
+  return out;
+}
+
+// Sixteen variants of a glass tile: the frame stays only on unconnected edges
+// (bit 1 left, 2 right, 4 bottom, 8 top).
+function glassTiles(base) {
+  const at = (x, y) => (y * PX + x) * 4;
+  const copy = (to, i, j) => { for (let k = 0; k < 4; k += 1) to[i + k] = base[j + k]; };
+  const inner = new Uint8ClampedArray(base);
+  const E = PX - 1;
+  for (let i = 0; i < PX; i += 1) { copy(inner, at(i, 0), at(i, 1)); copy(inner, at(i, E), at(i, E - 1)); }
+  for (let i = 0; i < PX; i += 1) { copy(inner, at(0, i), at(1, Math.min(E - 1, Math.max(1, i)))); copy(inner, at(E, i), at(E - 1, Math.min(E - 1, Math.max(1, i)))); }
+  return Array.from({ length: 16 }, (_, mask) => {
+    const t = new Uint8ClampedArray(inner);
+    for (let i = 0; i < PX; i += 1) {
+      if (mask & 1) copy(t, at(0, i), at(0, i));
+      if (mask & 2) copy(t, at(E, i), at(E, i));
+      if (mask & 4) copy(t, at(i, E), at(i, E));
+      if (mask & 8) copy(t, at(i, 0), at(i, 0));
+    }
+    return t;
+  });
+}
+
+// Chests and shulker boxes are entities in the game; cut their sheets into tiles.
+async function entityTiles(layers, texturesBase) {
+  const compose = (name, sheet, draws) => {
+    const c = document.createElement("canvas"); c.width = c.height = PX;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    for (const [sx, sy, w, h, dx, dy, flip] of draws) {
+      x.save();
+      if (flip) { x.translate(0, dy + h); x.scale(1, -1); x.drawImage(sheet, sx, sy, w, h, dx, 0, w, h); }
+      else x.drawImage(sheet, sx, sy, w, h, dx, dy, w, h);
+      x.restore();
+    }
+    layers.add(name, [x.getImageData(0, 0, PX, PX).data], "solid");
+  };
+  const [ender, shulker] = await Promise.all(["entity/chest/ender", "entity/shulker/shulker_purple"].map((p) => image(`${texturesBase}/${p}.png`)));
+  const chestSide = (sx) => [[sx, 33, 14, 10, 1, 6, true], [sx, 14, 14, 5, 1, 2, true]];
+  compose("chest/top", ender, [[28, 0, 14, 14, 1, 1]]);
+  compose("chest/front", ender, [...chestSide(42), [1, 1, 2, 4, 7, 5]]);
+  compose("chest/side", ender, chestSide(0));
+  compose("shulker/top", shulker, [[16, 0, 16, 16, 0, 0]]);
+  compose("shulker/side", shulker, [[0, 44, 16, 8, 0, 8], [0, 16, 16, 12, 0, 0]]);
+}
+const box = (from, to, side, top, front = side) => ({
+  elements: [{ from, to, faces: { up: { texture: top }, down: { texture: top }, north: { texture: front }, south: { texture: side }, west: { texture: side }, east: { texture: side } } }],
+  textures: {}
+});
+const ENTITY_MODELS = {
+  ender_chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top", "chest/front"),
+  purple_shulker_box: box([0, 0, 0], [16, 16, 16], "shulker/side", "shulker/top")
+};
+const FACING = { north: 0, east: 90, south: 180, west: 270 };
+
+// ---------- Models -> quads ----------
+
+function rotate(p, axis, degrees) {
+  const a = (degrees * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), [x, y, z] = p;
+  if (axis === "x") return [x, y * c - z * s, y * s + z * c];
+  if (axis === "y") return [x * c + z * s, y, -x * s + z * c];
+  return [x * c - y * s, x * s + y * c, z];
+}
+
+function nearestDir(v) {
+  let best = 0, score = -Infinity;
+  DIRS.forEach((d, i) => { const s = d[0] * v[0] + d[1] * v[1] + d[2] * v[2]; if (s > score) { score = s; best = i; } });
+  return best;
+}
+
+// One model placed with the blockstate's x/y rotation -> quads centred on the cell.
+function modelQuads({ elements, textures }, rx, ry, uvLock, lift) {
+  const turn = (p) => rotate(rotate(p, "x", -rx), "y", -ry);
+  const texture = (ref) => { let t = ref; for (let i = 0; i < 8 && t?.startsWith("#"); i += 1) t = textures[t.slice(1)]; return t?.replace("minecraft:", ""); };
+  const quads = [];
+  elements.forEach((element, order) => {
+    const { from, to, rotation: r } = element;
+    for (const name of FACE_NAMES) {
+      const face = element.faces?.[name];
+      const tex = face && texture(face.texture);
+      if (!tex) continue;
+      const own = FACE_NAMES.indexOf(name);
+      const uv = face.uv ?? [...PROJECT[own](...CORNERS[name][0].map((c, i) => (c ? to[i] : from[i]))), ...PROJECT[own](...CORNERS[name][2].map((c, i) => (c ? to[i] : from[i])))];
+      const points = CORNERS[name].map((corner) => {
+        let p = corner.map((c, i) => (c ? to[i] : from[i]) - 8);
+        if (r) {
+          const o = r.origin.map((v) => v - 8);
+          let q = rotate(p.map((v, i) => v - o[i]), r.axis, r.angle);
+          if (r.rescale) { const k = 1 / Math.cos((r.angle * Math.PI) / 180); q = q.map((v, i) => ("xyz"[i] === r.axis ? v : v * k)); }
+          p = q.map((v, i) => v + o[i]);
+        }
+        return turn(p);
+      });
+      const e1 = points[1].map((v, i) => v - points[0][i]), e2 = points[2].map((v, i) => v - points[0][i]);
+      const n = new THREE.Vector3().crossVectors(new THREE.Vector3(...e1), new THREE.Vector3(...e2)).normalize().toArray();
+      const dir = nearestDir(n);
+      const straight = Math.abs(n[0] * DIRS[dir][0] + n[1] * DIRS[dir][1] + n[2] * DIRS[dir][2]) > 0.999;
+      // Overlay faces (grass sides) share the plane below them: lift them a hair.
+      const raise = order && /overlay/.test(tex) ? 0.02 : 0;
+      quads.push({
+        pos: points.map((p) => p.map((v, i) => (v + n[i] * raise + (i === 1 ? lift : 0)) / PX)),
+        uv: points.map((p, i) => {
+          if (uvLock && straight) return PROJECT[dir](p[0] + 8, p[1] + 8, p[2] + 8).map((v) => v / PX);
+          const j = (i + (face.rotation ?? 0) / 90) % 4;
+          return [(j < 2 ? uv[0] : uv[2]) / PX, (j === 0 || j === 3 ? uv[1] : uv[3]) / PX];
+        }),
+        normal: n, dir, straight, tex,
+        tint: face.tintindex !== undefined,
+        shade: element.shade === false ? 1 : SHADE[dir],
+        cull: face.cullface && !lift ? nearestDir(turn(DIRS[FACE_NAMES.indexOf(face.cullface)])) : -1
+      });
+    }
+  });
+  return quads;
+}
+
+// Collision boxes of a model, in cell units around the centre.
+function modelBoxes(model, rx, ry, tall) {
+  return model.elements.map(({ from, to }) => {
+    const a = rotate(rotate(from.map((v) => v - 8), "x", -rx), "y", -ry), b = rotate(rotate(to.map((v) => v - 8), "x", -rx), "y", -ry);
+    const lo = a.map((v, i) => Math.min(v, b[i]) / PX), hi = a.map((v, i) => Math.max(v, b[i]) / PX);
+    if (tall) { lo[1] = -0.5; hi[1] = 1; } // fences and walls cannot be jumped
+    return [...lo, ...hi];
+  });
+}
+
+// ---------- The world ----------
+
+export async function createWorld({ data, baker, texturesBase, collides, lamps = [] }) {
+  const [ccx, ccy, ccz] = data.center;
+  const pad = 2;
+  const lo = data.bounds.lo.map((v, i) => v - data.center[i] - pad), hi = data.bounds.hi.map((v, i) => v - data.center[i] + pad);
+  const [sx, sy, sz] = hi.map((v, i) => v - lo[i] + 1);
+  const layerSize = sx * sz;
+  const STEP = DIRS.map(([x, y, z]) => x + z * sx + y * layerSize);
+  const index = (x, y, z) => (x - lo[0]) + (z - lo[2]) * sx + (y - lo[1]) * layerSize;
+  const inside = (x, y, z) => x >= lo[0] && x <= hi[0] && y >= lo[1] && y <= hi[1] && z >= lo[2] && z <= hi[2];
+
+  // Cells hold palette index + 1; 0 is air.
+  const palette = data.palette.map(({ name, props, parts }) => ({ name, props, parts }));
+  const cells = new Uint16Array(sx * sy * sz);
+  for (const [x, y, z, p] of data.blocks) cells[index(x - ccx, y - ccy, z - ccz)] = p + 1;
+  const addType = (name, model, lift = 0) => palette.push({ name, props: null, parts: [{ model, x: 0, y: 0, lift }] });
+
+  // ---- Winter ----
+  const SNOW = [addType("snow", "block/snow_height2"), addType("snow", "block/snow_height4")];
+  const SNOW_ON_SLAB = addType("snow", "block/snow_height2", -8);
+  const SNOWY_GRASS = addType("grass_block", "block/grass_block_snow");
+  const ICE = addType("ice", "block/ice");
+  const heights = new Float32Array(layerSize).fill(-1e3); // top of the highest block, for snowfall
+  for (let z = lo[2]; z <= hi[2]; z += 1) {
+    for (let x = lo[0]; x <= hi[0]; x += 1) {
+      let canopy = false;
+      for (let y = hi[1] - 1; y >= lo[1]; y -= 1) {
+        const i = index(x, y, z);
+        const type = cells[i] && palette[cells[i] - 1];
+        if (!type) continue;
+        const { name } = type;
+        if (isPlant(name)) { if (!canopy || noise(x, z, 3) > 0.35) cells[i] = 0; continue; }
+        const column = (x - lo[0]) + (z - lo[2]) * sx;
+        if (heights[column] < -999) heights[column] = y + 0.5;
+        if (name === "water") { if (!canopy) cells[i] = ICE; break; }
+        if (isThin(name)) continue;
+        const slab = /_slab$/.test(name) && type.props?.type === "bottom";
+        const bare = isFluid(name) || emission(name) || /_stairs$/.test(name);
+        if (!bare && !cells[i + layerSize]) {
+          const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
+          const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;
+          if (keep) cells[i + layerSize] = slab ? SNOW_ON_SLAB : SNOW[!isCanopy(name) && n > 0.55 ? 1 : 0];
+        }
+        if (!isCanopy(name)) break;
+        canopy = true;
+      }
+    }
+  }
+  const snowTypes = new Set([...SNOW, SNOW_ON_SLAB]);
+  const grassTypes = new Set(palette.flatMap((t, i) => (t.name === "grass_block" ? [i + 1] : [])));
+  for (let i = 0; i < cells.length - layerSize; i += 1) {
+    if (grassTypes.has(cells[i]) && snowTypes.has(cells[i + layerSize])) cells[i] = SNOWY_GRASS;
+  }
+
+  // ---- Block types: quads, collision, textures ----
+  const layers = new TextureLayers(texturesBase);
+  await entityTiles(layers, texturesBase);
+  const wanted = new Set(["block/water_still", "block/lava_still"]);
+  for (const type of palette) {
+    const { name } = type;
+    type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
+    type.emit = emission(name);
+    type.tint = tintFor(name);
+    if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
+    type.quads = []; type.boxes = [];
+    const tall = /_fence$|_wall$|_fence_gate$/.test(name);
+    for (const part of type.parts) {
+      let model = ENTITY_MODELS[name], { x, y } = part;
+      if (model) y = FACING[type.props?.facing] ?? 0;
+      else model = await baker.model(part.model);
+      type.boxes.push(...modelBoxes(model, x, y, tall));
+      if (!type.glass && !type.pane && !type.fluid) type.quads.push(...modelQuads(model, x, y, /_stairs$/.test(name), part.lift ?? 0));
+    }
+    for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
+  }
+  await layers.load(wanted);
+  for (const type of palette) {
+    if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(layers.tiles[layers.info.get(type.tex).layer]), "blend");
+    const cube = type.boxes.some((b) => b.every((v, i) => Math.abs(v) === 0.5));
+    type.cube = cube && !type.pane && !type.fluid;
+    type.opaque = type.cube && !type.glass && type.quads.every((q) => /overlay/.test(q.tex) || layers.info.get(q.tex).alpha === "solid");
+    type.shadesCorners = type.cube && !type.glass && type.name !== "ice";
+    type.stopsLight = type.opaque || /_slab$|_stairs$/.test(type.name);
+    type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && collides(type.name);
+  }
+  const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
+
+  // ---- Light: the game's flood fill, 15 levels, separately for sky and lamps ----
+  const flood = (seed) => {
+    const light = new Uint8Array(cells.length);
+    const levels = Array.from({ length: 16 }, () => []);
+    const put = (i, level) => { if (level > light[i]) { light[i] = level; levels[level].push(i); } };
+    seed(put);
+    for (let level = 15; level > 1; level -= 1) {
+      for (const i of levels[level]) {
+        if (light[i] !== level) continue;
+        const x = i % sx, z = Math.floor((i % layerSize) / sx), y = Math.floor(i / layerSize);
+        for (let d = 0; d < 6; d += 1) {
+          const [dx, dy, dz] = DIRS[d];
+          if (x + dx < 0 || x + dx >= sx || y + dy < 0 || y + dy >= sy || z + dz < 0 || z + dz >= sz) continue;
+          const j = i + STEP[d], type = at(j);
+          if (light[j] >= level - 1 || type?.stopsLight) continue;
+          put(j, level - 1 - (type?.name.endsWith("_leaves") ? 1 : 0));
+        }
+      }
+    }
+    // Slabs and stairs stop light but have visible faces inside their own cell.
+    for (let i = layerSize; i < cells.length - layerSize; i += 1) {
+      const type = at(i);
+      if (type?.stopsLight && !type.opaque) light[i] = Math.max(light[i], ...STEP.map((s) => light[i + s]));
+    }
+    return light;
+  };
+  const sky = flood((put) => {
+    for (let c = 0; c < layerSize; c += 1) {
+      let level = 15;
+      for (let y = sy - 1; y >= 0 && level > 0; y -= 1) {
+        const i = c + y * layerSize, type = at(i);
+        if (type?.stopsLight) break;
+        if (type?.name.endsWith("_leaves")) level -= 1;
+        if (level > 0) put(i, level);
+      }
+    }
+  });
+  const lamp = flood((put) => {
+    for (let i = 0; i < cells.length; i += 1) { const e = at(i)?.emit; if (e) put(i, e); }
+    for (const [x, y, z] of lamps) if (inside(x, y, z)) put(index(x, y, z), 14);
+  });
+  const lightAt = (x, y, z) => {
+    const [a, b, c] = [Math.round(x), Math.round(y), Math.round(z)];
+    return inside(a, b, c) ? [sky[index(a, b, c)] / 15, lamp[index(a, b, c)] / 15] : [1, 0];
+  };
+
+  // Light and corner shading at one vertex: the four cells in front of the face,
+  // weighted by distance (at a block corner that is the plain average).
+  const out = [0, 0, 0];
+  const sample = (p, q, bx, by, bz) => {
+    const own = [bx, by, bz];
+    if (!q.straight) { const i = index(bx, by, bz); out[0] = sky[i] / 15; out[1] = lamp[i] / 15; out[2] = 1; return; }
+    const a = q.dir >> 1, axis = a === 0 ? 1 : a === 1 ? 2 : 0; // down/up -> y, north/south -> z, west/east -> x
+    const b = (axis + 1) % 3, c = (axis + 2) % 3;
+    const cell = [0, 0, 0];
+    cell[axis] = Math.floor(p[axis] + 0.5 + 0.01 * DIRS[q.dir][axis]);
+    const b0 = Math.floor(p[b]), c0 = Math.floor(p[c]), fb = p[b] - b0, fc = p[c] - c0;
+    const blocked = [false, false, false, false], idx = [0, 0, 0, 0];
+    for (let k = 0; k < 4; k += 1) {
+      cell[b] = b0 + (k & 1); cell[c] = c0 + (k >> 1);
+      idx[k] = inside(...cell) ? index(...cell) : -1;
+      blocked[k] = idx[k] >= 0 && Boolean(at(idx[k])?.shadesCorners);
+    }
+    const diagonal = (b0 + 1 === own[b] ? 0 : 1) + (c0 + 1 === own[c] ? 0 : 2);
+    if (fb && fc && blocked[diagonal ^ 1] && blocked[diagonal ^ 2]) blocked[diagonal] = true;
+    let s = 0, l = 0, ao = 0, w = 0;
+    for (let k = 0; k < 4; k += 1) {
+      const weight = (k & 1 ? fb : 1 - fb) * (k >> 1 ? fc : 1 - fc);
+      if (!weight) continue;
+      ao += weight * (blocked[k] ? 0.2 : 1);
+      if (blocked[k]) continue;
+      s += weight * (idx[k] < 0 ? 15 : sky[idx[k]]); l += weight * (idx[k] < 0 ? 0 : lamp[idx[k]]); w += weight;
+    }
+    if (w < 0.01) { const i = index(bx, by, bz); s = sky[i]; l = lamp[i]; w = 1; }
+    out[0] = s / w / 15; out[1] = l / w / 15; out[2] = ao;
+  };
+
+  // ---- Meshing ----
+  const builders = new Map();
+  const builder = (kind, x, y, z) => {
+    const key = kind === "blend" ? kind : `${kind}|${Math.floor((x - lo[0]) / CHUNK)}|${Math.floor((y - lo[1]) / CHUNK)}|${Math.floor((z - lo[2]) / CHUNK)}`;
+    if (!builders.has(key)) builders.set(key, Object.assign(new Builder(), { kind }));
+    return builders.get(key);
+  };
+  const emit = (q, info, type, x, y, z, wave = 0, variant = 0) => {
+    const b = builder(info.alpha, x, y, z);
+    const ao = [];
+    b.grow();
+    for (let k = 0; k < 4; k += 1) {
+      const p = [q.pos[k][0] + x, q.pos[k][1] + y, q.pos[k][2] + z];
+      sample(p, q, x, y, z);
+      ao.push(out[2] + (out[0] + out[1]) * 0.01);
+      b.vertex(p, q.normal, q.uv[k], info.layer + variant, variant || info.frames < 2 ? 1 : info.frames, wave, type.emit, out, q.shade, q.tint ? type.tint : WHITE);
+    }
+    b.quad(ao[0] + ao[2] < ao[1] + ao[3]);
+  };
+
+  for (let y = lo[1] + 1; y < hi[1]; y += 1) {
+    for (let z = lo[2] + 1; z < hi[2]; z += 1) {
+      for (let x = lo[0] + 1; x < hi[0]; x += 1) {
+        const i = index(x, y, z), type = at(i);
+        if (!type) continue;
+        if (type.glass) glassBlock(type, i, x, y, z);
+        else if (type.pane) glassPane(type, i, x, y, z);
+        else if (type.fluid) fluid(type, i, x, y, z);
+        else {
+          const wave = type.name.endsWith("_leaves") ? 1 : isPlant(type.name) ? 2 : type.name === "ice" ? 3 : 0;
+          for (const q of type.quads) {
+            if (q.cull >= 0) {
+              const next = at(i + STEP[q.cull]);
+              if (next?.opaque || (type.name === "ice" && next?.name === "ice") || (type.name === "snow" && next === type)) continue;
+            }
+            emit(q, layers.info.get(q.tex), type, x, y, z, wave);
+          }
+        }
+      }
+    }
+  }
+
+  function connects(i) { const t = at(i); return Boolean(t?.glass || t?.pane); }
+
+  function glassBlock(type, i, x, y, z) {
+    for (const f of GLASS_FACES) {
+      const next = at(i + STEP[f.dir]);
+      if (next?.glass || next?.pane || next?.opaque) continue;
+      const same = (v, s) => cells[i + s * (v[0] + v[2] * sx + v[1] * layerSize)] === cells[i];
+      const mask = (same(f.u, -1) ? 0 : 1) | (same(f.u, 1) ? 0 : 2) | (same(f.v, -1) ? 0 : 4) | (same(f.v, 1) ? 0 : 8);
+      emit(f, type.ctm, type, x, y, z, 3, mask);
+    }
+  }
+
+  function glassPane(type, i, x, y, z) {
+    const solid = (s) => Boolean(at(i + s)?.solid);
+    const arms = [[4, 5], [2, 3]].map(([a, b]) => [solid(STEP[a]), solid(STEP[b])]); // west/east, north/south
+    const alone = !arms.flat().some(Boolean);
+    arms.forEach(([back, front], k) => {
+      if (!back && !front && !(alone && k === 0)) return;
+      const from = back ? -0.5 : -0.0625, to = front ? 0.5 : 0.0625;
+      const a = k === 0 ? 1 : sx; // step along the sheet
+      const edges = (connects(i - a) ? 0 : 1) | (connects(i + a) ? 0 : 2) | (connects(i - layerSize) ? 0 : 4) | (connects(i + layerSize) ? 0 : 8);
+      const point = (s, t) => (k === 0 ? [s, t, 0] : [0, t, s]);
+      const ring = [[from, -0.5], [to, -0.5], [to, 0.5], [from, 0.5]];
+      const uv = ring.map(([s, t]) => [s + 0.5, 0.5 - t]);
+      const dir = k === 0 ? 3 : 4; // the winding above faces south, or west
+      for (const flip of [false, true]) {
+        const order = flip ? [1, 0, 3, 2] : [0, 1, 2, 3], d = flip ? dir ^ 1 : dir;
+        emit({ pos: order.map((n) => point(...ring[n])), uv: order.map((n) => uv[n]), normal: DIRS[d], dir: d, straight: true, shade: SHADE[d] }, type.ctm, type, x, y, z, 3, edges);
+      }
+    });
+  }
+
+  function fluid(type, i, x, y, z) {
+    const top = at(i + layerSize)?.name === type.name ? 0.5 : 0.375;
+    const info = layers.info.get(`block/${type.name}_still`);
+    for (const f of GLASS_FACES) {
+      const next = at(i + STEP[f.dir]);
+      if (next?.name === type.name || next?.opaque || (type.name === "water" && next?.name === "ice")) continue;
+      emit({ ...f, pos: f.pos.map(([a, b, c]) => [a, Math.min(b, top), c]), tint: type.name === "water" }, info, type, x, y, z);
+    }
+  }
+
+  const solids = new Set(), shapes = new Map();
+  for (let i = 0; i < cells.length; i += 1) {
+    const type = at(i);
+    if (!type?.solid) continue;
+    const key = `${(i % sx) + lo[0]},${Math.floor(i / layerSize) + lo[1]},${Math.floor((i % layerSize) / sx) + lo[2]}`;
+    solids.add(key);
+    if (!type.cube) shapes.set(key, type.boxes);
+  }
+
+  return {
+    group: new THREE.Group(),
+    texture: layers.texture(),
+    parts: [...builders.values()].map((b) => ({ kind: b.kind, geometry: b.geometry(), centers: b.kind === "blend" ? b.centers() : null })),
+    solids, shapes, lightAt,
+    heights: { data: heights, width: sx, depth: sz, x: lo[0], z: lo[2] },
+    bounds: { lo, hi }
+  };
+}
+
+const GLASS_FACES = [
+  { dir: 1, u: [1, 0, 0], v: [0, 0, -1] }, { dir: 0, u: [1, 0, 0], v: [0, 0, 1] },
+  { dir: 2, u: [-1, 0, 0], v: [0, 1, 0] }, { dir: 3, u: [1, 0, 0], v: [0, 1, 0] },
+  { dir: 5, u: [0, 0, -1], v: [0, 1, 0] }, { dir: 4, u: [0, 0, 1], v: [0, 1, 0] }
+].map((f) => ({
+  ...f, normal: DIRS[f.dir], straight: true, shade: SHADE[f.dir],
+  pos: [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => [0, 1, 2].map((i) => DIRS[f.dir][i] * 0.5 + f.u[i] * (s - 0.5) + f.v[i] * (t - 0.5))),
+  uv: [[0, 1], [1, 1], [1, 0], [0, 0]]
+}));
+
+// Growable vertex buffers.
+class Builder {
+  constructor() { this.n = 0; this.cap = 0; this.index = []; }
+
+  grow() {
+    if (this.n + 4 <= this.cap) return;
+    this.cap = Math.max(1024, this.cap * 2);
+    const bigger = (old, Type, size) => { const a = new Type(this.cap * size); if (old) a.set(old); return a; };
+    this.position = bigger(this.position, Float32Array, 3);
+    this.normal = bigger(this.normal, Int8Array, 4);
+    this.uv = bigger(this.uv, Float32Array, 2);
+    this.tex = bigger(this.tex, Uint16Array, 4);
+    this.light = bigger(this.light, Uint8Array, 4);
+    this.tint = bigger(this.tint, Uint8Array, 4);
+  }
+
+  vertex(p, n, uv, layer, frames, wave, emit, light, shade, tint) {
+    const i = this.n;
+    this.position.set(p, i * 3);
+    this.normal.set([n[0] * 127, n[1] * 127, n[2] * 127, 0], i * 4);
+    this.uv.set(uv, i * 2);
+    this.tex.set([layer, frames, wave, emit], i * 4);
+    this.light.set([light[0] * 255, light[1] * 255, light[2] * 255, shade * 255], i * 4);
+    this.tint.set([tint[0] * 255, tint[1] * 255, tint[2] * 255, 255], i * 4);
+    this.n += 1;
+  }
+
+  // Split the quad along the brighter diagonal, or corner shading looks lopsided.
+  quad(flip) {
+    const i = this.n - 4;
+    if (flip) this.index.push(i + 1, i + 2, i + 3, i + 1, i + 3, i);
+    else this.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+
+  geometry() {
+    const g = new THREE.BufferGeometry();
+    const set = (name, array, size, normalized) => g.setAttribute(name, new THREE.BufferAttribute(array.slice(0, this.n * size), size, normalized));
+    set("position", this.position, 3); set("normal", this.normal, 4, true); set("uv", this.uv, 2);
+    set("aTex", this.tex, 4); set("aLight", this.light, 4, true); set("aTint", this.tint, 4, true);
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.index), 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  centers() {
+    const c = new Float32Array((this.n / 4) * 3);
+    for (let q = 0; q < this.n / 4; q += 1) for (let k = 0; k < 3; k += 1) c[q * 3 + k] = (this.position[q * 12 + k] + this.position[q * 12 + 6 + k]) / 2;
+    return c;
+  }
+}
+
+// Draw order for see-through faces: far to near, by buckets of a quarter block.
+export function sortFarToNear(geometry, centers, eye) {
+  const count = centers.length / 3, buckets = 1024;
+  const start = new Uint32Array(buckets + 1), bucket = new Uint16Array(count);
+  for (let q = 0; q < count; q += 1) {
+    const d = Math.hypot(centers[q * 3] - eye.x, centers[q * 3 + 1] - eye.y, centers[q * 3 + 2] - eye.z);
+    bucket[q] = buckets - 1 - Math.min(buckets - 1, Math.floor(d * 4));
+    start[bucket[q] + 1] += 1;
+  }
+  for (let b = 0; b < buckets; b += 1) start[b + 1] += start[b];
+  const index = geometry.index.array;
+  for (let q = 0; q < count; q += 1) {
+    const o = start[bucket[q]] * 6, v = q * 4;
+    start[bucket[q]] += 1;
+    index[o] = v; index[o + 1] = v + 1; index[o + 2] = v + 2; index[o + 3] = v; index[o + 4] = v + 2; index[o + 5] = v + 3;
+  }
+  geometry.index.needsUpdate = true;
+}

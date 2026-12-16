@@ -14,7 +14,7 @@ MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 OUT = Path(__file__).resolve().parent.parent / "assets/minecraft"
 KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", "textures/environment/",
         "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/",
-        "font/include/")
+        "font/include/", "textures/entity/chest/ender.png", "textures/entity/shulker/shulker_purple.png")
 
 def get(url):
     with urllib.request.urlopen(url, timeout=300) as r:

@@ -397,7 +397,9 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   }
 
   function openLink(href) {
-    window.open(href, "_blank", "noopener");
+    const tab = href.startsWith("mailto:") ? null : window.open(href, "_blank");
+    if (tab) tab.opener = null;
+    else window.location.href = href; // mail, or a blocked new tab
     linkOpened(href);
   }
 
@@ -510,7 +512,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   return {
     get screen() { return screen; },
     get atTitle() { return atTitle; },
-    open, back, close, award, pageRead, linkOpened, setReading, chat, tutorial, showItemName, actionBar,
+    open, back, close, award, pageRead, openLink, linkOpened, setReading, chat, tutorial, showItemName, actionBar,
     buildHotbar, refreshHotbar, selectSlot,
     worldReady() { worldState("menu.singleplayer"); },
     worldFailed() { worldState("title.failed"); playButton.onclick = () => window.location.reload(); }

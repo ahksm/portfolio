@@ -725,7 +725,55 @@ a {
 .icon-map { background-image: url(../assets/minecraft/textures/item/filled_map.png); }
 .icon-wings { background-image: url(../assets/minecraft/textures/item/elytra.png); }
 
-/* ---------- Touch screens (the controls themselves: src/touch.js) ---------- */
+/* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
+   --dot is one sprite pixel; buttons are 22 of them wide. */
+.touch-ui {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  --left: max(12px, env(safe-area-inset-left)); --right: max(12px, env(safe-area-inset-right));
+  --bottom: max(14px, env(safe-area-inset-bottom)); --top: max(8px, env(safe-area-inset-top));
+}
+.touch-look { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.touch-button {
+  width: calc(var(--dot) * 22); height: calc(var(--dot) * 22); padding: 0; border: 0;
+  background: var(--normal) center / 100% 100% no-repeat; image-rendering: pixelated;
+  opacity: 0.72; pointer-events: auto; touch-action: none;
+}
+.touch-button.pressed { background-image: var(--pressed); opacity: 0.9; }
+.touch-pad { position: absolute; left: var(--left); bottom: var(--bottom); display: grid; grid-template-columns: repeat(3, calc(var(--dot) * 22)); touch-action: none; }
+.touch-pad .corner { visibility: hidden; }
+.touch-pad.forward .corner { visibility: visible; }
+.touch-right {
+  position: absolute; right: calc(var(--right) + var(--dot) * 8); bottom: calc(var(--bottom) + var(--dot) * 22);
+  display: grid; gap: calc(var(--dot) * 8);
+}
+.touch-right .up, .touch-right .down, .touch-ui.flying .touch-right .jump { display: none; }
+.touch-ui.flying .touch-right .up, .touch-ui.flying .touch-right .down { display: block; }
+.touch-ui.flying .touch-right { bottom: var(--bottom); }
+.touch-top { position: absolute; top: var(--top); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.touch-button.small {
+  display: grid; place-items: center; width: 44px; height: 36px;
+  background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); opacity: 1;
+}
+.touch-button.small.pressed { background: rgba(255, 255, 255, 0.35); }
+.touch-button .pause { width: 12px; height: 16px; background-size: 100% 100%; image-rendering: pixelated; }
+.touch-button .notes { position: relative; width: 24px; height: 24px; background-size: 24px 192px; image-rendering: pixelated; }
+.touch-button.off .notes { opacity: 0.55; }
+.touch-button.off .notes::after { content: ""; position: absolute; left: -3px; right: -3px; top: 11px; height: 3px; background: #ff5555; transform: rotate(-45deg); }
+.touch-reading { display: none; }
+.touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
+.touch-ui.reading .touch-reading { display: block; }
+.touch-reading .touch-button { position: absolute; opacity: 0.9; }
+.touch-reading .previous, .touch-reading .next { top: calc(50% - var(--dot) * 11); display: none; }
+.touch-ui.paged .previous, .touch-ui.paged .next { display: block; }
+.touch-reading .previous { left: var(--left); }
+.touch-reading .next { right: var(--right); }
+.touch-reading .close { top: var(--top); right: var(--right); width: 44px; height: 44px; }
+@media (orientation: portrait) {
+  .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
+  .touch-reading .previous, .touch-reading .next { top: auto; bottom: var(--bottom); }
+}
+
+/* ---------- The rest of the interface on touch screens ---------- */
 
 .touch .crosshair { display: none; }
 .touch .hotbar { z-index: 45; pointer-events: auto; }
@@ -737,8 +785,8 @@ a {
    chat and toasts stay out of both. */
 .touch .chat { top: var(--top); bottom: auto; left: var(--left); width: calc(var(--cx) - 66px - var(--left)); }
 .touch .chat p { animation-duration: 7s; }
-.touch.reading .chat,
-.touch.reading .action-bar { visibility: hidden; }
+/* An open panel fills a phone's screen. */
+.touch.reading :is(.chat, .action-bar, .item-name, .hotbar, .stats) { visibility: hidden; }
 .reading .mc-toast.tutorial,
 .menu:not([hidden]) ~ .toasts .tutorial { visibility: hidden; }
 .touch .icon-keys { background-image: url(../assets/minecraft/textures/gui/controls/up.png); }

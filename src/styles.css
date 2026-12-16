@@ -96,7 +96,7 @@ a {
   border: calc(var(--px) * 3) solid transparent;
   border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) / 0 repeat;
   text-align: center;
-  line-height: calc(var(--px) * 13);
+  line-height: calc(var(--px) * 14);
   white-space: nowrap;
   outline: none;
 }

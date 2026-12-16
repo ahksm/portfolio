@@ -68,7 +68,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     screen = name;
     title.hidden = name !== "title";
     menu.hidden = !SCREENS[name];
-    menu.className = `menu ${name}`;
+    menu.dataset.screen = name;
     menu.replaceChildren(...(SCREENS[name]?.() ?? []));
     if (!menu.hidden) {
       menu.tabIndex = -1;
@@ -416,7 +416,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const line = el("p", { onanimationend: () => line.remove() }, ...parts);
     const log = $("#chat");
     log.append(line);
-    while (log.children.length > 8) log.firstChild.remove();
+    const room = document.body.classList.contains("touch") ? 4 : 8;
+    while (log.children.length > room) log.firstChild.remove();
   }
 
   function flash(node, time) {

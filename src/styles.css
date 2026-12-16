@@ -216,6 +216,8 @@ a {
   top: calc(var(--px) * 30);
   left: calc(var(--cx) - var(--px) * 128);
   width: calc(var(--px) * 256);
+  z-index: 1; /* the splash lies over the buttons */
+  pointer-events: none;
 }
 
 .title-logo img {
@@ -244,6 +246,9 @@ a {
 @keyframes splash {
   to { transform: rotate(-20deg) scale(calc(1.7 * var(--fit, 1))); }
 }
+@keyframes splash-small {
+  to { transform: rotate(-12deg) scale(calc(1.08 * var(--fit, 1))); }
+}
 
 .title-buttons {
   position: absolute;
@@ -266,6 +271,9 @@ a {
   text-align: center;
   text-wrap: balance;
 }
+
+/* The dark line behind it is the one of the game's subtitles. */
+.title-about span { padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 .title-version,
 .title-credits {
@@ -367,6 +375,8 @@ a {
 
 .server[aria-selected="true"] { background: #000; outline: var(--px) solid #808080; outline-offset: calc(var(--px) * -1); }
 .server[aria-selected="true"]:focus-visible { outline-color: #fff; }
+.server-icon,
+.server-join { top: calc(var(--px) * 2); left: calc(var(--px) * 2); }
 .server-icon { position: absolute; width: calc(var(--px) * 32); height: calc(var(--px) * 32); image-rendering: auto; }
 .server-name { position: absolute; top: calc(var(--px) * 2); left: calc(var(--px) * 37); color: #fff; }
 .server-name span { color: #808080; }
@@ -726,9 +736,11 @@ a {
 /* The pause and sound buttons keep the middle of the top edge, the thumbs the lower corners:
    chat and toasts stay out of both. */
 .touch .chat { top: var(--top); bottom: auto; left: var(--left); width: calc(var(--cx) - 66px - var(--left)); }
+.touch .chat p { animation-duration: 7s; }
 .touch.reading .chat,
 .touch.reading .action-bar { visibility: hidden; }
-.reading .mc-toast.tutorial { visibility: hidden; }
+.reading .mc-toast.tutorial,
+.menu:not([hidden]) ~ .toasts .tutorial { visibility: hidden; }
 .touch .icon-keys { background-image: url(../assets/minecraft/textures/gui/controls/up.png); }
 .touch .icon-mouse { background-image: url(../assets/minecraft/textures/item/ender_eye.png); }
 
@@ -741,13 +753,14 @@ a {
 
 @media (max-height: 479px) {
   .title-logo { top: calc(var(--px) * 4); }
+  .splash { top: 62%; }
   .title-buttons { top: calc(var(--px) * 64); }
   .title-about { top: calc(var(--px) * 159); }
   .pause { margin-top: calc((var(--cy) * 2 - var(--bottom) - var(--px) * 134) * 0.4); }
   .pause h2 { margin-top: 0; height: calc(var(--px) * 12); }
   .menu-title { height: calc(var(--px) * 20); line-height: calc(var(--px) * 19); }
   .menu-footer { min-height: calc(var(--px) * 25); }
-  .menu.advancements .menu-title,
+  .menu[data-screen="advancements"] .menu-title,
   .adv-tab { display: none; }
 }
 
@@ -759,9 +772,11 @@ a {
   .title-logo { top: calc(var(--top) + var(--cy) * 0.16); left: calc(var(--px) * 5); width: calc(100vw - var(--px) * 14); }
   .title-buttons { top: auto; bottom: calc(var(--bottom) + var(--cy) * 0.42); left: calc(var(--cx) - var(--wide) / 2); width: var(--wide); }
   .title-buttons .icon-button { position: relative; left: auto; }
-  .title-buttons .half { flex: 1 1 40%; }
-  .title-buttons .icon-button ~ .half { flex-basis: 30%; }
-  .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 14); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 18); display: grid; place-items: center; }
+  .title-buttons .half { width: calc(50% - var(--px) * 2); }
+  .title-buttons .icon-button ~ .half { width: calc(50% - var(--px) * 14); }
+  .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 22); display: grid; place-items: center; }
+  .title-version { bottom: calc(var(--px) * 10 + var(--bottom)); }
+  .splash { top: 108%; left: 72%; transform: rotate(-12deg) scale(calc(1.15 * var(--fit, 1))); animation-name: splash-small; }
 
   .button.wide { width: var(--wide); }
   .options-grid { grid-template-columns: auto; }
@@ -772,7 +787,7 @@ a {
   .menu-footer { padding: calc(var(--px) * 6) calc((100vw - var(--wide)) / 2); }
   .menu-footer .button { flex: 1 1 40%; }
   .menu-footer .button:first-child:not(.half) { flex-basis: 100%; }
-  .row .key { width: calc(var(--px) * 88); }
+  .row .key { width: calc(var(--px) * 96); }
 
   /* The address takes the place of the tags, beside the name there is no room. */
   .server-address { top: calc(var(--px) * 22); right: auto; left: calc(var(--px) * 37); }

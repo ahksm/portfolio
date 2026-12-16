@@ -459,7 +459,7 @@ window.__voxel = { scene, camera, controls, blockMap, interactables, portalBlock
 
 // ---------- Entering and leaving the world ----------
 
-const playerView = camera.quaternion.clone(); // where the player looks, kept while the title screen has the camera
+let playerView = camera.quaternion.clone(); // where the player looks, kept while the title screen has the camera
 
 // "Singleplayer" on the title screen and "Back to Game" in the menus.
 function play() {
@@ -468,6 +468,7 @@ function play() {
   audio.unlock();
   if (fromTitle) {
     camera.quaternion.copy(playerView);
+    playerView = null;
     camera.position.set(player.pos.x, player.pos.y + PLAYER_EYE_HEIGHT, player.pos.z);
     audio.startPlaylist("game");
     if (IS_TOUCH) enterTouchMode();
@@ -478,8 +479,8 @@ function play() {
 
 // gui.js calls this whenever a menu or the title screen opens, and with null when the game goes on.
 function screenChanged(name) {
-  if (name === "title") {
-    playerView.copy(camera.quaternion);
+  if (name === "title" && !playerView) { // not when a menu goes back to the title screen
+    playerView = camera.quaternion.clone();
     closeHologram();
   }
   modalOpen = name !== null;
@@ -3487,11 +3488,12 @@ function showToast(message) {
   gui.actionBar(message);
 }
 
-// The title screen's panorama: a slow flight around the buildings.
+// The title screen's panorama: a slow flight around the island, starting on its sunny side.
 function updateTitleCamera(time) {
-  const angle = time * 0.02 + 1;
-  camera.position.set(Math.cos(angle) * 70, 74, Math.sin(angle) * 70);
-  camera.lookAt(0, 58, 0);
+  const angle = 0.8 + time * 0.03;
+  const distance = camera.aspect < 1 ? 100 : 84;
+  camera.position.set(Math.cos(angle) * distance, 78 + Math.sin(time * 0.1) * 3, Math.sin(angle) * distance);
+  camera.lookAt(0, 60, 0);
 }
 
 function animate() {

@@ -1,16 +1,16 @@
 import * as THREE from "three";
 import { PointerLockControls } from "../node_modules/three/examples/jsm/controls/PointerLockControls.js";
-import { EffectComposer } from "../node_modules/three/examples/jsm/postprocessing/EffectComposer.js";
-import { RenderPass } from "../node_modules/three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "../node_modules/three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "../node_modules/three/examples/jsm/postprocessing/OutputPass.js";
-import { ShaderPass } from "../node_modules/three/examples/jsm/postprocessing/ShaderPass.js";
 import { AudioEngine } from "./audio.js";
 import { loadMinecraftFont } from "./font.js";
 import { createModelBaker } from "./blockmodels.js";
+import { createWorld, sortFarToNear, image } from "./world.js";
+import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
+import { createPostFx } from "./postfx.js";
+import { onChange, setSetting, settings } from "./settings.js";
+import { portfolio } from "./portfolio.js";
 
-// Bump this whenever shipping changes; check the console to confirm a fresh load.
-console.log("[voxel] build 38 — lanterns raised, link buttons = label + arrow-square sized to text");
+
+
 
 const canvas = document.querySelector("#world");
 const startScreen = document.querySelector("#start-screen");
@@ -56,6 +56,7 @@ const PLAYER_HALF = 0.3; // half player width (0.6 wide, like Minecraft)
 const PLAYER_HEIGHT = 1.8;
 const MAX_BUILD_HEIGHT = 7;
 const REACH = 6;
+const FULL_CUBE = [[-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]];
 
 const MC_ASSETS = "./assets/minecraft";
 const BLOCK_TEXTURE_BASE = `${MC_ASSETS}/textures/block`;
@@ -190,9 +191,21 @@ let blockModels = {};
 // overworld renders this build (instanced) instead of the procedural islands.
 let importedWorld = null;        // { bounds, center, palette, blocks }
 let importedBanners = null;      // [ {x,y,z,wall,facing,rotation,base,patterns} ]
-const importedBaked = new Map(); // bakeKey -> { geometry, materials }
+let world = null;                 // merged meshes, collision and light (world.js)
+let sky = null;                   // sky, clouds, snowfall (sky.js)
+let glass = null;                 // the see-through mesh, re-sorted as the player moves
+const worldMaterials = [];
+const QUALITY = {
+  fancy: { shadow: 4096, samples: 4, rays: true, pixels: 3.8e6 },
+  fast: { shadow: 2048, samples: 0, rays: true, pixels: 1.5e6 },
+  off: { pixels: 3.8e6 }
+};
+let quality = "fancy";
+let pixelScale = 1;
+const frames = { time: 0, count: 0, warm: false };
+const rayColor = new THREE.Color();
 const importedSolids = new Set();// centered "x,y,z" keys for collision
-const importedShape = new Map(); // centered key -> [bottom,top] offsets in 0..1 (slabs/stairs)
+const importedShape = new Map(); // centered key -> collision boxes [x0,y0,z0,x1,y1,z1] of partial blocks
 const importedObjects = [];      // instanced meshes + banner meshes (cleared on dimension swap)
 let importedSpawn = null;        // THREE.Vector3 eye position
 
@@ -225,218 +238,6 @@ const LANTERN_SECTIONS = [
   { id: "contact", title: { en: "Contact", ru: "Контакты" }, kanji: "縁", color: 0x8be05a, icon: "paper" }
 ];
 
-const portfolio = {
-  owner: { en: "Abdurakhman Kasymov", ru: "Абдурахман Касымов" },
-  role: { en: "Full-Stack Web Developer", ru: "Full-Stack веб-разработчик" },
-  tagline: {
-    en: "AI-first full-stack developer — I design, build, and ship production web products end to end.",
-    ru: "Full-stack разработчик с упором на ИИ — проектирую, разрабатываю и запускаю веб-продукты от и до."
-  },
-  links: {
-    telegram: "https://t.me/itskasy",
-    email: "mailto:abdurahmankasymov0501@gmail.com",
-    github: "https://github.com/ahksm"
-  },
-  resume: null, // set to "./assets/portfolio/resume.pdf" once provided
-  projects: [
-    {
-      slug: "kartext",
-      title: "Kartext",
-      role: { en: "Solo founder & engineer", ru: "Основатель и инженер (соло)" },
-      live: "https://kartext.uz",
-      extra: "t.me/KartextBot",
-      tags: ["Python", "Next.js 15", "Telegram Mini App", "Multimodal AI", "Uzum Pay", "Postgres", "Docker · Hetzner"],
-      blurb: {
-        en: "An AI co-pilot for sellers on Uzum, Uzbekistan's largest marketplace. Upload one product photo and Kartext generates a complete, marketplace-valid listing — title, attributes, category, description — then layers analytics, a token economy, and payments on top. Built solo: the multimodal AI pipeline, a reverse-engineered XLSM importer, Uzum Pay integration, and full production infra.",
-        ru: "AI-помощник для продавцов на Uzum — крупнейшем маркетплейсе Узбекистана. Загрузите одно фото товара, и Kartext соберёт полную, валидную карточку — заголовок, атрибуты, категорию, описание, — а сверху аналитика, токен-экономика и платежи. Сделал в одиночку: мультимодальный AI-пайплайн, реверс-инжиниринг XLSM-импортёра, интеграцию Uzum Pay и всю продакшен-инфраструктуру."
-      }
-    },
-    {
-      slug: "ironlab",
-      title: "IronLab",
-      role: { en: "Solo full-stack engineer", ru: "Full-stack разработчик (соло)" },
-      live: "https://ironlab.uz",
-      tags: ["Next.js 14", "NestJS", "Prisma", "Postgres", "aiogram", "Zoom / Meet", "Three.js"],
-      blurb: {
-        en: "An end-to-end digital-agency platform: marketing site, client portal, CRM/admin panel, and a Telegram bot + Mini App, all on one shared API. Omnichannel chat threads web and Telegram into a single conversation, timezone-aware scheduling auto-provisions Zoom/Meet links, and the Mini App logs in passwordlessly via signed initData.",
-        ru: "Платформа для диджитал-агентства от и до: маркетинговый сайт, клиентский портал, CRM/админка и Telegram-бот + Mini App на едином API. Омниканальный чат объединяет веб и Telegram в одну переписку, планировщик с учётом часовых поясов сам создаёт ссылки Zoom/Meet, а вход в Mini App — без пароля через подписанные initData."
-      }
-    },
-    {
-      slug: "anilay",
-      title: "Anilay",
-      role: { en: "Backend engineer (+ partial frontend)", ru: "Бэкенд-инженер (+ частично фронтенд)" },
-      live: "https://anilay.com",
-      tags: ["Go · Fiber", "Postgres (raw SQL)", "Redis", "LiveKit", "WebSockets", "Next.js"],
-      blurb: {
-        en: "An anime community — discovery and watch-tracking fused with a Discord-style chat and voice stack. I built the Go backend: a from-scratch real-time messaging system (WebSocket hub + Redis pub/sub that survives deploys), a raw-SQL data layer over Postgres, self-hosted LiveKit voice, and a coin economy with gamification — plus part of the Next.js frontend. (Team project.)",
-        ru: "Сообщество для любителей аниме — поиск и трекинг просмотра вместе с чатом и голосом в стиле Discord. Я сделал бэкенд на Go: систему реального времени с нуля (WebSocket-хаб + Redis pub/sub, переживающий деплои), слой данных на чистом SQL поверх Postgres, self-hosted голос на LiveKit и монетную экономику с геймификацией — плюс часть фронтенда на Next.js. (Командный проект.)"
-      }
-    },
-    {
-      slug: "montix",
-      title: "Montix",
-      role: { en: "Frontend developer", ru: "Фронтенд-разработчик" },
-      live: "https://montix.ai",
-      tags: ["Next.js 16", "React 19", "TypeScript", "Tailwind 4", "Framer Motion", "fal.ai"],
-      blurb: {
-        en: "A premium SaaS for AI image & video generation — a templates marketplace, a credit economy, and tiered subscriptions. I built the entire 19-route frontend: the generation suite, billing, partner program, and admin panel, with a custom gold-on-black design system and live fal.ai integration.",
-        ru: "Премиум SaaS для генерации изображений и видео с ИИ — маркетплейс шаблонов, кредитная экономика и подписки. Я сделал весь фронтенд из 19 страниц: студию генерации, биллинг, партнёрскую программу и админку, с фирменной золото-чёрной дизайн-системой и живой интеграцией fal.ai."
-      }
-    },
-    {
-      slug: "moodo",
-      title: "Moodo",
-      role: { en: "Full-stack developer", ru: "Full-stack разработчик" },
-      live: "https://moodo.uz",
-      tags: ["Marketplace", "Next.js", "Multi-vendor", "Catalog & filters", "Mobile web"],
-      blurb: {
-        en: "A flowers-and-gifts marketplace for Tashkent — curated bouquets from verified florists with one-hour delivery. A rich storefront with faceted catalog filters and one-click checkout, multi-vendor seller onboarding, and a responsive web + mobile experience.",
-        ru: "Маркетплейс цветов и подарков для Ташкента — авторские букеты от проверенных флористов с доставкой за час. Витрина с богатым каталогом и фасетными фильтрами, оформление в один клик, онбординг продавцов и адаптивный веб + мобайл."
-      }
-    }
-  ],
-  skills: {
-    en: [
-      "Languages — TypeScript, Python, Go",
-      "Frontend — Next.js, React, Tailwind, Three.js",
-      "Backend — NestJS, Go / Fiber, Node, REST APIs",
-      "Data — PostgreSQL, Prisma, raw SQL, Redis",
-      "AI — multimodal vision, generative imaging, LLM tool-use",
-      "Realtime — WebSockets, Redis pub/sub, LiveKit voice",
-      "Infra — Docker, Hetzner, Nginx, Cloudflare R2, CI/CD",
-      "Integrations — Telegram bots & Mini Apps, payments, OAuth"
-    ],
-    ru: [
-      "Языки — TypeScript, Python, Go",
-      "Фронтенд — Next.js, React, Tailwind, Three.js",
-      "Бэкенд — NestJS, Go / Fiber, Node, REST API",
-      "Данные — PostgreSQL, Prisma, raw SQL, Redis",
-      "ИИ — мультимодальное зрение, генерация, LLM tool-use",
-      "Реалтайм — WebSockets, Redis pub/sub, голос LiveKit",
-      "Инфра — Docker, Hetzner, Nginx, Cloudflare R2, CI/CD",
-      "Интеграции — Telegram-боты и Mini Apps, платежи, OAuth"
-    ]
-  },
-  about: {
-    en: [
-      "Abdurakhman Kasymov (@akasymov) — full-stack web developer (b. 2005), based in Tashkent, Uzbekistan (UTC+5).",
-      "",
-      "I build AI-first products end to end: backend, web, mobile, and the infrastructure they run on. My recent work weaves AI in directly — multimodal vision, generative imaging, and LLM tool-use inside real, shipping products.",
-      "",
-      "I like owning the whole stack — from reverse-engineering a marketplace importer to self-hosting real-time voice and running production ops.",
-      "",
-      "Languages: Uzbek (native), Russian (C2), English (B2).",
-      "",
-      "Open to new opportunities — let's build something."
-    ],
-    ru: [
-      "Абдурахман Касымов (@akasymov) — full-stack веб-разработчик (2005 г.р.), Ташкент, Узбекистан (UTC+5).",
-      "",
-      "Создаю продукты с упором на ИИ целиком: бэкенд, веб, мобильные приложения и инфраструктуру. В последних проектах ИИ встроен напрямую — мультимодальное зрение, генерация изображений и инструментальные вызовы LLM в реальных продуктах.",
-      "",
-      "Люблю владеть всем стеком — от реверс-инжиниринга импортёра маркетплейса до self-hosted голоса в реальном времени и эксплуатации в продакшене.",
-      "",
-      "Языки: узбекский (родной), русский (C2), английский (B2).",
-      "",
-      "Открыт к новым возможностям — давайте создадим что-то."
-    ]
-  },
-  experience: [
-    {
-      company: "Codico", dates: { en: "Jul 2025 — Feb 2026", ru: "Июль 2025 — Февраль 2026" },
-      role: { en: "Frontend Developer", ru: "Frontend-разработчик" },
-      bullets: {
-        en: [
-          "Built the client side of a web app — UI plus backend-API integration.",
-          "Designed and shipped a new, more optimized and usable interface, improving UX and performance.",
-          "Optimized existing UI and data-rendering logic for speed.",
-          "Built and configured WordPress sites for clients (themes, plugins, custom requirements)."
-        ],
-        ru: [
-          "Разрабатывал клиентскую часть веб-приложения: интерфейс и интеграцию с backend-API.",
-          "Спроектировал и внедрил новый, более оптимизированный и удобный интерфейс, улучшив UX и производительность.",
-          "Оптимизировал интерфейс и логику отображения данных для повышения скорости.",
-          "Разрабатывал и настраивал сайты на WordPress: темы, плагины, пользовательские требования."
-        ]
-      }
-    },
-    {
-      company: "Web Themes Development", dates: { en: "Oct 2023 — Apr 2025", ru: "Октябрь 2023 — Апрель 2025" },
-      role: { en: "Full-Stack Developer", ru: "Full-stack разработчик" },
-      bullets: {
-        en: [
-          "Built and maintained WordPress client sites with custom solutions.",
-          "Created custom plugins and modules tailored to client business logic.",
-          "Worked on the company's internal web products.",
-          "Used Laravel on the backend and Vue.js / React for interactive UIs.",
-          "Integrated and configured services and APIs for stable, scalable projects."
-        ],
-        ru: [
-          "Разрабатывал и поддерживал клиентские сайты на WordPress с индивидуальными решениями.",
-          "Создавал кастомные плагины и модули под бизнес-логику клиентов.",
-          "Работал над внутренними продуктами компании.",
-          "Использовал Laravel на бэкенде и Vue.js / React для интерактивных интерфейсов.",
-          "Интегрировал и настраивал сервисы и API для стабильной и масштабируемой работы."
-        ]
-      }
-    },
-    {
-      company: "amoCRM", live: "https://www.amocrm.ru", dates: { en: "Aug 2023 — Sep 2023", ru: "Август 2023 — Сентябрь 2023" },
-      role: { en: "Backend Developer", ru: "Разработчик бэкенда" },
-      bullets: {
-        en: [
-          "Developed and integrated backend solutions for amoCRM in PHP (Mezzio, Laravel).",
-          "Worked in a dev team on new features and optimizing existing ones.",
-          "Tested and debugged code for stable applications.",
-          "Documented solutions and processes for the team."
-        ],
-        ru: [
-          "Разработка и интеграция бэкенд-решений для amoCRM на PHP (Mezzio, Laravel).",
-          "Работа в команде над новыми функциями и оптимизацией существующих.",
-          "Тестирование и отладка кода для стабильной работы.",
-          "Документирование решений и процессов для команды."
-        ]
-      }
-    },
-    {
-      company: "Onebuy.io", live: "https://dev.onebuy.io", dates: { en: "Aug 2022 — Jul 2023", ru: "Август 2022 — Июль 2023" },
-      role: { en: "Junior Full-Stack Web Developer", ru: "Junior Full-Stack Web разработчик" },
-      bullets: {
-        en: [
-          "Helped build the company web platform — features and UI improvements.",
-          "Built and maintained the Vue 3 frontend with interactive, usable UIs.",
-          "Worked on the Laravel 9–10 backend: business logic, APIs, data handling.",
-          "Helped create a unified interface/component standard for consistency.",
-          "Implemented client-server logic and optimized modules for stability and performance."
-        ],
-        ru: [
-          "Участвовал в разработке веб-платформы компании: функциональность и улучшение интерфейса.",
-          "Разрабатывал и поддерживал frontend на Vue 3: интерактивные, удобные интерфейсы.",
-          "Работал с backend на Laravel 9–10: бизнес-логика, API, обработка данных.",
-          "Участвовал в создании унифицированного стандарта интерфейсов и компонентов.",
-          "Реализовывал логику клиент-сервер; оптимизировал модули для стабильности и производительности."
-        ]
-      }
-    },
-    {
-      company: { en: "Education", ru: "Образование" },
-      bullets: {
-        en: [
-          "TUIT — Computer Engineering / IT service (distance), expected 2027.",
-          "PROWEB — Web programming course (2023).",
-          "School #145."
-        ],
-        ru: [
-          "ТУИТ — Компьютерный инжиниринг / ИТ-сервис (заочно), ожидается 2027.",
-          "PROWEB — Курс веб-программирования (2023).",
-          "Школа №145."
-        ]
-      }
-    }
-  ]
-};
-
 // ---- i18n: language state + helpers ----
 let lang = "en";
 function L(v) {
@@ -444,7 +245,7 @@ function L(v) {
 }
 const UI = {
   en: {
-    eyebrow: "Full-Stack Web Developer · AI-first",
+    eyebrow: "Full-Stack Engineer · ERP & B2B SaaS",
     summary: "Step onto a floating shrine and explore my work. A fox-fire spirit guides you between glowing lanterns — click one to read about me, my projects, my stack, and how to get in touch.",
     enter: "Enter World",
     contactIntro: "Let's build something together.",
@@ -453,7 +254,7 @@ const UI = {
     hint: '<span class="key">M</span> Music&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">H</span> Help&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">T</span> Day/Night'
   },
   ru: {
-    eyebrow: "Full-Stack веб-разработчик · AI-first",
+    eyebrow: "Full-Stack инженер · ERP и B2B SaaS",
     summary: "Войдите в плавающее святилище и исследуйте мои работы. Лисий огонёк ведёт вас между светящимися фонарями — нажмите на любой, чтобы узнать обо мне, проектах, стеке и как со мной связаться.",
     enter: "Войти в мир",
     contactIntro: "Давайте создадим что-то вместе.",
@@ -479,81 +280,27 @@ const SKY_COLOR = 0x8bbcf0;
 const VOID_COLOR = 0x0b1430;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(SKY_COLOR);
-scene.fog = new THREE.Fog(SKY_COLOR, 30, 78);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 220);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 700);
 camera.position.copy(SPAWN);
 
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: false,
-  powerPreference: "high-performance",
-  preserveDrawingBuffer: true
-});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-// No tone mapping — Minecraft renders flat (ACES was crushing darks and
-// over-saturating). Plain linear->sRGB keeps textures looking like the game.
-renderer.toneMapping = THREE.NoToneMapping;
-
-// Post-processing: bloom so emissive blocks (glowstone, lanterns, portal) glow.
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.22, // strength (subtle, not a big halo)
-  0.4, // radius
-  0.92 // threshold: only the very brightest (emissive) pixels bloom, not daylit surfaces
-);
-composer.addPass(bloomPass);
-composer.addPass(new OutputPass());
-
-// Punch up colour saturation (and a touch of vibrance) for a richer look.
-const SaturationShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    saturation: { value: 1.4 }, // 1 = unchanged; >1 = more vivid
-    brightness: { value: 1.03 }
-  },
-  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-  fragmentShader: [
-    "uniform sampler2D tDiffuse;",
-    "uniform float saturation;",
-    "uniform float brightness;",
-    "varying vec2 vUv;",
-    "void main(){",
-    "  vec4 c = texture2D(tDiffuse, vUv);",
-    "  float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));",
-    "  vec3 col = mix(vec3(l), c.rgb, saturation) * brightness;",
-    "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);",
-    "}"
-  ].join("\n")
-};
-const saturationPass = new ShaderPass(SaturationShader);
-composer.addPass(saturationPass);
-
-// Blocks use baked face-shading (MeshBasic), so dynamic shadows aren't needed.
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // the world stands still: redraw shadows only when the sun moves
+renderer.info.autoReset = false;
 
 const controls = new PointerLockControls(camera, renderer.domElement);
 scene.add(controls.getObject());
 
-// Flat, uniform ambient so MeshLambert shows each block's baked light level
-// (Minecraft-style block lighting is computed in computeLighting(), not via lights).
-const hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.0);
-scene.add(hemiLight);
-
-const sun = new THREE.DirectionalLight(0xffffff, 0);
-sun.position.set(40, 70, 30);
-scene.add(sun);
+// For the few ordinary meshes (lanterns); blocks have their own shader (sky.js).
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, Math.PI);
+const sun = new THREE.DirectionalLight(0xffffff, Math.PI);
+scene.add(hemiLight, sun, sun.target);
 
 // Day/night state.
-let forcedNight = null; // null = follow the visitor's local clock
 let isNight = false;
 let skyLevel = 15; // current sky light level (0-15), set per dimension/time
-const skyObjects = []; // sun/moon disc + stars (cleared on re-apply / dimension change)
 const litCache = new Map(); // (type|level) -> tinted material array
 let cloudMaterial = null; // tinted by day/night
 let cloudLayer = null; // hidden at night
@@ -590,13 +337,8 @@ const BANNER_PATTERN = {
   ts: "stripe_top", bt: "triangle_bottom", tt: "triangle_top", bts: "triangles_bottom", tts: "triangles_top"
 };
 const bannerTexCache = new Map(); // design key -> THREE.CanvasTexture
-const glassAtlas = new Map(); // glass block name -> connected-textures THREE.CanvasTexture
 
-// Imported-world classifiers (declared above the top-level loadImportedAssets
-// await to avoid a temporal-dead-zone error). Plants/cutout blocks need alphaTest
-// so their transparent background isn't drawn as a black box; non-collide blocks
-// are walk-through decoration.
-const IMPORT_CUTOUT = /(_leaves$|^glass$|_glass$|_pane$|_bars$|_fence$|_gate$|_wall$|_door$|_trapdoor$|ladder|torch|rail|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|grass$|tall_grass|fern|sapling|sprout|mushroom|^vine|lily_pad|wheat|carrots|potatoes|beetroots|_stem|flower_pot|cobweb|lever|sea_pickle)/;
+// Decoration the player walks through.
 const IMPORT_NONCOLLIDE = /(_carpet$|torch$|wall_torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot)/;
 
 // Brightness for each light level 0..15 (Minecraft-like falloff).
@@ -642,9 +384,12 @@ const player = {
   pos: new THREE.Vector3(SPAWN.x, SPAWN.y - PLAYER_EYE_HEIGHT, SPAWN.z),
   prevPos: new THREE.Vector3(SPAWN.x, SPAWN.y - PLAYER_EYE_HEIGHT, SPAWN.z),
   vel: new THREE.Vector3(),
-  onGround: false
+  onGround: false,
+  flying: false // double-tap jump, as in creative mode
 };
 let wantJump = false;
+let lastJumpTap = 0;
+let touchJumpHeld = false;
 let physAccum = 0;
 const cameraScratch = new THREE.Vector3();
 let toastTimer = 0;
@@ -741,8 +486,9 @@ const audio = new AudioEngine();
 const audioReady = audio.load();
 
 const baker = createModelBaker(THREE);
+await loadImportedAssets(baker).catch((e) => { importedWorld = null; console.warn("[voxel] no imported world:", e); });
 blockModels = await bakeAllBlocks(baker);
-await loadImportedAssets(baker).catch((e) => console.warn("[voxel] no imported world:", e?.message));
+const postFx = createPostFx(renderer);
 const mcFont = await loadMinecraftFont().catch(() => null);
 loadingScreen.tick("Loading font");
 await audioReady;
@@ -756,15 +502,17 @@ renderPixelHeading(document.querySelector("#hero-title"), L(portfolio.owner), 4)
 buildHotbar();
 buildHud();
 loadDimension("overworld");
+onChange("shaders", (mode) => { pixelScale = 1; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
+onChange("snow", (on) => { if (sky) sky.snow.visible = on; });
 showToast(importedWorld ? "Click the floating spirit lanterns to explore — your fox-fire guide leads the way." : "Cross the bridges and read the books on each lectern.");
 
 loadingScreen.finish();
 
 // Dev hook for inspection / automated QA.
 window.__voxel = { scene, camera, controls, blockMap, interactables, portalBlocks, loadDimension, player, physicsTick, keys, NAV, travelToNav, teleportToSection, teleportToVault, checkPortal, currentDimension: () => currentDimension,
-  setDay: (day = true) => { forcedNight = !day; applyOverworldSky(); computeLighting(); },
+  setDay: (day = true) => { setSetting("time", day ? "day" : "night"); applyOverworldSky(true); },
+  stats: () => ({ quality, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio: renderer.getPixelRatio() }),
   importedInfo: () => ({ solids: importedSolids.size, shapes: importedShape.size, spawn: importedSpawn }),
-  setSaturation: (s, b) => { saturationPass.uniforms.saturation.value = s; if (b !== undefined) saturationPass.uniforms.brightness.value = b; },
   openHologram: (id) => openHologram(id),
   lanternPositions: () => lanterns.map((g) => [g.position.x, g.position.y, g.position.z, g.userData.section]),
   isSolidAt };
@@ -813,7 +561,7 @@ function toggleSound() {
 }
 function toggleDay() {
   if (currentDimension !== "overworld") return;
-  forcedNight = !isNight;
+  setSetting("time", isNight ? "day" : "night");
   applyOverworldSky();
   if (!importedWorld) computeLighting();
   updateHotbarIcons();
@@ -1099,8 +847,7 @@ initTouchControls();
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+  fitPixels();
 });
 
 animate();
@@ -1160,7 +907,8 @@ function createLoadingScreen() {
 
 // Bakes every block type's real Minecraft model into { geometry, materials }.
 async function bakeAllBlocks(baker) {
-  const entries = Object.entries(BLOCK_MODELS);
+  // The imported world brings its own blocks and needs only the lantern from here.
+  const entries = Object.entries(BLOCK_MODELS).filter(([name]) => !importedWorld || name === "lantern");
   loadingScreen.setTotal(entries.length + 2);
   const out = {};
   await Promise.all(
@@ -1501,7 +1249,6 @@ function clearWorld() {
   animators.length = 0;
   portalBlocks.clear();
   solidProps.clear();
-  clearSky();
   litCache.clear();
   for (const obj of importedObjects) {
     scene.remove(obj);
@@ -1526,13 +1273,11 @@ function loadDimension(name) {
 
   if (name === "nether") {
     buildNether();
-    scene.background = new THREE.Color(0x2a0c0c);
-    scene.fog = new THREE.Fog(0x2a0c0c, 14, 52);
     skyLevel = 4; // dim ambient "sky" in the nether
     computeLighting();
   } else if (importedWorld) {
-    buildImportedWorld(); // bakes its own per-instance lighting
-    applyOverworldSky();
+    buildImportedWorld();
+    applyOverworldSky(true);
   } else {
     buildOverworld();
     applyOverworldSky();
@@ -1542,85 +1287,10 @@ function loadDimension(name) {
   respawn();
 }
 
-// Minecraft-style sky + lighting. Follows the visitor's local clock unless
-// overridden (forcedNight), and lights the player's surroundings at night.
-function applyOverworldSky() {
-  clearSky();
-  const hour = new Date().getHours();
-  const auto = hour < 6 || hour >= 19;
-  isNight = forcedNight === null ? auto : forcedNight;
-
-  if (isNight) {
-    scene.background = new THREE.Color(0x070a18);
-    scene.fog = new THREE.Fog(0x0a1124, 30, 96);
-    sun.position.set(-40, 60, -25);
-    skyLevel = 4; // dim moonlight
-    if (cloudLayer) cloudLayer.visible = false; // no clouds at night
-    addSky(true);
-  } else {
-    scene.background = new THREE.Color(0x88b6ff);
-    scene.fog = new THREE.Fog(0x9ec4ff, 40, 110);
-    sun.position.set(40, 70, 30);
-    skyLevel = 15; // full daylight
-    if (cloudLayer) cloudLayer.visible = true;
-    addSky(false);
-  }
-  // The imported world is a full-size build (~100 blocks across); push the fog
-  // back so the whole structure is visible instead of fading into the sky.
-  if (importedWorld) {
-    scene.fog = new THREE.Fog(isNight ? 0x0a1124 : 0x9ec4ff, 140, 520);
-  }
-}
-
-function clearSky() {
-  for (const obj of skyObjects) {
-    scene.remove(obj);
-  }
-  skyObjects.length = 0;
-}
-
-// Adds the real Minecraft sun or moon billboard high in the sky and,
-// at night, a field of stars.
-function addSky(night) {
-  const tex = loadPixelTexture(night ? "environment/moon_phases" : "environment/sun");
-  if (night) {
-    // moon_phases.png is a 4x2 grid of phases; show the full moon (top-left).
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.repeat.set(0.25, 0.5);
-    tex.offset.set(0, 0.5);
-  }
-  const disc = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: tex,
-    transparent: true,
-    depthWrite: false,
-    fog: false,
-    // Additive so the dark/transparent edges don't show as a square border.
-    blending: night ? THREE.NormalBlending : THREE.AdditiveBlending
-  }));
-  disc.scale.setScalar(night ? 22 : 34);
-  disc.position.copy(sun.position).normalize().multiplyScalar(150);
-  scene.add(disc);
-  skyObjects.push(disc);
-
-  if (night) {
-    const count = 240;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i += 1) {
-      // Random points on the upper hemisphere — chaotic, like the real night sky.
-      const a = Math.random() * Math.PI * 2;
-      const y = 0.05 + Math.random() * 0.95;
-      const r = Math.sqrt(Math.max(0, 1 - y * y));
-      positions[i * 3] = Math.cos(a) * r * 170;
-      positions[i * 3 + 1] = y * 170;
-      positions[i * 3 + 2] = Math.sin(a) * r * 170;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    const stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xfdfdff, size: 0.6, sizeAttenuation: true, fog: false, depthWrite: false }));
-    scene.add(stars);
-    skyObjects.push(stars);
-  }
+function applyOverworldSky(instantly = false) {
+  isNight = settings.time === "night";
+  skyLevel = isNight ? 4 : 15;
+  sky?.setNight(isNight, instantly);
 }
 
 // Lighting is now baked per-block (computeLighting); point lights are unused.
@@ -1756,6 +1426,7 @@ function respawn() {
   player.prevPos.copy(player.pos);
   player.vel.set(0, 0, 0);
   player.onGround = false;
+  player.flying = false;
   wantJump = false;
   physAccum = 0;
   controls.getObject().position.copy(eye);
@@ -1907,102 +1578,35 @@ function buildBridge(ax, az, bx, bz, type = "dark_oak_planks") {
 
 // ---------- Imported real Minecraft world ----------
 
-function tintFor(name) {
-  if (name === "grass_block" || /grass$|^fern$|tall_grass|fern$|lily_pad|vine/.test(name)) return GRASS_TINT;
-  if (/_leaves$/.test(name)) return FOLIAGE_TINT;
-  return null;
-}
-function importEmit(name) {
-  if (/glowstone|sea_lantern|^lava/.test(name)) return 15;
-  if (/torch|lantern|fire/.test(name)) return 14;
-  if (/shroomlight|magma/.test(name)) return 11;
-  if (/glow/.test(name)) return 10;
-  return 0;
-}
-function importCutout(name) { return IMPORT_CUTOUT.test(name); }
-function importTransparent(name) { return /(_stained_glass$|^glass$|^glass_pane$|_glass_pane$|^ice$|frosted_ice)/.test(name); }
-function importEmissive(name) { return importEmit(name) > 0; }
-function importCollides(name) { return !IMPORT_NONCOLLIDE.test(name); }
-// Real Minecraft full glass blocks (not panes) get connected-texture treatment.
-function isGlassBlock(name) { return /^glass$|_stained_glass$/.test(name); }
-// Thin glass panes — rendered as connecting sheets, not the instanced post model.
-function isGlassPane(name) { return /^glass_pane$|_stained_glass_pane$/.test(name); }
-// The full-glass texture a pane samples (e.g. purple_stained_glass_pane -> purple_stained_glass).
-function paneTexName(name) { return name === "glass_pane" ? "glass" : name.replace(/_pane$/, ""); }
-// Collision height [bottom,top] within a cell (0..1) for partial blocks so the
-// player can step onto slabs/stairs without jumping. null = full cube.
-function importShape(name, props) {
-  if (/_slab$/.test(name)) {
-    const t = props && props.type;
-    if (t === "double") return null;
-    return t === "top" ? [0.5, 1] : [0, 0.5];
-  }
-  if (/_stairs$/.test(name)) {
-    return (props && props.half === "top") ? [0.5, 1] : [0, 0.5];
-  }
-  return null;
-}
-function importBakeKey(model, emissive, cutout, transparent) {
-  return `${model}|e${emissive ? 1 : 0}|c${cutout ? 1 : 0}|t${transparent ? 1 : 0}`;
-}
-
-// Load world.json/banners.json/models.json, ingest models, pre-bake every
-// palette part and pre-composite banner textures. No-op if files are absent.
+// Loads the world files and builds its meshes once. No-op if the files are absent.
 async function loadImportedAssets(baker) {
-  const [w, b, m] = await Promise.all([
-    fetch("./assets/imported/world.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)),
-    fetch("./assets/imported/banners.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : [])),
-    fetch("./assets/imported/models.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {}))
-  ]);
-  if (!w || !w.blocks || !w.blocks.length) {
-    return; // no imported world -> keep the procedural portfolio
-  }
-  baker.ingest(m);
+  const [w, b, m] = await Promise.all(["world", "banners", "models"].map((name) =>
+    fetch(`./assets/imported/${name}.json`).then((r) => (r.ok ? r.json() : null))));
+  if (!w?.blocks?.length) return; // keep the procedural portfolio
+  baker.ingest(m || {});
   importedWorld = w;
   importedBanners = b || [];
-
-  // Pre-bake each unique (model + render-opts) once. Flags are derived from the
-  // block name here (not the converter) so fixes apply without re-importing.
-  // Full glass blocks are skipped — they get connected-texture treatment instead.
-  for (const entry of w.palette) {
-    entry.emissive = importEmissive(entry.name);
-    entry.cutout = importCutout(entry.name);
-    entry.transparent = importTransparent(entry.name);
-    entry.glass = isGlassBlock(entry.name);
-    entry.pane = isGlassPane(entry.name);
-    entry.collides = importCollides(entry.name);
-    entry.shape = importShape(entry.name, entry.props);
-    if (entry.glass || entry.pane) continue; // rendered by buildConnectedGlass()/buildGlassPanes()
-    const tint = tintFor(entry.name);
-    // grass_block / mycelium etc. draw a second coplanar "overlay" cube that
-    // z-fights the base sides — keep only the first element to stop the flicker.
-    const firstOnly = /grass_block|mycelium|podzol|_nylium/.test(entry.name);
-    for (const part of entry.parts) {
-      const key = importBakeKey(part.model, entry.emissive, entry.cutout, entry.transparent);
-      if (importedBaked.has(key)) continue;
-      const baked = await baker.bake(part.model, {
-        tint: tint || undefined,
-        emissive: entry.emissive || undefined,
-        cutout: entry.cutout || undefined,
-        transparent: entry.transparent || undefined,
-        firstElementOnly: firstOnly || undefined,
-        opacity: entry.transparent ? 0.72 : 1
-      }).catch(() => null);
-      if (baked) importedBaked.set(key, baked);
-    }
+  importedSpawn = findSpawn(w);
+  const lamps = LANTERN_SECTIONS.map((_, i) => lanternSpot(i).toArray());
+  const textures = `${MC_ASSETS}/textures`;
+  [world, sky] = await Promise.all([
+    createWorld({ data: w, baker, texturesBase: textures, lamps, collides: (name) => !IMPORT_NONCOLLIDE.test(name) }),
+    createSky({ scene, sun, hemiLight, texturesBase: textures, image })
+  ]);
+  const depth = cutoutDepthMaterial(world.texture);
+  const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
+  worldMaterials.push(...Object.values(materials));
+  for (const part of world.parts) {
+    const mesh = new THREE.Mesh(part.geometry, materials[part.kind]);
+    mesh.receiveShadow = true;
+    mesh.castShadow = part.kind !== "blend";
+    if (part.kind === "cutout") mesh.customDepthMaterial = depth;
+    if (part.kind === "blend") { glass = { mesh, centers: part.centers, eye: new THREE.Vector3(1e9, 0, 0) }; mesh.renderOrder = 1; }
+    world.group.add(mesh);
   }
-  // Build a connected-textures atlas for each glass / glass-pane colour present.
-  const glassNames = new Set();
-  for (const e of w.palette) {
-    if (e.glass) glassNames.add(e.name);
-    if (e.pane) glassNames.add(paneTexName(e.name));
-  }
-  await Promise.all([...glassNames].map(async (name) => {
-    const img = await loadImage(`${MC_ASSETS}/textures/block/${name}.png`).catch(() => null);
-    if (img) glassAtlas.set(name, buildGlassAtlas(img));
-  }));
-
-  await prepareBannerTextures();
+  world.group.add(...await buildBanners());
+  sky.setHeights(world.heights);
+  sky.onShadowsNeeded(aimSun);
 
   // Preload project screenshots if present (drop <slug>.webp|png|jpg in assets/portfolio).
   for (const p of portfolio.projects) {
@@ -2011,192 +1615,106 @@ async function loadImportedAssets(baker) {
       .catch(() => tryLoad(rest));
     tryLoad(["webp", "png", "jpg"]);
   }
-
-  console.log(`[voxel] imported world: ${w.blocks.length} blocks, ${w.palette.length} types, ${importedBanners.length} banners, ${glassNames.size} glass colours`);
 }
 
-// Builds the imported world: one InstancedMesh per (model, rotation, opts)
-// group, per-instance baked lighting, a collision set, banners, and a spawn.
-function buildImportedWorld() {
-  const data = importedWorld;
-  const [cx, cy, cz] = data.center;
-  const ox0 = (x) => x - cx, oy0 = (y) => y - cy, oz0 = (z) => z - cz;
+// Spawn in the middle of the central building, on the top glass disc of its well.
+function findSpawn(w) {
+  const floor = w.blocks.filter(([, , , p]) => w.palette[p].name === "purple_stained_glass");
+  const top = Math.max(...floor.map(([, y]) => y));
+  const disc = floor.filter(([, y]) => y === top);
+  const middle = (axis) => Math.round(disc.reduce((sum, b) => sum + b[axis] - w.center[axis], 0) / disc.length);
+  return new THREE.Vector3(middle(0), top - w.center[1] + 0.5 + PLAYER_EYE_HEIGHT + 0.05, middle(2));
+}
 
-  // Collision set + partial-shape map (centered coords). Decoration (flowers,
-  // carpets, torches, banners…) is walk-through, so excluded from collision.
+function buildImportedWorld() {
   importedSolids.clear();
   importedShape.clear();
-  for (const [x, y, z, pi] of data.blocks) {
-    const entry = data.palette[pi];
-    if (!entry.collides) continue;
-    const key = blockKey(ox0(x), oy0(y), oz0(z));
-    importedSolids.add(key);
-    if (entry.shape) importedShape.set(key, entry.shape);
-  }
-  const light = computeImportedLight(data, ox0, oy0, oz0);
-
-  // Bucket instances by render group; collect glass blocks for connected meshing.
-  const groups = new Map(); // groupKey -> { baked, list:[px,py,pz,rx,ry,bright,...] }
-  const glassByColor = new Map(); // color name -> Map(centeredKey -> bright)
-  const panesByColor = new Map(); // pane tex name -> Map(centeredKey -> bright)
-  const glassPaneSet = new Set(); // all glass + pane positions (for border connections)
-  const purpleCells = []; // well glass, for spawning at the building centre
-  let topBlock = null;
-  for (const [x, y, z, pi] of data.blocks) {
-    const entry = data.palette[pi];
-    const px = ox0(x), py = oy0(y), pz = oz0(z);
-    if ((topBlock === null || py > topBlock[1]) && Math.abs(px) <= 10 && Math.abs(pz) <= 10) {
-      topBlock = [px, py, pz];
-    }
-    const lvl = light.get(blockKey(px, py, pz)) ?? 15;
-    const bright = LIGHT_CURVE[lvl];
-    if (entry.glass) {
-      let cmap = glassByColor.get(entry.name);
-      if (!cmap) { cmap = new Map(); glassByColor.set(entry.name, cmap); }
-      cmap.set(blockKey(px, py, pz), bright);
-      glassPaneSet.add(blockKey(px, py, pz));
-      if (entry.name === "purple_stained_glass") purpleCells.push([px, py, pz]);
-      continue;
-    }
-    if (entry.pane) {
-      const tex = paneTexName(entry.name);
-      let cmap = panesByColor.get(tex);
-      if (!cmap) { cmap = new Map(); panesByColor.set(tex, cmap); }
-      cmap.set(blockKey(px, py, pz), bright);
-      glassPaneSet.add(blockKey(px, py, pz));
-      continue;
-    }
-    for (const part of entry.parts) {
-      const bk = importBakeKey(part.model, entry.emissive, entry.cutout, entry.transparent);
-      const baked = importedBaked.get(bk);
-      if (!baked) continue;
-      const gk = `${bk}|${part.x}|${part.y}`;
-      let g = groups.get(gk);
-      if (!g) { g = { baked, list: [] }; groups.set(gk, g); }
-      g.list.push(px, py, pz, part.x, part.y, bright);
-    }
-  }
-  buildConnectedGlass(glassByColor, glassPaneSet);
-  buildGlassPanes(panesByColor, glassPaneSet);
-
-  // Create one InstancedMesh per group.
-  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
-  const qx = new THREE.Quaternion(), qy = new THREE.Quaternion(), q = new THREE.Quaternion();
-  const pos = new THREE.Vector3(), scl = new THREE.Vector3(1, 1, 1), mat = new THREE.Matrix4(), col = new THREE.Color();
-  for (const g of groups.values()) {
-    const n = g.list.length / 6;
-    const im = new THREE.InstancedMesh(g.baked.geometry, g.baked.materials, n);
-    im.frustumCulled = false;
-    for (let i = 0; i < n; i += 1) {
-      const o = i * 6;
-      qx.setFromAxisAngle(X, -g.list[o + 3] * Math.PI / 180);
-      qy.setFromAxisAngle(Y, -g.list[o + 4] * Math.PI / 180);
-      q.multiplyQuaternions(qy, qx);
-      pos.set(g.list[o], g.list[o + 1], g.list[o + 2]);
-      mat.compose(pos, q, scl);
-      im.setMatrixAt(i, mat);
-      const b = g.list[o + 5];
-      im.setColorAt(i, col.setRGB(b, b, b));
-    }
-    im.instanceMatrix.needsUpdate = true;
-    if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    scene.add(im);
-    importedObjects.push(im);
-  }
-
-  buildImportedBanners(ox0, oy0, oz0);
-
-  // Spawn in the centre of the central building: standing on the top glass disc
-  // of the well. Falls back to the tallest central block if there is no well.
-  if (purpleCells.length) {
-    let maxY = -Infinity, sx = 0, sz = 0, n = 0;
-    for (const [px, py] of purpleCells) maxY = Math.max(maxY, py);
-    for (const [px, py, pz] of purpleCells) { if (py === maxY) { sx += px; sz += pz; n += 1; } }
-    const cxw = Math.round(sx / n), czw = Math.round(sz / n);
-    importedSpawn = new THREE.Vector3(cxw, maxY + 0.5 + PLAYER_EYE_HEIGHT + 0.05, czw);
-  } else {
-    const t = topBlock || [0, (data.bounds.hi[1] - cy), 0];
-    importedSpawn = new THREE.Vector3(t[0], t[1] + 0.5 + PLAYER_EYE_HEIGHT + 0.05, t[2]);
-  }
-
-  // Wider view + fog for a full-size build.
-  camera.far = 700;
-  camera.updateProjectionMatrix();
-
+  for (const key of world.solids) importedSolids.add(key);
+  for (const [key, boxes] of world.shapes) importedShape.set(key, boxes);
+  scene.add(world.group);
+  importedObjects.push(world.group);
   buildSpiritLanterns(importedSpawn);
 }
 
-// Skylight (open column = 15, sheltered = 11) + additive emitter glow. Only
-// OPAQUE blocks cast shade, so grass under trees/leaves and behind glass stays
-// bright; only genuinely roofed interiors are dimmer.
-function computeImportedLight(data, ox0, oy0, oz0) {
-  const out = new Map();
-  const isOpaque = (e) => e.collides && !e.transparent && !e.glass && !e.pane && !e.cutout && !e.shape;
-  const height = new Map(); // "x,z" -> max y of an OPAQUE block
-  for (const [x, y, z, pi] of data.blocks) {
-    if (!isOpaque(data.palette[pi])) continue;
-    const k = `${ox0(x)},${oz0(z)}`;
-    const py = oy0(y);
-    const h = height.get(k);
-    if (h === undefined || py > h) height.set(k, py);
+// Fits the sun's shadow camera around the whole world and redraws the shadows.
+function aimSun() {
+  const { lo, hi } = world.bounds;
+  const middle = new THREE.Vector3(...lo).add(new THREE.Vector3(...hi)).multiplyScalar(0.5);
+  sun.target.position.copy(middle);
+  sun.position.copy(middle).addScaledVector(light.uSunDir.value, 120);
+  const cam = sun.shadow.camera;
+  cam.position.copy(sun.position);
+  cam.lookAt(middle);
+  cam.updateMatrixWorld();
+  const box = new THREE.Box3();
+  for (let i = 0; i < 8; i += 1) {
+    box.expandByPoint(new THREE.Vector3(i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]).applyMatrix4(cam.matrixWorldInverse));
   }
-  for (const [x, y, z] of data.blocks) {
-    const px = ox0(x), py = oy0(y), pz = oz0(z);
-    const top = height.get(`${px},${pz}`);
-    const open = top === undefined || py >= top;
-    out.set(blockKey(px, py, pz), open ? 15 : 11);
+  Object.assign(cam, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: -box.max.z, far: -box.min.z });
+  cam.updateProjectionMatrix();
+  renderer.shadowMap.needsUpdate = true;
+}
+
+// Banners: the game's 20x40 cloth under a wooden bar, hanging flat on the wall.
+// One mesh per design; the cloth sways in the shader.
+async function buildBanners() {
+  const YAW = { south: 0, north: Math.PI, east: Math.PI / 2, west: -Math.PI / 2 };
+  const designs = new Map();
+  for (const banner of importedBanners) {
+    if (!banner.wall) continue;
+    const key = JSON.stringify([banner.base, banner.patterns]);
+    if (!designs.has(key)) designs.set(key, []);
+    designs.get(key).push(banner);
   }
-  const R = 5;
-  for (const [x, y, z, pi] of data.blocks) {
-    const emit = importEmit(data.palette[pi].name);
-    if (!emit) continue;
-    const ex = ox0(x), ey = oy0(y), ez = oz0(z);
-    for (let dx = -R; dx <= R; dx += 1) {
-      for (let dy = -R; dy <= R; dy += 1) {
-        for (let dz = -R; dz <= R; dz += 1) {
-          const dist = Math.abs(dx) + Math.abs(dy) + Math.abs(dz);
-          if (dist > R) continue;
-          const key = blockKey(ex + dx, ey + dy, ez + dz);
-          if (!importedSolids.has(key)) continue;
-          const lvl = Math.min(15, emit - dist * 2);
-          if (lvl > (out.get(key) || 0)) out.set(key, lvl);
+  const base = await image(`${MC_ASSETS}/textures/entity/banner_base.png`);
+  const W = 5 / 6, TOP = 0.354, H = 5 / 3, ROWS = 8;
+  return Promise.all([...designs.values()].map(async (list) => {
+    const { base: dye, patterns = [] } = list[0];
+    const c = document.createElement("canvas"); c.width = 20; c.height = 42; // cloth, then the bar
+    const x = c.getContext("2d");
+    x.drawImage(tintRegion(base, 1, 1, 20, 40, BANNER_DYE[dye]), 0, 0);
+    for (const { p, c: ink } of patterns) {
+      const pattern = await image(`${MC_ASSETS}/textures/entity/banner/${BANNER_PATTERN[p]}.png`).catch(() => null);
+      if (pattern) x.drawImage(tintRegion(pattern, 1, 1, 20, 40, BANNER_DYE[ink]), 0, 0);
+    }
+    x.drawImage(base, 2, 44, 20, 2, 0, 40, 20, 2);
+    const map = new THREE.CanvasTexture(c);
+    map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestFilter; map.generateMipmaps = false;
+    map.colorSpace = THREE.SRGBColorSpace;
+
+    const pos = [], normal = [], uv = [], tex = [], shade = [], index = [];
+    for (const b of list) {
+      const [bx, by, bz] = [b.x - importedWorld.center[0], b.y - importedWorld.center[1], b.z - importedWorld.center[2]];
+      const s = Math.sin(YAW[b.facing]), k = Math.cos(YAW[b.facing]);
+      const [skyLevel, lampLevel] = world.lightAt(bx, by, bz);
+      const strip = (points) => { // points: [x, y, out, u, v, sway]
+        const v = pos.length / 3;
+        for (const [px, py, out, u, t, sway] of points) {
+          pos.push(bx + px * k + out * s, by + py, bz - px * s + out * k);
+          normal.push(s, 0, k); uv.push(u, 1 - t / 42); tex.push(sway * 255, 1, 4, 0); shade.push(skyLevel * 255, lampLevel * 255, 255, 220);
         }
-      }
+        for (let i = 0; i + 3 < points.length; i += 2) index.push(v + i, v + i + 2, v + i + 3, v + i, v + i + 3, v + i + 1);
+      };
+      strip(Array.from({ length: (ROWS + 1) * 2 }, (_, i) => {
+        const t = (i >> 1) / ROWS;
+        return [i & 1 ? W / 2 : -W / 2, TOP - t * H, -0.354, i & 1, t * 40, t * t];
+      }));
+      const bar = [[-W / 2, TOP, -0.34, 0, 40, 0], [W / 2, TOP, -0.34, 1, 40, 0], [-W / 2, TOP - 1 / 12, -0.34, 0, 42, 0], [W / 2, TOP - 1 / 12, -0.34, 1, 42, 0]];
+      strip(bar);
     }
-  }
-  return out;
+    const g = new THREE.BufferGeometry();
+    const set = (name, array, size, normalized) => g.setAttribute(name, new THREE.BufferAttribute(array, size, normalized));
+    set("position", new Float32Array(pos), 3); set("normal", new Float32Array(normal), 3); set("uv", new Float32Array(uv), 2);
+    set("aTex", new Uint16Array(tex), 4); set("aLight", new Uint8Array(shade), 4, true);
+    set("aTint", new Uint8Array((pos.length / 3) * 4).fill(255), 4, true);
+    g.setIndex(index);
+    const mesh = new THREE.Mesh(g, blockMaterial({ map, kind: "solid", single: true }));
+    worldMaterials.push(mesh.material);
+    mesh.receiveShadow = mesh.castShadow = true;
+    return mesh;
+  }));
 }
 
-// Composite each distinct banner design (base + pattern layers) into a texture.
-async function prepareBannerTextures() {
-  if (!importedBanners || !importedBanners.length) return;
-  const designs = new Map(); // key -> {base, patterns}
-  for (const ban of importedBanners) {
-    const key = `${ban.base}|${(ban.patterns || []).map((p) => p.p + p.c).join(",")}`;
-    if (!designs.has(key)) designs.set(key, ban);
-  }
-  const need = new Set(["base"]);
-  for (const d of designs.values()) for (const p of (d.patterns || [])) { const f = BANNER_PATTERN[p.p]; if (f) need.add(f); }
-  const imgs = new Map();
-  await Promise.all([...need].map((f) => loadImage(`${MC_ASSETS}/textures/entity/banner/${f}.png`).then((img) => imgs.set(f, img)).catch(() => {})));
-  const baseImg = await loadImage(`${MC_ASSETS}/textures/entity/banner_base.png`).catch(() => null);
-
-  for (const [key, d] of designs) {
-    const SW = 20, SH = 40; // front-face region of the 64x64 banner texture
-    const c = document.createElement("canvas"); c.width = SW; c.height = SH;
-    const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = false;
-    if (baseImg) ctx.drawImage(tintRegion(baseImg, 1, 1, SW, SH, BANNER_DYE[d.base] || "#f9fffe"), 0, 0);
-    for (const p of (d.patterns || [])) {
-      const f = BANNER_PATTERN[p.p]; const img = imgs.get(f);
-      if (!img) continue;
-      ctx.drawImage(tintRegion(img, 1, 1, SW, SH, BANNER_DYE[p.c] || "#1d1d21"), 0, 0);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    bannerTexCache.set(key, tex);
-  }
-}
 function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
@@ -2209,199 +1727,69 @@ function tintRegion(img, sx, sy, sw, sh, hex) {
   return c;
 }
 
-// Place a hanging cloth at each banner (standing = on a post; wall = on the wall).
-function buildImportedBanners(ox0, oy0, oz0) {
-  if (!importedBanners) return;
-  // yaw so the cloth's +Z normal points along the banner's facing direction.
-  const WFACE = { south: 0, north: Math.PI, east: Math.PI / 2, west: -Math.PI / 2 };
-  for (const ban of importedBanners) {
-    const key = `${ban.base}|${(ban.patterns || []).map((p) => p.p + p.c).join(",")}`;
-    const tex = bannerTexCache.get(key);
-    if (!tex) continue;
-    const matFront = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5 });
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), matFront);
-    const px = ox0(ban.x), py = oy0(ban.y), pz = oz0(ban.z);
-    if (ban.wall) {
-      const yaw = WFACE[ban.facing] ?? 0;
-      cloth.rotation.y = yaw;
-      // sit just proud of the wall, on the facing side, hanging down from the mount
-      cloth.position.set(px + Math.sin(yaw) * 0.46, py - 0.1, pz + Math.cos(yaw) * 0.46);
-    } else {
-      const rot = Number(ban.rotation || 0);
-      cloth.rotation.y = Math.PI - rot * (Math.PI / 8);
-      cloth.position.set(px, py + 0.5, pz);
-    }
-    scene.add(cloth);
-    importedObjects.push(cloth);
+// ---------- Picture quality ----------
+
+function setQuality(name) {
+  quality = name;
+  const q = QUALITY[name], fancy = name !== "off";
+  sun.castShadow = renderer.shadowMap.enabled = fancy;
+  sun.intensity = fancy ? Math.PI : 0;
+  if (fancy && sun.shadow.mapSize.x !== q.shadow) {
+    sun.shadow.mapSize.set(q.shadow, q.shadow);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
   }
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.05;
+  for (const material of [...worldMaterials, sky?.dome.material].filter(Boolean)) {
+    if (fancy) { delete material.defines.VANILLA; material.defines.WAVES = ""; } else { material.defines.VANILLA = ""; delete material.defines.WAVES; }
+  }
+  scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
+  renderer.shadowMap.needsUpdate = true;
+  fitPixels();
+}
+function fitPixels() {
+  const [w, h] = [window.innerWidth, window.innerHeight];
+  const limit = Math.sqrt(QUALITY[quality].pixels / (w * h));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, limit) * pixelScale);
+  renderer.setSize(w, h);
+}
+// "Auto" starts from the kind of device and steps down while frames are slow.
+function watchFrameRate(delta) {
+  if (settings.shaders !== "auto" || document.hidden) return;
+  frames.time += delta; frames.count += 1;
+  if (frames.time < 4) return;
+  const fps = frames.count / frames.time;
+  frames.time = frames.count = 0;
+  if (fps > 38 || !frames.warm) { frames.warm = true; return; }
+  frames.warm = false; // let the next setting settle before judging it
+  if (pixelScale > 0.75) { pixelScale -= 0.25; fitPixels(); }
+  else if (quality === "fancy") setQuality("fast");
+  else if (pixelScale > 0.5) { pixelScale = 0.5; fitPixels(); }
 }
 
-// Builds a 4x4 (16-tile) connected-textures atlas from a 16x16 glass texture.
-// Each tile = the glass interior with the frame drawn ONLY on edges that are not
-// connected to a neighbouring glass block. Bit0=left,1=right,2=bottom,3=top.
-function buildGlassAtlas(img) {
-  const T = 16;
-  const bc = document.createElement("canvas"); bc.width = T; bc.height = T;
-  const bx = bc.getContext("2d"); bx.imageSmoothingEnabled = false;
-  bx.drawImage(img, 0, 0, T, T);
-  const base = bx.getImageData(0, 0, T, T);
-  // interior = base with the 1px frame replaced by the pixel just inside it
-  const intr = bx.getImageData(0, 0, T, T);
-  const copy = (img2, dx, dy, sx, sy) => { const di = (dy * T + dx) * 4, si = (sy * T + sx) * 4; for (let k = 0; k < 4; k++) img2.data[di + k] = base.data[si + k]; };
-  for (let x = 0; x < T; x++) { copy(intr, x, 0, x, 1); copy(intr, x, T - 1, x, T - 2); }
-  for (let y = 0; y < T; y++) { copy(intr, 0, y, 1, y); copy(intr, T - 1, y, T - 2, y); }
-
-  const A = document.createElement("canvas"); A.width = T * 4; A.height = T * 4;
-  const ctx = A.getContext("2d"); ctx.imageSmoothingEnabled = false;
-  for (let mask = 0; mask < 16; mask++) {
-    const tile = ctx.createImageData(T, T); tile.data.set(intr.data);
-    const setCol = (cx) => { for (let y = 0; y < T; y++) { const i = (y * T + cx) * 4; for (let k = 0; k < 4; k++) tile.data[i + k] = base.data[i + k]; } };
-    const setRow = (ry) => { for (let x = 0; x < T; x++) { const i = (ry * T + x) * 4; for (let k = 0; k < 4; k++) tile.data[i + k] = base.data[i + k]; } };
-    if (mask & 1) setCol(0);      // left edge framed
-    if (mask & 2) setCol(T - 1);  // right
-    if (mask & 4) setRow(T - 1);  // bottom
-    if (mask & 8) setRow(0);      // top
-    ctx.putImageData(tile, (mask % 4) * T, Math.floor(mask / 4) * T);
+function drawFrame(delta) {
+  sky?.update(delta);
+  if (glass && glass.eye.distanceToSquared(camera.position) > 1) {
+    glass.eye.copy(camera.position);
+    sortFarToNear(glass.mesh.geometry, glass.centers, glass.eye);
   }
-  const tex = new THREE.CanvasTexture(A);
-  tex.flipY = false; // sample tiles with v=0 at the canvas top
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-// Merges all glass blocks of a colour into one geometry: internal faces (between
-// same-colour glass) are culled, and each remaining face picks a connected-texture
-// tile so borders vanish where glass meets glass — leaving a seamless pane.
-function buildConnectedGlass(glassByColor, glassPaneSet) {
-  const FACE6 = [
-    { d: [0, 1, 0], n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1] },   // up
-    { d: [0, -1, 0], n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },  // down
-    { d: [0, 0, -1], n: [0, 0, -1], u: [1, 0, 0], v: [0, 1, 0] },  // north
-    { d: [0, 0, 1], n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0] },    // south
-    { d: [1, 0, 0], n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0] },   // east
-    { d: [-1, 0, 0], n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0] }   // west
-  ];
-  const ts = 1 / 4;
-  for (const [color, cells] of glassByColor) {
-    const atlas = glassAtlas.get(color);
-    if (!atlas) continue;
-    const positions = [], normals = [], uvs = [], colors = [], indices = [];
-    let vc = 0;
-    const has = (x, y, z) => cells.has(`${x},${y},${z}`);
-    const glassy = (x, y, z) => glassPaneSet.has(`${x},${y},${z}`);
-    for (const [key, bright] of cells) {
-      const [cx, cy, cz] = key.split(",").map(Number);
-      for (const f of FACE6) {
-        // Cull the face if ANY glass/pane is adjacent (remove the dividing sides
-        // where glass touches glass), not just same-colour glass.
-        if (glassy(cx + f.d[0], cy + f.d[1], cz + f.d[2])) continue;
-        let mask = 0;
-        if (!has(cx - f.u[0], cy - f.u[1], cz - f.u[2])) mask |= 1; // left edge open -> frame
-        if (!has(cx + f.u[0], cy + f.u[1], cz + f.u[2])) mask |= 2; // right
-        if (!has(cx - f.v[0], cy - f.v[1], cz - f.v[2])) mask |= 4; // bottom
-        if (!has(cx + f.v[0], cy + f.v[1], cz + f.v[2])) mask |= 8; // top
-        const tu = (mask % 4) * ts, tv = Math.floor(mask / 4) * ts;
-        const cxw = cx + f.n[0] * 0.5, cyw = cy + f.n[1] * 0.5, czw = cz + f.n[2] * 0.5;
-        const corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
-        for (const [s, t] of corners) {
-          positions.push(
-            cxw + (s - 0.5) * f.u[0] + (t - 0.5) * f.v[0],
-            cyw + (s - 0.5) * f.u[1] + (t - 0.5) * f.v[1],
-            czw + (s - 0.5) * f.u[2] + (t - 0.5) * f.v[2]
-          );
-          normals.push(f.n[0], f.n[1], f.n[2]);
-          uvs.push(tu + s * ts, tv + (1 - t) * ts);
-          colors.push(bright, bright, bright);
-        }
-        indices.push(vc, vc + 1, vc + 2, vc, vc + 2, vc + 3);
-        vc += 4;
-      }
-    }
-    if (!positions.length) continue;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    geo.setIndex(indices);
-    const mat = new THREE.MeshLambertMaterial({
-      map: atlas, vertexColors: true, transparent: true, opacity: 0.8,
-      side: THREE.DoubleSide, depthWrite: true, alphaTest: 0.05
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    scene.add(mesh);
-    importedObjects.push(mesh);
+  renderer.info.reset();
+  if (quality === "off" || !sky) {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  } else {
+    const { samples, rays } = QUALITY[quality];
+    postFx(scene, camera, { samples, rays, sunDir: light.uSunDir.value, rayColor: rayColor.copy(light.uSunColor.value).multiplyScalar(0.3) });
   }
-}
-
-// Glass panes rendered as thin connecting sheets (not the broken thin-post model):
-// each pane extends a flat sheet toward every adjacent solid, and the connected
-// atlas removes borders where it meets other glass/panes.
-function buildGlassPanes(panesByColor, glassPaneSet) {
-  const ts = 1 / 4;
-  const solid = (x, y, z) => importedSolids.has(`${x},${y},${z}`);
-  const glassy = (x, y, z) => glassPaneSet.has(`${x},${y},${z}`);
-  for (const [texName, cells] of panesByColor) {
-    const atlas = glassAtlas.get(texName);
-    if (!atlas) continue;
-    const P = [], NR = [], UV = [], CO = [], IDX = [];
-    let vc = 0;
-    const face = (verts, nrm, bright, mask) => {
-      const tu = (mask % 4) * ts, tv = Math.floor(mask / 4) * ts;
-      const uvc = [[0, 0], [1, 0], [1, 1], [0, 1]];
-      for (let i = 0; i < 4; i++) {
-        P.push(verts[i][0], verts[i][1], verts[i][2]);
-        NR.push(nrm[0], nrm[1], nrm[2]);
-        UV.push(tu + uvc[i][0] * ts, tv + (1 - uvc[i][1]) * ts);
-        CO.push(bright, bright, bright);
-      }
-      IDX.push(vc, vc + 1, vc + 2, vc, vc + 2, vc + 3);
-      vc += 4;
-    };
-    for (const [key, bright] of cells) {
-      const [cx, cy, cz] = key.split(",").map(Number);
-      const e = solid(cx + 1, cy, cz), w = solid(cx - 1, cy, cz);
-      const n = solid(cx, cy, cz - 1), s = solid(cx, cy, cz + 1);
-      const gU = glassy(cx, cy + 1, cz), gD = glassy(cx, cy - 1, cz);
-      const y0 = cy - 0.5, y1 = cy + 0.5;
-      const ew = e || w, ns = n || s;
-      if (ew || !ns) { // east-west sheet (faces ±Z); also the default for an isolated pane
-        const x0 = w ? cx - 0.5 : cx - 0.0625;
-        const x1 = e ? cx + 0.5 : cx + 0.0625;
-        let mask = 0;
-        if (!glassy(cx - 1, cy, cz)) mask |= 1;
-        if (!glassy(cx + 1, cy, cz)) mask |= 2;
-        if (!gD) mask |= 4;
-        if (!gU) mask |= 8;
-        face([[x0, y0, cz], [x1, y0, cz], [x1, y1, cz], [x0, y1, cz]], [0, 0, 1], bright, mask);
-      }
-      if (ns) { // north-south sheet (faces ±X)
-        const z0 = n ? cz - 0.5 : cz - 0.0625;
-        const z1 = s ? cz + 0.5 : cz + 0.0625;
-        let mask = 0;
-        if (!glassy(cx, cy, cz - 1)) mask |= 1;
-        if (!glassy(cx, cy, cz + 1)) mask |= 2;
-        if (!gD) mask |= 4;
-        if (!gU) mask |= 8;
-        face([[cx, y0, z0], [cx, y0, z1], [cx, y1, z1], [cx, y1, z0]], [1, 0, 0], bright, mask);
-      }
-    }
-    if (!P.length) continue;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(NR, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(CO, 3));
-    geo.setIndex(IDX);
-    const mat = new THREE.MeshLambertMaterial({
-      map: atlas, vertexColors: true, transparent: true, opacity: 0.8,
-      side: THREE.DoubleSide, depthWrite: true, alphaTest: 0.05
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    scene.add(mesh);
-    importedObjects.push(mesh);
-  }
+  // Layer 1 (open panels) goes on top, untouched by light, fog and tone curve.
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  camera.layers.set(1);
+  renderer.render(scene, camera);
+  camera.layers.set(0);
+  renderer.autoClear = true;
+  watchFrameRate(delta);
 }
 
 // ---------- Spirit Lanterns (clickable holographic portfolio) + kitsune guide ----------
@@ -2420,7 +1808,7 @@ function sectionLines(id) {
   if (id === "skills") return L(portfolio.skills).map((s) => "• " + s);
   if (id === "contact") {
     // Links render as clickable buttons (drawLinkButtons); here just the prose.
-    return [T("contactIntro"), "", T("liveWork"), "  kartext.uz · ironlab.uz · moodo.uz", "  anilay.com · montix.ai"];
+    return [T("contactIntro"), "", T("liveWork"), "  sorevis.com · ironlab.uz", "  anilay.com · montix.ai"];
   }
   return []; // projects render as cards, not text lines
 }
@@ -2486,6 +1874,12 @@ function makeLanternMesh(sec) {
   g.userData.label = label;
   g.userData.sec = sec;
   return g;
+}
+
+// Places on a ring around the spawn, near eye level, clear of the pillars.
+function lanternSpot(i) {
+  const a = (i / LANTERN_SECTIONS.length) * Math.PI * 2 + Math.PI / 4;
+  return new THREE.Vector3(importedSpawn.x + Math.cos(a) * 4.8, importedSpawn.y - 0.35, importedSpawn.z + Math.sin(a) * 4.8);
 }
 
 function buildSpiritLanterns(spawnEye) {
@@ -3746,6 +3140,7 @@ function startTutorial() {
 }
 
 function showTutorialStep() {
+  while (touchActive && ["move", "look", "jump", "music", "help"].includes(TUTORIAL_STEPS[tutStep]?.id)) tutStep += 1;
   const s = TUTORIAL_STEPS[tutStep];
   if (!s || !tutorialEl) { if (tutorialEl) tutorialEl.hidden = true; return; }
   tut.lookDir = null; // recapture for the look step
@@ -4158,7 +3553,19 @@ function physicsTick() {
     ? 0.1 * speedMult * (0.16277136 / (friction * friction * friction))
     : 0.02 * speedMult;
 
-  if (wantJump && onGround) {
+  if (player.flying) {
+    const speed = sprint ? 1.1 : 0.55;
+    const up = Number(keys.has("Space") || touchJumpHeld) - Number(sneak);
+    vel.set(vel.x * 0.75 + dirX * speed * 0.25, vel.y * 0.6 + up * 0.38 * 0.4, vel.z * 0.75 + dirZ * speed * 0.25);
+    wantJump = false;
+    player.onGround = false;
+    if (sweepAxis("y", vel.y)) { if (vel.y < 0) player.flying = false; vel.y = 0; }
+    for (const axis of ["x", "z"]) if (sweepAxis(axis, vel[axis])) vel[axis] = 0;
+    return;
+  }
+
+  // Keep jumping while the key is held, as the game does.
+  if ((wantJump || keys.has("Space") || touchJumpHeld) && onGround) {
     vel.y = 0.42;
     if (sprint && len > 1e-5) {
       vel.x += dirX * 0.2;
@@ -4192,6 +3599,17 @@ function physicsTick() {
   if (Math.abs(vel.z) < 1e-4) vel.z = 0;
 }
 
+// Two quick jump presses switch flying on and off.
+function tapJump() {
+  const now = performance.now();
+  if (now - lastJumpTap < 300) { player.flying = !player.flying; player.vel.y = 0; lastJumpTap = 0; } else lastJumpTap = now;
+}
+window.addEventListener("keydown", (event) => {
+  if (event.code === "Space" && !event.repeat && controls.isLocked && !modalOpen) tapJump();
+});
+document.querySelector("#touch-jump")?.addEventListener("touchstart", () => { touchJumpHeld = true; tapJump(); }, { passive: true });
+for (const end of ["touchend", "touchcancel"]) document.querySelector("#touch-jump")?.addEventListener(end, () => { touchJumpHeld = false; });
+
 function playerCollides() {
   const p = player.pos;
   return collidesAABB(
@@ -4221,23 +3639,15 @@ function hasGroundBelow() {
   );
 }
 
-// True if any solid block overlaps the given AABB (blocks are unit cubes centered on integers).
+// True if any solid block overlaps the given box. Blocks are unit cubes centred on
+// integers; partial blocks bring their own boxes, and fences reach into the cell above.
 function collidesAABB(minX, minY, minZ, maxX, maxY, maxZ) {
   for (let cx = Math.round(minX); cx <= Math.round(maxX); cx += 1) {
-    for (let cy = Math.round(minY); cy <= Math.round(maxY); cy += 1) {
+    for (let cy = Math.round(minY) - 1; cy <= Math.round(maxY); cy += 1) {
       for (let cz = Math.round(minZ); cz <= Math.round(maxZ); cz += 1) {
-        if (!isSolidAt(cx, cy, cz)) {
-          continue;
-        }
-        // Slabs/stairs occupy only part of the cell vertically, so the player
-        // can step onto them (the 0.6 step-up clears a 0.5 slab/stair).
-        const span = importedShape.get(`${cx},${cy},${cz}`);
-        const cb = span ? cy - 0.5 + span[0] : cy - 0.5;
-        const ct = span ? cy - 0.5 + span[1] : cy + 0.5;
-        if (minX < cx + 0.5 && maxX > cx - 0.5 &&
-            minY < ct && maxY > cb &&
-            minZ < cz + 0.5 && maxZ > cz - 0.5) {
-          return true;
+        if (!isSolidAt(cx, cy, cz)) continue;
+        for (const [x0, y0, z0, x1, y1, z1] of importedShape.get(`${cx},${cy},${cz}`) ?? FULL_CUBE) {
+          if (minX < cx + x1 && maxX > cx + x0 && minY < cy + y1 && maxY > cy + y0 && minZ < cz + z1 && maxZ > cz + z0) return true;
         }
       }
     }
@@ -4257,6 +3667,11 @@ function sweepAxis(axis, amount) {
     player.pos[axis] += move;
     if (playerCollides()) {
       player.pos[axis] -= move;
+      // Close the remaining gap, or the player hovers up to a tenth of a block away.
+      for (let part = move / 2; Math.abs(part) > 5e-4; part /= 2) {
+        player.pos[axis] += part;
+        if (playerCollides()) player.pos[axis] -= part;
+      }
       return true;
     }
     remaining -= Math.abs(move);
@@ -4356,6 +3771,6 @@ function animate() {
   updateInteractPrompt();
   updateTutorial(delta);
   updateSpirit(delta);
-  composer.render();
+  drawFrame(delta);
   requestAnimationFrame(animate);
 }

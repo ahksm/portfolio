@@ -14,7 +14,7 @@ MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 OUT = Path(__file__).resolve().parent.parent / "assets/minecraft"
 KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", "textures/environment/",
         "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/",
-        "font/include/")
+        "font/include/", "textures/entity/chest/ender.png", "textures/entity/shulker/shulker_purple.png")
 
 def get(url):
     with urllib.request.urlopen(url, timeout=300) as r:
@@ -36,6 +36,17 @@ with zipfile.ZipFile(io.BytesIO(jar)) as z:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(z.read(name))
         count += 1
+
+# The Java game has no touch controls: those come from Mojang's sample pack of the
+# Bedrock (Pocket) edition, pinned to one commit.
+BEDROCK = "https://raw.githubusercontent.com/Mojang/bedrock-samples/8f675ac1018d3c170a8cc1027421275c7867ad2b/resource_pack/textures/"
+TOUCH = {f"gui/controls/{name}{state}": f"gui/controls/{name}{state}" for state in ("", "_pressed") for name in (
+    "up", "down", "left", "right", "up_left", "up_right", "jump", "sneak", "sneak_dpad", "flyingascend", "flyingdescend")}
+TOUCH["ui/pause_icon"] = "gui/controls/pause_icon"
+(OUT / "textures/gui/controls").mkdir(parents=True, exist_ok=True)
+for source, name in TOUCH.items():
+    (OUT / f"textures/{name}.png").write_bytes(get(f"{BEDROCK}{source}.png"))
+    count += 1
 for kind in ("block", "item"):
     d = OUT / "textures" / kind
     (d / "manifest.json").write_text(json.dumps({"source": VERSION, "files": sorted(p.name for p in d.glob("*.png"))}))

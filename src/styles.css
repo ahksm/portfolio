@@ -894,3 +894,9 @@ body {
   color: #ffffa0;
   font-size: 0.8rem;
 }
+
+/* Keep the hotbar above the touch look area so its slots can be tapped. */
+.hotbar {
+  z-index: 45;
+  pointer-events: auto;
+}

@@ -355,5 +355,11 @@ export function createModelBaker(THREE) {
     }
   }
 
-  return { bake, bakeCube, getTexture, ingest };
+  // The raw model with its parents merged, for the world mesher.
+  async function model(name) {
+    await loadChain(name);
+    return resolve(name);
+  }
+
+  return { bake, bakeCube, getTexture, ingest, model };
 }

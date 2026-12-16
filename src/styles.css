@@ -822,3 +822,9 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .splash { animation: none; }
 }
+
+/* Keep the hotbar above the touch look area so its slots can be tapped. */
+.hotbar {
+  z-index: 45;
+  pointer-events: auto;
+}

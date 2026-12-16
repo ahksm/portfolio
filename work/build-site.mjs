@@ -36,7 +36,7 @@ if (!existsSync(`${from}/models/block-bundle.json`)) {
 const js = readFileSync("src/main.js", "utf8");
 const css = readFileSync("src/styles.css", "utf8");
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-const refs = new Set(["block/dirt", "block/water_still", "environment/sun", "environment/moon_phases", "font/ascii", "entity/banner_base"]);
+const refs = new Set(["block/dirt", "font/ascii", "entity/banner_base"]);
 for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imported/models.json")]) {
   for (const model of Object.values(models)) {
     for (const ref of Object.values(model.textures ?? {})) {
@@ -50,6 +50,8 @@ for (const { name } of read("assets/imported/world.json").palette) {
 }
 for (const [, path] of js.matchAll(/fallbackTexture: "(block\/\w+)"/g)) refs.add(path);
 for (const [, icon] of js.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
+for (const [, path] of readFileSync("src/world.js", "utf8").matchAll(/"((?:block|entity)\/[\w/]+)"/g)) if (!/snow_|_snow|\/ice/.test(path)) refs.add(path);
+for (const [, path] of readFileSync("src/sky.js", "utf8").matchAll(/"(environment\/\w+)"/g)) refs.add(path);
 for (const [, path] of css.matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
 for (const file of readdirSync(`${from}/textures/entity/banner`)) refs.add(`entity/banner/${file.replace(/\.png$/, "")}`);
 

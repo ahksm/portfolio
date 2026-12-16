@@ -440,12 +440,13 @@ function github({ lang, portfolio, github: data }, box) {
   const size = !narrow && box.h >= 12 + 7 * 16 ? 16 : 8;
   const weeks = Math.min(allWeeks, Math.floor(box.w / size / 2) * 2, 28);
   const totalText = words.total(total);
+  const gap = narrow ? 5 : 8;
   const legend = ORES.map(([from, block], i) => {
     const next = ORES[i + 1]?.[0];
     const label = next === undefined ? `${from}+ ${words.day}` : next - from > 1 ? `${from}–${next - 1}` : `${from}`;
-    return { block, label, w: measure(label) + 18 };
+    return { block, label, w: measure(label) + 10 + gap };
   });
-  const legendW = legend.reduce((sum, { w }) => sum + w, -8);
+  const legendW = legend.reduce((sum, { w }) => sum + w, -gap);
   const beside = measure(totalText) + 12 + legendW <= box.w;
   const months = box.h >= 24 + 7 * size;
   const wallX = box.x + Math.floor((box.w - weeks * size) / 2), wallY = box.y + (months ? 24 : 12);

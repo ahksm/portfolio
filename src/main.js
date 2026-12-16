@@ -580,7 +580,8 @@ renderer.domElement.addEventListener("pointermove", (event) => {
   freeCursor = event.pointerType === "mouse" ? screenPoint(event.clientX, event.clientY) : null;
 });
 renderer.domElement.addEventListener("click", (event) => {
-  if (!modalOpen && startScreen.hidden && !lockedClick && !touchActive && useAt(event.clientX, event.clientY)) return;
+  if (lockedClick || (!modalOpen && startScreen.hidden && !touchActive && useAt(event.clientX, event.clientY))) return;
+  if (hologramSection) { closeHologram(); return; } // a click beside the panel
   if (!modalOpen && startScreen.hidden && !controls.isLocked && !touchActive) {
     controls.lock();
   }
@@ -1712,7 +1713,13 @@ function buildSpiritLanterns() {
     camera, renderer, sections: LANTERN_SECTIONS, spot: lanternSpot, model: blockModels.lantern, touch: IS_TOUCH,
     plaqueSpot: importedSpawn.clone().add(new THREE.Vector3(0, 1.3, -4.4)),
     hooks: {
-      onToggle(id) { hologramSection = id; hologramTarget = id ? 1 : 0; document.body.classList.toggle("reading", Boolean(id)); setTouchHoloNav(Boolean(id)); },
+      onToggle(id) {
+        hologramSection = id; hologramTarget = id ? 1 : 0;
+        document.body.classList.toggle("reading", Boolean(id));
+        setTouchHoloNav(Boolean(id));
+        // As with every screen of the game, reading frees the cursor and closing takes it back.
+        if (id) controls.unlock(); else if (!touchActive && !modalOpen && startScreen.hidden) controls.lock();
+      },
       onPages(count) {}, // the panel has this many pages, 0 = closed
       onPage(id, projectSlug) {}, // a page is on show
       onLink(href) {}, // a link was followed
@@ -1763,8 +1770,8 @@ function updateSpirit(delta) {
   if (!spirits) return;
   const at = modalOpen || !startScreen.hidden ? null : controls.isLocked || touchActive ? undefined : freeCursor;
   const clickable = spirits.update(clock.elapsedTime, delta, at);
-  crosshairEl?.classList.toggle("interact", clickable);
-  canvas.style.cursor = clickable ? "pointer" : "";
+  crosshairEl?.classList.toggle("interact", clickable && at === undefined);
+  canvas.style.cursor = clickable && at ? "pointer" : "";
 }
 
 function buildTree(x, z, height = 3) {

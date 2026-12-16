@@ -901,5 +901,5 @@ body {
   pointer-events: auto;
 }
 /* An open panel has the screen to itself. */
-body.reading :is(.tutorial, .toast, .item-name) { visibility: hidden; }
-@media (pointer: coarse) { body.reading :is(.hotbar, .stats, .crosshair) { visibility: hidden; } }
+body.reading :is(.tutorial, .toast, .item-name, .crosshair) { visibility: hidden; }
+@media (pointer: coarse) { body.reading :is(.hotbar, .stats) { visibility: hidden; } }

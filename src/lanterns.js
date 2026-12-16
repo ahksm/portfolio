@@ -277,7 +277,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
       const scale = l === lantern ? 1.18 : 1;
       l.group.scale.setScalar(l.group.scale.x + (scale - l.group.scale.x) * Math.min(1, delta * 10));
       l.halo.material.opacity = (l === lantern ? 0.5 : 0.3) * (0.94 + 0.06 * Math.sin(time * 9 + l.y));
-      l.group.visible = l.section !== open;
+      l.group.visible = l.section !== open && l.group.position.distanceTo(camera.position) > 1; // not from the inside
     }
     updateTags(delta);
 

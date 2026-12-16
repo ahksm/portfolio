@@ -1,7 +1,7 @@
 // Authentic Minecraft audio: one-shot SFX with pitch jitter plus a streaming
-// music player, both driven by ./assets/minecraft/sounds/audio-manifest.json.
+// music player, both driven by ./assets/sounds/audio-manifest.json.
 
-const MANIFEST_URL = "./assets/minecraft/sounds/audio-manifest.json";
+const MANIFEST_URL = "./assets/sounds/audio-manifest.json";
 const STORAGE_KEY = "voxel-portfolio-audio";
 
 export class AudioEngine {

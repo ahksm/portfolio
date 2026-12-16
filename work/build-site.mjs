@@ -1,6 +1,6 @@
-// Build the public site into dist/: bundled JS plus the openly licensed assets.
-// assets/minecraft/ (original game files, local use only) is never copied.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Build the public site into dist/: bundled JS plus the textures it really uses.
+// assets/minecraft/ is git-ignored; fill it once with `npm run fetch-assets`.
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { build } from "esbuild";
 
@@ -18,15 +18,49 @@ await build({
   legalComments: "eof"
 });
 
-for (const dir of ["fonts", "imported", "portfolio"]) {
+for (const dir of ["fonts", "imported", "licenses", "portfolio", "sounds"]) {
   cpSync(`assets/${dir}`, `${out}/assets/${dir}`, {
     recursive: true,
     // Skip notes, and originals that have a .webp next to them.
-    filter: (src) => !src.endsWith(".txt") && !(src.endsWith(".png") && existsSync(src.replace(/png$/, "webp")))
+    filter: (src) => !src.endsWith("README.txt") && !(src.endsWith(".png") && existsSync(src.replace(/png$/, "webp")))
   });
 }
 cpSync("assets/favicon.svg", `${out}/assets/favicon.svg`);
-cpSync("assets/free", `${out}/assets/minecraft`, { recursive: true });
+
+const from = "assets/minecraft";
+const to = `${out}/assets/minecraft`;
+if (!existsSync(`${from}/models/block-bundle.json`)) {
+  throw new Error(`${from} is empty: run "npm run fetch-assets" first`);
+}
+// Ship only the textures the site asks for, not the whole game.
+const js = readFileSync("src/main.js", "utf8");
+const css = readFileSync("src/styles.css", "utf8");
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+const refs = new Set(["block/dirt", "block/water_still", "environment/sun", "environment/moon_phases", "font/ascii", "entity/banner_base"]);
+for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imported/models.json")]) {
+  for (const model of Object.values(models)) {
+    for (const ref of Object.values(model.textures ?? {})) {
+      const path = typeof ref === "string" ? ref : ref.sprite;
+      if (path && !path.startsWith("#")) refs.add(path.replace("minecraft:", ""));
+    }
+  }
+}
+for (const { name } of read("assets/imported/world.json").palette) {
+  if (/glass(_pane)?$/.test(name)) refs.add(`block/${name.replace(/_pane$/, "")}`);
+}
+for (const [, path] of js.matchAll(/fallbackTexture: "(block\/\w+)"/g)) refs.add(path);
+for (const [, icon] of js.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
+for (const [, path] of css.matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
+for (const file of readdirSync(`${from}/textures/entity/banner`)) refs.add(`entity/banner/${file.replace(/\.png$/, "")}`);
+
+const absent = [];
+for (const ref of refs) {
+  const file = `textures/${ref}.png`;
+  if (existsSync(`${from}/${file}`)) cpSync(`${from}/${file}`, `${to}/${file}`);
+  else absent.push(ref);
+}
+cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
+console.log(`textures: ${refs.size - absent.length} from ${from}${absent.length ? `, not found: ${absent.join(", ")}` : ""}`);
 cpSync("src/styles.css", `${out}/src/styles.css`);
 cpSync("credits.html", `${out}/credits.html`);
 

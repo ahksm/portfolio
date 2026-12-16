@@ -38,8 +38,9 @@ function glow(color, size, opacity) {
   return sprite;
 }
 
-// hooks: onToggle(section id | null), onPage(section id, project slug | undefined),
-// onLink(href), onHover(section | null), click(volume, pitch).
+// hooks: onToggle(section id | null), onPages(number of pages, 0 when closed),
+// onPage(section id, project slug | undefined), onLink(href), onHover(section | null),
+// click(volume, pitch).
 export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, model, touch, hooks }) {
   const raycaster = new THREE.Raycaster();
   raycaster.layers.enable(1);
@@ -177,6 +178,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
     const scale = px <= 3 ? px * 2 : px;
     panel = drawPanel(open, page, env, { w, h, scale });
     page = panel.page;
+    hooks.onPages(panel.pages);
     mesh.material.map?.dispose();
     mesh.material.map = canvasTexture(panel.canvas);
     mesh.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -209,6 +211,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
   function close() {
     if (!open) return;
     open = null;
+    hooks.onPages(0);
     hooks.onToggle(null);
   }
   function turnTo(next) {

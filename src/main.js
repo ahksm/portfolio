@@ -215,6 +215,7 @@ let spirits = null;
 let hologramSection = null; // id of the open panel
 let hologramTarget = 0;     // 1 while a panel is open
 const visitedSections = new Set();
+const stepped = { distance: 0, x: 0, z: 0 };
 // Section definitions (declared up here so buildImportedWorld can use them at init).
 const LANTERN_SECTIONS = [
   { id: "about", title: { en: "About Me", ru: "Обо мне" }, kanji: "私", color: 0xffc24d, icon: "apple" },
@@ -1712,8 +1713,9 @@ function buildSpiritLanterns() {
     plaqueSpot: importedSpawn.clone().add(new THREE.Vector3(0, 1.3, -4.4)),
     hooks: {
       onToggle(id) { hologramSection = id; hologramTarget = id ? 1 : 0; document.body.classList.toggle("reading", Boolean(id)); setTouchHoloNav(Boolean(id)); },
-      onPage(id, projectSlug) {},
-      onLink(href) {},
+      onPages(count) {}, // the panel has this many pages, 0 = closed
+      onPage(id, projectSlug) {}, // a page is on show
+      onLink(href) {}, // a link was followed
       onHover(section) { if (section) showItemName(L(section.title)); },
       click: (volume, pitch) => audio.sfx("click", { volume, rateMin: pitch * 0.95, rateMax: pitch * 1.05 })
     }
@@ -1740,7 +1742,24 @@ function useAt(clientX, clientY) {
 }
 const screenPoint = (x, y) => new THREE.Vector2((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2);
 
+// Quiet footsteps, one for every two blocks walked on the ground.
+function updateFootsteps() {
+  const { pos, onGround } = player;
+  const moved = Math.hypot(pos.x - stepped.x, pos.z - stepped.z);
+  stepped.x = pos.x; stepped.z = pos.z;
+  if (!onGround || moved > 2) return; // in the air, or teleported
+  stepped.distance += moved;
+  if (stepped.distance < 2) return;
+  stepped.distance = 0;
+  const [x, y, z] = [Math.round(pos.x), Math.round(pos.y - 0.2), Math.round(pos.z)];
+  const name = world?.nameAt(x, y, z) ?? world?.nameAt(x, y - 1, z) ?? "";
+  if (name.includes("glass") || name === "") audio.step("stone");
+  else audio.step(/snow|sand|gravel|dirt|clay|soul/.test(name) ? "gravel" : /grass|leaves|carpet|wool|moss|hay/.test(name) ? "grass"
+    : /planks|log|wood|fence|bookshelf|oak|spruce|birch|jungle|acacia|cherry/.test(name) ? "wood" : "stone");
+}
+
 function updateSpirit(delta) {
+  updateFootsteps();
   if (!spirits) return;
   const at = modalOpen || !startScreen.hidden ? null : controls.isLocked || touchActive ? undefined : freeCursor;
   const clickable = spirits.update(clock.elapsedTime, delta, at);

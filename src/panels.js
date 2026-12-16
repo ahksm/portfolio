@@ -356,7 +356,7 @@ function experience({ lang, portfolio, go }, box) {
   const wide = box.w >= 400;
   // Seven jobs need room: frames as on the advancement screen, plain slots where it is tight.
   const framed = box.h >= jobs.length * 27, cell = framed ? 26 : 18;
-  const left = wide ? 150 : cell;
+  const left = wide ? 160 : cell;
   const x = box.x + left + 10, w = box.w - left - 10;
   const step = Math.min(44, Math.floor((box.h - cell) / (jobs.length - 1)));
   const starts = [];
@@ -505,7 +505,7 @@ export function panelSize(width, height, ratio, touch) {
   return {
     px,
     w: Math.max(200, Math.min(480, Math.floor(width * (touch ? 0.94 : 0.86) / px))),
-    h: Math.max(150, Math.min(upright ? 400 : 260, Math.floor(height * (touch ? (upright ? 0.8 : 0.9) : 0.76) / px)))
+    h: Math.max(150, Math.min(upright ? 400 : 300, Math.floor(height * (touch ? (upright ? 0.8 : 0.9) : 0.74) / px)))
   };
 }
 

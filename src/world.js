@@ -520,8 +520,11 @@ export async function createWorld({ data, baker, texturesBase, collides, lamps =
     if (!type.cube) shapes.set(key, type.boxes);
   }
 
+  // The block at a place, e.g. "stone_bricks"; undefined for air.
+  const nameAt = (x, y, z) => (inside(x, y, z) ? at(index(x, y, z))?.name : undefined);
+
   return {
-    group: new THREE.Group(),
+    group: new THREE.Group(), nameAt,
     texture: layers.texture(),
     parts: [...builders.values()].map((b) => ({ kind: b.kind, geometry: b.geometry(), centers: b.kind === "blend" ? b.centers() : null })),
     solids, shapes, lightAt,

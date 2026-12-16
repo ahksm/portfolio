@@ -1722,7 +1722,7 @@ function buildSpiritLanterns() {
       },
       onPages(count) {}, // the panel has this many pages, 0 = closed
       onPage(id, projectSlug) {}, // a page is on show
-      onLink(href) {}, // a link was followed
+      openLink,
       onHover(section) { if (section) showItemName(L(section.title)); },
       click: (volume, pitch) => audio.sfx("click", { volume, rateMin: pitch * 0.95, rateMax: pitch * 1.05 })
     }

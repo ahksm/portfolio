@@ -11,7 +11,6 @@ import { onChange, settings } from "./settings.js";
 
 const TAG_PIXEL = 0.029; // size of one font pixel of a name tag, in blocks
 const READING_DISTANCE = 2.2;
-const TOO_FAR = 6; // the panel closes when the player walks this far away
 const CENTER = new THREE.Vector2(0, 0);
 
 function canvasTexture(canvas) {
@@ -39,7 +38,7 @@ function glow(color, size, opacity) {
 }
 
 // hooks: onToggle(section id | null), onPages(number of pages, 0 when closed),
-// onPage(section id, project slug | undefined), onLink(href), onHover(section | null),
+// onPage(section id, project slug | undefined), openLink(href), onHover(section | null),
 // click(volume, pitch).
 export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, model, touch, hooks }) {
   const raycaster = new THREE.Raycaster();
@@ -132,6 +131,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
   root.add(mesh);
 
   const size = new THREE.Vector2();
+  const offset = new THREE.Vector3(); // from the player's eyes to the panel
   let open = null; // the section on the panel
   let page = 0;
   let panel = null; // what drawPanel returned
@@ -195,11 +195,9 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
     page = 0;
     if (id === "github") fetchGithub();
     redraw();
-    // Straight ahead, also when the player looks a little up or down.
-    const angle = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
-    angle.x = THREE.MathUtils.clamp(angle.x, -0.5, 0.5);
-    angle.z = 0;
-    mesh.position.set(0, 0, -READING_DISTANCE).applyEuler(angle).add(camera.position);
+    // In front of the eyes, wherever they look; it then keeps its place beside the player.
+    mesh.quaternion.copy(camera.quaternion);
+    offset.set(0, 0, -READING_DISTANCE).applyQuaternion(camera.quaternion);
     mesh.material.opacity = 0;
     mesh.visible = true;
     const lantern = lanterns.find((l) => l.section === section);
@@ -235,7 +233,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
   function lanternHit(at) {
     aim(at);
     const hit = raycaster.intersectObjects(lanterns.map((l) => l.target), false)[0];
-    return hit && hit.distance < 7.5 ? lanterns.find((l) => l.target === hit.object) : null;
+    return hit && hit.distance < (touch ? 14 : 7.5) ? lanterns.find((l) => l.target === hit.object) : null;
   }
 
   // Uses what is there. Returns whether there was something: the panel always counts,
@@ -246,12 +244,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
       const rect = rectAt(point);
       if (rect?.tip && panel.hover(rect)) mesh.material.map.needsUpdate = true;
       if (rect?.action) rect.action();
-      else if (rect?.href) {
-        hooks.click(0.4, 1);
-        if (rect.href.startsWith("mailto:")) window.location.href = rect.href;
-        else window.open(rect.href, "_blank", "noopener");
-        hooks.onLink(rect.href);
-      }
+      else if (rect?.href) { hooks.click(0.4, 1); hooks.openLink(rect.href); }
       return true;
     }
     const lantern = lanternHit(at);
@@ -265,6 +258,13 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
   // `at` is where the player points, null when nowhere (a menu is open).
   function update(time, delta, at = CENTER) {
     camera.updateMatrixWorld();
+    if (mesh.visible) {
+      mesh.position.copy(camera.position).add(offset);
+      mesh.updateMatrixWorld();
+      mesh.material.opacity += ((open ? 1 : 0) - mesh.material.opacity) * Math.min(1, delta * 14);
+      if (open && mesh.material.opacity > 0.98) mesh.material.opacity = 1;
+      if (!open && mesh.material.opacity < 0.03) mesh.visible = false;
+    }
     const point = at ? panelHit(at) : null;
     const lantern = at && !point ? lanternHit(at) : null;
     if (lantern !== hovered) { hovered = lantern; hooks.onHover(lantern?.section ?? null); }
@@ -280,14 +280,6 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
       l.group.visible = l.section !== open && l.group.position.distanceTo(camera.position) > 1; // not from the inside
     }
     updateTags(delta);
-
-    if (mesh.visible) {
-      mesh.lookAt(camera.position);
-      mesh.material.opacity += ((open ? 1 : 0) - mesh.material.opacity) * Math.min(1, delta * 14);
-      if (open && mesh.material.opacity > 0.98) mesh.material.opacity = 1;
-      if (open && camera.position.distanceTo(mesh.position) > TOO_FAR) close();
-      if (!open && mesh.material.opacity < 0.03) mesh.visible = false;
-    }
 
     // The fire floats low in front of the player, on the side of the next lantern
     // that has not been read; while a panel is open it waits beside it.

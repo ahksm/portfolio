@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "bundle-models": "node work/bundle-models.mjs"
+    "bundle-models": "node work/bundle-models.mjs",
+    "build": "node work/build-site.mjs",
+    "deploy": "npm run build && cf deploy ./dist"
   },
   "dependencies": {
     "three": "^0.165.0"
+  },
+  "devDependencies": {
+    "cf": "^1.1.0",
+    "esbuild": "^0.28.2"
   }
 }

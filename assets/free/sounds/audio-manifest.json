@@ -1,0 +1,51 @@
+{
+  "music": {
+    "menu": [
+      "./assets/minecraft/sounds/music/gymnopedie_1.mp3",
+      "./assets/minecraft/sounds/music/gymnopedie_2.mp3",
+      "./assets/minecraft/sounds/music/gymnopedie_3.mp3"
+    ],
+    "game": [
+      "./assets/minecraft/sounds/music/gymnopedie_1.mp3",
+      "./assets/minecraft/sounds/music/gymnopedie_2.mp3",
+      "./assets/minecraft/sounds/music/gymnopedie_3.mp3"
+    ]
+  },
+  "sfx": {
+    "click": [
+      "./assets/minecraft/sounds/sfx/click_1.mp3",
+      "./assets/minecraft/sounds/sfx/click_2.mp3"
+    ],
+    "portal_travel": [
+      "./assets/minecraft/sounds/sfx/portal_travel_1.mp3"
+    ],
+    "lever": [
+      "./assets/minecraft/sounds/sfx/lever_1.mp3"
+    ],
+    "piston_out": [
+      "./assets/minecraft/sounds/sfx/piston_out_1.mp3"
+    ],
+    "piston_in": [
+      "./assets/minecraft/sounds/sfx/piston_in_1.mp3"
+    ],
+    "dig_stone": [
+      "./assets/minecraft/sounds/sfx/dig_stone_1.mp3",
+      "./assets/minecraft/sounds/sfx/dig_stone_2.mp3"
+    ],
+    "dig_wood": [
+      "./assets/minecraft/sounds/sfx/dig_wood_1.mp3"
+    ],
+    "dig_grass": [
+      "./assets/minecraft/sounds/sfx/dig_grass_1.mp3",
+      "./assets/minecraft/sounds/sfx/dig_grass_2.mp3"
+    ],
+    "dig_gravel": [
+      "./assets/minecraft/sounds/sfx/dig_gravel_1.mp3",
+      "./assets/minecraft/sounds/sfx/dig_gravel_2.mp3"
+    ],
+    "break_glass": [
+      "./assets/minecraft/sounds/sfx/break_glass_1.mp3",
+      "./assets/minecraft/sounds/sfx/break_glass_2.mp3"
+    ]
+  }
+}

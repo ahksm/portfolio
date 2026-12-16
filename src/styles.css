@@ -889,3 +889,8 @@ body {
     padding: 18px;
   }
 }
+
+.credits-link {
+  color: #ffffa0;
+  font-size: 0.8rem;
+}

@@ -2004,11 +2004,12 @@ async function loadImportedAssets(baker) {
 
   await prepareBannerTextures();
 
-  // Preload project screenshots if present (drop <slug>.png|jpg in assets/portfolio).
+  // Preload project screenshots if present (drop <slug>.webp|png|jpg in assets/portfolio).
   for (const p of portfolio.projects) {
-    loadImage(`${PORTFOLIO_IMG}/${p.slug}.png`)
+    const tryLoad = ([ext, ...rest]) => ext && loadImage(`${PORTFOLIO_IMG}/${p.slug}.${ext}`)
       .then((img) => { p._img = img; })
-      .catch(() => loadImage(`${PORTFOLIO_IMG}/${p.slug}.jpg`).then((img) => { p._img = img; }).catch(() => {}));
+      .catch(() => tryLoad(rest));
+    tryLoad(["webp", "png", "jpg"]);
   }
 
   console.log(`[voxel] imported world: ${w.blocks.length} blocks, ${w.palette.length} types, ${importedBanners.length} banners, ${glassNames.size} glass colours`);

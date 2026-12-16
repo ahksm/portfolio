@@ -1,3 +1,5 @@
 node_modules/
 work/qa/
 assets/minecraft/
+dist/
+.cloudflare/

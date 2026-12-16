@@ -196,7 +196,7 @@ let glass = null;                 // the see-through mesh, re-sorted as the play
 const worldMaterials = [];
 const QUALITY = {
   fancy: { shadow: 4096, samples: 4, rays: true, pixels: 3.8e6 },
-  fast: { shadow: 2048, samples: 0, rays: false, pixels: 1.6e6 },
+  fast: { shadow: 2048, samples: 0, rays: true, pixels: 1.5e6 },
   off: { pixels: 3.8e6 }
 };
 let quality = "fancy";
@@ -255,8 +255,7 @@ const portfolio = {
       slug: "kartext",
       title: "Kartext",
       role: { en: "Solo founder & engineer", ru: "Основатель и инженер (соло)" },
-      live: "https://kartext.uz",
-      extra: "t.me/KartextBot",
+      paused: true,
       tags: ["Python", "Next.js 15", "Telegram Mini App", "Multimodal AI", "Uzum Pay", "Postgres", "Docker · Hetzner"],
       blurb: {
         en: "An AI co-pilot for sellers on Uzum, Uzbekistan's largest marketplace. Upload one product photo and Kartext generates a complete, marketplace-valid listing — title, attributes, category, description — then layers analytics, a token economy, and payments on top. Built solo: the multimodal AI pipeline, a reverse-engineered XLSM importer, Uzum Pay integration, and full production infra.",
@@ -713,7 +712,7 @@ renderPixelHeading(document.querySelector("#hero-title"), L(portfolio.owner), 4)
 buildHotbar();
 buildHud();
 loadDimension("overworld");
-onChange("shaders", (mode) => { pixelScale = 1; setQuality(mode === "auto" ? (IS_TOUCH ? "fast" : "fancy") : mode); });
+onChange("shaders", (mode) => { pixelScale = 1; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
 onChange("snow", (on) => { if (sky) sky.snow.visible = on; });
 showToast(importedWorld ? "Click the floating spirit lanterns to explore — your fox-fire guide leads the way." : "Cross the bridges and read the books on each lectern.");
 
@@ -1975,8 +1974,8 @@ function watchFrameRate(delta) {
   if (fps > 38 || !frames.warm) { frames.warm = true; return; }
   frames.warm = false; // let the next setting settle before judging it
   if (pixelScale > 0.75) { pixelScale -= 0.25; fitPixels(); }
-  else if (quality === "fancy") { pixelScale = 1; setQuality("fast"); }
-  else if (quality === "fast" && fps < 24) setQuality("off");
+  else if (quality === "fancy") setQuality("fast");
+  else if (pixelScale > 0.5) { pixelScale = 0.5; fitPixels(); }
 }
 
 function drawFrame(delta) {
@@ -2019,7 +2018,7 @@ function sectionLines(id) {
   if (id === "skills") return L(portfolio.skills).map((s) => "• " + s);
   if (id === "contact") {
     // Links render as clickable buttons (drawLinkButtons); here just the prose.
-    return [T("contactIntro"), "", T("liveWork"), "  kartext.uz · ironlab.uz · moodo.uz", "  anilay.com · montix.ai"];
+    return [T("contactIntro"), "", T("liveWork"), "  sorevis.com · ironlab.uz", "  anilay.com · montix.ai"];
   }
   return []; // projects render as cards, not text lines
 }
@@ -3351,6 +3350,7 @@ function startTutorial() {
 }
 
 function showTutorialStep() {
+  while (touchActive && ["move", "look", "jump", "music", "help"].includes(TUTORIAL_STEPS[tutStep]?.id)) tutStep += 1;
   const s = TUTORIAL_STEPS[tutStep];
   if (!s || !tutorialEl) { if (tutorialEl) tutorialEl.hidden = true; return; }
   tut.lookDir = null; // recapture for the look step

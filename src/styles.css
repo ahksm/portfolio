@@ -373,65 +373,6 @@ body {
 .advancement .adv-kicker { color: #f8e36b; font: 700 0.74rem var(--mc-font); }
 .advancement .adv-title { color: #fff; font: 700 0.96rem var(--mc-font); text-shadow: 1px 1px 0 #000; }
 
-/* On-screen touch controls (mobile). Hidden until touch mode is entered. */
-.touch-ui { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-.touch-ui[hidden] { display: none; }
-/* Right ~60% is the look-drag area. */
-.touch-look {
-  position: absolute; top: 0; right: 0; bottom: 0; left: 38%;
-  pointer-events: auto; touch-action: none;
-}
-/* Left move stick. */
-.touch-stick {
-  position: absolute; left: 26px; bottom: 26px;
-  width: 132px; height: 132px; border-radius: 50%;
-  background: rgba(0, 0, 0, 0.32); border: 2px solid rgba(255, 255, 255, 0.28);
-  pointer-events: auto; touch-action: none;
-}
-.touch-thumb {
-  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px;
-  margin: -28px 0 0 -28px; border-radius: 50%;
-  background: rgba(255, 247, 209, 0.5); border: 2px solid rgba(255, 255, 255, 0.6);
-  pointer-events: none;
-}
-.touch-btn {
-  position: absolute;
-  pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;
-  font: 700 1.3rem var(--mc-font); color: #fff7d1; text-shadow: 1px 1px 0 #000;
-  width: 70px; height: 70px; border-radius: 50%;
-  background: rgba(0, 0, 0, 0.42); border: 2px solid rgba(255, 255, 255, 0.32);
-  display: flex; align-items: center; justify-content: center;
-}
-.touch-btn:active, .touch-btn.active { background: rgba(255, 255, 255, 0.32); }
-/* Minecraft PE layout: jump on the right (lower-middle), sneak below it. */
-.touch-jump { right: 34px; bottom: 132px; width: 84px; height: 84px; }
-.touch-sneak { right: 47px; bottom: 44px; width: 58px; height: 58px; opacity: 0.92; }
-.touch-holo-nav {
-  position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
-  display: flex; gap: 14px; pointer-events: none;
-}
-.touch-holo-nav[hidden] { display: none; }
-.touch-holo-nav .touch-btn { position: static; width: 56px; height: 56px; }
-
-/* Rotate-to-landscape gate — shown only on touch devices held in portrait. */
-.rotate-screen { display: none; }
-@media (pointer: coarse) and (orientation: portrait) {
-  .rotate-screen {
-    display: flex; position: fixed; inset: 0; z-index: 200;
-    align-items: center; justify-content: center; text-align: center;
-    background: #0b1430; color: #fff7d1; padding: 28px;
-    font-family: var(--mc-font);
-  }
-}
-.rotate-inner { max-width: 360px; }
-.rotate-icon {
-  font-size: 88px; line-height: 1; display: inline-block;
-  animation: rotate-hint 2s ease-in-out infinite;
-}
-.rotate-title { font-size: 1.5rem; margin: 18px 0 8px; text-shadow: 2px 2px 0 #000; }
-.rotate-sub { font-size: 0.92rem; opacity: 0.82; line-height: 1.45; }
-@keyframes rotate-hint { 0%, 100% { transform: rotate(0); } 55% { transform: rotate(90deg); } }
-
 /* Clickable link bar shown while a hologram is open. */
 .holo-links {
   position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%);
@@ -900,3 +841,55 @@ body {
   z-index: 45;
   pointer-events: auto;
 }
+
+/* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
+   --dot is one sprite pixel; buttons are 22 of them wide. */
+.touch-ui {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  --left: max(12px, env(safe-area-inset-left)); --right: max(12px, env(safe-area-inset-right));
+  --bottom: max(14px, env(safe-area-inset-bottom)); --top: max(8px, env(safe-area-inset-top));
+}
+.touch-look { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.touch-button {
+  width: calc(var(--dot) * 22); height: calc(var(--dot) * 22); padding: 0; border: 0;
+  background: var(--normal) center / 100% 100% no-repeat; image-rendering: pixelated;
+  opacity: 0.72; pointer-events: auto; touch-action: none;
+}
+.touch-button.pressed { background-image: var(--pressed); opacity: 0.9; }
+.touch-pad { position: absolute; left: var(--left); bottom: var(--bottom); display: grid; grid-template-columns: repeat(3, calc(var(--dot) * 22)); touch-action: none; }
+.touch-pad .corner { visibility: hidden; }
+.touch-pad.forward .corner { visibility: visible; }
+.touch-right {
+  position: absolute; right: calc(var(--right) + var(--dot) * 8); bottom: calc(var(--bottom) + var(--dot) * 22);
+  display: grid; gap: calc(var(--dot) * 8);
+}
+.touch-right .up, .touch-right .down, .touch-ui.flying .touch-right .jump { display: none; }
+.touch-ui.flying .touch-right .up, .touch-ui.flying .touch-right .down { display: block; }
+.touch-ui.flying .touch-right { bottom: var(--bottom); }
+.touch-top { position: absolute; top: var(--top); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.touch-button.small {
+  display: grid; place-items: center; width: 44px; height: 36px;
+  background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); opacity: 1;
+}
+.touch-button.small.pressed { background: rgba(255, 255, 255, 0.35); }
+.touch-button .pause { width: 12px; height: 16px; background-size: 100% 100%; image-rendering: pixelated; }
+.touch-button .notes { position: relative; width: 24px; height: 24px; background-size: 24px 192px; image-rendering: pixelated; }
+.touch-button.off .notes { opacity: 0.55; }
+.touch-button.off .notes::after { content: ""; position: absolute; left: -3px; right: -3px; top: 11px; height: 3px; background: #ff5555; transform: rotate(-45deg); }
+.touch-reading { display: none; }
+.touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
+.touch-ui.reading .touch-reading { display: block; }
+.touch-reading .touch-button { position: absolute; opacity: 0.9; }
+.touch-reading .previous, .touch-reading .next { top: calc(50% - var(--dot) * 11); display: none; }
+.touch-ui.paged .previous, .touch-ui.paged .next { display: block; }
+.touch-reading .previous { left: var(--left); }
+.touch-reading .next { right: var(--right); }
+.touch-reading .close { top: var(--top); right: var(--right); width: 44px; height: 44px; }
+@media (orientation: portrait) {
+  .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
+  .touch-reading .previous, .touch-reading .next { top: auto; bottom: var(--bottom); }
+}
+body.touch .for-keys, body:not(.touch) .for-touch { display: none; }
+body.touch .crosshair { display: none; }
+body.touch.reading .hotbar, body.touch.reading .stats, body.reading .tutorial, body.touch.reading .item-name { visibility: hidden; }
+body.touch .tutorial { top: calc(env(safe-area-inset-top) + 98px); bottom: auto; }

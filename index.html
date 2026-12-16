@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Abdurakhman Kasymov — Full-Stack Engineer</title>
     <meta name="description" content="Portfolio of Abdurakhman Kasymov, full-stack engineer (ERP, B2B SaaS, AI products): a walkable block world with projects, experience and stack." />
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
@@ -58,25 +58,7 @@
       <div id="hotbar" class="hotbar"></div>
       <div id="toast" class="toast"></div>
 
-      <div id="touch-ui" class="touch-ui" hidden>
-        <div id="touch-look" class="touch-look"></div>
-        <div id="touch-stick" class="touch-stick"><span id="touch-thumb" class="touch-thumb"></span></div>
-        <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲</button>
-        <button id="touch-sneak" class="touch-btn touch-sneak" type="button" aria-label="Sneak">▼</button>
-        <div id="touch-holo-nav" class="touch-holo-nav" hidden>
-          <button id="touch-prev" class="touch-btn" type="button" aria-label="Previous">◀</button>
-          <button id="touch-close" class="touch-btn" type="button" aria-label="Close">✕</button>
-          <button id="touch-next" class="touch-btn" type="button" aria-label="Next">▶</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="rotate-screen" class="rotate-screen" aria-hidden="true">
-      <div class="rotate-inner">
-        <div class="rotate-icon">▭</div>
-        <p class="rotate-title">Rotate your device</p>
-        <p class="rotate-sub">This world plays best in landscape — turn your phone sideways to continue.</p>
-      </div>
+      <div id="touch-ui" class="touch-ui" hidden></div>
     </div>
 
     <section id="book-modal" class="book" hidden>
@@ -98,11 +80,18 @@
     <section id="help-modal" class="panel help-panel" hidden>
       <p class="eyebrow">Controls</p>
       <h2>How to explore</h2>
-      <p>
+      <p class="for-keys">
         Walk up to a glowing lantern and click it to open a panel. Scroll or
         use ← → to flip pages. Click a link button to open it.
       </p>
-      <div class="controls-grid">
+      <div class="controls-grid for-touch">
+        <span>Walk</span><strong>Hold an arrow</strong>
+        <span>Look</span><strong>Drag</strong>
+        <span>Sprint</span><strong>Double-tap the up arrow</strong>
+        <span>Fly</span><strong>Double-tap jump</strong>
+        <span>Read a lantern</span><strong>Tap it</strong>
+      </div>
+      <div class="controls-grid for-keys">
         <span>Move</span><strong>W A S D</strong>
         <span>Look</span><strong>Mouse</strong>
         <span>Jump</span><strong>Space</strong>

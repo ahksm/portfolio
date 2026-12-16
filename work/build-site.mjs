@@ -52,6 +52,8 @@ for (const [, path] of js.matchAll(/fallbackTexture: "(block\/\w+)"/g)) refs.add
 for (const [, icon] of js.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
 for (const [, path] of readFileSync("src/world.js", "utf8").matchAll(/"((?:block|entity)\/[\w/]+)"/g)) if (!/snow_|_snow|\/ice/.test(path)) refs.add(path);
 for (const [, path] of readFileSync("src/sky.js", "utf8").matchAll(/"(environment\/\w+)"/g)) refs.add(path);
+for (const [, icon] of js.matchAll(/\["\w+", "(\w+)"\]/g)) refs.add(`item/${icon}`);
+for (const [, path] of readFileSync("src/touch.js", "utf8").matchAll(/"(gui\/[\w/]+)"/g)) refs.add(path);
 for (const [, path] of css.matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
 for (const file of readdirSync(`${from}/textures/entity/banner`)) refs.add(`entity/banner/${file.replace(/\.png$/, "")}`);
 

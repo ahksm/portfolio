@@ -2,9 +2,9 @@
 // nothing about the 3D world; main.js passes in what the buttons should do.
 import { settings, setSetting, onChange } from "./settings.js";
 import { t, pick, SPLASHES } from "./lang.js";
-import { ADVANCEMENTS, progress, earn } from "./progress.js";
+import { ADVANCEMENTS, progress, earn, mark } from "./progress.js";
 
-const ITEMS = "./assets/minecraft/textures/item";
+const texture = (name) => `url(./assets/minecraft/textures/${name.includes("/") ? name : `item/${name}`}.png)`;
 const $ = (selector) => document.querySelector(selector);
 
 function el(tag, props = {}, ...children) {
@@ -37,7 +37,7 @@ function wrap(text, width) {
 
 function itemIcon(name) {
   const icon = el("span", { className: "item" });
-  icon.style.backgroundImage = `url(${ITEMS}/${name}.png)`;
+  icon.style.backgroundImage = texture(name);
   return icon;
 }
 
@@ -49,11 +49,13 @@ function onSwitch(key, fn) {
 }
 
 /**
- * projects: the portfolio's project list.
- * play(): enter the world or go back to it. screenChanged(name): null while playing.
- * openLink(url), click(): the button sound.
+ * sections: ids of the portfolio sections. play(): enter the world or go back to it.
+ * showProject(index): show a project in the world. screenChanged(name): null while playing.
+ * sound(name): "click", "toast" or "challenge".
  */
-export function createGui({ projects, play, screenChanged, openLink, click }) {
+export function createGui({ portfolio, sections, play, showProject, screenChanged, sound }) {
+  const { projects } = portfolio;
+  const click = () => sound("click");
   const title = $("#start-screen");
   const menu = $("#menu");
   let screen = "title"; // "title", a key of SCREENS, or null while playing
@@ -105,6 +107,7 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
     return el("button", { type: "button", className: `button ${className}`, textContent: label, ...props, onclick: (event) => { click(); onclick(event); } });
   }
   const opens = (name, label, className) => button(label, () => open(name), { className });
+  const resume = (className) => button(t("menu.resume"), () => openLink(portfolio.resume), { className });
   const heading = (text) => el("h2", { className: "menu-title", textContent: text });
   const footer = (...children) => el("div", { className: "menu-footer" }, ...children);
   const done = () => button(t("gui.done"), back, { className: "wide" });
@@ -138,16 +141,18 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
         opens("advancements", t("gui.advancements"), "half"),
         opens("stats", t("gui.stats"), "half"),
         opens("servers", t("menu.projects"), "half"),
+        resume("half"),
         opens("options", t("menu.options"), "half"),
+        opens("controls", t("options.controls"), "half"),
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
 
     options: () => [
       heading(t("options.title")),
-      el("div", { className: "options-grid" },
+      el("div", { className: "options-grid scroll" },
         slider("music", t("options.music")),
         slider("sound", t("options.sound")),
-        cycle("shaders", ["auto", "fancy", "fast", "off"], (v) => `${t("options.shaders")}: ${t(`options.shaders.${v}`)}`),
+        cycle("shaders", ["auto", "fancy", "fast"], (v) => `${t("options.shaders")}: ${t(`options.shaders.${v}`)}`),
         cycle("time", ["day", "night"], (v) => `${t("options.time")}: ${t(`options.time.${v}`)}`),
         cycle("snow", [true, false], (v) => `${t("options.snow")}: ${t(v ? "options.on" : "options.off")}`),
         cycle("lang", ["en", "ru"], () => t("options.language")),
@@ -159,15 +164,15 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
     controls: () => {
       const touch = document.body.classList.contains("touch");
       const head = (name) => el("div", { className: "row" }, el("h3", { textContent: t(`controls.${name}`) }));
-      const key = (action, name) => row("", t(`controls.${action}`), el("span", { className: "button key", textContent: name }));
+      const keyCap = (name) => el("span", { className: "button key", textContent: name });
+      const key = (action, name) => row("", t(`controls.${action}`), keyCap(name));
       const rows = touch
-        ? [head("movement"), key("walk", t("key.stick")), key("look", t("key.drag")), key("jump", t("key.up")), key("sneak", t("key.down")), key("sprint", t("key.stick2")),
-          head("gameplay"), key("open", t("key.tap")), key("use", t("key.tapSlot")), key("pages", t("key.arrows"))]
-        : [head("movement"), key("walk", "W, A, S, D"), key("look", t("key.mouse")), key("jump", t("key.space")), key("sneak", t("key.sneak")), key("sprint", t("key.sprint")),
+        ? [head("movement"), key("walk", t("key.dpad")), key("sprint", t("key.dpad2")), key("look", t("key.drag")), key("jump", t("key.jump")), key("fly", t("key.jump2")), key("sneak", t("key.sneakTouch")),
+          head("gameplay"), key("open", t("key.tap")), key("use", t("key.tapSlot")), key("pages", t("key.arrows")),
+          head("interface"), key("sound", t("key.note")), row("", t("menu.game"), keyCap(t("key.pause")))]
+        : [head("movement"), key("walk", "W, A, S, D"), key("sprint", t("key.sprint")), key("look", t("key.mouse")), key("jump", t("key.space")), key("fly", t("key.fly")), key("sneak", t("key.sneak")),
           head("gameplay"), key("open", t("key.left")), key("slots", t("key.slots")), key("use", t("key.right")), key("pages", t("key.pages")),
-          head("interface"), key("music", "M"), key("time", "T"), key("help", "H")];
-      rows.push(...(touch ? [] : [row("", t("gui.advancements"), el("span", { className: "button key", textContent: "L" }))]),
-        row("", t("menu.game"), el("span", { className: "button key", textContent: t(touch ? "key.pause" : "key.escape") })));
+          head("interface"), key("sound", "M"), key("time", "T"), row("", t("gui.advancements"), keyCap("L")), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
       return [heading(t(touch ? "controls.titleTouch" : "controls.title")), el("div", { className: "menu-list scroll" }, ...rows), footer(done())];
     },
 
@@ -177,7 +182,7 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
         time: t("stat.minutes", Math.floor(time / 60)),
         distance: distance < 1000 ? t("stat.meters", Math.round(distance)) : t("stat.kilometers", (distance / 1000).toFixed(2)),
         jumps, falls, links,
-        sections: progress.sections.length,
+        sections: `${progress.sections.length} / ${sections.length}`,
         projects: `${progress.projects.length} / ${projects.length}`,
         advancements: `${Object.keys(progress.advancements).length} / ${ADVANCEMENTS.length}`,
         days: progress.days.length,
@@ -199,49 +204,56 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
 
   function serverList() {
     let chosen = null;
-    const joins = () => { if (chosen?.live) { click(); openLink(chosen.live); } };
-    const join = button(t("servers.join"), () => openLink(chosen.live), { disabled: true });
-    const list = el("div", { className: "menu-list scroll", role: "listbox" });
+    const join = () => openLink(chosen.live);
+    const details = () => showProject(projects.indexOf(chosen));
+    const joinButton = button(t("servers.join"), join, { disabled: true });
+    const detailsButton = button(t("servers.details"), details, { disabled: true, className: "half" });
+    const list = el("div", { className: "menu-list scroll", role: "listbox", ariaLabel: t("menu.projects") });
 
     for (const project of projects) {
-      const address = project.live ? project.live.replace(/^https?:\/\/|\/$/g, "") : project.paused ? t("servers.paused") : "";
-      const ping = el("span", { className: "server-ping pinging" });
+      const { live, paused, slug, was } = project;
+      const status = live ? live.replace(/^https?:\/\/|\/$/g, "") : t(`servers.${paused ? "paused" : slug === "ayalito" ? "internal" : "archive"}`);
+      const ping = el("span", { className: `server-ping pinging ${live ? "" : "unreachable"}` });
       const entry = el("button", { type: "button", className: "server", role: "option", ariaSelected: "false" },
-        el("img", { className: "server-icon", src: `./assets/portfolio/icons/${project.slug}.webp`, alt: "" }),
-        el("span", { className: "server-name", textContent: pick(project.title) }),
-        el("span", { className: "server-address", textContent: address }),
+        el("img", { className: "server-icon", src: `./assets/gui/icons/${slug}.webp`, alt: "" }),
+        el("span", { className: "server-name", textContent: pick(project.title) }, ...(was ? [el("span", { textContent: ` ${t("servers.was", was)}` })] : [])),
+        el("span", { className: "server-address", textContent: status }),
         ping,
         el("span", { className: "server-motd role", textContent: pick(project.role) }),
         el("span", { className: "server-motd", textContent: project.tags.join(", ") }));
-      if (project.live) entry.append(el("span", { className: "server-join" }));
+      if (live) entry.append(el("span", { className: "server-join" }));
       const choose = () => {
         chosen = project;
         for (const other of list.children) other.ariaSelected = String(other === entry);
-        join.disabled = !project.live;
+        joinButton.disabled = !live;
+        detailsButton.disabled = false;
       };
+      const enter = () => { click(); (live ? join : details)(); };
       entry.onclick = (event) => {
         const again = chosen === project && event.detail === 0; // Enter on the selected entry
         choose();
-        if (again || event.target.className === "server-join") joins();
+        if (again || event.target.className === "server-join") enter();
       };
       entry.onfocus = () => { if (entry.matches(":focus-visible")) choose(); };
-      entry.ondblclick = joins;
+      entry.ondblclick = (event) => { if (event.target.className !== "server-join") enter(); };
       entry.onkeydown = (event) => {
         const next = { ArrowDown: entry.nextElementSibling, ArrowUp: entry.previousElementSibling }[event.key];
         if (next) { event.preventDefault(); next.focus(); }
       };
       setTimeout(() => ping.classList.remove("pinging"), 500 + Math.random() * 900);
-      if (!project.live) ping.classList.add("paused");
       list.append(entry);
     }
-    const refresh = button(t("servers.refresh"), () => show("servers"));
-    return [heading(t("servers.title")), list, footer(join, refresh, button(t("gui.back"), back))];
+    return [heading(t("servers.title")), list, footer(joinButton, detailsButton, button(t("gui.back"), back, { className: "half" }))];
   }
 
   // ---------- Advancements ----------
 
   function advancementTree() {
-    const view = el("div", { className: "adv-view" });
+    const tree = el("div", { className: "adv-tree" });
+    const view = el("div", { className: "adv-view" }, tree);
+    const frameWindow = el("div", { className: "adv-window" },
+      el("div", { className: "adv-tab" }, itemIcon("filled_map")), view, el("div", { className: "adv-frame" }),
+      el("h2", { textContent: t("gui.advancements") }));
     const at = (a) => ({ x: a.x * 28 + 5, y: a.y * 27 + 2 });
     const rects = (color, grow) => ADVANCEMENTS.filter((a) => a.parent).map((a) => {
       const from = at(ADVANCEMENTS.find((p) => p.id === a.parent)), to = at(a);
@@ -249,7 +261,7 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
       const rect = (x, y, w, h) => `<rect x="${x - grow}" y="${y - grow}" width="${w + 2 * grow}" height="${h + 2 * grow}" fill="${color}"/>`;
       return rect(from.x + 15, y1, bend - from.x - 15, 1) + rect(bend, Math.min(y1, y2), 1, Math.abs(y1 - y2) + 1) + rect(bend, y2, to.x + 15 - bend, 1);
     }).join("");
-    view.innerHTML = `<svg viewBox="0 0 234 113">${rects("#000", 1)}${rects("#fff", 0)}</svg>`;
+    tree.innerHTML = `<svg viewBox="0 0 234 113">${rects("#000", 1)}${rects("#fff", 0)}</svg>`;
 
     const frame = (a, tag = "span", props) =>
       el(tag, { className: `adv-node ${progress.advancements[a.id] ? "done" : ""}`, dataset: { frame: a.frame }, ...props }, itemIcon(a.icon));
@@ -258,15 +270,21 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
     const hide = () => { tip.forEach((node) => node.remove()); tip = []; };
     const hover = (a) => {
       hide();
-      const { x, y } = at(a);
       const name = pick(a.title);
-      const inner = Math.max(textWidth(name) + 29, 150);
+      const inner = Math.max(textWidth(name) + 29, 140);
       const lines = wrap(pick(a.text), inner);
       const width = Math.max(inner, ...lines.map(textWidth)) + 8;
       const height = 32 + lines.length * 9;
-      const room = window.innerWidth / guiPixel() / 2 + 117; // from the view's left edge to the window's right edge
-      const left = x + width + 4 > room;
-      const above = y + height > 120;
+      const scale = guiPixel();
+      // Places relative to the window. Its tree starts at 9, 18.
+      const windowWidth = frameWindow.clientWidth / scale;
+      const margin = (window.innerWidth / scale - windowWidth) / 2 - 2; // room beside the window
+      let x = at(a).x + 9 - view.scrollLeft / scale;
+      const y = at(a).y + 18;
+      const left = x + width > windowWidth + margin && x + 32 - width >= -margin;
+      const over = left ? 0 : x + width - windowWidth - margin;
+      if (over > 0) { view.scrollLeft += over * scale; x = at(a).x + 9 - view.scrollLeft / scale; } // a narrow phone: move the tree instead
+      const above = y + height > 138;
       const box = el("div", { className: "adv-box" });
       const bar = el("div", { className: "adv-box bar" });
       const label = el("p", { textContent: name });
@@ -279,26 +297,21 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
       const tipNode = el("div", { className: `adv-tip ${progress.advancements[a.id] ? "done" : ""}` }, box, bar, node, label, text);
       Object.assign(tipNode.style, { left: px(left ? x - width + 32 : x), top: px(y), width: px(width) });
       tip = [el("div", { className: "adv-shade" }), tipNode];
-      view.append(...tip);
+      frameWindow.append(...tip);
     };
     for (const a of ADVANCEMENTS) {
       const { x, y } = at(a);
       const node = frame(a, "button", { type: "button", ariaLabel: `${pick(a.title)}. ${pick(a.text)}` });
       Object.assign(node.style, { left: px(x + 3), top: px(y) });
-      node.onpointerenter = node.onfocus = node.onclick = () => hover(a);
+      node.onpointerenter = (event) => { if (event.pointerType === "mouse") hover(a); };
+      node.onfocus = node.onclick = () => hover(a);
       node.onpointerleave = (event) => { if (event.pointerType === "mouse") hide(); };
-      view.append(node);
+      tree.append(node);
     }
-    view.onclick = (event) => { if (!event.target.closest("button")) hide(); };
+    view.onpointerdown = (event) => { if (!event.target.closest("button")) hide(); };
+    view.ontouchmove = hide;
 
-    return [
-      heading(t("gui.advancements")),
-      el("div", { className: "adv-window" },
-        el("div", { className: "adv-tab" }, itemIcon("filled_map")),
-        view,
-        el("h2", { textContent: t("gui.advancements") })),
-      footer(done())
-    ];
+    return [heading(t("gui.advancements")), frameWindow, footer(done())];
   }
 
   // ---------- Toasts: up to five slots in the corner, the rest wait ----------
@@ -306,7 +319,17 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
   const shown = []; // slot -> toast or undefined
   const waiting = [];
 
+  // On a phone an open panel fills the screen, so toasts wait until it is closed.
+  let reading = false;
+  function setReading(on) {
+    if (reading === on) return;
+    reading = on;
+    document.body.classList.toggle("reading", on);
+    nextToast();
+  }
+
   function nextToast() {
+    if (reading && document.body.classList.contains("touch")) return;
     const slots = Math.min(5, Math.max(2, Math.floor(window.innerHeight / guiPixel() / 32) - 3));
     while (waiting.length) {
       const slot = Array.from({ length: slots }, (_, i) => i).find((i) => !shown[i]);
@@ -317,12 +340,13 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
       $("#toasts").append(toast.node);
       void toast.node.offsetWidth; // start the slide from outside the screen
       toast.node.classList.add("in");
+      sound(toast.sound);
       if (toast.time) setTimeout(() => hideToast(toast), toast.time);
     }
   }
 
-  function showToast(node, time) {
-    const toast = { node, time };
+  function showToast(node, time, name = "toast") {
+    const toast = { node, time, sound: name };
     waiting.push(toast);
     nextToast();
     return toast;
@@ -345,10 +369,36 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
     const name = el("p", { className: "name", textContent: lines.join("\n") });
     if (lines.length > 1) name.style.top = px(15 - lines.length * 4.5);
     showToast(el("div", { className: `mc-toast ${lines.length > 1 ? "long" : ""}` },
-      itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(`toast.${a.frame}`) }), name), 5600);
-    chat(t(`chat.${a.frame}`, t("chat.player")), el("span", { className: a.frame === "challenge" ? "purple" : "green", textContent: `[${pick(a.title)}]` }));
+      itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(`toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
+    if (!atTitle) {
+      const [before, after] = t(`chat.${a.frame}`, t("chat.player")).split("%s");
+      chat(before, el("span", { className: a.frame === "challenge" ? "purple" : "green", textContent: `[${pick(a.title)}]` }), after);
+    }
     updateXp();
-    click();
+  }
+
+  // ---------- What the visitor has seen ----------
+
+  // A page of a section's panel was opened; project is its slug if the page shows one.
+  function pageRead(section, project) {
+    mark("sections", section);
+    award("lantern");
+    award(section); // every section has an advancement of the same name
+    if (project) mark("projects", project);
+    if (projects.every(({ slug }) => progress.projects.includes(slug))) award("allprojects");
+    if (sections.every((id) => progress.sections.includes(id))) award("everything");
+    updateXp();
+  }
+
+  function linkOpened(href) {
+    progress.stats.links += 1;
+    if (href === portfolio.resume) award("resume");
+    award("link");
+  }
+
+  function openLink(href) {
+    window.open(href, "_blank", "noopener");
+    linkOpened(href);
   }
 
   // ---------- Tutorial hints, in the game's white toast ----------
@@ -371,35 +421,38 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
 
   function flash(node, time) {
     let timer = 0;
-    return (text) => {
-      node.textContent = text;
+    return (text, stay = false) => {
+      if (text) node.textContent = text;
       node.classList.toggle("visible", Boolean(text));
       clearTimeout(timer);
-      timer = setTimeout(() => node.classList.remove("visible"), time);
+      if (!stay) timer = setTimeout(() => node.classList.remove("visible"), time);
     };
   }
   const showItemName = flash($("#item-name"), 1500);
   const actionBar = flash($("#toast"), 2000);
 
   function updateXp() {
-    const { sections, projects: seen, advancements } = progress;
-    $("#xp-level").textContent = sections.length || "";
-    const share = (sections.length + seen.length + Object.keys(advancements).length) / (6 + projects.length + ADVANCEMENTS.length);
+    const level = sections.filter((id) => progress.sections.includes(id)).length;
+    const seen = projects.filter(({ slug }) => progress.projects.includes(slug)).length;
+    const share = (level + seen + Object.keys(progress.advancements).length) / (sections.length + projects.length + ADVANCEMENTS.length);
+    $("#xp-level").textContent = level || "";
     $("#xp-fill").style.width = px(Math.min(182, Math.floor(share * 183)));
   }
 
   let hotbarItems = [];
-  // items: [{ icon() -> item texture, label() -> name, use() }], tapped(index) on touch screens
+  // items: [{ icon: item texture or a function that returns it, label() -> name, use() }]
+  // tapped(index) runs on touch screens, where there is no selected slot to use.
   function buildHotbar(items, tapped) {
     hotbarItems = items;
     $("#hotbar").replaceChildren(...items.map((item, index) =>
-      el("button", { type: "button", className: "slot", tabIndex: -1, onclick: () => tapped(index) }, itemIcon(item.icon()))));
+      el("button", { type: "button", className: "slot", tabIndex: -1, onclick: () => tapped(index) }, el("span", { className: "item" }))));
     refreshHotbar();
   }
   function refreshHotbar() {
     [...$("#hotbar").children].forEach((slot, index) => {
       slot.ariaLabel = hotbarItems[index].label();
-      slot.firstChild.style.backgroundImage = `url(${ITEMS}/${hotbarItems[index].icon()}.png)`;
+      const { icon } = hotbarItems[index];
+      slot.firstChild.style.backgroundImage = texture(typeof icon === "function" ? icon() : icon);
     });
   }
   function selectSlot(index) {
@@ -416,8 +469,16 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
     splash.style.setProperty("--fit", Math.min(1, 100 / (textWidth(text) + 32)).toFixed(3));
   }
 
-  $("#play-button").onclick = () => { click(); play(); };
+  const playButton = $("#play-button");
+  playButton.onclick = () => { click(); play(); };
+  function worldState(text) {
+    playButton.dataset.t = text;
+    playButton.textContent = t(text);
+    playButton.disabled = false;
+  }
   $("#lang-button").onclick = () => { click(); setSetting("lang", settings.lang === "en" ? "ru" : "en"); };
+  $("#resume-button").href = portfolio.resume;
+  $("#resume-button").onclick = () => { click(); linkOpened(portfolio.resume); };
   $("#quit-button").onclick = () => { click(); pickSplash(); award("quit"); };
   for (const node of title.querySelectorAll("[data-screen]")) node.onclick = () => { click(); open(node.dataset.screen); };
 
@@ -430,8 +491,7 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
     document.title = t("page.title");
     for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
     for (const node of document.querySelectorAll("[data-label]")) node.ariaLabel = t(node.dataset.label);
-    $("#title-about").textContent = t("title.about");
-    $("#lang-button").ariaLabel = $("#lang-button").title = t("title.language");
+    $("#title-about").textContent = pick(portfolio.tagline);
     pickSplash();
     refreshHotbar();
     if (SCREENS[screen]) {
@@ -443,13 +503,15 @@ export function createGui({ projects, play, screenChanged, openLink, click }) {
   onSwitch("lang", () => award("language"));
   onSwitch("time", (time) => { refreshHotbar(); if (time === "night") award("night"); });
   onSwitch("snow", (snow) => { if (!snow) award("snow"); });
-  onSwitch("shaders", (mode) => { if (mode === "fancy") award("fancy"); if (mode === "off") award("potato"); });
+  onSwitch("shaders", (mode) => { if (mode === "fancy") award("fancy"); if (mode === "fast") award("potato"); });
   document.fonts.load("8px Minecraft").then(pickSplash, () => {}); // splash widths need the font
 
   return {
     get screen() { return screen; },
     get atTitle() { return atTitle; },
-    open, back, close, award, chat, tutorial, showItemName, actionBar, updateXp, buildHotbar, selectSlot,
-    worldReady() { $("#play-button").disabled = false; }
+    open, back, close, award, pageRead, linkOpened, setReading, chat, tutorial, showItemName, actionBar,
+    buildHotbar, refreshHotbar, selectSlot,
+    worldReady() { worldState("menu.singleplayer"); },
+    worldFailed() { worldState("title.failed"); playButton.onclick = () => window.location.reload(); }
   };
 }

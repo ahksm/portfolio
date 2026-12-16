@@ -18,7 +18,7 @@ await build({
   legalComments: "eof"
 });
 
-for (const dir of ["fonts", "imported", "licenses", "portfolio", "sounds"]) {
+for (const dir of ["fonts", "gui", "imported", "licenses", "portfolio", "sounds"]) {
   cpSync(`assets/${dir}`, `${out}/assets/${dir}`, {
     recursive: true,
     // Skip notes, and originals that have a .webp next to them.
@@ -33,10 +33,10 @@ if (!existsSync(`${from}/models/block-bundle.json`)) {
   throw new Error(`${from} is empty: run "npm run fetch-assets" first`);
 }
 // Ship only the textures the site asks for, not the whole game.
-const js = readFileSync("src/main.js", "utf8");
+const js = readdirSync("src").filter((file) => file.endsWith(".js")).map((file) => readFileSync(`src/${file}`, "utf8")).join("\n");
 const css = readFileSync("src/styles.css", "utf8");
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-const refs = new Set(["block/dirt", "font/ascii", "entity/banner_base"]);
+const refs = new Set(["block/dirt", "entity/banner_base"]);
 for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imported/models.json")]) {
   for (const model of Object.values(models)) {
     for (const ref of Object.values(model.textures ?? {})) {
@@ -49,7 +49,8 @@ for (const { name } of read("assets/imported/world.json").palette) {
   if (/glass(_pane)?$/.test(name)) refs.add(`block/${name.replace(/_pane$/, "")}`);
 }
 for (const [, path] of js.matchAll(/fallbackTexture: "(block\/\w+)"/g)) refs.add(path);
-for (const [, icon] of js.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
+for (const [, icon] of js.matchAll(/icon: "(\w+)"/g)) refs.add(`item/${icon}`);
+for (const [, path] of js.matchAll(/"(item\/\w+)"/g)) refs.add(path);
 for (const [, path] of readFileSync("src/world.js", "utf8").matchAll(/"((?:block|entity)\/[\w/]+)"/g)) if (!/snow_|_snow|\/ice/.test(path)) refs.add(path);
 for (const [, path] of readFileSync("src/sky.js", "utf8").matchAll(/"(environment\/\w+)"/g)) refs.add(path);
 for (const [, path] of css.matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);

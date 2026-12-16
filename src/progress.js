@@ -9,7 +9,7 @@ export const ADVANCEMENTS = [
 
   { id: "vibecoder", parent: "root", x: 1, y: 0, frame: "challenge", icon: "nether_star",
     title: { en: "Vibecoder Ultra Pro Max", ru: "Вайбкодер Ультра Про Макс" },
-    text: { en: "See a world where every block began as a prompt", ru: "Увидеть мир, где каждый блок начинался с промпта" } },
+    text: { en: "Enter a portfolio made of 10% code and 90% \"now make it prettier\"", ru: "Войти в портфолио, где 10 % кода и 90 % «сделай красивее»" } },
   { id: "lgtm", parent: "vibecoder", x: 2, y: 0, frame: "task", icon: "emerald",
     title: { en: "LGTM", ru: "LGTM" },
     text: { en: "Accept all changes without opening the diff", ru: "Принять все изменения, не открывая дифф" } },
@@ -60,6 +60,9 @@ export const ADVANCEMENTS = [
   { id: "contact", parent: "link", x: 5, y: 2, frame: "goal", icon: "writable_book",
     title: { en: "Pull Request", ru: "Пул-реквест" },
     text: { en: "Find the contacts. One message away from a merge", ru: "Найти контакты. До мержа осталось одно сообщение" } },
+  { id: "resume", parent: "contact", x: 6, y: 2, frame: "goal", icon: "paper",
+    title: { en: "Approved by HR", ru: "Одобрено HR" },
+    text: { en: "Open the résumé. Nobody even had to ask for a PDF", ru: "Открыть резюме. И никому не пришлось просить PDF" } },
 
   { id: "night", parent: "root", x: 1, y: 3, frame: "task", icon: "clock_32",
     title: { en: "Dark Theme", ru: "Тёмная тема" },
@@ -72,10 +75,13 @@ export const ADVANCEMENTS = [
     text: { en: "Set shaders to Fancy. The fans approve loudly", ru: "Поставить шейдеры «Детально». Кулеры громко одобряют" } },
   { id: "potato", parent: "fancy", x: 4, y: 3, frame: "task", icon: "baked_potato",
     title: { en: "Potato Mode", ru: "Режим картошки" },
-    text: { en: "Turn shaders off. Ugly, but what a frame rate", ru: "Выключить шейдеры. Некрасиво, зато какой FPS" } },
+    text: { en: "Set shaders to Fast. The frame rate says thank you", ru: "Поставить шейдеры «Быстро». FPS передаёт спасибо" } },
   { id: "language", parent: "potato", x: 5, y: 3, frame: "task", icon: "globe_banner_pattern",
     title: { en: "Lost in Translation", ru: "Трудности перевода" },
-    text: { en: "Switch the language and look for untranslated strings", ru: "Сменить язык и поискать непереведённые строки" } }
+    text: { en: "Switch the language and look for untranslated strings", ru: "Сменить язык и поискать непереведённые строки" } },
+  { id: "fly", parent: "language", x: 6, y: 3, frame: "goal", icon: "firework_rocket",
+    title: { en: "Cloud Migration", ru: "Переезд в облако" },
+    text: { en: "Take off. No surprise bill at the end of the month", ru: "Взлететь. И никакого счёта за облако в конце месяца" } }
 ];
 
 const today = new Date().toLocaleDateString("sv"); // local YYYY-MM-DD

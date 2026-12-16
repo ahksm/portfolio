@@ -1,4 +1,4 @@
-"""Draw the title screen logo: assets/title/logo.webp (1024 px wide = 256 GUI pixels).
+"""Draw the title screen logo: assets/gui/logo.webp (1024 px wide = 256 GUI pixels).
 
 The name in heavy stone letters seen slightly from below, with the edition line
 under it. Our own lettering; nothing is taken from the game's logo.
@@ -102,7 +102,7 @@ edition = word("PORTFOLIO EDITION", SMALL, 620, 8, 1.0, 8, 5, top=(224, 212, 206
 logo = Image.new("RGBA", (1024, 232))
 logo.alpha_composite(name, (0, 0))
 logo.alpha_composite(edition, ((1024 - edition.width) // 2, 148))
-out = Path(__file__).resolve().parent.parent / "assets/title/logo.webp"
+out = Path(__file__).resolve().parent.parent / "assets/gui/logo.webp"
 out.parent.mkdir(exist_ok=True)
 logo.crop((0, 0, 1024, 148 + edition.height)).save(out, quality=90, method=6)
 print(out, name.size, edition.size, out.stat().st_size, "bytes")

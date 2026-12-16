@@ -1,54 +1,18 @@
 import * as THREE from "three";
 import { PointerLockControls } from "../node_modules/three/examples/jsm/controls/PointerLockControls.js";
 import { AudioEngine } from "./audio.js";
-import { loadMinecraftFont } from "./font.js";
 import { createModelBaker } from "./blockmodels.js";
 import { createWorld, sortFarToNear, image } from "./world.js";
 import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
 import { createPostFx } from "./postfx.js";
 import { onChange, setSetting, settings } from "./settings.js";
 import { portfolio } from "./portfolio.js";
-
-
-
+import { createGui } from "./gui.js";
+import { pick, t } from "./lang.js";
+import { progress, saveProgress, visitToday } from "./progress.js";
 
 const canvas = document.querySelector("#world");
-const startScreen = document.querySelector("#start-screen");
-const playButton = document.querySelector("#play-button");
-const helpModal = document.querySelector("#help-modal");
-const closeHelp = document.querySelector("#close-help");
-const bookModal = document.querySelector("#book-modal");
-const bookHeading = document.querySelector("#book-heading");
-const bookBody = document.querySelector("#book-body");
-const bookPrev = document.querySelector("#book-prev");
-const bookNext = document.querySelector("#book-next");
-const bookPageNo = document.querySelector("#book-pageno");
-const bookLinks = document.querySelector("#book-links");
-const bookDone = document.querySelector("#book-done");
-const hotbar = document.querySelector("#hotbar");
-const toast = document.querySelector("#toast");
 const crosshairEl = document.querySelector("#crosshair");
-const tutorialEl = document.querySelector("#tutorial");
-const advancementEl = document.querySelector("#advancement");
-
-// Onboarding guideline steps. Each completes on a detected action and pops a
-// Minecraft-style advancement toast. (Declared up here to avoid a TDZ — the
-// keydown/travel handlers touch `tut` at runtime.)
-const TUTORIAL_STEPS = [
-  { id: "move", html: { en: 'Move with <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>', ru: 'Двигайтесь на <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>' }, title: "Getting Around", icon: "leather_boots" },
-  { id: "look", html: { en: 'Move your <b>mouse</b> to look around', ru: 'Двигайте <b>мышью</b>, чтобы осмотреться' }, title: "Take It All In", icon: "ender_eye" },
-  { id: "jump", html: { en: 'Press <span class="key">Space</span> to jump', ru: 'Нажмите <span class="key">Space</span>, чтобы прыгнуть' }, title: "Hop To It", icon: "rabbit_foot" },
-  { id: "travel", html: { en: 'Look at a glowing <b>lantern</b> and click to read it', ru: 'Посмотрите на <b>фонарь</b> и нажмите, чтобы открыть' }, title: "Following the Lights", icon: "ender_eye" },
-  { id: "music", html: { en: 'Press <span class="key">M</span> to toggle music', ru: 'Нажмите <span class="key">M</span> для музыки' }, title: "Feel The Beat", icon: "music_disc_13" },
-  { id: "help", html: { en: 'Press <span class="key">H</span> any time for help', ru: 'Нажмите <span class="key">H</span> для помощи' }, title: "Good To Know", icon: "knowledge_book" }
-];
-let tutStep = -1;
-let advTimer = 0;
-const tut = { moveDist: 0, lastX: null, lastZ: null, lookDir: null, jumped: false, traveled: false, music: false, help: false };
-
-// Book GUI paging state.
-let bookPages = [];
-let bookIndex = 0;
 
 const WORLD_LIMIT = 12;
 const PLAYER_EYE_HEIGHT = 1.62;
@@ -56,21 +20,11 @@ const PLAYER_HALF = 0.3; // half player width (0.6 wide, like Minecraft)
 const PLAYER_HEIGHT = 1.8;
 const MAX_BUILD_HEIGHT = 7;
 const REACH = 6;
+const LANTERN_REACH = 7.5; // lanterns light up and open from here
 const FULL_CUBE = [[-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]];
 
 const MC_ASSETS = "./assets/minecraft";
 const BLOCK_TEXTURE_BASE = `${MC_ASSETS}/textures/block`;
-const ITEM_TEXTURE_BASE = `${MC_ASSETS}/textures/item`;
-const GUI_TEXTURE_BASE = `${MC_ASSETS}/textures/gui`;
-
-// Hotbar = the control bar. The right-hand slots are the controls that used to
-// be corner buttons: Music, Help, Day/Night, Language. (Lanterns are the nav.)
-const NAV = new Array(9).fill(null);
-NAV[5] = { label: "Music", icon: "music_disc_13", action: () => toggleSound() };
-NAV[6] = { label: "Help", icon: "knowledge_book", action: () => openHelp() };
-NAV[7] = { label: "Day / Night", glyph: () => (isNight ? "☾" : "☀"), action: () => toggleDay() };
-NAV[8] = { label: "Language", glyph: () => (lang === "en" ? "RU" : "EN"), action: () => toggleLanguage() };
-
 // Representative block-face texture used as each hotbar slot icon.
 const blockIconTexture = {
   grass: "grass_block_side.png",
@@ -225,7 +179,6 @@ const PORTFOLIO_IMG = "./assets/portfolio"; // drop <slug>.png here for project 
 let spiritGuide = null;
 let namePlaque = null;
 let lastHoveredSection = null;
-const visitedSections = new Set();
 const _spiritDir = new THREE.Vector3();
 const _spiritRight = new THREE.Vector3();
 const _spiritTarget = new THREE.Vector3();
@@ -238,32 +191,21 @@ const LANTERN_SECTIONS = [
   { id: "contact", title: { en: "Contact", ru: "Контакты" }, kanji: "縁", color: 0x8be05a, icon: "paper" }
 ];
 
-// ---- i18n: language state + helpers ----
-let lang = "en";
-function L(v) {
-  return (v && typeof v === "object" && !Array.isArray(v) && ("en" in v || "ru" in v)) ? (v[lang] ?? v.en) : v;
-}
+// ---- i18n: settings.lang decides (lang.js has the interface texts) ----
+const L = pick;
 const UI = {
   en: {
-    eyebrow: "Full-Stack Engineer · ERP & B2B SaaS",
-    summary: "Step onto a floating shrine and explore my work. A fox-fire spirit guides you between glowing lanterns — click one to read about me, my projects, my stack, and how to get in touch.",
-    enter: "Enter World",
     contactIntro: "Let's build something together.",
     liveWork: "Live work:",
-    flip: "scroll / ← → to flip",
-    hint: '<span class="key">M</span> Music&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">H</span> Help&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">T</span> Day/Night'
+    flip: "scroll / ← → to flip"
   },
   ru: {
-    eyebrow: "Full-Stack инженер · ERP и B2B SaaS",
-    summary: "Войдите в плавающее святилище и исследуйте мои работы. Лисий огонёк ведёт вас между светящимися фонарями — нажмите на любой, чтобы узнать обо мне, проектах, стеке и как со мной связаться.",
-    enter: "Войти в мир",
     contactIntro: "Давайте создадим что-то вместе.",
     liveWork: "Живые проекты:",
-    flip: "колесо / ← → листать",
-    hint: '<span class="key">M</span> Музыка&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">H</span> Помощь&nbsp;&nbsp;·&nbsp;&nbsp;<span class="key">T</span> День/Ночь'
+    flip: "колесо / ← → листать"
   }
 };
-function T(k) { return (UI[lang] && UI[lang][k]) || UI.en[k]; }
+function T(k) { return UI[settings.lang]?.[k] ?? UI.en[k]; }
 
 // Sky-island layout. Each section sits on its own floating island reached by a
 // bridge from the central hub; a lectern there opens that section's book.
@@ -278,6 +220,21 @@ const SPAWN = new THREE.Vector3(0, 2.2, 5);
 const VOID_Y = -22;
 const SKY_COLOR = 0x8bbcf0;
 const VOID_COLOR = 0x0b1430;
+
+// ---- Menus. They come before the renderer, so that they work even where the world cannot. ----
+const keys = new Set(); // codes of the keys held down
+let sprintLatch = false; // double-tap W, so that Ctrl is not needed (Ctrl+W closes the tab)
+let modalOpen = true; // a menu or the title screen is open
+const loadingScreen = createLoadingScreen();
+// Watchdog: never let the loading screen hang forever (finish() is idempotent).
+window.setTimeout(() => loadingScreen.finish(), 15000);
+
+const audio = new AudioEngine();
+const audioReady = audio.load();
+const gui = createGui({ portfolio, sections: LANTERN_SECTIONS.map(({ id }) => id), play, showProject, screenChanged, sound: guiSound });
+for (const failure of ["error", "unhandledrejection"]) {
+  window.addEventListener(failure, () => { if (!window.__voxel) { gui.worldFailed(); loadingScreen.finish(); } });
+}
 
 const scene = new THREE.Scene();
 
@@ -356,11 +313,9 @@ const decorations = [];
 const interactables = [];
 const animators = []; // per-frame callbacks for animated props (portal, books).
 let currentDimension = "overworld";
-let sprintLatch = false;  // double-tap-W sprint (so Ctrl isn't needed → no Ctrl+W tab close)
 let lastForwardTap = 0;
-// Touch controls (mobile): on-screen move stick + drag-look + buttons replace
-// pointer-lock so phones get the same 3D experience.
-const IS_TOUCH = (typeof window !== "undefined") && (("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || window.matchMedia("(pointer: coarse)").matches);
+const IS_TOUCH = window.matchMedia("(pointer: coarse)").matches; // not for laptops that have a touch screen as well
+document.body.classList.toggle("touch", IS_TOUCH);
 let touchActive = false;
 const touchMove = { x: 0, y: 0, active: false }; // strafe (x), forward (y) in -1..1
 let touchSprint = false;
@@ -374,11 +329,9 @@ const vault = { open: false, cells: [], exit: null };
 let portalCooldown = 0;
 let traveling = false;
 const clock = new THREE.Clock();
-const keys = new Set();
 const raycaster = new THREE.Raycaster();
 const centerPoint = new THREE.Vector2(0, 0);
 let selectedIndex = 0;
-let modalOpen = false;
 // Minecraft-style character controller state (positions are the player's feet).
 const player = {
   pos: new THREE.Vector3(SPAWN.x, SPAWN.y - PLAYER_EYE_HEIGHT, SPAWN.z),
@@ -392,8 +345,6 @@ let lastJumpTap = 0;
 let touchJumpHeld = false;
 let physAccum = 0;
 const cameraScratch = new THREE.Vector3();
-let toastTimer = 0;
-let itemNameTimer = 0;
 let externalTextureCount = 0;
 
 // Labels + hotbar icon tint for blocks the player can hold. Collision is no
@@ -478,38 +429,27 @@ const blockSoundMaterial = {
 // The build palette shown in the 9-slot hotbar.
 const hotbarBlocks = ["grass", "cobblestone", "stone_bricks", "oak_planks", "wood", "glass", "quartz", "glow", "redstone"];
 
-const loadingScreen = createLoadingScreen();
-// Watchdog: never let the loading screen hang forever (finish() is idempotent).
-window.setTimeout(() => loadingScreen.finish(), 15000);
-
-const audio = new AudioEngine();
-const audioReady = audio.load();
-
 const baker = createModelBaker(THREE);
 await loadImportedAssets(baker).catch((e) => { importedWorld = null; console.warn("[voxel] no imported world:", e); });
 blockModels = await bakeAllBlocks(baker);
 const postFx = createPostFx(renderer);
-const mcFont = await loadMinecraftFont().catch(() => null);
-loadingScreen.tick("Loading font");
 await audioReady;
-loadingScreen.tick("Loading sounds");
+loadingScreen.tick();
 
 const selectionBox = createSelectionBox();
 scene.add(selectionBox);
 
-loadingScreen.setLabel("Building world");
-renderPixelHeading(document.querySelector("#hero-title"), L(portfolio.owner), 4);
-buildHotbar();
-buildHud();
 loadDimension("overworld");
 onChange("shaders", (mode) => { pixelScale = 1; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
 onChange("snow", (on) => { if (sky) sky.snow.visible = on; });
-showToast(importedWorld ? "Click the floating spirit lanterns to explore — your fox-fire guide leads the way." : "Cross the bridges and read the books on each lectern.");
+onChange("time", () => { applyOverworldSky(); if (!importedWorld) computeLighting(); });
+onChange("lang", applyLanguage);
 
+gui.worldReady();
 loadingScreen.finish();
 
 // Dev hook for inspection / automated QA.
-window.__voxel = { scene, camera, controls, blockMap, interactables, portalBlocks, loadDimension, player, physicsTick, keys, NAV, travelToNav, teleportToSection, teleportToVault, checkPortal, currentDimension: () => currentDimension,
+window.__voxel = { scene, camera, controls, blockMap, interactables, portalBlocks, loadDimension, player, physicsTick, keys, gui, HOTBAR, useSlot, teleportToSection, teleportToVault, checkPortal, currentDimension: () => currentDimension,
   setDay: (day = true) => { setSetting("time", day ? "day" : "night"); applyOverworldSky(true); },
   stats: () => ({ quality, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio: renderer.getPixelRatio() }),
   importedInfo: () => ({ solids: importedSolids.size, shapes: importedShape.size, spawn: importedSpawn }),
@@ -517,73 +457,120 @@ window.__voxel = { scene, camera, controls, blockMap, interactables, portalBlock
   lanternPositions: () => lanterns.map((g) => [g.position.x, g.position.y, g.position.z, g.userData.section]),
   isSolidAt };
 
-playButton.addEventListener("click", () => {
-  startScreen.hidden = true;
-  modalOpen = false;
+// ---------- Entering and leaving the world ----------
+
+const playerView = camera.quaternion.clone(); // where the player looks, kept while the title screen has the camera
+
+// "Singleplayer" on the title screen and "Back to Game" in the menus.
+function play() {
+  const fromTitle = gui.atTitle;
+  gui.close();
   audio.unlock();
-  audio.sfx("click");
-  audio.startPlaylist("game");
-  if (IS_TOUCH) {
-    enterTouchMode();
-  } else {
-    controls.lock();
+  if (fromTitle) {
+    camera.quaternion.copy(playerView);
+    camera.position.set(player.pos.x, player.pos.y + PLAYER_EYE_HEIGHT, player.pos.z);
+    audio.startPlaylist("game");
+    if (IS_TOUCH) enterTouchMode();
+    greet();
   }
-  startTutorial();
-  window.setTimeout(() => showAdvancement("PREMIUM PRO MAX VIBECODER", "nether_star"), 1100);
-});
-
-closeHelp.addEventListener("click", () => {
-  audio.sfx("click");
-  helpModal.hidden = true;
-  modalOpen = false;
-  if (startScreen.hidden && !touchActive) {
-    controls.lock();
-  }
-});
-
-bookPrev.addEventListener("click", () => turnBookPage(-1));
-bookNext.addEventListener("click", () => turnBookPage(1));
-bookDone.addEventListener("click", closeBook);
-
-// ---- Control actions (now hotbar items, triggered by click or M/H/T keys) ----
-function openHelp() {
-  modalOpen = true;
-  audio.unlock();
-  audio.sfx("click");
-  if (controls.isLocked) controls.unlock();
-  helpModal.hidden = false;
+  if (!IS_TOUCH) capturePointer();
 }
+
+// gui.js calls this whenever a menu or the title screen opens, and with null when the game goes on.
+function screenChanged(name) {
+  if (name === "title") {
+    playerView.copy(camera.quaternion);
+    closeHologram();
+  }
+  modalOpen = name !== null;
+  if (!modalOpen) return;
+  releaseKeys();
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function releaseKeys() {
+  keys.clear();
+  sprintLatch = false;
+}
+
+// After Esc the browser refuses the pointer for more than a second, and a lock that
+// starts while Esc is still down is undone at once.
+let lockAfter = 0;
+let lockTimer = 0;
+function capturePointer() {
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => {
+    if (!gui.screen && !controls.isLocked) canvas.requestPointerLock()?.catch?.(() => {});
+  }, lockAfter - performance.now());
+}
+document.addEventListener("pointerlockerror", () => { if (!gui.screen) gui.actionBar(t("bar.resume"), true); });
+controls.addEventListener("lock", () => { if (gui.screen) document.exitPointerLock(); else gui.actionBar(""); });
+controls.addEventListener("unlock", () => {
+  releaseKeys();
+  if (gui.screen) return; // a menu has asked for the pointer
+  lockAfter = performance.now() + 1350;
+  if (panelOpen() && document.hasFocus()) { // Esc closes the panel first, as it does with any screen of the game
+    closeHologram();
+    gui.actionBar(t("bar.resume"), true);
+  } else {
+    gui.open("pause");
+  }
+});
+canvas.addEventListener("click", () => { if (!gui.screen && !touchActive && !controls.isLocked) capturePointer(); });
+canvas.addEventListener("mousedown", handleMouseDown);
+document.addEventListener("contextmenu", (event) => { if (!event.target.closest("a")) event.preventDefault(); });
+window.addEventListener("blur", releaseKeys);
+
+// ---------- What the keys and the hotbar do ----------
+
+const soundOn = () => Boolean(settings.music || settings.sound);
+let volumes = { music: 0.5, sound: 0.8 }; // what "sound on" goes back to
 function toggleSound() {
   audio.unlock();
-  const muted = audio.toggleMuted();
-  if (!muted && !audio.currentKind) audio.startPlaylist("game");
-  if (!muted) audio.sfx("click");
+  if (soundOn()) volumes = { music: settings.music, sound: settings.sound };
+  const next = soundOn() ? { music: 0, sound: 0 } : volumes;
+  setSetting("music", next.music);
+  setSetting("sound", next.sound);
+  gui.refreshHotbar();
 }
 function toggleDay() {
-  if (currentDimension !== "overworld") return;
-  setSetting("time", isNight ? "day" : "night");
-  applyOverworldSky();
-  if (!importedWorld) computeLighting();
-  updateHotbarIcons();
-  showToast(isNight ? (lang === "ru" ? "Ночь" : "Night") : (lang === "ru" ? "День" : "Day"));
+  if (currentDimension === "overworld") setSetting("time", settings.time === "night" ? "day" : "night");
 }
 function toggleLanguage() {
-  lang = lang === "en" ? "ru" : "en";
-  applyLanguage();
-  audio.unlock();
-  audio.sfx("click", { volume: 0.4 });
+  setSetting("lang", settings.lang === "en" ? "ru" : "en");
 }
 
-// Re-applies all UI text for the current language.
+const opens = (section) => ({ label: () => t(`item.${section}`), use: () => openHologram(section) });
+const HOTBAR = [
+  { icon: "name_tag", ...opens("about") },
+  { icon: "item_frame", ...opens("projects") },
+  { icon: "experience_bottle", ...opens("experience") },
+  { icon: "diamond_pickaxe", ...opens("skills") },
+  { icon: "writable_book", ...opens("contact") },
+  { icon: "command_block_minecart", ...opens("github") },
+  { icon: "music_disc_13", label: () => t(soundOn() ? "item.sound.on" : "item.sound.off"), use: toggleSound, toggle: true },
+  { icon: () => (settings.time === "night" ? "item/clock_32" : "item/clock_00"), label: () => t(`item.time.${settings.time}`), use: toggleDay, toggle: true },
+  { icon: "globe_banner_pattern", label: () => t("item.language"), use: toggleLanguage, toggle: true }
+];
+gui.buildHotbar(HOTBAR, (index) => { selectSlot(index); useSlot(index); });
+selectSlot(0);
+gui.showItemName("");
+
+function selectSlot(index) {
+  selectedIndex = index;
+  gui.selectSlot(index);
+  gui.showItemName(HOTBAR[index].label());
+}
+function useSlot(index) {
+  if (gui.screen) return;
+  const item = HOTBAR[index];
+  item.use();
+  tutorial.usedSlot = true;
+  if (item.toggle) { guiSound("click"); gui.showItemName(item.label()); }
+}
+
+// Redraws the texts inside the world; gui.js takes care of the rest.
 function applyLanguage() {
-  updateHotbarIcons();
-  const eyebrow = document.querySelector("#start-screen .eyebrow");
-  const summary = document.querySelector("#start-screen .summary");
-  if (eyebrow) eyebrow.textContent = T("eyebrow");
-  if (summary) summary.textContent = T("summary");
-  if (playButton) playButton.textContent = T("enter");
-  const hero = document.querySelector("#hero-title");
-  if (hero && typeof mcFont !== "undefined" && mcFont) renderPixelHeading(hero, L(portfolio.owner), 4);
   const swap = (sprite, canvas) => {
     if (!sprite) return;
     const tex = new THREE.CanvasTexture(canvas);
@@ -596,122 +583,83 @@ function applyLanguage() {
     if (sec) swap(g.userData.label, labelCanvas(L(sec.title)));
   }
   swap(namePlaque, namePlaque ? namePlaqueCanvas() : null);
-  if (hologramSection && hologramTarget > 0) renderHologramPage();
-  if (tutStep >= 0) showTutorialStep();
+  if (panelOpen()) renderHologramPage();
 }
-applyLanguage(); // set initial UI text + lantern/plaque labels for the default language
 
-// No "resume" screen: leaving pointer lock (Esc) just shows the cursor; click to re-lock.
-renderer.domElement.addEventListener("click", () => {
-  if (!modalOpen && startScreen.hidden && !controls.isLocked && !touchActive) {
-    controls.lock();
-  }
-});
+function panelOpen() { return Boolean(hologramSection) && hologramTarget > 0; }
 
-renderer.domElement.addEventListener("contextmenu", (event) => event.preventDefault());
-renderer.domElement.addEventListener("mousedown", handleMouseDown);
-
-// Scroll the mouse wheel to switch navbar slots (like Minecraft's hotbar).
+// The wheel turns the pages of an open panel, otherwise it moves along the hotbar.
+let wheelSum = 0; // trackpads send many small steps
 window.addEventListener("wheel", (event) => {
-  if (modalOpen) return;
-  const dir = Math.sign(event.deltaY);
-  // While a hologram is open the wheel flips its pages (works even while reading,
-  // when pointer-lock is released). Checked before the lock gate on purpose.
-  if (hologramSection && hologramTarget > 0) {
-    pageHologram(dir);
-    return;
-  }
-  if (!(controls.isLocked || touchActive)) return;
-  const next = (selectedIndex + dir + NAV.length) % NAV.length;
-  selectSlot(next);
+  if (gui.screen) return;
+  wheelSum += event.deltaY * (event.deltaMode ? 40 : 1);
+  if (Math.abs(wheelSum) < 50) return;
+  const step = Math.sign(wheelSum);
+  wheelSum = 0;
+  if (panelOpen()) pageHologram(step);
+  else if (controls.isLocked) selectSlot((selectedIndex + step + HOTBAR.length) % HOTBAR.length);
 }, { passive: true });
 
+const MENU_KEYS = { KeyL: "advancements", KeyH: "controls" };
 window.addEventListener("keydown", (event) => {
-  // Cancel the browser shortcuts we're allowed to (find, save, print, bookmark,
-  // view-source, downloads…) so they don't fire mid-game. Note: Ctrl+W/T/N and
-  // Ctrl+Tab are reserved by the browser and can't be cancelled by a page — which
-  // is exactly why sprint is double-tap-W below instead of Ctrl.
-  if ((event.ctrlKey || event.metaKey) && !event.altKey &&
-      ["KeyS", "KeyD", "KeyF", "KeyG", "KeyP", "KeyU", "KeyJ"].includes(event.code)) {
-    event.preventDefault();
+  const { code } = event;
+  if (gui.screen) {
+    // Esc goes back one screen, and so does the key that has opened it.
+    if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen)) {
+      event.preventDefault();
+      lockAfter = Math.max(lockAfter, performance.now() + 300);
+      gui.back();
+    }
+    return;
   }
-  // Double-tap W to sprint (Minecraft's default), so Ctrl is never required.
-  if (event.code === "KeyW" && !event.repeat) {
+  syncModifiers(event);
+  const command = event.ctrlKey || event.metaKey || event.altKey;
+  // Browser shortcuts near W, A, S and D must not fire while Ctrl is held to sprint.
+  // Ctrl+W, T and N belong to the browser; that is why W twice sprints as well.
+  if (controls.isLocked && (!command || /^Key[SDFGPUJ]$/.test(code)) && !/^F\d/.test(code)) event.preventDefault();
+  if (event.metaKey) return; // with Cmd held, a Mac never reports the key going up
+  keys.add(code);
+  if (event.repeat) return;
+
+  if (code === "Escape") {
+    if (panelOpen()) closeHologram(); else gui.open("pause");
+  } else if (code === "KeyE" && panelOpen()) {
+    closeHologram();
+  } else if (panelOpen() && (code === "ArrowRight" || code === "ArrowLeft")) {
+    pageHologram(code === "ArrowRight" ? 1 : -1);
+  } else if (code === "KeyW") {
     const now = performance.now();
     if (now - lastForwardTap < 280) sprintLatch = true;
     lastForwardTap = now;
-  }
-  // Space scrolls the page by default; suppress it while playing.
-  if (event.code === "Space" && controls.isLocked) {
-    event.preventDefault();
-  }
-  // Arrow keys flip hologram pages while one is open.
-  if (hologramSection && hologramTarget > 0 && (event.code === "ArrowRight" || event.code === "ArrowLeft")) {
-    pageHologram(event.code === "ArrowRight" ? 1 : -1);
-    event.preventDefault();
-    return;
-  }
-
-  // Esc or Enter closes the open book / help dialog.
-  if (event.code === "Escape" || event.code === "Enter") {
-    if (hologramSection && hologramTarget > 0) {
-      event.preventDefault();
-      closeHologram();
-      return;
-    }
-    if (!bookModal.hidden) {
-      event.preventDefault();
-      closeBook();
-      return;
-    }
-    if (!helpModal.hidden) {
-      event.preventDefault();
-      helpModal.hidden = true;
-      modalOpen = false;
-      if (startScreen.hidden && !touchActive) {
-        controls.lock();
-      }
-      return;
-    }
-  }
-
-  if (event.code.startsWith("Digit")) {
-    const index = Number(event.code.replace("Digit", "")) - 1;
-    if (index >= 0 && index < 9) {
-      selectSlot(index);
-    }
-  }
-
-  if (event.code === "Space") {
+  } else if (code === "Space") {
     wantJump = true;
-    tut.jumped = true;
-  }
-
-  // Keyboard shortcuts for the hotbar controls.
-  if (event.code === "KeyH") {
-    openHelp();
-    tut.help = true;
-  }
-  if (event.code === "KeyM") {
+  } else if (command) {
+    // not a shortcut of ours
+  } else if (/^Digit[1-9]$/.test(code)) {
+    const index = Number(code.at(-1)) - 1;
+    if (index === selectedIndex) useSlot(index); else selectSlot(index);
+  } else if (MENU_KEYS[code]) {
+    gui.open(MENU_KEYS[code]);
+  } else if (code === "KeyM") {
     toggleSound();
-    tut.music = true;
-  }
-  if (event.code === "KeyT" && currentDimension === "overworld") {
+    gui.showItemName(t(soundOn() ? "item.sound.on" : "item.sound.off"));
+  } else if (code === "KeyT") {
     toggleDay();
   }
-  if (event.code === "KeyL") {
-    toggleLanguage();
-  }
-
-  keys.add(event.code);
 });
 
 window.addEventListener("keyup", (event) => {
   keys.delete(event.code);
-  if (event.code === "KeyW") {
-    sprintLatch = false; // release ends the sprint, like Minecraft
-  }
+  syncModifiers(event);
+  if (event.key === "Meta") releaseKeys();
+  if (event.code === "KeyW") sprintLatch = false; // release ends the sprint, like Minecraft
 });
+
+// The browser can swallow the release of Ctrl or Shift, so trust the flags of every event.
+function syncModifiers(event) {
+  if (!event.ctrlKey) { keys.delete("ControlLeft"); keys.delete("ControlRight"); }
+  if (!event.shiftKey) { keys.delete("ShiftLeft"); keys.delete("ShiftRight"); }
+}
 
 // ---------- Touch controls (mobile): move stick + drag-look + buttons ----------
 function enterTouchMode() {
@@ -836,7 +784,7 @@ function initTouchControls() {
     if (el) el.addEventListener("touchstart", (ev) => { ev.preventDefault(); ev.stopPropagation(); fn(el); }, { passive: false });
     if (el && toggle) el.addEventListener("touchend", (ev) => { ev.preventDefault(); ev.stopPropagation(); }, { passive: false });
   };
-  press("#touch-jump", () => { wantJump = true; tut.jumped = true; });
+  press("#touch-jump", () => { wantJump = true; });
   press("#touch-sneak", (el) => { touchSneak = !touchSneak; el.classList.toggle("active", touchSneak); });
   press("#touch-prev", () => pageHologram(-1));
   press("#touch-next", () => pageHologram(1));
@@ -852,22 +800,16 @@ window.addEventListener("resize", () => {
 
 animate();
 
-// Minecraft-style "dirt screen" loader with a progress bar driven by asset loads.
+// The red start-up screen: a bar that fills while the world loads, then a fade to the title.
 function createLoadingScreen() {
   const el = document.querySelector("#loading-screen");
   const fill = document.querySelector("#loading-bar-fill");
-  const label = document.querySelector("#loading-label");
-  const percent = document.querySelector("#loading-percent");
   const state = { loaded: 0, total: 1, done: false };
 
   function render() {
-    const ratio = Math.max(0, Math.min(1, state.loaded / state.total));
-    if (fill) {
-      fill.style.width = `${(ratio * 100).toFixed(1)}%`;
-    }
-    if (percent) {
-      percent.textContent = `${Math.round(ratio * 100)}%`;
-    }
+    const percent = Math.round(Math.max(0, Math.min(1, state.loaded / state.total)) * 100);
+    fill.style.width = `${percent}%`;
+    el.setAttribute("aria-valuenow", percent);
   }
 
   return {
@@ -875,32 +817,20 @@ function createLoadingScreen() {
       state.total = Math.max(1, total);
       render();
     },
-    tick(labelText) {
+    tick() {
       state.loaded += 1;
-      if (labelText && label) {
-        label.textContent = labelText;
-      }
       render();
     },
-    setLabel(labelText) {
-      if (label) {
-        label.textContent = labelText;
-      }
-    },
     finish() {
-      if (state.done || !el) {
-        return;
-      }
+      if (state.done) return;
       state.done = true;
       state.loaded = state.total;
       render();
-      // Brief beat at 100% before fading, like the game handing off to the menu.
       window.setTimeout(() => {
+        document.querySelector("#loading-bar").classList.add("done");
         el.classList.add("hidden");
-        window.setTimeout(() => {
-          el.hidden = true;
-        }, 420);
-      }, 200);
+        window.setTimeout(() => { el.hidden = true; }, 800);
+      }, 300);
     }
   };
 }
@@ -909,7 +839,7 @@ function createLoadingScreen() {
 async function bakeAllBlocks(baker) {
   // The imported world brings its own blocks and needs only the lantern from here.
   const entries = Object.entries(BLOCK_MODELS).filter(([name]) => !importedWorld || name === "lantern");
-  loadingScreen.setTotal(entries.length + 2);
+  loadingScreen.setTotal(entries.length + 1);
   const out = {};
   await Promise.all(
     entries.map(async ([type, def]) => {
@@ -918,7 +848,7 @@ async function bakeAllBlocks(baker) {
       } catch {
         out[type] = baker.bakeCube("block/stone", {});
       }
-      loadingScreen.tick("Loading blocks");
+      loadingScreen.tick();
     })
   );
   return out;
@@ -994,14 +924,14 @@ async function createMaterials() {
 
   const names = Object.keys(TEXTURE_FILES);
   // Total loading steps: every texture plus the font and audio passes.
-  loadingScreen.setTotal(names.length + 2);
+  loadingScreen.setTotal(names.length + 1);
 
   const T = {};
   await Promise.all(
     names.map(async (name) => {
       const [filename, fallback] = TEXTURE_FILES[name];
       T[name] = await loadBlockTexture(textureFiles, filename, fallback);
-      loadingScreen.tick("Loading textures");
+      loadingScreen.tick();
     })
   );
 
@@ -1449,7 +1379,7 @@ function teleportHome() {
   }
   const s = importedWorld && importedSpawn ? importedSpawn : SPAWN;
   teleportEye(s.x, s.y, s.z);
-  showToast(importedWorld ? "Spawn." : "Spawn island.");
+  showToast(t("bar.spawn"));
 }
 
 function teleportToSection(id) {
@@ -1488,11 +1418,6 @@ function teleportToVault() {
   }
   teleportEye(0, -2.88, 1.6);
   showToast("The secret vault.");
-}
-
-function travelToNav() {
-  const item = NAV[selectedIndex];
-  if (item) item.action();
 }
 
 // Fade to black, swap dimension at the peak, fade back in.
@@ -1884,7 +1809,6 @@ function lanternSpot(i) {
 
 function buildSpiritLanterns(spawnEye) {
   lanterns.length = 0;
-  visitedSections.clear();
   const cx = spawnEye.x, cz = spawnEye.z;
   const ly = spawnEye.y - 0.35; // raised so the lanterns hang nearer eye level
   const R = 4.8; // out from centre, with clearance from the shaft walls for the labels
@@ -2196,9 +2120,7 @@ function openHologram(id) {
   hologramTarget = 1; hologramFade = Math.min(hologramFade, 0.25);
   setTouchHoloNav(true);
   audio.sfx("click", { volume: 0.45, rateMin: 0.95, rateMax: 1.05 });
-  tut.traveled = true; // completes the "read a lantern" tutorial step
-  visitedSections.add(id);
-  if (visitedSections.size === LANTERN_SECTIONS.length) showAdvancement("The Whole Story", "knowledge_book");
+  pageRead();
 }
 
 function pageHologram(dir) {
@@ -2207,7 +2129,20 @@ function pageHologram(dir) {
   if (count <= 1) return;
   hologramPage = (hologramPage + dir + count) % count;
   renderHologramPage();
+  pageRead();
   audio.sfx("click", { volume: 0.3, rateMin: 1.2, rateMax: 1.35 });
+}
+
+// Tells the interface what the visitor is reading.
+function pageRead() {
+  gui.pageRead(hologramSection, hologramSection === "projects" ? portfolio.projects[hologramPage].slug : undefined);
+}
+
+// "Details" in the server list: the project's page in the world.
+function showProject(index) {
+  if (gui.atTitle || gui.screen) play();
+  if (hologramSection !== "projects") openHologram("projects");
+  pageHologram(index - hologramPage);
 }
 
 function closeHologram() {
@@ -2223,14 +2158,14 @@ function updateSpirit(delta) {
   if ((controls.isLocked || touchActive) && !modalOpen && lanterns.length) {
     raycaster.setFromCamera(centerPoint, camera);
     const bodies = lanterns.map((g) => g.userData.body);
-    const hit = raycaster.intersectObjects(bodies, false).find((e) => e.distance <= REACH + 1.5);
+    const hit = raycaster.intersectObjects(bodies, false).find((e) => e.distance <= LANTERN_REACH);
     if (hit) hotG = lanterns.find((g) => g.userData.body === hit.object) || null;
   }
   // Show the hovered lantern's name on-screen (replaces the clipped 3D labels).
   const hotId = hotG ? hotG.userData.sec.id : null;
   if (hotId !== lastHoveredSection) {
     lastHoveredSection = hotId;
-    if (hotG) showItemName(L(hotG.userData.sec.title));
+    if (hotG) gui.showItemName(L(hotG.userData.sec.title));
   }
   // Crosshair cue: highlight when a lantern (or an open hologram link) is clickable.
   let clickable = !!hotG;
@@ -2601,7 +2536,7 @@ function placeLectern(x, z, face, section) {
     range: 3,
     mesh: group,
     prompt: `read the ${section.title} book`,
-    activate: () => openBook(section)
+    activate: () => openHologram(section.id)
   });
 }
 
@@ -2942,7 +2877,7 @@ function getInteractableHit() {
   raycaster.setFromCamera(centerPoint, camera);
   const meshes = interactables.map((item) => item.mesh).filter(Boolean);
   const hits = raycaster.intersectObjects(meshes, true);
-  const hit = hits.find((entry) => entry.distance <= REACH);
+  const hit = hits.find((entry) => entry.distance <= LANTERN_REACH);
   if (!hit) {
     return null;
   }
@@ -3063,23 +2998,11 @@ function addTextSprite(text, position, width, color = "#ffffff", rotationY = 0) 
   context.lineWidth = 10;
   context.strokeRect(5, 5, textCanvas.width - 10, textCanvas.height - 10);
 
-  if (mcFont) {
-    // Render with the real Minecraft glyph atlas, scaled to fit the sign.
-    const margin = 28;
-    const baseWidth = mcFont.measure(text) || 1;
-    const scale = Math.max(1, Math.floor((textCanvas.width - margin * 2) / baseWidth));
-    const drawnWidth = mcFont.measure(text) * scale;
-    const x = (textCanvas.width - drawnWidth) / 2;
-    const y = (textCanvas.height - 8 * scale) / 2;
-    mcFont.drawText(context, text, x + scale, y + scale, scale, "#272727");
-    mcFont.drawText(context, text, x, y, scale, color);
-  } else {
-    context.fillStyle = color;
-    context.font = "700 34px Courier New, monospace";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText(text, textCanvas.width / 2, textCanvas.height / 2, textCanvas.width - 32);
-  }
+  context.fillStyle = color;
+  context.font = "32px Minecraft, monospace";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(text, textCanvas.width / 2, textCanvas.height / 2, textCanvas.width - 32);
 
   const texture = new THREE.CanvasTexture(textCanvas);
   texture.magFilter = THREE.NearestFilter;
@@ -3095,24 +3018,6 @@ function addTextSprite(text, position, width, color = "#ffffff", rotationY = 0) 
   return sprite;
 }
 
-// Replaces an element's text with a canvas drawn in the Minecraft bitmap font.
-// Falls back to leaving the plain text in place if the atlas failed to load.
-function renderPixelHeading(element, text, scale = 6, { color = "#ffffff", shadow = "#3f3f3f" } = {}) {
-  if (!element) {
-    return;
-  }
-  element.textContent = text;
-  if (!mcFont) {
-    return;
-  }
-  const { canvas } = mcFont.createTextCanvas(text, { scale, color, shadow });
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", text);
-  canvas.classList.add("pixel-heading");
-  element.textContent = "";
-  element.append(canvas);
-}
-
 function createSelectionBox() {
   const edges = new THREE.EdgesGeometry(cubeGeometry);
   const material = new THREE.LineBasicMaterial({
@@ -3126,159 +3031,80 @@ function createSelectionBox() {
   return lines;
 }
 
-// Fills the heart and hunger rows shown above the hotbar (cosmetic, full bars).
-// ---------- Onboarding tutorial + advancements ----------
+// ---------- Greeting, tutorial hints and statistics ----------
 
-function startTutorial() {
-  let done = false;
-  try { done = localStorage.getItem("voxelTutorialDone") === "1"; } catch { /* */ }
-  if (done) { if (tutorialEl) tutorialEl.hidden = true; return; }
-  tut.moveDist = 0; tut.lastX = null; tut.lookDir = null;
-  tut.jumped = false; tut.traveled = false; tut.music = false; tut.help = false;
-  tutStep = 0;
-  showTutorialStep();
+// What happens when the visitor enters the world.
+function greet() {
+  const guest = t("chat.player");
+  const joined = document.createElement("span");
+  joined.className = "yellow";
+  joined.textContent = t("chat.joined", guest);
+  gui.chat(joined);
+  if (!progress.advancements.root) gui.chat(t("chat.welcome"));
+  ["vibecoder", "root", "lgtm"].forEach((id, i) => window.setTimeout(() => gui.award(id), 1500 + i * 1200));
+  if (visitToday()) window.setTimeout(() => gui.award("return"), 1500);
+  lastInput = performance.now();
+  if (!progress.tutorialDone) window.setTimeout(showTutorialStep, 600);
 }
+
+// Each hint stays until it has been followed, or for half a minute.
+const tutorial = { step: 0, shown: false, time: 0, moved: 0, turned: 0, usedSlot: false, view: new THREE.Quaternion() };
+const TUTORIAL = [
+  { id: "move", toast: "keys", done: () => tutorial.moved > 4 },
+  { id: "look", toast: "mouse", done: () => tutorial.turned > 0.8 },
+  { id: "lantern", toast: "lantern", done: () => panelOpen() },
+  { id: "slots", toast: "map", done: () => tutorial.usedSlot },
+  { id: "fly", toast: "wings", done: () => player.flying }
+];
 
 function showTutorialStep() {
-  while (touchActive && ["move", "look", "jump", "music", "help"].includes(TUTORIAL_STEPS[tutStep]?.id)) tutStep += 1;
-  const s = TUTORIAL_STEPS[tutStep];
-  if (!s || !tutorialEl) { if (tutorialEl) tutorialEl.hidden = true; return; }
-  tut.lookDir = null; // recapture for the look step
-  tutorialEl.innerHTML = L(s.html);
-  tutorialEl.hidden = false;
-}
-
-function completeTutorialStep() {
-  const s = TUTORIAL_STEPS[tutStep];
-  if (s) showAdvancement(s.title, s.icon);
-  tutStep += 1;
-  if (tutStep >= TUTORIAL_STEPS.length) {
-    tutStep = -1;
-    if (tutorialEl) tutorialEl.hidden = true;
-    try { localStorage.setItem("voxelTutorialDone", "1"); } catch { /* */ }
-  } else {
-    showTutorialStep();
+  const step = TUTORIAL[tutorial.step];
+  if (gui.screen || tutorial.shown || progress.tutorialDone) return;
+  if (!step) {
+    progress.tutorialDone = true;
+    saveProgress();
+    return;
   }
+  Object.assign(tutorial, { shown: true, time: 0, moved: 0, turned: 0, usedSlot: false });
+  const text = (key) => (IS_TOUCH && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
+  gui.tutorial(step.toast, text(`tutorial.${step.id}`), text(`tutorial.${step.id}.text`));
 }
 
-function showAdvancement(title, icon) {
-  if (!advancementEl) return;
-  advancementEl.querySelector(".adv-icon").style.backgroundImage = `url(${ITEM_TEXTURE_BASE}/${icon}.png)`;
-  advancementEl.querySelector(".adv-title").textContent = title;
-  advancementEl.hidden = false;
-  void advancementEl.offsetWidth; // reflow so the slide-in transition plays
-  advancementEl.classList.add("show");
-  advTimer = 4.5;
-  audio.sfx("click", { volume: 0.5, rateMin: 1.25, rateMax: 1.35 });
-  window.setTimeout(() => audio.sfx("click", { volume: 0.45, rateMin: 1.7, rateMax: 1.8 }), 90);
+let lastInput = 0;
+for (const type of ["keydown", "pointerdown", "mousemove", "touchmove", "wheel"]) {
+  window.addEventListener(type, () => { lastInput = performance.now(); }, { passive: true });
 }
-
-const tutLookDir = new THREE.Vector3();
+const walked = new THREE.Vector3();
+let unsaved = 0;
 function updateTutorial(delta) {
-  if (advTimer > 0) { advTimer -= delta; if (advTimer <= 0 && advancementEl) advancementEl.classList.remove("show"); }
-  if (tutStep < 0 || modalOpen || !(controls.isLocked || touchActive)) return;
-  const s = TUTORIAL_STEPS[tutStep];
-  if (!s) return;
-  let ok = false;
-  if (s.id === "move") {
-    const p = controls.getObject().position;
-    if (tut.lastX !== null) tut.moveDist += Math.hypot(p.x - tut.lastX, p.z - tut.lastZ);
-    tut.lastX = p.x; tut.lastZ = p.z;
-    ok = tut.moveDist > 4;
-  } else if (s.id === "look") {
-    camera.getWorldDirection(tutLookDir);
-    if (!tut.lookDir) { tut.lookDir = tutLookDir.clone(); } else { ok = tut.lookDir.angleTo(tutLookDir) > 0.45; }
-  } else if (s.id === "jump") { ok = tut.jumped; }
-  else if (s.id === "travel") { ok = tut.traveled; }
-  else if (s.id === "music") { ok = tut.music; }
-  else if (s.id === "help") { ok = tut.help; }
-  if (ok) completeTutorialStep();
-}
+  gui.setReading(panelOpen());
+  if (modalOpen || !(controls.isLocked || touchActive)) return;
+  const step = Math.hypot(player.pos.x - walked.x, player.pos.z - walked.z);
+  walked.copy(player.pos);
+  progress.stats.time += delta;
+  if (step < 2) { progress.stats.distance += step; tutorial.moved += step; } // more than that was a teleport
+  tutorial.turned += camera.quaternion.angleTo(tutorial.view);
+  tutorial.view.copy(camera.quaternion);
+  if (player.flying) gui.award("fly");
+  if (performance.now() - lastInput > 60000) gui.award("idle");
+  unsaved += delta;
+  if (unsaved > 20) { unsaved = 0; saveProgress(); }
 
-function buildHud() {
-  const hearts = document.querySelector("#hearts");
-  const hunger = document.querySelector("#hunger");
-  if (hearts) {
-    hearts.innerHTML = Array.from({ length: 10 }, () => '<span class="heart"></span>').join("");
-  }
-  if (hunger) {
-    hunger.innerHTML = Array.from({ length: 10 }, () => '<span class="food"></span>').join("");
+  if (!tutorial.shown) return;
+  tutorial.time += delta;
+  if (tutorial.time > 30 || (tutorial.time > 1.5 && TUTORIAL[tutorial.step].done())) {
+    gui.tutorial(null);
+    tutorial.shown = false;
+    tutorial.step += 1;
+    window.setTimeout(showTutorialStep, 1200);
   }
 }
 
-function slotInner(nav, index) {
-  let content = "";
-  if (nav && nav.glyph) content = `<span class="slot-glyph">${nav.glyph()}</span>`;
-  else if (nav && nav.icon) content = `<span class="item-icon" style="background-image:url(${ITEM_TEXTURE_BASE}/${nav.icon}.png)"></span>`;
-  return content + `<span class="slot-number">${index + 1}</span>`;
-}
-
-function buildHotbar() {
-  hotbar.innerHTML = "";
-  const SLOTS = 9; // the real hotbar strip has 9 cells
-  for (let index = 0; index < SLOTS; index += 1) {
-    const slot = document.createElement("button");
-    slot.className = "slot";
-    slot.type = "button";
-    slot.dataset.index = String(index);
-    const nav = NAV[index];
-    if (nav) slot.setAttribute("aria-label", nav.label);
-    slot.innerHTML = slotInner(nav, index);
-    slot.addEventListener("click", () => {
-      selectSlot(index);
-      if (nav) nav.action();
-    });
-    hotbar.append(slot);
-  }
-  updateHotbar();
-}
-
-// Refreshes the dynamic control glyphs (day/night, language, music-muted state).
-function updateHotbarIcons() {
-  [...hotbar.children].forEach((child, index) => {
-    const nav = NAV[index];
-    if (nav && nav.glyph) {
-      const g = child.querySelector(".slot-glyph");
-      if (g) g.textContent = nav.glyph();
-    }
-  });
-}
-
-function updateHotbar() {
-  [...hotbar.children].forEach((child, index) => {
-    child.classList.toggle("active", index === selectedIndex);
-  });
-}
-
-function selectSlot(index) {
-  selectedIndex = index;
-  updateHotbar();
-  const nav = NAV[index];
-  showItemName(nav ? nav.label : "");
-  audio.sfx("click", { volume: 0.35, rateMin: 1.1, rateMax: 1.3 });
-}
-
-// Minecraft shows the held item's name above the hotbar, fading out.
-function showItemName(label) {
-  const el = document.querySelector("#item-name");
-  if (!el) {
-    return;
-  }
-  el.innerHTML = "";
-  if (!label) {
-    el.classList.remove("visible");
-    return;
-  }
-  if (mcFont) {
-    const { canvas } = mcFont.createTextCanvas(label, { scale: 3, color: "#ffffff", shadow: "#3f3f3f" });
-    canvas.classList.add("pixel-heading");
-    el.append(canvas);
-  } else {
-    el.textContent = label;
-  }
-  el.classList.add("visible");
-  window.clearTimeout(itemNameTimer);
-  itemNameTimer = window.setTimeout(() => el.classList.remove("visible"), 1800);
+// The interface's sounds, made from the two clicks there are.
+function guiSound(name) {
+  if (name === "click") { audio.sfx("click", { volume: 0.5 }); return; }
+  const notes = name === "challenge" ? [1, 1.26, 1.5, 2] : [1.3, 1.75];
+  notes.forEach((rate, i) => window.setTimeout(() => audio.sfx("click", { volume: 0.4, rateMin: rate, rateMax: rate }), i * 90));
 }
 
 function handleMouseDown(event) {
@@ -3289,8 +3115,8 @@ function handleMouseDown(event) {
   if (hologramSection && hologramTarget > 0 && tryHologramLinkClick()) return;
   const item = getInteractableHit();
   if (item) { item.activate(); return; }
-  // Otherwise right-click "uses" the selected hotbar item (Music/Help/Day/Language).
-  if (event.button === 2) travelToNav();
+  // Otherwise the right button uses the held item.
+  if (event.button === 2) useSlot(selectedIndex);
 }
 
 // Click a hologram link if one is under the crosshair; otherwise open the aimed
@@ -3311,6 +3137,7 @@ function tryHologramLinkClick() {
   for (const r of hologramLinkRects) {
     if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
       window.open(r.href, "_blank", "noopener");
+      gui.linkOpened(r.href);
       audio.sfx("click", { volume: 0.4 });
       return true;
     }
@@ -3379,105 +3206,6 @@ function canPlaceAt(position) {
   return !samePosition(playerBlock, position.x, position.y, position.z);
 }
 
-// ---------- Book GUI (portfolio content) ----------
-
-function buildBookPages(section) {
-  const pages = [];
-  if (section.theme === "projects") {
-    pages.push({ heading: "Projects", lines: ["A few things I've built.", "", "Turn the page to browse ▶"] });
-    for (const project of portfolio.projects) {
-      pages.push({
-        heading: project.title,
-        lines: [project.blurb, "", project.tags.join("  ·  ")],
-        links: [
-          { label: "Live", href: project.live },
-          { label: "Code", href: project.code }
-        ]
-      });
-    }
-  } else if (section.theme === "skills") {
-    pages.push({ heading: "Skills", lines: ["What I work with:", "", ...portfolio.skills.map((skill) => `• ${skill}`)] });
-  } else if (section.theme === "about") {
-    pages.push({ heading: "About Me", lines: portfolio.about });
-  } else if (section.theme === "contact") {
-    pages.push({
-      heading: "Contact",
-      lines: ["Let's build something.", ""],
-      links: [
-        { label: "Email", href: portfolio.links.email },
-        { label: "GitHub", href: portfolio.links.github },
-        { label: "LinkedIn", href: portfolio.links.linkedin },
-        { label: "Resume", href: portfolio.links.resume }
-      ]
-    });
-  }
-  return pages;
-}
-
-function openBook(section) {
-  bookPages = buildBookPages(section);
-  bookIndex = 0;
-  modalOpen = true;
-  controls.unlock();
-  audio.sfx("click");
-  renderBookPage();
-  bookModal.hidden = false;
-}
-
-function renderBookPage() {
-  const page = bookPages[bookIndex];
-  if (!page) {
-    return;
-  }
-  renderPixelHeading(bookHeading, page.heading, 3, { color: "#412a12", shadow: "" });
-  bookBody.innerHTML = "";
-  if (bookLinks) {
-    bookLinks.innerHTML = "";
-  }
-  for (const line of page.lines ?? []) {
-    const paragraph = document.createElement("p");
-    paragraph.textContent = line || " ";
-    bookBody.append(paragraph);
-  }
-  if (page.links) {
-    const linkRow = document.createElement("div");
-    linkRow.className = "book-links";
-    for (const link of page.links) {
-      const anchor = document.createElement("a");
-      anchor.className = "book-link";
-      anchor.textContent = link.label;
-      anchor.href = link.href;
-      anchor.target = "_blank";
-      anchor.rel = "noreferrer";
-      bookLinks.append(anchor);
-    }
-    bookBody.append(linkRow);
-  }
-  bookPageNo.textContent = `${bookIndex + 1} / ${bookPages.length}`;
-  bookPrev.disabled = bookIndex === 0;
-  bookNext.disabled = bookIndex >= bookPages.length - 1;
-}
-
-function turnBookPage(delta) {
-  const next = bookIndex + delta;
-  if (next < 0 || next >= bookPages.length) {
-    return;
-  }
-  bookIndex = next;
-  audio.sfx("click", { volume: 0.5, rateMin: 1.1, rateMax: 1.3 });
-  renderBookPage();
-}
-
-function closeBook() {
-  bookModal.hidden = true;
-  modalOpen = false;
-  audio.sfx("click");
-  // Re-capture the pointer so the player can move again.
-  if (startScreen.hidden && !touchActive) {
-    controls.lock();
-  }
-}
-
 const TICK = 1 / 20; // Minecraft runs physics at 20 ticks per second.
 const MAX_TICKS_PER_FRAME = 5;
 
@@ -3506,7 +3234,9 @@ function updateMovement(delta) {
 
   if (player.pos.y < VOID_Y) {
     respawn();
-    showToast("You fell into the void!");
+    progress.stats.falls += 1;
+    gui.chat(t("chat.void", t("chat.player")));
+    gui.award("void");
     audio.sfx("portal_travel", { volume: 0.5 });
     return;
   }
@@ -3524,7 +3254,7 @@ function physicsTick() {
   let forwardInput = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
   let strafeInput = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
   if (touchMove.active) { forwardInput = touchMove.y; strafeInput = touchMove.x; } // on-screen stick
-  const sprint = sprintLatch || touchSprint || keys.has("ControlLeft") || keys.has("ControlRight");
+  const sprint = forwardInput > 0 && (sprintLatch || touchSprint || keys.has("ControlLeft") || keys.has("ControlRight"));
   const sneak = touchSneak || keys.has("ShiftLeft") || keys.has("ShiftRight");
 
   // Movement basis from where the camera looks (flattened to the ground plane).
@@ -3567,6 +3297,8 @@ function physicsTick() {
   // Keep jumping while the key is held, as the game does.
   if ((wantJump || keys.has("Space") || touchJumpHeld) && onGround) {
     vel.y = 0.42;
+    progress.stats.jumps += 1;
+    if (progress.stats.jumps >= 50) gui.award("jumps");
     if (sprint && len > 1e-5) {
       vel.x += dirX * 0.2;
       vel.z += dirZ * 0.2;
@@ -3750,17 +3482,16 @@ function updateAnimations(delta) {
   }
 }
 
-// The persistent hint bar is owned by applyLanguage(); lantern names are shown
-// on hover (see updateSpirit). No "Press E" prompt.
-function updateInteractPrompt() {}
-
+// A short message above the hotbar.
 function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add("visible");
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    toast.classList.remove("visible");
-  }, 2800);
+  gui.actionBar(message);
+}
+
+// The title screen's panorama: a slow flight around the buildings.
+function updateTitleCamera(time) {
+  const angle = time * 0.02 + 1;
+  camera.position.set(Math.cos(angle) * 70, 74, Math.sin(angle) * 70);
+  camera.lookAt(0, 58, 0);
 }
 
 function animate() {
@@ -3768,9 +3499,8 @@ function animate() {
   updateMovement(delta);
   updateSelection();
   updateAnimations(delta);
-  updateInteractPrompt();
   updateTutorial(delta);
-  updateSpirit(delta);
+  if (gui.atTitle) updateTitleCamera(clock.elapsedTime); else updateSpirit(delta);
   drawFrame(delta);
   requestAnimationFrame(animate);
 }

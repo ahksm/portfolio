@@ -220,6 +220,16 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
     hooks.onPage(open.id, panel.project);
   }
 
+  // Opens the projects at one of them. On phones a project can take two pages.
+  function openProject(slug) {
+    if (open?.id !== "projects") toggle("projects");
+    for (page = 0; ; page += 1) {
+      redraw();
+      if (!panel || panel.project === slug || page >= panel.pages - 1) break;
+    }
+    hooks.onPage("projects", panel?.project);
+  }
+
   // ---- Pointing ----
   // `at` is a place on the screen from -1 to 1, the crosshair by default.
   const aim = (at = CENTER) => { raycaster.setFromCamera(at, camera); };
@@ -304,7 +314,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
   window.addEventListener("resize", () => requestAnimationFrame(redraw)); // after the renderer has its new size
 
   return {
-    root, use, update, toggle, close, preload, lanterns,
+    root, use, update, toggle, openProject, close, preload, lanterns,
     turn: (step) => turnTo(page + step),
     redraw,
     get open() { return open?.id ?? null; },

@@ -202,14 +202,15 @@ function skyDome(sunTexture, moonTexture) {
           #ifndef VANILLA
           // Aurora: curtains of light marched along the view ray.
           vec3 aurora = vec3(0.0);
-          if (d.y > 0.05) for (int i = 0; i < 10; i++) {
-            float k = float(i) / 10.0;
+          float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); // hides the steps
+          if (d.y > 0.1) for (int i = 0; i < 10; i++) {
+            float k = (float(i) + grain) / 10.0;
             vec2 p = d.xz / d.y * (1.0 + k * 0.45);
             float wave = noise(vec2(p.x * 1.1 + uTime * 0.03, p.y * 0.35 + 7.0)) * 1.4;
             float band = pow(1.0 - abs(fract(p.y * 0.28 + wave * 0.9) - 0.5) * 2.0, 14.0);
             aurora += mix(vec3(0.1, 0.95, 0.5), vec3(0.5, 0.2, 0.9), k) * band * (1.0 - k);
           }
-          c += aurora * 0.3 * uNight * smoothstep(0.05, 0.4, d.y);
+          c += aurora * 0.3 * uNight * smoothstep(0.1, 0.5, d.y);
           #endif
         }
         // Square sun and moon, as in the game.

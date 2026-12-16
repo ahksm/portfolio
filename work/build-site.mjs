@@ -63,6 +63,7 @@ for (const { name } of read("assets/imported/world.json").palette) {
   if (/glass(_pane)?$/.test(name)) refs.add(`block/${name.replace(/_pane$/, "")}`);
 }
 for (const [, icon] of source.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
+for (const [, icon] of source.matchAll(/\["(?:about|projects|experience|skills|contact|github)", "(\w+)"\]/g)) refs.add(`item/${icon}`);
 // Any quoted texture path in the code, such as "gui/sprites/widget/button".
 for (const [, path] of source.matchAll(/["'`]((?:block|item|gui|entity|environment|particle|font|misc)\/[\w/]+)["'`]/g)) refs.add(path);
 for (const [, path] of [source, css, ...Object.values(pages)].join("\n").matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);

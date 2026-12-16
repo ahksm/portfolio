@@ -9,6 +9,7 @@ import { createPostFx } from "./postfx.js";
 import { onChange, setSetting, settings } from "./settings.js";
 import { portfolio } from "./portfolio.js";
 import { createLanterns } from "./lanterns.js";
+import { createTouch } from "./touch.js";
 
 
 
@@ -36,10 +37,10 @@ const advancementEl = document.querySelector("#advancement");
 // Minecraft-style advancement toast. (Declared up here to avoid a TDZ — the
 // keydown/travel handlers touch `tut` at runtime.)
 const TUTORIAL_STEPS = [
-  { id: "move", html: { en: 'Move with <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>', ru: 'Двигайтесь на <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>' }, title: "Getting Around", icon: "leather_boots" },
-  { id: "look", html: { en: 'Move your <b>mouse</b> to look around', ru: 'Двигайте <b>мышью</b>, чтобы осмотреться' }, title: "Take It All In", icon: "ender_eye" },
-  { id: "jump", html: { en: 'Press <span class="key">Space</span> to jump', ru: 'Нажмите <span class="key">Space</span>, чтобы прыгнуть' }, title: "Hop To It", icon: "rabbit_foot" },
-  { id: "travel", html: { en: 'Look at a glowing <b>lantern</b> and click to read it', ru: 'Посмотрите на <b>фонарь</b> и нажмите, чтобы открыть' }, title: "Following the Lights", icon: "ender_eye" },
+  { id: "move", html: { en: 'Move with <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>', ru: 'Двигайтесь на <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>' }, touch: { en: "Hold an <b>arrow</b> to walk", ru: "Держите <b>стрелку</b>, чтобы идти" }, title: "Getting Around", icon: "leather_boots" },
+  { id: "look", html: { en: 'Move your <b>mouse</b> to look around', ru: 'Двигайте <b>мышью</b>, чтобы осмотреться' }, touch: { en: "<b>Drag</b> anywhere to look around", ru: "<b>Ведите пальцем</b>, чтобы осмотреться" }, title: "Take It All In", icon: "ender_eye" },
+  { id: "jump", html: { en: 'Press <span class="key">Space</span> to jump', ru: 'Нажмите <span class="key">Space</span>, чтобы прыгнуть' }, touch: { en: "Tap <b>jump</b>. Tap twice to fly", ru: "Кнопка справа: <b>прыжок</b>, дважды — полёт" }, title: "Hop To It", icon: "rabbit_foot" },
+  { id: "travel", html: { en: 'Look at a glowing <b>lantern</b> and click to read it', ru: 'Наведите прицел на <b>фонарь</b> и нажмите' }, touch: { en: "Tap a glowing <b>lantern</b> to read it", ru: "Коснитесь <b>фонаря</b>, чтобы прочитать" }, title: "Following the Lights", icon: "ender_eye" },
   { id: "music", html: { en: 'Press <span class="key">M</span> to toggle music', ru: 'Нажмите <span class="key">M</span> для музыки' }, title: "Feel The Beat", icon: "music_disc_13" },
   { id: "help", html: { en: 'Press <span class="key">H</span> any time for help', ru: 'Нажмите <span class="key">H</span> для помощи' }, title: "Good To Know", icon: "knowledge_book" }
 ];
@@ -67,6 +68,9 @@ const GUI_TEXTURE_BASE = `${MC_ASSETS}/textures/gui`;
 // Hotbar = the control bar. The right-hand slots are the controls that used to
 // be corner buttons: Music, Help, Day/Night, Language. (Lanterns are the nav.)
 const NAV = new Array(9).fill(null);
+[["about", "name_tag"], ["projects", "writable_book"], ["experience", "compass_16"], ["skills", "diamond_pickaxe"], ["contact", "emerald"]].forEach(([id, icon], i) => {
+  NAV[i] = { get label() { return L(LANTERN_SECTIONS.find((section) => section.id === id).title); }, icon, action: () => openHologram(id) };
+});
 NAV[5] = { label: "Music", icon: "music_disc_13", action: () => toggleSound() };
 NAV[6] = { label: "Help", icon: "knowledge_book", action: () => openHelp() };
 NAV[7] = { label: "Day / Night", glyph: () => (isNight ? "☾" : "☀"), action: () => toggleDay() };
@@ -264,6 +268,13 @@ const VOID_COLOR = 0x0b1430;
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 700);
+// A tall phone screen would see a narrow slit, so the view opens up vertically there.
+function fitCamera() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = Math.max(72, Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / camera.aspect))));
+  camera.updateProjectionMatrix();
+}
+fitCamera();
 camera.position.copy(SPAWN);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
@@ -344,11 +355,20 @@ let lastForwardTap = 0;
 // pointer-lock so phones get the same 3D experience.
 const IS_TOUCH = (typeof window !== "undefined") && (("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || window.matchMedia("(pointer: coarse)").matches);
 let touchActive = false;
-const touchMove = { x: 0, y: 0, active: false }; // strafe (x), forward (y) in -1..1
-let touchSprint = false;
-let touchSneak = false;
 let touchYaw = 0;
 let touchPitch = 0;
+const touch = createTouch(document.querySelector("#touch-ui"), {
+  look(dx, dy) {
+    touchYaw -= dx * 0.005;
+    touchPitch = Math.max(-1.5, Math.min(1.5, touchPitch - dy * 0.005));
+  },
+  tap: tapWorld,
+  jump() { tut.jumped = true; tapJump(); },
+  pause: () => openHelp(),
+  sound: () => toggleSound(),
+  page: (step) => pageHologram(step),
+  close: () => closeHologram()
+});
 const portalBlocks = new Set();
 // Decorative props (lecterns) that aren't blocks but should still block movement.
 const solidProps = new Set();
@@ -371,7 +391,6 @@ const player = {
 };
 let wantJump = false;
 let lastJumpTap = 0;
-let touchJumpHeld = false;
 let physAccum = 0;
 const cameraScratch = new THREE.Vector3();
 let toastTimer = 0;
@@ -540,6 +559,7 @@ function openHelp() {
 function toggleSound() {
   audio.unlock();
   const muted = audio.toggleMuted();
+  touch.setMuted(muted);
   if (!muted && !audio.currentKind) audio.startPlaylist("game");
   if (!muted) audio.sfx("click");
 }
@@ -692,101 +712,31 @@ window.addEventListener("keyup", (event) => {
   }
 });
 
-// ---------- Touch controls (mobile): move stick + drag-look + buttons ----------
+// ---------- Touch controls (touch.js) ----------
 function enterTouchMode() {
   touchActive = true;
   const e = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
   touchYaw = e.y; touchPitch = e.x;
   camera.rotation.order = "YXZ";
-  const ui = document.querySelector("#touch-ui");
-  if (ui) ui.hidden = false;
+  document.body.classList.add("touch");
+  touch.show();
+  touch.setMuted(audio.muted);
+  // Hides the browser's bars on Android; iPhones do not allow it.
+  document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
 }
 
-function setTouchHoloNav(show) {
-  const nav = document.querySelector("#touch-holo-nav");
-  if (nav) nav.hidden = !(show && touchActive);
+// A finger is wider than a lantern, so the rays around the touched point count as well.
+function tapWorld(x, y) {
+  if (hologramSection) { if (!useAt(x, y)) closeHologram(); return; }
+  for (const [dx, dy] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) {
+    if (useAt(x + dx, y + dy)) return;
+    const item = getInteractableHit(screenPoint(x + dx, y + dy), 14);
+    if (item) { item.activate(); return; }
+  }
 }
-
-function initTouchControls() {
-  const stick = document.querySelector("#touch-stick");
-  const thumb = document.querySelector("#touch-thumb");
-  const lookEl = document.querySelector("#touch-look");
-  if (!stick || !lookEl) return;
-
-  // Left move stick. Double-tapping it sprints (Minecraft PE style).
-  let stickId = null, cx = 0, cy = 0, lastStickTap = 0;
-  const RAD = 52;
-  const updateStick = (x, y) => {
-    let dx = x - cx, dy = y - cy;
-    const len = Math.hypot(dx, dy) || 1;
-    if (len > RAD) { dx = dx / len * RAD; dy = dy / len * RAD; }
-    if (thumb) thumb.style.transform = `translate(${dx}px, ${dy}px)`;
-    touchMove.x = dx / RAD; touchMove.y = -dy / RAD; touchMove.active = true;
-  };
-  const resetStick = () => {
-    stickId = null; touchMove.x = 0; touchMove.y = 0; touchMove.active = false;
-    touchSprint = false; // releasing the stick ends a sprint
-    if (thumb) thumb.style.transform = "translate(0px, 0px)";
-  };
-  stick.addEventListener("touchstart", (ev) => {
-    const t = ev.changedTouches[0]; stickId = t.identifier;
-    const now = performance.now();
-    if (now - lastStickTap < 300) touchSprint = true; // double-tap forward = sprint
-    lastStickTap = now;
-    const r = stick.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-    updateStick(t.clientX, t.clientY); ev.preventDefault();
-  }, { passive: false });
-  stick.addEventListener("touchmove", (ev) => {
-    for (const t of ev.changedTouches) if (t.identifier === stickId) updateStick(t.clientX, t.clientY);
-    ev.preventDefault();
-  }, { passive: false });
-  stick.addEventListener("touchend", (ev) => { for (const t of ev.changedTouches) if (t.identifier === stickId) resetStick(); });
-  stick.addEventListener("touchcancel", resetStick);
-
-  // Right-area drag to look; a quick tap (no drag) interacts, like MCPE tap-to-use.
-  let lookId = null, lx = 0, ly = 0, lookStartX = 0, lookStartY = 0, lookStartT = 0;
-  lookEl.addEventListener("touchstart", (ev) => {
-    const t = ev.changedTouches[0]; lookId = t.identifier;
-    lx = lookStartX = t.clientX; ly = lookStartY = t.clientY; lookStartT = performance.now();
-    ev.preventDefault();
-  }, { passive: false });
-  lookEl.addEventListener("touchmove", (ev) => {
-    for (const t of ev.changedTouches) {
-      if (t.identifier !== lookId) continue;
-      const dx = t.clientX - lx, dy = t.clientY - ly; lx = t.clientX; ly = t.clientY;
-      touchYaw -= dx * 0.005;
-      touchPitch = Math.max(-1.5, Math.min(1.5, touchPitch - dy * 0.005));
-    }
-    ev.preventDefault();
-  }, { passive: false });
-  lookEl.addEventListener("touchend", (ev) => {
-    for (const t of ev.changedTouches) {
-      if (t.identifier !== lookId) continue;
-      const moved = Math.hypot(t.clientX - lookStartX, t.clientY - lookStartY);
-      if (moved < 14 && performance.now() - lookStartT < 260) {
-        activateLookTarget(true); // hologram link → lantern (nearest for touch)
-      }
-      lookId = null;
-    }
-  });
-
-  // Buttons.
-  const press = (sel, fn, toggle) => {
-    const el = document.querySelector(sel);
-    if (el) el.addEventListener("touchstart", (ev) => { ev.preventDefault(); ev.stopPropagation(); fn(el); }, { passive: false });
-    if (el && toggle) el.addEventListener("touchend", (ev) => { ev.preventDefault(); ev.stopPropagation(); }, { passive: false });
-  };
-  press("#touch-jump", () => { wantJump = true; tut.jumped = true; });
-  press("#touch-sneak", (el) => { touchSneak = !touchSneak; el.classList.toggle("active", touchSneak); });
-  press("#touch-prev", () => pageHologram(-1));
-  press("#touch-next", () => pageHologram(1));
-  press("#touch-close", () => closeHologram());
-}
-initTouchControls();
 
 window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  fitCamera();
   fitPixels();
 });
 
@@ -1345,7 +1295,7 @@ function respawn() {
   player.prevPos.copy(player.pos);
   player.vel.set(0, 0, 0);
   player.onGround = false;
-  player.flying = false;
+  setFlying(false);
   wantJump = false;
   physAccum = 0;
   controls.getObject().position.copy(eye);
@@ -1716,11 +1666,10 @@ function buildSpiritLanterns() {
       onToggle(id) {
         hologramSection = id; hologramTarget = id ? 1 : 0;
         document.body.classList.toggle("reading", Boolean(id));
-        setTouchHoloNav(Boolean(id));
         // As with every screen of the game, reading frees the cursor and closing takes it back.
         if (id) controls.unlock(); else if (!touchActive && !modalOpen && startScreen.hidden) controls.lock();
       },
-      onPages(count) {}, // the panel has this many pages, 0 = closed
+      onPages: (count) => touch.setReading(count), // 0 = closed
       onPage(id, projectSlug) {}, // a page is on show
       openLink,
       onHover(section) { if (section) showItemName(L(section.title)); },
@@ -1768,7 +1717,7 @@ function updateFootsteps() {
 function updateSpirit(delta) {
   updateFootsteps();
   if (!spirits) return;
-  const at = modalOpen || !startScreen.hidden ? null : controls.isLocked || touchActive ? undefined : freeCursor;
+  const at = modalOpen || !startScreen.hidden || touchActive ? null : controls.isLocked ? undefined : freeCursor; // null = points at nothing
   const clickable = spirits.update(clock.elapsedTime, delta, at);
   crosshairEl?.classList.toggle("interact", clickable && at === undefined);
   canvas.style.cursor = clickable && at ? "pointer" : "";
@@ -2404,25 +2353,11 @@ function registerInteractable(obj) {
   return index;
 }
 
-function nearestInteractable() {
-  const position = controls.getObject().position;
-  let best = null;
-  let bestDistance = Infinity;
-  for (const item of interactables) {
-    const distance = position.distanceTo(item.pos);
-    if (distance <= item.range && distance < bestDistance) {
-      bestDistance = distance;
-      best = item;
-    }
-  }
-  return best;
-}
-
-function getInteractableHit() {
-  raycaster.setFromCamera(centerPoint, camera);
+function getInteractableHit(point = centerPoint, reach = REACH) {
+  raycaster.setFromCamera(point, camera);
   const meshes = interactables.map((item) => item.mesh).filter(Boolean);
   const hits = raycaster.intersectObjects(meshes, true);
-  const hit = hits.find((entry) => entry.distance <= REACH);
+  const hit = hits.find((entry) => entry.distance <= reach);
   if (!hit) {
     return null;
   }
@@ -2620,11 +2555,11 @@ function startTutorial() {
 }
 
 function showTutorialStep() {
-  while (touchActive && ["move", "look", "jump", "music", "help"].includes(TUTORIAL_STEPS[tutStep]?.id)) tutStep += 1;
+  while (touchActive && TUTORIAL_STEPS[tutStep] && !TUTORIAL_STEPS[tutStep].touch) tutStep += 1; // needs a keyboard
   const s = TUTORIAL_STEPS[tutStep];
   if (!s || !tutorialEl) { if (tutorialEl) tutorialEl.hidden = true; return; }
   tut.lookDir = null; // recapture for the look step
-  tutorialEl.innerHTML = L(s.html);
+  tutorialEl.innerHTML = L(touchActive ? s.touch : s.html);
   tutorialEl.hidden = false;
 }
 
@@ -2772,12 +2707,18 @@ function handleMouseDown(event) {
   if (event.button === 2) travelToNav();
 }
 
-// Uses what is under the crosshair, or (for touch) the nearest lantern.
-function activateLookTarget(useNearest) {
+// Uses the panel, lantern or other thing under the crosshair.
+function activateLookTarget() {
   if (useAt()) return true;
-  const item = getInteractableHit() || (useNearest ? nearestInteractable() : null);
+  const item = getInteractableHit();
   item?.activate();
   return Boolean(item);
+}
+
+function openLink(href) {
+  const tab = href.startsWith("mailto:") ? null : window.open(href, "_blank");
+  if (tab) tab.opener = null;
+  else window.location.href = href; // mail, or a blocked new tab
 }
 
 function getTarget() {
@@ -2985,9 +2926,9 @@ function physicsTick() {
 
   let forwardInput = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
   let strafeInput = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
-  if (touchMove.active) { forwardInput = touchMove.y; strafeInput = touchMove.x; } // on-screen stick
-  const sprint = sprintLatch || touchSprint || keys.has("ControlLeft") || keys.has("ControlRight");
-  const sneak = touchSneak || keys.has("ShiftLeft") || keys.has("ShiftRight");
+  if (touchActive) { forwardInput += touch.y; strafeInput += touch.x; }
+  const sprint = sprintLatch || touch.sprint || keys.has("ControlLeft") || keys.has("ControlRight");
+  const sneak = touch.sneak || keys.has("ShiftLeft") || keys.has("ShiftRight");
 
   // Movement basis from where the camera looks (flattened to the ground plane).
   const look = new THREE.Vector3();
@@ -3017,17 +2958,17 @@ function physicsTick() {
 
   if (player.flying) {
     const speed = sprint ? 1.1 : 0.55;
-    const up = Number(keys.has("Space") || touchJumpHeld) - Number(sneak);
+    const up = Number(keys.has("Space") || touch.jump) - Number(sneak || touch.down);
     vel.set(vel.x * 0.75 + dirX * speed * 0.25, vel.y * 0.6 + up * 0.38 * 0.4, vel.z * 0.75 + dirZ * speed * 0.25);
     wantJump = false;
     player.onGround = false;
-    if (sweepAxis("y", vel.y)) { if (vel.y < 0) player.flying = false; vel.y = 0; }
+    if (sweepAxis("y", vel.y)) { if (vel.y < 0) setFlying(false); vel.y = 0; }
     for (const axis of ["x", "z"]) if (sweepAxis(axis, vel[axis])) vel[axis] = 0;
     return;
   }
 
   // Keep jumping while the key is held, as the game does.
-  if ((wantJump || keys.has("Space") || touchJumpHeld) && onGround) {
+  if ((wantJump || keys.has("Space") || touch.jump) && onGround) {
     vel.y = 0.42;
     if (sprint && len > 1e-5) {
       vel.x += dirX * 0.2;
@@ -3053,6 +2994,9 @@ function physicsTick() {
   moveHorizontal("x", vel.x, stick);
   moveHorizontal("z", vel.z, stick);
 
+  // Fingers have enough to do: jump up single blocks by itself, as Pocket Edition does.
+  if (touchActive && player.onGround && len > 1e-5 && !sneak && ledgeAhead(dirX, dirZ)) wantJump = true;
+
   // Gravity + drag applied for the next tick.
   vel.y = (vel.y - 0.08) * 0.98;
   vel.x *= friction;
@@ -3064,13 +3008,21 @@ function physicsTick() {
 // Two quick jump presses switch flying on and off.
 function tapJump() {
   const now = performance.now();
-  if (now - lastJumpTap < 300) { player.flying = !player.flying; player.vel.y = 0; lastJumpTap = 0; } else lastJumpTap = now;
+  if (now - lastJumpTap < 300) { setFlying(!player.flying); player.vel.y = 0; lastJumpTap = 0; } else lastJumpTap = now;
+}
+function setFlying(flying) {
+  player.flying = flying;
+  touch.setFlying(flying);
 }
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space" && !event.repeat && controls.isLocked && !modalOpen) tapJump();
 });
-document.querySelector("#touch-jump")?.addEventListener("touchstart", () => { touchJumpHeld = true; tapJump(); }, { passive: true });
-for (const end of ["touchend", "touchcancel"]) document.querySelector("#touch-jump")?.addEventListener(end, () => { touchJumpHeld = false; });
+
+function ledgeAhead(dirX, dirZ) {
+  const x = player.pos.x + dirX * 0.4, z = player.pos.z + dirZ * 0.4;
+  const blocked = (up) => collidesAABB(x - PLAYER_HALF, player.pos.y + up, z - PLAYER_HALF, x + PLAYER_HALF, player.pos.y + up + PLAYER_HEIGHT, z + PLAYER_HALF);
+  return blocked(0.62) && !blocked(1.05);
+}
 
 function playerCollides() {
   const p = player.pos;

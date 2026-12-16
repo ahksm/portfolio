@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#2b1d13" />
+    <title>Connection Lost</title>
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <!-- Addresses start with "/" because this page answers for any depth of path. -->
+    <style>
+      @font-face { font-family: "Minecraft"; src: url(/assets/minecraft/font/minecraft.woff2) format("woff2"); font-display: block; }
+      body {
+        --px: 2px; min-height: 100vh; min-height: 100dvh; margin: 0; padding: calc(var(--px) * 8); box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        background: linear-gradient(#0000008c, #0000008c), url(/assets/minecraft/textures/block/dirt.png) 0 0 / calc(var(--px) * 32) #2b1d13;
+        color: #fff; font: calc(var(--px) * 8) / 1.125 "Minecraft", monospace; text-shadow: var(--px) var(--px) #3f3f3f; image-rendering: pixelated;
+      }
+      @media (min-width: 1200px) and (min-height: 640px) { body { --px: 3px; } }
+      h1 { margin: 0 0 calc(var(--px) * 18); font: inherit; color: #aaa; }
+      p { max-width: 100%; margin: 0 0 calc(var(--px) * 9); overflow-wrap: anywhere; }
+      a {
+        box-sizing: border-box; width: min(100%, calc(var(--px) * 200)); height: calc(var(--px) * 20); margin-top: calc(var(--px) * 9); padding-top: calc(var(--px) * 3);
+        border: calc(var(--px) * 3) solid; border-image: url(/assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) stretch;
+        color: #fff; text-decoration: none;
+      }
+      a:hover, a:focus-visible { border-image-source: url(/assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); outline: none; }
+    </style>
+  </head>
+  <body>
+    <h1 data-ru="Соединение потеряно">Connection Lost</h1>
+    <p data-ru="Такого места в этом мире нет:">There is no such place in this world:</p>
+    <p id="path"></p>
+    <a href="/" data-ru="Вернуться в мир">Back to the world</a>
+    <script>
+      let lang = navigator.language;
+      try { lang = JSON.parse(localStorage.getItem("voxelSettings"))?.lang ?? lang; } catch { /* private mode */ }
+      if (lang.toLowerCase().startsWith("ru")) {
+        document.documentElement.lang = "ru";
+        for (const el of document.querySelectorAll("[data-ru]")) el.textContent = el.dataset.ru;
+        document.title = "Соединение потеряно";
+      }
+      let path = location.pathname;
+      try { path = decodeURI(path); } catch { /* shown as it is */ }
+      document.querySelector("#path").textContent = path.slice(0, 120);
+    </script>
+  </body>
+</html>

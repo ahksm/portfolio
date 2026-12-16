@@ -7,7 +7,7 @@
     "start": "node server.js",
     "bundle-models": "node work/bundle-models.mjs",
     "build": "node work/build-site.mjs",
-    "deploy": "npm run build && cf deploy ./dist",
+    "deploy": "npm run build && cf deploy --prebuilt",
     "fetch-assets": "python3 -I work/fetch-minecraft-assets.py && python3 -I work/build-font.py && npm run bundle-models"
   },
   "dependencies": {

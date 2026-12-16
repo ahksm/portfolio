@@ -322,7 +322,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   const shown = []; // slot -> toast or undefined
   const waiting = [];
 
-  // Toasts wait while a menu is open, on a phone also while a panel fills the screen.
+  // Toasts wait while a menu or a panel is open.
   let reading = false;
   const isTouch = () => document.body.classList.contains("touch");
   function setReading(on) {
@@ -333,7 +333,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   }
 
   function nextToast() {
-    if (screen || (isTouch() && reading)) return;
+    if (screen || reading) return;
     const slots = isTouch() ? 2 : Math.min(5, Math.max(2, Math.floor(window.innerHeight / guiPixel() / 32) - 3));
     while (waiting.length) {
       const slot = Array.from({ length: slots }, (_, i) => i).find((i) => !shown[i]);

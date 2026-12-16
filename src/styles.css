@@ -773,6 +773,9 @@ a {
   .touch-reading .previous, .touch-reading .next { top: auto; bottom: var(--bottom); }
 }
 
+/* Nothing lies over a panel while it is being read. */
+.reading :is(.chat, .action-bar, .item-name, .stats, .toasts) { visibility: hidden; }
+
 /* ---------- The rest of the interface on touch screens ---------- */
 
 .touch .crosshair { display: none; }
@@ -785,16 +788,14 @@ a {
    chat and toasts stay out of both. */
 .touch .chat { top: var(--top); bottom: auto; left: var(--left); width: calc(var(--cx) - 66px - var(--left)); }
 .touch .chat p { animation-duration: 7s; }
-/* An open panel fills a phone's screen. */
-.touch.reading :is(.chat, .action-bar, .item-name, .hotbar, .stats, .toasts),
-.touch .menu:not([hidden]) ~ .chat,
-.reading .mc-toast.tutorial { visibility: hidden; }
+.touch.reading .hotbar,
+.touch .menu:not([hidden]) ~ .chat { visibility: hidden; }
 .touch .icon-keys { background-image: url(../assets/minecraft/textures/gui/controls/up.png); }
 .touch .icon-mouse { background-image: url(../assets/minecraft/textures/item/ender_eye.png); }
 
 @media (orientation: portrait) {
   .touch .toasts { top: calc(var(--top) + 52px); }
-  .touch .chat { top: calc(var(--top) + 52px + var(--px) * 66); width: calc(100vw - var(--px) * 40); } /* below two toasts, above the name at the spawn */
+  .touch .chat { top: calc(var(--top) + 52px + var(--px) * 66); width: 100vw; } /* below two toasts, above the name at the spawn */
 }
 
 /* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */

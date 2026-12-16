@@ -485,7 +485,8 @@ function github({ lang, portfolio, github: data }, box) {
   } }));
   const commits = list(words.latest, data.commits.map((commit) => ({ h: rowH + 2, draw: (p, y) => commitRow(p, commit, y + 1) })));
   const repos = list(words.repos, data.repos.map((repo) => ({ h: rowH + 2, draw(p, y) {
-    const when = `${words.pushed} ${ago(repo.pushed, lang)}`, end = measure(when), below = narrow ? LINE : 0;
+    const date = ago(repo.pushed, lang), long = `${words.pushed} ${date}`;
+    const when = narrow && measure(repo.language) + 8 + measure(long) > box.w ? date : long, end = measure(when), below = narrow ? LINE : 0;
     const name = fit(repo.name, narrow ? box.w : box.w - end - 60);
     p.text(name, box.x, y + 1, WHITE);
     p.text(repo.language, box.x + (narrow ? 0 : measure(name) + 8), y + 1 + below, AQUA);
@@ -500,12 +501,12 @@ const BUILDERS = { about, projects, experience, skills, contact, github };
 // How big the panel is in GUI pixels, and how many pixels of the picture one of them takes.
 // width and height are those of the picture, ratio is its number of pixels per CSS pixel.
 export function panelSize(width, height, ratio, touch) {
-  const px = touch ? Math.max(1, Math.round(1.5 * ratio)) : Math.max(2, Math.floor(Math.min(width / 615, height / 342)));
+  const px = touch ? Math.max(1, Math.round(1.5 * ratio)) : Math.max(2, Math.floor(Math.min(width / 533, height / 300)));
   const upright = height > width;
   return {
     px,
     w: Math.max(200, Math.min(480, Math.floor(width * (touch ? 0.94 : 0.86) / px))),
-    h: Math.max(150, Math.min(upright ? 400 : 300, Math.floor(height * (touch ? (upright ? 0.8 : 0.9) : 0.74) / px)))
+    h: Math.max(150, Math.min(upright ? 460 : 300, Math.floor(height * (touch ? (upright ? 0.82 : 0.9) : 0.74) / px)))
   };
 }
 

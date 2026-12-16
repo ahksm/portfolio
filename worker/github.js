@@ -15,12 +15,16 @@ const iso = (value) => {
 };
 
 async function get(fetcher, url, headers = {}) {
-  const response = await fetcher(url, {
-    headers: { "User-Agent": "portfolio-site", ...headers },
-    signal: AbortSignal.timeout(5000)
-  });
-  if (!response.ok) throw new Error(`${response.status} from ${new URL(url).pathname}`);
-  return response.text();
+  try {
+    const response = await fetcher(url, {
+      headers: { "User-Agent": "portfolio-site", ...headers },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error(`status ${response.status}`);
+    return await response.text();
+  } catch (error) {
+    throw new Error(`${new URL(url).pathname}: ${error.message}`);
+  }
 }
 
 // "Merge pull request #7 from …" says nothing; GitHub puts the title of the
@@ -50,10 +54,24 @@ export function parseCalendar(html) {
   return { total, start: dates[0], counts: dates.map((date) => days.get(date)) };
 }
 
+// Without a token the API allows 60 requests an hour per address, and Workers share
+// addresses. So each API call has a public page or feed with the same facts behind it.
 async function fetchRepos(fetcher, api) {
-  const list = JSON.parse(await get(fetcher, `https://api.github.com/users/${USER}/repos?sort=pushed&per_page=30`, api));
+  let list;
+  try {
+    list = JSON.parse(await get(fetcher, `https://api.github.com/users/${USER}/repos?sort=pushed&per_page=30`, api))
+      .filter((repo) => repo.private === false && repo.fork === false);
+  } catch {
+    const page = await get(fetcher, `https://github.com/${USER}?tab=repositories&type=source`);
+    list = page.split(/(?=<li [^>]*\bpublic source\b)/).slice(1).map((item) => ({
+      name: /href="\/[\w-]+\/([\w.-]+)" itemprop="name codeRepository"/.exec(item)?.[1],
+      language: /itemprop="programmingLanguage">([^<]+)</.exec(item)?.[1],
+      pushed_at: /<relative-time datetime="([^"]+)"/.exec(item)?.[1]
+    }));
+    if (!list.length) throw new Error("the list of repositories has changed its format");
+  }
   return list
-    .filter((repo) => repo.private === false && repo.fork === false && /^[\w.-]+$/.test(repo.name))
+    .filter((repo) => /^[\w.-]+$/.test(repo.name ?? ""))
     .slice(0, 12)
     .map((repo) => ({ name: cut(repo.name, 60), language: cut(repo.language, 20), pushed: iso(repo.pushed_at), url: `https://github.com/${USER}/${repo.name}` }));
 }
@@ -69,8 +87,6 @@ async function fetchCommits(fetcher, repo, api) {
       .filter((item) => item.author?.login === USER)
       .map((item) => ({ message: item.commit.message, date: item.commit.author.date, sha: item.sha }));
   } catch {
-    // Without a token the API allows 60 requests an hour per address, and Workers
-    // share addresses. The public feed has the same commits and no such limit.
     const feed = await get(fetcher, `https://github.com/${USER}/${repo}/commits.atom?author=${USER}`);
     list = [...feed.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, entry]) => ({
       message: unescape(/<pre[^>]*>([\s\S]*?)<\/pre>/.exec(unescape(entry))?.[1] ?? ""),

@@ -7,6 +7,7 @@ import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
 import { createPostFx } from "./postfx.js";
 import { onChange, setSetting, settings } from "./settings.js";
 import { portfolio } from "./portfolio.js";
+import { latestCommits } from "./github.js";
 import { createGui } from "./gui.js";
 import { pick, t } from "./lang.js";
 import { progress, saveProgress, visitToday } from "./progress.js";
@@ -2444,6 +2445,15 @@ function greet() {
   if (!progress.advancements.root) gui.chat(t("chat.welcome"));
   ["vibecoder", "root", "lgtm"].forEach((id, i) => window.setTimeout(() => gui.award(id), 1500 + i * 1200));
   if (visitToday()) window.setTimeout(() => gui.award("return"), 1500);
+  // What the owner has been pushing lately. Texts from GitHub, so only as text.
+  if (!touchActive) window.setTimeout(async () => {
+    for (const { repo, message } of (await latestCommits(2)).reverse()) {
+      const tag = document.createElement("span");
+      tag.className = "green";
+      tag.textContent = `[GitHub: ${repo}] `;
+      gui.chat(tag, message.length > 60 ? `${message.slice(0, 59)}…` : message);
+    }
+  }, 8000);
   lastInput = performance.now();
   if (!progress.tutorialDone) window.setTimeout(showTutorialStep, 600);
 }

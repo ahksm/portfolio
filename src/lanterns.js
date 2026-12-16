@@ -110,7 +110,11 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
 
   // ---- Fox-fire ----
   const wisp = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), new THREE.MeshBasicMaterial({ color: 0xfff0b0 }));
+  const fire = new THREE.TextureLoader().load("./assets/minecraft/textures/particle/flame.png");
+  fire.colorSpace = THREE.SRGBColorSpace;
+  fire.magFilter = fire.minFilter = THREE.NearestFilter;
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: fire, alphaTest: 0.1, fog: false }));
+  core.material.color.setScalar(1.6); // bright enough to glow
   const flame = glow(0xff9a3c, 0.5, 0.8);
   wisp.add(core, flame);
   wisp.position.copy(camera.position);
@@ -306,7 +310,7 @@ export function createLanterns({ camera, renderer, sections, spot, plaqueSpot, m
     target.y += (open ? -1.1 : -0.6) + Math.sin(time * 2.2) * 0.08;
     wisp.position.lerp(target, Math.min(1, delta * 3.5));
     const flicker = 0.9 + Math.sin(time * 13) * 0.08 + Math.sin(time * 29) * 0.04;
-    core.scale.setScalar(flicker);
+    core.scale.setScalar(0.2 * flicker);
     flame.material.opacity = 0.8 * flicker;
     let lead = wisp.position;
     for (const mote of trail) { mote.position.lerp(lead, Math.min(1, delta * 12)); lead = mote.position; }

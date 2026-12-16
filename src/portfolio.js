@@ -40,7 +40,7 @@ export const portfolio = {
     {
       slug: "anilay",
       title: "Anilay",
-      role: { en: "Backend engineer, part of the frontend", ru: "Бэкенд-инженер, часть фронтенда" },
+      role: { en: "Backend engineer, part of the frontend", ru: "Бэкенд-инженер, частично фронтенд" },
       live: "https://anilay.com",
       tags: ["Go · Fiber", "PostgreSQL (raw SQL)", "Redis", "LiveKit", "WebSockets", "Next.js"],
       blurb: {

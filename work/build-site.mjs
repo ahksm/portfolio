@@ -26,8 +26,8 @@ const css = readFileSync("src/styles.css", "utf8");
 const pages = Object.fromEntries(["index.html", "404.html", "credits.html"].map((name) => [name, readFileSync(name, "utf8")]));
 
 // ---- Assets ----
-for (const name of ["favicon.svg", "og.jpg"]) cpSync(`assets/${name}`, `${out}/assets/${name}`);
-cpSync("robots.txt", `${out}/robots.txt`);
+for (const name of ["favicon.svg", "icon-192.png", "icon-512.png", "og.jpg"]) cpSync(`assets/${name}`, `${out}/assets/${name}`);
+for (const name of ["robots.txt", "manifest.webmanifest"]) cpSync(name, `${out}/${name}`);
 const folders = readdirSync("assets").filter((name) => statSync(`assets/${name}`).isDirectory());
 for (const dir of folders.filter((name) => name !== "minecraft" && name !== "portfolio")) {
   cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true });

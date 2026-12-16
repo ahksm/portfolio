@@ -1,31 +1,45 @@
-// Build the public site into dist/: bundled JS plus the textures it really uses.
+// Build the public site into dist/ (bundled JS plus the textures it really uses)
+// and into .cloudflare/output/, which `cf deploy --prebuilt` uploads with the Worker.
 // assets/minecraft/ is git-ignored; fill it once with `npm run fetch-assets`.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { dirname } from "node:path";
 import { build } from "esbuild";
+import sharp from "sharp";
+import { loadAndParseConfig } from "@cloudflare/config";
+import { cleanBuildOutputDir, getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from "@cloudflare/build-output-utils";
+import { collect, complete } from "../worker/github.js";
 
 const out = "dist";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(`${out}/src`, { recursive: true });
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+const walk = (dir) => readdirSync(dir, { recursive: true }).map((name) => name.replaceAll("\\", "/"))
+  .filter((name) => statSync(`${dir}/${name}`).isFile()).sort();
+const hash = (data) => createHash("sha256").update(data).digest("hex").slice(0, 10);
 
-await build({
-  entryPoints: ["src/main.js"],
-  outfile: `${out}/src/main.js`,
-  bundle: true,
-  format: "esm",
-  minify: true,
-  target: "es2022",
-  legalComments: "eof"
-});
+// ---- JS, CSS, pages ----
+const bundle = { bundle: true, format: "esm", minify: true, target: "es2022", legalComments: "eof", write: false };
+const js = (await build({ ...bundle, entryPoints: ["src/main.js"] })).outputFiles[0].text;
+const css = readFileSync("src/styles.css", "utf8");
+const pages = Object.fromEntries(["index.html", "404.html", "credits.html"].map((name) => [name, readFileSync(name, "utf8")]));
 
-for (const dir of ["fonts", "gui", "imported", "licenses", "portfolio", "sounds"]) {
-  cpSync(`assets/${dir}`, `${out}/assets/${dir}`, {
-    recursive: true,
-    // Skip notes, and originals that have a .webp next to them.
-    filter: (src) => !src.endsWith("README.txt") && !(src.endsWith(".png") && existsSync(src.replace(/png$/, "webp")))
-  });
+// ---- Assets ----
+for (const name of ["favicon.svg", "og.jpg"]) cpSync(`assets/${name}`, `${out}/assets/${name}`);
+cpSync("robots.txt", `${out}/robots.txt`);
+const folders = readdirSync("assets").filter((name) => statSync(`assets/${name}`).isDirectory());
+for (const dir of folders.filter((name) => name !== "minecraft" && name !== "portfolio")) {
+  cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true });
 }
-cpSync("assets/favicon.svg", `${out}/assets/favicon.svg`);
+// Pictures of the projects: whatever the format of the source, the site gets a WebP.
+for (const name of walk("assets/portfolio").filter((file) => !file.endsWith(".txt"))) {
+  const from = `assets/portfolio/${name}`, to = `${out}/assets/portfolio/${name}`;
+  mkdirSync(dirname(to), { recursive: true });
+  const picture = /\.(png|jpe?g)$/;
+  if (picture.test(name)) await sharp(from).resize({ width: 1536, withoutEnlargement: true }).webp({ quality: 82 }).toFile(to.replace(picture, ".webp"));
+  else if (!/\.webp$/.test(name) || !existsSync(from.replace(/webp$/, "png"))) cpSync(from, to);
+}
 
 const from = "assets/minecraft";
 const to = `${out}/assets/minecraft`;
@@ -33,12 +47,12 @@ if (!existsSync(`${from}/models/block-bundle.json`)) {
   throw new Error(`${from} is empty: run "npm run fetch-assets" first`);
 }
 // Ship only the textures the site asks for, not the whole game.
-const js = readdirSync("src").filter((file) => file.endsWith(".js")).map((file) => readFileSync(`src/${file}`, "utf8")).join("\n");
-const css = readFileSync("src/styles.css", "utf8");
-const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-const refs = new Set(["block/dirt", "entity/banner_base"]);
+const source = readdirSync("src").filter((file) => file.endsWith(".js")).map((file) => readFileSync(`src/${file}`, "utf8")).join("\n");
+const refs = new Set(["block/dirt", "block/water_still", "environment/sun", "environment/moon_phases", "font/ascii", "entity/banner_base"]);
+const modelNames = new Set();
 for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imported/models.json")]) {
-  for (const model of Object.values(models)) {
+  for (const [name, model] of Object.entries(models)) {
+    modelNames.add(name);
     for (const ref of Object.values(model.textures ?? {})) {
       const path = typeof ref === "string" ? ref : ref.sprite;
       if (path && !path.startsWith("#")) refs.add(path.replace("minecraft:", ""));
@@ -48,43 +62,95 @@ for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imp
 for (const { name } of read("assets/imported/world.json").palette) {
   if (/glass(_pane)?$/.test(name)) refs.add(`block/${name.replace(/_pane$/, "")}`);
 }
-for (const [, path] of js.matchAll(/fallbackTexture: "(block\/\w+)"/g)) refs.add(path);
-for (const [, icon] of js.matchAll(/icon: "(\w+)"/g)) refs.add(`item/${icon}`);
-for (const [, path] of js.matchAll(/"(item\/\w+)"/g)) refs.add(path);
-for (const [, path] of readFileSync("src/world.js", "utf8").matchAll(/"((?:block|entity)\/[\w/]+)"/g)) if (!/snow_|_snow|\/ice/.test(path)) refs.add(path);
-for (const [, path] of readFileSync("src/sky.js", "utf8").matchAll(/"(environment\/\w+)"/g)) refs.add(path);
-for (const [, path] of readFileSync("src/touch.js", "utf8").matchAll(/"(gui\/[\w/]+)"/g)) refs.add(path);
-for (const [, path] of css.matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
+for (const [, icon] of source.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
+for (const [, icon] of source.matchAll(/\["(?:about|projects|experience|skills|contact|github)", "(\w+)"\]/g)) refs.add(`item/${icon}`);
+// Any quoted texture path in the code, such as "gui/sprites/widget/button".
+for (const [, path] of source.matchAll(/["'`]((?:block|item|gui|entity|environment|particle|font|misc)\/[\w/]+)["'`]/g)) refs.add(path);
+for (const [, path] of [source, css, ...Object.values(pages)].join("\n").matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
 for (const file of readdirSync(`${from}/textures/entity/banner`)) refs.add(`entity/banner/${file.replace(/\.png$/, "")}`);
 
 const absent = [];
 for (const ref of refs) {
   const file = `textures/${ref}.png`;
   if (existsSync(`${from}/${file}`)) cpSync(`${from}/${file}`, `${to}/${file}`);
-  else absent.push(ref);
+  else if (!modelNames.has(ref)) absent.push(ref);
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
 cpSync(`${from}/font/minecraft.woff2`, `${to}/font/minecraft.woff2`);
 console.log(`textures: ${refs.size - absent.length} from ${from}${absent.length ? `, not found: ${absent.join(", ")}` : ""}`);
-cpSync("src/styles.css", `${out}/src/styles.css`);
-cpSync("credits.html", `${out}/credits.html`);
 
-// Stamp JS and CSS with a content hash so a deploy is picked up at once.
-const stamp = (file) => createHash("sha256").update(readFileSync(`${out}/${file}`)).digest("hex").slice(0, 10);
-let html = readFileSync("index.html", "utf8").replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, "");
-for (const file of ["src/main.js", "src/styles.css"]) {
-  html = html.replace(`./${file}"`, `./${file}?v=${stamp(file)}"`);
+// ---- Addresses that change with the content, so browsers may keep the files for a year ----
+// The code says ./assets/minecraft/…; the site serves the same file from /a/<hash>/minecraft/….
+// The licences and the résumé keep a fixed address, because people link to them.
+const versioned = folders.filter((name) => name !== "licenses");
+renameSync(`${out}/assets/portfolio/resume.pdf`, `${out}/resume.pdf`);
+const digest = createHash("sha256");
+for (const dir of versioned) {
+  for (const name of walk(`${out}/assets/${dir}`)) digest.update(`${dir}/${name}\0`).update(readFileSync(`${out}/assets/${dir}/${name}`));
 }
-writeFileSync(`${out}/index.html`, html);
+const base = `/a/${digest.digest("hex").slice(0, 10)}`;
+mkdirSync(`${out}${base}`, { recursive: true });
+for (const dir of versioned) renameSync(`${out}/assets/${dir}`, `${out}${base}/${dir}`);
+const address = (text) => text.replaceAll("./assets/portfolio/resume.pdf", "/resume.pdf").replace(new RegExp(`(?:\\.{1,2})?/assets/(${versioned.join("|")})\\b`, "g"), `${base}/$1`);
+
+const manifest = `${out}${base}/sounds/audio-manifest.json`;
+writeFileSync(manifest, address(readFileSync(manifest, "utf8")));
+
+const replaceOnce = (text, find, replacement) => {
+  if (text.split(find).length !== 2) throw new Error(`build: expected exactly one ${find} in index.html`);
+  return text.replace(find, () => replacement);
+};
+pages["index.html"] = pages["index.html"].replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, "");
+for (const [name, text] of [["main.js", address(js)], ["styles.css", address(css)]]) {
+  const file = name.replace(".", `.${hash(text)}.`);
+  writeFileSync(`${out}/src/${file}`, text);
+  pages["index.html"] = replaceOnce(pages["index.html"], `"./src/${name}"`, `"/src/${file}"`);
+}
+for (const [name, html] of Object.entries(pages)) writeFileSync(`${out}/${name}`, address(html));
+
+// A wrong address would only show up on the live site, so look for it here.
+for (const name of walk(out).filter((file) => /\.(html|js|css|json)$/.test(file))) {
+  const text = readFileSync(`${out}/${name}`, "utf8");
+  const missed = new RegExp(`.{0,40}\\bassets/(${versioned.join("|")})\\b.{0,40}`).exec(text);
+  if (missed) throw new Error(`build: ${name} still has an address without a hash: ${missed[0]}`);
+  for (const [, path] of text.matchAll(/["'(](\/(?:a|src)\/[\w./-]+\.\w+)["')]/g)) {
+    if (!existsSync(`${out}${path}`)) throw new Error(`build: ${name} asks for ${path.replace(base, "./assets")}, which does not exist`);
+  }
+}
+
+// ---- GitHub snapshot, for the local server and for when GitHub does not answer the Worker ----
+const committed = read("assets/github.json");
+const token = (() => {
+  try { return process.env.GITHUB_TOKEN || execFileSync("gh", ["auth", "token"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; }
+})();
+const { data: github, problems } = await collect(fetch, { last: committed, token });
+if (problems.length) console.warn(`GitHub snapshot: older data used (${problems.join("; ")})`);
+writeFileSync(`${out}/assets/github.json`, JSON.stringify(complete(github) ? github : committed));
 
 writeFileSync(`${out}/_headers`, `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
-/assets/*
-  Cache-Control: public, max-age=86400
+/a/*
+  Cache-Control: public, max-age=31536000, immutable
 
 /src/*
   Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=3600
+
+/resume.pdf
+  Cache-Control: public, max-age=3600
 `);
-console.log("built dist/");
+
+// ---- Worker and Build Output, the same files that `cf build` would write ----
+const { config: { worker, containers, ...settings } } = await loadAndParseConfig("cloudflare.config.ts", { isPreview: false });
+const code = (await build({ ...bundle, entryPoints: [worker.entrypoint] })).outputFiles[0].text;
+await cleanBuildOutputDir(".");
+await writeRootConfig({ root: ".", settings, buildContext: { isPreview: false } });
+await writeWorkerConfig({ root: ".", config: worker, manifest: { type: "complete", mainModule: "index.js", modules: { "index.js": { type: "esm" } } } });
+mkdirSync(getWorkerBundleDir("."), { recursive: true });
+writeFileSync(`${getWorkerBundleDir(".")}/index.js`, code);
+await writeAssets({ root: ".", sourceDirectory: out });
+console.log(`built ${out}/ (${walk(out).length} files) and .cloudflare/output/`);

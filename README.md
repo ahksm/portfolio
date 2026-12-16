@@ -1,90 +1,75 @@
-# Voxel Portfolio
+# akasymov.com
 
-A playable, Minecraft-styled portfolio. You explore a world of floating sky
-islands: a central hub with bridges to four section islands (Projects, About,
-Skills, Contact). Each island has a **lectern** whose book opens a Minecraft
-written-book GUI with that section's content. A **nether portal** on the hub
-travels to a nether dimension, and a **lever** opens a mechanical hatch to a
-secret treasure vault below the hub.
+A portfolio you walk through: a Minecraft world in the browser (Three.js, plain ES modules, no
+framework). Six lanterns stand around the spawn; each opens a panel with a part of the portfolio.
+English and Russian.
 
-It uses authentic Minecraft assets — block/item/GUI textures, the bitmap font,
-and sounds/music — imported from a local Minecraft installation, rendered with
-Three.js.
+## Run it
 
-## Run
+Needs Node.js 22 or newer. Works on Windows, macOS and Linux.
 
 ```bash
 npm install
-npm run start
+npm run fetch-assets     # once: downloads the game's textures, font and models
+npm start                # http://localhost:4173, straight from the source files
 ```
 
-Open `http://localhost:4173`.
+`fetch-assets` also needs Python 3 with three packages: `python3 -m pip install pillow fonttools brotli`.
 
-## Controls
+The Minecraft files land in `assets/minecraft/`. That folder is git-ignored on purpose: the files
+belong to Mojang and Microsoft, so this repository does not hand them out. They come from Mojang's own
+servers (client 1.21.10 and the Bedrock sample pack for the touch buttons).
 
-- `W A S D` to move, mouse to look, `Space` to jump
-- `E` (or click) to interact — read a lectern's book, pull the lever
-- Left click to mine a block, right click to place the selected block
-- `1`–`9` to pick a block from the hotbar
-- Walk into the nether portal to travel between dimensions
-- Pull the lever on the hub to open the secret vault hatch, then drop in
-- Toggle music/sound with the `♪` button (top-right)
+## Build and deploy
 
-Fall off an island and you respawn back at the hub.
-
-## Customize
-
-Edit the `portfolio` object near the top of `src/main.js`:
-
-- `owner` / `role` — shown on the hub sign and start screen
-- `links` — email, GitHub, LinkedIn, resume (the Contact book)
-- `projects` — `title`, `blurb`, `tags`, `live`, `code` (the Projects book)
-- `skills` — list shown in the Skills book
-- `about` — lines shown in the About book
-
-The island layout lives in the `SECTIONS` array just below it.
-
-## Minecraft assets
-
-Game assets live under `assets/minecraft/`, mirroring the layout inside a
-Minecraft client jar:
-
-```text
-assets/minecraft/textures/block/   block textures + manifest.json
-assets/minecraft/textures/item/    item textures + manifest.json
-assets/minecraft/textures/gui/     HUD/GUI sprites (hotbar, crosshair, hearts…)
-assets/minecraft/textures/font/    bitmap font atlases (ascii.png, accented.png…)
-assets/minecraft/font/             font definition JSON (glyph layouts)
-assets/minecraft/sounds/           sounds + music/ + records/ (.ogg)
-assets/minecraft/sounds/audio-manifest.json   curated SFX + music playlists
+```bash
+npm run build            # writes dist/ (the site) and .cloudflare/output/ (what gets uploaded)
+npm run deploy           # builds, then uploads with the Cloudflare CLI (first time: npx cf auth login)
 ```
 
-How they are used:
+Check without uploading: `npm run build && npx cf deploy --prebuilt --dry-run`.
+To look at the built site: `cd dist && PORT=4174 node ../server.js`.
 
-- **Textures** — `src/main.js` loads real block PNGs from
-  `assets/minecraft/textures/block/`. Grass tops and leaves ship grayscale and
-  are tinted with the classic plains biome colors at runtime. Any block named in
-  `manifest.json` is loaded; anything missing falls back to a procedural texture.
-- **Font** — `src/font.js` reads the `ascii.png` glyph atlas, measures each
-  glyph's width, and renders authentic variable-width text (with the drop
-  shadow) for in-world signs and the start-screen title.
-- **GUI** — the hotbar selection frame, crosshair, and hearts use the real HUD
-  sprites; hotbar slots show real block-face textures.
-- **Audio** — `src/audio.js` plays dig/place sounds per block material, UI
-  clicks, portal effects, and a shuffled background-music playlist. The mute
-  toggle (♪) is in the top-right of the HUD.
+What the build does (`work/build-site.mjs`):
 
-### Re-importing from your Minecraft install
+- bundles `src/main.js` and gives JS and CSS a content hash in their names;
+- copies only the textures that the code, CSS, pages and models mention. A texture is found if it appears
+  as a quoted path (`"gui/sprites/widget/button"`), as `textures/….png`, or as `icon: "item_name"`;
+- serves all heavy files from `/a/<hash>/…`, so browsers may keep them for a year and still see every
+  change. The code keeps saying `./assets/…`; the build rewrites it and stops if an address is missed;
+- turns the pictures in `assets/portfolio/` into WebP, so replacing a PNG is enough;
+- saves a snapshot of the public GitHub activity for when GitHub does not answer.
 
-`work/import-minecraft-assets.ps1` extracts block/item/GUI/font textures, the
-font JSON, and every sound from the newest installed version:
+## Change the content
 
-```powershell
-powershell -ExecutionPolicy Bypass -File work\import-minecraft-assets.ps1
-```
+| What | Where |
+| --- | --- |
+| Name, projects, skills, experience, contacts | `src/portfolio.js` |
+| Screenshot of a project | `assets/portfolio/<slug>.png`, 3:2 |
+| Résumé | `assets/portfolio/resume.pdf`, published as `/resume.pdf` |
+| The lanterns and their order | `LANTERN_SECTIONS` in `src/main.js` |
+| Picture for link previews | `assets/og.jpg`, 1200×630 |
 
-Pass `-MinecraftDir` or `-VersionName` to target a specific install/version.
-After importing, regenerate the curated audio playlists if sounds changed.
+A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
 
-> Note: Minecraft assets are Mojang's property. They are bundled here for a
-> personal project; do not redistribute them.
+## Files
+
+| File | Job |
+| --- | --- |
+| `src/main.js` | start, controls, movement |
+| `src/touch.js` | the buttons on phones, as in Pocket Edition |
+| `src/world.js`, `src/blockmodels.js` | the world mesh, its light and collisions |
+| `src/sky.js`, `src/postfx.js` | sky, snow, shaders |
+| `src/lanterns.js` | the lanterns, the open panel in the world, the fox-fire |
+| `src/panels.js` | draws the panels on a canvas |
+| `src/github.js` | gets the GitHub activity for the page |
+| `src/audio.js` | sounds and music |
+| `worker/` | the Cloudflare Worker: `/api/github` and the 404 answer |
+| `work/` | tools: asset download, font, world import, build |
+
+`/api/github` reads only public data of one account, without a token, keeps the answer for an hour and
+falls back to the last good one.
+
+## Licences
+
+See `credits.html`. The site is a personal, non-commercial page and is not connected with Mojang or Microsoft.

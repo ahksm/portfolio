@@ -858,3 +858,7 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .splash { animation: none; }
 }
+
+/* The panel takes the pointer and draws its own arrows and cross. */
+.reading .crosshair,
+.touch-ui.reading .touch-reading { display: none; }

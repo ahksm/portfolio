@@ -57,6 +57,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | File | Job |
 | --- | --- |
 | `src/main.js` | start, controls, movement |
+| `src/touch.js` | the buttons on phones, as in Pocket Edition |
 | `src/world.js`, `src/blockmodels.js` | the world mesh, its light and collisions |
 | `src/sky.js`, `src/postfx.js` | sky, snow, shaders |
 | `src/lanterns.js` | the lanterns, the open panel in the world, the fox-fire |

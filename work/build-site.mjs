@@ -60,6 +60,7 @@ for (const ref of refs) {
   else absent.push(ref);
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
+cpSync(`${from}/font/minecraft.woff2`, `${to}/font/minecraft.woff2`);
 console.log(`textures: ${refs.size - absent.length} from ${from}${absent.length ? `, not found: ${absent.join(", ")}` : ""}`);
 cpSync("src/styles.css", `${out}/src/styles.css`);
 cpSync("credits.html", `${out}/credits.html`);

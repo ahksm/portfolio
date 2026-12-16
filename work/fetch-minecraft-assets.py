@@ -13,7 +13,8 @@ VERSION = sys.argv[1] if len(sys.argv) > 1 else "1.21.10"
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 OUT = Path(__file__).resolve().parent.parent / "assets/minecraft"
 KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", "textures/environment/",
-        "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/")
+        "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/",
+        "font/include/")
 
 def get(url):
     with urllib.request.urlopen(url, timeout=300) as r:

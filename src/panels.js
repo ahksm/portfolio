@@ -36,7 +36,7 @@ const SKILL_ICONS = ["item/enchanted_book", "item/painting", "block/furnace_fron
 const JOB_ICONS = ["item/brewing_stand", "item/ender_eye", "item/brush", "item/painting", "item/emerald", "item/wooden_pickaxe", "item/book"];
 const HOLD_ICON = "item/clock_00";
 // One block per day: the more contributions, the rarer the ore.
-const ORES = [[0, "block/stone"], [1, "block/coal_ore"], [3, "block/iron_ore"], [6, "block/gold_ore"], [10, "block/diamond_ore"]];
+export const ORES = [[0, "block/stone"], [1, "block/coal_ore"], [3, "block/iron_ore"], [6, "block/gold_ore"], [10, "block/emerald_ore"], [20, "block/diamond_ore"]];
 const FRAME = "gui/sprites/advancements/task_frame_unobtained", FRAME_LIT = "gui/sprites/advancements/task_frame_obtained";
 const WINDOW = "gui/advancements/window", SLOT = "gui/sprites/container/slot";
 const BUTTON = "gui/sprites/widget/button", BUTTON_LIT = "gui/sprites/widget/button_highlighted";
@@ -376,7 +376,7 @@ function experience({ lang, portfolio, go }, box) {
     });
     starts.push(pages.length);
     for (const body of paginate(bullets, box.h - head, 3)) {
-      pages.push({ title: company, links, draw(p) {
+      pages.push({ title: company, key: `job-${index}`, links, draw(p) {
         timeline(p, index);
         name.forEach((line, i) => p.text(line, x, box.y + i * 9, WHITE, { size }));
         lines.forEach(([line, color], i) => p.text(line, x, box.y + name.length * size * 9 + i * LINE + 1, color));
@@ -536,7 +536,7 @@ export function namePlaque(portfolio, lang) {
 
 // Draws one page. section: an entry of LANTERN_SECTIONS. env: { lang, portfolio,
 // github, imageOf(project), go(page), close() }; github is null while it loads and
-// false when it failed. Returns { canvas, rects, pages, page, project, hover(rect | null) }.
+// false when it failed. Returns { canvas, rects, pages, page, project, key, hover(rect | null) }.
 export function drawPanel(section, page, env, { w, h, scale }) {
   const words = WORDS[env.lang];
   const boxFor = (footer) => ({ x: 16, y: 24, w: w - 32, h: h - 39 - footer });
@@ -557,7 +557,7 @@ export function drawPanel(section, page, env, { w, h, scale }) {
   }
   const p = new Painter(w, h, scale);
   page = Math.min(page, pages.length - 1);
-  const { title, project, links = [], draw } = pages[page];
+  const { title, project, key = project, links = [], draw } = pages[page];
 
   // Background tiles, darkened so that the text stands out; then the content; then
   // the window over both, as the game draws its advancement screen.
@@ -620,5 +620,5 @@ export function drawPanel(section, page, env, { w, h, scale }) {
     hovered = rect;
     return true;
   };
-  return { canvas: p.canvas, rects: p.rects, pages: pages.length, page, project, hover, scale, inner };
+  return { canvas: p.canvas, rects: p.rects, pages: pages.length, page, project, key, hover, scale, inner };
 }

@@ -127,14 +127,14 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
 
   // Draws the current page. The panel gets the size at which one pixel of its canvas
   // is a whole number of screen pixels when the player looks straight at it.
-  let wanted; // slug of the project to open at
+  let wanted; // what to open at: the slug of a project, "job-2"
   function redraw() {
     if (!open || !artReady) return;
     renderer.getDrawingBufferSize(size);
     const { w, h, px } = panelSize(size.x, size.y, renderer.getPixelRatio(), touch);
     const scale = px <= 3 ? px * 2 : px;
     do panel = drawPanel(open, page, env, { w, h, scale });
-    while (wanted && panel.project !== wanted && ++page < panel.pages);
+    while (wanted && panel.key !== wanted && ++page < panel.pages);
     wanted = undefined;
     page = panel.page;
     hooks.onPages(panel.pages);

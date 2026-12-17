@@ -102,6 +102,9 @@ export const MINE = {
   hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza
 };
 
+// The signs that warn of the hole: block and the side one reads them from.
+export const NOTICES = [[-12, 50, 12, "north"], [-12, 50, 14, "west"]];
+
 // The wall of commits: lower left corner of 53 x 7 blocks (weeks x days), right: the direction of time.
 export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [2, 28.5, -6], yaw: 180 };
 

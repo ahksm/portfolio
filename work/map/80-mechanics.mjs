@@ -1,5 +1,5 @@
 // What src/features/ needs from the map: levers for the lamps, and blocks that stand nowhere yet.
-import { MINE, TOWER } from "../../src/places.js";
+import { MINE, NOTICES } from "../../src/places.js";
 
 export default function mechanics(map) {
   // A lever by the door of every house with lamps: coffee machines, the stage of the club, the closed shop.
@@ -7,6 +7,11 @@ export default function mechanics(map) {
 
   // Rails lie on something; where the line comes up on the plaza two of them did not.
   for (const [x, y, z] of MINE.path) if (!map.name(x, y - 1, z)) { map.set(x, y - 1, z, "spruce_planks"); console.log(`  a board under the rail at ${x}, ${y}, ${z}`); }
+
+  // Two signs by the hole in the plaza; src/features/signs.js writes on them.
+  const all = (from, to) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture: "#wood" }])) });
+  map.define("notice_sign", { textures: { wood: "block/spruce_planks" }, elements: [all([7.3, 0, 7.3], [8.7, 9.3, 8.7]), all([0, 9.3, 7.3], [16, 17.3, 8.7])] });
+  for (const [x, y, z, facing] of NOTICES) map.set(x, y, z, `notice_sign[facing=${facing}]`);
 
   // Ores of the forge and of the wall of commits, and what is left of a mined one.
   map.need("deepslate", "deepslate_coal_ore", "deepslate_iron_ore", "deepslate_gold_ore", "deepslate_emerald_ore", "deepslate_diamond_ore", "deepslate_redstone_ore", "bedrock");
@@ -17,7 +22,6 @@ export default function mechanics(map) {
   const box = (from, to, texture) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture }])) });
   map.define("armor_stand_bare", { textures: { wood: "block/stripped_oak_log", base: "block/smooth_stone" }, elements: [box([2, 0, 2], [14, 1, 14], "#base"), box([5, 1, 7], [7, 12, 9], "#wood"), box([9, 1, 7], [11, 12, 9], "#wood"), box([4, 12, 7], [12, 14, 9], "#wood"), box([5, 14, 7.5], [6.5, 21, 8.5], "#wood"), box([9.5, 14, 7.5], [11, 21, 8.5], "#wood"), box([2, 21, 6.5], [14, 24, 9.5], "#wood"), box([7, 24, 7], [9, 30, 9], "#wood")] });
   map.need("armor_stand_bare[facing=south]");
-  void TOWER;
 }
 
 // On the nearest free piece of wall around a place.

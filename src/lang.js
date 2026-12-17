@@ -62,6 +62,7 @@ const STRINGS = {
     "options.off": "OFF",
     "options.language": "Language: English",
     "options.controls": "Controls...",
+    "options.fullscreen": "Fullscreen",
     "options.credits": "Credits and Attribution...",
 
     "controls.title": "Key Binds",
@@ -86,7 +87,7 @@ const STRINGS = {
     "controls.help": "This List",
     "key.mouse": "Mouse",
     "key.space": "Space",
-    "key.sprint": "W twice or Ctrl",
+    "key.sprint": "Hold R or W twice",
     "key.sneak": "Left Shift",
     "key.fly": "Space Twice",
     "key.left": "Left Button",
@@ -154,6 +155,7 @@ const STRINGS = {
     "toast.old": "Achievement get!",
 
     "bar.resume": "Click to continue",
+    "bar.ctrl": "Ctrl+W closes the tab. Sprint with R, or press F11 first",
 
     "stat.time": "Time Played",
     "stat.distance": "Distance Walked",
@@ -228,6 +230,7 @@ const STRINGS = {
     "options.off": "Выкл",
     "options.language": "Язык: Русский",
     "options.controls": "Управление...",
+    "options.fullscreen": "Полный экран",
     "options.credits": "Титры и атрибуции...",
 
     "controls.title": "Назначение клавиш",
@@ -252,7 +255,7 @@ const STRINGS = {
     "controls.help": "Этот список",
     "key.mouse": "Мышь",
     "key.space": "Пробел",
-    "key.sprint": "W дважды или Ctrl",
+    "key.sprint": "R или W дважды",
     "key.sneak": "Shift слева",
     "key.fly": "Пробел дважды",
     "key.left": "ЛКМ",
@@ -320,6 +323,7 @@ const STRINGS = {
     "toast.old": "Достижение получено!",
 
     "bar.resume": "Кликните, чтобы продолжить",
+    "bar.ctrl": "Ctrl+W закроет вкладку. Бегите на R или сначала нажмите F11",
 
     "stat.time": "Проведено в игре",
     "stat.distance": "Преодолено пешком",

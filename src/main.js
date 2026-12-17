@@ -55,7 +55,7 @@ let ready = false; // the world is there; before that only the menus work
 let menuOpen = true; // a menu or the title screen is open
 let playerView = null; // where the player looks, kept while the title screen has the camera
 const keys = new Set(); // codes of the keys held down
-const gui = createGui({ portfolio, sections: SECTIONS.map(({ id }) => id), play, showProject, screenChanged, sound: (name) => audio.ui(name) });
+const gui = createGui({ portfolio, sections: SECTIONS.map(({ id }) => id), play, showProject, screenChanged, fullScreen: () => fullScreen(), sound: (name) => audio.ui(name) });
 for (const failure of ["error", "unhandledrejection"]) {
   window.addEventListener(failure, () => { if (!window.__voxel) { gui.worldFailed(); loading.finish(); } });
 }
@@ -527,10 +527,12 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   syncModifiers(event);
-  const command = event.ctrlKey || event.metaKey || event.altKey;
-  // Browser shortcuts near W, A, S and D must not fire while Ctrl is held to sprint.
-  // Ctrl+W, T and N belong to the browser; that is why W twice sprints as well.
-  if (controls.isLocked && (!command || /^Key[SDFGPUJ]$/.test(code)) && !/^F\d/.test(code)) event.preventDefault();
+  // Whoever sprints with Ctrl presses the other keys of the game with it held; none of that is meant for the browser.
+  const sprinting = controls.isLocked && event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !/^(Key[CRV]|Minus|Equal|Digit0)$/.test(code);
+  const command = !sprinting && (event.ctrlKey || event.metaKey || event.altKey);
+  if (code === "F11" && document.documentElement.requestFullscreen) { event.preventDefault(); if (!event.repeat) fullScreen(); return; }
+  if (controls.isLocked && !command && !/^F\d/.test(code)) event.preventDefault();
+  if (sprinting && /^Control/.test(code) && !event.repeat && !ctrlTold && !document.fullscreenElement) { ctrlTold = true; gui.actionBar(t("bar.ctrl")); }
   if (event.metaKey) return; // with Cmd held, a Mac never reports the key going up
   keys.add(code);
   if (event.repeat) return;
@@ -567,6 +569,21 @@ window.addEventListener("keyup", (event) => {
   if (event.key === "Meta") releaseKeys();
   if (event.code === "KeyW") player.sprintLatch = false; // release ends the sprint, as in the game
 });
+// ---------- Ctrl+W ----------
+// W with Ctrl is how one sprints in the game, and how one closes a tab. Outside full screen the browser keeps that
+// shortcut for itself: all a page can do is to ask first. In full screen Chrome and Edge leave the keys to the game,
+// Esc as well: it opens the menu, and only a long press leaves full screen.
+let ctrlTold = false;
+window.addEventListener("beforeunload", (event) => { if (controls.isLocked) { event.preventDefault(); event.returnValue = true; } });
+async function fullScreen(on = !document.fullscreenElement) {
+  try {
+    if (!on) { await document.exitFullscreen(); return; }
+    await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    await navigator.keyboard?.lock?.(["KeyW", "KeyT", "KeyN", "Tab", "Escape"]);
+  } catch { /* the browser does not want to */ }
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); gui.fullScreenChanged(); });
+
 // M silences everything, and brings it back as loud as it was. The sliders of the options show it.
 let loud = null;
 function toggleSound() {

@@ -66,7 +66,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     if (player.touchActive) { forward += touch.y; strafe += touch.x; }
     const jump = keys.has("Space") || touch.jump;
     const sneak = touch.sneak || keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const sprint = forward > 0 && !sneak && (player.sprintLatch || touch.sprint || keys.has("ControlLeft") || keys.has("ControlRight"));
+    const sprint = forward > 0 && !sneak && (player.sprintLatch || touch.sprint || keys.has("KeyR") || keys.has("ControlLeft") || keys.has("ControlRight"));
     // Forward is a quarter turn from the camera's right: that holds even when one looks straight down.
     look.set(1, 0, 0).applyQuaternion(camera.quaternion);
     const flat = Math.hypot(look.x, look.z) || 1, fx = look.z / flat, fz = -look.x / flat;

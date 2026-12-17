@@ -25,7 +25,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9) };
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), savanna: rgb(0xbfb755) };
 const WHITE = [1, 1, 1];
 // The green of Beta, for TextureLayers.dressed.
 const OLD_GREEN = {
@@ -71,6 +71,7 @@ function tintFor(name) {
   const dye = /^(?:tatami|\w+_wa)_(\w+?)(?:_|$)/.exec(name)?.[1];
   if (dye === "wa") return rgb(0xd9dfab);
   if (DYES[dye]) return rgb(DYES[dye]);
+  if (name.startsWith("savanna_")) return TINT.savanna; // under the dome of Genesis it is another climate
   if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
   if (isWater(name)) return TINT.water;
   if (name === "wreath") return TINT.spruce;
@@ -417,7 +418,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open) cells[i] = ICE; break; }
         if (isThin(name) || isFurniture(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
-        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
+        const bare = type.props?.warm || isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
         if (!bare && !cells[i + layerSize]) {
           const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
           const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;

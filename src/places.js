@@ -59,8 +59,13 @@ export const HOUSES = [
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-11, 54.5, -15.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
   { project: "ironlab", villager: { feet: [17, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
   { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 } },
-  { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 55, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
+  { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 55, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } },
+  { project: "genesis", villager: { feet: [40, 55.5, -17.4], yaw: 75 }, sign: { at: [40.49, 59, -13], width: 5, height: 1, yaw: 90 }, door: { feet: [38, 55.5, -13], yaw: 270 } }
 ];
+
+// Genesis on the eastern slope: a savanna under glass. middle: its ground under the top of the dome; floor: the boards of the
+// gallery around it; ladder: the gate in the rail with rungs below it; telescope: the block it stands in.
+export const GENESIS = { middle: [55, 50, -13], floor: 55, ladder: [56, 56, -5], telescope: [64, 56, -13] };
 
 // The forge under the eastern house. ores: one block to mine for every skill group, in the order of portfolio.skills.
 // sign: over the arch; stack: at the end of the hall.
@@ -176,7 +181,7 @@ export const TNTRUN = {
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks.
-export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 54, -8], [-5, 81, 35]];
+export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],

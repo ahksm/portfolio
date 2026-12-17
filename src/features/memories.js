@@ -96,6 +96,7 @@ export function memories(game) {
   // The lines of a thing one after the other.
   const say = (lines, n) => {
     const list = pick(lines);
+    if (!list) return;
     if (!Array.isArray(list)) { gui.actionBar(list.replace("%n", n)); return; }
     const i = told.get(lines) ?? 0;
     told.set(lines, i + 1);

@@ -75,7 +75,7 @@ export function lucky(game) {
   if (!entities || !drops) return;
   const { pos } = player;
   const later = (seconds, what) => window.setTimeout(what, seconds * 1000);
-  const said = (text) => oneOf(pick(text));
+  const said = (text) => text && oneOf(pick(text));
   const poof = (x, y, z, count = 10) => particles.burst("poof", [x, y + 0.5, z], { count, spread: 0.4 });
   // How far up it is open, at most `most` blocks.
   const open = (x, y, z, most) => { let up = 0; while (up < most && !world.solidAt(Math.round(x), Math.round(y) + up + 1, Math.round(z))) up += 1; return up; };

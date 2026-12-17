@@ -44,6 +44,7 @@ export function createChat({ root, textWidth, touch, labels, click }) {
 
   // Parts are strings or elements. Lines of the server have the game's grey bar at their left edge.
   function add(...parts) {
+    if (parts.every((part) => part === null || part === undefined)) return; // nothing to say
     const line = el("p", {}, ...parts), atEnd = log.scrollTop + log.clientHeight > log.scrollHeight - 4;
     if (!/^[<*]/.test(line.textContent)) line.className = "system";
     const links = touch ? line.querySelectorAll(".chat-link") : [];

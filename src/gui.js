@@ -563,6 +563,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   function flash(node, time) {
     let timer = 0;
     return (text, stay = false) => {
+      if (text === null || text === undefined) return; // a thing that has nothing to say
       if (text) node.textContent = text;
       node.classList.toggle("visible", Boolean(text));
       clearTimeout(timer);

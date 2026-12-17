@@ -8,7 +8,7 @@ import { setKeyframes } from "../poses.js";
 export async function life(game) {
   const { scene, camera, world, textures: texturesBase } = game;
   // A line in the chat from somebody on the island.
-  game.say = (name, text) => game.gui.chat(`<${name}> ${text}`);
+  game.say = (name, text) => { if (text) game.gui.chat(`<${name}> ${text}`); };
   try {
     game.entities = await createEntities({ scene, camera, world, texturesBase });
   } catch (error) { // an empty island is better than none

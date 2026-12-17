@@ -66,7 +66,7 @@ export function animals(game) {
       }
     }
     click() {
-      const { pos, family } = this, lines = pick(this.about.says);
+      const { pos, family } = this, lines = pick(this.about.says) ?? [null];
       let line = lines[this.said++ % lines.length];
       if (family === "snow_golem") {
         this.pumpkin.hidden = !this.pumpkin.hidden;
@@ -212,7 +212,7 @@ export function animals(game) {
           this.say("firework_blast", { volume: 0.5 });
           particles.burst("poof", [this.pos.x, this.pos.y + 1, this.pos.z], { count: 18, spread: 0.5 });
           particles.firework([this.pos.x, this.pos.y + 1.4, this.pos.z], { shape: "creeper", colors: [0x3cb043, 0x7bd35a], fades: [0xffffff], scale: 0.45 });
-          game.say(pick(this.called), pick(this.about.says)[1]);
+          game.say(pick(this.called), pick(this.about.says)?.[1]);
         }
       } else { this.body.size += (1 - this.body.size) * Math.min(1, delta * 8); this.body.glow *= 0.9; }
     }

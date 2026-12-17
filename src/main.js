@@ -5,6 +5,7 @@ import { PointerLockControls } from "../node_modules/three/examples/jsm/controls
 import { AudioEngine } from "./audio.js";
 import { buildBanners } from "./banners.js";
 import { createModelBaker } from "./blockmodels.js";
+import { createEffects } from "./effects.js";
 import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
 import { createInteraction } from "./interact.js";
@@ -114,6 +115,7 @@ function blockMesh({ kind, geometry, centers }) {
 }
 world.group.add(...world.parts.map(blockMesh));
 world.group.add(...await buildBanners({ banners, center: data.center, world, textures: TEXTURES }));
+world.group.add(await createEffects({ effects: world.effects, texturesBase: TEXTURES, image }));
 // Blocks that change: one group per state, only the current one is shown.
 for (const block of world.dynamic.values()) {
   for (const [name, state] of Object.entries(block.states)) {
@@ -542,7 +544,7 @@ function animate() {
   for (const fn of game.frames) fn(delta, time);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
-  sky.update(delta);
+  sky.update(delta, world.lightAt(camera.position.x, camera.position.y, camera.position.z)[0]);
   if (glass && glass.eye.distanceToSquared(camera.position) > 1) {
     glass.eye.copy(camera.position);
     sortFarToNear(glass.mesh.geometry, glass.centers, glass.eye);

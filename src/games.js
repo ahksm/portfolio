@@ -29,7 +29,7 @@ const TEXT = {
   previous: { en: "Your best: %s", ru: "Ваш рекорд: %s" },
   back: { en: "To the checkpoint", ru: "К чекпоинту" },
   again: { en: "Start over", ru: "Начать заново" },
-  leave: { en: "Leave the game", ru: "Выйти из игры" },
+  leave: { en: "Leave the mini-game", ru: "Выйти из мини-игры" },
   left: { en: "You left the game: %s.", ru: "Вы вышли из игры «%s»." },
   fast: { en: "akasymov-anticheat: %s moved too quickly!", ru: "akasymov-anticheat: %s двигается слишком быстро!" },
   lost: { en: "Game over", ru: "Игра окончена" }

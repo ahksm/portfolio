@@ -58,7 +58,7 @@ export function dropper(game) {
     rows: (run) => [[pick(TEXT.level), `${run.level + 1}/${LEVELS.length}`], [pick(TEXT.falls), run.falls]],
     tick,
     leash: () => Math.hypot(pos.x - MIDDLE[0], pos.z - MIDDLE[1]) > 15 || pos.y > 49.2 || pos.y < 15,
-    end() { player.air = 1; show(0); tag(); }
+    end() { armed = false; player.air = 1; show(0); tag(); }
   });
   function announce(run) {
     gui.title(`${pick(TEXT.level)} ${run.level + 1}`, run.level ? pick(LEVELS[run.level].name) : pick(TEXT.aim), { in: 2, stay: 18, out: 6, color: "#ffff55" });
@@ -97,12 +97,14 @@ export function dropper(game) {
   }
 
   // Jumping in starts the game.
+  let armed = false;
   game.onTick(() => {
     const { running } = game.games;
     const near = Math.hypot(pos.x - MIDDLE[0], pos.z - MIDDLE[1]) < 26 && pos.y > 17;
     if (!running) {
       show(near ? 0 : -1);
-      if (near && !player.flying && !player.gliding && !player.vehicle && !player.inWater && pos.y < LEDGE && pos.y > LEVELS[0].rings[0].y + 1.5 && inShaft(pos.x, pos.z) && vel.y < 0) def.start();
+      if (player.onGround && pos.y > LEDGE) armed = true; // whoever leaves in the middle of the fall does not begin anew
+      if (armed && near && !player.flying && !player.gliding && !player.vehicle && !player.inWater && pos.y < LEDGE && pos.y > LEVELS[0].rings[0].y + 1.5 && inShaft(pos.x, pos.z) && vel.y < 0) def.start();
     }
   });
 

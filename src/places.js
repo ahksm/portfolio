@@ -157,7 +157,7 @@ export const PARKOUR = {
   checkpoints: [
     { feet: [-25, 54.5, 17], yaw: 25 }, { feet: [-36, 57.5, 20], yaw: 160 }, { feet: [-43, 60.5, 8], yaw: 180 }, { feet: [-44, 65.5, -12], yaw: 270 },
     { feet: [-29, 74.5, -13], yaw: 0 }, { feet: [-29, 76.5, 8], yaw: 300 }, { feet: [-20, 78.5, 13], yaw: 270 }, { feet: [-9, 80.5, 32], yaw: 270 }
-  ], fall: 3
+  ], fall: 2
 };
 // The dropper: where one jumps, the water to land in, the shaft that the levels may fill (both corners),
 // the bubble lift back to the start.

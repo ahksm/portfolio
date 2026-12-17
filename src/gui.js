@@ -66,6 +66,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   function show(name) {
     screen = name;
+    $("#card").classList.remove("visible");
     title.hidden = name !== "title";
     menu.hidden = !SCREENS[name];
     menu.dataset.screen = name;
@@ -436,6 +437,18 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     };
   }
   const showItemName = flash($("#item-name"), 1500);
+
+  // What a slot of the hotbar is for, in the game's tooltip above it.
+  const cardNode = $("#card");
+  let cardTimer = 0;
+  function card(name, text, hint) {
+    showItemName("");
+    cardNode.replaceChildren(el("p", { className: "name", textContent: name }), el("p", { textContent: text }), el("p", { className: "hint", textContent: hint }));
+    cardNode.classList.add("visible");
+    clearTimeout(cardTimer);
+    cardTimer = setTimeout(hideCard, 5000);
+  }
+  function hideCard() { clearTimeout(cardTimer); cardNode.classList.remove("visible"); }
   const actionBar = flash($("#toast"), 2000);
 
   function updateXp() {
@@ -517,7 +530,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     get screen() { return screen; },
     get atTitle() { return atTitle; },
     open, back, close, award, pageRead, openLink, linkOpened, setReading, chat, tutorial, showItemName, actionBar,
-    buildHotbar, refreshHotbar, selectSlot,
+    buildHotbar, refreshHotbar, selectSlot, card, hideCard,
+    get cardShown() { return cardNode.classList.contains("visible"); },
     worldReady() { worldState("menu.singleplayer"); },
     worldFailed() { worldState("title.failed"); playButton.onclick = () => window.location.reload(); }
   };

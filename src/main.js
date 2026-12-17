@@ -214,7 +214,7 @@ const game = {
   onFrame(fn) { game.frames.add(fn); return () => game.frames.delete(fn); }, // fn(seconds since the last frame, seconds since the start)
   // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered()
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
-  emit, playing, respawn, face,
+  emit, playing, respawn, face, showCard: () => showCard(),
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
   warp(feet, yaw) { player.place(...feet); if (yaw !== undefined) face(yaw); },
@@ -308,28 +308,31 @@ document.addEventListener("contextmenu", (event) => { if (!event.target.closest(
 
 // ---------- Hotbar ----------
 
-const opens = (section) => ({ label: () => t(`item.${section}`), use: () => game.open(section) });
-const HOTBAR = [
-  { icon: "name_tag", ...opens("about") },
-  { icon: "item_frame", ...opens("projects") },
-  { icon: "experience_bottle", ...opens("experience") },
-  { icon: "diamond_pickaxe", ...opens("skills") },
-  { icon: "writable_book", ...opens("contact") },
-  { icon: "command_block_minecart", ...opens("github") },
-  ...(game.items ?? []) // things the features put into the visitor's hands: { icon, label(), use(), hold }
-];
+// { icon, label(), use(), hold } and, for what needs explaining, card() -> { text, hint }.
+// The first press on a slot shows its card, the next one uses it. Things with `hold` stay in
+// the hand and work with the mouse button or a tap on the world.
+const HOTBAR = [...game.warpItems, ...(game.items ?? [])].slice(0, 9);
 let selected = 0;
-gui.buildHotbar(HOTBAR, (index) => { selectSlot(index); if (!HOTBAR[index].hold) useSlot(index); });
-selectSlot(0);
-gui.showItemName("");
+gui.buildHotbar(HOTBAR, pressSlot);
+gui.selectSlot(0);
 game.hotbar = HOTBAR;
 game.held = () => HOTBAR[selected];
 
 function selectSlot(index) {
   selected = index;
   gui.selectSlot(index);
-  gui.showItemName(HOTBAR[index].label());
+  showCard();
   emit("slot", HOTBAR[index]);
+}
+function showCard() {
+  const item = HOTBAR[selected], card = item.card?.();
+  if (card) gui.card(item.label(), card.text, card.hint); else gui.showItemName(item.label());
+}
+function pressSlot(index) {
+  if (gui.screen) return;
+  const item = HOTBAR[index];
+  if (index !== selected || (item.card && !gui.cardShown)) selectSlot(index);
+  else if (!item.hold) useSlot(index);
 }
 function useSlot(index) {
   if (gui.screen) return;
@@ -350,7 +353,8 @@ canvas.addEventListener("mousedown", (event) => {
   if (!lockedClick || menuOpen) return;
   // What is under the crosshair comes first, for either button; then the right one uses the held item.
   if (useAt()) return;
-  if (event.button === 2 || HOTBAR[selected].hold) useSlot(selected);
+  if (HOTBAR[selected].hold) useSlot(selected);
+  else if (event.button === 2) pressSlot(selected);
 });
 canvas.addEventListener("click", (event) => {
   if (gui.screen || player.touchActive || lockedClick || useAt(screenPoint(event.clientX, event.clientY))) return;
@@ -422,7 +426,7 @@ window.addEventListener("keydown", (event) => {
     // not a shortcut of ours
   } else if (/^Digit[1-9]$/.test(code)) {
     const index = Number(code.at(-1)) - 1;
-    if (index < HOTBAR.length) { if (index === selected) useSlot(index); else selectSlot(index); }
+    if (index < HOTBAR.length) pressSlot(index);
   } else if (MENU_KEYS[code]) {
     gui.open(MENU_KEYS[code]);
   } else if (code === "KeyM") {

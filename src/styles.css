@@ -648,6 +648,36 @@ a {
 .item-name.visible,
 .action-bar.visible { opacity: 1; transition-duration: 0s; }
 
+/* What a slot of the hotbar is for: the game's item tooltip. */
+.item-card {
+  position: absolute;
+  left: var(--cx);
+  bottom: calc(var(--px) * 49 + var(--bottom));
+  z-index: 46;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(calc(var(--px) * 240), 100vw - 8px);
+  padding: calc(var(--px) * 5) calc(var(--px) * 6);
+  transform: translateX(-50%);
+  text-align: left;
+  visibility: hidden;
+  pointer-events: none;
+}
+.item-card.visible { visibility: visible; }
+.item-card::before, .item-card::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--px) * -4);
+  z-index: -1;
+  border: calc(var(--px) * 9) solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / calc(var(--px) * 9) stretch;
+  image-rendering: pixelated;
+}
+.item-card::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: calc(var(--px) * 10); border-width: calc(var(--px) * 10); }
+.item-card p { margin: 0; color: #a8a8a8; line-height: calc(var(--px) * 10); }
+.item-card .name { color: #55ffff; }
+.item-card .hint { margin-top: calc(var(--px) * 3); color: #ffff55; }
+
 .chat {
   position: absolute;
   bottom: calc(var(--px) * 40);
@@ -774,7 +804,7 @@ a {
 }
 
 /* Nothing lies over a panel while it is being read. */
-.reading :is(.chat, .action-bar, .item-name, .stats, .toasts) { visibility: hidden; }
+.reading :is(.chat, .action-bar, .item-name, .item-card, .stats, .toasts) { visibility: hidden; }
 
 /* ---------- The rest of the interface on touch screens ---------- */
 
@@ -794,6 +824,7 @@ a {
 .touch .icon-mouse { background-image: url(../assets/minecraft/textures/item/ender_eye.png); }
 
 @media (orientation: portrait) {
+  .touch .item-card { top: 48%; bottom: auto; } /* above the buttons */
   .touch .toasts { top: calc(var(--top) + 52px); }
   .touch .chat { top: calc(var(--top) + 52px + var(--px) * 66); width: 100vw; } /* below two toasts, above the name at the spawn */
 }

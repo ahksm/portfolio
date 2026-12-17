@@ -2,5 +2,6 @@
 // additions to `game`.
 import { welcome } from "./welcome.js";
 import { footsteps } from "./footsteps.js";
+import { travel } from "./travel.js";
 
-export const features = [welcome, footsteps];
+export const features = [welcome, footsteps, travel];

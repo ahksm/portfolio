@@ -89,6 +89,10 @@ const STRINGS = {
     "key.pause": "Pause Button",
     "key.note": "Note Button",
 
+    "travel.go": "Press again to teleport",
+    "travel.go.touch": "Tap again to teleport",
+    "travel.read": "You are here. Press again to read",
+    "travel.read.touch": "You are here. Tap again to read",
     "item.about": "About Me",
     "item.projects": "Projects",
     "item.experience": "Experience",
@@ -235,6 +239,10 @@ const STRINGS = {
     "key.pause": "Кнопка паузы",
     "key.note": "Кнопка с нотой",
 
+    "travel.go": "Нажмите ещё раз, чтобы телепортироваться",
+    "travel.go.touch": "Коснитесь ещё раз, чтобы телепортироваться",
+    "travel.read": "Вы на месте. Нажмите ещё раз, чтобы прочитать",
+    "travel.read.touch": "Вы на месте. Коснитесь ещё раз, чтобы прочитать",
     "item.about": "Обо мне",
     "item.projects": "Проекты",
     "item.experience": "Опыт работы",

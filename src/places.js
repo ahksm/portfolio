@@ -4,9 +4,23 @@
 // yaw: degrees as in the game, 0 = south (+z), 90 = west (-x), 180 = north (-z), 270 = east (+x).
 export const SPAWN = { feet: [1, 52.55, 4], yaw: 180 };
 
-// Places the compass and /tp know: { id, name, icon (item texture), feet, yaw }.
+// Everywhere a visitor can be in one click: the hotbar (entries with a `section`, in this order),
+// the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, section }.
 export const WARPS = [
-  { id: "spawn", name: { en: "Spawn", ru: "Спавн" }, icon: "campfire", feet: SPAWN.feet, yaw: SPAWN.yaw }
+  { id: "owner", section: "about", icon: "name_tag", feet: [4, 49.5, -8], yaw: 180,
+    name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. akasymov stands beside it.", ru: "Ёлка на площади, рядом стоит сам akasymov." } },
+  { id: "projects", section: "projects", icon: "item_frame", feet: [-11, 49.5, 0], yaw: 90,
+    name: { en: "Projects", ru: "Проекты" }, text: { en: "Seven houses around the plaza, one for every project.", ru: "Семь домов вокруг площади, по одному на проект." } },
+  { id: "mine", section: "experience", icon: "minecart", feet: [10, 35.5, 2], yaw: 90,
+    name: { en: "Experience", ru: "Опыт работы" }, text: { en: "The career mine: ride a minecart past every job.", ru: "Шахта карьеры: вагонетка едет мимо каждой работы." } },
+  { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [24, 35.5, 5], yaw: 90,
+    name: { en: "Skills", ru: "Навыки" }, text: { en: "The forge cave. Every ore is a skill.", ru: "Кузница в пещере. Каждая руда — навык." } },
+  { id: "tower", section: "contact", icon: "writable_book", feet: [1, 80.5, 33], yaw: 180,
+    name: { en: "Contact", ru: "Контакты" }, text: { en: "The top of the tower: contacts, fireworks and elytra.", ru: "Вершина башни: контакты, салют и элитры." } },
+  { id: "commits", section: "github", icon: "diamond", feet: [0, 18.5, -8], yaw: 180,
+    name: { en: "Commits", ru: "Коммиты" }, text: { en: "A wall of ore deep below: one block for every day on GitHub.", ru: "Стена из руды глубоко внизу: каждый день на GitHub — один блок." } },
+  { id: "spawn", icon: "campfire", feet: SPAWN.feet, yaw: SPAWN.yaw,
+    name: { en: "Spawn", ru: "Спавн" }, text: { en: "Where everything begins.", ru: "Здесь всё начинается." } }
 ];
 
 // The owner of the portfolio, who greets visitors. feet, yaw.
@@ -50,3 +64,21 @@ export const DOORS = [];
 export const BELL = null;
 export const JUKEBOX = null;
 export const NOTEBLOCKS = [];
+
+// ---- Mini-games ----
+// Parkour: checkpoints in order, start first, finish last (feet), and how far below them a fall counts.
+export const PARKOUR = { checkpoints: [], fall: 4 };
+// The dropper: where one jumps, the water to land in, the levels from top to bottom.
+export const DROPPER = { start: [0, 52.5, 0], water: [1, 19, 4] };
+// TNT run: floors of sand that fall away under the feet. Corners of the floors, top floor first.
+export const TNTRUN = { start: [0, 30.5, 0], floors: [], exit: { feet: [0, 49.5, 0], yaw: 0 } };
+// The shooting range for snowballs: where one stands, where the targets move ([from, to]).
+export const RANGE = { feet: [0, 49.5, 0], yaw: 0, targets: [] };
+// Lucky blocks: places of the blocks.
+export const LUCKY = [];
+// The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
+export const CATS = { feet: [0, 49.5, 0], yaw: 0, spots: [], bowl: null };
+// The portal to childhood (old textures): corners of the opening, and where one comes out.
+export const PORTAL = { from: [0, 50, 0], to: [1, 52, 0], feet: [0, 49.5, 2], yaw: 0 };
+// The shrine of old horror stories: the block to light.
+export const SHRINE = { at: [0, 20, 0], feet: [0, 18.5, 4], yaw: 180 };

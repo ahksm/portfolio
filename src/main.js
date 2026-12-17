@@ -155,7 +155,7 @@ function changeBlocks(list) {
     patches.set(key, meshes);
     if (meshes.length) world.group.add(...meshes);
   }
-  halves.now = ""; // decide again what is drawn
+  halves.deep = undefined; // decide again what is drawn
   renderer.shadowMap.needsUpdate = true;
 }
 scene.add(world.group);
@@ -263,6 +263,8 @@ const game = {
     renderer.shadowMap.needsUpdate = true;
   },
   changeBlocks,
+  // A mesh of a feature that hangs in the world; on the surface it is hidden together with it.
+  hang(mesh, y = mesh.position.y) { if (y > 47) { halves.above.push(mesh); halves.deep = undefined; } world.group.add(mesh); return mesh; },
   now: () => Date.now(), // the clock of the world; checks set it to New Year's Eve
   capturePointer, releasePointer
 };

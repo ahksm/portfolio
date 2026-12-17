@@ -12,5 +12,6 @@ import { cats } from "./cats.js";
 import { animals } from "./animals.js";
 import { companion } from "./companion.js";
 import { minecart } from "./minecart.js";
+import { signs } from "./signs.js";
 
-export const features = [life, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals, companion, minecart];
+export const features = [life, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals, companion, minecart, signs];

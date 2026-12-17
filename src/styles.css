@@ -967,14 +967,15 @@ button.cell { cursor: pointer; }
 
 /* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. */
 .touch .chat.open { display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); }
-.chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(max(44px, var(--px) * 22) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
-.chat-leave { position: absolute; left: 0; bottom: calc((max(44px, var(--px) * 22) - 44px) / 2); width: 44px; height: 44px; line-height: calc(44px - var(--px) * 6); }
+.chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(44px + var(--px) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
+.chat-leave { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; line-height: calc(44px - var(--px) * 6); }
 .low .chat-head { height: 0; padding: 0; border: 0; z-index: 2; }
 .low .chat-head h2 { display: none; }
 .low .chat-leave { left: auto; right: 2px; bottom: auto; top: calc(4px + var(--top)); opacity: 0.85; }
 .touch .open .chat-log { position: static; flex: 1; width: 100%; max-height: none; min-height: 0; padding: calc(var(--px) * 2) 0; touch-action: pan-y; }
 .touch .open .chat-log p { background: none; padding-bottom: calc(var(--px) * 1); }
-.touch .open .chat-link { padding: 4px 0; }
+.touch .open .chat-log .tappable { padding-top: 7px; padding-bottom: 7px; }
+.touch .open .chat-link { padding: 12px 0; }
 .touch .chat-form { position: static; flex: none; display: flex; gap: 4px; height: auto; padding: 4px 4px calc(4px + var(--bottom)); background: rgba(0, 0, 0, 0.6); }
 .touch .chat-field { --dot: max(2px, var(--px)); position: relative; inset: auto; flex: 1; height: 44px; border: var(--px) solid #a0a0a0; background: #000; }
 .touch .chat-field input,

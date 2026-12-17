@@ -7,6 +7,7 @@ import { AudioEngine } from "./audio.js";
 import { buildBanners } from "./banners.js";
 import { createModelBaker } from "./blockmodels.js";
 import { createBlocks } from "./blocks.js";
+import { early } from "./early.js";
 import { createEffects } from "./effects.js";
 import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
@@ -92,7 +93,7 @@ let quality = "fancy", pixelScale = 1;
 const frames = { time: 0, count: 0, warm: false, before: 0 };
 
 // ---- The world ----
-const read = (name) => fetch(`./assets/imported/${name}.json`).then((r) => { if (!r.ok) throw new Error(`no ${name}: ${r.status}`); return r.json(); });
+const read = (name) => early(`./assets/imported/${name}.json`).then((r) => { if (!r.ok) throw new Error(`no ${name}: ${r.status}`); return r.json(); });
 loading.setTotal(4);
 const [data, models] = await Promise.all(["world", "models"].map((name) => read(name).finally(() => loading.tick())));
 const baker = createModelBaker(THREE);

@@ -115,3 +115,30 @@ export function stall(map, at, open, [stripe, other = "white_wool"], goods) {
   goods(f);
   return f;
 }
+
+const SIDE = { 0: [0, 1], 90: [-1, 0], 180: [0, -1], 270: [1, 0] };
+// The blank board that the game writes the name on, with a rim and lamps that shine on it.
+export function board(map, { at: [x, y, z], width, height, yaw }, face, rim) {
+  const [dx, dz] = SIDE[yaw], bx = Math.round(x - dx * 0.51), bz = Math.round(z - dz * 0.51), along = dx ? [0, 1] : [1, 0];
+  const y0 = Math.round(y - (height - 1) / 2), half = (width - 1) / 2;
+  for (let u = -half - (rim ? 1 : 0); u <= half + (rim ? 1 : 0); u += 1) for (let h = 0; h < height; h += 1) map.set(bx + along[0] * u, y0 + h, bz + along[1] * u, Math.abs(u) > half ? rim : face);
+  // Lanterns on brackets above the board, in front of it.
+  for (const u of [-half - 1, half + 1]) { // beside the letters, not before them
+    const a = bx + along[0] * u + dx, b = bz + along[1] * u + dz;
+    if (!map.name(a, y0 + height, b) && !map.name(a, y0 + height - 1, b)) { map.set(a, y0 + height, b, "spruce_slab"); map.set(a, y0 + height - 1, b, "lantern[hanging=true]"); }
+  }
+  return { bx, y0, bz, along, half };
+}
+// Every block in a box whose name fits becomes another one.
+export const swap = (map, a, b, what, state) => map.fill(a, b, (x, y, z) => { const n = map.name(x, y, z); return n && what.test(n) ? (typeof state === "function" ? state(x, y, z) : state) : undefined; });
+
+export const lampPair = (map, a, b, axis) => { for (const p of [a, b]) if (!map.name(...p) && !map.name(p[0], p[1] + 1, p[2])) lamp(map, ...p, axis); };
+
+// A lamp on a chain from the ceiling, two and a half blocks over the floor.
+export function hang(map, [x, , z], floor, what) {
+  let y = floor + 4;
+  while (y < floor + 12 && !map.name(x, y, z)) y += 1;
+  if (y >= floor + 12) return;
+  for (let h = y - 1; h > floor + 4; h -= 1) map.set(x, h, z, "iron_chain");
+  map.set(x, floor + 4, z, what);
+}

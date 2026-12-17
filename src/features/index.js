@@ -25,8 +25,10 @@ import { drops } from "./drops.js";
 import { presents } from "./presents.js";
 import { signs } from "./signs.js";
 import { commits } from "./commits.js";
+import { parkour } from "./parkour.js";
+import { dropper } from "./dropper.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, games, drops, presents, signs, commits, things, compass, consoleCommands
+  companion, minecart, snowballs, fireworks, games, drops, presents, signs, commits, parkour, dropper, things, compass, consoleCommands
 ];

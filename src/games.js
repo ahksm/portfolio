@@ -12,12 +12,12 @@
 //     back(run),                      // the first thing in the hotbar: to the last checkpoint, to the top
 //     items: [{ icon, label(), ... }],  // more things for the hotbar, they come first
 //     leash: (pos, run) => true,      // the visitor has walked away
-//     enter(),                        // how "start over" begins the game, start() by default
+//     enter(run),                     // takes the visitor to the start, for "start over"
 //     won: { en, ru }                 // a line in the chat for the winner: %s the name, %s the result
 //   })
 //   const run = parkour.start(); game.games.running; game.games.best("parkour")
 //   run.ticks, run.time (text), run.warp(feet, yaw, pitch), run.win(result = run.ticks), run.lose(text), run.leave(reason)
-// The clock counts ticks of the world, so it stands still in the menus. Nobody can fly while a game is on.
+// The clock counts ticks of the world, so it stands still in the menus; run.hold = true stops it as well. Nobody can fly while a game is on.
 import { span } from "./chat.js";
 import { pick, t } from "./lang.js";
 import { progress, saveProgress } from "./progress.js";
@@ -60,7 +60,7 @@ export function games(game) {
     const elytra = player.hasElytra;
     player.canFly = player.hasElytra = false;
     run = {
-      def, ticks: 0, elytra, result: null,
+      def, ticks: 0, hold: false, elytra, result: null,
       get time() { return clock(run?.ticks ?? 0); },
       warp(feet, yaw, pitch) { game.warp(feet, yaw, pitch); here(); },
       win: (result) => finish(result), lose, leave: (reason) => leave(reason)
@@ -76,7 +76,10 @@ export function games(game) {
     game.emit("game", def.id, "start");
     return run;
   }
-  function again() { const { def } = run; stop(false); def.enter ? def.enter() : start(def); }
+  function again() { const { def } = run; enter(def); }
+
+  // From the very start, wherever the visitor is.
+  function enter(def) { stop(false); start(def); def.enter?.(run); return run; }
 
   // Puts everything back as it was before.
   function stop(won) {
@@ -137,7 +140,7 @@ export function games(game) {
     if (player.vehicle) { leave(); return; }
     if (Math.hypot(pos.x - last.x, pos.y - last.y, pos.z - last.z) > LEAP) { leave(fill(TEXT.fast, t("chat.player"))); return; } // /tp, /kill, the void
     here();
-    run.ticks += 1;
+    if (!run.hold) run.ticks += 1;
     const now = run;
     run.def.tick?.(run);
     if (run !== now) return;
@@ -151,7 +154,7 @@ export function games(game) {
 
   game.games = {
     add(def) { defs.set(def.id, def); return { start: () => start(def) }; },
-    start: (id) => start(defs.get(id)),
+    start: (id) => enter(defs.get(id)),
     leave, best: (id) => progress.best[id],
     get running() { return run; }
   };

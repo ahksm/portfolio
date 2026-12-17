@@ -152,11 +152,12 @@ export const CAMPFIRES = [[-10, 50, -12], [3, 50, 19], [-3, 53, 32], [-3, 53, 33
 
 // ---- Mini-games. They are built by work/map/70-games.mjs; their room is kept free by the files before it. ----
 // Parkour: checkpoints in order, start first, finish last (feet), and how far below them a fall counts.
+// The jumps between them are in course.js.
 export const PARKOUR = {
   checkpoints: [
-    { feet: [-22, 54.5, 17], yaw: 90 }, { feet: [-34, 57.5, 20], yaw: 90 }, { feet: [-42, 62.5, 8], yaw: 180 }, { feet: [-40, 67.5, -12], yaw: 270 },
-    { feet: [-29, 72.5, -9], yaw: 0 }, { feet: [-29, 72.5, 11], yaw: 0 }, { feet: [-18, 80.5, 26], yaw: 270 }, { feet: [-9, 80.5, 32], yaw: 270 }
-  ], fall: 6
+    { feet: [-25, 54.5, 17], yaw: 90 }, { feet: [-36, 57.5, 20], yaw: 160 }, { feet: [-43, 60.5, 8], yaw: 180 }, { feet: [-44, 65.5, -12], yaw: 270 },
+    { feet: [-29, 74.5, -13], yaw: 0 }, { feet: [-29, 76.5, 8], yaw: 300 }, { feet: [-20, 78.5, 13], yaw: 270 }, { feet: [-9, 80.5, 32], yaw: 270 }
+  ], fall: 3
 };
 // The dropper: where one jumps, the water to land in, the shaft that the levels may fill (both corners),
 // the bubble lift back to the start.

@@ -4,38 +4,18 @@
 // A jump is tried walking and sprinting, with the key let go at different moments of the flight, and pressed on every tick
 // of the run-up, each time aimed straight, 5 degrees to the left and to the right. It counts if the player still stands on
 // the next block a second later. The window is how many ticks in a row (50 ms each) are good for the jump: below 3 is unfair.
-import { readFileSync, writeFileSync } from "node:fs";
-import * as THREE from "three";
-import { createModelBaker } from "../src/blockmodels.js";
+import { writeFileSync } from "node:fs";
 import { START, STOPS } from "../src/course.js";
-import { createPlayer } from "../src/player.js";
-import { PASSABLE, modelBoxes } from "../src/world.js";
+import { createBody } from "./physics-world.mjs";
 
 const WINDOW = 3;
 
-// ---- The world, only what the body meets ----
-const read = (name) => JSON.parse(readFileSync(new URL(`../assets/imported/${name}.json`, import.meta.url)));
-const data = read("world"), baker = createModelBaker(THREE), key = (x, y, z) => `${x},${y},${z}`, cells = new Map();
-baker.ingest(read("models"));
-const types = [];
-for (const { name, parts } of data.palette) {
-  const tall = /_fence$|_wall$|_fence_gate$/.test(name), fluid = /^(water|lava|bubble)/.test(name), boxes = [];
-  for (const { model, x, y } of fluid ? [] : parts) boxes.push(...modelBoxes(await baker.model(model), x, y, tall));
-  types.push({ name, boxes, cube: !/glass_pane$/.test(name) && boxes.some((b) => b.every((v) => Math.abs(v) === 0.5)), solid: !fluid && !PASSABLE.test(name) && !/_tulip$|fern$|^cornflower$/.test(name) });
-}
-const [cx, cy, cz] = data.center;
-for (const list of [data.blocks, data.festive]) for (const [x, y, z, p] of list) if (p < 0) cells.delete(key(x - cx, y - cy, z - cz)); else cells.set(key(x - cx, y - cy, z - cz), types[p]);
-const world = {
-  nameAt: (x, y, z) => cells.get(key(x, y, z))?.name, solidAt: (x, y, z) => Boolean(cells.get(key(x, y, z))?.solid),
-  boxesAt: (x, y, z) => { const type = cells.get(key(x, y, z)); return type && !type.cube ? type.boxes : undefined; }
-};
+// ---- The player ----
+const { cells, key, player, camera, keys } = await createBody();
+const { pos, vel } = player;
 const topOf = ([x, y, z]) => { const type = cells.get(key(x, y, z)); return y + (type.cube ? 0.5 : Math.max(...type.boxes.map((b) => b[4]))); };
 const halfOf = ([x, y, z]) => { const type = cells.get(key(x, y, z)); return type.cube ? 0.5 : Math.max(...type.boxes.map((b) => Math.min(b[3], b[5]))); };
 
-// ---- The player ----
-const camera = new THREE.PerspectiveCamera(), keys = new Set(), touch = { x: 0, y: 0 };
-const player = createPlayer({ camera, keys, touch, world, on: { active: () => true } });
-const { pos, vel } = player;
 const look = (dx, dz, off = 0) => { camera.rotation.set(0, Math.atan2(-dx, -dz) + off, 0, "YXZ"); camera.updateMatrixWorld(); };
 const hold = (code, on) => { if (on) keys.add(code); else keys.delete(code); };
 const standsOn = (stop) => player.onGround && stop.cells.some(([x, y, z]) => Math.abs(pos.x - x) < 0.82 && Math.abs(pos.z - z) < 0.82 && Math.abs(pos.y - topOf([x, y, z])) < 0.02);

@@ -1,4 +1,5 @@
 // The mini-games: the parkour over the roofs (src/course.js) and the blocks that the games put up and take away.
+import { PAINT } from "../../src/dropper-levels.js";
 import { FINISH, SECTIONS, START, STOPS, platform } from "../../src/course.js";
 
 const box = (from, to, texture, more = {}) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture, ...more }])) });
@@ -6,6 +7,7 @@ const box = (from, to, texture, more = {}) => ({ from, to, faces: Object.fromEnt
 export default function games(map) {
   models(map);
   parkour(map);
+  map.need(...Object.values(PAINT)); // the pictures in the dropper
 }
 
 // Steps of the parkour that the game has no block for. Models face south.

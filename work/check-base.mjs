@@ -3,9 +3,13 @@
 import { readFileSync } from "node:fs";
 const load = (file) => { const { center: [cx, cy, cz], palette, blocks } = JSON.parse(readFileSync(file, "utf8")); return new Map(blocks.map(([x, y, z, p]) => [`${x - cx},${y - cy},${z - cz}`, palette[p].name])); };
 const was = load("assets/imported/world.base.json"), is = load("assets/imported/world.json");
+// The house of Anilay was moved as it stands (work/north.mjs): it is compared with what it was before.
+const { BY, inNorth } = await import("./north.mjs");
+for (const [key, name] of [...was]) { const [x, y, z] = key.split(",").map(Number); if (x >= -13 && x <= 7 && y >= 51 && z <= -19 && z >= -35 && inNorth(x, y, z)) was.set(`${x},${y + 1000},${z - BY}`, name); }
+for (const [key, name] of [...is]) { const [x, y, z] = key.split(",").map(Number); if (x >= -13 && x <= 7 && y >= 50 && y < 200 && z <= -35 && z >= -51) is.set(`${x},${y + 1000},${z}`, name); }
 const numbers = process.argv.slice(2).filter((a) => /^-?\d+$/.test(a)).map(Number);
 const BOXES = numbers.length === 6 ? { box: numbers } : {
-  sorevis: [-42, 48, -13, -16, 75, 10], montix: [-34, 48, -36, -8, 75, -14], ayalito: [16, 48, 2, 46, 75, 24], ironlab: [20, 44, -14, 44, 75, 1],
+  anilay: [-13, 1050, -51, 7, 1075, -35], sorevis: [-42, 48, -13, -16, 75, 10], montix: [-34, 48, -36, -8, 75, -14], ayalito: [16, 48, 2, 46, 75, 24], ironlab: [20, 44, -14, 44, 75, 1],
   kartext: [-28, 44, 16, -6, 75, 34], yours: [6, 44, 15, 22, 56, 26], tower: [-12, 48, 20, 18, 102, 46], everything: [-60, 48, -60, 60, 110, 60]
 };
 for (const [name, [x0, y0, z0, x1, y1, z1]] of Object.entries(BOXES)) {

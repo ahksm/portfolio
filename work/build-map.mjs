@@ -254,7 +254,7 @@ for (const entry of [...compact]) {
 }
 const all = [...blocks, ...decorations, ...changing.map(({ at: [x, y, z] }) => [x + cx, y + cy, z + cz])];
 const bounds = { lo: [0, 1, 2].map((i) => all.reduce((m, b) => Math.min(m, b[i]), Infinity)), hi: [0, 1, 2].map((i) => all.reduce((m, b) => Math.max(m, b[i]), -Infinity)) };
-const keep = {}, want = (name) => { const k = strip(name); if (keep[k] || !models[k]) return; keep[k] = models[k]; if (models[k].parent) want(models[k].parent); };
+const keep = {}, want = (name) => { const k = strip(name); if (!models[k] && existsSync(`${MC}/models/${k}.json`)) addModel(k); if (keep[k] || !models[k]) return; keep[k] = models[k]; if (models[k].parent) want(models[k].parent); };
 for (const { parts } of compact) for (const { model } of parts) want(model);
 for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_block_snow", "block/ice"]) { addModel(name); want(name); } // src/world.js
 

@@ -24,11 +24,10 @@ export default function anilay(map) {
 function yard(map, put, wall) {
   for (const y of [50, 51, 52, 53, 54]) for (const x of [-3]) for (const z of [-31, -30, -29]) if (/fence|slab|wall|lantern/.test(map.name(x, y, z) ?? "")) put(x, y, z, null); // a lamp stood in the way to the gate
   const z = -32;
-  for (const x of [-4, 0]) { put(x, 50, z, "torii_foot"); wall([x, 51, z], [x, 54, z], "torii_post"); put(x, 53, z, "torii_tie_post"); }
-  for (const x of [-3, -2, -1]) put(x, 53, z, "torii_tie");
-  put(-5, 53, z, "torii_tie_left"); put(1, 53, z, "torii_tie_right"); put(-2, 54, z, "torii_plaque");
-  wall([-5, 55, z], [1, 55, z], "torii_top"); put(-6, 55, z, "torii_top_left"); put(2, 55, z, "torii_top_right");
-  for (const x of [-3, -2, -1]) put(x, 52, z, "string_rope");
+  for (const x of [-4, 0]) { put(x, 50, z, "torii_foot"); for (const y of [51, 53]) put(x, y, z, "torii_post"); put(x, 52, z, "torii_tie_post"); }
+  for (const x of [-3, -2, -1]) { put(x, 52, z, "torii_tie"); put(x, 51, z, "string_rope"); }
+  put(-5, 52, z, "torii_tie_left"); put(1, 52, z, "torii_tie_right"); put(-2, 53, z, "torii_strut");
+  wall([-5, 54, z], [1, 54, z], "torii_top"); put(-6, 54, z, "torii_top_left"); put(2, 54, z, "torii_top_right");
   // Steps up to the door, a stone on each side with a fox on it.
   for (let x = -4; x <= 0; x += 1) { put(x, 50, -34, "polished_andesite_stairs[facing=north]"); put(x, 50, -35, "polished_andesite"); put(x, 51, -35, "polished_andesite_stairs[facing=north]"); }
   put(1, 50, -35, "cracked_stone_bricks"); put(1, 51, -35, "polished_andesite"); put(1, 50, -34, "polished_andesite"); put(1, 51, -34, "polished_andesite");
@@ -38,11 +37,11 @@ function yard(map, put, wall) {
   for (let x = -5; x <= 1; x += 1) put(x, 55, -35, "dark_oak_stairs[facing=north]");
   for (const x of [-3, -2, -1]) put(x, 54, -35, `cloth_banner_noren_rust${x === -2 ? "_mark" : ""}`);
   for (const x of [-5, -4, 0, 1]) put(x, 54, -35, x === -5 || x === 1 ? "spruce_fence" : "chochin_red");
-  ["left", "mid", "right"].forEach((part, i) => { put(-3 + i, 58, -35, `kanban_top_${part}`); put(-3 + i, 57, -35, `kanban_low_${part}`); put(-3 + i, 59, -35, "dark_oak_stairs[facing=north]"); put(-3 + i, 56, -35, null); });
-  // Flags on poles, as before every theatre.
-  for (const [x, zz, y0, cloth, marks] of [[3, -35, 52, RED, [["mc", WHITE], ["bs", BLACK], ["ts", BLACK]]], [-7, -35, 53, PURPLE, [["mr", WHITE], ["bs", BLACK], ["ts", BLACK]]]]) {
-    wall([x, y0, zz], [x, 57, zz], "spruce_fence");
-    map.banner([x + 0.86, 56.9, zz], 0, cloth, marks, { off: 0, size: 1.7 });
+  ["left", "mid", "right"].forEach((part, i) => { put(-3 + i, 59, -35, `kanban_top_${part}`); put(-3 + i, 58, -35, `kanban_low_${part}`); }); // the eaves are its roof
+  // Flags on poles beside it, as before every theatre.
+  for (const [x, zz, y0, cloth, marks] of [[4, -36, 52, PURPLE, [["mr", WHITE], ["bs", PINK], ["ts", PINK]]], [7, -36, 52, RED, [["bs", WHITE], ["mc", WHITE], ["ts", BLACK]]]]) {
+    wall([x, y0, zz], [x, 56, zz], "spruce_fence");
+    map.banner([x + 0.82, 55.8, zz], 0, cloth, marks, { off: 0.1, size: 1.6 });
   }
 }
 
@@ -70,28 +69,34 @@ function gallery(map, put, wall) {
   // The bay over the porch is a part of it.
   wall([-5, 55, -38], [1, 55, -37], "spruce_slab[type=top]");
   wall([-4, 56, -39], [0, 58, -39], null);
+  for (const x of [-5, 1]) wall([x, 56, -40], [x, 58, -40], "stripped_dark_oak_log"); wall([-6, 59, -40], [2, 59, -40], "stripped_dark_oak_log[axis=x]");
+  put(-7, 58, -40, "cloth_banner_scroll_branch[facing=north]"); put(3, 58, -40, "cloth_banner_scroll_mountain[facing=north]");
 }
 
 // ---- The stage ----
 function stage(map, put, wall) {
-  wall([-6, 52, -49], [2, 52, -47], (x, y, z) => (z === -47 ? "stripped_dark_oak_log[axis=x]" : "birch_planks"));
+  wall([-6, 52, -49], [2, 52, -47], (x, y, z) => (z === -47 ? "stage_edge" : "birch_planks"));
   for (const x of [-6, 2]) wall([x, 53, -47], [x, 57, -47], "stripped_dark_oak_log");
   wall([-7, 58, -47], [3, 58, -47], "stripped_dark_oak_log[axis=x]"); wall([-7, 59, -47], [3, 59, -47], "dark_oak_slab");
   put(-7, 52, -48, "spruce_stairs[facing=east]"); put(3, 52, -48, "spruce_stairs[facing=west]");
   // The evening sky on a folding screen: the sun is gone, the moon is up, petals in the wind.
   const sky = [["gru", PINK], ["gra", BLUE]], hills = ["bts", BLACK];
-  [[...sky, hills], [...sky, ["mc", YELLOW], hills], [...sky, ["bt", BLACK], ["bts", BLACK]], [...sky, hills], [...sky, ["flo", PINK], hills]].forEach((picture, i) => map.banner([-2 + (i - 2) * 1.4, 54.95, -49], 0, PURPLE, picture, { off: -0.4, size: 1.68 }));
+  [[...sky, hills], [...sky, ["mc", YELLOW], hills], [...sky, ["bt", BLACK], ["bts", BLACK]], [...sky, hills], [...sky, ["tts", PINK], hills]].forEach((picture, i) => map.banner([-2 + (i - 2) * 1.4, 54.95, -49], 0, PURPLE, picture, { off: -0.4, size: 1.68 }));
   wall([-6, 56, -49], [2, 56, -49], "dark_oak_slab[type=bottom]");
   for (let x = STAGE.curtain.from[0]; x <= STAGE.curtain.to[0]; x += 1) put(x, 57, -47, `cloth_banner_valance_${STAGE.curtain.colours[(x - STAGE.curtain.from[0]) % 3]}`);
-  for (const x of [STAGE.curtain.from[0], STAGE.curtain.to[0]]) for (let y = 53; y <= 56; y += 1) put(x, y, -47, `cloth_banner_curtain_black${y === 53 ? "_hem" : ""}`);
-  put(-2, 53, -48, "cushion_plum"); put(-3, 53, -48, "cup_tea"); put(-5, 53, -49, "andon"); put(1, 53, -49, "andon"); put(-4, 53, -49, "bonsai"); put(0, 53, -49, "cup_vase");
-  put(...STAGE.drum, "taiko[facing=south]");
+  const { from: [x0, y0, front], to: [x1, y1], colours } = STAGE.curtain;
+  for (const x of [x0, x1]) for (let y = y0; y <= y1; y += 1) put(x, y, front, `cloth_banner_curtain_black${y === y0 ? "_hem" : ""}`);
+  for (const colour of colours) map.need(`cloth_banner_curtain_${colour}`, `cloth_banner_curtain_${colour}_hem`);
+  for (const [at, state] of Object.entries(STAGE.scenes[0])) put(...at.split(",").map(Number), state);
+  for (const scene of STAGE.scenes) map.need(...Object.values(scene));
+  for (const x of [-4, -2, 0]) put(x, 58, -48, "redstone_lamp[lit=true]"); // behind the beam; the lever is on the wall by the stairs
+  put(...STAGE.drum, "taiko_mat[facing=south]");
 }
 
 // ---- Mats with cushions on both sides of the way ----
 function seats(map, put) {
   for (const [x, z, what] of [[-6, -45, "cushion_indigo"], [-5, -45, "cushion_teal"], [-4, -44, "cushion_ochre"], [-6, -43, "cushion_rust"], [-5, -43, "cushion_plum"], [0, -45, "cushion_rust"], [1, -45, "cushion_ochre"], [2, -44, "cushion_indigo"], [0, -43, "cushion_moss"], [1, -43, "cushion_plum"]]) put(x, 52, z, `${what}_mat`);
-  put(-6, 52, -44, "chabudai_tea_mat"); put(-5, 52, -44, "chabudai_cups_mat"); put(1, 52, -44, "cup_popcorn"); put(3, 52, -43, "cup_manga");
+  put(-6, 52, -44, "chabudai_tea_mat"); put(-5, 52, -44, "chabudai_cups_mat"); put(1, 52, -44, "cup_popcorn_mat"); put(3, 52, -43, "cup_manga_mat");
 }
 
 // ---- Under the gallery: manga to the ceiling, a heated table ----
@@ -113,10 +118,10 @@ function library(map, put, wall) {
 // ---- On the gallery ----
 function upstairs(map, put, wall) {
   for (let z = -48; z <= -43; z += 1) if (z !== -46) put(-11, 56, z, `manga_${"abcd"[-z % 4]}[facing=east]`);
-  put(-10, 56, -45, "chabudai_tea_mat[facing=east]"); put(-10, 56, -46, "chabudai_cups_mat[facing=east]"); put(-9, 56, -45, "cushion_rust_mat"); put(-9, 56, -47, "cushion_indigo_mat"); put(-10, 56, -48, "cup_manga"); put(-9, 56, -43, "cushion_moss_mat");
+  put(-10, 56, -45, "chabudai_tea_mat[facing=east]"); put(-10, 56, -46, "chabudai_cups_mat[facing=east]"); put(-9, 56, -45, "cushion_rust_mat"); put(-9, 56, -47, "cushion_indigo_mat"); put(-10, 56, -48, "cup_manga_mat"); put(-9, 56, -43, "cushion_moss_mat");
   tatami(map, [-11, 56, -49], [-9, 56, -42], [-11, -49]);
   // Places in the bay, with the square below the windows.
-  put(-4, 56, -37, "chabudai_tea_mat"); put(-3, 56, -37, "chabudai_cups_mat"); put(-5, 56, -37, "cushion_ochre_mat"); put(-2, 56, -37, "cushion_teal_mat"); put(1, 56, -37, "bonsai_mat[facing=north]"); put(-5, 56, -38, "andon_mat"); put(0, 56, -38, "cushion_plum_mat"); put(1, 56, -38, "cup_manga");
+  put(-4, 56, -37, "chabudai_tea_mat"); put(-3, 56, -37, "chabudai_cups_mat"); put(-5, 56, -37, "cushion_ochre_mat"); put(-2, 56, -37, "cushion_teal_mat"); put(1, 56, -37, "bonsai_mat[facing=north]"); put(-5, 56, -38, "andon_mat"); put(0, 56, -38, "cushion_plum_mat"); put(1, 56, -38, "cup_manga_mat");
   tatami(map, [-5, 56, -38], [1, 56, -37], [-5, -38]);
   for (const [x, what] of [[-6, "cushion_rust"], [-3, "cushion_plum"], [-2, "cushion_moss"], [2, "cushion_ochre"]]) put(x, 56, -40, what);
   put(-11, 56, -40, "tansu_doors[facing=east]"); put(-11, 57, -40, "cup_vase");
@@ -125,12 +130,13 @@ function upstairs(map, put, wall) {
 // ---- Beams, a lattice of bamboo below the roof, lanterns at many heights ----
 function light(map, put) {
   for (const x of [-8, -2, 4]) map.fill([x, 60, -49], [x, 60, -40], "stripped_dark_oak_log[axis=z]");
-  for (const z of [-48, -45, -42]) map.fill([X[0], 61, z], [X[1], 61, z], (x, y) => (map.name(x, y, z) ? undefined : "bamboo_block[axis=x]"));
-  for (const [x, y, z, kind] of [[-5, 57, -44, "white_low"], [1, 57, -44, "white_low"], [-2, 56, -44, "red_low"], [4, 58, -47, "white_low"]]) {
+  for (const z of [-48, -45, -42]) map.fill([X[0], 61, z], [X[1], 61, z], (x, y) => (map.name(x, y, z) ? undefined : "stripped_bamboo_block[axis=x]"));
+  // On chains from the beams and the bamboo.
+  for (const [x, y, z, kind] of [[-5, 57, -45, "white"], [1, 57, -45, "white"], [-2, 56, -44, "red"], [4, 58, -47, "white"], [-10, 59, -45, "white"]]) {
     put(x, y, z, `chochin_${kind}`);
-    for (let h = y + 2; h < 61 && !map.name(x, h, z); h += 1) put(x, h, z, "iron_chain");
+    for (let h = y + 1; h < 62 && !map.name(x, h, z); h += 1) put(x, h, z, "iron_chain");
   }
   for (const x of [-6, -4, -2, 0, 2]) put(x, 57, -46, "chochin_red"); // below the beam of the stage
-  for (const x of [-7, -3, -1, 3]) put(x, 54, -42, "chochin_red"); // before the gallery
-  for (const [x, y, z] of [[-9, 54, -46], [-9, 54, -41], [2, 54, -40], [-10, 59, -44], [-2, 59, -37], [-2, 54, -38]]) put(x, y, z, "chochin_white");
+  for (const x of [-7, -4, 0, 3]) put(x, 54, -42, "chochin_red"); // before the gallery
+  for (const [x, y, z] of [[-9, 54, -46], [-9, 54, -41], [2, 54, -40], [-2, 59, -37]]) put(x, y, z, "chochin_white");
 }

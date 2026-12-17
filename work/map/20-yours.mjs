@@ -35,7 +35,7 @@ function front(map, sign) {
 }
 
 function walls(map) {
-  const plaster = blend({ smooth_sandstone: 4, sandstone: 1 }, 14);
+  const plaster = () => "smooth_sandstone"; // plain and clean
   for (const x of [X0, X1]) for (let z = Z0 + 1; z <= Z1; z += 1) {
     if (z === 20 || z === Z1) { post(map, x, z); continue; }
     const window = x === X0 ? z < 20 : z > 20 && z < 23;

@@ -32,9 +32,9 @@ function room(map) {
   };
   map.fill([X0, FLOOR, Z0], [X1, TOP + 1, Z1], (x, y, z) => {
     const edge = x === X0 || x === X1 || z === Z0 || z === Z1;
+    if (x >= 2 && x <= 6 && z >= 32 && z <= 34) return undefined; // the lift: a plank of the floor or the ceiling in it and nobody gets up
     if (y === TOP + 1) return edge ? undefined : "spruce_planks";
     if (y === FLOOR) return edge ? "stripped_dark_oak_log[axis=x]" : "spruce_planks";
-    if (x >= 2 && x <= 6 && z >= 32 && z <= 34) return undefined; // the lift
     return edge ? wall(x, y, z) : null;
   });
   for (let x = X0 + 1; x < X1; x += 1) for (let z = Z0 + 1; z < Z1; z += 1) {

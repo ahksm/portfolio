@@ -17,32 +17,32 @@ import { panelArt } from "../panels.js";
 const ABOUT = {
   sorevis: { en: "Bookings and clients", ru: "Запись и клиенты" },
   ayalito: { en: "ERP for coffee machines", ru: "ERP для кофейных автоматов" },
-  anilay: { en: "An anime community", ru: "Про аниме" },
-  montix: { en: "AI images and video", ru: "ИИ-картинки и видео" },
+  anilay: { en: "An anime community", ru: "Аниме-сообщество" },
+  montix: { en: "AI images and videos", ru: "ИИ-картинки и видео" },
   ironlab: { en: "Website, CRM and bot", ru: "Сайт, CRM и бот" },
-  genesis: { en: "People starting from nothing", ru: "Люди с нуля" },
-  smari: { en: "Downloads by link", ru: "Качает по ссылке" },
-  kartext: { en: "On hold", ru: "На паузе" },
-  yours: { en: "This house is free", ru: "Этот дом свободен" }
+  genesis: { en: "People start from scratch", ru: "Люди начинают с нуля" },
+  smari: { en: "Downloads videos from a link", ru: "Скачает видео по ссылке" },
+  kartext: { en: "AI for sellers, on hold", ru: "ИИ для продавцов, на паузе" },
+  yours: { en: "This house is still free", ru: "Этот дом свободен" }
 };
 const TEXT = {
-  read: { en: "Read: %s", ru: "Подробнее: %s" },
+  read: { en: "More about %s", ru: "Подробнее: %s" },
   yours: { en: "Your project", ru: "Ваш проект" },
-  write: { en: "Write to akasymov", ru: "Написать akasymov" },
-  left: { en: "Until New Year %s", ru: "До Нового %s года" },
+  write: { en: "Message akasymov", ru: "Написать akasymov" },
+  left: { en: "New Year %s in", ru: "До Нового %s года" },
   days: { en: { one: "day", other: "days" }, ru: { one: "день", few: "дня", many: "дней", other: "дня" } },
   happy: { en: "Happy New Year", ru: "С Новым годом" },
   soon: { en: "One minute left", ru: "Осталась минута" },
   midnight: { en: "Happy New Year", ru: "С Новым годом" },
-  turning: { en: "Until akasymov turns %s", ru: "До %s-летия akasymov" },
+  turning: { en: "akasymov turns %s in", ru: "До %s-летия akasymov" },
   zone: { en: "Tashkent time, UTC+5", ru: "по Ташкенту, UTC+5" },
   turned: { en: "akasymov is %s today", ru: "akasymov сегодня %s" },
   levelUp: { en: "Level %s", ru: "Уровень %s" },
   level: { en: "akasymov turned %s", ru: "akasymov исполнилось %s" },
   // By the hole in the plaza.
   holes: [
-    { en: ["CAUTION", "hole in", "the floor"], ru: ["ОСТОРОЖНО", "дыра", "в полу"] },
-    { en: ["Don't jump.", "I mean it.", "OK, fine."], ru: ["Не прыгать!", "Кому сказал.", "Ну ладно."] }
+    { en: ["CAUTION", "hole in", "the ground"], ru: ["ОСТОРОЖНО", "дыра", "в полу"] },
+    { en: ["Go on, jump,", "there's a", "lake below"], ru: ["Можно", "прыгать,", "там озеро"] }
   ],
   hole: { en: "A hole", ru: "Дыра" }
 };

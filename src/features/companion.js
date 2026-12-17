@@ -10,9 +10,9 @@ import { createWay } from "../way.js";
 
 const NAME = { en: "Allay", ru: "Тихоня" };
 const TEXT = {
-  next: { en: (what) => `Next: ${what}. This way!`, ru: (what) => `Дальше — ${what}. Сюда!` },
-  again: { en: (what) => `${what}. Here!`, ru: (what) => `${what}. Вот!` },
-  done: { en: "That was everything. Shall we just walk around?", ru: "Это было всё. Просто погуляем?" }
+  next: { en: (what) => `Next: ${what}, follow me. Press again and I'll teleport you.`, ru: (what) => `Дальше «${what}», идите за мной. Нажмёте ещё раз — телепортирую.` },
+  again: { en: (what) => `Teleporting you to ${what}.`, ru: (what) => `Телепортирую: «${what}».` },
+  done: { en: "That's everything I wanted to show you. Have fun!", ru: "Это всё, что я хотела показать. Гуляйте!" }
 };
 // In the order of a walk over the island; which project comes next depends on what has been read.
 const STOPS = [

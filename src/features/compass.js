@@ -10,7 +10,7 @@ import { ITEMS } from "./things.js";
 const TEXT = {
   name: { en: "Compass", ru: "Компас" },
   more: { en: "Inventory", ru: "Инвентарь" },
-  card: { en: "Every place on the island: projects, the mine, cats, mini-games.", ru: "Все места острова: проекты, шахта, кошки, мини-игры." },
+  card: { en: "Teleports you anywhere on the island: projects, the mine, the cats, mini-games.", ru: "Телепортирует куда угодно на острове: к проектам, в шахту, к кошкам, на мини-игры." },
   hint: { en: "Press again to open", ru: "Нажмите ещё раз, чтобы открыть" },
   title: { en: "Where to?", ru: "Куда идём?" },
   inventory: { en: "Inventory", ru: "Инвентарь" },
@@ -18,8 +18,8 @@ const TEXT = {
   goTouch: { en: "Tap again to teleport", ru: "Коснитесь ещё раз, чтобы телепортироваться" },
   random: { en: "Random place", ru: "Случайное место" },
   randomText: { en: "Like /rtp on the old servers.", ru: "Как /rtp на старых серверах." },
-  section: { en: "Portfolio", ru: "Портфолио" }, game: { en: "Mini-game", ru: "Мини-игра" }, start: { en: "Beginning", ru: "Начало" },
-  carry: { en: "Just looks good.", ru: "Просто красивое." }
+  section: { en: "Portfolio", ru: "Портфолио" }, game: { en: "Mini-game", ru: "Мини-игра" }, start: { en: "Start", ru: "Начало" },
+  carry: { en: "You got it with /give", ru: "Получено командой /give" }
 };
 // The chest: 9 x 3 cells. Portfolio in the first row with the spawn in the middle, games in the last one.
 const PORTFOLIO = ["owner", "projects", "mine", "spawn", "forge", "tower", "commits"];

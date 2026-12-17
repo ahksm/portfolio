@@ -13,11 +13,11 @@ const TEXT = {
   level: { en: "Level", ru: "Уровень" },
   falls: { en: "Crashes", ru: "Падений" },
   aim: { en: "Aim for the holes, land in the water", ru: "Цельтесь в дырки, внизу вода" },
-  back: { en: "To the top", ru: "Наверх" },
-  won: { en: "%s is through the dropper: %s!", ru: "%s проходит дроппер: %s!" },
+  back: { en: "Back to the top", ru: "Вернуться наверх" },
+  won: { en: "%s finished the dropper in %s!", ru: "%s проходит дроппер за %s!" },
   best: { en: "Best: %s", ru: "Рекорд: %s" },
-  about: { en: "3 levels, water at the bottom", ru: "3 уровня, внизу вода" },
-  splat: { en: ["Ouch!", "Missed!", "So close"], ru: ["Ой!", "Мимо!", "Почти"] }
+  about: { en: "Jump in, there are 3 levels", ru: "Прыгайте вниз, тут 3 уровня" },
+  splat: { en: ["Missed!", "Try again!"], ru: ["Мимо!", "Ещё раз!"] }
 };
 
 const [[X0, Y0, Z0], [X1, , Z1]] = DROPPER.shaft, MIDDLE = [(X0 + X1) / 2, (Z0 + Z1) / 2];

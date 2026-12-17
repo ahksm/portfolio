@@ -6,19 +6,19 @@ import { OWNER } from "../places.js";
 const SAYS = {
   en: [
     "Hi! I'm Abdurakhman. Look around, you can touch anything.",
-    "Start with the houses. Each one has a project of mine inside.",
-    "Tashkent never gets this much snow, so I made some.",
-    "There's a hole in the plaza over there. You've been warned.",
-    "If it's about work, my contacts are on top of the tower.",
-    "The orange cat is Commit. She goes wherever I go."
+    "Start with the houses, there's a project of mine in each one.",
+    "Tashkent never gets this much snow, so I made my own.",
+    "Jump into the hole in the plaza, it's the quickest way down to the mine.",
+    "If you're here about work, my contacts are at the top of the tower.",
+    "The orange cat next to me is Commit, you can pet her."
   ],
   ru: [
     "Привет! Я Абдурахман. Осматривайтесь, трогать можно всё.",
-    "Начните с домов. В каждом — мой проект.",
+    "Начните с домов, в каждом мой проект.",
     "В Ташкенте столько снега не бывает, вот и сделал свой.",
-    "Вон там на площади дыра. Я предупредил.",
-    "Если по работе, контакты на вершине башни.",
-    "Рыжую кошку зовут Коммит. Куда я, туда и она."
+    "Прыгните в дыру на площади, так быстрее всего попасть в шахту.",
+    "Если вы по работе, мои контакты на вершине башни.",
+    "Рыжую кошку рядом со мной зовут Коммит, её можно погладить."
   ]
 };
 
@@ -26,13 +26,13 @@ const SAYS = {
 const PARTY = {
   en: [
     "It's my birthday today. The cake is right here, help yourself.",
-    "I'm %s now. No difference so far.",
-    "I made a wish. Not telling."
+    "I turned %s today.",
+    "Thanks for coming by today of all days!"
   ],
   ru: [
     "У меня сегодня день рождения. Торт рядом, угощайтесь.",
-    "Мне теперь %s. Пока без изменений.",
-    "Желание уже загадал. Не скажу."
+    "Мне сегодня исполнилось %s.",
+    "Спасибо, что зашли именно сегодня!"
   ]
 };
 

@@ -14,12 +14,12 @@ import { between, oneOf } from "../mobs.js";
 
 const TEXT = {
   rocket: { en: "Firework Rocket", ru: "Фейерверк" },
-  card: { en: "Flies where you look. With elytra open it gives you a push.", ru: "Летит туда, куда вы смотрите. С раскрытыми элитрами — ускоряет." },
+  card: { en: "It flies where you look. Launch it while gliding on elytra to go faster.", ru: "Летит туда, куда вы смотрите. Запустите его в полёте на элитрах, и полетите быстрее." },
   hint: { en: "Click to launch", ru: "Нажмите, чтобы запустить" },
   hintTouch: { en: "Tap the sky to launch", ru: "Коснитесь неба, чтобы запустить" },
-  button: { en: "Big red button", ru: "Большая красная кнопка" },
-  look: { en: "Look up from the balcony", ru: "Смотрите с балкона" },
-  wait: { en: "Wait, it is not over yet", ru: "Подождите, салют ещё идёт" }
+  button: { en: "Launch the fireworks", ru: "Запустить салют" },
+  look: { en: "Step out onto the balcony to see the fireworks", ru: "Выходите на балкон, оттуда видно салют" },
+  wait: { en: "Wait, the fireworks are still going", ru: "Подождите, салют ещё идёт" }
 };
 
 // Colours of the dyes in fireworks, the dull ones left out, in pairs that look well together.

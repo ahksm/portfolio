@@ -13,31 +13,31 @@ import { settings } from "../settings.js";
 
 const TEXT = {
   name: { en: "Snowball Range", ru: "Снежный тир" },
-  about: { en: "Start: the target", ru: "Старт: мишень" },
+  about: { en: "Hit the target on the counter to start", ru: "Чтобы начать, попадите в мишень на прилавке" },
   best: { en: "Best: %s", ru: "Рекорд: %s" },
-  start: { en: "Start: 30 seconds", ru: "Начать: 30 секунд" },
+  start: { en: "Start a 30-second game", ru: "Начать игру на 30 секунд" },
   points: { en: { one: "point", other: "points" }, ru: { one: "очко", few: "очка", many: "очков", other: "очка" } },
-  left: { en: "Left", ru: "Осталось" },
+  left: { en: "Time left", ru: "Осталось" },
   score: { en: "Points", ru: "Очки" },
   hits: { en: "Hits", ru: "Попаданий" },
-  ready: { en: "The farther the target, the more it is worth", ru: "Чем дальше мишень, тем она дороже" },
+  ready: { en: "Far targets are worth more points", ru: "За дальние мишени дают больше очков" },
   soon: { en: "Get ready", ru: "Приготовьтесь" },
   go: { en: "Fire!", ru: "Огонь!" },
-  practice: { en: "Signal strength %s of 15", ru: "Сила сигнала: %s из 15" },
-  gold: { en: "Something golden flies by!", ru: "Летит что-то золотое!" },
+  practice: { en: "Signal strength: %s of 15", ru: "Сила сигнала: %s из 15" },
+  gold: { en: "A gold block is flying by, it's worth 50 points", ru: "Летит золотой блок, за него 50 очков" },
   cat: { en: "Captain Whiskers", ru: "Кот-пилот" },
   meow: {
-    en: ["Meow! I am not a target.", "Hey, I am flying here!", "Minus twenty-five. And I will remember you."],
-    ru: ["Мяу! Я не мишень.", "Эй, я тут лечу вообще-то!", "Минус двадцать пять. И я вас запомню."]
+    en: ["Meow! Hitting me costs you 25 points."],
+    ru: ["Мяу! За меня минус 25 очков."]
   },
   zero: { en: "Not a single hit. Try again?", ru: "Ни одного попадания. Ещё раз?" },
-  won: { en: "%s shoots at the range: %s", ru: "%s стреляет в тире: %s" },
+  won: { en: "%s scored %s at the snowball range", ru: "%s выбивает в тире %s" },
   rank: { en: "Rank: %s", ru: "Разряд: %s" },
   back: { en: "To the counter", ru: "К прилавку" }
 };
 // From so many points on.
 const RANKS = [
-  [0, { en: "just warming up", ru: "разминка" }], [100, { en: "not bad", ru: "неплохо" }], [250, { en: "sharpshooter", ru: "стрелок" }],
+  [0, { en: "beginner", ru: "новичок" }], [100, { en: "amateur", ru: "любитель" }], [250, { en: "sharpshooter", ru: "стрелок" }],
   [450, { en: "sniper", ru: "снайпер" }], [700, { en: "snow golem", ru: "снежный голем" }]
 ];
 const LASTS = 600, COUNT = 60; // ticks

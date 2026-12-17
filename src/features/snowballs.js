@@ -11,19 +11,19 @@ import { between, oneOf } from "../mobs.js";
 const TEXT = {
   ball: { en: "Snowball", ru: "Снежок" },
   party: { en: "Party Snowball", ru: "Праздничный снежок" },
-  card: { en: "Throw it at anybody. Some throw back.", ru: "Бросайте в кого угодно. Некоторые отвечают." },
+  card: { en: "Throw it at anybody. Snow golems and akasymov throw back.", ru: "Бросайте в кого угодно. Снеговики и akasymov бросают в ответ." },
   hint: { en: "Click to throw, hold for more", ru: "Нажмите, чтобы бросить. Удерживайте — полетит очередь" },
-  hintTouch: { en: "Tap where it should go, hold for more", ru: "Коснитесь места, куда бросить. Удерживайте — полетит очередь" },
+  hintTouch: { en: "Tap where you want to throw, hold for more", ru: "Коснитесь места, куда бросить. Удерживайте — полетит очередь" },
   villager: {
-    en: ["Hrmm!", "Hrmm! That is cold!", "Hrmm. I saw that.", "Hrmm! The prices have just gone up."],
-    ru: ["Хм-м!", "Хм-м! Холодно же!", "Хм-м. Я всё видел.", "Хм-м! Цены только что выросли."]
+    en: ["Hrmm!", "Hrmm! That's cold!", "Hrmm. I saw who threw that.", "Hrmm! I'm calling the golem!"],
+    ru: ["Хрм!", "Хрм! Холодно же!", "Хрм. Я видел, кто бросил.", "Хрм! Сейчас голема позову!"]
   },
   owner: {
-    en: ["Hey!", "Not bad. Catch!", "Right on target."],
-    ru: ["Эй!", "Неплохо. Ловите!", "Метко."]
+    en: ["Hey!", "Not bad. Catch!", "Nice throw! Now it's my turn."],
+    ru: ["Эй!", "Неплохо. Ловите!", "Метко! Теперь моя очередь."]
   },
-  golem: { en: "So that is how it is?", ru: "Ах вот как?" },
-  got: { en: "You have been hit by %s", ru: "В вас попал %s" }
+  golem: null,
+  got: { en: "You got hit by %s", ru: "В вас попал %s" }
 };
 const GRAVITY = 0.03, SPEED = 1.5, MOST = 40;
 const BREAKS = /^(ball|bulb|bulbs|icicle)_/;

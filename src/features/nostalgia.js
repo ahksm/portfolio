@@ -14,13 +14,13 @@ const TEXT = {
   entering: { en: "Entering 2011", ru: "Вход в 2011-й" },
   leaving: { en: "Leaving 2011", ru: "Выход из 2011-го" },
   building: { en: "Building terrain", ru: "Строительство местности" },
-  packing: { en: "Getting out the old textures", ru: "Достаём старые текстуры" },
+  packing: { en: "Putting away the old textures", ru: "Убираем старые текстуры" },
   welcome: {
-    en: ["There's no hunger here yet, and no sprinting either.", "The same portal takes you back."],
-    ru: ["Голода тут ещё нет, а бегать ещё нельзя.", "Обратно — через тот же портал."]
+    en: ["This is Beta 1.7.3, the way Minecraft looked in 2011.", "The same portal takes you back."],
+    ru: ["Это Beta 1.7.3, так Minecraft выглядел в 2011-м.", "Обратно — через тот же портал."]
   },
-  back: { en: "Back again. You can sprint here.", ru: "Вернулись. Тут опять можно бегать." },
-  failed: { en: "The old textures did not load. Try the portal again.", ru: "Старые текстуры не загрузились. Попробуйте войти ещё раз." }
+  back: { en: "You're back on 1.21.10.", ru: "Вы снова на 1.21.10." },
+  failed: { en: "The old textures didn't load. Try the portal again.", ru: "Старые текстуры не загрузились. Попробуйте войти ещё раз." }
 };
 const CALM = window.matchMedia("(prefers-reduced-motion: reduce)");
 const STAND = 24; // ticks one stands in the film before it takes one along; walking through is enough, too

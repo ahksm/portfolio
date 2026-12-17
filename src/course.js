@@ -27,7 +27,7 @@ export const SECTIONS = [
     [-41, 66, -12, "red_wool"], [-39, 66, -12, "pink_stained_glass_pane[east=true,west=true]"], [-37, 67, -12, "head_pumpkin[facing=west]"],
     { cells: line([-34, 67, -12], [-34, 73, -12]), block: "candy", ladder: [[-35, 67, -12], [-35, 73, -12]] }, [-32, 73, -12, "iron_chain[axis=y]"]
   ] },
-  { name: { en: "Over the Roofs", ru: "По крышам" }, checkpoint: [-29, 76, 8], yaw: 300, floor: "dark_oak_planks", steps: [
+  { name: { en: "Across the Rooftops", ru: "По крышам" }, checkpoint: [-29, 76, 8], yaw: 300, floor: "dark_oak_planks", steps: [
     [-29, 75, -10, "bricks"], [-29, 75, -8, "spruce_fence"], [-29, 75, -5, "dark_oak_log"], [-29, 76, -2, "bricks"], [-29, 76, 2, "bricks"], [-29, 76, 4, "spruce_fence"]
   ] },
   { name: { en: "Catch the Sleigh", ru: "Догнать сани" }, checkpoint: [-20, 78, 13], yaw: 270, floor: "red_concrete", more: line([-18, 78, 12], [-18, 78, 14]), steps: [

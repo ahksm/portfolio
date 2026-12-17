@@ -12,7 +12,7 @@ import { clock } from "../games.js";
 const TEXT = {
   name: { en: "Parkour", ru: "Паркур" },
   go: { en: "Golden plates save your progress", ru: "Золотые плиты сохраняют прогресс" },
-  goTouch: { en: "Press forward twice to sprint", ru: "Дважды «вперёд» — и вы бежите" },
+  goTouch: { en: "Press forward twice to sprint", ru: "Нажмите «вперёд» дважды, чтобы побежать" },
   checkpoint: { en: "Checkpoint", ru: "Чекпоинт" },
   falls: { en: "Falls", ru: "Падений" },
   finish: { en: "Finish", ru: "Финиш" },
@@ -21,10 +21,10 @@ const TEXT = {
   steps: { en: "40 jumps to the tower", ru: "40 прыжков до башни" },
   // What the server says about the fifth, the tenth ... fall.
   jokes: {
-    5: { en: "%s fell 5 times. It happens.", ru: "%s упал 5 раз. Бывает." },
-    10: { en: "%s fell 10 times. It is slippery up there.", ru: "%s упал 10 раз. Там и правда скользко." },
-    20: { en: "%s fell 20 times. Must be the lag.", ru: "%s упал 20 раз. Наверное, лаги." },
-    40: { en: "%s fell 40 times. There is also /tp tower.", ru: "%s упал 40 раз. Есть ещё /tp tower." }
+    5: null,
+    10: null,
+    20: { en: "%s fell 20 times and blames the lag", ru: "%s упал 20 раз и говорит, что это лаги" },
+    40: { en: "%s fell 40 times. You can also get to the tower with /tp tower", ru: "%s упал 40 раз. До башни можно и так: /tp tower" }
   }
 };
 const key = (x, y, z) => `${x},${y},${z}`;

@@ -9,10 +9,10 @@ import { OWNER } from "../places.js";
 const TEXT = {
   cake: { en: "Birthday Cake", ru: "Праздничный торт" },
   balloon: { en: "Balloon", ru: "Шарик" },
-  today: { en: "It is akasymov's birthday today, level %s! The cake is beside him on the plaza.", ru: "Сегодня у akasymov день рождения, исполнилось %s! Торт стоит рядом с ним на площади." },
+  today: { en: "It's akasymov's birthday today, he is %s now! The cake is next to him on the plaza.", ru: "Сегодня у akasymov день рождения, ему исполнилось %s! Торт стоит рядом с ним на площади." },
   wish: {
-    en: ["The candles are out. Keep the wish to yourself.", "They are burning again. One more wish, then.", "A bigger slice?"],
-    ru: ["Свечи задуты. Желание никому не говорите.", "Снова горят. Можно загадать ещё одно.", "Кусочек побольше?"]
+    en: ["The candles are out. Did you make a wish?"],
+    ru: ["Свечи задуты. Желание загадали?"]
   }
 };
 const [OX, , OZ] = OWNER.feet, Y = 50;

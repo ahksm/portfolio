@@ -4,19 +4,19 @@ import { portfolio } from "../src/portfolio.js";
 
 // who: how the visitor sees them. manner: how they talk. knows: the project they stand in front of.
 export const PEOPLE = {
-  sorevis: { name: { en: "Sorevis barber", ru: "Мастер Sorevis" }, knows: "sorevis",
+  sorevis: { name: { en: "Sorevis barber", ru: "Барбер Sorevis" }, knows: "sorevis",
     who: "a barber villager in front of the Sorevis house; his own bookings are in Sorevis, so he never writes anything in a paper notebook",
     manner: "unhurried, talks while he works, a bit of barbershop small talk" },
   ayalito: { name: { en: "Ayalito barista", ru: "Бариста Ayalito" }, knows: "ayalito",
     who: "a villager who looks after the coffee machines and hands out cartridges at the Ayalito house",
     manner: "matter-of-fact, always about to leave with the van, thinks in stock and routes" },
-  anilay: { name: { en: "Anilay keeper", ru: "Хранитель Anilay" }, knows: "anilay",
+  anilay: { name: { en: "Anilay librarian", ru: "Библиотекарь Anilay" }, knows: "anilay",
     who: "a librarian villager in the Anilay house, where an episode is always running",
     manner: "quiet, hates spoilers, knows his anime but does not show off" },
-  montix: { name: { en: "Montix director", ru: "Режиссёр Montix" }, knows: "montix",
+  montix: { name: { en: "Montix film director", ru: "Режиссёр Montix" }, knows: "montix",
     who: "a villager who directs pictures and videos made by AI in the Montix house",
     manner: "a little vain about his work, sees everything as a shot" },
-  ironlab: { name: { en: "IronLab smith", ru: "Кузнец IronLab" }, knows: "ironlab",
+  ironlab: { name: { en: "IronLab blacksmith", ru: "Кузнец IronLab" }, knows: "ironlab",
     who: "a smith villager in the IronLab house; sites, CRMs and bots are what he forges",
     manner: "short sentences, practical, asks back what exactly is needed" },
   genesis: { name: { en: "Genesis watcher", ru: "Смотритель Genesis" }, knows: "genesis",

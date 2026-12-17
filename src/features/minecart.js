@@ -19,8 +19,8 @@ const TEXT = {
   end: { en: "Last Stop", ru: "Конечная" },
   endText: { en: "Please leave the train", ru: "Просьба освободить вагоны" },
   bye: {
-    en: "No rails beyond this point yet.",
-    ru: "Дальше рельсы пока не проложены."
+    en: "Those were all the places akasymov has worked.",
+    ru: "Это были все места, где работал akasymov."
   },
   speaker: { en: "Driver", ru: "Машинист" }
 };

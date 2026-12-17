@@ -28,10 +28,10 @@ const TEXT = {
   best: { en: "Best", ru: "Рекорд" },
   record: { en: "New best!", ru: "Новый рекорд!" },
   previous: { en: "Your best: %s", ru: "Ваш рекорд: %s" },
-  back: { en: "To the checkpoint", ru: "К чекпоинту" },
+  back: { en: "Back to the checkpoint", ru: "Вернуться к чекпоинту" },
   again: { en: "Start over", ru: "Начать заново" },
   leave: { en: "Leave the mini-game", ru: "Выйти из мини-игры" },
-  left: { en: "You left the game: %s.", ru: "Вы вышли из игры «%s»." },
+  left: { en: "You left %s.", ru: "Вы вышли из игры «%s»." },
   fast: { en: "akasymov-anticheat: %s moved too quickly!", ru: "akasymov-anticheat: %s двигается слишком быстро!" },
   lost: { en: "Game over", ru: "Игра окончена" }
 };

@@ -7,9 +7,9 @@ import { settings } from "../settings.js";
 import { OWNER } from "../places.js";
 
 const TEXT = {
-  notice: { en: "An AI plays the residents, it can be wrong. akasymov can read these talks.", ru: "За жителей отвечает ИИ, он может ошибаться. Переписку видит akasymov." },
-  hint: { en: "T: talk to them", ru: "T — поговорить" },
-  hintTouch: { en: "Talk to them: the chat button above", ru: "Поговорить: кнопка чата наверху" }
+  notice: { en: "The villagers are played by an AI, so they can get things wrong. akasymov can read these chats.", ru: "За жителей отвечает ИИ, он может ошибаться. Переписку видит akasymov." },
+  hint: { en: "Press T to talk", ru: "Нажмите T, чтобы поговорить" },
+  hintTouch: { en: "To talk, tap the chat button at the top", ru: "Чтобы поговорить, нажмите кнопку чата наверху" }
 };
 const NEAR = 6; // blocks
 const KEPT = 8, PATIENCE = 15000;

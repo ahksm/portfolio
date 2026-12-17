@@ -4,14 +4,14 @@ import { MINE } from "../places.js";
 
 // One pair for a fall: what one reads at once and what one reads half way down. Those who jump again get the next one.
 const FALLS = [
-  [{ en: ["Oops", "No floor here"], ru: ["Упс", "Пола тут нет"] }, { en: ["", "There was a sign, by the way"], ru: ["", "Табличка, кстати, висела"] }],
-  [{ en: ["You again", "Still no floor"], ru: ["Снова вы", "Пола так и нет"] }, { en: ["", "The water is soft, though"], ru: ["", "Зато вода внизу мягкая"] }],
-  [{ en: ["Here we go", "You know the way"], ru: ["Поехали", "Дорогу вы знаете"] }, { en: ["", "Look around, it is pretty down there"], ru: ["", "Осмотритесь, внизу красиво"] }]
+  [{ en: ["Oops", "You fell into the mine"], ru: ["Упс", "Вы провалились в шахту"] }, { en: ["", "There's a lake below, you'll be fine"], ru: ["", "Внизу озеро, не разобьётесь"] }],
+  [{ en: ["Down again", "Forty-five blocks to the bottom"], ru: ["Снова вниз", "Лететь сорок пять блоков"] }, { en: ["", "You can pet the axolotls down there"], ru: ["", "Внизу можно погладить аксолотлей"] }],
+  [{ en: ["Here we go", "You know the way"], ru: ["Поехали", "Дорогу вы знаете"] }, { en: ["", "You can eat the berries on the vines"], ru: ["", "Ягоды на лианах можно есть"] }]
 ];
 const TEXT = {
-  wet: { en: "Good thing there's a lake here.", ru: "Хорошо, что тут озеро." },
-  hard: { en: "Missed the water.", ru: "Мимо воды." },
-  up: { en: "The way back up is the tube with the bubbles", ru: "Наверх — по трубе с пузырьками" }
+  wet: { en: "", ru: "" },
+  hard: { en: "", ru: "" },
+  up: { en: "To get back up, take the tube with the bubbles", ru: "Наверх — по трубе с пузырьками" }
 };
 const LAKE = 4.5; // its surface
 

@@ -7,15 +7,15 @@ import { between } from "../mobs.js";
 import { FORGE } from "../places.js";
 
 const TEXT = {
-  name: { en: "What I write in", ru: "На чём пишу" },
-  dig: { en: "Every ore can be mined", ru: "Любую руду можно добыть" },
+  name: { en: "What I build with", ru: "На чём пишу" },
+  dig: { en: "You can mine any ore", ru: "Любую руду можно добыть" },
   years: { en: ["4+", "years of", "experience"], ru: ["4+", "года", "опыта"] },
   hold: { en: "Hold to mine", ru: "Удерживайте кнопку, чтобы добыть" },
-  holdTouch: { en: "Keep your finger on the ore to mine it", ru: "Держите палец на руде, чтобы добыть" },
+  holdTouch: { en: "Keep your finger on the ore to mine it", ru: "Держите палец на руде, чтобы её добыть" },
   got: { en: "Mined: %s", ru: "Добыто: %s" },
   count: { en: "Skills mined: %n of %m", ru: "Навыков добыто: %n из %m" },
   all: { en: "A full stack!", ru: "Полный стак!" },
-  allText: { en: "All eight groups of skills", ru: "Все восемь групп навыков" }
+  allText: { en: "You mined all eight skills", ru: "Вы добыли все восемь навыков" }
 };
 // What falls out of an ore.
 const GEMS = {

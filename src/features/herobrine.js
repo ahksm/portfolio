@@ -11,12 +11,12 @@ import { SHRINE } from "../places.js";
 
 const TEXT = {
   shrine: { en: "Old Shrine", ru: "Старое святилище" },
-  lit: { en: "It has become very quiet", ru: "Стало очень тихо" },
-  watched: { en: "Somebody is looking at you", ru: "Кто-то на вас смотрит" },
+  lit: null,
+  watched: { en: "Somebody is watching you", ru: "Кто-то на вас смотрит" },
   removed: { en: "Removed Herobrine", ru: "Херобрин удалён" },
   version: { en: "Changelog, 1.21.10-hotfix-2:", ru: "Список изменений, 1.21.10-hotfix-2:" },
-  burning: { en: "It is burning already.", ru: "Уже горит." },
-  calm: { en: "A quiet little fire.", ru: "Маленький тихий огонь." }
+  burning: { en: "It's already lit.", ru: "Уже горит." },
+  calm: null
 };
 const CALM = window.matchMedia("(prefers-reduced-motion: reduce)");
 const AWAY = 11; // blocks: closer than this he is not there any more

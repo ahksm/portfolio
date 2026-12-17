@@ -14,23 +14,23 @@ const TEXT = {
   chests: { en: "Chests: %n of %m", ru: "Сундуки: %n из %m" },
   more: { en: "The others are hidden around the island", ru: "Остальные спрятаны по всему острову" },
   all: { en: "All twelve found!", ru: "Все двенадцать найдены!" },
-  reward: { en: "Your snowballs are festive now", ru: "Снежки теперь праздничные" },
+  reward: { en: "You have Party Snowballs now", ru: "У вас теперь праздничные снежки" },
   chat: { en: "All presents found! Your snowballs burst into hearts now.", ru: "Все подарки найдены! Теперь снежки рассыпаются сердечками." }
 };
 // In the order of places.PRESENTS, each goes with its hiding place. What is said about the owner stands in src/portfolio.js.
 const INSIDE = [
-  { item: "item/clock_00", en: "The clock on the plaza runs on Tashkent time, UTC+5. So do I.", ru: "Часы на площади идут по Ташкенту, UTC+5. Я тоже." },
+  { item: "item/clock_00", en: "I live in Tashkent, so the clock on the plaza runs on UTC+5.", ru: "Я живу в Ташкенте, поэтому часы на площади идут по UTC+5." },
   { item: "item/name_tag", en: "Sorevis used to be called Orin. You may still come across the old name.", ru: "Sorevis раньше назывался Orin. Старое имя кое-где ещё попадается." },
-  { item: "item/cocoa_beans", en: "The Ayalito ERP knows how much coffee is left in every machine.", ru: "ERP в Ayalito знает, сколько кофе осталось в каждом автомате." },
+  { item: "item/cocoa_beans", en: "The ERP for Ayalito shows how much coffee is left in every machine.", ru: "В ERP для Ayalito видно, сколько кофе осталось в каждом автомате." },
   { item: "item/writable_book", en: "I wrote the Anilay chat from scratch, in Go.", ru: "Чат в Anilay я написал с нуля, на Go." },
-  { item: "item/snowball", en: "Spare snow. Use before summer.", ru: "Снег про запас. До лета не хранить." },
-  { item: "item/painting", en: "The whole frontend of Montix is mine. Nineteen pages.", ru: "В Montix весь фронтенд мой. Девятнадцать страниц." },
+  { item: "item/snowball", en: "There's a snowball range next door, you get thirty seconds to hit the targets.", ru: "Рядом снежный тир, там тридцать секунд кидаете снежки по мишеням." },
+  { item: "item/painting", en: "I built the whole frontend of Montix, all nineteen pages.", ru: "Я сделал весь фронтенд Montix, все девятнадцать страниц." },
   { item: "item/wooden_shovel", en: "Everybody's first house was made of dirt.", ru: "Первый дом у всех был из земли." },
   { item: "item/book", en: "I speak Uzbek, Russian and English.", ru: "Говорю по-узбекски, по-русски и по-английски." },
-  { item: "block/rail", en: "Over four years of work. By minecart it takes a minute and a half.", ru: "Работаю больше четырёх лет. На вагонетке это полторы минуты." },
-  { item: "item/iron_pickaxe", en: "Plain stone in this wall is a day off.", ru: "Камень без руды в этой стене — мой выходной." },
-  { item: "item/spyglass", en: "Nothing above you but clouds. My contacts are on the lectern over there.", ru: "Выше только облака. Мои контакты вон там, на кафедре." },
-  { item: "item/redstone", en: "Nobody is here.", ru: "Здесь никого нет." }
+  { item: "block/rail", en: "I've been working for over four years, and the minecart gets through all of it in a minute and a half.", ru: "Работаю больше четырёх лет, а вагонетка проезжает всё это за полторы минуты." },
+  { item: "item/iron_pickaxe", en: "Plain stone in this wall means I had a day off.", ru: "Камень без руды в этой стене — мой выходной." },
+  { item: "item/spyglass", en: "My contacts are on the lectern over there: Telegram, email and GitHub.", ru: "Мои контакты вон там, на кафедре: Telegram, почта и GitHub." },
+  { item: "item/redstone", en: "Gold, netherrack and fire: YouTube videos said that's how you summon Herobrine.", ru: "Золото, незерак и огонь: по видео на ютубе так вызывали Херобрина." }
 ];
 
 export function presents(game) {

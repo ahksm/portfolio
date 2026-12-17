@@ -12,7 +12,7 @@ const WHITE = "#ffffff", GRAY = "#aaaaaa", GOLD = "#ffaa00", YELLOW = "#ffff55",
 const plural = (lang, n, forms) => `${n} ${forms[new Intl.PluralRules(lang).select(n)] ?? forms.other}`;
 const WORDS = {
   en: {
-    loading: "Loading…", offline: "GitHub is not answering right now.", hold: "On hold", was: "formerly", flip: "Scroll or ← → to turn the page",
+    loading: "Loading…", offline: "GitHub isn't responding right now.", hold: "On hold", was: "formerly", flip: "Scroll or ← → to turn the page",
     open: "Open", intro: "For work or just to say hi. Message me wherever you like.", live: "Live projects:", resume: "Résumé (PDF)",
     latest: "Latest commits", repos: "Public repositories", profile: "GitHub profile", pushed: "updated", day: "a day",
     total: (n) => `${plural("en", n, { one: "contribution", other: "contributions" })} in the last year`,

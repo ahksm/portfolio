@@ -8,66 +8,66 @@ import { settings } from "../settings.js";
 // skin: the profession, name: who speaks in the chat, says: one line after another.
 const PEOPLE = {
   sorevis: {
-    skin: "villager/shepherd", name: { en: "Sorevis barber", ru: "Мастер Sorevis" },
+    skin: "villager/shepherd", name: { en: "Sorevis barber", ru: "Барбер Sorevis" },
     says: {
-      en: ["Hrmm. A haircut? Let me check the bookings.", "At night the assistant answers the clients. I sleep.", "Hold still. Mind the ear."],
-      ru: ["Хрм. Подстричься? Сейчас посмотрю запись.", "Ночью клиентам отвечает ассистент. А я сплю.", "Сидите ровно, а то ухо."]
+      en: ["Need a haircut? My bookings are in Sorevis, let me find you a slot.", "When I'm asleep, an AI assistant answers my clients."],
+      ru: ["Вас подстричь? Запись у меня в Sorevis, сейчас посмотрю, где есть окно.", "Когда я сплю, клиентам отвечает ИИ-ассистент."]
     }
   },
   ayalito: {
     skin: "villager/butcher", name: { en: "Ayalito barista", ru: "Бариста Ayalito" },
     says: {
-      en: ["One coffee, one emerald.", "I hand out cartridges by QR code. No code, no cartridge.", "Machine three is running low on coffee. The van is on its way."],
-      ru: ["Один кофе — один изумруд.", "Картриджи выдаю по QR. Нет кода — нет картриджа.", "В третьем автомате кончается кофе. Машина уже едет."]
+      en: ["The ERP says machine three is running low on coffee, so the van is on its way.", "I hand out the cartridges for the machines by QR code.", "Ask me how we refill the machines, there's a warehouse, routes and repairs behind it."],
+      ru: ["ERP показывает, что в третьем автомате кончается кофе, туда уже едет машина.", "Картриджи для автоматов выдаю по QR-коду.", "Спросите, как мы пополняем автоматы: там и склад, и маршруты, и ремонт."]
     }
   },
   anilay: {
-    skin: "villager/librarian", name: { en: "Anilay keeper", ru: "Хранитель Anilay" },
+    skin: "villager/librarian", name: { en: "Anilay librarian", ru: "Библиотекарь Anilay" },
     says: {
-      en: ["Shh, the episode is on.", "You can talk about it in the chat. No spoilers.", "You get coins for being active. No, I don't trade them for emeralds."],
-      ru: ["Тише, серия идёт.", "Обсудить можно в чате. Только без спойлеров.", "За активность дают монеты. На изумруды не меняю."]
+      en: ["Shh, they're watching an episode. You can talk about it in the Anilay chat, just no spoilers.", "There are voice rooms too, like in Discord.", "If you're active there, you earn coins and rewards."],
+      ru: ["Тише, тут серию смотрят. Обсудить её можно в чате Anilay, только без спойлеров.", "Ещё там есть голосовые комнаты, как в Discord.", "Кто там активный, тот получает монеты и награды."]
     }
   },
   montix: {
-    skin: "villager/cartographer", name: { en: "Montix director", ru: "Режиссёр Montix" },
+    skin: "villager/cartographer", name: { en: "Montix film director", ru: "Режиссёр Montix" },
     says: {
-      en: ["Describe a picture and I will draw it.", "I do videos too. Those take a little longer.", "I drew the nose myself."],
-      ru: ["Опишите картинку словами, а я нарисую.", "Видео тоже могу. Это чуть дольше.", "Нос себе я нарисовал сам."]
+      en: ["Describe a picture and Montix will draw it.", "We make videos too, they just take a little longer."],
+      ru: ["Опишите картинку словами, и Montix её нарисует.", "Видео тоже делаем, только их ждать чуть дольше."]
     }
   },
   ironlab: {
-    skin: "villager/armorer", name: { en: "IronLab smith", ru: "Кузнец IronLab" },
+    skin: "villager/armorer", name: { en: "IronLab blacksmith", ru: "Кузнец IronLab" },
     says: {
-      en: ["A site, a CRM, a bot. What are we forging?", "Need a call? I will send you the link to Zoom.", "No password needed. Come in."],
-      ru: ["Сайт, CRM, бот. Что куём?", "Нужен созвон? Ссылку на Zoom пришлю.", "Пароль не нужен, заходите."]
+      en: ["akasymov built the site, the CRM and the bot for IronLab on his own.", "Clients write on the site or on Telegram, and I get it all in one conversation.", "If you need a call, the Zoom or Meet link is created for you."],
+      ru: ["Сайт, CRM и бота для IronLab akasymov сделал в одиночку.", "Клиент пишет на сайте или в Telegram, а у меня всё в одной переписке.", "Если нужен созвон, ссылка на Zoom или Meet создаётся сама."]
     }
   },
   genesis: {
     skin: "villager/nitwit", name: { en: "Genesis watcher", ru: "Смотритель Genesis" },
     says: {
-      en: ["Nobody has told them about fire. I keep quiet too.", "That one ate a red berry yesterday. Won't do it again.", "Same seed, same history. I checked twice."],
-      ru: ["Про огонь им никто не рассказывал. Я тоже молчу.", "Вон тот вчера съел красную ягоду. Больше не будет.", "Сид один — история одна. Проверял дважды."]
+      en: ["Those are the people of Genesis under the dome. They start from scratch, so don't tell them where the water is.", "The red berry is poisonous, but they'll only find out when somebody eats one.", "Run the same seed again and the history repeats bit for bit."],
+      ru: ["Под куполом люди из Genesis. Они начинают с нуля, так что не подсказывайте им, где вода.", "Красная ягода ядовитая, но они узнают об этом, только когда её кто-нибудь съест.", "Если запустить тот же сид, история повторится бит в бит."]
     }
   },
   smari: {
     skin: "villager/fisherman", name: { en: "smari fisherman", ru: "Рыбак из smari" },
     says: {
-      en: ["Throw in a link, I'll pull out the video.", "Add \"audio\" and you get just the song.", "Caught one in 1080 this morning."],
-      ru: ["Кидайте ссылку, вытащу видео.", "Допишете «музон» — будет только песня.", "Утром вытянул одно в 1080."]
+      en: ["Throw me a link and I'll pull out the video, the music or the photos.", "Add \"audio\" after the link and I'll send you just the song.", "There's a fishing rod right here, cast it and see what bites."],
+      ru: ["Кидайте ссылку, вытащу видео, музыку или фото.", "Допишите после ссылки «музон», и пришлю только песню.", "Тут рядом удочка, закиньте и посмотрите, что клюнет."]
     }
   },
   kartext: {
     skin: "villager/none", asleep: true, name: { en: "Kartext seller", ru: "Продавец Kartext" },
     says: {
-      en: ["Zzz... hrmm? We are closed for now.", "One photo and the listing is ready. Not today, though.", "Leave the cobwebs, please."],
-      ru: ["Хр-р... а? Мы пока закрыты.", "Одно фото — и карточка товара готова. Но не сегодня.", "Паутину не трогайте, пожалуйста."]
+      en: ["Huh? The Kartext shop is closed, the project is on hold for now.", "I used to make a finished Uzum listing from a single photo of a product."],
+      ru: ["А? Магазин Kartext закрыт, проект пока на паузе.", "Я по одному фото товара собирал готовую карточку для Uzum."]
     }
   },
   yours: {
     skin: "villager/farmer", title: { en: "Your project", ru: "Ваш проект" }, name: { en: "Realtor", ru: "Риелтор" },
     says: {
-      en: ["The house is available. Quiet neighbors, except for the cats.", "The windows face the plaza. The snow gets cleared.", "If you need it for a project, write to akasymov."],
-      ru: ["Дом свободен. Соседи тихие, если не считать кошек.", "Окна на площадь, снег чистим.", "Если нужен под проект, пишите akasymov."]
+      en: ["The house is free. What do you need it for: a website, a bot, an ERP?", "Tell akasymov what you want to build. I'll open his contacts now."],
+      ru: ["Дом свободен. Вам под что: сайт, бот, ERP?", "Напишите akasymov, что хотите сделать. Сейчас открою его контакты."]
     }
   }
 };
@@ -90,7 +90,7 @@ export function villagers(game) {
       use() {
         if (opening && asked === project) { opens(); return; } // a second click does not wait for the line
         asked = project;
-        const lines = pick(who.says), wait = who.asleep && awake <= 0 ? 1900 : 1500;
+        const lines = pick(who.says), wait = who.asleep && awake <= 0 ? 2800 : 2400;
         game.say(pick(who.name), lines[said++ % lines.length]);
         mob.say(who.asleep ? "villager_no" : "villager_yes");
         awake = 12;

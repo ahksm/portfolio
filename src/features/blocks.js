@@ -9,119 +9,80 @@ import { MOMENTS } from "./daytime.js";
 const NAMES = {
   door: { en: "Door", ru: "Дверь" }, boards: { en: "Boarded Up", ru: "Заколочено" }, lever: { en: "Lever", ru: "Рычаг" }, bell: { en: "Bell", ru: "Колокол" }, campfire: { en: "Campfire", ru: "Костёр" },
   bed: { en: "Bed", ru: "Кровать" }, barrel: { en: "Barrel", ru: "Бочка" }, cake: { en: "Cake", ru: "Торт" }, coffee: { en: "Coffee Machine", ru: "Кофейный автомат" },
-  contacts: { en: "Read: Contact", ru: "Подробнее: Контакты" }, job: { en: "Read: %s", ru: "Подробнее: %s" }
+  contacts: { en: "Open Contacts", ru: "Открыть контакты" }, job: { en: "Read about %s", ru: "Подробнее: %s" }
 };
 const TEXT = {
-  boards: { en: "The boards are off. The project is still on hold.", ru: "Доски сняты. Проект пока на паузе." },
+  boards: { en: "The boards are off, you can go in. Kartext itself is on hold.", ru: "Доски сняты, можно войти. Сам Kartext пока на паузе." },
   closer: { en: "Come closer to the fire", ru: "Подойдите к огню поближе" },
-  sat: { en: "You sit down by the fire. To get up, just walk.", ru: "Вы сели у костра. Чтобы встать, просто идите." },
-  fire: {
-    en: ["Warm.", "The snow on your boots has melted.", "The wood crackles.", "Marshmallows would be nice.", "Don't feel like getting up."],
-    ru: ["Тепло.", "Снег на сапогах растаял.", "Дрова потрескивают.", "Сюда бы маршмеллоу.", "Вставать не хочется."]
-  },
-  potato: { en: "The potatoes are done. Take one while it is hot.", ru: "Картошка испеклась. Берите, пока горячая." },
+  sat: { en: "You're sitting by the fire. To get up, just walk.", ru: "Вы сели у костра. Чтобы встать, просто идите." },
+  fire: null,
+  potato: { en: "The potato is done. Take it while it's hot.", ru: "Картошка испеклась. Берите, пока горячая." },
   light: { en: ["Lights off", "Lights on"], ru: ["Свет выключен", "Свет включён"] },
-  broken: { en: "The lamp blinked and went out for good.", ru: "Лампа мигнула и перегорела." },
+  broken: null,
   ringer: { en: "Sleepy villager", ru: "Сонный житель" },
   ring: {
-    en: ["Hrmm! Who is ringing?", "Hrmm. Nothing has happened? Are you sure?", "Once more and I am getting up.", "Hrmm! Fine, we are up. Everybody to the tree!"],
-    ru: ["Хрм! Кто звонит?", "Хрм. Точно ничего не случилось?", "Ещё раз, и я встаю.", "Хрм! Всё, встали. Идём к ёлке!"]
+    en: ["Hrmm! Who's ringing that bell?", "Hrmm! What, another raid?", "Hrmm... Five more minutes.", "Hrmm! All right, I'm up. Stop ringing."],
+    ru: ["Хрм! Кто звонит?", "Хрм! Что, опять рейд?", "Хрм... Ещё пять минут.", "Хрм! Всё, встаю, не звоните."]
   },
   // The first line is the game's own.
   day: {
-    en: ["You can sleep only at night or during thunderstorms", "It's still light outside.", "Too early. Come back when it gets dark."],
-    ru: ["Спать можно только ночью или во время грозы", "На улице ещё светло.", "Рано. Приходите, как стемнеет."]
+    en: ["You can sleep only at night or during thunderstorms", "Type /time set night in the chat to make it night"],
+    ru: ["Спать можно только ночью или во время грозы", "Напишите в чат /time set night, и настанет ночь"]
   },
   sleep: { en: "Good night.", ru: "Спокойной ночи." },
-  morning: { en: "Good morning! Nobody has exploded.", ru: "Доброе утро! Никто не взорвался." },
+  morning: { en: "Good morning!", ru: "Доброе утро!" },
   inside: { en: "In the barrel: %s", ru: "В бочке: %s" },
   empty: {
-    en: ["Empty.", "Cobwebs and one seed.", "Empty, but it smells of apples.", "Somebody has been here before you."],
-    ru: ["Пусто.", "Паутина и одно семечко.", "Пусто, но пахнет яблоками.", "Тут уже кто-то порылся."]
+    en: ["Empty."],
+    ru: ["Пусто."]
   },
   cake: {
-    en: ["Tasty.", "Second slice.", "Third. Nobody is counting.", "Fourth. All right, somebody is counting.", "Fifth. The owner of the cake is looking this way.", "One slice left. A bit awkward.", "The cake is gone."],
-    ru: ["Вкусный.", "Второй кусок.", "Третий. Никто не считает.", "Четвёртый. Ладно, кто-то считает.", "Пятый. Хозяин торта смотрит в вашу сторону.", "Остался один кусок. Неудобно как-то.", "Торта больше нет."]
+    en: ["", "", "", "", "", "", ""],
+    ru: ["", "", "", "", "", "", ""]
   },
   coffee: {
-    en: ["Espresso. Speed II for twenty seconds.", "Americano. Twenty more seconds of running.", "Flat white. The milk is straight from the bucket."],
-    ru: ["Эспрессо. Скорость II на двадцать секунд.", "Американо. Ещё двадцать секунд бегом.", "Флэт уайт. Молоко прямо из ведра."]
+    en: ["Espresso: Speed II, 0:20", "Americano: Speed II, 0:20", "Flat white: Speed II, 0:20"],
+    ru: ["Эспрессо: Скорость II, 0:20", "Американо: Скорость II, 0:20", "Флэт уайт: Скорость II, 0:20"]
   }
 };
 // Finds in the barrels.
 const FINDS = [
   { item: "item/cookie", en: "a cookie", ru: "печенье" },
-  { item: "item/emerald", en: "an emerald. A villager pretends not to notice", ru: "изумруд. Житель делает вид, что не заметил" },
-  { item: "item/baked_potato", en: "a baked potato, still warm", ru: "печёная картошка, ещё тёплая" },
-  { item: "item/name_tag", en: "a name tag without a name", ru: "бирка без имени" },
-  { item: "item/sweet_berries", en: "sweet berries. The fox is not going to like it", ru: "сладкие ягоды. Лиса обидится" },
-  { item: "item/golden_apple", en: "a golden apple. Who keeps that in a barrel?", ru: "золотое яблоко. Кто хранит такое в бочке?" }
+  { item: "item/emerald", en: "an emerald", ru: "изумруд" },
+  { item: "item/baked_potato", en: "a baked potato", ru: "печёная картошка" },
+  { item: "item/name_tag", en: "a name tag", ru: "бирка" },
+  { item: "item/sweet_berries", en: "sweet berries", ru: "сладкие ягоды" },
+  { item: "item/golden_apple", en: "a golden apple", ru: "золотое яблоко" }
 ];
 // Blocks that only talk: [names, label, sound, lines]. A press brings the next line.
 const TALKERS = [
-  [/^crafting_table$/, { en: "Crafting Table", ru: "Верстак" }, "block.barrel.open", {
-    en: ["Planks, sticks, a pickaxe. Same as always.", "Three by three. It was always enough."],
-    ru: ["Доски, палки, кирка.", "Три на три клетки. Всегда хватало."]
-  }],
-  [/^(furnace|blast_furnace|smoker)$/, { en: "Furnace", ru: "Печь" }, "block.furnace.fire_crackle", {
-    en: ["Iron is melting.", "Hot. It smells of baked potatoes."],
-    ru: ["Плавится железо.", "Пахнет печёной картошкой."]
-  }],
+  [/^crafting_table$/, { en: "Crafting Table", ru: "Верстак" }, "block.barrel.open", null],
+  [/^(furnace|blast_furnace|smoker)$/, { en: "Furnace", ru: "Печь" }, "block.furnace.fire_crackle", null],
   [/^anvil$/, { en: "Anvil", ru: "Наковальня" }, "block.anvil.use", {
-    en: ["Too Expensive!", "Heavy. Better not stand under it."],
-    ru: ["Слишком дорого!", "Под ней лучше не стоять."]
+    en: ["Too Expensive!"],
+    ru: ["Слишком дорого!"]
   }],
   [/^enchanting_table$/, { en: "Enchanting Table", ru: "Стол зачарований" }, "block.enchantment_table.use", {
-    en: ["Unbreaking I. Well, thanks.", "Needs fifteen bookshelves.", "Nobody can read these letters."],
-    ru: ["Прочность I. Ну спасибо.", "Нужно пятнадцать книжных полок.", "Эти буквы никто не умеет читать."]
+    en: ["Unbreaking I again."],
+    ru: ["Опять Прочность I."]
   }],
-  [/^ender_chest$/, { en: "Ender Chest", ru: "Эндер-сундук" }, "block.ender_chest.open", {
-    en: ["The same things as in all the others.", "People put their best stuff in here and forget about it."],
-    ru: ["Внутри то же, что и в остальных.", "Сюда кладут самое ценное и забывают."]
-  }],
-  [/^grindstone$/, { en: "Grindstone", ru: "Точильный камень" }, "block.grindstone.use", {
-    en: ["The enchantment is gone, a little experience is back.", "Sparks fly."],
-    ru: ["Чары сняты, немного опыта вернулось.", "Летят искры."]
-  }],
-  [/^stonecutter$/, { en: "Stonecutter", ru: "Камнерез" }, "ui.stonecutter.take_result", {
-    en: ["Cuts straight. Mind your fingers."],
-    ru: ["Осторожно, пальцы."]
-  }],
-  [/^loom$/, { en: "Loom", ru: "Ткацкий станок" }, "ui.loom.take_result", {
-    en: ["The banners of this house were made here."],
-    ru: ["Здесь ткали флаги для этого дома."]
-  }],
-  [/^smithing_table$/, { en: "Smithing Table", ru: "Стол кузнеца" }, "block.smithing_table.use", {
-    en: ["Diamond armor, yes. Netherite, no."],
-    ru: ["Алмазная броня есть. Незерита нет."]
-  }],
-  [/^cartography_table$/, { en: "Cartography Table", ru: "Стол картографа" }, "ui.cartography_table.take_result", {
-    en: ["A map of the island. You are here."],
-    ru: ["Вы вот здесь."]
-  }],
-  [/^composter$/, { en: "Composter", ru: "Компостер" }, "block.composter.fill_success", {
-    en: ["Leaves, seeds and last year's tree."],
-    ru: ["Листья, семена и прошлогодняя ёлка."]
-  }],
-  [/^cauldron$/, { en: "Cauldron", ru: "Котёл" }, "block.anvil.hit", {
-    en: ["Empty. The witch is out."],
-    ru: ["Ведьма вышла."]
-  }],
-  [/^water_cauldron$/, { en: "Cauldron", ru: "Котёл" }, "item.bucket.fill", {
-    en: ["Water. It will freeze by morning."],
-    ru: ["К утру замёрзнет."]
-  }],
-  [/^observer$/, { en: "Observer", ru: "Наблюдатель" }, "block.lever.click", {
-    en: ["It's looking at you."],
-    ru: ["Смотрит на вас."]
-  }],
+  [/^ender_chest$/, { en: "Ender Chest", ru: "Эндер-сундук" }, "block.ender_chest.open", null],
+  [/^grindstone$/, { en: "Grindstone", ru: "Точильный камень" }, "block.grindstone.use", null],
+  [/^stonecutter$/, { en: "Stonecutter", ru: "Камнерез" }, "ui.stonecutter.take_result", null],
+  [/^loom$/, { en: "Loom", ru: "Ткацкий станок" }, "ui.loom.take_result", null],
+  [/^smithing_table$/, { en: "Smithing Table", ru: "Стол кузнеца" }, "block.smithing_table.use", null],
+  [/^cartography_table$/, { en: "Cartography Table", ru: "Стол картографа" }, "ui.cartography_table.take_result", null],
+  [/^composter$/, { en: "Composter", ru: "Компостер" }, "block.composter.fill_success", null],
+  [/^cauldron$/, { en: "Cauldron", ru: "Котёл" }, "block.anvil.hit", null],
+  [/^water_cauldron$/, { en: "Cauldron", ru: "Котёл" }, "item.bucket.fill", null],
+  [/^observer$/, { en: "Observer", ru: "Наблюдатель" }, "block.lever.click", null],
   [/^target$/, { en: "Target", ru: "Мишень" }, "entity.arrow.hit_player", {
-    en: ["Try it with a snowball."],
+    en: ["Try to hit it with a snowball."],
     ru: ["Попробуйте попасть снежком."]
   }],
   [/^globe$/, { en: "Globe", ru: "Глобус" }, "item.book.page_turn", {
-    en: ["Tashkent is here.", "The only round thing around here."],
-    ru: ["Ташкент вот тут.", "Тут это единственное круглое."]
+    en: ["This is Tashkent, where I'm from."],
+    ru: ["Вот тут Ташкент, я отсюда."]
   }]
 ];
 const MOVES = /_(door|trapdoor|fence_gate)$/;

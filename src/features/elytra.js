@@ -9,13 +9,13 @@ const TEXT = {
   stand: { en: "Armor Stand", ru: "Стойка для брони" },
   how: { en: "Jump off the platform and press Space in the air", ru: "Прыгните с площадки и в воздухе нажмите пробел" },
   howTouch: { en: "Jump off the platform and press jump again in the air", ru: "Прыгните с площадки и в воздухе ещё раз нажмите прыжок" },
-  card: { en: "Look down to gain speed, look up to climb. Look where you want to land.", ru: "Взгляд вниз — набираете скорость, вверх — высоту. Садитесь туда, куда смотрите." },
-  open: { en: "Space opens the wings", ru: "Пробел раскрывает крылья" },
-  openTouch: { en: "Jump opens the wings", ru: "Прыжок раскрывает крылья" },
-  rocket: { en: "A firework rocket in hand gives you a push", ru: "С фейерверком в руке можно ускориться" },
-  back: { en: "The elytra hang on their stand again", ru: "Элитры снова висят на стойке" },
-  flown: { en: "Flight: %s blocks", ru: "Полёт: %s бл." },
-  best: { en: "Flight: %s blocks, your record", ru: "Полёт: %s бл., ваш рекорд" }
+  card: { en: "Look down to speed up, look up to climb. You fly where you look.", ru: "Смотрите вниз — разгоняетесь, вверх — набираете высоту. Куда смотрите, туда и летите." },
+  open: { en: "Press Space to open your wings", ru: "Нажмите пробел, чтобы раскрыть крылья" },
+  openTouch: { en: "Press jump to open your wings", ru: "Нажмите прыжок, чтобы раскрыть крылья" },
+  rocket: { en: "Launch a firework rocket to speed up", ru: "Запустите фейерверк, он вас разгонит" },
+  back: null,
+  flown: { en: "You flew %s blocks", ru: "Вы пролетели %s м" },
+  best: { en: "You flew %s blocks, that's your record", ru: "Вы пролетели %s м, это ваш рекорд" }
 };
 const FAR_ENOUGH = 60; // blocks, all flights together
 

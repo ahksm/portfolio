@@ -9,76 +9,76 @@ import { chestSkin } from "./presents.js";
 
 const TEXT = {
   found: { en: "Memories: %n of %m", ru: "Воспоминания: %n из %m" },
-  all: { en: "That's all of them. So you played too.", ru: "Это всё. Значит, вы тоже играли." },
+  all: { en: "You found all the memories. Did you play in 2011 too?", ru: "Вы нашли все воспоминания. Тоже играли в 2011-м?" },
 
   holeLabel: { en: "A Hole", ru: "Яма" },
   holeSign: { en: ["Never dig", "straight down", "(I did)"], ru: ["Никогда не копай", "под себя", "(я копал)"] },
-  holeLow: { en: ["Told you", "Ladder's here"], ru: ["Ну вот", "лестница тут"] },
-  holeClick: { en: ["Rule number one.", "Rule number two: never dig straight up either."], ru: ["Правило номер один.", "Правило номер два: над собой тоже не копай."] },
+  holeLow: { en: ["Told you", "Ladder's here"], ru: ["Я же говорил", "Лестница тут"] },
+  holeClick: { en: ["That's rule number one in Minecraft.", "Rule number two: never dig straight up either."], ru: ["В Майнкрафте это правило номер один.", "Правило номер два: над собой тоже не копай."] },
 
   generator: { en: "Cobblestone Generator", ru: "Генератор булыжника" },
   cobble: {
-    en: ["Cobblestone: %n.", "Cobblestone: %n. Not enough for a house yet.", "Cobblestone: %n. One could do this all evening."],
-    ru: ["Булыжник: %n.", "Булыжник: %n. На дом пока не хватит.", "Булыжник: %n. Можно так весь вечер."]
+    en: ["Cobblestone: %n."],
+    ru: ["Булыжник: %n."]
   },
   stack: { en: "Cobblestone: 64. A full stack.", ru: "Булыжник: 64. Полный стак." },
 
   wheat: { en: "Wheat", ru: "Пшеница" },
-  harvest: { en: ["Three of these make bread.", "Planted again. Please don't jump on the crops."], ru: ["Три таких — и будет хлеб.", "Засеяно снова. По грядкам не прыгайте."] },
+  harvest: { en: ["A three by three farm got you three loaves of bread."], ru: ["С фермы три на три выходило три буханки хлеба."] },
   young: { en: "Not ripe yet.", ru: "Ещё не созрела." },
 
   cake: { en: "Cake", ru: "Торт" },
-  cakeSign: { en: ["Help yourself", "(not all of it)"], ru: ["Угощайтесь", "(не всем сразу)"] },
+  cakeSign: { en: ["Help yourself"], ru: ["Угощайтесь"] },
   slices: {
-    en: ["Tasty.", "One more.", "And another.", "And another.", "And another.", "The last one.", "Time to bake a new one."],
-    ru: ["Вкусно.", "Ещё кусок.", "И ещё.", "И ещё.", "И ещё.", "Последний.", "Надо испечь новый."]
+    en: ["", "", "", "", "", "", ""],
+    ru: ["", "", "", "", "", "", ""]
   },
 
-  jeb: { en: ["Name a sheep jeb_ and this happens.", "Shear her and see what color you get."], ru: ["Назовите овцу jeb_ — будет то же самое.", "Какого цвета будет шерсть, заранее не узнать."] },
-  dinnerbone: { en: ["Somebody named her Dinnerbone, so she's upside down.", "She likes it that way.", "Laid an egg. Somewhere upwards."], ru: ["Назвали Dinnerbone, вот и перевернулась.", "Ей так удобно.", "Снесла яйцо. Куда-то вверх."] },
+  jeb: { en: ["Name a sheep jeb_ and it will change colors just like this.", "Shear it to see what color wool you get."], ru: ["Назовите овцу jeb_, и она будет так же переливаться.", "Подстригите её и увидите, какого цвета выпадет шерсть."] },
+  dinnerbone: { en: ["Somebody named her Dinnerbone, so she's upside down."], ru: ["Назвали Dinnerbone, вот и перевернулась."] },
   toastName: { en: "Toast", ru: "Тост" },
-  toast: { en: ["Toast. Very soft.", "The real Toast got lost one day. In the game he is still here."], ru: ["Тост. Очень мягкий.", "Настоящий Тост однажды потерялся. А в игре он остался."] },
+  toast: { en: ["Toast was a real pet rabbit that got lost, so they put him in the game."], ru: ["Тост был настоящим кроликом. Он потерялся, и его добавили в игру."] },
   pig: { en: "Saddled Pig", ru: "Свинья под седлом" },
-  ride: { en: ["Off we go. The pig decides where to.", "To steer her you need a carrot on a stick.", "Walking is faster. This is more fun."], ru: ["Поехали. Куда — решает свинья.", "Чтобы рулить, нужна удочка с морковкой.", "Пешком быстрее. Так веселее."] },
+  ride: { en: ["You can't steer her without a carrot on a stick.", "To get off, just walk."], ru: ["Рулить можно только удочкой с морковкой.", "Чтобы слезть, просто идите."] },
 
   booth: { en: "Occupied", ru: "Занято" },
   boothDoor: { en: "Door", ru: "Дверь" },
   creeper: { en: "Creeper", ru: "Крипер" },
-  sorry: { en: ["Ssss... occupied!", "Do you ever knock?", "The door, please."], ru: ["Сссс... занято!", "Вы вообще стучитесь?", "Дверь прикройте."] },
+  sorry: { en: ["Ssss... occupied!"], ru: ["Сссс... занято!"] },
 
   tnt: { en: "TNT", ru: "Динамит" },
   button: { en: "Do Not Press", ru: "Не нажимать" },
   tntSign: { en: ["DO NOT", "PRESS"], ru: ["НЕ", "НАЖИМАТЬ"] },
-  pressed: { en: ["Run!", "And again. Run!", "The sign does say not to."], ru: ["Бегите!", "И снова. Бегите!", "На табличке же написано."] },
-  restored: { en: "All back in place. Until the next time.", ru: "Всё на месте. До следующего раза." },
+  pressed: { en: ["Run!"], ru: ["Бегите!"] },
+  restored: { en: "Everything is back in place.", ru: "Всё снова на месте." },
 
   chest: { en: "Chest", ru: "Сундук" },
-  flesh: { en: ["Rotten Flesh, 1. That is all.", "Still the same rotten flesh."], ru: ["Гнилая плоть, 1 шт. И всё.", "Всё та же гнилая плоть."] },
+  flesh: { en: ["In the chest: rotten flesh"], ru: ["В сундуке: гнилая плоть"] },
 
   log: { en: "A Forgotten Log", ru: "Забытое бревно" },
-  chopped: { en: ["It has been hanging there since 2011.", "Somebody puts it back every time."], ru: ["Висело тут с 2011 года.", "Кто-то каждый раз вешает обратно."] },
+  chopped: { en: ["Who left a floating tree?"], ru: ["Кто не дорубил дерево?"] },
 
   diamond: { en: "Block of Diamond", ru: "Алмазный блок" },
-  burnt: { en: ["Into the lava. All nine of them.", "Almost made it home, too.", "First cover the lava, then mine the diamonds."], ru: ["Упали в лаву. Все девять.", "А ведь почти донесли.", "Сначала засыпать лаву, потом копать алмазы."] },
+  burnt: { en: ["All nine diamonds fell into the lava."], ru: ["Все девять алмазов упали в лаву."] },
 
-  dirt: { en: "Somebody's Wall", ru: "Чья-то стенка" },
+  dirt: { en: "Dirt Wall", ru: "Стена из земли" },
   torch: { en: "The Last Torch", ru: "Последний факел" },
-  night: { en: ["The first night: no wood, no coal, just dirt.", "We sit and wait for the morning."], ru: ["Первая ночь: ни дерева, ни угля, одна земля.", "Сидим и ждём утра."] },
-  dark: { en: "Out it goes. Somebody groans behind the wall.", ru: "Погас. За стеной кто-то застонал." },
+  night: { en: ["No house by the first night? Dig into the dirt and wait for morning."], ru: ["Если к первой ночи нет дома, закапываетесь в землю и ждёте утра."] },
+  dark: null,
 
   notchTag: { en: "Notch was here", ru: "Здесь был Нотч" },
-  apple: { en: ["An apple. Notch always had one on him.", "Another apple."], ru: ["Яблоко. У Нотча оно всегда было с собой.", "Ещё одно яблоко."] },
+  apple: { en: ["When Notch was killed, he dropped an apple."], ru: ["Когда Нотча убивали, из него выпадало яблоко."] },
 
   bed: { en: "Bed", ru: "Кровать" },
-  boom: { en: ["Beds explode in the Nether.", "Yes, every time.", "[Intentional Game Design]"], ru: ["В Незере кровати взрываются.", "Да, каждый раз.", "[Так задумано разработчиками]"] },
+  boom: { en: ["Beds explode in the Nether.", "[Intentional Game Design]"], ru: ["В Незере кровати взрываются.", "[Так задумано разработчиками]"] },
 
   disc: { en: "Put on disc 11", ru: "Поставить пластинку 11" },
   stopDisc: { en: "Take out disc 11", ru: "Достать пластинку 11" },
   playing: { en: "Now Playing: 11 (cracked)", ru: "Сейчас играет: 11 (треснутая)" },
-  silence: { en: "It breaks off here.", ru: "Тут запись обрывается." },
+  silence: { en: "The recording breaks off here.", ru: "Тут запись обрывается." },
 
   pillar: { en: "Dirt Pillar", ru: "Столб из земли" },
-  floating: { en: ["The rest just hangs there. That is normal.", "Easy to get up. Not so easy to get down."], ru: ["Остальное висит. Это нормально.", "Залезть легко. Слезть сложнее."] }
+  floating: { en: ["Jump, put a block of dirt under you, and repeat all the way up."], ru: ["Прыгаете, ставите под себя блок земли, и так до самого верха."] }
 };
 // The wool of the game, in the order of its own list; jeb_ goes through it, 25 ticks for each.
 const DYES = [0xe9ecec, 0xf07613, 0xbd44b3, 0x3aafd9, 0xf8c527, 0x70b919, 0xed8dac, 0x3e4447, 0x8e8e86, 0x158991, 0x792aac, 0x35399d, 0x724728, 0x546d1b, 0xa12722, 0x141519];

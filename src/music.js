@@ -11,7 +11,7 @@ const HEARD = 48; // blocks a jukebox can be heard from
 
 // The pieces, also as discs for the jukebox.
 export const PIECES = [
-  { id: "window", file: "./assets/music/window.mp3", scenes: ["title"], title: { en: "Window on the Yard", ru: "Окно во двор" } },
+  { id: "window", file: "./assets/music/window.mp3", scenes: ["title"], title: { en: "Window onto the Courtyard", ru: "Окно во двор" } },
   { id: "first-snow", file: "./assets/music/first-snow.mp3", scenes: ["game"], title: { en: "First Snow", ru: "Первый снег" } },
   { id: "tangerines", file: "./assets/music/tangerines.mp3", scenes: ["game"], festive: true, title: { en: "Tangerines and Bells", ru: "Мандарины и колокольчики" } },
   { id: "long-dusk", file: "./assets/music/long-dusk.mp3", scenes: ["game"], title: { en: "Long Dusk", ru: "Долгие сумерки" } },

@@ -1,5 +1,5 @@
 // Is there room to walk? From the spawn to the door of every house there has to be a way three blocks wide with steps
-// of one block at most, and some way to every other place on the surface.
+// of one block at most, and some way to every other place on the surface. The lifts have to be free.
 // Usage: node work/check-ways.mjs [--map]
 import { readFileSync } from "node:fs";
 import { HOUSES, MINE, OWNER, SPAWN, WARPS } from "../src/places.js";
@@ -29,6 +29,12 @@ const goals = [...HOUSES.map((h) => [`door of ${h.project}`, h.door.feet, true])
 for (const [name, at, must] of goals) {
   const w = near(broad, at, 2), n = near(narrow, at, 1);
   if (!n || (must && !w)) { bad += 1; console.log(`${name} at ${at}: ${n ? "only a way of one block" : "no way at all"}`); }
+}
+// A lift of bubbles has to run from its soul sand or magma to the top without a block in between.
+for (const [x, y, z, p] of blocks) {
+  if (!/^bubble_column/.test(palette[p].name)) continue;
+  const at = [x - cx, y - cy, z - cz], above = solid.get(`${at[0]},${at[1] + 1},${at[2]}`), below = solid.get(`${at[0]},${at[1] - 1},${at[2]}`);
+  for (const block of [above, below]) if (block && !/^(water|soul_sand|magma_block)$/.test(block)) { bad += 1; console.log(`the lift at ${at}: ${block} in its way`); }
 }
 console.log(`${goals.length} places, ${bad} that are hard to reach`);
 if (process.argv.includes("--map")) for (let z = -54; z <= 36; z += 1) { let s = `${z}`.padStart(4) + " "; for (let x = -24; x <= 32; x += 1) { const has = (seen) => [47, 48, 49, 50, 51, 52, 53, 54, 55].some((h) => seen.has(`${x},${h},${z}`)); s += x === start[0] && z === 4 ? "S" : has(broad) ? "=" : has(narrow) ? "." : " "; } console.log(s); }

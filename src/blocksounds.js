@@ -10,6 +10,8 @@ const RULES = [
   ["wool", "cloth_\\w+|string_\\w+|\\w+_carpet_\\w+|cushion_\\w+|kotatsu_\\w+|cup_towels|towel_rail|chochin_\\w+|andon(_mat)?"], ["bamboo_wood", "tatami_carpet|scroll_\\w+|byobu_panel|shoji_\\w+|ema_\\w+|cup_(book|manga|spots|popcorn)|manga_\\w+"],
   ["wood", "ranma|kanban_\\w+|chabudai_\\w+|barber_\\w+|counter_lattice|tansu_\\w+|brush_rack|easel|stool(_mat)?|mask_\\w+|taiko|coin_box|shoe_shelf|cup_(combs|brushes|basin)"], ["glass", "mirror_\\w+|cup_bottles"], ["decorated_pot", "cup_\\w+|daruma|bonsai(_mat)?"],
   ["glass", "icicle_\\w+|globe|bulbs?_\\w+|ball_\\w+|screen_\\w+"], ["wool", "(gift|present|rug|cushion)_\\w+|scratcher|deer|candy|cloth_\\w+"], ["wood", "head_\\w+"], ["decorated_pot", "cup|bowl"], ["grass", "wreath"], ["slime_block", "fish"], ["wood", "armor_stand(_bare)?|bed_\\w+|warning|notice_sign|lucky_block"], ["metal", "pickaxes|bell_frame"], ["wool", "party_cake"], ["stone", "wishing_well"],
+  // the furniture of work/map/01-furniture-wa.mjs
+  ["wool", "tatami_wa_\\w*carpet|noren_wa_\\w+|scroll_wa_\\w+|kotatsu_wa_\\w+|wa_(sack\\w*|byobu_\\w)"], ["wood", "boards_wa_\\w*carpet|cup_wa_(geta|ledger|mill)"], ["decorated_pot", "cup_wa_\\w+"], ["anvil", "wa_(dumbbells|barbell|kettlebells|kettle)"], ["iron", "wa_vending_\\w+"], ["stone", "wa_(toro|tsukubai)"], ["wood", "wa_\\w+"],
   // silence
   ["", "air|cave_air|void_air|water|lava|bubble_column(_up|_down)?|light|barrier|structure_void"],
   // wood and its relatives

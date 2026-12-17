@@ -14,7 +14,7 @@ export default function corners(map) {
   // Holes between the plants, right through the crust into the mine.
   const holes = { polished_andesite: [[-6, 49, -5], [-5, 49, -5], [-4, 49, -6], [-3, 49, -6], [-2, 49, -6], [4, 49, -6], [5, 49, -6], [6, 49, -6], [7, 49, -5], [8, 49, -5], [7, 49, 12]], stone: [[35, 47, 3], [35, 48, 3], [35, 46, 3]], grass_block: [[13, 48, -18], [15, 48, -19], [19, 50, 22], [24, 50, 25], [24, 50, 26], [29, 49, -3], [30, 45, -32], [31, 45, -34], [37, 48, 17], [41, 48, 17]] };
   for (const [state, list] of Object.entries(holes)) for (const [x, y, z] of list) { map.set(x, y, z, state); if (!map.name(x, y - 1, z)) map.set(x, y - 1, z, "stone"); }
-  for (const [x, y, z] of [[-4, 51, -2], [-21, 67, -35], [-34, 63, -31], [7, 51, -1], [-5, 51, 9], [23, 57, -28], [38, 56, -12], [20, 59, -31], [6, 51, 10], [-28, 62, 20], [18, 63, -44], [11, 57, -22], [-23, 63, 26], [36, 62, -6], [1, 55, 42], [11, 55, 38], [-23, 63, 28], [14, 54, 37]]) {
+  for (const [x, y, z] of [[-4, 51, -2], [-21, 67, -35], [-34, 63, -31], [7, 51, -1], [-5, 51, 9], [23, 57, -28], [20, 59, -31], [6, 51, 10], [-28, 62, 20], [18, 63, -44], [11, 57, -22], [-23, 63, 26], [36, 62, -6], [1, 55, 42], [11, 55, 38], [-23, 63, 28], [14, 54, 37]]) {
     const under = map.name(x, y - 1, z) ?? "spruce_leaves";
     fill([x, y, z], [x, y, z], /leaves/.test(under) ? `${under}[persistent=true]` : /slab|stairs|carpet/.test(under) ? "stone" : under);
   }

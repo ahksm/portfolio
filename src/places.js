@@ -54,14 +54,19 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
   { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
-  { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
+  { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [17.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
   { project: "anilay", villager: { feet: [2, 49.5, -33], yaw: 25 }, sign: { at: [-2, 58.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-1, 49.5, -26], yaw: 176 } },
   { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } }, // a stall on the northern square
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
-  { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
+  { project: "ironlab", villager: { feet: [17, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
   { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 } },
-  { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
+  { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 55, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } },
+  { project: "genesis", villager: { feet: [40, 55.5, -17.4], yaw: 75 }, sign: { at: [40.49, 59, -13], width: 5, height: 1, yaw: 90 }, door: { feet: [38, 55.5, -13], yaw: 270 } }
 ];
+
+// Genesis on the eastern slope: a savanna under glass. middle: its ground under the top of the dome; floor: the boards of the
+// gallery around it; ladder: the gate in the rail with rungs below it; telescope: the block it stands in.
+export const GENESIS = { middle: [55, 50, -13], floor: 55, ladder: [56, 56, -5], telescope: [64, 56, -13] };
 
 // The forge under the eastern house. ores: one block to mine for every skill group, in the order of portfolio.skills.
 // sign: over the arch; stack: at the end of the hall.
@@ -140,14 +145,14 @@ export const ANIMALS = [
   { kind: "snow_golem", feet: [8, 49.5, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [17, 48.5, -36], yaw: 120, roam: 3 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
-  { kind: "parrot", feet: [12, 49.5, 19], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
+  { kind: "parrot", feet: [8, 49.5, 14], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 }
 ];
 
 // Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at (lower half), ids: both halves,
 // states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].
-export const DOORS = [["ironlab", 22, 50, 1], ["yours", 12, 50, 16], ["cats", 1, 53, 28]]
-  .map(([id, ...at]) => ({ id, at, ids: [id, `${id}.top`], states: ["closed", "open"], sound: id === "ironlab" ? "iron_door" : "wooden_door" }));
+export const DOORS = [["ironlab", 23, 50, 1], ["yours", 12, 52, 17], ["cats", 1, 53, 28]]
+  .map(([id, ...at]) => ({ id, at, ids: [id, `${id}.top`], states: ["closed", "open"], sound: "wooden_door" }));
 // The trapdoors nailed over the door of the closed shop.
 export const BOARDS = [[-10, 51, 17], [-10, 50, 17]];
 export const BELL = { at: [19, 51, -29] };
@@ -167,7 +172,7 @@ export const STAGE = {
   ]
 };
 // Every campfire and where it burns: smoke, crackle, warm hands.
-export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-3, 53, 32], [-3, 53, 33]];
+export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-2, 53, 33]];
 
 // ---- Mini-games. They are built by work/map/70-games.mjs; their room is kept free by the files before it. ----
 // Parkour: checkpoints in order, start first, finish last (feet), and how far below them a fall counts.
@@ -190,14 +195,14 @@ export const TNTRUN = {
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks.
-export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 55, 6], [44, 54, -8], [-5, 81, 35]];
+export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
   spots: [
-    { feet: [-1, 52.75, 35], yaw: 180 }, { feet: [-3, 52.75, 35], yaw: 230 }, { feet: [-3, 52.75, 30], yaw: 300 }, { feet: [0, 53.1, 35], yaw: 90 },
-    { feet: [5, 52.75, 35], yaw: 180 }, { feet: [3, 52.75, 35], yaw: 180 }, { feet: [7, 52.75, 29], yaw: 0 }, { feet: [11, 52.75, 32], yaw: 90 },
-    { feet: [11, 54.5, 30], yaw: 90 }, { feet: [11, 56.5, 33], yaw: 90 }, { feet: [10, 56.5, 35], yaw: 180 }, { feet: [10, 54.56, 30], yaw: 60 }, { feet: [8, 55.56, 32], yaw: 0 }
+    { feet: [-1, 53.15, 34], yaw: 60 }, { feet: [-3, 53.15, 34], yaw: 300 }, { feet: [-3, 53.15, 32], yaw: 250 }, { feet: [-1, 53.15, 32], yaw: 120 },
+    { feet: [5, 52.65, 35], yaw: 180 }, { feet: [3, 52.65, 35], yaw: 180 }, { feet: [7, 52.65, 29], yaw: 30 }, { feet: [11, 52.65, 32], yaw: 90 },
+    { feet: [11, 53.56, 30], yaw: 90 }, { feet: [11, 54.56, 31], yaw: 90 }, { feet: [11, 55.56, 33], yaw: 90 }, { feet: [10, 53, 31], yaw: 140 }, { feet: [8, 52.65, 30], yaw: 270 }
   ]
 };
 // The portal to childhood (old textures): corners of the opening, and where one comes out.

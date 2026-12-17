@@ -8,7 +8,7 @@ import { MOMENTS } from "./daytime.js";
 
 const NAMES = {
   door: { en: "Door", ru: "Дверь" }, boards: { en: "Boarded Up", ru: "Заколочено" }, lever: { en: "Lever", ru: "Рычаг" }, bell: { en: "Bell", ru: "Колокол" }, campfire: { en: "Campfire", ru: "Костёр" },
-  bed: { en: "Bed", ru: "Кровать" }, barrel: { en: "Barrel", ru: "Бочка" }, cake: { en: "Cake", ru: "Торт" }, coffee: { en: "Coffee Machine", ru: "Кофейный автомат" },
+  bed: { en: "Bed", ru: "Кровать" }, barrel: { en: "Barrel", ru: "Бочка" }, cake: { en: "Cake", ru: "Торт" }, coffee: { en: "Coffee Machine", ru: "Кофейный автомат" }, drum: { en: "Drum", ru: "Барабан" },
   contacts: { en: "Open Contacts", ru: "Открыть контакты" }, job: { en: "Read about %s", ru: "Подробнее: %s" }
 };
 const TEXT = {
@@ -97,7 +97,7 @@ export function blocks(game) {
   const label = (name) => () => pick(NAMES[name]);
 
   // Everything the list below is about, by name, from one walk through the world.
-  const FOUND = new RegExp(`${MOVES.source}|^(lever|redstone_lamp|barrel|cake|lectern|dispenser|dropper|bed_\\w+)$|${TALKERS.map(([names]) => names.source).join("|")}`);
+  const FOUND = new RegExp(`${MOVES.source}|^(lever|redstone_lamp|barrel|cake|lectern|wa_taiko|wa_vending_\\w+|bed_\\w+)$|${TALKERS.map(([names]) => names.source).join("|")}`);
   const found = world.find(FOUND).map(({ x, y, z, name }) => ({ at: [x, y, z], name }));
   const all = (names) => found.filter(({ name }) => names.test(name));
 
@@ -334,13 +334,26 @@ export function blocks(game) {
     });
   }
 
+  // ---------- The big drum of the dojo ----------
+
+  for (const { at } of all(/^wa_taiko$/)) {
+    const [x, y, z] = at, [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[world.propsAt(x, y, z)?.facing ?? "south"];
+    const strike = () => {
+      const head = [x + dx * 0.6, y + 0.4, z + dz * 0.6];
+      audio.note("basedrum", 3, head, 1.4); audio.note("didgeridoo", 0, head, 0.35); // the skin and the hollow behind it
+      particles?.burst("note", [head[0], y + 1.2, head[2]], { count: 1, spread: 0.3 });
+    };
+    for (const up of [0, 1]) interact.addBlock(x, y + up, z, { label: label("drum"), use: strike });
+    game.on("struck", ({ name }) => { if (name === "wa_taiko") strike(); });
+  }
+
   // ---------- The coffee machines of Ayalito ----------
 
-  // A column of two: the dispenser with the buttons and the dropper with the cup.
-  const machines = all(/^(dispenser|dropper)$/).filter(({ at: [x, y, z], name }) => world.nameAt(x, y + (name === "dropper" ? 1 : -1), z) === (name === "dropper" ? "dispenser" : "dropper") && y > 49);
+  // A column of two, as they stand in the streets of Japan: the cans behind glass above, the flap below. They look south.
+  const machines = all(/^wa_vending_\w+_(top|low)$/);
   let brewing = 0;
   for (const { at: [x, y, z], name } of machines) {
-    const low = name === "dropper" ? y : y - 1;
+    const low = name.endsWith("_low") ? y : y - 1;
     interact.addBlock(x, y, z, {
       label: label("coffee"),
       use() {

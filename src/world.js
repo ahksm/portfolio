@@ -25,7 +25,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9) };
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), savanna: rgb(0xbfb755), warmWater: rgb(0x3f86d4) };
 const WHITE = [1, 1, 1];
 // The green of Beta, for TextureLayers.dressed.
 const OLD_GREEN = {
@@ -41,12 +41,16 @@ const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
 const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$/.test(n);
+// Furniture of work/map/01-furniture-wa.mjs: no snow on it, and some of it is lit from inside.
+const isFurniture = (n) => /^(wa|cloth_wa)_/.test(n);
+const isLitFurniture = (n) => /^wa_(andon|chochin|shoji_lit|vending_\w+_top)/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 // What roofs are laid with. Tiles are always a roof, timber and sandstone only high above the streets.
 const isRoofing = (n, y) => (/^(red_)?nether_brick|^(cracked_)?deepslate_tile|^nether_wart_block$|^netherrack$/.test(n) && y > 52) || (/^(dark_oak|spruce|crimson|sandstone|smooth_sandstone|end_stone_brick|red_sandstone)_(stairs|slab|planks)$/.test(n) && y > 55);
 
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
+  if (isLitFurniture(name)) return /shoji|vending/.test(name) ? 9 : 12;
   if (/^screen/.test(name)) return 8;
   if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit_lamp)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs)
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
@@ -62,9 +66,16 @@ function emission(name, props) {
   return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, lucky_block: 5, magma_block: 3 }[name] ?? 0;
 }
 
-function tintFor(name) {
+// The dyes of old Japanese cloth, for the parts of the furniture that are marked for it; and mats that are still a little green.
+const DYES = { indigo: 0x35507f, red: 0x9c352c, green: 0x5d6e42, ochre: 0xbf8a3c, brown: 0x70492f };
+
+function tintFor(name, props) {
+  const dye = /^(?:tatami|\w+_wa)_(\w+?)(?:_|$)/.exec(name)?.[1];
+  if (dye === "wa") return rgb(0xd9dfab);
+  if (DYES[dye]) return rgb(DYES[dye]);
+  if (name.startsWith("savanna_")) return TINT.savanna; // under the dome of Genesis it is another climate
   if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
-  if (isWater(name)) return TINT.water;
+  if (isWater(name)) return props?.warm ? TINT.warmWater : TINT.water;
   if (name === "wreath") return TINT.spruce;
   if (name === "birch_leaves") return TINT.birch;
   if (name === "spruce_leaves") return TINT.spruce;
@@ -490,9 +501,9 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isRoofing(name, y)) { layOnRoof(type, i, x, y, z); break; }
         if (/^roof_/.test(name) || (y < 53 && swept.has(column) && !isThin(name) && !isCanopy(name) && !isWater(name))) break;
         if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open) cells[i] = ICE; break; }
-        if (isThin(name)) continue;
+        if (isThin(name) || isFurniture(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
-        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
+        const bare = type.props?.warm || isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
         if (!bare && !cells[i + layerSize]) {
           const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
           const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;
@@ -518,7 +529,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
     type.emit = emission(name, type.props);
     type.liquid = isWater(name) ? "water" : type.fluid ? name : null;
-    type.tint = tintFor(name);
+    type.tint = tintFor(name, type.props);
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
     type.quads = []; type.boxes = [];
     const tall = /_fence$|_wall$|_fence_gate$/.test(name);
@@ -529,6 +540,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       type.boxes.push(...modelBoxes(model, x, y, tall));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name), part.lift ?? 0));
     }
+    if (name.startsWith("savanna_")) type.boxes.length = 1; // the ground; nobody gets caught in its grass
     if (/^cave_vines/.test(name)) type.boxes = [[-0.4375, -0.5, -0.4375, 0.4375, 0.5, 0.4375]]; // two crossed planes are hard to point at
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }

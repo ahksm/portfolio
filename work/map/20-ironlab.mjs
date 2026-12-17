@@ -1,34 +1,72 @@
-// IronLab: a workshop under the eastern hall, black and red, with a machine that is nearly finished.
-import { blend, board, frame } from "../map-lib.mjs";
-import { old } from "../north.mjs";
-
-const { HOUSES } = old;
+// IronLab: a small dojo in the cellar under the eastern hall. The walls of stone, the beams and the slope of earth behind are the
+// original ones; the cellar was bare and dark, so it got mats, boards, paper windows with light behind them and a stage.
+import { HOUSES } from "../../src/places.js";
+import { blend } from "../map-lib.mjs";
+import { kanban, tatami } from "./01-furniture-wa.mjs";
 
 export default function ironlab(map) {
   const { sign } = HOUSES.find((h) => h.project === "ironlab");
-  const wall = blend({ polished_blackstone_bricks: 6, cracked_polished_blackstone_bricks: 1 }), floor = blend({ deepslate_tiles: 5, cracked_deepslate_tiles: 1 });
-  map.fill([17, 50, -3], [22, 53, 2], (x, y, z) => (map.name(x, y, z) && !/lantern|fence$/.test(map.name(x, y, z)) ? null : undefined)); // the flower bed in front
-  map.fill([17, 49, -3], [23, 49, 2], (x, y, z) => ((x + z) % 3 ? "polished_andesite" : "stone_bricks"));
-  map.fill([24, 49, 0], [33, 49, 10], (x, y, z) => (x === 24 || x === 33 || z === 0 || z === 10 ? "red_concrete" : floor(x, y, z)));
-  map.fill([24, 50, 0], [33, 53, 10], null);
-  map.fill([23, 50, -1], [23, 53, 11], wall); map.fill([34, 50, -1], [34, 53, 11], wall); map.fill([23, 50, -1], [34, 53, -1], wall); map.fill([23, 50, 11], [34, 53, 11], wall);
-  // The front: half black, half red, like the logo.
-  map.fill([22, 50, -2], [22, 53, 3], (x, y, z) => (z === -2 || z === 3 ? "polished_blackstone_wall" : y === 53 ? "polished_blackstone_slab" : z < 1 ? "black_concrete" : "red_concrete"));
-  board(map, sign, "black_concrete");
-  map.fill([22, 50, 1], [23, 51, 1], null); map.set(22, 52, 1, "black_concrete"); map.set(23, 52, 1, "polished_blackstone_bricks");
-  map.door("ironlab", [22, 50, 1], "iron_door", "east");
-  map.festive(21, 52, -2, "wreath[facing=west]");
-  const f = frame(map, [24, 49, 0], "west"); // looks east: right is south; 11 wide, 10 deep
-  f.front(9, 4, ["KKKWWWRRRRR", "KKKKWRRRRRR", "KKKKWRRRRRR", "KKKWWWRRRRR"], { K: "black_concrete", R: "red_concrete", W: "white_concrete" }, 0);
-  f.fill([10, 1, 9], [10, 4, 9], "red_concrete");
-  // Benches, forges, sparks.
-  f.set(0, 1, 8, "anvil[facing=R]"); f.set(0, 1, 7, "smithing_table"); f.set(0, 1, 6, "blast_furnace[facing=R,lit=true]"); f.set(0, 2, 6, "blast_furnace[facing=R,lit=true]"); f.set(0, 1, 5, "blast_furnace[facing=R,lit=true]"); f.set(0, 1, 4, "grindstone[face=floor,facing=R]"); f.set(0, 1, 3, "crafting_table"); f.set(0, 2, 3, "screen_code[facing=R]"); f.set(0, 1, 2, "barrel[facing=up]"); f.set(0, 2, 2, "barrel[facing=R]");
-  f.set(0, 2, 7, "potted_cactus");
-  for (const v of [2, 3, 5, 6]) f.set(10, 1, v, "polished_blackstone_slab[type=top]");
-  f.set(10, 2, 2, "screen_table[facing=L]"); f.set(10, 2, 3, "screen_code[facing=L]"); f.set(10, 2, 5, "screen_site[facing=L]"); f.set(10, 2, 6, "cup"); f.set(9, 1, 3, "dark_oak_stairs[facing=L]"); f.set(9, 1, 5, "dark_oak_stairs[facing=L]"); f.set(10, 1, 4, "barrel[facing=up]"); f.set(10, 1, 7, "stonecutter[facing=L]");
-  // The iron golem on its stand: one arm is still on the bench.
-  f.fill([6, 1, 5], [8, 1, 7], "polished_blackstone_slab"); f.set(7, 2, 6, "iron_block"); f.set(7, 3, 6, "iron_block"); f.set(6, 3, 6, "iron_block"); f.set(7, 4, 6, "carved_pumpkin[facing=F]"); f.set(8, 3, 6, "lightning_rod[facing=R]"); f.set(7, 1, 6, "redstone_block"); f.set(8, 2, 6, "iron_chain");
-  f.set(8, 1, 8, "iron_block"); f.set(2, 1, 8, "redstone_block");
-  for (const [u, v] of [[2, 3], [8, 3], [2, 7], [8, 7]]) f.set(u, 5, v, "redstone_lamp[lit=true]");
-  for (const [u, v] of [[0, 9], [10, 0]]) f.set(u, 1, v, "lantern");
+  entrance(map, sign);
+  room(map);
+  stage(map);
+}
+
+function entrance(map, sign) {
+  // A passage through the bed of bushes in front, edged with stones.
+  map.fill([17, 50, 0], [22, 53, 2], null); map.fill([17, 51, -1], [22, 53, -1], null);
+  map.fill([18, 49, 0], [23, 49, 2], blend({ polished_andesite: 4, andesite: 2, stone: 1 }, 5));
+  map.fill([18, 50, -1], [21, 50, -1], blend({ mossy_cobblestone: 2, cobblestone: 2, andesite: 1 }, 6));
+  map.door("ironlab", [23, 50, 1], "spruce_door", "east");
+  for (const z of [0, 2]) map.fill([22, 50, z], [22, 51, z], "stripped_dark_oak_log");
+  map.fill([22, 50, -1], [22, 51, -1], "wa_koshi[facing=west]"); map.fill([22, 50, 3], [22, 51, 3], (x, y, z) => map.name(x, y, z) ?? "wa_koshi[facing=west]");
+  kanban(map, sign, { ends: false, lamp: null });
+  map.set(21, 52, -2, "wa_chochin_red"); map.set(21, 53, -2, "dark_oak_slab");
+  map.set(20, 51, -1, "wa_toro"); map.set(21, 51, -1, "wa_bonsai[facing=south]");
+}
+
+function room(map) {
+  const wall = (x, z, facing, low, mid, high) => [low, mid, high].forEach((what, i) => { if (what) map.set(x, 50 + i, z, `${what}[facing=${facing}]`); });
+  // The northern wall was bare rock: plaster in the colour of the beams overhead.
+  const plaster = blend({ smooth_sandstone: 3, sandstone: 2 }, 7);
+  map.fill([24, 51, -1], [32, 52, -1], (x, y, z) => (map.name(x, y, z) ? plaster(x, y, z) : undefined));
+  map.fill([24, 50, 0], [24, 50, 2], "boards_wa_carpet"); map.fill([24, 50, 3], [24, 50, 6], "boards_wa_carpet");
+  // North: swords, the shelf of the house god, three clocks for three time zones.
+  wall(25, 0, "south", "wa_panel_light", "wa_post", "wa_post"); wall(26, 0, "south", "wa_panel_light", "wa_bokken"); wall(27, 0, "south", "wa_panel_light"); wall(28, 0, "south", "wa_panel_light", "wa_post", "wa_kamidana"); wall(29, 0, "south", "wa_panel_light");
+  for (const [x, name] of [[30, "a"], [31, "b"], [32, "c"]]) wall(x, 0, "south", "wa_panel_light", null, `wa_clock_${name}`);
+  // East: paper windows between posts.
+  for (let z = 1; z <= 9; z += 1) { if (z % 3 === 0) wall(32, z, "west", "wa_panel_light", "wa_post", "wa_post"); else wall(32, z, "west", "wa_panel_light", "wa_shoji_lit", "wa_shoji_lit"); }
+  // West: weights, under the stairs a niche with more of them.
+  for (const z of [7, 8, 9]) wall(24, z, "east", z === 9 ? "wa_panel_light" : "wa_dumbbells", z === 8 ? "wa_post" : "wa_shoji_lit", z === 8 ? "wa_post" : "wa_shoji_lit");
+  map.set(23, 50, 5, "wa_kettlebells[facing=east]"); map.set(23, 50, 6, "barrel[facing=east]"); map.set(23, 50, 4, "wa_andon");
+  map.set(24, 51, 2, "wa_post[facing=east]"); map.set(24, 52, 2, "wa_post[facing=east]"); map.set(24, 51, 3, "wa_shoji_lit[facing=east]"); map.set(24, 52, 3, "wa_shoji_lit[facing=east]");
+  // The desk of the master: letters from everywhere in one shelf.
+  map.set(31, 50, 1, "wa_table_end[facing=north]"); map.set(31, 50, 2, "wa_table_end[facing=south]"); map.set(31, 51, 1, "cup_wa_ink_low[facing=west]"); map.set(31, 51, 2, "cup_wa_tea_low[facing=west]"); map.set(30, 50, 2, "cushion_wa_indigo");
+  map.set(32, 51, 2, "wa_shelf_letters[facing=west]"); map.set(32, 51, 1, "wa_shelf_letters[facing=west]");
+  map.set(31, 50, 6, "wa_barbell[facing=west]");
+  map.set(24, 50, 0, "cup_wa_geta[facing=south]");
+  // A beam, lanterns, the mats.
+  map.fill([24, 53, 2], [32, 53, 2], "stripped_dark_oak_log[axis=x]");
+  for (const [x, z] of [[26, 4], [30, 4], [26, 8], [30, 8]]) map.set(x, 53, z, "wa_chochin_paper");
+  tatami(map, 50, [25, 1], [31, 9]);
+  // Boards where furniture stands on the bare earth, and a little more light than the lamps give.
+  for (let x = 24; x <= 32; x += 1) for (let z = 0; z <= 9; z += 1) if (map.name(x, 49, z) === "grass_block" && !/carpet$/.test(map.name(x, 50, z) ?? "")) map.set(x, 49, z, "dark_oak_planks");
+  for (const [x, z] of [[27, 2], [29, 5], [27, 7], [25, 5], [30, 8]]) map.set(x, 52, z, "light[level=14]");
+}
+
+// Two steps up, on the earth that rises behind the room: the drum, a scroll, a pine.
+function stage(map) {
+  map.fill([31, 50, 10], [32, 50, 10], null); map.fill([31, 49, 10], [32, 49, 10], "spruce_planks");
+  map.fill([24, 50, 10], [32, 50, 10], "spruce_stairs[facing=south]");
+  map.fill([31, 51, 12], [32, 51, 12], null); map.fill([31, 50, 12], [32, 50, 12], "spruce_planks");
+  map.fill([24, 52, 13], [32, 53, 13], "spruce_planks"); map.set(24, 51, 13, "spruce_planks");
+  for (let x = 24; x <= 32; x += 1) {
+    const post = [24, 27, 29, 32].includes(x), middle = x === 28;
+    map.set(x, 51, 12, post ? "wa_post[facing=north]" : middle ? "wa_panel_light[facing=north]" : "wa_shoji_lit[facing=north]");
+    map.set(x, 52, 12, post ? "wa_post[facing=north]" : middle ? null : "wa_shoji_lit[facing=north]");
+    map.set(x, 53, 12, middle ? "scroll_wa_enso_banner[facing=north]" : "stripped_dark_oak_log[axis=x]");
+  }
+  map.fill([24, 50, 11], [32, 50, 12], "spruce_planks");
+  for (const x of [24, 25, 26, 27, 28, 29, 30]) map.set(x, 53, 10, "noren_wa_rope_banner[facing=north]");
+  map.set(30, 51, 11, "wa_taiko[facing=north]"); map.set(28, 51, 11, "wa_vase_pine[facing=north]"); map.set(25, 51, 11, "wa_andon"); map.set(26, 51, 11, "cushion_wa_red");
+  for (const x of [26, 29, 31]) map.set(x, 52, 11, "light[level=14]");
 }

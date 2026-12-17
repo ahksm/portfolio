@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { early } from "./early.js";
 import { KINDS } from "./poses.js";
-import { SKY_GLSL, light } from "./sky.js";
+import { DOME_GLSL, SKY_GLSL, light } from "./sky.js";
 import { image } from "./world.js";
 
 const PX = 1 / 16;
@@ -59,15 +59,18 @@ flat varying vec4 vLight, vTint;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${SKY_GLSL}
+${DOME_GLSL}
 void main() {
   vec4 tex = texture2D(uMap, vUv);
   if (tex.a < 0.1) discard;
   vec3 albedo = tex.rgb * vTint.rgb, n = normalize(vNormal), toPoint = vWorld - cameraPosition;
   float sky = vLight.x, lamp = vLight.y;
-  float direct = max(dot(n, uSunDir), 0.0) * getShadowMask() * smoothstep(0.15, 0.5, sky);
+  bool tropic = underDome(vWorld, vec3(0.0));
+  float direct = tropic ? 0.0 : max(dot(n, uSunDir), 0.0) * getShadowMask() * smoothstep(0.15, 0.5, sky);
   vec3 ambient = (mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) + uFlash) * pow(sky, 1.7);
   ambient *= 0.82 + 0.18 * abs(n.z) + 0.1 * max(n.y, 0.0);
   vec3 lamps = uLampColor * (pow(lamp, 3.2) + 0.1 * lamp) * (0.86 + 0.14 * n.y);
+  if (tropic) ambient = domeLight(vWorld, n, sky, 1.0);
   vec3 c = albedo * (uSunColor * direct + ambient + lamps + vec3(0.02, 0.022, 0.028) + 0.75 * uVision);
   c = mix(c, albedo * mix(1.5, 1.05, uNight), vLight.z); // glows by itself
   c = mix(c, vec3(0.7, 0.05, 0.03) * (0.3 + dot(c, vec3(0.4))), vLight.w); // hurt
@@ -132,13 +135,16 @@ class Joint {
 }
 
 export async function createEntities({ scene, camera, world, texturesBase }) {
-  const [data, sheet, shadowMap] = await Promise.all([
+  const [data, packed, shadowMap] = await Promise.all([
     early("./assets/minecraft/models/entities.json").then((r) => { if (!r.ok) throw new Error(`no creatures: ${r.status}`); return r.json(); }),
     image(`${texturesBase}/${"entity/atlas"}.png`),
     new THREE.TextureLoader().loadAsync(`${texturesBase}/${"misc/shadow"}.png`)
   ]);
 
   // ---- The picture. Skins made by code share its free rows at the bottom. ----
+  const sheet = document.createElement("canvas");
+  sheet.width = packed.width; sheet.height = packed.height + 64;
+  sheet.getContext("2d", { willReadFrequently: true }).drawImage(packed, 0, 0);
   const texture = new THREE.CanvasTexture(sheet);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.magFilter = texture.minFilter = THREE.NearestFilter;

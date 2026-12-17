@@ -11,7 +11,7 @@ export const WARPS = [
     name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. akasymov stands beside it.", ru: "Ёлка на площади, рядом стоит сам akasymov." } },
   { id: "projects", section: "projects", icon: "item_frame", feet: [-9, 51.5, 4], yaw: 90, pitch: -4,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. The seventh is waiting for yours.", ru: "Дома вокруг площади, по одному на проект. Седьмой ждёт ваш." } },
-  { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 90,
+  { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 104,
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "The career mine: ride a minecart past every job.", ru: "Шахта карьеры: вагонетка едет мимо каждой работы." } },
   { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [19, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "The forge cave. Every ore is a skill.", ru: "Кузница в пещере. Каждая руда — навык." } },
@@ -135,7 +135,7 @@ export const PRESENTS = [
 
 // Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
 export const ANIMALS = [
-  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [16, 48.5, -36], yaw: 90, roam: 4 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
+  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [13, 49.5, -32], yaw: 90, roam: 4 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
   { kind: "snow_golem", feet: [-5, 49.5, -14], yaw: 330, roam: 3 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -36], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },

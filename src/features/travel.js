@@ -9,7 +9,9 @@ const NEAR = 9; // blocks
 export function travel(game) {
   const { player, gui, audio } = game;
   const fade = document.querySelector("#fade");
-  const isNear = ({ feet: [x, y, z] }) => Math.hypot(player.pos.x - x, (player.pos.y - y) * 1.5, player.pos.z - z) < NEAR;
+  const far = ({ feet: [x, y, z] }) => Math.hypot(player.pos.x - x, (player.pos.y - y) * 1.5, player.pos.z - z);
+  // There, and not at the place next door: the hall of skills begins where the station of the mine ends.
+  const isNear = (warp) => far(warp) < NEAR && WARPS.every((other) => !other.section || other === warp || far(other) > far(warp));
 
   let busy = false;
   // Teleports to one of places.WARPS, behind a blink of the screen.

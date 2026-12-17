@@ -8,7 +8,7 @@ import { mark, progress } from "../progress.js";
 import { chestSkin } from "./presents.js";
 
 const TEXT = {
-  found: { en: "You remember this one. Memories: %n of %m", ru: "А вот это вы помните. Воспоминания: %n из %m" },
+  found: { en: "Memories: %n of %m", ru: "Воспоминания: %n из %m" },
   all: { en: "You remember everything. You had a happy childhood, or a very patient computer.", ru: "Вы вспомнили всё. У вас было счастливое детство или очень терпеливый компьютер." },
 
   holeLabel: { en: "A Hole", ru: "Яма" },
@@ -112,6 +112,10 @@ export function memories(game) {
   const burst = (kind, at, options) => particles?.burst(kind, at, options);
   // Whether the visitor stands where a block wants to be.
   const occupied = ([x, y, z]) => { const { pos } = player; return Math.abs(pos.x - x) < 0.82 && Math.abs(pos.z - z) < 0.82 && pos.y < y + 0.49 && pos.y + 1.8 > y - 0.5; };
+  // With a block goes the snow on it. From the top down, so that the light gets in.
+  const withSnow = (list) => list.concat(list.map(({ at: [x, y, z] }) => [x, y + 1, z]).filter((at) => world.nameAt(...at) === "snow" && !list.some((one) => one.at.join() === at.join())).map((at) => ({ at, to: world.stateAt(...at), name: "snow" })))
+    .sort((a, b) => b.at[1] - a.at[1]);
+  const gone = (list) => game.changeBlocks(list.map(({ at }) => ({ at, to: null })));
   // Puts blocks back, waiting for a visitor who is in the way.
   function putBack(list, then) {
     if (list.some(({ at }) => occupied(at))) { window.setTimeout(putBack, 400, list, then); return; }
@@ -121,14 +125,15 @@ export function memories(game) {
   // Breaks a block; it is back after `back` seconds. drop: { item } or { block }, what hops out of it.
   const broken = new Set();
   function breaks(at, { drop, back = 6, options, then } = {}) {
-    const key = at.join(), name = world.nameAt(...at), state = world.stateAt(...at);
+    const key = at.join(), name = world.nameAt(...at);
     if (broken.has(key) || !name) return false;
+    const lost = withSnow([{ at, to: world.stateAt(...at) }]);
     broken.add(key);
     audio.blockSound(name, "break", at);
     burst(CRUMBS[name] ?? "block:dirt", at, { count: 22, spread: 0.45 });
-    game.changeBlocks([{ at, to: null }]);
+    gone(lost);
     if (drop) game.drops?.drop(drop, [at[0], at[1] - 0.2, at[2]], options);
-    if (back) window.setTimeout(() => putBack([{ at, to: state }], () => { broken.delete(key); audio.blockSound(name, "place", at); then?.(); }), back * 1000);
+    if (back) window.setTimeout(() => putBack(lost, () => { broken.delete(key); audio.blockSound(name, "place", at); then?.(); }), back * 1000);
     return true;
   }
   const board = ([x, y, z, side], lines, colors = ["#ffe27a", "#ffffff", "#b8c4d8"]) => signs?.write({
@@ -367,13 +372,14 @@ export function memories(game) {
     });
     function boom() {
       primed.visible = false; primed.glow = 0; primed.size = 1;
-      const lost = [{ at, to: tntState, name: "tnt" }, { at: button, to: idle, name: "stone_button" }];
+      let lost = [{ at, to: tntState, name: "tnt" }, { at: button, to: idle, name: "stone_button" }];
       for (let a = -3; a <= 3; a += 1) for (let b = -1; b <= 3; b += 1) for (let c = -3; c <= 3; c += 1) {
         const there = [x + a, y + b, z + c], name = world.nameAt(...there), far = Math.hypot(a, b * 1.2, c);
         if (!name || far > (b < 0 ? 2.3 : 3.1) || !/^(grass_block|dirt|cobblestone|mossy_cobblestone|oak_planks|barrel|notice_sign|short_grass|azure_bluet)$/.test(name)) continue;
         lost.push({ at: there, to: world.stateAt(...there), name });
       }
-      game.changeBlocks(lost.map((one) => ({ at: one.at, to: null })));
+      lost = withSnow(lost);
+      gone(lost);
       if (text) text.mesh.visible = false;
       explosion([x, y, z]);
       for (const { at: [a, b, c], name } of lost) {
@@ -386,7 +392,7 @@ export function memories(game) {
       const next = () => {
         const one = lost.shift();
         if (!one) { if (text) text.mesh.visible = true; say(TEXT.restored); return; }
-        putBack([one], () => { burst("poof", one.at, { count: 2, spread: 0.3 }); audio.blockSound(one.name, "place", one.at); window.setTimeout(next, 90); });
+        putBack([one], () => { if (one.name !== "snow") burst("poof", one.at, { count: 2, spread: 0.3 }); audio.blockSound(one.name, "place", one.at); window.setTimeout(next, 90); });
       };
       window.setTimeout(next, 2600);
     }
@@ -395,20 +401,20 @@ export function memories(game) {
 
   function bed() {
     const halves = M.bed.map((at) => ({ at, to: world.stateAt(...at) })), [[ax, ay, az], [bx]] = M.bed, middle = [(ax + bx) / 2, ay, az];
-    let gone = false;
+    let away = false;
     for (const { at } of halves) interact.addBlock(...at, {
       label: label(TEXT.bed),
       use() {
-        if (gone) return;
-        gone = true;
-        game.changeBlocks(halves.map((half) => ({ at: half.at, to: null })));
+        if (away) return;
+        away = true;
+        gone(halves);
         explosion(middle, 0.8);
         burst("item:feather", middle, { count: 60, spread: [0.9, 0.5, 0.6], speed: 0.2, rise: 0.12, size: 0.14, life: 70 });
         burst("block:red_wool", middle, { count: 24, spread: 0.6, speed: 0.16 });
         // For a minute it snows feathers.
         for (let i = 1; i < 9; i += 1) window.setTimeout(() => burst("item:feather", [middle[0], ay + 1.6, az - 1], { count: 5, spread: [1.4, 0.4, 1.2], speed: 0.02, rise: 0, size: 0.13, life: 90 }), i * 450);
         say(TEXT.boom); remember("bed");
-        window.setTimeout(() => putBack(halves, () => { gone = false; burst("poof", middle, { count: 12, spread: 0.6 }); audio.blockSound("red_wool", "place", middle); }), 8000);
+        window.setTimeout(() => putBack(halves, () => { away = false; burst("poof", middle, { count: 12, spread: 0.6 }); audio.blockSound("red_wool", "place", middle); }), 8000);
       }
     });
   }

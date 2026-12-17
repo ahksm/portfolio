@@ -34,6 +34,7 @@ export default function nostalgia(map) {
     const [x, y, z] = M.hole.top, [, low] = M.hole.bottom;
     ground([x - 1, low - 1, z - 1], [x + 1, y - 1, z + 1]);
     map.fill([x, low, z], [x, y + 2, z], null);
+    map.set(x, y + 1, z + 1, null); map.set(x, y, z + 1, "grass_block"); // a step in front of it hid the hole
     map.set(x, low - 1, z, "magma_block"); map.set(x, low - 2, z, "stone");
     for (let h = low; h <= y; h += 1) map.set(x, h, z, "ladder[facing=west]");
     sign(M.hole.sign);
@@ -42,7 +43,8 @@ export default function nostalgia(map) {
   function generator() {
     const { water: [wx, y, z], cobble, lava } = M.generator;
     ground([wx - 1, y - 1, z - 1], [lava[0] + 1, y - 1, z + 1]);
-    map.set(wx, y, z, "water"); map.set(...cobble, "cobblestone"); map.set(...lava, "lava");
+    map.set(wx, y - 1, z, "light_blue_concrete"); map.set(wx, y, z, "water"); // dark rock under it would swallow the blue
+    map.set(...cobble, "cobblestone"); map.set(...lava, "lava");
     clear([wx, y + 1, z], [lava[0], y + 2, z]);
     map.need("cobblestone");
   }

@@ -193,7 +193,7 @@ export const MEMORIES = {
   generator: { water: [22, 34, 9], cobble: [23, 34, 9], lava: [24, 34, 9] },
   field: { from: [6, 50, -19], to: [8, 50, -17], hoe: [9.1, 49.5, -17.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [9, 49.5, -14], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-14, 50.5, -26], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },
+  sheep: { feet: [9, 49.5, -14], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },
   booth: { door: [20, 49, -24], feet: [21, 48.5, -24], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },

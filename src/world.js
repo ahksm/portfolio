@@ -674,7 +674,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
   for (const { id, state } of dynamic.values()) setState(id, state);
 
-  const twins = new Map((data.toggles ?? []).map(([a, b]) => [a + 1, b + 1]));
+  const twins = new Map((data.toggles ?? []).flatMap(([a, b]) => [[b + 1, a + 1], [a + 1, b + 1]])); // both ways, though the map may know only one of the two
 
   // ---- Any other block can change as well: mined, opened, broken ----
   // What is baked into the big meshes is folded away for the block and its neighbours, and all of it is drawn

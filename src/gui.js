@@ -83,6 +83,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   let screen = "title"; // "title", a key of SCREENS, or null while playing
   const trail = []; // the screens behind this one
   let atTitle = true;
+  let nick = () => []; // the button with the visitor's name for the options
   let extras = () => []; // more buttons for the pause menu: [[label, run], ...]
   let leaving = null; // what a screen of somebody else's wants to know when it goes
   const box = createChat({
@@ -214,6 +215,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         button(t("menu.returnToGame"), play, { className: "wide" }),
         ...extras().map(([label, run]) => button(label, () => { play(); run(); }, { className: "wide" })),
         opens("advancements", t("gui.advancements"), "half"),
+        opens("records", t("gui.records"), "half"),
         opens("stats", t("gui.stats"), "half"),
         opens("servers", t("menu.projects"), "half"),
         resume("half"),
@@ -222,7 +224,6 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         musicButton(),
         snowButton("half"),
         allayButton("half"),
-        cycle("lang", ["en", "ru"], () => t("options.language"), "half"),
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
 
@@ -271,6 +272,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         cycle("time", ["day", "night"], (v) => `${t("options.time")}: ${t(`options.time.${v}`)}`),
         snowButton(),
         allayButton(),
+        ...nick().map(([label, run]) => button(label, run)),
         cycle("lang", ["en", "ru"], () => t("options.language")),
         opens("controls", t("options.controls")),
         fullScreenButton(),
@@ -730,6 +732,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     // A screen of a feature: build() returns its elements, left() runs when it goes.
     addScreen(name, build, left) { SCREENS[name] = () => { if (left) leaving = left; return build({ button, el, texture }); }; },
     pauseButtons(fn) { extras = fn; },
+    nameButton(fn) { nick = () => [fn()]; },
     showItemName, actionBar, title: bigTitle, sidebar,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get toasts() { return shown.filter(Boolean).length + waiting.length; },

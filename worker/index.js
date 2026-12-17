@@ -1,6 +1,7 @@
 // The Worker behind the static site. Files are served without it; it runs only
 // for /api/... and for addresses that have no file.
 import { collect, complete } from "./github.js";
+import { name, score, scores, tidy } from "./players.js";
 import { talk } from "./talk.js";
 import { forget, visit } from "./visits.js";
 
@@ -47,11 +48,15 @@ export default {
     if (pathname === "/api/github") {
       return request.method === "GET" ? github(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
-    if (pathname === "/api/talk" || pathname === "/api/visit") {
+    if (pathname === "/api/scores") {
+      return request.method === "GET" ? scores(env) : new Response(null, { status: 405, headers: { Allow: "GET" } });
+    }
+    const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score }[pathname];
+    if (post) {
       if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
       // Only from the pages of this site.
       if (request.headers.get("Origin") !== new URL(request.url).origin) return new Response(null, { status: 403 });
-      return pathname === "/api/talk" ? talk(request, env, ctx) : visit(request, env, ctx);
+      return post(request, env, ctx);
     }
     if (pathname.startsWith("/api/")) return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
     // The 404 page, without the year-long caching that _headers gives to /a/ and /src/.
@@ -60,5 +65,5 @@ export default {
     headers.set("Cache-Control", "no-store");
     return new Response(page.body, { status: page.status, headers });
   },
-  scheduled(controller, env, ctx) { ctx.waitUntil(forget(env)); }
+  scheduled(controller, env, ctx) { ctx.waitUntil(Promise.all([forget(env), tidy(env)])); }
 };

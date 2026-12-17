@@ -42,6 +42,7 @@ const STRINGS = {
     "death.title_screen": "Title Screen",
     "gui.advancements": "Advancements",
     "gui.stats": "Statistics",
+    "gui.records": "Leaderboards",
     "gui.done": "Done",
     "gui.back": "Back",
     "gui.cancel": "Cancel",
@@ -220,6 +221,7 @@ const STRINGS = {
     "death.title_screen": "Главное меню",
     "gui.advancements": "Достижения",
     "gui.stats": "Статистика",
+    "gui.records": "Рекорды",
     "gui.done": "Готово",
     "gui.back": "Назад",
     "gui.cancel": "Отмена",
@@ -361,7 +363,12 @@ const STRINGS = {
   }
 };
 
+// The visitor's own name, if they have given one (src/who.js), instead of "Guest".
+let player = "";
+export const setPlayer = (name) => { player = name; };
+
 export function t(key, ...args) {
+  if (key === "chat.player" && player) return player;
   let text = STRINGS[settings.lang]?.[key] ?? STRINGS.en[key] ?? key;
   for (const arg of args) text = text.replace("%s", arg);
   return text;

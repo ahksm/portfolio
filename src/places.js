@@ -247,3 +247,5 @@ export const MEMORIES = {
   jukebox: [-9, 29, 34], // beside the shrine
   pillar: { from: [-20, 50, -29], to: [-20, 55, -29] } // dirt under one's own feet, to look around
 };
+// The tables of the best results by the mini-games: the middle of the board, where it faces (yaw: 0 south, 90 west).
+export const TABLES = {};

@@ -18,7 +18,8 @@ export default defineConfig({
       AI: bindings.ai(), // the residents answer (worker/talk.js)
       DB: bindings.d1({ name: "akasymov-portfolio", id: "6fc4c673-a4e5-4e35-b23c-a95b011b6ca3" }), // visits and talks (worker/visits.js)
       TALK_LIMIT: bindings.rateLimit({ namespace: "7001", simple: { limit: 10, period: 60 } }), // from one address
-      VISIT_LIMIT: bindings.rateLimit({ namespace: "7002", simple: { limit: 20, period: 60 } })
+      VISIT_LIMIT: bindings.rateLimit({ namespace: "7002", simple: { limit: 20, period: 60 } }),
+      PLAYER_LIMIT: bindings.rateLimit({ namespace: "7003", simple: { limit: 40, period: 60 } }) // names and results
     },
     triggers: [triggers.scheduled({ schedule: "17 3 * * *" })] // old rows go
   }

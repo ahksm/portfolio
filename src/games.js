@@ -104,6 +104,7 @@ export function games(game) {
   function keep({ def }, result) {
     const before = progress.best[def.id], record = before === undefined || (def.more ? result > before : result < before);
     if (record) { progress.best[def.id] = result; saveProgress(); }
+    game.emit("result", def.id, result);
     return { record, before };
   }
   function finish(result = run.ticks) {
@@ -143,8 +144,8 @@ export function games(game) {
   }
 
   function board() {
-    const { def } = run, best = progress.best[def.id], show = def.show ?? clock;
-    const rows = [...(def.noClock ? [] : [[pick(TEXT.time), clock(run.ticks)]]), ...(def.rows?.(run) ?? []), ...(best === undefined ? [] : [[pick(TEXT.best), show(best)]])];
+    const { def } = run, best = progress.best[def.id], show = def.show ?? clock, first = game.scores?.top(def.id)[0];
+    const rows = [...(def.noClock ? [] : [[pick(TEXT.time), clock(run.ticks)]]), ...(def.rows?.(run) ?? []), ...(best === undefined ? [] : [[pick(TEXT.best), show(best)]]), ...(first ? [[`1. ${first[0]}`, show(first[1])]] : [])];
     gui.sidebar(pick(def.name).toUpperCase(), rows);
     const text = def.bar ? def.bar(run) : clock(run.ticks);
     if (text !== null) gui.actionBar(text, true);
@@ -169,9 +170,9 @@ export function games(game) {
   gui.pauseButtons(() => (run ? [[pick(TEXT.leave), () => leave()]] : []));
 
   game.games = {
-    add(def) { defs.set(def.id, def); return { start: () => start(def) }; },
+    add(def) { def.show ??= clock; defs.set(def.id, def); return { start: () => start(def) }; },
     start: (id) => enter(defs.get(id)),
-    leave, best: (id) => progress.best[id],
+    leave, best: (id) => progress.best[id], def: (id) => defs.get(id),
     get running() { return run; }
   };
 }

@@ -1,42 +1,51 @@
 // Tells akasymov that somebody has been here: /api/visit (worker/visits.js) gets a few words at the start
-// and a summary when the page is put away. No cookies, nothing that follows the visitor to other sites;
-// browsers that ask not to be tracked are left alone. The owner opens /?me once and is not counted.
+// and a summary when the page is put away. Opening the page again within a day goes on with the same visit.
+// Nothing follows the visitor to other sites; browsers that ask not to be tracked are left alone.
+// The owner has a button under every message, it opens /?me=... and that browser is not counted any more.
 import { settings } from "../settings.js";
 import { progress } from "../progress.js";
 
-const MINE = "voxelMe", WAIT = 6000;
+const MINE = "voxelMe", VISIT = "voxelVisit", WAIT = 6000, STAYED = 30000, DAY = 24 * 3600 * 1000;
+const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } };
+const send = (data) => navigator.sendBeacon("/api/visit", new Blob([JSON.stringify(data)], { type: "application/json" }));
 
 export function visits(game) {
-  const mine = () => { try { return Boolean(localStorage.getItem(MINE)); } catch { return false; } };
-  const address = new URL(window.location.href);
+  if (!crypto.randomUUID) return;
+  const address = new URL(window.location.href), before = load(VISIT) ?? {}, visitor = before.visitor ?? crypto.randomUUID();
   if (address.searchParams.has("me")) {
-    try { localStorage.setItem(MINE, "1"); } catch { /* private mode */ }
+    store(MINE, 1);
+    const id = address.searchParams.get("me");
+    if (id) send({ mine: id, visitor });
     address.searchParams.delete("me");
     window.history.replaceState(null, "", address);
   }
-  if (mine() || navigator.webdriver || navigator.globalPrivacyControl || navigator.doNotTrack === "1" || !crypto.randomUUID || !/^https/.test(address.protocol)) return;
+  if (load(MINE) || navigator.webdriver || navigator.globalPrivacyControl || navigator.doNotTrack === "1" || !/^https/.test(address.protocol)) return;
 
-  const id = crypto.randomUUID(), seen = { sections: new Set(), projects: new Set(), games: new Set(), links: new Set() };
+  const same = before.id && Date.now() - before.since < DAY, id = same ? before.id : crypto.randomUUID(), since0 = same ? before.since : Date.now();
+  const seen = Object.fromEntries(["sections", "projects", "games", "links"].map((name) => [name, new Set(same ? before[name] : [])]));
   game.talk.visit = id;
-  let here = 0, since = document.visibilityState === "visible" ? performance.now() : 0, played = false, told = false;
-  const lucky = progress.lucky.length;
+  let here = same ? before.here : 0, since = document.visibilityState === "visible" ? performance.now() : 0, played = Boolean(same && before.played), told = false;
+  const opened = performance.now(), lucky = progress.lucky.length;
   let came = "";
   try { came = document.referrer && new URL(document.referrer).hostname; } catch { /* not an address */ }
   if (came === address.hostname) came = "";
-  came ||= (address.searchParams.get("utm_source") ?? "").slice(0, 60);
+  came ||= (address.searchParams.get("utm_source") ?? "").slice(0, 60) || (same && before.came) || "";
 
   const time = () => here + (since ? performance.now() - since : 0);
   function tell(over = false) {
-    if (!told && time() < WAIT && !played) return; // a page closed at once is not a visit
+    if (!told && performance.now() - opened < WAIT && !entered) return; // a page closed at once is not a visit
     told = true;
     if (progress.lucky.length > lucky) seen.games.add("lucky");
-    const data = { id, over, played, seconds: Math.round(time() / 1000), day: progress.days.length, lang: settings.lang, touch: document.body.classList.contains("touch"), from: came.replace(/^www\./, "") };
+    const data = { id, visitor, over, played, seconds: Math.round(time() / 1000), day: progress.days.length, lang: settings.lang, touch: document.body.classList.contains("touch"), from: came.replace(/^www\./, "") };
     for (const [name, values] of Object.entries(seen)) data[name] = [...values];
-    navigator.sendBeacon("/api/visit", new Blob([JSON.stringify(data)], { type: "application/json" }));
+    send(data);
+    store(VISIT, { visitor, id, since: since0, here: time(), played, came, ...Object.fromEntries(Object.keys(seen).map((name) => [name, data[name]])) });
   }
 
-  window.setTimeout(tell, WAIT + 100);
-  game.on("entered", () => { if (!played) { played = true; tell(); } });
+  for (const wait of [WAIT, STAYED]) window.setTimeout(() => { if (since) tell(); }, wait + 100);
+  let entered = false;
+  game.on("entered", () => { if (!entered) { entered = played = true; tell(); } });
   game.on("read", (section, project) => { seen.sections.add(section); if (project) seen.projects.add(project); });
   game.on("game", (which, state) => { if (state === "start") seen.games.add(which); });
   game.on("childhood", (there) => { if (there) seen.games.add("portal"); });

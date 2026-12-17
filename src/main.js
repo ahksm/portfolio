@@ -371,6 +371,7 @@ playerView = camera.quaternion.clone();
 function play() {
   if (!ready) return;
   const fromTitle = gui.atTitle;
+  if (fromTitle && game.askName?.(play)) { audio.unlock(); return; }
   gui.close();
   audio.unlock();
   if (fromTitle) {

@@ -151,14 +151,14 @@ class Painter {
     this.rect(x, y, 1, h, WHITE); this.rect(x + w - 1, y, 1, h, WHITE);
   }
 
-  button(label, x, y, w, target) {
+  button(label, x, y, w, target, h = 20) {
     const draw = (name) => {
-      this.slices(name, [0, 3, 197, 200], [0, 20], [x, x + 3, x + w - 3, x + w], [y, y + 20]);
+      this.slices(name, [0, 3, 197, 200], [0, 3, 17, 20], [x, x + 3, x + w - 3, x + w], [y, y + 3, y + h - 3, y + h]);
       const text = fit(label, w - 8);
-      this.text(text, x + Math.floor((w - measure(text)) / 2), y + 6);
+      this.text(text, x + Math.floor((w - measure(text)) / 2), y + Math.floor(h / 2) - 4);
     };
     draw(BUTTON);
-    this.hot(x, y, w, 20, target, () => draw(BUTTON_LIT));
+    this.hot(x, y, w, h, target, () => draw(BUTTON_LIT));
   }
   // `around` widens the place to hit, for fingers.
   spriteButton(name, lit, x, y, w, h, target, around = 0) {
@@ -259,28 +259,30 @@ function skills({ lang, portfolio }, box) {
   return paginate(rows, box.h, 4).map((draw) => ({ height: draw.height, draw: (p) => draw(p, box.y) }));
 }
 
-function contact({ lang, portfolio }, box) {
-  const words = WORDS[lang];
+function contact({ lang, portfolio, finger }, box) {
+  const words = WORDS[lang], tall = finger || 20;
   const { telegram, email, github } = portfolio.links;
   const center = (w) => box.x + Math.floor((box.w - w) / 2);
   const intro = wrap(words.intro, box.w);
   const blocks = [{ h: intro.length * LINE, draw: (p, y) => intro.forEach((line, i) => p.text(line, center(measure(line)), y + i * LINE, YELLOW)) }];
-  const w = Math.min(box.w, 300);
+  const pairs = finger && box.w > box.h * 1.5; // two in a row where the panel is low
+  const w = pairs ? Math.floor((box.w - 4) / 2) : Math.min(box.w, 300);
   const main = [["Telegram", telegram], ["Email", email], ["GitHub", github]].filter(([, href]) => href).map(([name, href]) => {
     const label = `${name}: ${host(href)}`;
     return { label: measure(label) <= w - 8 ? label : host(href), href };
   });
   if (portfolio.resume) main.push({ label: words.resume, href: portfolio.resume });
-  for (const { label, href } of main) blocks.push({ h: 20, draw: (p, y) => p.button(label, center(w), y, w, { href }) });
+  if (pairs) for (let i = 0; i < main.length; i += 2) blocks.push({ h: tall, draw: (p, y) => main.slice(i, i + 2).forEach(({ label, href }, k) => p.button(label, box.x + k * (w + 4), y, w, { href }, tall)) });
+  else for (const { label, href } of main) blocks.push({ h: tall, draw: (p, y) => p.button(label, center(w), y, w, { href }, tall) });
 
   const live = portfolio.projects.filter((project) => project.live && !project.paused).map((project) => ({ label: host(project.live), href: project.live }));
   const cell = Math.max(...live.map(({ label }) => measure(label))) + 16;
   const rows = Math.ceil(live.length / Math.floor((box.w + 4) / (cell + 4)));
   const columns = Math.ceil(live.length / rows);
-  blocks.push({ h: 12 + rows * 24 - 4, gap: 8, draw(p, y) {
+  blocks.push({ h: 12 + rows * (tall + 4) - 4, gap: 8, draw(p, y) {
     const left = center(columns * (cell + 4) - 4);
     p.text(words.live, left, y, GRAY);
-    live.forEach(({ label, href }, i) => p.button(label, left + (i % columns) * (cell + 4), y + 12 + Math.floor(i / columns) * 24, cell, { href }));
+    live.forEach(({ label, href }, i) => p.button(label, left + (i % columns) * (cell + 4), y + 12 + Math.floor(i / columns) * (tall + 4), cell, { href }, tall));
   } });
   return paginate(blocks, box.h, 4).map((draw) => ({ height: draw.height, draw: (p) => draw(p, box.y) }));
 }
@@ -303,7 +305,7 @@ function tags(list, width) {
   } };
 }
 
-function projects({ lang, portfolio, imageOf }, box) {
+function projects({ lang, portfolio, imageOf, finger }, box) {
   const words = WORDS[lang];
   const screenshot = (p, project, x, y, w, h) => {
     p.rect(x, y, w, h, "#373737"); p.rect(x + 1, y + 1, w - 1, h - 1, WHITE); p.rect(x + 1, y + 1, w - 2, h - 2, "#101010");
@@ -351,7 +353,7 @@ function projects({ lang, portfolio, imageOf }, box) {
 
     // Wide panel: the screenshot with its tags on the left, the story on the right.
     // Of all sizes of the screenshot, the largest that leaves room for both.
-    for (let shotW = Math.floor(box.w * 0.6); shotW > box.w * 0.4; shotW -= 6) {
+    for (let shotW = Math.floor(box.w * 0.6); shotW > box.w * (finger ? 0.27 : 0.4); shotW -= 6) {
       const shotH = Math.floor(shotW / 1.5), chips = tags(project.tags, shotW), right = box.w - shotW - 10;
       const top = head(project, right), blurb = wrap(inLang(project.blurb, lang), right);
       if (shotH + 5 + chips.h > box.h || top.h + 4 + blurb.length * LINE > box.h) continue;
@@ -433,7 +435,8 @@ function experience({ lang, portfolio, go }, box) {
         p.text(fit(inLang(job.company, lang), left - cell - 5), box.x + cell + 5, top, i === current ? YELLOW : WHITE);
         p.text(years, box.x + cell + 5, top + LINE, GRAY);
       }
-      p.hot(box.x, y, left, cell, { action: () => go(starts[i]) });
+      const room = Math.floor((step - cell) / 2); // no gaps between them for a finger
+      p.hot(box.x - 4, y - room, left + 8, cell + 2 * room, { action: () => go(starts[i]) }, () => p.outline(box.x, y, left, cell));
     });
   }
   return pages;
@@ -446,7 +449,7 @@ const ago = (date, lang) => {
   return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(-Math.floor(value), unit);
 };
 
-function github({ lang, portfolio, github: data }, box) {
+function github({ lang, portfolio, github: data, finger }, box) {
   const words = WORDS[lang];
   const links = [{ label: words.profile, href: portfolio.links.github }];
   if (!data?.calendar) {
@@ -456,7 +459,7 @@ function github({ lang, portfolio, github: data }, box) {
   links.push({ label: `${words.open} ${data.repos[0].name}`, href: data.repos[0].url });
 
   const narrow = box.w < 300;
-  const rowH = narrow ? 2 * LINE : LINE;
+  const rowH = narrow ? 2 * LINE : LINE, air = finger ? finger - rowH : 3; // between two rows
   const commitRow = (p, commit, y) => {
     const when = ago(commit.date, lang), end = measure(when);
     const repo = fit(commit.repo, narrow ? box.w - end - 8 : Math.min(96, Math.floor(box.w / 4))), start = narrow ? 0 : measure(repo) + 6;
@@ -464,7 +467,7 @@ function github({ lang, portfolio, github: data }, box) {
     p.text(repo, box.x, y + below, AQUA);
     p.text(fit(commit.message, box.w - start - (narrow ? 0 : end + 8)), box.x + start, y, WHITE);
     p.text(when, box.x + box.w - end, y + below, GRAY);
-    p.hot(box.x - 3, y - 2, box.w + 6, rowH + 3, { href: commit.url });
+    p.hot(box.x - 3, y - Math.ceil(air / 2), box.w + 6, rowH + air, { href: commit.url });
   };
 
   // ---- The wall: weeks from left to right, days from top to bottom ----
@@ -478,7 +481,12 @@ function github({ lang, portfolio, github: data }, box) {
     const label = next === undefined ? `${from}+ ${words.day}` : next - from > 1 ? `${from}–${next - 1}` : `${from}`;
     return { block, label, w: measure(label) + 10 + gap };
   });
-  const legendW = legend.reduce((sum, { w }) => sum + w, -gap);
+  let legendW = legend.reduce((sum, { w }) => sum + w, -gap);
+  if (legendW > box.w) { // "a day" does not fit on a narrow panel
+    const last = legend.at(-1), w = measure(`${ORES.at(-1)[0]}+`) + 10 + gap;
+    legendW += w - last.w;
+    Object.assign(last, { label: `${ORES.at(-1)[0]}+`, w });
+  }
   const beside = measure(totalText) + 12 + legendW <= box.w;
   const under = beside ? 0 : 15; // room for the legend below the wall
   const size = !narrow && box.h >= 12 + 7 * 16 + under ? 16 : 8;
@@ -488,11 +496,13 @@ function github({ lang, portfolio, github: data }, box) {
   const dayName = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", timeZone: "UTC" });
   const monthName = new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" });
 
+  const step = rowH + air, under = wallY + 7 * size + 6 + (beside ? 0 : 13) + (finger ? Math.floor(air / 2) - 2 : 0);
+  const beneath = Math.max(0, Math.floor((box.y + box.h - under + 3) / step)); // so many commits have room under the wall
+
   const wall = { title: words.weeks(weeks), links, draw(p) {
     p.text(totalText, box.x, box.y, YELLOW);
-    let below = wallY + 7 * size + 6;
     let x = box.x + box.w - legendW, y = box.y;
-    if (!beside) { x = box.x; y = below; below += 13; }
+    if (!beside) { x = box.x; y = wallY + 7 * size + 6; }
     for (const { block, label, w } of legend) {
       p.sprite(block, x, y - 1, 8, 8);
       p.text(label, x + 10, y, GRAY);
@@ -511,23 +521,24 @@ function github({ lang, portfolio, github: data }, box) {
         p.text(monthName.format(day(i)).replace(".", ""), x0, wallY - 11, GRAY);
       }
     }
-    const step = rowH + 3;
-    data.commits.slice(0, Math.max(0, Math.floor((box.y + box.h - below + 3) / step))).forEach((commit, i) => commitRow(p, commit, below + i * step));
+    data.commits.slice(0, beneath).forEach((commit, i) => commitRow(p, commit, under + i * step));
   } };
 
-  const list = (title, rows) => paginate(rows, box.h - 14, 3).map((draw) => ({ title, links, draw(p) {
+  const list = (title, rows) => paginate(rows, box.h - 14, finger ? 0 : 3).map((draw) => ({ title, links, draw(p) {
     p.text(title, box.x, box.y, YELLOW);
     draw(p, box.y + 14);
   } }));
-  const commits = list(words.latest, data.commits.map((commit) => ({ h: rowH + 2, draw: (p, y) => commitRow(p, commit, y + 1) })));
-  const repos = list(words.repos, data.repos.map((repo) => ({ h: rowH + 2, draw(p, y) {
+  const rest = data.commits.slice(beneath), alone = rest.length % Math.floor((box.h - 14) / finger) === 1; // no page for one of them
+  const commits = list(words.latest, (finger ? rest.slice(0, rest.length - Number(alone)) : data.commits).map((commit) => ({ h: finger || rowH + 2, draw: (p, y) => commitRow(p, commit, y + (finger ? Math.ceil(air / 2) : 1)) })));
+  const repos = list(words.repos, data.repos.map((repo) => ({ h: finger || rowH + 2, draw(p, top) {
+    const y = top + (finger ? Math.ceil(air / 2) - 1 : 0);
     const date = ago(repo.pushed, lang), long = `${words.pushed} ${date}`;
     const when = narrow && measure(repo.language) + 8 + measure(long) > box.w ? date : long, end = measure(when), below = narrow ? LINE : 0;
     const name = fit(repo.name, narrow ? box.w : box.w - end - 60);
     p.text(name, box.x, y + 1, WHITE);
     p.text(repo.language, box.x + (narrow ? 0 : measure(name) + 8), y + 1 + below, AQUA);
     p.text(when, box.x + box.w - end, y + 1 + below, GRAY);
-    p.hot(box.x - 3, y - 1, box.w + 6, rowH + 3, { href: repo.url });
+    p.hot(box.x - 3, y + 1 - Math.ceil(air / 2), box.w + 6, rowH + air, { href: repo.url });
   } })));
   return [wall, ...commits, ...repos];
 }
@@ -537,11 +548,12 @@ const BUILDERS = { about, projects, experience, skills, contact, github };
 // How big the panel is in GUI pixels, and how many pixels of the picture one of them takes.
 // width and height are those of the picture, ratio is its number of pixels per CSS pixel.
 export function panelSize(width, height, ratio, touch) {
-  const px = touch ? Math.max(1, Math.round(1.5 * ratio)) : Math.max(2, Math.floor(Math.min(width / 533, height / 300)));
+  // On phones about 1.5 CSS pixels, also where the picture has been made coarser to keep it smooth.
+  const whole = Math.max(1, Math.round(1.5 * ratio)), px = touch ? (Math.abs(whole / ratio - 1.5) < 0.2 ? whole : 1.5 * ratio) : Math.max(2, Math.floor(Math.min(width / 533, height / 300)));
   const upright = height > width;
   return {
-    px,
-    w: Math.max(200, Math.min(480, Math.floor(width * (touch ? 0.94 : 0.86) / px))),
+    px, finger: touch ? Math.ceil(44 * ratio / px) : 0, // a finger needs 44 CSS pixels
+    w: Math.max(200, Math.min(touch ? 540 : 480, Math.floor(width * (touch ? 0.94 : 0.86) / px))),
     h: Math.max(150, Math.min(upright ? 460 : 300, Math.floor(height * (touch ? (upright ? 0.82 : 0.9) : 0.74) / px)))
   };
 }
@@ -573,19 +585,20 @@ export function namePlaque(portfolio, lang) {
 // github, imageOf(project), go(page), close() }; github is null while it loads and
 // false when it failed. Returns { canvas, rects, pages, page, project, key, hover(rect | null),
 // ticking (it shows the time and wants to be drawn anew every second) }.
-export function drawPanel(section, page, env, { w, h, scale }) {
+export function drawPanel(section, page, env, { w, h, scale, finger = 0 }) {
+  env.finger = finger; // so high are buttons and rows on phones, 0 with a mouse
   const words = WORDS[env.lang];
   const boxFor = (footer) => ({ x: 16, y: 24, w: w - 32, h: h - 39 - footer });
   // The footer holds the link buttons and the page arrows: in one row, or in two on a
   // narrow panel. Without either there is none.
   const arrow = env.touch ? { w: 46, h: 26 } : { w: 23, h: 13 };
-  const rowH = env.touch ? 28 : 21;
+  const tall = finger || 20, rowH = finger ? finger + 4 : 21;
   let pages = BUILDERS[section.id](env, boxFor(0));
   const hasLinks = pages.some(({ links }) => links?.length), paged = pages.length > 1;
   const pager = 2 * arrow.w + 12 + measure("00/00");
   const linkW = ({ label }) => Math.max(80, measure(label) + 16);
   const stacked = hasLinks && pages.some(({ links = [] }) => links.reduce((sum, link) => sum + linkW(link) + 4, 0) > w - 14 - pager);
-  const footer = hasLinks || paged ? (stacked ? rowH + 22 : rowH) : 0;
+  const footer = hasLinks || paged ? (stacked ? rowH + tall + 2 : rowH) : 0;
   if (footer) pages = BUILDERS[section.id](env, boxFor(footer));
   else if (pages[0].height) { // a short text gets a low panel
     h -= boxFor(0).h - pages[0].height;
@@ -621,12 +634,12 @@ export function drawPanel(section, page, env, { w, h, scale }) {
     if (!stacked) right = from - 4;
   }
   if (links.length) {
-    const y = h - 6 - footer + (stacked ? 0 : Math.floor((rowH - 21) / 2)) + 1;
+    const y = h - 6 - footer + (stacked ? 0 : Math.floor((rowH - tall - 1) / 2)) + 1;
     const free = right - 7 - 4 * (links.length - 1), wanted = links.reduce((sum, link) => sum + linkW(link), 0);
     let x = 7;
     for (const link of links) {
       const width = Math.floor(stacked || wanted > free ? free / links.length : linkW(link));
-      p.button(link.label, x, y, width, { href: link.href });
+      p.button(link.label, x, y, width, { href: link.href }, tall);
       x += width + 4;
     }
   } else if (paged && !env.touch && measure(words.flip) < right - 9) p.text(words.flip, 9, h - 20, TITLE, { shadow: false });

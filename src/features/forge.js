@@ -99,6 +99,7 @@ export function forge(game) {
   }
 
   function strike(ore, found) {
+    if (touch.hold) touch.hold.used = true;
     const [x, y, z] = ore.at;
     ore.idle = 0;
     ore.done += 1;

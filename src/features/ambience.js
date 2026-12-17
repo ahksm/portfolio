@@ -88,7 +88,7 @@ export function ambience(game) {
   let ticks = 0, glided = 0;
   game.on("entered", () => { if (!navigator.connection?.saveData) audio.preload(...SOON); });
   game.onFrame((delta) => {
-    if (game.gui.atTitle) { quiet(); return; }
+    if (game.gui.atTitle || game.hush) { quiet(); near = []; return; } // hush: somebody has made the world hold its breath
     if ((seconds += delta) < 0.1) return;
     const passed = seconds;
     seconds = 0;

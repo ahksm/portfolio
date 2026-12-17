@@ -104,7 +104,7 @@ export function companion(game) {
       if (Math.hypot(player.pos.x - x, player.pos.y - y, player.pos.z - z) < 3.5) { mode = "beside"; left = 20; dance = 2.5; } // here it is
     } else {
       const place = beside(side);
-      if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.copy(player.pos).setY(player.pos.y + 2.1); }
+      if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no room: behind the visitor
       // It stays where it is while the visitor stands and looks around.
       if (goal.distanceTo(place) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(place);
     }
@@ -122,6 +122,9 @@ export function companion(game) {
     ahead.copy(pos).addScaledVector(speed, delta);
     if (free(ahead) || !free(pos)) pos.copy(ahead);
     else { pos.y += 2 * delta; speed.multiplyScalar(0.7); }
+
+    // In a narrow place it may brush past the eyes; nobody wants a screen full of blue.
+    allay.object.visible = eye.copy(pos).setY(pos.y + 0.35).distanceTo(camera.position) > (allay.object.visible ? 1.1 : 1.3);
 
     const moving = Math.hypot(speed.x, speed.z);
     allay.walk.speed = Math.min(1, moving / 5); allay.walk.at += allay.walk.speed * delta * 20;

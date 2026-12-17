@@ -29,13 +29,14 @@ export default function square(map) {
 }
 
 function ground(map) {
-  const stones = blend({ polished_andesite: 6, andesite: 1 });
+  const stones = blend({ polished_andesite: 6, andesite: 1 }), paved = /diorite|andesite|stone|terracotta|planks/;
   for (let x = -9; x <= EAST; x += 1) for (let z = LAST; z <= FIRST; z += 1) {
     if (x < west(Math.min(z, SEAM))) continue;
     // Nothing of what stood here before: bushes, lamps, steps.
-    for (let y = 50; y <= 64; y += 1) if (map.name(x, y, z) && !(x >= 19 && z >= -17) && !(x < -7 && y > 56)) map.set(x, y, z, null);
-    const way = x >= WAY[0] && x <= WAY[1], across = z >= -13; // the way to the club; the street along the gardens
-    map.set(x, 49, z, way || across ? (way && (x === WAY[0] || x === WAY[1]) && !across ? "stone_bricks" : stones(x, 49, z)) : "grass_block");
+    for (let y = 50; y <= 64; y += 1) if (map.name(x, y, z) && !(x >= 19 && z >= -17) && !(x < -7 && y > 56) && !(x >= 17 && y >= 54 && /leaves|_wood$|_log$/.test(map.name(x, y, z)))) map.set(x, y, z, null);
+    // The way to the club is new; where the island had a pavement before, it stays.
+    const way = x >= WAY[0] && x <= WAY[1], old = paved.test(map.name(x, 49, z) ?? "") && z > SEAM;
+    if (!old) map.set(x, 49, z, way || z >= -13 ? (way && (x === WAY[0] || x === WAY[1]) && z < -13 ? "stone_bricks" : stones(x, 49, z)) : "grass_block");
     if (!map.name(x, 48, z)) map.set(x, 48, z, "dirt");
     if (way && z >= -33) map.sweep(x, z);
   }

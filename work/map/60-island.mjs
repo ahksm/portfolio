@@ -25,14 +25,16 @@ export default function island(map) {
 function well(map) {
   const [x, z] = MINE.lift;
   for (let dx = -1; dx <= 1; dx += 1) for (let dz = -1; dz <= 1; dz += 1) if (dx || dz) {
-    map.set(x + dx, 49, z + dz, "stone_bricks"); map.sweep(x + dx, z + dz); map.fill([x + dx, 50, z + dz], [x + dx, 54, z + dz], null);
+    if (!map.name(x + dx, 49, z + dz)) map.set(x + dx, 49, z + dz, "stone_bricks");
+    map.sweep(x + dx, z + dz); map.fill([x + dx, 50, z + dz], [x + dx, 54, z + dz], null);
     if (dz) map.set(x + dx, 50, z + dz, dx ? "ny_fence_post" : "ny_fence");
   }
   const [[hx, hy, hz], [gx, , gz]] = MINE.hole;
   for (let a = hx - 1; a <= gx + 1; a += 1) for (let b = hz - 1; b <= gz + 1; b += 1) {
     const ew = a < hx || a > gx, ns = b < hz || b > gz;
     if (!ew && !ns) continue;
-    map.set(a, hy, b, chance(a, hy, b) < 0.5 ? "cracked_stone_bricks" : "stone_bricks"); map.sweep(a, b);
+    if (!map.name(a, hy, b)) map.set(a, hy, b, "cracked_stone_bricks");
+    map.sweep(a, b);
     map.fill([a, hy + 1, b], [a, hy + 3, b], null);
     if (a === gx && b === hz - 1) continue; // somebody has taken a piece out of the fence
     map.set(a, hy + 1, b, ew && ns ? "ny_fence_post" : `ny_fence[facing=${ns ? "south" : "east"}]`);
@@ -43,10 +45,15 @@ function well(map) {
 
 // A path behind the northern house to a deck over the void.
 function range(map) {
-  const floor = blend({ spruce_planks: 5, stripped_spruce_wood: 1 });
+  // Planks only where the ground of the island ends.
+  const planks = blend({ spruce_planks: 5, stripped_spruce_wood: 1 }), floor = (x, y, z) => (/stone|terracotta|andesite|granite|grass_block|clay/.test(map.name(x, y, z) ?? "") ? undefined : planks(x, y, z));
   for (const x of [9, 10]) {
-    map.fill([x, 50, -40], [x, 55, -19], (a, y, z) => (z < -23 || y > 49 ? (map.name(a, y, z) ? null : undefined) : undefined));
-    for (let z = -35; z <= -20; z += 1) { const y = z > -24 ? 49 : z === -24 ? 50 : 51; map.set(x, y, z, z === -24 || z === -25 ? "spruce_stairs[facing=north]" : y === 49 ? "packed_mud" : floor(x, y, z)); map.set(x, y - 1, z, "spruce_planks"); }
+    map.fill([x, 50, -40], [x, 55, -19], (a, y, z) => (map.name(a, y, z) && (y < 53 || !/leaves|_wood$/.test(map.name(a, y, z))) && !(y === 50 && z < -24) && !(y === 51 && z < -25) ? null : undefined));
+    for (let z = -35; z <= -20; z += 1) {
+      const y = z > -24 ? 49 : z === -24 ? 50 : 51, state = z === -24 || z === -25 ? "spruce_stairs[facing=north]" : y === 49 ? (map.name(x, y, z) ? undefined : "packed_mud") : floor(x, y, z);
+      if (state) map.set(x, y, z, state);
+      if (!map.name(x, y - 1, z)) map.set(x, y - 1, z, "spruce_planks");
+    }
   }
   for (let z = -35; z <= -25; z += 1) { map.set(11, 51, z, "stripped_spruce_log[axis=z]"); map.set(11, 52, z, "spruce_fence"); if (z % 5 === 0) map.set(11, 53, z, "lantern"); }
   map.fill([-3, 51, -40], [11, 51, -35], floor); map.fill([-3, 52, -40], [11, 56, -35], (x, y, z) => (map.name(x, y, z) && z > -41 && !(z === -35 && x < 8) ? null : undefined));
@@ -85,12 +92,13 @@ function wood(map) {
   map.set(x, y, z0 - 2, "gold_block"); map.set(x, y, z1 + 2, "netherrack"); map.set(x, y + 1, z1 + 2, "stone_brick_wall"); map.set(x - 1, y, z1 + 2, "stone_brick_stairs[facing=east]"); map.set(x, y + 1, z0 - 2, "lantern");
 }
 
-// A kamakura among the slopes in the north-east: a round house of snow with a warm light in it, a mat, tea on a low table,
+// A kamakura under the old pine in the north-east: a round house of snow with a warm light in it, tea on a low table,
 // a candle in the niche over the entrance; children have built smaller ones beside it.
 function kamakura(map) {
-  const [cx, cy, cz] = [15, 48, -25], floor = cy + 1, R = 3.9;
-  map.fill([cx - 4, floor, cz - 4], [cx + 4, cy + 7, cz + 8], (x, y, z) => (map.name(x, y, z) ? null : undefined));
-  disc([cx, cz], 5, (x, z) => { map.set(x, cy, z, "snow_block"); if (!map.name(x, cy - 1, z)) map.set(x, cy - 1, z, "dirt"); });
+  const [cx, cy, cz] = [16, 48, -26], floor = cy + 1, R = 3.9;
+  // Room for the dome and a way to its entrance, nothing more: the branches of the pine stay.
+  map.fill([cx - 4, floor, cz - 4], [cx + 4, floor + 4, cz + 6], (x, y, z) => (map.name(x, y, z) && (Math.hypot(x - cx, z - cz) < R + 0.6 || (Math.abs(x - cx) < 2 && z > cz && y < floor + 3)) ? null : undefined));
+  disc([cx, cz], 4.6, (x, z) => { if (map.name(x, cy, z)) return; map.set(x, cy, z, "snow_block"); if (!map.name(x, cy - 1, z)) map.set(x, cy - 1, z, "dirt"); });
   // The dome: whole blocks, and layers of snow where the curve ends inside a block.
   const high = (x, z) => { const d = R * R - x * x - z * z; return d > 0 ? Math.sqrt(d) + 0.35 : 0; }, inner = (x, y, z) => Math.hypot(x, (y + 0.5) * 1.02, z) < 2.75;
   for (let x = -4; x <= 4; x += 1) for (let z = -4; z <= 4; z += 1) for (let y = 0, h = high(x, z); y < h; y += 1) {
@@ -102,13 +110,12 @@ function kamakura(map) {
   const RIM = [["snow_block", "snow_block", "snow[layers=2]"], [null, null, "snow_block"], [null, null, "snow_block", "snow[layers=5]"]]; // from the side to the middle
   for (const z of [3, 4]) for (let a = -2; a <= 2; a += 1) RIM[2 - Math.abs(a)].forEach((state, h) => map.set(cx + a, floor + h, cz + z, state));
   map.fill([cx - 1, floor, cz + 2], [cx + 1, floor + 1, cz + 2], null);
-  map.set(cx, floor + 2, cz + 4, "white_candle[lit=true]"); map.set(cx, floor + 1, cz + 3, null);
-  // Inside.
-  map.fill([cx - 1, floor, cz - 1], [cx + 1, floor, cz + 1], "red_carpet");
-  map.set(cx, floor, cz - 1, "chabudai_tea"); map.set(cx - 1, floor, cz - 1, "cushion_rust"); map.set(cx, floor, cz, "cushion_indigo"); map.set(cx - 1, floor, cz - 2, "andon"); map.set(cx, floor, cz - 2, "ny_kagami");
-  map.set(cx, floor + 2, cz - 1, "chochin_white");
-  for (let z = cz + 5; z <= -17; z += 1) for (const x of [cx - 1, cx]) if (map.name(x, 48, z) && !map.name(x, 49, z)) map.set(x, 48, z, "packed_mud");
-  for (const [x, z, facing] of [[cx - 4, cz + 6, "east"], [cx - 3, cz + 8, "east"], [cx + 3, cz + 7, "west"]]) if (map.name(x, cy, z)) glimmer(map, x, floor, z, `ny_kamakura[facing=${facing}]`);
+  map.set(cx, floor + 2, cz + 4, "white_candle[lit=true]");
+  // Inside. The middle is free: a present lies at the back wall.
+  disc([cx, cz], 2.8, (x, z, d) => { if (!map.name(x, floor, z)) map.set(x, floor, z, d < 0.6 ? "red_carpet" : "white_carpet"); });
+  map.set(cx - 1, floor, cz, "chabudai_tea[facing=east]"); map.set(cx - 1, floor, cz - 1, "cushion_rust"); map.set(cx - 1, floor, cz + 1, "cushion_indigo"); map.set(cx + 1, floor, cz - 2, "andon"); map.set(cx - 1, floor, cz - 2, "ny_kagami");
+  map.set(cx, floor + 2, cz, "chochin_white");
+  for (const [x, z, facing] of [[cx + 3, cz + 6, "west"], [cx + 4, cz + 8, "west"], [cx - 3, cz + 7, "east"]]) if (map.name(x, cy, z) && !map.name(x, floor, z)) glimmer(map, x, floor, z, `ny_kamakura[facing=${facing}]`);
 }
 
 // The temple in the south-west: notes to play on, a record player, gold from the old days.

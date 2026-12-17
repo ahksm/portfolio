@@ -56,10 +56,10 @@ export default function nostalgia(map) {
     map.fill([x0, y, z0], [x1 + 1, y + 3, z1 + 1], null);
     map.fill([x0, y - 1, z0], [x1, y - 1, z1], (x, _, z) => (x === mx && z === mz ? "water" : "farmland[moisture=7]"));
     map.fill([x0, y, z0], [x1, y, z1], (x, _, z) => (x === mx && z === mz ? null : "wheat[age=7]"));
-    for (let z = z0; z <= z1 + 1; z += 1) map.set(x1 + 1, y - 1, z, "oak_log[axis=z]");
-    for (let x = x0 - 1; x <= x1; x += 1) map.set(x, y - 1, z1 + 1, "oak_log[axis=x]");
+    for (let z = z0; z <= z1 + 1; z += 1) map.set(x1 + 1, y - 1, z, "stripped_dark_oak_log[axis=z]");
+    for (let x = x0 - 1; x <= x1; x += 1) map.set(x, y - 1, z1 + 1, "stripped_dark_oak_log[axis=x]");
     // Four posts and a roof of glass.
-    for (const [x, z] of [[x0 - 1, z1 + 1], [x1 + 1, z1 + 1], [x1 + 1, z0 - 1], [x0 - 1, z0 - 1]]) for (let h = y; h < y + 3; h += 1) if (!map.name(x, h, z) || SOFT.test(map.name(x, h, z))) map.set(x, h, z, "oak_fence");
+    for (const [x, z] of [[x0 - 1, z1 + 1], [x1 + 1, z1 + 1], [x1 + 1, z0 - 1], [x0 - 1, z0 - 1]]) for (let h = y; h < y + 3; h += 1) if (!map.name(x, h, z) || SOFT.test(map.name(x, h, z))) map.set(x, h, z, h === y ? "roof_post_foot" : "roof_post");
     map.fill([x0 - 1, y + 3, z0 - 1], [x1 + 1, y + 3, z1 + 1], (x, h, z) => (map.name(x, h, z) ? undefined : "glass"));
     map.need(...[0, 2, 4, 6, 7].map((stage) => `wheat[age=${stage}]`));
   }

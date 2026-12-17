@@ -10,11 +10,12 @@ export default function north(map) {
   // Trees go where their trunk stands: the great cherry moves, the pines of the north-east stay.
   const cherry = (x, y, z, n) => y > 52 && z < -33 && x >= 5 && x <= 27 && /pink|white_stained_glass|cherry|^icicle|spruce_(wood|log)/.test(n);
   const pine = (x, y, z, n) => y > 51 && x > 15 && z < -20 && /_leaves$|_log$|_wood$/.test(n);
-  // A fir of which only the crown was left over the igloo.
+  // The old pine beside the round house of snow stood on the seam: it moves with all its branches, but for the last rows
+  // over the new square.
   const crown = (x, y, z, n) => y > 52 && x >= 9 && x <= 20 && z >= -26 && z <= -15 && /leaves|_log$|_wood$|vine|^icicle/.test(n);
   map.move((x, y, z, name) => {
     const n = name ?? "";
-    if (crown(x, y, z, n)) return null;
+    if (crown(x, y, z, n)) return z <= SEAM ? [x, y, z - BY] : null;
     if (y > 56 && z > -22 && z <= SEAM && x <= -7) return undefined; // the corner of the studio's roof
     if (cherry(x, y, z, n)) return [x, y, z - BY];
     return inNorth(x, y, z) && !pine(x, y, z, n) ? [x, y, z - BY] : undefined;

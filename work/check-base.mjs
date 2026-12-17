@@ -20,3 +20,17 @@ for (const [name, [x0, y0, z0, x1, y1, z1]] of Object.entries(BOXES)) {
   console.log(`${name.padEnd(11)} kept ${(100 * kept / (kept + gone + changed)).toFixed(1)} %, changed ${changed}, removed ${gone}, added ${added}`);
   if (process.argv.includes("--list")) for (const [k, n] of [...what].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`   ${n} ${k}`);
 }
+// The same for the whole island with the northern quarter compared at its new place: there a block that was only moved is kept.
+if (numbers.length !== 6) {
+  const first = load("assets/imported/world.base.json"), last = load("assets/imported/world.json");
+  let kept = 0, all = 0; const lost = new Map();
+  for (const [key, name] of first) {
+    const [x, y, z] = key.split(",").map(Number);
+    if (y < 48) continue;
+    const at = inNorth(x, y, z) ? `${x},${y},${z - BY}` : key;
+    all += 1;
+    if (last.get(at) === name) kept += 1; else if (process.argv.includes("--lost")) { const k = `${Math.floor(Number(at.split(",")[0]) / 8) * 8},${Math.floor(y / 6) * 6},${Math.floor(Number(at.split(",")[2]) / 8) * 8}`; lost.set(k, (lost.get(k) ?? 0) + 1); }
+  }
+  console.log(`everything, the moved quarter at its new place: kept ${((100 * kept) / all).toFixed(1)} %, lost ${all - kept} of ${all}`);
+  for (const [k, n] of [...lost].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`   ${n} around ${k}`);
+}

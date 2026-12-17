@@ -60,6 +60,7 @@ function catPose(p, e, time) {
   }
   partly(p, is.happy, () => tail(p, 2.5, 2.9 + sin(flick * 2) * 0.15)); // the tail goes straight up
   partly(p, is.sit, () => {
+    p.all.y = -2; // the game lets it sink into the floor
     p.body.turn(PI / 4); p.body.y -= 4; p.body.z += 5;
     p.head.y -= 3.3; p.head.z += 1;
     p.tail1.at(0, 23, 6).turn(1.7278761); p.tail2.at(0, 22, 13.2).turn(2.670354 + sin(flick) * 0.12, sin(flick * 0.7) * 0.2);
@@ -68,25 +69,25 @@ function catPose(p, e, time) {
   });
   partly(p, is.groom, () => { // a paw goes to the mouth, the head goes to the paw
     const lick = sin(e.age * 0.55);
-    p.frontLegR.turn(-1.75 + lick * 0.12, 0.25); p.frontLegR.y -= 0.5;
-    p.head.turn(0.55 + lick * 0.16, 0.25, 0.2); p.head.y += 0.8;
+    p.frontLegR.turn(-1.95 + lick * 0.14, 0.3); p.frontLegR.at(-1.4, 17.6, -3.6);
+    p.head.turn(0.6 + lick * 0.18, 0.3, 0.2); p.head.y += 0.8;
   });
   partly(p, is.loaf, () => {
     const breath = sin(e.age * 0.09) * 0.12;
     p.body.y += 4 - breath; p.head.y += 3.4 - breath;
-    for (const leg of [p.backLegL, p.backLegR]) { leg.y += 3; leg.z -= 1; leg.rx = -1.35; }
+    for (const leg of [p.backLegL, p.backLegR]) { leg.y += 1.7; leg.z -= 1; leg.rx = -1.35; }
     for (const leg of [p.frontLegL, p.frontLegR]) { leg.y = 23.2; leg.z = -4; leg.rx = HALF; }
-    p.tail1.y = 22.4;
-    tail(p, HALF, HALF, 0.75, 1.9);
+    p.tail1.at(0.6, 22.9, 4);
+    tail(p, HALF, HALF, 0.5, 2.95); // wrapped around the side
   });
   partly(p, is.curl, () => { // asleep in a ball: head on the paws, the tail around it
     const breath = sin(e.age * 0.07) * 0.2;
     p.body.y += 4 - breath;
-    for (const leg of [p.backLegL, p.backLegR]) { leg.y += 3; leg.z -= 1; leg.rx = -1.35; }
+    for (const leg of [p.backLegL, p.backLegR]) { leg.y += 1.7; leg.z -= 1; leg.rx = -1.35; }
     for (const leg of [p.frontLegL, p.frontLegR]) { leg.y = 23.2; leg.z = -4; leg.rx = HALF; }
     p.head.at(3.4, 21.2, -6.6).turn(0.12, -2.3, 0.1);
-    p.tail1.at(1.2, 23, 7);
-    tail(p, HALF, HALF, 1.35, 2.7);
+    p.tail1.at(0.6, 23, 4);
+    tail(p, HALF, HALF, 0.42, 2.98);
   });
   partly(p, is.lie, () => { // on its side, as on the player's bed
     p.all.at(-8, -3, 2).turn(0, 0, HALF);
@@ -193,7 +194,7 @@ function babyFoxPose(p, e) {
     p.body.turn(-0.87); p.body.y += 1.2; p.body.z -= 1.6;
     p.leg0.turn(-HALF); p.leg0.y += 1; p.leg0.z -= 1.6; p.leg1.turn(-HALF); p.leg1.y += 1; p.leg1.z -= 1.6;
     p.leg2.z -= 1; p.leg3.z -= 1; p.leg2.rx = p.leg3.rx = -0.2;
-    p.head.y -= 0.6;
+    p.head.y -= 0.6; p.tail.rx += 0.87;
   });
   lookAround(p.head, e);
 }
@@ -208,7 +209,7 @@ function wolfPose(p, e) {
   p.leg0.rx = swing(e); p.leg1.rx = swing(e, 1.4, PI); p.leg2.rx = swing(e, 1.4, PI); p.leg3.rx = swing(e);
   p.tail.ry = swing(e);
   partly(p, is.sit, () => {
-    p.upperBody.at(-1, 16, -3).turn(1.2566371); p.body.at(0, 18, 0).turn(PI / 4); p.tail.at(-1, 21, 6);
+    p.upperBody.at(-1, 16, -3).turn(1.2566371); p.body.at(0, 18, 0).turn(PI / 4); p.tail.at(-1, 21, 6).turn(max(1.2, p.tail.rx), p.tail.ry);
     p.leg0.at(-2.5, 22.7, 2).turn(-HALF); p.leg1.at(0.5, 22.7, 2).turn(-HALF);
     p.leg2.at(-2.49, 17, -4).turn(-0.4712); p.leg3.at(0.51, 17, -4).turn(-0.4712);
   });
@@ -229,7 +230,7 @@ function puppyPose(p, e) {
     p.body.turn(-PI / 4); p.body.y += 2; p.body.z -= 1;
     p.leg0.turn(-HALF); p.leg1.turn(-HALF); for (const leg of [p.leg0, p.leg1]) { leg.y += 2; leg.z -= 1; }
     for (const leg of [p.leg2, p.leg3]) leg.rx = -0.3;
-    p.tail.y += 3; p.tail.z -= 0.6;
+    p.tail.y += 1.4; p.tail.z -= 0.6;
   });
   p.head.rz += (e.is.beg ?? 0) * 0.35;
   lookAround(p.head, e);
@@ -308,12 +309,7 @@ function parrotPose(p, e) {
 const BEAR_RIG = { loose: ["body"], parts: { body: { turn: [HALF, 0, 0] } } };
 function bearPose(p, e) {
   p.leg0.rx = swing(e); p.leg1.rx = swing(e, 1.4, PI); p.leg2.rx = swing(e, 1.4, PI); p.leg3.rx = swing(e);
-  partly(p, e.is.sit, () => {
-    p.body.turn(PI / 4); p.body.y += 1; p.body.z -= 2; p.head.y -= 4; p.head.z += 3;
-    for (const leg of [p.leg0, p.leg1]) { leg.turn(-HALF); leg.y += 6.5; leg.z -= 2; }
-    for (const leg of [p.leg2, p.leg3]) { leg.y -= 0.5; }
-  });
-  partly(p, e.is.sleep, () => { p.body.y += 7; p.head.y += 8.5; for (const leg of [p.leg0, p.leg1, p.leg2, p.leg3]) { leg.y += 7; leg.turn(-HALF); } });
+  partly(p, e.is.sleep, () => { p.body.y += 8 - sin(e.age * 0.05) * 0.3; p.head.y += 8.2; for (const leg of [p.leg0, p.leg1, p.leg2, p.leg3]) { leg.y = 18; leg.turn(-HALF); } });
   lookAround(p.head, e, 1 - (e.is.sleep ?? 0));
 }
 function cubPose(p, e) {

@@ -28,7 +28,7 @@ const TEXT = {
   on: { en: "Now only the time counts", ru: "Теперь только на время" },
   lost: { en: "You are out", ru: "Вы выбыли" },
   place: { en: "Place %n of %m, %s", ru: "Место %n из %m, %s" },
-  won: { en: "%s outlives everybody in TNT Run: %s", ru: "%s переживает всех в TNT Run: %s" },
+  won: { en: "%s is the last one standing in TNT Run: %s", ru: "%s держится дольше всех в TNT Run: %s" },
   back: { en: "To the start", ru: "К старту" }
 };
 // Nicknames as they were. speed: blocks a tick, ahead: how far it thinks, steady: how seldom it picks a bad way.

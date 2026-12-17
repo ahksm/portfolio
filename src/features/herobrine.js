@@ -15,8 +15,8 @@ const TEXT = {
   watched: { en: "Somebody is looking at you", ru: "Кто-то на вас смотрит" },
   removed: { en: "Removed Herobrine", ru: "Херобрин удалён" },
   version: { en: "Changelog, 1.21.10-hotfix-2:", ru: "Список изменений, 1.21.10-hotfix-2:" },
-  burning: { en: "It is burning already. Somebody is looking at you.", ru: "Уже горит. И кто-то на вас смотрит." },
-  calm: { en: "A quiet little fire. Your settings ask for less motion, and even Herobrine respects that.", ru: "Тихий маленький огонёк. В ваших настройках меньше движения, и даже Херобрин это уважает." }
+  burning: { en: "It is burning already.", ru: "Уже горит." },
+  calm: { en: "A quiet little fire.", ru: "Маленький тихий огонь." }
 };
 const CALM = window.matchMedia("(prefers-reduced-motion: reduce)");
 const AWAY = 11; // blocks: closer than this he is not there any more

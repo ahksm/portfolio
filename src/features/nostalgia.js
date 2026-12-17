@@ -14,13 +14,13 @@ const TEXT = {
   entering: { en: "Entering Childhood", ru: "Вход в детство" },
   leaving: { en: "Leaving Childhood", ru: "Выход из детства" },
   building: { en: "Building terrain", ru: "Строительство местности" },
-  packing: { en: "Packing up the good old days", ru: "Упаковываем старые добрые времена" },
+  packing: { en: "Getting out the old textures", ru: "Достаём старые текстуры" },
   welcome: {
-    en: ["It is 2011. No hunger, no sprinting, no code review.", "The portal takes you back whenever you have had enough. Or Mum calls you to dinner."],
-    ru: ["На дворе 2011 год. Нет ни голода, ни бега, ни код-ревью.", "Обратно через тот же портал. Когда надоест или когда мама позовёт ужинать."]
+    en: ["2011. There is no hunger yet, and no sprinting either.", "The same portal takes you back."],
+    ru: ["2011 год. Голода ещё нет, бегать ещё нельзя.", "Обратно — через тот же портал."]
   },
-  back: { en: "Back in the present. The bugs are in HD again.", ru: "Вы снова в настоящем. Баги опять в высоком разрешении." },
-  failed: { en: "The old textures got lost on the way. Try the portal again.", ru: "Старые текстуры потерялись по дороге. Попробуйте войти ещё раз." }
+  back: { en: "Back again. You can sprint here.", ru: "Вернулись. Тут опять можно бегать." },
+  failed: { en: "The old textures did not load. Try the portal again.", ru: "Старые текстуры не загрузились. Попробуйте войти ещё раз." }
 };
 const CALM = window.matchMedia("(prefers-reduced-motion: reduce)");
 const STAND = 24; // ticks one stands in the film before it takes one along; walking through is enough, too

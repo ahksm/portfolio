@@ -38,10 +38,10 @@ const TEXT = {
   level: { en: "akasymov turned %s", ru: "akasymov исполнилось %s" },
   // By the hole in the plaza.
   holes: [
-    { en: ["CAUTION", "Error 404:", "floor not found"], ru: ["ОСТОРОЖНО", "Ошибка 404:", "пол не найден"] },
-    { en: ["Do not jump.", "Seriously.", "OK, once."], ru: ["Не прыгать!", "Ну правда.", "Ладно, разок."] }
+    { en: ["CAUTION", "hole in", "the floor"], ru: ["ОСТОРОЖНО", "дыра", "в полу"] },
+    { en: ["Do not jump.", "Seriously.", "OK, fine."], ru: ["Не прыгать!", "Серьёзно.", "Ну ладно."] }
   ],
-  hole: { en: "A hole in production", ru: "Дыра в проде" }
+  hole: { en: "A hole", ru: "Дыра" }
 };
 
 const PIXEL = 5; // of the picture per pixel of the font

@@ -11,18 +11,18 @@ import { between, oneOf } from "../mobs.js";
 const TEXT = {
   ball: { en: "Snowball", ru: "Снежок" },
   party: { en: "Party Snowball", ru: "Праздничный снежок" },
-  card: { en: "Throw it at anything. Some of them throw back.", ru: "Бросайте во что угодно. Некоторые бросают в ответ." },
+  card: { en: "Throw it at anybody. Some throw back.", ru: "Бросайте в кого угодно. Некоторые отвечают." },
   hint: { en: "Click to throw, hold for more", ru: "Нажмите, чтобы бросить. Удерживайте — полетит очередь" },
   hintTouch: { en: "Tap where it should go, hold for more", ru: "Коснитесь места, куда бросить. Удерживайте — полетит очередь" },
   villager: {
-    en: ["Hrmm! That goes into your review.", "Hrmm. Was that a feature request?", "Hit. I will file it as \"works as intended\".", "Hrmm! The price has just gone up."],
-    ru: ["Хм-м! Запишу это вам в ревью.", "Хм-м. Это была хотелка или баг?", "Попали. Закрою как «так и задумано».", "Хм-м! Цена только что выросла."]
+    en: ["Hrmm!", "Hrmm! That is cold!", "Hrmm. I saw that.", "Hrmm! The prices have just gone up."],
+    ru: ["Хм-м!", "Хм-м! Холодно же!", "Хм-м. Я всё видел.", "Хм-м! Цены только что выросли."]
   },
   owner: {
-    en: ["Reproduced. Fixing it now.", "Nice throw! Catch the hotfix.", "Direct hit on the main thread."],
-    ru: ["Воспроизвёл. Чиню.", "Хороший бросок! Ловите хотфикс.", "Прямое попадание в основной поток."]
+    en: ["Hey!", "Not bad. Catch!", "Right on target."],
+    ru: ["Эй!", "Неплохо. Ловите!", "Метко."]
   },
-  golem: { en: "So that is how it is? Code freeze is over!", ru: "Ах вот как? Код-фриз окончен!" },
+  golem: { en: "So that is how it is?", ru: "Ах вот как?" },
   got: { en: "You have been hit by %s", ru: "В вас попал %s" }
 };
 const GRAVITY = 0.03, SPEED = 1.5, MOST = 40;

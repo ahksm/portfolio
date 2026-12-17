@@ -21,10 +21,10 @@ const TEXT = {
   steps: { en: "40 jumps to the tower", ru: "40 прыжков до башни" },
   // What the server says about the fifth, the tenth ... fall.
   jokes: {
-    5: { en: "%s fell 5 times. That's called testing.", ru: "%s упал уже 5 раз. Это называется тестирование." },
-    10: { en: "%s fell 10 times. Gravity works in production.", ru: "%s упал 10 раз. Гравитация в проде работает." },
-    20: { en: "%s fell 20 times. Blaming the lag.", ru: "%s упал 20 раз. Наверное, лаги." },
-    40: { en: "%s fell 40 times and still holds on. Respect.", ru: "%s упал 40 раз и не сдаётся. Уважаем." }
+    5: { en: "%s fell 5 times. It happens.", ru: "%s упал 5 раз. Бывает." },
+    10: { en: "%s fell 10 times. It is slippery up there.", ru: "%s упал 10 раз. Там и правда скользко." },
+    20: { en: "%s fell 20 times. Must be the lag.", ru: "%s упал 20 раз. Наверное, лаги." },
+    40: { en: "%s fell 40 times and keeps going. Respect.", ru: "%s упал 40 раз и не сдаётся. Уважение." }
   }
 };
 const key = (x, y, z) => `${x},${y},${z}`;

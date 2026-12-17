@@ -9,76 +9,76 @@ import { chestSkin } from "./presents.js";
 
 const TEXT = {
   found: { en: "Memories: %n of %m", ru: "Воспоминания: %n из %m" },
-  all: { en: "You remember everything. You had a happy childhood, or a very patient computer.", ru: "Вы вспомнили всё. У вас было счастливое детство или очень терпеливый компьютер." },
+  all: { en: "You remember all of it.", ru: "Вы вспомнили всё." },
 
   holeLabel: { en: "A Hole", ru: "Яма" },
   holeSign: { en: ["Never dig", "straight down", "(I did)"], ru: ["Никогда не копай", "под себя", "(я копал)"] },
-  holeLow: { en: ["We told you", "Ladder: free"], ru: ["Ну мы же", "писали"] },
-  holeClick: { en: ["Rule number one. It is written in lava.", "Rule number two: never dig straight up either."], ru: ["Правило номер один. Написано лавой.", "Правило номер два: вверх под собой тоже не копай."] },
+  holeLow: { en: ["Told you", "Ladder's here"], ru: ["Ну вот", "лестница тут"] },
+  holeClick: { en: ["Rule number one.", "Rule number two: never dig straight up either."], ru: ["Правило номер один.", "Правило номер два: над собой тоже не копай."] },
 
   generator: { en: "Cobblestone Generator", ru: "Генератор булыжника" },
   cobble: {
-    en: ["%n. Enough for a house in, let me see, an hour.", "%n. The lava is hot, the pickaxe is blunt, life is good.", "%n. Passive income, age eleven."],
-    ru: ["%n. На дом хватит примерно через час.", "%n. Лава греет, кирка тупится, жизнь прекрасна.", "%n. Первый пассивный доход в жизни."]
+    en: ["Cobblestone: %n.", "Cobblestone: %n. Not enough for a house yet.", "Cobblestone: %n. One could do this all evening."],
+    ru: ["Булыжник: %n.", "Булыжник: %n. На дом пока не хватит.", "Булыжник: %n. Можно так весь вечер."]
   },
-  stack: { en: "64! A full stack. A fullstack developer, if you like.", ru: "64! Полный стак. Вот так и становятся фулстеком." },
+  stack: { en: "Cobblestone: 64. A full stack.", ru: "Булыжник: 64. Полный стак." },
 
   wheat: { en: "Wheat", ru: "Пшеница" },
-  harvest: { en: ["Three of these make bread. Eight fields make breakfast.", "Planted again. Please do not jump on the beds."], ru: ["Из трёх будет хлеб. Из восьми грядок — завтрак.", "Засеяно снова. По грядкам просьба не прыгать."] },
-  young: { en: "Not ripe yet. Patience, farmer.", ru: "Ещё не созрело. Терпение, фермер." },
+  harvest: { en: ["Three of these make bread.", "Planted again. Please do not jump on the beds."], ru: ["Три таких — и будет хлеб.", "Засеяно снова. По грядкам не прыгайте."] },
+  young: { en: "Not ripe yet.", ru: "Ещё не созрела." },
 
   cake: { en: "Cake", ru: "Торт" },
   cakeSign: { en: ["This cake", "is not a lie"], ru: ["Этот тортик —", "не ложь"] },
   slices: {
-    en: ["It is real. It is moist.", "Still not a lie.", "Third slice. The experiment goes well.", "The testing is over. Have another.", "Nobody is watching. Almost nobody.", "One slice left for science.", "It was not a lie. Now it is a memory."],
-    ru: ["Настоящий. И сочный.", "Всё ещё не ложь.", "Третий кусок. Эксперимент идёт успешно.", "Испытания окончены, ешьте спокойно.", "Никто не смотрит. Почти никто.", "Остался один кусок. Для науки.", "Тортик не был ложью. Теперь он воспоминание."]
+    en: ["It is real.", "Second slice. Still real.", "Third.", "Fourth.", "Fifth. Nobody is watching.", "One slice left.", "There was a cake here."],
+    ru: ["Настоящий.", "Второй кусок. Всё ещё настоящий.", "Третий.", "Четвёртый.", "Пятый. Никто не смотрит.", "Остался один кусок.", "Здесь был торт."]
   },
 
-  jeb: { en: ["Named with a name tag. The tag knew some CSS.", "Wool of the colour of the moment. The moment was short."], ru: ["Назвали биркой, а бирка знала CSS.", "Шерсть модного цвета. Мода уже сменилась."] },
-  dinnerbone: { en: ["position: relative; transform: rotate(180deg).", "From down there everything else is upside down.", "Laid an egg. Gravity is thinking about it."], ru: ["transform: rotate(180deg), и никто не откатил.", "Это не она вверх ногами, это вы.", "Снесла яйцо. Гравитация думает, что с ним делать."] },
+  jeb: { en: ["Name a sheep jeb_ and this happens.", "Shear her and see what colour you get."], ru: ["Назовите овцу jeb_ — будет то же самое.", "Какого цвета будет шерсть, заранее не узнать."] },
+  dinnerbone: { en: ["Got the name Dinnerbone and turned over.", "She likes it that way.", "Laid an egg. Somewhere upwards."], ru: ["Назвали Dinnerbone, вот и перевернулась.", "Ей так удобно.", "Снесла яйцо. Куда-то вверх."] },
   toastName: { en: "Toast", ru: "Тост" },
-  toast: { en: ["The softest toast there is. Not for breakfast.", "Somebody lost him once, so now he is in the game for good."], ru: ["Самый мягкий тост. К завтраку не подавать.", "Когда-то он потерялся, и поэтому теперь живёт в игре всегда."] },
+  toast: { en: ["Toast. Very soft.", "The real Toast got lost one day. In the game he is still here."], ru: ["Тост. Очень мягкий.", "Настоящий Тост однажды потерялся. А в игре он остался."] },
   pig: { en: "Saddled Pig", ru: "Свинья под седлом" },
-  ride: { en: ["Off we go. Where to is up to the pig.", "Steering needs a carrot on a stick. There is no carrot.", "Faster than the bus. No, it is not."], ru: ["Поехали. Куда, решает свинья.", "Рулят удочкой с морковкой. Морковку уже съели.", "Быстрее, чем на маршрутке. Нет, не быстрее."] },
+  ride: { en: ["Off we go. The pig decides where to.", "To steer her you need a carrot on a stick.", "Walking is faster. This is more fun."], ru: ["Поехали. Куда — решает свинья.", "Чтобы рулить, нужна удочка с морковкой.", "Пешком быстрее. Так веселее."] },
 
   booth: { en: "Occupied", ru: "Занято" },
   boothDoor: { en: "Door", ru: "Дверь" },
   creeper: { en: "Creeper", ru: "Крипер" },
-  sorry: { en: ["Ssssorry...", "Ssssomebody's in here!", "Clossse the door, pleassse."], ru: ["Ссссорри...", "Сссовсем сстыд потеряли?", "Дверь сссзади прикройте."] },
+  sorry: { en: ["Ssss... occupied!", "Do you mind?", "Clossse the door, pleassse."], ru: ["Сссс... занято!", "Сссовсем стыд потеряли?", "Дверь прикройте, пожалуйссста."] },
 
   tnt: { en: "TNT", ru: "Динамит" },
   button: { en: "Do Not Press", ru: "Не нажимать" },
   tntSign: { en: ["DO NOT", "PRESS"], ru: ["НЕ", "НАЖИМАТЬ"] },
-  pressed: { en: ["Who could have resisted.", "You have four seconds to become somebody else's problem.", "It said do not press. In capitals."], ru: ["Никто бы не удержался.", "Четыре секунды, чтобы стать чужой проблемой.", "Написано же: не нажимать. Большими буквами."] },
-  restored: { en: "Restored from a backup. You do have backups, right?", ru: "Восстановлено из бэкапа. У вас же есть бэкапы?" },
+  pressed: { en: ["Run!", "And again. Run!", "The sign does say not to."], ru: ["Бегите!", "И снова. Бегите!", "На табличке же написано."] },
+  restored: { en: "All back in place. Until the next time.", ru: "Всё на месте. До следующего раза." },
 
   chest: { en: "Chest", ru: "Сундук" },
-  flesh: { en: ["Rotten Flesh x1. A night well spent.", "Still one piece of rotten flesh. The wolf did not want it either."], ru: ["Гнилая плоть, 1 шт. Ночь прошла не зря.", "Всё та же гнилая плоть. Её даже волк не взял."] },
+  flesh: { en: ["Rotten Flesh, 1. That is all.", "Still the same rotten flesh."], ru: ["Гнилая плоть, 1 шт. И всё.", "Всё та же гнилая плоть."] },
 
   log: { en: "A Forgotten Log", ru: "Забытое бревно" },
-  chopped: { en: ["Finally. It has been hanging there since 2011.", "And somebody puts it back every time."], ru: ["Ну наконец-то. Висело с 2011 года.", "И ведь кто-то каждый раз вешает обратно."] },
+  chopped: { en: ["It has been hanging there since 2011.", "Somebody puts it back every time."], ru: ["Висело тут с 2011 года.", "Кто-то каждый раз вешает обратно."] },
 
   diamond: { en: "Block of Diamond", ru: "Алмазный блок" },
-  burnt: { en: ["Into the lava. Of course it fell into the lava.", "Nine diamonds. A moment of silence, please.", "First cover the lava with cobblestone. Then the diamonds. Then."], ru: ["В лаву. Конечно же, в лаву.", "Девять алмазов. Минута молчания.", "Сначала засыпать лаву булыжником, потом алмазы. Сначала. Засыпать."] },
+  burnt: { en: ["Into the lava. All nine of them.", "A moment of silence.", "First cover the lava, then mine the diamonds."], ru: ["Упали в лаву. Все девять.", "Минута молчания.", "Сначала засыпать лаву, потом копать алмазы."] },
 
-  dirt: { en: "Suspicious Dirt", ru: "Подозрительная земля" },
+  dirt: { en: "Somebody's Wall", ru: "Чья-то стенка" },
   torch: { en: "The Last Torch", ru: "Последний факел" },
-  night: { en: ["Somebody sat here until sunrise. Ten minutes that took an hour.", "No wood, no coal, no door. Survived anyway."], ru: ["Тут кто-то сидел до рассвета. Десять минут тянулись целый час.", "Ни дерева, ни угля, ни двери. А ночь пережил."] },
-  dark: { en: "Out it goes. And behind the wall somebody groans.", ru: "Погас. И сразу за стеной кто-то застонал." },
+  night: { en: ["The first night: no wood, no coal, just dirt.", "Ten minutes of darkness. It felt like an hour."], ru: ["Первая ночь: ни дерева, ни угля, одна земля.", "Десять минут темноты, а казалось, что час."] },
+  dark: { en: "Out it goes. Somebody groans behind the wall.", ru: "Погас. За стеной кто-то застонал." },
 
   notchTag: { en: "Notch was here", ru: "Здесь был Нотч" },
-  apple: { en: ["An apple. He always had one with him.", "Another apple. Keeps the creeper away."], ru: ["Яблоко. У него всегда было с собой.", "Ещё яблоко. Кто яблоко в день съедает, у того криперов не бывает."] },
+  apple: { en: ["An apple. Notch always had one on him.", "Another apple."], ru: ["Яблоко. У Нотча оно всегда было с собой.", "Ещё одно яблоко."] },
 
   bed: { en: "Bed", ru: "Кровать" },
-  boom: { en: ["One does not sleep on netherrack.", "Good morning! The bed is now a cloud of feathers.", "[Intentional Game Design]"], ru: ["На адском камне не спят.", "С добрым утром! Кровать теперь облако перьев.", "[Так задумано разработчиками]"] },
+  boom: { en: ["Beds explode in the Nether.", "Yes, every time.", "[Intentional Game Design]"], ru: ["В Незере кровати взрываются.", "Да, каждый раз.", "[Так задумано разработчиками]"] },
 
   disc: { en: "Put on disc 11", ru: "Поставить пластинку 11" },
   stopDisc: { en: "Take out disc 11", ru: "Достать пластинку 11" },
   playing: { en: "Now Playing: 11 (cracked)", ru: "Сейчас играет: 11 (треснутая)" },
-  silence: { en: "It ends in the middle. It always did.", ru: "Обрывается на полуслове. Как всегда." },
+  silence: { en: "It breaks off here. Nobody knows what came next.", ru: "Тут запись обрывается. Что было дальше, никто не знает." },
 
   pillar: { en: "Dirt Pillar", ru: "Столб из земли" },
-  floating: { en: ["The rest stays up. Nobody ever asked why.", "Climbed up to look for home. Forgot how to get down."], ru: ["Остальное висит. И ни у кого никаких вопросов.", "Залез посмотреть, где дом. А слезать не подумал."] }
+  floating: { en: ["The rest just hangs there. That is normal.", "Easy to get up. Not so easy to get down."], ru: ["Остальное висит. Это нормально.", "Залезть легко. Слезть сложнее."] }
 };
 // The wool of the game, in the order of its own list; jeb_ goes through it, 25 ticks for each.
 const DYES = [0xe9ecec, 0xf07613, 0xbd44b3, 0x3aafd9, 0xf8c527, 0x70b919, 0xed8dac, 0x3e4447, 0x8e8e86, 0x158991, 0x792aac, 0x35399d, 0x724728, 0x546d1b, 0xa12722, 0x141519];

@@ -10,50 +10,50 @@ const PEOPLE = {
   sorevis: {
     skin: "villager/shepherd", name: { en: "Sorevis barber", ru: "Мастер Sorevis" },
     says: {
-      en: ["Hrmm. A haircut? Book on the web, in Telegram or in the app. It is all one API anyway.", "The AI answers the clients. I only cut. And say \"hrmm\".", "We used to be Orin. New sign, same scissors."],
-      ru: ["Хрм. Подстричься? Запись на сайте, в Telegram или в приложении. API всё равно один.", "Клиентам отвечает ИИ. Я только стригу. Ну и говорю «хрм».", "Раньше мы назывались Orin. Вывеска новая, ножницы те же."]
+      en: ["Hrmm. A haircut? Book in Telegram, in the app or on the site.", "At night the assistant answers the clients. I sleep.", "The sign used to say Orin."],
+      ru: ["Хрм. Подстричься? Записаться можно в Telegram, в приложении или на сайте.", "Ночью клиентам отвечает ассистент. А я сплю.", "Раньше на вывеске было написано Orin."]
     }
   },
   ayalito: {
     skin: "villager/butcher", name: { en: "Ayalito barista", ru: "Бариста Ayalito" },
     says: {
-      en: ["One coffee, one emerald. The machine has already updated the stock.", "Cartridges only by QR code. Puppy eyes do not scan.", "Route planned, crate packed, lot written down. Coffee is logistics, hrmm."],
-      ru: ["Один кофе — один изумруд. Автомат уже пересчитал остатки.", "Картридж отдам только по QR. Красивые глаза не сканируются.", "Маршрут построен, ящик собран, партия записана. Кофе — это логистика, хрм."]
+      en: ["One coffee, one emerald.", "I hand out cartridges by QR code. No code, no cartridge.", "Machine number three is running low. A car is on its way."],
+      ru: ["Один кофе — один изумруд.", "Картриджи выдаю по QR. Нет кода — нет картриджа.", "В третьем автомате кончается кофе. Машина уже едет."]
     }
   },
   anilay: {
     skin: "villager/librarian", name: { en: "Anilay keeper", ru: "Хранитель Anilay" },
     says: {
-      en: ["Hush, the episode is on. But do write in the chat: it survives even a deploy.", "Our SQL is raw. Like fish. Wait, that is for the cats.", "Coins for being active. No, I do not exchange them for emeralds."],
-      ru: ["Тише, серия идёт. Хотя в чат пишите: он переживёт даже деплой.", "SQL у нас сырой. Как рыба. Хотя нет, рыба — это к кошкам.", "За активность даём монеты. На изумруды не меняю, хрм."]
+      en: ["Shh, the episode is on.", "You can talk about it in the chat. No spoilers.", "You get coins for being active. I do not change them for emeralds."],
+      ru: ["Тише, серия идёт.", "Обсудить можно в чате. Только без спойлеров.", "За активность дают монеты. На изумруды не меняю."]
     }
   },
   montix: {
     skin: "villager/cartographer", name: { en: "Montix director", ru: "Режиссёр Montix" },
     says: {
-      en: ["Gold on black, nineteen pages. Hrmm, tasteful.", "Describe a picture and the AI will draw it. That is how I got my nose.", "Credits accepted. Emeralds... let us call that a partner program."],
-      ru: ["Золото на чёрном, девятнадцать страниц. Хрм, со вкусом.", "Опишите картинку, и ИИ её нарисует. Нос мне так и сделали.", "Принимаю кредиты. Изумруды... назовём это партнёрской программой."]
+      en: ["Describe a picture and I will draw it.", "I do videos too. Those take a little longer.", "I drew the nose myself."],
+      ru: ["Опишите картинку словами, а я нарисую.", "Видео тоже могу. Это чуть дольше.", "Нос себе я нарисовал сам."]
     }
   },
   ironlab: {
     skin: "villager/armorer", name: { en: "IronLab smith", ru: "Кузнец IronLab" },
     says: {
-      en: ["Site, portal, CRM and bot, all forged by one man. The anvil is still warm.", "The scheduler knows every time zone. Even that of the Nether.", "A password? The Mini App has none. Come right in."],
-      ru: ["Сайт, портал, CRM и бот. Всё выковал один человек, наковальня ещё тёплая.", "Планировщик знает все часовые пояса. Даже Незер.", "Пароль? В Mini App его нет. Проходите так."]
+      en: ["A site, a CRM, a bot. What shall we make?", "Need a call? I will send you the link to Zoom.", "No password needed. Come in."],
+      ru: ["Сайт, CRM, бот. Что куём?", "Нужен созвон? Ссылку на Zoom пришлю.", "Пароль не нужен, заходите."]
     }
   },
   kartext: {
     skin: "villager/none", asleep: true, name: { en: "Kartext seller", ru: "Продавец Kartext" },
     says: {
-      en: ["Zzz... hrmm? Sorry, closed. The project is on pause.", "One photo, and the listing writes itself. Only not today, sorry.", "Please leave the cobwebs. They are load-bearing."],
-      ru: ["Хр-р... а? Простите, закрыто. Проект на паузе.", "Одно фото — и карточка товара готова. Только не сегодня, извините.", "Паутину не трогайте, на ней всё держится."]
+      en: ["Zzz... hrmm? We are closed for now.", "One photo and the listing is ready. Not today, though.", "Leave the cobwebs, please."],
+      ru: ["Хр-р... а? Мы пока закрыты.", "Одно фото — и карточка товара готова. Но не сегодня.", "Паутину не трогайте, пожалуйста."]
     }
   },
   yours: {
     skin: "villager/farmer", title: { en: "Your project", ru: "Ваш проект" }, name: { en: "Estate agent", ru: "Риелтор" },
     says: {
-      en: ["Hrmm. The house is free. Your project could live here.", "Bright, warm, with a view of production. The deadline is negotiable.", "Moving in is quick: one message and the keys are yours."],
-      ru: ["Хрм. Дом свободен. Здесь может жить ваш проект.", "Светло, тепло, окна на прод. Дедлайн обсудим.", "Заселяем быстро: одно сообщение, и ключи ваши."]
+      en: ["The house is free. Quiet neighbours, except for the cats.", "The windows face the plaza. The snow gets cleared.", "If you need it for a project, write to akasymov."],
+      ru: ["Дом свободен. Соседи тихие, если не считать кошек.", "Окна на площадь, снег чистим.", "Если нужен под проект, пишите akasymov."]
     }
   }
 };

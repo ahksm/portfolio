@@ -8,9 +8,9 @@ import { wrap } from "../mobs.js";
 
 const NAME = { en: "Allay", ru: "Тихоня" };
 const TEXT = {
-  next: { en: (what) => `Next: ${what}. Follow me!`, ru: (what) => `Дальше: ${what}. Летим!` },
-  again: { en: (what) => `${what}, express delivery!`, ru: (what) => `${what}, экспресс-доставка!` },
-  done: { en: "Everything is read. Now we just hang out.", ru: "Всё прочитано. Теперь просто гуляем." }
+  next: { en: (what) => `Next: ${what}. This way!`, ru: (what) => `Дальше — ${what}. Сюда!` },
+  again: { en: (what) => `${what}. Here!`, ru: (what) => `${what}. Вот!` },
+  done: { en: "That was everything. Shall we just walk around?", ru: "Это было всё. Просто погуляем?" }
 };
 // In the order of a walk over the island; which project comes next depends on what has been read.
 const STOPS = [

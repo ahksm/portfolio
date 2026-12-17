@@ -17,10 +17,10 @@ const TEXT = {
   end: { en: "Terminus", ru: "Конечная" },
   endText: { en: "Please leave the carriage", ru: "Просьба освободить вагоны" },
   bye: {
-    en: "That was the whole line so far. The next station could be your company.",
-    ru: "Пока это вся ветка. Следующей станцией может стать ваша компания."
+    en: "No rails beyond this point yet.",
+    ru: "Дальше рельсы пока не проложены."
   },
-  speaker: { en: "Mine Radio", ru: "Машинист" }
+  speaker: { en: "Driver", ru: "Машинист" }
 };
 
 // Blocks per second, and per second squared.

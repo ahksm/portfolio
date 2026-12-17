@@ -108,8 +108,18 @@ const depth = cutoutDepthMaterial(world.texture);
 const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
 const glass = []; // see-through meshes, sorted again as the player moves
 const halves = { above: [], below: [] }; // meshes of the surface and of the mine under it
+// Near things first: what they hide costs nothing then. The vertices of the blocks are in world coordinates, so three.js
+// itself would not know which mesh is nearer.
+const farAway = (item) => item.object.far ?? item.z;
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.material.id - b.material.id || farAway(a) - farAway(b) || a.id - b.id);
+function measureBlocks() {
+  for (const half of [halves.above, halves.below]) for (const mesh of half) if (mesh.visible && mesh.middle) mesh.far = mesh.geometry.boundingBox.distanceToPoint(camera.position) + mesh.middle.distanceTo(camera.position) / 2;
+}
 function blockMesh({ kind, geometry, centers, under }) {
   const mesh = new THREE.Mesh(geometry, materials[kind]);
+  mesh.matrixAutoUpdate = false; // it never moves
+  geometry.computeBoundingBox();
+  mesh.middle = geometry.boundingBox.getCenter(new THREE.Vector3());
   mesh.receiveShadow = true;
   mesh.castShadow = kind !== "blend";
   if (kind === "cutout") mesh.customDepthMaterial = depth;
@@ -128,15 +138,27 @@ world.group.add(lids);
 // The mine cannot be seen at the start: it is sent to the graphics card after the first picture, a few meshes per frame.
 const later = halves.below.slice();
 for (const mesh of later) mesh.visible = false;
+const frustum = new THREE.Frustum(), sight = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.8);
+function mouthInSight() {
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return world.mouths.some(([a, b, c]) => { ball.center.set(a, b, c); return frustum.intersectsSphere(ball); });
+}
 function showHalves() {
-  if (later.length && renderer.info.render.frame > 2) { for (const mesh of later.splice(0, 4)) mesh.visible = true; renderer.shadowMap.needsUpdate = true; }
+  if (later.length && renderer.info.render.frame > 2) { later.splice(0, 4); halves.open = undefined; renderer.shadowMap.needsUpdate = true; }
   const { x, y, z } = camera.position;
-  const deep = world.under(x, y, z) && !world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 18);
-  if (halves.deep === deep) return;
-  halves.deep = deep;
-  for (const mesh of halves.above) mesh.visible = !deep;
-  lids.visible = deep;
-  renderer.shadowMap.needsUpdate = true;
+  const near = world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 18), deep = world.under(x, y, z) && !near;
+  if (halves.deep !== deep) {
+    halves.deep = deep;
+    for (const mesh of halves.above) mesh.visible = !deep;
+    lids.visible = deep;
+    renderer.shadowMap.needsUpdate = true;
+  }
+  // And up here the mine is drawn only where one can look into it. Shadows are always drawn of everything.
+  const open = y < 50 || renderer.shadowMap.needsUpdate || mouthInSight();
+  if (halves.open === open) return;
+  halves.open = open;
+  for (const mesh of halves.below) mesh.visible = open && !later.includes(mesh);
 }
 world.group.add(...await buildBanners({ banners: data.banners, world, textures: TEXTURES }));
 world.group.add(await createEffects({ effects: world.effects, texturesBase: TEXTURES, image }));
@@ -162,7 +184,7 @@ function changeBlocks(list) {
     patches.set(key, meshes);
     if (meshes.length) world.group.add(...meshes);
   }
-  halves.deep = undefined; // decide again what is drawn
+  halves.deep = halves.open = undefined; // decide again what is drawn
   renderer.shadowMap.needsUpdate = true;
 }
 scene.add(world.group);
@@ -581,6 +603,7 @@ function showProject(index) {
 function setQuality(name) {
   quality = name;
   const { shadow } = QUALITY[name];
+  light.uFine.value = name === "fancy" ? 1 : 0;
   sun.castShadow = renderer.shadowMap.enabled = true;
   if (sun.shadow.mapSize.x !== shadow) {
     sun.shadow.mapSize.set(shadow, shadow);
@@ -663,6 +686,7 @@ function animate() {
   point();
   sky.update(delta, world.lightAt(camera.position.x, camera.position.y, camera.position.z)[0]);
   showHalves();
+  measureBlocks();
   for (const pane of glass) if (pane.mesh.visible && pane.eye.distanceToSquared(camera.position) > 1) {
     pane.eye.copy(camera.position);
     sortFarToNear(pane.mesh.geometry, pane.centers, pane.eye);
@@ -686,6 +710,7 @@ ready = true;
 audio.music.festive = festive;
 audio.startMusic("title"); // heard from the first click on
 gui.worldReady();
+audio.warm();
 loading.finish();
 // For inspection and automated checks.
 window.__voxel = {

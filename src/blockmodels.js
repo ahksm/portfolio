@@ -64,7 +64,7 @@ export function createModelBaker(THREE) {
   // Loads the prebuilt model bundle once (1 request instead of ~125 per-model).
   function ensureBundle() {
     if (!bundlePromise) {
-      bundlePromise = fetch(`${MODELS_BASE}/block-bundle.json`, { cache: "no-cache" })
+      bundlePromise = fetch(`${MODELS_BASE}/block-bundle.json`)
         .then((r) => (r.ok ? r.json() : {}))
         .then((bundle) => {
           for (const [name, json] of Object.entries(bundle)) {

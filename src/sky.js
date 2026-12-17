@@ -14,6 +14,7 @@ export const light = {
   uFog: { value: 0.0035 },
   uWind: { value: 1 },
   uFlash: { value: new THREE.Color(0, 0, 0) }, // a firework lights up the island for a moment (src/features/fireworks.js)
+  uFine: { value: 1 }, // 0: shadows from 4 places of their map instead of 25, for phones (setQuality in main.js)
   uCave: { value: 0 }, // 1 deep underground, where the distance is dark instead of bright
   uVision: { value: 0 } // 1 with the night vision of the game
 };
@@ -46,6 +47,7 @@ vec3 skyColor(vec3 d) {
 vec3 applyFog(vec3 c, vec3 toPoint) {
   float dist = length(toPoint);
   float f = 1.0 - exp(-pow(dist * uFog, 1.35));
+  if (f < 0.004) return c; // not to be seen
   return mix(c, mix(skyColor(toPoint / max(dist, 1e-3)), mix(vec3(0.008, 0.011, 0.02), vec3(0.16, 0.18, 0.22), uVision), uCave), f);
 }`;
 
@@ -112,6 +114,22 @@ flat varying float vLayer, vEmit, vGlass, vBlink;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${SKY_GLSL}
+uniform float uFine;
+// How much of the sun gets here. Most of a phone's work for a picture was in this, so it is only asked where the sun can be.
+float sunlight() {
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  if (uFine > 0.5) return getShadowMask();
+  vec3 c = vDirectionalShadowCoord[0].xyz;
+  c.z += directionalLightShadows[0].shadowBias;
+  if (min(min(c.x, c.y), min(1.0 - c.x, 1.0 - c.y)) < 0.0 || c.z > 1.0) return 1.0;
+  vec2 size = directionalLightShadows[0].shadowMapSize, p = c.xy * size - 0.5, f = fract(p), from = (floor(p) + 0.5) / size, next = 1.0 / size;
+  vec4 lit = step(c.z, vec4(unpackRGBAToDepth(texture2D(directionalShadowMap[0], from)), unpackRGBAToDepth(texture2D(directionalShadowMap[0], from + vec2(next.x, 0.0))),
+    unpackRGBAToDepth(texture2D(directionalShadowMap[0], from + vec2(0.0, next.y))), unpackRGBAToDepth(texture2D(directionalShadowMap[0], from + next))));
+  return mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
+  #else
+  return 1.0;
+  #endif
+}
 void main() {
   #ifdef SINGLE_MAP
   vec4 tex = texture2D(uMap, vUv);
@@ -147,7 +165,8 @@ void main() {
   #else
   float direct = max(facing, 0.0);
   #endif
-  direct *= getShadowMask() * smoothstep(0.15, 0.5, sky) * mix(0.6, 1.0, ao);
+  direct *= smoothstep(0.15, 0.5, sky) * mix(0.6, 1.0, ao);
+  if (direct > 0.0) direct *= sunlight();
   float open = pow(sky, 1.7);
   vec3 ambient = (mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) + uFlash) * open;
   ambient *= 0.82 + 0.18 * abs(n.z) + 0.1 * max(n.y, 0.0); // the game darkens east and west sides

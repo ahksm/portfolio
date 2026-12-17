@@ -22,30 +22,65 @@ const SAYS = {
   ]
 };
 
+// What he says on the first of January.
+const PARTY = {
+  en: [
+    "It is my birthday today! The cake is right here, help yourself.",
+    "Level %s! The experience bar starts from zero today.",
+    "Born on January 1. The whole planet launches fireworks and I pretend they are for me.",
+    "I have made a wish. It is in the backlog, high priority."
+  ],
+  ru: [
+    "А у меня сегодня день рождения! Торт вот он, угощайтесь.",
+    "Уровень %s! Полоска опыта с сегодняшнего дня снова пустая.",
+    "Родился 1 января. Вся планета запускает салюты, а я делаю вид, что это в мою честь.",
+    "Желание загадал. Оно в бэклоге, приоритет высокий."
+  ]
+};
+
 export function owner(game) {
   const { entities, reader, interact, player, gui } = game;
   if (!entities) return;
-  entities.paint("player", 64, 64, (context) => drawSkin(context, game.festive));
+  const dress = (hat) => entities.paint("player", 64, 64, (context) => drawSkin(context, hat));
+  dress(game.festive);
   const me = entities.add("player", { feet: OWNER.feet, yaw: OWNER.yaw });
   me.hold("rightArm", { item: "item/diamond_pickaxe", at: [1, 9.6, -5.2], turn: [0.1, -Math.PI / 2, 1.95], size: 0.86 });
   me.is.hold = 1;
   // The headband, and in winter the hat with its pompom: real boxes, because a skin alone is flat up there.
   entities.paint("owner cloth", 32, 16, (context) => [["#1b1e26", 0, 0, 32, 4], ["#c22a2a", 0, 4, 32, 6], ["#a32020", 3, 5, 2, 1], ["#a32020", 14, 7, 3, 1], ["#a32020", 22, 5, 2, 1], ["#f4f6f9", 0, 10, 32, 6], ["#dfe6ee", 4, 12, 2, 1], ["#dfe6ee", 11, 11, 1, 2]]
     .forEach(([colour, ...box]) => { context.fillStyle = colour; context.fillRect(...box); }));
-  const put = (size, at, turn, row) => me.hold("head", { box: { skin: "owner cloth", size, uv: [0, row], faces: [1, 1, 1] }, at, turn });
+  const everyday = [], festive = [];
+  const put = (size, at, turn, row) => everyday.push(me.hold("head", { box: { skin: "owner cloth", size, uv: [0, row], faces: [1, 1, 1] }, at, turn }));
   if (game.festive) {
     put([6.6, 2.4, 6.6], [0, -9.6, 0], [0, 0, 0.06], 4); put([4.6, 2.4, 4.6], [0.6, -11.6, 0.3], [0, 0, 0.3], 4);
     put([3, 3, 3], [2.4, -13, 0.6], [0, 0, 0.8], 4); put([2.4, 2.4, 2.4], [4.6, -13.2, 0.8], [0, 0, 0.3], 11);
   } else put([9.6, 1, 2], [0, -8.9, 0], [0, 0, 0], 0);
-  reader.addTag(me.object, 2.15, "akasymov", { range: 24 });
+  // On his birthday the hat is a paper cone instead. party(years) puts it on, party(0) takes it off.
+  let years = 0, tag = null;
+  const name = () => { tag?.remove(); tag = reader.addTag(me.object, years ? 2.55 : 2.15, "akasymov", { range: 24 }); };
+  name();
+  me.party = (now) => {
+    if (Boolean(now) === Boolean(years)) return;
+    years = now;
+    said = 0;
+    dress(game.festive && !years);
+    if (years && !festive.length) {
+      entities.paint("party cloth", 16, 16, (context) => ["#e8408f", "#ffd24a", "#3fb7f2", "#ffffff"].forEach((colour, i) => { context.fillStyle = colour; context.fillRect(0, i * 4, 16, 4); }));
+      [[5.4, 0], [4.4, 1], [3.4, 2], [2.4, 0], [1.4, 1]].forEach(([size, row], i) => festive.push(me.hold("head", { box: { skin: "party cloth", size: [size, 1.7, size], uv: [0, row * 4], faces: [1, 1, 1] }, at: [0.3 + i * 0.16, -8.8 - i * 1.65, 0], turn: [0, 0, 0.1] })));
+      festive.push(me.hold("head", { box: { skin: "party cloth", size: [2.2, 2.2, 2.2], uv: [0, 12], faces: [1, 1, 1] }, at: [1.2, -17.4, 0], turn: [0, 0.6, 0.1] }));
+    }
+    for (const piece of everyday) piece.hidden = Boolean(years);
+    for (const piece of festive) piece.hidden = !years;
+    name(); // above the cone
+  };
 
   const home = { x: OWNER.feet[0], z: OWNER.feet[2], yaw: me.yaw };
   let said = Math.floor(Math.random() * 6), greeted = false, act = { name: "", left: 4 }, strike = -1;
   interact.addTarget({
     object: me.object, size: [0.8, 1.9, 0.8], offset: [0, 0.95, 0], reach: 6, label: () => "akasymov",
     use() {
-      const lines = pick(SAYS);
-      game.say("akasymov", lines[said++ % lines.length]);
+      const lines = pick(years ? PARTY : SAYS);
+      game.say("akasymov", lines[said++ % lines.length].replace("%s", years));
       strike = 0; // a blow in the air, as players greet each other
       game.audio.play?.("click", { at: me.pos });
       window.clearTimeout(opening);

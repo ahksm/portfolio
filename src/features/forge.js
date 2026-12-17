@@ -34,7 +34,7 @@ export function forge(game) {
   let stages = null;
   const crack = () => {
     stages ??= Array.from({ length: 10 }, (_, i) => {
-      const map = new THREE.TextureLoader().load(`${game.textures}/block/destroy_stage_${i}.png`);
+      const map = new THREE.TextureLoader().load(`${game.textures}/${`block/destroy_stage_${i}`}.png`);
       map.magFilter = map.minFilter = THREE.NearestFilter;
       map.generateMipmaps = false;
       return new THREE.ShaderMaterial({

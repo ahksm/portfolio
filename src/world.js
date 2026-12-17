@@ -40,13 +40,15 @@ const isPane = (n) => /glass_pane$/.test(n);
 const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/.test(n); // plants under water stand in it
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
+// What roofs are laid with. Tiles are always a roof, timber and sandstone only high above the streets.
+const isRoofing = (n, y) => (/^(red_)?nether_brick|^(cracked_)?deepslate_tile|^nether_wart_block$|^netherrack$/.test(n) && y > 52) || (/^(dark_oak|spruce|crimson|sandstone|smooth_sandstone|end_stone_brick|red_sandstone)_(stairs|slab|planks)$/.test(n) && y > 55);
 
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
   if (/^screen/.test(name)) return 8;
-  if (name === "bulb_star") return 14;
+  if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit_lamp)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs)
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
@@ -354,6 +356,18 @@ export function modelBoxes(model, rx, ry, tall) {
 
 // ---------- The world ----------
 
+// Snow on stairs that rise to the east, in the block above them: a layer on each of the two steps. Only the faces one can see.
+const STAIR_SNOW = (() => {
+  const layer = (from, to, sides) => ({ from, to, faces: Object.fromEntries(["up", ...sides].map((side) => [side, { texture: "block/snow" }])) });
+  const high = ([x0, z0, x1, z1], sides) => layer([x0, 0, z0], [x1, 2, z1], sides), low = ([x0, z0, x1, z1], sides) => layer([x0, -8, z0], [x1, -6, z1], sides);
+  const model = (...elements) => ({ elements, textures: {} });
+  return {
+    straight: (sides) => model(high([8, 0, 16, 16], ["west", ...sides]), low([0, 0, 8, 16], ["west", ...sides])),
+    outer: () => model(high([8, 8, 16, 16], ["west", "north"]), low([0, 0, 8, 16], ["west", "north"]), low([8, 0, 16, 8], ["north"])),
+    inner: () => model(high([8, 0, 16, 16], ["west"]), high([0, 8, 8, 16], ["north"]), low([0, 0, 8, 8], ["west", "north"]))
+  };
+})();
+
 // Below this height the sky is never near: water that falls into the mine stays water.
 const WINTER_FLOOR = 40;
 // Above this height only places without a ray of daylight belong to the hollow of the island.
@@ -367,7 +381,7 @@ export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|t
  *   center, bounds { lo, hi }, palette [{ name, props, parts }], blocks [[x, y, z, palette index]],
  *   festive [[x, y, z, palette index or -1 for air]]: the New Year decorations, laid over the blocks,
  *   dynamic [{ id, at: [x, y, z] from the centre, states: { name: palette index }, initial }]: blocks that change,
- *   glow [[x, y, z, level]]: light in the open without a lamp,
+ *   glow [[x, y, z, level]]: light in the open without a lamp, swept [[x, z]]: ground without snow,
  *   needs { state: palette index }: blocks only the features use, toggles [[index, index]]: doors and what they turn into.
  */
 export async function createWorld({ data, baker, texturesBase, festive = true }) {
@@ -393,6 +407,73 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const SNOWY_GRASS = addType("grass_block", "block/grass_block_snow");
   const ICE = addType("ice", "block/ice");
   const heights = new Float32Array(layerSize).fill(-1e3); // top of the highest block, for snowfall
+  const swept = new Set((data.swept ?? []).map(([x, z]) => x - ccx - lo[0] + (z - ccz - lo[2]) * sx));
+
+  // Roofs: the snow lies in whole fields. It stays longer on the side that looks north, it has slid down from the ridge, and it
+  // fills the hollows between the rows of tiles, which are laid one high, one low. tops: how high every roof is, for the way it rises.
+  const tops = new Float32Array(layerSize).fill(NaN);
+  for (let c = 0; c < layerSize; c += 1) {
+    for (let y = hi[1] - 1; y > 52; y -= 1) {
+      const type = cells[c + (y - lo[1]) * layerSize] && palette[cells[c + (y - lo[1]) * layerSize] - 1];
+      if (!type || isThin(type.name) || isCanopy(type.name) || /^ny_/.test(type.name)) continue;
+      if (isRoofing(type.name, y)) tops[c] = y + (/_stairs$/.test(type.name) ? 0.25 : /_slab$/.test(type.name) && type.props?.type === "bottom" ? 0 : 0.5);
+      break;
+    }
+  }
+  const roofAt = (x, z) => (x < lo[0] || x > hi[0] || z < lo[2] || z > hi[2] ? NaN : tops[x - lo[0] + (z - lo[2]) * sx]);
+  const WAYS = { east: [1, 0], south: [0, 1], west: [-1, 0], north: [0, -1] };
+  // Which way is up, from the roof two blocks around; null on a flat one.
+  function rise(x, z) {
+    const here = roofAt(x, z), slope = (dx, dz) => {
+      const a = roofAt(x + dx * 2, z + dz * 2), b = roofAt(x - dx * 2, z - dz * 2), near = (h) => !Number.isNaN(h) && Math.abs(h - here) < 5;
+      return near(a) && near(b) ? a - b : near(a) ? (a - here) * 2 : near(b) ? (here - b) * 2 : 0;
+    };
+    const gx = slope(1, 0), gz = slope(0, 1), size = Math.hypot(gx, gz);
+    return size < 0.6 ? null : [gx / size, gz / size];
+  }
+  const once = (fn, known = new Map()) => (x, z) => { const c = x - lo[0] + (z - lo[2]) * sx; if (!known.has(c)) known.set(c, fn(x, z)); return known.get(c); };
+  const lies = once((x, z) => !Number.isNaN(roofAt(x, z)) && field(x, z));
+  const snowy = once((x, z) => lies(x, z) && Object.values(WAYS).filter(([dx, dz]) => lies(x + dx, z + dz)).length > 1); // no crumbs
+  function field(x, z) {
+    const up = rise(x, z), n = noise(x + 40, z + 13, 8) * 0.8 + noise(x, z, 3) * 0.2;
+    if (!up) return n > 0.4;
+    let high = 0, h = roofAt(x, z); // steps to the ridge
+    while (high < 7) { const next = roofAt(Math.round(x + up[0] * (high + 1)), Math.round(z + up[1] * (high + 1))); if (Number.isNaN(next) || next < h - 0.3 || next > h + 4) break; h = next; high += 1; }
+    return high > 1 + noise(x + 7, z + 3, 4) * 2.5 && n < 0.44 + up[1] * 0.22 + Math.min(high, 6) * 0.03;
+  }
+  // How high the snow comes: level with the higher rows of tiles on both sides of a hollow.
+  function level(x, z) {
+    const here = roofAt(x, z), up = rise(x, z) ?? [0, 0], across = Math.abs(up[0]) >= Math.abs(up[1]) ? [0, 1] : [1, 0];
+    let top = here;
+    for (const s of [-1, 1]) { const px = x + across[0] * s, pz = z + across[1] * s, h = roofAt(px, pz); if (h > here && h - here < 1.1 && snowy(px, pz)) top = Math.max(top, h); }
+    return top;
+  }
+  const roofSnow = new Map(), LEFT = { east: [0, -1], north: [-1, 0], west: [0, 1], south: [1, 0] };
+  const layer = (key, own, y = 0) => { if (!roofSnow.has(key)) roofSnow.set(key, palette.push({ name: "snow", props: null, parts: [{ own: own(), x: 0, y }] })); return roofSnow.get(key); };
+  function layOnRoof(type, i, x, y, z) {
+    if (cells[i + layerSize] || emission(type.name, type.props) || /sandstone/.test(type.name) || !snowy(x, z)) return;
+    if (/_stairs$/.test(type.name) && type.props?.half !== "top") {
+      const shape = (type.props?.shape ?? "straight").split("_")[0], [dx, dz] = LEFT[type.props?.facing ?? "north"], turn = type.parts[0].y;
+      const open = shape === "straight" ? [["north", 1], ["south", -1]].filter(([, s]) => !(Math.abs(roofAt(x + dx * s, z + dz * s) - y - 0.25) < 0.6 && snowy(x + dx * s, z + dz * s))).map(([side]) => side) : [];
+      cells[i + layerSize] = layer(`${shape}${turn}${open}`, () => STAIR_SNOW[shape](open), turn);
+      return;
+    }
+    // In sixteenths, from the floor of the block above the roof.
+    const floor = y + 0.5, low = Math.round((roofAt(x, z) - floor) * 16), high = Math.round((level(x, z) - floor) * 16) + 2, sides = [];
+    for (const [side, [dx, dz]] of Object.entries(WAYS)) {
+      const h = roofAt(x + dx, z + dz), more = snowy(x + dx, z + dz), next = Number.isNaN(h) ? -99 : Math.round(((more ? level(x + dx, z + dz) : h) - floor) * 16) + (more ? 2 : 0);
+      if (next >= high) continue;
+      // Down the slope the front of a tile is covered as well, so that the field does not fall apart into squares.
+      sides.push([side, Math.max(next, more && next >= high - 24 ? -32 : low)]);
+    }
+    cells[i + layerSize] = layer(`${low},${high},${sides}`, () => ({ textures: {}, elements: [
+      { from: [0, low, 0], to: [16, high, 16], faces: { up: { texture: "block/snow" } } },
+      ...sides.map(([side, from]) => { // a hair before the tile
+        const [dx, dz] = WAYS[side], a = [dx > 0 ? 16 : 0, from, dz > 0 ? 16 : 0], b = [dx < 0 ? 0 : 16, high, dz < 0 ? 0 : 16], out = from < low ? 0.3 : 0;
+        return { from: [a[0] + dx * out, a[1], a[2] + dz * out], to: [b[0] + dx * out, b[1], b[2] + dz * out], faces: { [side]: { texture: "block/snow", uv: [0, 0, 16, Math.min(16, high - from)] } } };
+      })
+    ] }));
+  }
   for (let z = lo[2]; z <= hi[2]; z += 1) {
     for (let x = lo[0]; x <= hi[0]; x += 1) {
       let canopy = false;
@@ -404,6 +485,10 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isPlant(name)) { if (!canopy || noise(x, z, 3) > 0.35) cells[i] = 0; continue; }
         const column = (x - lo[0]) + (z - lo[2]) * sx;
         if (heights[column] < -999) heights[column] = y + 0.5;
+        // Things of the New Year street let it pass, its own roofs and the swept ways stay bare (work/map/01-street.mjs).
+        if (/^ny_/.test(name)) continue;
+        if (isRoofing(name, y)) { layOnRoof(type, i, x, y, z); break; }
+        if (/^roof_/.test(name) || (y < 53 && swept.has(column) && !isThin(name) && !isCanopy(name) && !isWater(name))) break;
         if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open) cells[i] = ICE; break; }
         if (isThin(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
@@ -440,7 +525,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     for (const part of type.parts) {
       let model = ENTITY_MODELS[name], { x, y } = part;
       if (model) y = FACING[type.props?.facing] ?? 0;
-      else model = await baker.model(part.model);
+      else model = part.own ?? await baker.model(part.model);
       type.boxes.push(...modelBoxes(model, x, y, tall));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name), part.lift ?? 0));
     }

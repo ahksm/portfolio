@@ -7,6 +7,8 @@ const SHAPES = "(_(block|stairs|slab|wall|fence|fence_gate|door|trapdoor|button|
 const RULES = [
   ["stone", "potted_\\w+|dead_\\w+_coral(_block|_fan|_wall_fan)?"],
   // not from the game: the things work/map/ adds to the island
+  ["wool", "cloth_\\w+|string_\\w+|\\w+_carpet_\\w+|cushion_\\w+|kotatsu_\\w+|cup_towels|towel_rail|chochin_\\w+|andon(_mat)?"], ["bamboo_wood", "tatami_carpet|scroll_\\w+|byobu_panel|shoji_\\w+|ema_\\w+|cup_(book|manga|spots|popcorn)|manga_\\w+"],
+  ["wood", "ranma|kanban_\\w+|chabudai_\\w+|barber_\\w+|counter_lattice|tansu_\\w+|brush_rack|easel|stool(_mat)?|mask_\\w+|taiko|coin_box|shoe_shelf|cup_(combs|brushes|basin)"], ["glass", "mirror_\\w+|cup_bottles"], ["decorated_pot", "cup_\\w+|daruma|bonsai(_mat)?"],
   ["glass", "icicle_\\w+|globe|bulbs?_\\w+|ball_\\w+|screen_\\w+"], ["wool", "(gift|present|rug|cushion)_\\w+|scratcher|deer|candy|cloth_\\w+"], ["wood", "head_\\w+"], ["decorated_pot", "cup|bowl"], ["grass", "wreath"], ["slime_block", "fish"], ["wood", "armor_stand(_bare)?|bed_\\w+|warning|notice_sign|lucky_block"], ["metal", "pickaxes|bell_frame"], ["wool", "party_cake"], ["stone", "wishing_well"],
   // silence
   ["", "air|cave_air|void_air|water|lava|bubble_column(_up|_down)?|light|barrier|structure_void"],

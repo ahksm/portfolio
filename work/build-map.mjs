@@ -86,6 +86,7 @@ const cells = new Map(base.blocks.map(([x, y, z, p]) => [key(x - cx, y - cy, z -
 const festive = new Map();
 const dynamic = new Map();
 const needed = new Map(); // state -> palette index
+const swept = new Set(); // columns where the ground is kept free of snow
 const touched = { base: new Set(), festive: new Set() }; // cells the map files have set
 let decorating = false;
 
@@ -120,6 +121,9 @@ export const map = {
     dynamic.set(id, { id, at, states: Object.fromEntries(Object.entries(states).map(([name, state]) => [name, state === null ? -1 : paletteIndex(state)])), initial });
   },
   define,
+  // A cloth of the game with patterns, [code, dye] as in src/banners.js, on a wall or across a corner (turn: degrees as the yaw of the game,
+  // 315 looks south-east). off: how far behind the middle of its place it hangs, size: 1 is the banner of the game.
+  banner(at, turn, base, patterns = [], { off, size } = {}) { banners.push({ at, turn, base, patterns: patterns.map(([p, c]) => ({ p, c })), wall: true, ...(off === undefined ? {} : { off }), ...(size ? { size } : {}) }); },
   // Blocks that only the code of the site uses (src/features/): the world knows them although they stand nowhere.
   need(...states) { for (const state of states) needed.set(state, paletteIndex(state)); },
   // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.
@@ -145,6 +149,9 @@ export const map = {
       map.set(x, y, z, `${name}[shape=${shape}${name === "rail" ? "" : ",powered=true"}]`);
     });
   },
+  // Somebody has swept here: no snow on the ground of this column (roofs over it keep theirs).
+  sweep(x, z) { swept.add(`${x},${z}`); },
+  isSwept: (x, z) => swept.has(`${x},${z}`),
   each(fn) { for (const [k, p] of cells) fn(...k.split(",").map(Number), palette[p]); },
   // Moves blocks, decorations and changing blocks: where(x, y, z, name) gives the new place, null removes, undefined leaves.
   move(where) {
@@ -160,7 +167,7 @@ export const map = {
       for (const [k, p, marked] of landed) { layer.set(k, p); if (marked) marks.add(k); }
     }
     for (const d of dynamic.values()) d.at = where(...d.at, "") ?? d.at;
-    for (const b of banners) b.at = where(...b.at, "wall_banner") ?? b.at;
+    for (const b of banners) b.at = where(...b.at, "wall_banner") ?? b.at; // ours as well, whatever hangs there
   }
 };
 
@@ -251,15 +258,15 @@ for (const entry of [...compact]) {
 }
 const all = [...blocks, ...decorations, ...changing.map(({ at: [x, y, z] }) => [x + cx, y + cy, z + cz])];
 const bounds = { lo: [0, 1, 2].map((i) => all.reduce((m, b) => Math.min(m, b[i]), Infinity)), hi: [0, 1, 2].map((i) => all.reduce((m, b) => Math.max(m, b[i]), -Infinity)) };
-const keep = {}, want = (name) => { const k = strip(name); if (keep[k] || !models[k]) return; keep[k] = models[k]; if (models[k].parent) want(models[k].parent); };
+const keep = {}, want = (name) => { const k = strip(name); if (!models[k] && existsSync(`${MC}/models/${k}.json`)) addModel(k); if (keep[k] || !models[k]) return; keep[k] = models[k]; if (models[k].parent) want(models[k].parent); };
 for (const { parts } of compact) for (const { model } of parts) want(model);
 for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_block_snow", "block/ice"]) { addModel(name); want(name); } // src/world.js
 
 // The cloth on the walls, where there still is a wall.
 const behind = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] };
-const hanging = banners.filter(({ at: [x, y, z], facing: f, wall }) => wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
+const hanging = banners.filter(({ at: [x, y, z], facing: f, turn, wall }) => turn !== undefined || wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
 
-writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, banners: hanging }));
+writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging }));
 writeFileSync("assets/imported/models.json", JSON.stringify(keep));
 console.log(`${hanging.length} of ${banners.length} banners`);
 console.log(`${blocks.length} blocks, ${compact.length} kinds, ${Object.keys(keep).length} models, from ${bounds.lo.map((v, i) => v - base.center[i])} to ${bounds.hi.map((v, i) => v - base.center[i])}`);

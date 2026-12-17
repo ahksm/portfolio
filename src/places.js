@@ -53,10 +53,11 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 // the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
-  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-16.49, 55.5, 4], width: 5, height: 2, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
+  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
-  { project: "anilay", villager: { feet: [-4, 49.5, -33], yaw: 0 }, sign: { at: [-1, 55.5, -33.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-1, 49.5, -29], yaw: 180 } },
-  { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-11, 54.5, -15.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
+  { project: "anilay", villager: { feet: [2, 49.5, -33], yaw: 25 }, sign: { at: [-2, 58.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-1, 49.5, -26], yaw: 176 } },
+  { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } }, // a stall on the northern square
+  { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
   { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
   { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 } },
   { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
@@ -122,7 +123,7 @@ export const PRESENTS = [
   { at: [12, 50, -30], yaw: 180 }, // behind the trunk of the tree
   { at: [-29, 50, -12], yaw: 0 }, // at the far end of the salon
   { at: [30, 55, 17], yaw: 90 }, // in the store of the coffee machines
-  { at: [4, 52, -48], yaw: 45 }, // beside the stage of the club
+  { at: [4, 52, -48], yaw: 45 }, // beside the stage of the theatre
   { at: [16, 49, -43], yaw: 0 }, // in the igloo
   { at: [10, 52, -52], yaw: 90 }, // behind the snowballs
   { at: [20, 52, 20], yaw: 270 }, // in the hut
@@ -136,8 +137,8 @@ export const PRESENTS = [
 // Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
 export const ANIMALS = [
   { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [-12, 49.5, -28], yaw: 90, roam: 3 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
-  { kind: "snow_golem", feet: [-5, 49.5, -14], yaw: 330, roam: 3 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
-  { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -36], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
+  { kind: "snow_golem", feet: [8, 49.5, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
+  { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [17, 48.5, -36], yaw: 120, roam: 3 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
   { kind: "parrot", feet: [12, 49.5, 19], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 }
@@ -145,13 +146,26 @@ export const ANIMALS = [
 
 // Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at (lower half), ids: both halves,
 // states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].
-export const DOORS = [["anilay", -1, 52, -36], ["ironlab", 22, 50, 1], ["yours", 12, 50, 16], ["cats", 1, 53, 28]]
+export const DOORS = [["ironlab", 22, 50, 1], ["yours", 12, 50, 16], ["cats", 1, 53, 28]]
   .map(([id, ...at]) => ({ id, at, ids: [id, `${id}.top`], states: ["closed", "open"], sound: id === "ironlab" ? "iron_door" : "wooden_door" }));
 // The trapdoors nailed over the door of the closed shop.
 export const BOARDS = [[-10, 51, 17], [-10, 50, 17]];
 export const BELL = { at: [19, 51, -29] };
+// The tub with the rod at the stall of smari (src/features/smari.js).
+export const FISHING = { tub: [-6, 50, -14] };
 export const JUKEBOX = { at: [-17, 55, 38] };
 export const NOTEBLOCKS = [1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 17, 18, 20].map((note, i) => ({ at: [-23 + i, 55, 41], note }));
+// The theatre of Anilay: a beat on the drum draws the curtain, and behind it the next of the scenes is put on the stage
+// (src/features/stage.js). The colours of the curtain repeat; the scenes are blocks by their place, the first one is there at the beginning.
+export const STAGE = {
+  curtain: { from: [-5, 53, -47], to: [1, 56, -47], colours: ["black", "green", "rust"] }, drum: [3, 52, -46],
+  scenes: [
+    { "-2,53,-48": "cushion_plum", "-3,53,-48": "cup_tea[facing=south]", "-5,53,-49": "andon", "1,53,-49": "andon", "-4,53,-49": "bonsai[facing=south]", "0,53,-49": "cup_vase" }, // somebody will tell a story
+    { "-4,53,-49": "taiko[facing=south]", "-2,53,-49": "taiko[facing=south]", "0,53,-49": "taiko[facing=south]", "-3,53,-48": "cushion_rust", "-1,53,-48": "cushion_rust", "-5,53,-48": "andon", "1,53,-48": "andon" }, // three drums
+    { "-2,53,-49": "fox_statue[facing=south]", "-4,53,-49": "bamboo[age=1,leaves=large]", "-4,54,-49": "bamboo[age=1,leaves=large]", "-5,53,-49": "bamboo[age=1,leaves=small]", "0,53,-49": "bamboo[age=1,leaves=small]", "1,53,-49": "andesite_wall", "1,54,-49": "andon", "-3,53,-48": "pink_petals[flower_amount=3,facing=east]", "-1,53,-48": "pink_petals[flower_amount=4,facing=north]", "-4,53,-48": "leaf_litter[segment_amount=2,facing=south]", "0,53,-48": "pink_petals[flower_amount=2,facing=west]" }, // a grove with a spirit in it
+    { "-3,53,-49": "kotatsu_fruit[facing=south]", "-2,53,-49": "kotatsu_bare[facing=west]", "-2,53,-48": "kotatsu_snacks[facing=north]", "-3,53,-48": "kotatsu_tea[facing=east]", "-4,53,-49": "cushion_indigo", "-1,53,-48": "cushion_ochre", "1,53,-49": "andon", "-5,53,-49": "manga_a[facing=south]", "-5,54,-49": "bonsai[facing=south]", "0,53,-48": "cup_manga" } // winter at home
+  ]
+};
 // Every campfire and where it burns: smoke, crackle, warm hands.
 export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-3, 53, 32], [-3, 53, 33]];
 

@@ -1,5 +1,5 @@
 // Last of all: what must be seen from where one stands is cleared of branches, bulbs and balls; a post in the way is an error.
-import { COUNTDOWN, SPAWN } from "../../src/places.js";
+import { COUNTDOWN, HOUSES, SPAWN } from "../../src/places.js";
 
 const EYE = 1.62, SOFT = /_leaves$|^bulb|^ball_|^vine$|^icicle/;
 
@@ -10,8 +10,9 @@ export default function views(map) {
     const cut = () => { if (low([x, y, z]) && (SOFT.test(map.name(x, y, z) ?? "") || /^snow$/.test(map.name(x, y, z) ?? ""))) map.set(x, y, z, null); };
     cut(); map.festive(cut);
   }
-  // The clock from the spawn, also a step to the side and from the foot of the stairs.
-  const eyes = [SPAWN.feet, [SPAWN.feet[0] - 1.5, SPAWN.feet[1], SPAWN.feet[2]], [SPAWN.feet[0] + 2.5, SPAWN.feet[1], SPAWN.feet[2]], [1, 51.5, -4], [-9, 51.5, 4], [-13, 49.5, 4], [16, 49.5, 6]].map(([x, y, z]) => [x, y + EYE, z]);
+  // The clock from the spawn, also a step to the side and from the foot of the stairs, and from the doors around the plaza.
+  const doors = HOUSES.filter((h) => ["sorevis", "ayalito", "ironlab", "kartext"].includes(h.project)).map((h) => h.door.feet);
+  const eyes = [SPAWN.feet, [SPAWN.feet[0] - 1.5, SPAWN.feet[1], SPAWN.feet[2]], [SPAWN.feet[0] + 2.5, SPAWN.feet[1], SPAWN.feet[2]], [1, 51.5, -4], [-9, 51.5, 4], ...doors].map(([x, y, z]) => [x, y + EYE, z]);
   let cut = 0;
   for (const eye of eyes) cut += clear(map, eye, COUNTDOWN);
   console.log(`  ${cut} leaves and lights out of the way of the clock`);

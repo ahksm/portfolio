@@ -1,4 +1,4 @@
-// Things the game has no block model for: strings of lights, wreaths, icicles, presents, screens,
+// Things the game has no block model for: lights on the tree, wreaths, icicles, presents, screens,
 // beds and the bell (the game draws the last ones as entities). All of them use the game's textures.
 // A model faces south (towards +z); [facing=...] turns it.
 const SIDES = ["down", "up", "north", "south", "west", "east"];
@@ -11,15 +11,6 @@ export default function things(map) {
     const textures = { bulb: `block/${texture}`, cap: "block/dark_oak_planks" };
     // One bulb on the side of a block (behind it).
     map.define(`bulb_${name}`, { textures, elements: [box([5.5, 5, 0], [10.5, 10, 5], "#bulb"), box([7, 10, 1], [9, 11.5, 3], "#cap")] });
-  }
-  // A wire with bulbs from one side of the block to the other; the number is how far it sags.
-  const colours = Object.values(LIGHTS);
-  for (let sag = 0; sag < 4; sag += 1) for (let first = 0; first < 3; first += 1) {
-    const y = 13 - sag * 3.5;
-    map.define(`bulbs_${sag}${first}`, {
-      textures: { wire: "block/black_concrete", a: `block/${colours[first * 2]}`, b: `block/${colours[first * 2 + 1]}` },
-      elements: [box([0, y, 7.6], [16, y + 0.8, 8.4], "#wire"), box([2.5, y - 4, 6.5], [5.5, y, 9.5], "#a"), box([10.5, y - 4, 6.5], [13.5, y, 9.5], "#b")]
-    });
   }
   for (const [name, texture] of [["red", "red_concrete"], ["gold", "gold_block"], ["blue", "blue_concrete"], ["white", "quartz_block_side"]]) {
     map.define(`ball_${name}`, { textures: { ball: `block/${texture}`, cap: "block/iron_block" }, elements: [box([5, 6, 4.5], [11, 13, 11.5], "#ball"), box([4.5, 6, 5], [11.5, 13, 11], "#ball"), box([5, 5.5, 5], [11, 13.5, 11], "#ball"), box([7, 13.5, 7], [9, 16, 9], "#cap")] });

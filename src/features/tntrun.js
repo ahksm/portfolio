@@ -13,7 +13,7 @@ import { progress } from "../progress.js";
 
 const TEXT = {
   name: { en: "TNT Run", ru: "TNT Run" },
-  about: { en: "Step on the sand and do not stop", ru: "Ступайте на песок и не стойте" },
+  about: { en: "Step on the sand and keep moving", ru: "Заходите на песок и не стойте на месте" },
   best: { en: "Best: %s", ru: "Рекорд: %s" },
   soon: { en: "The floor falls away in %s", ru: "Пол провалится через %s" },
   ready: { en: "Keep moving", ru: "Главное — не стоять" },

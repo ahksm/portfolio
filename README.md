@@ -1,8 +1,9 @@
 # akasymov.com
 
-A portfolio you walk through: a Minecraft world in the browser (Three.js, plain ES modules, no
-framework). Six lanterns stand around the spawn; each opens a panel with a part of the portfolio.
-English and Russian.
+A portfolio you walk through: a Minecraft island in the browser (Three.js, plain ES modules, no
+framework), decorated for New Year. Every part of the résumé is a place: a house for each project, a mine
+ride past every job, a forge of skills, a wall of ore for the commits, a tower with the contacts. The compass
+in the last slot goes anywhere, the chat is a console. English and Russian.
 
 ## Run it
 
@@ -18,7 +19,8 @@ npm start                # http://localhost:4173, straight from the source files
 
 The Minecraft files land in `assets/minecraft/`. That folder is git-ignored on purpose: the files
 belong to Mojang and Microsoft, so this repository does not hand them out. They come from Mojang's own
-servers (client 1.21.10 and the Bedrock sample pack for the touch buttons).
+servers (client 1.21.10 and the Bedrock sample pack for the touch buttons; the chat and pause buttons are not in
+that pack and are drawn in `src/touch.js`).
 
 ## Build and deploy
 
@@ -47,7 +49,11 @@ What the build does (`work/build-site.mjs`):
 | Name, projects, skills, experience, contacts | `src/portfolio.js` |
 | Screenshot of a project | `assets/portfolio/<slug>.png`, 3:2 |
 | Résumé | `assets/portfolio/resume.pdf`, published as `/resume.pdf` |
-| The lanterns and their order | `LANTERN_SECTIONS` in `src/main.js` |
+| The sections that can be opened | `SECTIONS` in `src/main.js` |
+| Places one can teleport to: hotbar, compass, `/tp` | `WARPS` in `src/places.js` |
+| What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
+| What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
+| Advancements | `src/progress.js`; `gui.award("id")` gives one |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
 
 A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
@@ -56,27 +62,70 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 
 | File | Job |
 | --- | --- |
-| `src/main.js` | start, controls, movement |
+| `src/main.js` | starts everything, makes the `game` object, keys, mouse, hotbar |
+| `src/features/` | what happens on the island, one file per thing; `index.js` lists them |
+| `src/places.js` | where things are: read by the features and by the map builder |
+| `src/player.js`, `src/interact.js` | walking, swimming, flying; what one points at |
+| `src/gui.js`, `src/lang.js`, `src/styles.css` | title screen, menus, toasts, HUD; the texts |
+| `src/progress.js` | advancements and statistics, kept in the browser |
+| `src/chat.js`, `src/command-parser.js`, `src/commands.js` | the chat, how commands are read, the commands |
 | `src/touch.js` | the buttons on phones, as in Pocket Edition |
 | `src/world.js`, `src/blockmodels.js` | the world mesh, its light and collisions |
 | `src/sky.js`, `src/postfx.js` | sky, snow, shaders |
-| `src/lanterns.js` | the lanterns, the open panel in the world, the fox-fire |
-| `src/panels.js` | draws the panels on a canvas |
+| `src/reader.js`, `src/panels.js` | the panels of the portfolio and the name tags; what is drawn on them |
 | `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
 | `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
 | `src/particles.js` | the game's particles, fireworks included |
-| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/blocksounds.js` | which sound every block has |
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
 | `worker/` | the Cloudflare Worker: `/api/github` and the 404 answer |
-| `work/` | tools: asset download, font, world import, build |
+| `work/` | tools: asset download, font, world import, map, build |
 | `work/music/` | the scores of the music and the scripts that render them |
 
 `/api/github` reads only public data of one account, without a token, keeps the answer for an hour and
 falls back to the last good one.
+
+## The map
+
+`work/import-world.mjs` made `assets/imported/world.base.json` out of a downloaded world. Everything else is
+built on top of it:
+
+```bash
+node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json
+```
+
+The files of `work/map/` run in the order of their names; each exports a function that gets `map` with
+`set(x, y, z, "oak_stairs[facing=east]")`, `festive` (only there from December 1 to January 14), `dynamic` (a block with
+states that the site can switch) and `name` (what stands there). Shapes used more than once, such as lamps and
+stalls, are in `work/map-lib.mjs`. Coordinates come from `src/places.js`, so that the map and the features
+cannot disagree. `?festive=1` and `?festive=0` in the address show the island with and without the decorations.
+
+## Features
+
+A feature is a function that gets `game` (see `src/main.js`) and adds its part. The most used things:
+`game.onTick(fn)` (20 times a second) and `game.onFrame(fn)`, `game.on("snowball", fn)` and `game.emit`,
+`game.say(name, text)`, `game.hang(mesh)`, `game.setBlock(id, state)`, `game.changeBlocks([...])`,
+`game.particles.burst(...)`, `game.audio.play(...)`, `game.gui.title(...)`, `game.gui.award("id")`,
+`game.interact.addTarget(...)`, `game.travel.to("cats")`. Texts stay in the file of the feature as `{ en, ru }`.
+
+## Commands
+
+T or Enter opens the chat, `/` opens it with a slash; on phones there is a button at the top. `/help` lists
+everything. The grammar, the suggestions and the error messages are those of the game. A new command:
+
+```js
+game.commands.add({
+  name: "pizza", help: { en: "orders a pizza", ru: "заказать пиццу" },
+  args: [arg.choice("size", ["small", "large"]), arg.integer("count", { min: 1, optional: true })],
+  run: ({ size, count = 1 }) => game.gui.chat(`${count} x ${size}`)
+});
+```
+
+Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of arguments are in
+`src/command-parser.js`. Whatever is typed or comes from GitHub is put on the page as text, never as HTML.
 
 ## Sounds and music
 

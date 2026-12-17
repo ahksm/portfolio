@@ -36,10 +36,11 @@ function drawButton(sign, state) {
 /**
  * root: an empty element over the whole screen. labels: { chat, pause } for screen readers.
  * on: { look(dx, dy), tap(x, y), jump(), pause(), chat() }.
- * The returned object holds what the fingers are doing: x, y (-1..1), jump, sneak, down, sprint.
+ * The returned object holds what the fingers are doing: x, y (-1..1), jump, sneak, down, sprint, and
+ * hold: where on the screen a finger rests ({ x, y } in pixels) or null.
  */
 export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) {
-  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, show, setReading, setFlying, setRiding };
+  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, hold: null, show, setReading, setFlying, setRiding };
   const loaded = []; // keeps the pressed sprites in memory, so the first press does not flicker
 
   function sprite(name) {
@@ -103,16 +104,21 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
   // ---- Looking around; a short tap uses what was tapped ----
   const look = document.createElement("div");
   look.className = "touch-look";
-  let start = null, last = null;
+  let start = null, last = null, holding = 0;
+  const letGo = () => { clearTimeout(holding); state.hold = null; };
   finger(look, {
-    down(event) { start = last = event; },
+    down(event) {
+      start = last = event;
+      holding = setTimeout(() => { if (start) state.hold = { x: start.clientX, y: start.clientY }; }, TAP_TIME); // a finger that stays digs, as in Pocket Edition
+    },
     move(event) {
       if (start && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < TAP_SLOP) return;
       start = null;
+      letGo();
       on.look(event.clientX - last.clientX, event.clientY - last.clientY);
       last = event;
     },
-    up(event, lifted) { if (lifted && start && event.timeStamp - start.timeStamp < TAP_TIME) on.tap(event.clientX, event.clientY); }
+    up(event, lifted) { letGo(); if (lifted && start && event.timeStamp - start.timeStamp < TAP_TIME) on.tap(event.clientX, event.clientY); }
   });
 
   // ---- D-pad ----

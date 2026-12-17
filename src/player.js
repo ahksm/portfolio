@@ -29,7 +29,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     effects: { speed: 0, jump: 0, slowFalling: false }, // levels as in the game, 0 = none
     tick, update, place, setFlying, tapJump, mount, dismount, boost, stuck: () => stuck(), wantJump: false
   };
-  let lastJumpTap = 0, time = 0, hitWall = false, fallFrom = null;
+  let lastJumpTap = 0, time = 0, hitWall = false, fallFrom = null, glided = 0;
   const look = new THREE.Vector3(), lerped = new THREE.Vector3();
 
   // Puts the feet at a place, standing still.
@@ -200,6 +200,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
   // Elytra, the formula of the game.
   function glide() {
     const { vel } = player;
+    glided += 1;
     camera.getWorldDirection(look);
     const flat = Math.hypot(look.x, look.z), speed = Math.hypot(vel.x, vel.z), sin = look.y, cos = flat;
     const lift = cos * cos;
@@ -220,6 +221,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
   function setGliding(gliding) {
     if (player.gliding === gliding) return;
     player.gliding = gliding;
+    glided = 0;
     on.gliding?.(gliding);
   }
 
@@ -227,7 +229,8 @@ export function createPlayer({ camera, keys, touch, world, on }) {
   function tapJump() {
     if (player.vehicle) return;
     const airborne = !player.onGround && !player.flying && !player.inWater && !player.climbing;
-    if (airborne && player.hasElytra && player.vel.y < 0.1) { setGliding(!player.gliding); lastJumpTap = 0; return; }
+    if (player.gliding) { if (player.touchActive && glided > 12) setGliding(false); return; } // fingers can fold the wings, as in Pocket Edition; otherwise the ground does
+    if (airborne && player.hasElytra && player.vel.y < 0.1) { setGliding(true); lastJumpTap = 0; return; }
     if (!player.canFly) return;
     const now = performance.now();
     if (now - lastJumpTap < 300) { setFlying(!player.flying); player.vel.y = 0; lastJumpTap = 0; } else lastJumpTap = now;

@@ -61,3 +61,57 @@ export function disc([cx, cz], r, fn) {
     if (d <= 1) fn(x, z, d);
   }
 }
+
+// A string across the open: from a point in the air both ways until something solid stops it.
+// lights: "bulbs" (coloured, festive) or "lanterns" (a chain with a lantern every few blocks).
+export function string(map, [x, y, z], axis, { lights = "bulbs", sag = 2, every = 3, longest = 34 } = {}) {
+  const [dx, dz] = axis === "x" ? [1, 0] : [0, 1], free = (k) => !map.name(x + dx * k, y, z + dz * k);
+  if (!free(0)) return 0;
+  let a = 0, b = 0;
+  while (free(a - 1) && b - a < longest) a -= 1;
+  while (free(b + 1) && b - a < longest) b += 1;
+  const n = b - a;
+  if (n < 2 || n >= longest) return 0;
+  for (let k = a; k <= b; k += 1) {
+    const t = ((k - a) / n) * 2 - 1, low = sag * (1 - t * t), down = Math.floor(low), px = x + dx * k, pz = z + dz * k;
+    if (lights === "bulbs") { if (!map.name(px, y - down, pz)) map.festive(px, y - down, pz, `bulbs_${Math.min(3, Math.floor((low - down) * 4))}${(k - a) % 3}[facing=${axis === "x" ? "south" : "east"}]`); } else {
+      if (map.name(px, y - down, pz)) continue;
+      map.set(px, y - down, pz, `iron_chain[axis=${axis}]`);
+      if ((k - a) % every === Math.floor(every / 2) && !map.name(px, y - down - 1, pz)) map.set(px, y - down - 1, pz, "lantern[hanging=true]");
+    }
+  }
+  return n;
+}
+
+// A street lamp: a stone foot, a post, lanterns on both arms.
+export function lamp(map, x, y, z, axis = "x", tall = 3) {
+  map.set(x, y, z, "polished_blackstone_brick_wall");
+  map.fill([x, y + 1, z], [x, y + tall, z], "dark_oak_fence");
+  map.set(x, y + tall + 1, z, "dark_oak_slab");
+  for (const s of [-1, 1]) {
+    const [a, b] = axis === "x" ? [x + s, z] : [x, z + s];
+    if (map.name(a, y + tall, b)) continue;
+    map.set(a, y + tall, b, "dark_oak_fence"); map.set(a, y + tall - 1, b, "lantern[hanging=true]"); map.set(a, y + tall + 1, b, "dark_oak_slab");
+  }
+}
+
+// A bench from a to b (along one axis), its back towards `back`.
+export function bench(map, [x0, y, z0], [x1, z1], back, wood = "spruce") {
+  for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x += 1) for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z += 1) map.set(x, y, z, `${wood}_stairs[facing=${back}]`);
+}
+
+// A market stall 5 wide and 3 deep seen from its counter. goods(f) fills the shelves: counter at v=0, h=2.
+export function stall(map, at, open, [stripe, other = "white_wool"], goods) {
+  const f = frame(map, at, open);
+  f.fill([0, 1, 0], [4, 5, 2], null);
+  f.fill([0, 0, 0], [4, 0, 2], "spruce_planks");
+  f.fill([0, 1, 0], [4, 1, 0], "spruce_planks"); f.fill([0, 1, 1], [0, 1, 2], "barrel[facing=up]"); f.set(4, 1, 1, "barrel[facing=up]");
+  f.fill([0, 1, 2], [4, 3, 2], (u, h) => (h === 1 ? "spruce_planks" : u === 0 || u === 4 ? "spruce_planks" : "stripped_spruce_log[axis=U]"));
+  for (const u of [0, 4]) { f.fill([u, 2, 0], [u, 3, 0], "spruce_fence"); f.fill([u, 2, 2], [u, 3, 2], "stripped_spruce_log"); }
+  f.set(4, 1, 1, null); f.set(4, 1, 2, "stripped_spruce_log");
+  // The awning: stripes, higher at the back.
+  for (let u = 0; u <= 4; u += 1) { const wool = u % 2 ? other : stripe; f.fill([u, 4, 0], [u, 4, 1], wool); f.set(u, 5, 2, wool); f.set(u, 5, 1, wool); f.set(u, 4, -1, wool); f.set(u, 4, 1, null); f.set(u, 4, 2, "spruce_planks"); f.set(u, 4, 0, wool); }
+  f.set(2, 4, 1, "lantern[hanging=true]");
+  goods(f);
+  return f;
+}

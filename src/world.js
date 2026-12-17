@@ -33,12 +33,13 @@ const isPane = (n) => /glass_pane$/.test(n);
 const isWater = (n) => n === "water" || /^bubble_column/.test(n);
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^screen|^leaf_litter$|_petals$/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^leaf_litter$|_petals$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
   if (/^screen/.test(name)) return 8;
+  if (name === "bulb_star") return 14;
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
   if (/candle/.test(name)) return props?.lit === "true" ? 3 * Number(props.candles ?? 1) : 0;
@@ -72,6 +73,9 @@ function noise(x, z, scale) {
 
 // ---------- Textures: one array texture, one layer per 16x16 tile ----------
 
+// How long a frame of a moving texture lasts (the game keeps this in .mcmeta files), in ticks; the rest take 2.
+const FRAME_TICKS = { prismarine: 60, sea_lantern: 5, lantern: 8, magma: 8, campfire_log: 20, command_block: 10, blast_furnace: 10, smoker: 4, stem: 10, portal: 1 };
+
 class TextureLayers {
   constructor(base) { this.base = base; this.info = new Map(); this.tiles = []; }
 
@@ -89,7 +93,7 @@ class TextureLayers {
       const tiles = [];
       for (let f = 0; f < frames; f += 1) tiles.push(tile(canvas, 0, f * canvas.width, canvas.width));
       if (path === "block/lava_still") for (let f = frames - 2; f > 0; f -= 1) tiles.push(tiles[f]); // plays back and forth
-      this.add(path, tiles, alphaClass(tiles[0]));
+      this.add(path, tiles, alphaClass(tiles[0])).frames += 256 * (Object.entries(FRAME_TICKS).find(([name]) => path.includes(name))?.[1] ?? 2);
     }));
   }
 
@@ -280,7 +284,7 @@ function modelBoxes(model, rx, ry, tall) {
 const WINTER_FLOOR = 40;
 
 // Decoration the player walks through.
-const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^screen|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -478,7 +482,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       const p = [q.pos[k][0] + x, q.pos[k][1] + y, q.pos[k][2] + z];
       sample(p, q, x, y, z);
       ao.push(out[2] + (out[0] + out[1]) * 0.01);
-      b.vertex(p, q.normal, q.uv[k], info.layer + variant, variant || info.frames < 2 ? 1 : info.frames, wave, type.emit, out, q.shade, q.tint ? type.tint : WHITE);
+      b.vertex(p, q.normal, q.uv[k], info.layer + variant, variant ? 1 : info.frames, wave, type.emit, out, q.shade, q.tint ? type.tint : WHITE);
     }
     b.quad(ao[0] + ao[2] < ao[1] + ao[3]);
   };

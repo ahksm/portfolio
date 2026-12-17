@@ -14,7 +14,7 @@ import { light, SKY_GLSL } from "../sky.js";
 import { panelArt } from "../panels.js";
 
 // One line about every project under its name, from its own description.
-const ABOUT = {
+export const ABOUT = {
   sorevis: { en: "Bookings and clients", ru: "Запись и клиенты" },
   ayalito: { en: "ERP for coffee machines", ru: "ERP для кофейных автоматов" },
   anilay: { en: "An anime community", ru: "Аниме-сообщество" },

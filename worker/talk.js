@@ -34,22 +34,30 @@ export function conversation(body) {
 }
 
 /** One line of chat out of what a model has written; "" if it cannot be used. */
-export function tidy(text, who, question) {
-  let line = plain(String(text ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "")).replace(/[*_`#]+(?=\S)|(?<=\S)[*`]+/g, "");
+export function tidy(text, who, question, lang) {
+  // Without what it has thought and without stage directions: *turns away*.
+  let line = plain(String(text ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/(?<!\*)\*[^*\n]*\s[^*\n]*\*(?!\*)[ \t]*(?=\n|$)/g, "")).replace(/(?<!\d)[*_`#]+(?=\S)|(?<=\S)[*`]+(?!\d)/g, "");
   for (const name of Object.values(PEOPLE[who].name)) if (line.startsWith(`${name}:`)) line = line.slice(name.length + 1).trim();
   line = line.replace(/^["“«](.*)["”»]$/, "$1").replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, "");
   // Addresses that are not on the site are not to be trusted.
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   if (/HOW TO ANSWER|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b|You play one character/i.test(line)) return ""; // its instructions
-  if (/^(the|this) (visitor|user)\b|\bI should\b/i.test(line)) return ""; // thinks aloud
+  // It thinks aloud, or says the question again and starts anew: what came before that can stay.
+  const aloud = [/\b(?:let me think|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|I should|so the (?:natural )?(?:response|answer))\b/i.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);
+  if (aloud.length) line = line.slice(0, Math.min(...aloud)).trim();
+  if (!/[.!?…)]$/.test(line) && aloud.length) line = line.slice(0, Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark))) + 1);
+  if (/^(the|this) (visitor|user)\b/i.test(line)) return "";
+  // In another language than the question.
+  const words = line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?/g, ""), russian = /\p{Script=Cyrillic}{2}/u;
+  if (russian.test(question) ? !russian.test(words) && (words.match(/(?<![\p{L}])[a-z]{2,}/gu) ?? []).length > 2 : lang === "en" && russian.test(words)) return "";
   if (line.length > 320) { const end = Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark, 300))); line = end > 80 ? line.slice(0, end + 1) : `${line.slice(0, 300)}…`; }
   return line;
 }
 
 const prompt = ({ who, lang, messages, now }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `${now ? `(Right now ${now}.)\n` : ""}${messages.at(-1).content}` }];
 
-async function ask(env, model, talk) {
+async function ask(env, model, talk, again = model === OWN) { // the own one is quick and free: it may try twice
   let said;
   if (model === OWN) said = await env.OWN(prompt(talk));
   else {
@@ -57,7 +65,8 @@ async function ask(env, model, talk) {
     said = result?.choices?.[0]?.message?.content ?? result?.response;
   }
   const { text, deeds } = deedsIn(String(said ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), talk.who);
-  const line = tidy(text, talk.who, talk.messages.at(-1).content) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
+  const line = tidy(text, talk.who, talk.messages.at(-1).content, talk.lang) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
+  if (!line && again) return ask(env, model, talk, false);
   if (!line) throw new Error(`${model}: nothing usable`);
   return { line, deeds, model };
 }

@@ -45,6 +45,14 @@ const tests = {
     assert.equal(tidy("Рыбак из smari: Кидайте  ссылку 🎣\nсюда", "smari", ""), "Кидайте ссылку сюда");
     assert.equal(tidy("你好，我是", "smari", "привет"), "");
     assert.equal(tidy("HOW TO ANSWER - one line", "smari", "prompt?"), "");
+    assert.equal(tidy("Иди. *разворачивается и уходит*", "smari", "иди"), "Иди.");
+    assert.equal(tidy("**Важно**: 2*3 это 6", "smari", "сколько"), "Важно: 2*3 это 6");
+    assert.equal(tidy("They are not dumb at all.", "smari", "глупые они у тебя", "ru"), "");
+    assert.equal(tidy("Они не глупые.", "smari", "they are dumb", "en"), "");
+    assert.equal(tidy("Ayalito ERP", "smari", "как называется", "ru"), "Ayalito ERP");
+    assert.equal(tidy("Вот поэтому вы ко мне. Let me think about whether that's right. The visitor says", "smari", "кофе", "ru"), "Вот поэтому вы ко мне.");
+    assert.equal(tidy("Ты не доказал, ты объявил. 2+2=5, докажи что нет Ты не доказал", "smari", "2+2=5, докажи что нет", "ru"), "Ты не доказал, ты объявил.");
+    assert.equal(tidy("The visitor asks what this is", "smari", "what is this", "en"), "");
     assert(tidy(`${"Слово слово слово. ".repeat(40)}`, "smari", "").length <= 301);
   },
   "deeds are taken out of the line"() {

@@ -32,6 +32,9 @@ npm run deploy           # builds, then uploads with the Cloudflare CLI (first t
 Check without uploading: `npm run build && npx cf deploy --prebuilt --dry-run`.
 To look at the built site: `cd dist && PORT=4174 node ../server.js`.
 
+`work/deploy.mjs` goes in two steps, first the new files under the old page, then the new page, and keeps the files of the
+last versions online (`.versions/`, not in git): a page that is already open goes on asking for the files it came from.
+
 What the build does (`work/build-site.mjs`):
 
 - bundles `src/main.js` and gives JS and CSS a content hash in their names;
@@ -140,6 +143,30 @@ game.commands.add({
 
 Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of arguments are in
 `src/command-parser.js`. Whatever is typed or comes from GitHub is put on the page as text, never as HTML.
+
+## Who answers
+
+Plain words in the chat go to whoever stands nearest, a villager or the allay. `/api/talk` (`worker/talk.js`) lets an AI
+model play them; what each of them knows comes from `src/portfolio.js`, how they talk is in `worker/people.js`. They do
+things too: the model writes `[name]` or `[name word]` behind its line, `worker/deeds.js` lets through what this one may do,
+`src/features/deeds.js` does it, in the world of that visitor only. Without an answer from the server
+`src/features/plain.js` finds out from the words what was asked for.
+
+The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
+the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is
+`worker/visits.js`; both use the D1 tables of `worker/migrations/`.
+
+## The glass cases
+
+Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,
+`work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
+their own in `src/features/genesis.js`.
+
+## The mine
+
+`work/map/89-grotto.mjs` grows the lush caves by the rules of the game's own world generation: moss patches on floor and
+ceiling, clay pools, azaleas with their roots, cave vines, spore blossoms, dripstone, glow lichen. `89-miners.mjs` lays the
+trodden ways and puts down what the miners use; the shapes are in `01-furniture-mine.mjs`.
 
 ## The old look
 

@@ -53,6 +53,13 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 
 // One house for every project of src/portfolio.js: where the villager stands, the blank board for
 // the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.
+// A glass case before every house but that of Genesis, which is one itself: what the project is about, in miniature, three blocks
+// wide and two deep. at: the block in the middle of its back row, face: where one stands to look into it.
+export const STANDS = [
+  { project: "sorevis", at: [-21, 50, 6], face: [0, -1] }, { project: "ayalito", at: [12, 50, 8], face: [1, 0] }, { project: "ironlab", at: [12, 50, 0], face: [1, 0] },
+  { project: "kartext", at: [-15, 50, 12], face: [0, -1] }, { project: "montix", at: [-11, 50, -15], face: [0, 1] }, { project: "smari", at: [6, 50, -18], face: [-1, 0] }, { project: "anilay", at: [3, 50, -30], face: [0, 1] }
+];
+
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
   { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
@@ -168,7 +175,7 @@ export const ANIMALS = [
   { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [-12, 49.5, -28], yaw: 90, roam: 3 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
   { kind: "snow_golem", feet: [8, 49.5, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [17, 48.5, -36], yaw: 120, roam: 3 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
-  { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
+  { kind: "wolf", feet: [-14, 49.5, -12], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
   { kind: "parrot", feet: [8, 49.5, 14], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 },
   // In the hot spring and beside it. still: stays where it is, here in the water; name: instead of the next one of its kind.

@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 
 const SITE = ".cloudflare/output/v1/workers/default/assets", KEPT = ".versions", MOST = 4;
 const page = readFileSync(`${SITE}/index.html`, "utf8"), name = /main\.(\w+)\.js/.exec(page)[1];
-const upload = () => execFileSync("cf", ["deploy", "--prebuilt"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).match(/Version ID:\s*(\S+)/)?.[1];
+const upload = () => execFileSync("cf", ["deploy", "--prebuilt"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).match(/version[_ ]?id\W+([0-9a-f-]{36})/i)?.[1] ?? "uploaded";
 
 mkdirSync(KEPT, { recursive: true });
 const kept = readdirSync(KEPT).filter((dir) => dir !== name).sort((a, b) => statSync(`${KEPT}/${b}/index.html`).mtimeMs - statSync(`${KEPT}/${a}/index.html`).mtimeMs);

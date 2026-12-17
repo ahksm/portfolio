@@ -27,18 +27,18 @@ const TEXT = {
   gold: { en: "Something golden flies by!", ru: "Летит что-то золотое!" },
   cat: { en: "Captain Whiskers", ru: "Кот-пилот" },
   meow: {
-    en: ["Mrrow! I am not on the list of targets.", "Pss! This is a passenger flight.", "Meow. Minus twenty-five, and I will remember this."],
-    ru: ["Мяу! Меня в списке мишеней нет.", "Пшш! Это пассажирский рейс.", "Мяу. Минус двадцать пять, и я это запомню."]
+    en: ["Meow! I am not a target.", "Hey, I am flying here!", "Minus twenty-five. And I will remember you."],
+    ru: ["Мяу! Я не мишень.", "Эй, я тут лечу вообще-то!", "Минус двадцать пять. И я вас запомню."]
   },
-  zero: { en: "Not a single hit. The targets are grateful", ru: "Ни одного попадания. Мишени благодарны" },
+  zero: { en: "Not a single hit. Try again?", ru: "Ни одного попадания. Ещё раз?" },
   won: { en: "%s shoots at the range: %s", ru: "%s стреляет в тире: %s" },
   rank: { en: "Rank: %s", ru: "Разряд: %s" },
   back: { en: "To the counter", ru: "К прилавку" }
 };
 // From so many points on.
 const RANKS = [
-  [0, { en: "intern", ru: "стажёр" }], [100, { en: "junior sniper", ru: "снайпер-джун" }], [250, { en: "middle sniper", ru: "снайпер-мидл" }],
-  [450, { en: "senior sniper", ru: "снайпер-сеньор" }], [700, { en: "snow golem", ru: "снежный голем" }]
+  [0, { en: "just warming up", ru: "разминка" }], [100, { en: "not bad", ru: "неплохо" }], [250, { en: "sharpshooter", ru: "стрелок" }],
+  [450, { en: "sniper", ru: "снайпер" }], [700, { en: "snow golem", ru: "снежный голем" }]
 ];
 const LASTS = 600, COUNT = 60; // ticks
 const GOLD = 50, MEOW = -25;

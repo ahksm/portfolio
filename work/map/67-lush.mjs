@@ -3,7 +3,7 @@
 import { blend, chance } from "../map-lib.mjs";
 import { old } from "../north.mjs";
 
-const { COMMITS, MINE, TNTRUN } = old;
+const { COMMITS, DROPPER, MINE, TNTRUN } = old;
 const LAKE = 4;
 const NATURAL = /^(stone|andesite|granite|diorite|tuff|calcite|deepslate|cobbled_deepslate|polished_deepslate|cobblestone|mossy_cobblestone|dirt|coarse_dirt|clay|packed_ice|cyan_terracotta|cracked_stone_bricks|stone_bricks|.*_ore)$/;
 const OPEN = /^(vine|glow_lichen|cobweb|brown_mushroom|red_mushroom|pointed_dripstone|amethyst_cluster|.*_amethyst_bud)$/;
@@ -19,6 +19,10 @@ const KEEP = [
   ...MINE.stations.map(({ set: [[a, b, c], [d, , f]], open }) => [[Math.min(a, d) - (open === "west" ? 5 : 0), b - 1, Math.min(c, f) - (open === "north" ? 5 : 0)], [Math.max(a, d) + (open === "east" ? 5 : 0), b + 7, Math.max(c, f) + (open === "south" ? 5 : 0)]])
 ];
 const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
+
+// The shaft of the dropper and the room one jumps from are open to the cave, but nothing may grow into them.
+const [[SX0, SY0, SZ0], [SX1, SY1, SZ1]] = DROPPER.shaft;
+const inShaft = ([x, y, z]) => (x >= SX0 && x <= SX1 && y >= SY0 - 4 && y <= SY1 && z >= SZ0 && z <= SZ1) || (x >= -7 && x <= 5 && y >= 43 && z >= SZ1 + 1 && z <= SZ1 + 9);
 
 export default function lush(map) {
   map.define("light", { textures: {}, elements: [] }); // see build-map.mjs: it becomes light without a block
@@ -36,7 +40,7 @@ export default function lush(map) {
       const t = [x + a, y + b, z + c], k = key(...t);
       const wet = /^(water|packed_ice)$/;
       // Not out of the water: under its surface the shell of the island has gaps.
-      if (t[1] > 47 || t[1] < 1 || hollow.has(k) || !(wet.test(map.name(...t) ?? "") || (empty(...t) && !wet.test(map.name(x, y, z) ?? "")))) continue;
+      if (t[1] > 47 || t[1] < 1 || hollow.has(k) || inShaft(t) || !(wet.test(map.name(...t) ?? "") || (empty(...t) && !wet.test(map.name(x, y, z) ?? "")))) continue;
       if (Math.abs(t[0]) > 52 || Math.abs(t[2]) > 52) throw new Error(`the mine is open to the outside near ${k}`);
       hollow.add(k); queue.push(t);
     }

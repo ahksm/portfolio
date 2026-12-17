@@ -68,7 +68,7 @@ export function companion(game) {
   // Beside the visitor: at the edge of the picture, wherever the screen has room.
   function beside(side) {
     const wide = camera.aspect > 1;
-    const out = wide ? 2.4 : 1, forward = wide ? 2.9 : 3.3, up = wide ? 1.75 : 2.8, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    const out = wide ? 2.4 : 0.72, forward = wide ? 2.9 : 3.4, up = wide ? 1.75 : 2.8, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     return v.set(player.pos.x - sin * forward + cos * out * side, player.pos.y + up, player.pos.z - cos * forward - sin * out * side);
   }
   // True if something that can be used lies behind it, so that it must not catch the click.

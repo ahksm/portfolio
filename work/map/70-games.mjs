@@ -2,6 +2,7 @@
 import { PAINT } from "../../src/dropper-levels.js";
 import { FINISH, SECTIONS, START, STOPS, platform } from "../../src/course.js";
 import { DROPPER, TNTRUN } from "../../src/places.js";
+import { old } from "../north.mjs";
 
 const box = (from, to, texture, more = {}) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture, ...more }])) });
 
@@ -11,8 +12,18 @@ export default function games(map) {
   map.need(...Object.values(PAINT)); // the pictures in the dropper
   // The floors of the TNT run, and light without a lamp between them: whoever runs has to see the holes.
   map.need("sand", "gravel", "red_sand", "tnt", "iron_bars[north=true,south=true,west=false,east=false]");
+  map.need("target", "gold_block", "rug_red", "rug_blue"); // what flies at the range
   for (const { from: [x0, y, z0], to: [x1, , z1] } of TNTRUN.floors) for (const x of [x0 + 3, x1 - 3]) for (const z of [z0 + 3, z1 - 3]) map.set(x, y + 2, z, "light");
   pool(map);
+  counter(map);
+}
+
+// A striped cloth on the counter of the range. It makes the counter a little higher than a block: fingers, whose
+// jumps come by themselves, would hop over it into the void otherwise.
+function counter(map) {
+  for (const colour of ["red", "white"]) map.define(`cloth_${colour}`, { textures: { wool: `block/${colour}_wool` }, elements: [box([0, 0, 0], [16, 1, 16], "#wool", { uv: [0, 0, 16, 16] }), box([0, -5, 15.9], [16, 0, 16.4], "#wool", { uv: [0, 0, 16, 5] })] });
+  const { counter: [tx, y, z] } = old.RANGE;
+  for (let x = tx - 2; x <= tx + 4; x += 1) if (x !== tx) map.set(x, y, z, x % 2 ? "cloth_red" : "cloth_white");
 }
 
 // The bottom of the dropper: over red sandstone in the light of glowstone water looks like mud. One has to see from

@@ -33,10 +33,11 @@ import { commits } from "./commits.js";
 import { parkour } from "./parkour.js";
 import { dropper } from "./dropper.js";
 import { tntrun } from "./tntrun.js";
+import { range } from "./range.js";
 import { nostalgia } from "./nostalgia.js";
 import { herobrine } from "./herobrine.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, blocks, forge, hole, birthday, commits, parkour, dropper, tntrun, nostalgia, herobrine, things, compass, consoleCommands
+  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, blocks, forge, hole, birthday, commits, parkour, dropper, tntrun, range, nostalgia, herobrine, things, compass, consoleCommands
 ];

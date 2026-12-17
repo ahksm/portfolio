@@ -112,6 +112,16 @@ A feature is a function that gets `game` (see `src/main.js`) and adds its part. 
 `game.particles.burst(...)`, `game.audio.play(...)`, `game.gui.title(...)`, `game.gui.award("id")`,
 `game.interact.addTarget(...)`, `game.travel.to("cats")`. Texts stay in the file of the feature as `{ en, ru }`.
 
+## Mini-games
+
+`src/games.js` holds what they share: the scoreboard, the clock, the hotbar of a game, the title at the end, the
+best result. A game describes itself with `game.games.add({ id, name, begin, tick, end, rows, leash, ... })` and calls
+`run.win(result)` or `run.lose(text, result)`. The five so far are in `src/features/`: `parkour.js` (its course is
+`src/course.js`), `dropper.js` (`src/dropper-levels.js`), `tntrun.js`, `range.js`, and `lucky.js`, where a new surprise is
+one more function in `SURPRISES`. Blocks that come and go are put by `src/blocks.js`; a state that stands nowhere on
+the map has to be asked for with `map.need("sand")` in `work/map/70-games.mjs` or `86-lucky.mjs`. After a change of
+the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: they play both through without a browser.
+
 ## Commands
 
 T or Enter opens the chat, `/` opens it with a slash; on phones there is a button at the top. `/help` lists

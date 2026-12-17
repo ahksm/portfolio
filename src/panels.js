@@ -1,4 +1,4 @@
-// Draws the lantern panels as Minecraft screens on a canvas.
+// Draws the panels of the portfolio as Minecraft screens on a canvas.
 //
 // All positions are in GUI pixels: one pixel of the game's font and sprites. The
 // canvas has `scale` real pixels per GUI pixel, so everything stays on one grid.
@@ -569,7 +569,7 @@ export function namePlaque(portfolio, lang) {
   return { canvas, width: width / 2, height: height / 2 };
 }
 
-// Draws one page. section: an entry of LANTERN_SECTIONS. env: { lang, portfolio,
+// Draws one page. section: an entry of SECTIONS in main.js. env: { lang, portfolio,
 // github, imageOf(project), go(page), close() }; github is null while it loads and
 // false when it failed. Returns { canvas, rects, pages, page, project, key, hover(rect | null),
 // ticking (it shows the time and wants to be drawn anew every second) }.

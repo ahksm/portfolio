@@ -2,6 +2,7 @@
 // /api/github and by the build (for the snapshot the static page falls back to).
 export const USER = "ahksm";
 const REPOS_WITH_COMMITS = 4; // the most recently pushed repositories to read
+const RETIRED = /^moodo/i; // what the owner has taken off his list does not come back through GitHub
 const DAY = 86400000;
 
 const cut = (value, max) => {
@@ -104,10 +105,11 @@ export async function collect(fetcher, { last = null, token = "" } = {}) {
   const api = { Accept: "application/vnd.github+json", ...(token && { Authorization: `Bearer ${token}` }) };
   const problems = [];
   const or = (fallback) => (error) => { problems.push(error.message); return fallback; };
-  const [calendar, repos] = await Promise.all([
+  const [calendar, found] = await Promise.all([
     get(fetcher, `https://github.com/users/${USER}/contributions`).then(parseCalendar).catch(or(last?.calendar)),
     fetchRepos(fetcher, api).catch(or(last?.repos))
   ]);
+  const repos = found?.filter(({ name }) => !RETIRED.test(name)); // the last answer may be an old one
   const read = (repos ?? []).slice(0, REPOS_WITH_COMMITS).map((repo) => repo.name);
   const lists = await Promise.all(read.map((repo) => fetchCommits(fetcher, repo, api)
     .catch(or((last?.commits ?? []).filter((commit) => commit.repo === repo)))));

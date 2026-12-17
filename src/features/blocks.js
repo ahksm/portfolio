@@ -428,5 +428,5 @@ export function blocks(game) {
       });
     }
   }
-  game.blocks = { ring, get swinging() { return swinging > 0; } };
+  game.bell = { ring, get swinging() { return swinging > 0; } };
 }

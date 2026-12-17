@@ -283,7 +283,11 @@ const game = {
   die() { dead = true; audio.play("hurt"); gui.chat(t("death.kill", t("chat.player"))); gui.open("death"); },
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
-  warp(feet, yaw, pitch = 0) { player.place(...feet); if (yaw !== undefined) face(yaw, pitch); },
+  warp(feet, yaw, pitch = 0) {
+    player.place(...feet);
+    for (let up = 0.5; player.stuck() && up < 4; up += 0.5) player.place(feet[0], feet[1] + up, feet[2]); // never inside a block
+    if (yaw !== undefined) face(yaw, pitch);
+  },
   // Puts a changing block (data.dynamic) into one of its states.
   setBlock(id, name) {
     const before = world.dynamic.get(id)?.state, block = world.setState(id, name);
@@ -451,6 +455,7 @@ function useAt(at) {
   const found = interact.hit(at);
   if (!found.target) return false;
   if (HOTBAR[selected]?.hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
+  gui.hideCard(); // of the slot; what has been used may show one of its own
   found.target.use(found);
   emit("touched", found.target);
   return true;
@@ -609,7 +614,9 @@ function watchFrameRate(delta) {
 // ---------- Every frame ----------
 
 // The title screen's panorama: a slow flight around the island, starting on its sunny side.
-function titleCamera(time) {
+const CALM = window.matchMedia("(prefers-reduced-motion: reduce)"); // then it stands still
+function titleCamera(now) {
+  const time = CALM.matches ? 0 : now;
   const angle = 0.8 + time * 0.03, distance = camera.aspect < 1 ? 100 : 84;
   camera.position.set(Math.cos(angle) * distance, 78 + Math.sin(time * 0.1) * 3, Math.sin(angle) * distance);
   camera.lookAt(0, 60, 0);
@@ -634,6 +641,7 @@ let delta = 0;
 function animate() {
   delta = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
+  watchFrameRate(delta); // before the picture: a canvas that changes its size is empty until something is drawn
   if (gui.atTitle) titleCamera(time); else player.update(delta);
   for (const fn of game.frames) fn(delta, time);
   game.blocks.update(delta);
@@ -657,7 +665,6 @@ function animate() {
     camera.layers.set(0);
     renderer.autoClear = true;
   }
-  watchFrameRate(delta);
   requestAnimationFrame(animate);
 }
 

@@ -29,6 +29,7 @@ export const ADVANCEMENTS = [
     title: { en: "How Do I Exit Vim?", ru: "Как выйти из Vim?" },
     text: { en: "Press Quit Game. Nothing happened, as expected", ru: "Нажать «Выйти из игры». Ничего не произошло, всё по плану" } },
 
+  // The id is from the time of the lanterns; it stays because visitors have it saved.
   { id: "lantern", parent: "root", x: 1, y: 1, frame: "task", icon: "written_book",
     title: { en: "Read the Docs", ru: "Читайте документацию" },
     text: { en: "Open your first board. So somebody does read them", ru: "Открыть первую табличку. Значит, её всё-таки читают" } },

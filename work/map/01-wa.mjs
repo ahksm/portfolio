@@ -210,6 +210,26 @@ export default function wa(map) {
   define("daruma", [box([4, 0, 4], [12, 8, 12], "red"), box([3.2, 1, 4.6], [12.8, 6.6, 11.4], "red"), box([4.8, 8, 4.8], [11.2, 9.6, 11.2], "red"), box([4.8, 3.6, 11.8], [11.2, 7.4, 12.5], "linen"), box([5.4, 5.2, 12.3], [6.8, 6.6, 12.8], "ink"), box([9.2, 5.2, 12.3], [10.6, 6.6, 12.8], "white"), box([5, 6.9, 12.4], [7.2, 7.5, 12.9], "ink"), box([8.8, 6.9, 12.4], [11, 7.5, 12.9], "ink"), box([6.4, 4, 12.4], [9.6, 4.5, 12.8], "ink"), box([6.8, 1.2, 11.8], [9.2, 2.8, 12.4], "gold")]);
   // Two blocks long, from its mouth at the string to the tail.
   for (const [name, skin, scale] of [["red", "red", "rose"], ["indigo", "indigo", "water"], ["black", "ink", "stone"]]) define(`string_koi_${name}`, [box([7.7, 13, 12], [8.3, 16, 12.6], "ink"), box([5, 4, 11], [11, 13, 12.6], "white"), box([4.6, 3.6, 2], [11.4, 13.4, 11], skin), box([5.2, 4.2, -8], [10.8, 12.4, 2], skin), box([6.2, 5, -14], [9.8, 11, -8], skin), box([7.2, 2.4, -20], [8.8, 13, -14], skin), ...[[8, 2], [4, 1], [0, 0], [-4, 1], [-8, 0]].map(([z, o]) => box([4.5 + o * 0.1, 5 + o * 0.4, z], [11.5 - o * 0.1, 12 - o * 0.4, z + 1.2], scale)), box([4.4, 9.4, 9], [11.6, 11.6, 10.8], "white"), box([4.3, 10, 9.4], [11.7, 11.2, 10.4], "ink"), box([2, 6, 5], [14, 6.8, 8], scale)]);
+  // ---- Its yard: the gate of a shrine in pieces, because a trunk of wood is too thick for it; white foxes; a rope with paper in it ----
+  const pillar = [box([3.2, 0, 5], [12.8, 16, 11], "rust"), box([5, 0, 3.2], [11, 16, 12.8], "rust"), box([4, 0, 4], [12, 16, 12], "rust")];
+  const tie = (a, b) => box([a, 4, 5.8], [b, 10, 10.2], "rust");
+  define("torii_post", pillar);
+  define("torii_foot", [...pillar, box([2.4, 0, 2.4], [13.6, 1.4, 13.6], "iron"), box([2.8, 1.4, 4.6], [13.2, 7, 11.4], "iron"), box([4.6, 1.4, 2.8], [11.4, 7, 13.2], "iron"), box([3.6, 1.4, 3.6], [12.4, 7, 12.4], "iron")]);
+  define("torii_tie", [tie(0, 16)]); define("torii_tie_post", [...pillar, tie(0, 16), ...[1.4, 12.6].map((x) => box([x, 9.6, 6.6], [x + 2, 11.4, 9.4], "iron"))]);
+  define("torii_tie_left", [tie(6, 16)]); define("torii_tie_right", [tie(0, 10)]);
+  define("torii_plaque", [box([6.4, -6, 6.4], [9.6, 16, 9.6], "rust"), box([3, -1, 9.4], [13, 14, 11], "black"), box([2, 13, 9], [14, 15, 11.6], "gold"), box([2, -2, 9], [14, 0, 11.6], "gold"), box([2, 0, 9], [3.6, 13, 11.6], "gold"), box([12.4, 0, 9], [14, 13, 11.6], "gold")]);
+  const lintel = (a, b) => [box([a, 0, 4], [b, 5.6, 12], "rust"), box([a, 5.6, 2.6], [b, 8.6, 13.4], "iron"), box([a, 8.6, 4], [b, 10, 12], "iron")];
+  define("torii_top", lintel(0, 16));
+  define("torii_top_left", lintel(-4, 16.6).map((e) => turned(e, "z", -9, [16, 4, 8]))); define("torii_top_right", lintel(-0.6, 20).map((e) => turned(e, "z", 9, [0, 4, 8])));
+  define("string_rope", [box([0, 8.6, 6.4], [16, 12, 9.6], "hay"), ...[0, 4, 8, 12].map((x) => turned(box([x + 1.4, 7.8, 6], [x + 2.8, 12.8, 10], "straw"), "z", -22.5, [x + 2, 10.3, 8])), ...[[2, 0], [9.6, 1]].flatMap(([x, o]) => [box([x, 4.6, 7.8], [x + 3, 9, 8.1], "white"), box([x + 1.6, 1.4, 7.9], [x + 4.6, 5.2, 8.2], "white"), box([x + (o ? 0.2 : 0), -1.6, 8], [x + 3, 2, 8.3], "white")]), box([6.4, 2.6, 7.2], [7.8, 8.8, 8.6], "hay")]);
+  define("fox_statue", [
+    box([2.6, 0, 1.6], [13.4, 2, 14.4], "iron"), box([5, 2, 4], [11, 8, 11], "linen"), box([5.4, 6, 6.4], [10.6, 12, 12], "linen"), box([5.2, 2, 10.6], [7.4, 8, 13.2], "linen"), box([8.6, 2, 10.6], [10.8, 8, 13.2], "linen"), box([4.2, 2, 5], [5.4, 5.6, 10.4], "linen"), box([10.6, 2, 5], [11.8, 5.6, 10.4], "linen"),
+    box([4.8, 12, 7.4], [11.2, 17, 13], "linen"), box([6.4, 12.2, 13], [9.6, 14.4, 16], "linen"), box([7.4, 13.8, 15.8], [8.6, 14.6, 16.3], "ink"), box([4.8, 17, 8.6], [6.8, 20.4, 10], "linen"), box([9.2, 17, 8.6], [11.2, 20.4, 10], "linen"), flat("south", [5.4, 17, 8.6], [6.4, 19.4, 10.04], "red"), flat("south", [9.6, 17, 8.6], [10.6, 19.4, 10.04], "red"),
+    flat("south", [5.2, 15, 8], [6.8, 15.6, 13.04], "ink"), flat("south", [9.2, 15, 8], [10.8, 15.6, 13.04], "ink"), box([4.6, 10, 7], [11.4, 12.2, 12.8], "red"), box([6, 6.6, 12], [10, 10.4, 12.9], "red"), box([7.4, 9.2, 12.6], [8.6, 10.4, 13.6], "gold"),
+    turned(box([6.2, 2, 1.4], [9.8, 14, 4.8], "linen"), "x", -10, [8, 2, 4]), turned(box([6.6, 14, 1.6], [9.4, 17, 4.4], "linen"), "x", -10, [8, 2, 4])
+  ]);
+  define("boards_carpet", [box([0, 0, 0], [16, 1, 16], "boards")]);
+
   // By the door: shoes on a shelf, umbrellas in a pot.
   const geta = (x, y, strap) => [0, 2.4].flatMap((d) => [box([x + d, y + 1, 5], [x + d + 2, y + 1.7, 11], "oak"), box([x + d, y, 6], [x + d + 2, y + 1, 7], "oak"), box([x + d, y, 9], [x + d + 2, y + 1, 10], "oak"), box([x + d + 0.5, y + 1.7, 6.4], [x + d + 1.5, y + 2.4, 8.6], strap)]);
   define("shoe_shelf", [box([0, 0, 1], [16, 16, 2], "dark"), box([0, 0, 2], [1, 16, 13], "dark"), box([15, 0, 2], [16, 16, 13], "dark"), ...[0, 5, 10, 15].map((y) => box([1, y, 2], [15, y + 1, 13], "spruce")), ...geta(2, 1, "red"), ...geta(9, 1, "indigo"), ...geta(5.6, 6, "ink"), ...geta(1.8, 11, "plum"), ...geta(9.4, 11, "red")]);

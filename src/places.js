@@ -55,7 +55,7 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 export const HOUSES = [
   { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
-  { project: "anilay", villager: { feet: [-4, 49.5, -33], yaw: 0 }, sign: { at: [-1, 55.5, -33.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-1, 49.5, -29], yaw: 180 } },
+  { project: "anilay", villager: { feet: [2, 49.5, -33], yaw: 25 }, sign: { at: [-2, 57.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-2, 49.5, -28], yaw: 180 } },
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
   { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
   { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 } },
@@ -145,13 +145,15 @@ export const ANIMALS = [
 
 // Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at (lower half), ids: both halves,
 // states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].
-export const DOORS = [["anilay", -1, 52, -36], ["ironlab", 22, 50, 1], ["yours", 12, 50, 16], ["cats", 1, 53, 28]]
+export const DOORS = [["ironlab", 22, 50, 1], ["yours", 12, 50, 16], ["cats", 1, 53, 28]]
   .map(([id, ...at]) => ({ id, at, ids: [id, `${id}.top`], states: ["closed", "open"], sound: id === "ironlab" ? "iron_door" : "wooden_door" }));
 // The trapdoors nailed over the door of the closed shop.
 export const BOARDS = [[-10, 51, 17], [-10, 50, 17]];
 export const BELL = { at: [19, 51, -29] };
 export const JUKEBOX = { at: [-17, 55, 38] };
 export const NOTEBLOCKS = [1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 17, 18, 20].map((note, i) => ({ at: [-23 + i, 55, 41], note }));
+// The theatre of Anilay: a beat on the drum draws its curtain; what is on the stage changes behind it (src/features/stage.js).
+export const STAGE = { curtain: { from: [-5, 53, -47], to: [1, 56, -47], colours: ["black", "green", "rust"] }, drum: [3, 52, -46] };
 // Every campfire and where it burns: smoke, crackle, warm hands.
 export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-3, 53, 32], [-3, 53, 33]];
 

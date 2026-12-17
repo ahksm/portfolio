@@ -4,6 +4,7 @@
 import { pick, t } from "../lang.js";
 import { MINE, TOWER, WARPS } from "../places.js";
 import { progress } from "../progress.js";
+import { settings } from "../settings.js";
 
 const NEAR = 9; // blocks
 
@@ -52,7 +53,7 @@ export function travel(game) {
   game.warpItems = WARPS.filter((warp) => warp.section && warp.section !== "github").map((warp) => ({
     icon: warp.icon, warp, seen: () => progress.sections.includes(warp.section),
     label: () => pick(warp.name),
-    card: () => ({ text: pick(warp.text), hint: hint(isNear(warp) ? "read" : "go") }),
+    card: () => ({ text: pick(warp.text), hint: hint(isNear(warp) ? "read" : settings.allay === "off" || !game.companion ? "go" : "walk") }),
     use() {
       if (isNear(warp)) { gui.hideCard(); game.open(warp.section); } else go(warp.id, () => game.showCard());
     }

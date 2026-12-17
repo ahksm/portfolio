@@ -1,6 +1,7 @@
 // An allay that shows the visitor around. It carries the picture of the next section nobody has read yet and flies
 // ahead on the way there, through doors, down stairs and up the lift, with a trail of sparks over the ground. It keeps
-// a few blocks ahead of whoever follows and waits for whoever does not.
+// a few blocks ahead of whoever follows and waits for whoever does not. Like the game's allay it goes by what is in the
+// visitor's hand: with the thing of a section taken from the hotbar it leads to that place, read or not.
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { COMMITS, FORGE, HOUSES, MINE, OWNER, TOWER, WARPS } from "../places.js";
@@ -14,6 +15,7 @@ const TEXT = {
   next: { en: (what) => `Next: ${what}, follow me. Press again and I'll teleport you.`, ru: (what) => `Дальше «${what}», идите за мной. Нажмёте ещё раз — телепортирую.` },
   again: { en: (what) => `Teleporting you to ${what}.`, ru: (what) => `Телепортирую: «${what}».` },
   done: { en: "That's everything I wanted to show you. Have fun!", ru: "Это всё, что я хотела показать. Гуляйте!" },
+  held: { en: "Whatever you hold, that's where I'll take you.", ru: "Что возьмёте в руки, туда и поведу." },
   off: { en: "If I'm in the way, turn me off in the pause menu.", ru: "Если мешаю, отключите меня в меню паузы." }
 };
 // In the order of a walk over the island; which project comes next depends on what has been read.
@@ -37,13 +39,14 @@ export function companion(game) {
   const way = createWay(world);
   let place = null, arrived = false, stayed = 0; // where the stop is, whether the visitor has been there, for how long
   let known = false; // the whole island has been looked at
+  let wanted = null, taken = null; // the section whose thing is in the hand; the thing just taken and when
   let stop = null, route = null, thing = null, path = null, rest = 3, search = 0, look = 0, dance = 0, hum = 8, remove = null, spark = 0, tag = null;
 
   // What it leads to next. Every place once, whether anything has been read there or not: whoever has stood in front of
   // it, has taken the cart or has flown past knows where it is, and nobody likes to be led round in circles.
   const unread = () => STOPS.filter(({ id }) => !progress.sections.includes(id));
   function choose() {
-    const next = unread().find(({ id }) => !progress.shown.includes(id)) ?? null;
+    const next = STOPS.find(({ id }) => id === wanted) ?? unread().find(({ id }) => !progress.shown.includes(id)) ?? null;
     if (next === stop) return;
     stop = next; place = next?.at() ?? null; route = null; path = null; arrived = false; stayed = 0;
     thing?.remove();
@@ -52,10 +55,30 @@ export function companion(game) {
     tag?.redraw();
   }
   choose();
+  // Takes a thing to lead by; null: back to the usual round.
+  function follow(id) {
+    if (wanted === id && !(arrived && stop?.id === id)) return;
+    wanted = id;
+    if (id && stop?.id === id) stop = null; // it has been there already: once more
+    choose();
+    if (!id || stop?.id !== id) return;
+    rest = 0; dance = 0;
+    if (!away) {
+      game.audio.play?.("allay_item_given", { at: pos.toArray(), volume: 0.6 });
+      particles.burst("glitter", [pos.x, pos.y + 0.5, pos.z], { count: 6, spread: 0.3, color: [0.35, 0.85, 1] });
+      if (!said) { said = true; game.say(pick(NAME), pick(TEXT.held)); }
+    }
+  }
+  let said = false, last = game.held?.();
+  game.on("slot", (item) => { // what mini-games lend and give back is nobody's choice
+    if (game.games?.running || item === last) return;
+    last = item;
+    taken = { id: item?.warp?.section ?? null, at: performance.now() };
+  });
   const shown = (id) => { if (!STOPS.some((one) => one.id === id)) return; mark("shown", id); if (stop?.id === id && !arrived) { arrived = true; stayed = 0; } };
   game.on("travelled", (warp) => shown(warp?.section));
   game.on("riding", (on) => { if (on) shown("experience"); });
-  game.on("read", () => { const before = stop; choose(); if (before !== stop) { dance = 3; rest = 3; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
+  game.on("read", (section) => { if (section === wanted) wanted = null; const before = stop; choose(); if (before !== stop) { dance = 3; rest = 3; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
 
   const target = {
     object: allay.object, size: [0.5, 0.7, 0.5], offset: [0, 0.35, 0], reach: 5, label: () => "", // its name is over its head already
@@ -113,6 +136,7 @@ export function companion(game) {
       allay.object.visible = !away;
     }
     if (away) return;
+    if (taken && performance.now() - taken.at > 350) { const { id } = taken; taken = null; follow(id); } // not while one scrolls past
     const far = pos.distanceTo(player.pos), busy = player.vehicle || player.gliding || player.flying;
     rest -= delta; check -= delta; dance -= delta; dodge -= delta;
 
@@ -127,7 +151,7 @@ export function companion(game) {
     // Whoever goes on or has looked at it long enough is shown the next place.
     if (stop && arrived && !busy && !reader.open) {
       stayed += delta;
-      if (stayed > 25 || Math.hypot(player.pos.x - place[0], (player.pos.y - place[1]) * 1.5, player.pos.z - place[2]) > 9) { choose(); rest = 2; }
+      if (stayed > 25 || Math.hypot(player.pos.x - place[0], (player.pos.y - place[1]) * 1.5, player.pos.z - place[2]) > 9) { wanted = null; choose(); rest = 2; }
     }
 
     if (leading && path) {

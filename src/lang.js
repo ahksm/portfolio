@@ -120,6 +120,8 @@ const STRINGS = {
 
     "travel.go": "Press again to teleport",
     "travel.go.touch": "Tap again to teleport",
+    "travel.walk": "Follow the allay, or press again to teleport",
+    "travel.walk.touch": "Follow the allay, or tap again to teleport",
     "travel.read": "You are here. Press again to read",
     "travel.read.touch": "You are here. Tap again to read",
     "item.about": "About Me",
@@ -299,6 +301,8 @@ const STRINGS = {
 
     "travel.go": "Нажмите ещё раз, чтобы телепортироваться",
     "travel.go.touch": "Коснитесь ещё раз, чтобы телепортироваться",
+    "travel.walk": "Идите за тихоней или нажмите ещё раз для телепорта",
+    "travel.walk.touch": "Идите за тихоней или коснитесь ещё раз для телепорта",
     "travel.read": "Вы на месте. Нажмите ещё раз, чтобы прочитать",
     "travel.read.touch": "Вы на месте. Коснитесь ещё раз, чтобы прочитать",
     "item.about": "Обо мне",

@@ -295,7 +295,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         chosen = project;
         for (const other of list.children) other.ariaSelected = String(other === entry);
         joinButton.disabled = !live;
-        detailsButton.disabled = false;
+        detailsButton.disabled = document.body.classList.contains("no-world"); // they are shown in the world
       };
       const enter = () => { click(); (live ? join : details)(); };
       entry.onclick = (event) => {
@@ -649,6 +649,11 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     get toasts() { return shown.filter(Boolean).length + waiting.length; },
     get cardShown() { return cardNode.classList.contains("visible"); },
     worldReady() { worldState("menu.singleplayer"); },
-    worldFailed() { worldState("title.failed"); playButton.onclick = () => window.location.reload(); }
+    worldFailed() {
+      worldState("title.failed");
+      document.body.classList.add("no-world");
+      playButton.onclick = () => window.location.reload();
+      window.onkeydown = (event) => { if (event.key === "Escape" && screen !== "title") back(); }; // main.js has not come to its keys
+    }
   };
 }

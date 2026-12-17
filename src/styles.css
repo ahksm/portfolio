@@ -75,6 +75,10 @@ a {
   text-shadow: var(--px) var(--px) 0 #282828;
 }
 
+/* Where WebGL does not work, the menus stand before the dirt of the old ones. */
+.no-world { background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url(../assets/minecraft/textures/block/dirt.png) 0 0 / calc(var(--px) * 32); }
+.no-world #world { display: none; }
+
 #world {
   position: fixed;
   inset: 0;
@@ -732,7 +736,7 @@ button.cell { cursor: pointer; }
   image-rendering: pixelated;
 }
 .item-card::after, .tooltip::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: calc(var(--px) * 10); border-width: calc(var(--px) * 10); }
-.item-card p, .tooltip p { margin: 0; line-height: calc(var(--px) * 10); }
+.item-card p, .tooltip p { margin: 0; line-height: calc(var(--px) * 10); overflow-wrap: anywhere; }
 :where(.item-card, .tooltip) { color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; }
 .item-card .name { color: #5ff; text-shadow: var(--px) var(--px) 0 #153f3f; }
 .item-card .hint { margin-top: calc(var(--px) * 3); color: #ff5; text-shadow: var(--px) var(--px) 0 #3f3f15; }

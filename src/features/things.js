@@ -68,8 +68,14 @@ export function things(game) {
     }
     for (let i = flying.length - 1; i >= 0; i -= 1) if (flying[i].done) { const { sprite } = flying[i]; sprite.removeFromParent(); spare.push(sprite); flying.splice(i, 1); }
   }
-  // For /snowball rain: so many per second around the visitor, from 14 blocks above.
+  // For /snowball rain: so many per second around the visitor, from 14 blocks above, or out of
+  // the ceiling where there is one.
   let rain = 0, due = 0;
+  const up = new THREE.Vector3(0, 1, 0);
+  function above(x, z) {
+    const eyes = new THREE.Vector3(x, player.pos.y + 1.6, z), roof = interact.blockAlong(eyes, up, 14);
+    return eyes.setY(roof ? Math.max(eyes.y, roof.point.y - 0.3) : eyes.y + 11 + Math.random() * 3);
+  }
 
   // ---------- Rockets ----------
 
@@ -105,7 +111,7 @@ export function things(game) {
     if (boosting > 0) { boosting = player.gliding ? boosting - 1 : 0; player.boost(); particles.burst("spark", player.pos, { count: 2, speed: 0.04, life: 8, size: 0.5 }); }
     if (rain > 0) {
       rain -= 1; due += 1.4;
-      for (; due >= 1; due -= 1) throwSnowball({ from: new THREE.Vector3(player.pos.x + (Math.random() - 0.5) * 22, player.pos.y + 13 + Math.random() * 3, player.pos.z + (Math.random() - 0.5) * 22), velocity: new THREE.Vector3((Math.random() - 0.5) * 0.2, -0.25, (Math.random() - 0.5) * 0.2), quiet: true });
+      for (; due >= 1; due -= 1) throwSnowball({ from: above(player.pos.x + (Math.random() - 0.5) * 18, player.pos.z + (Math.random() - 0.5) * 18), velocity: new THREE.Vector3((Math.random() - 0.5) * 0.2, -0.25, (Math.random() - 0.5) * 0.2), quiet: true });
     }
   });
   game.onFrame(() => {

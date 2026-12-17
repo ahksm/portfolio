@@ -169,6 +169,13 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const label = el("span", { textContent: text() });
     const input = el("input", { type: "range", min: 0, max: 1, step: 0.01, value: settings[key], ariaLabel: name, onchange: click });
     input.oninput = () => { setSetting(key, Number(input.value)); label.textContent = text(); };
+    // An iPhone moves the handle only if the finger has hit the handle itself. The handle is 8 borders wide.
+    input.onpointerdown = input.onpointermove = (event) => {
+      if (event.pointerType !== "touch") return;
+      const box = input.getBoundingClientRect(), half = input.clientLeft * 4;
+      input.value = (event.clientX - box.left - half) / (box.width - 2 * half);
+      input.oninput();
+    };
     return el("div", { className: "slider" }, input, label);
   }
 

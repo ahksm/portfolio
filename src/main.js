@@ -89,7 +89,7 @@ const QUALITY = {
   fast: { shadow: 2048, samples: 0, rays: true, pixels: 1.5e6 }
 };
 let quality = "fancy", pixelScale = 1;
-const frames = { time: 0, count: 0, warm: false };
+const frames = { time: 0, count: 0, warm: false, before: 0 };
 
 // ---- The world ----
 const read = (name) => fetch(`./assets/imported/${name}.json`).then((r) => { if (!r.ok) throw new Error(`no ${name}: ${r.status}`); return r.json(); });
@@ -103,6 +103,7 @@ const [world, sky] = await Promise.all([
 ]);
 await audioReady;
 loading.tick();
+if (world.texture.image.depth > renderer.getContext().getParameter(WebGL2RenderingContext.MAX_ARRAY_TEXTURE_LAYERS)) throw new Error("this graphics card cannot hold the blocks");
 
 const depth = cutoutDepthMaterial(world.texture);
 const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
@@ -225,7 +226,7 @@ const player = createPlayer({
   camera, keys, touch, world,
   on: {
     active: () => playing(),
-    tick: () => { for (const fn of game.ticks) fn(); },
+    tick: () => runAll(game.ticks),
     jumped() { progress.stats.jumps += 1; if (progress.stats.jumps >= 50) gui.award("jumps"); },
     fell() {
       respawn();
@@ -267,6 +268,13 @@ scene.add(reader.root);
 const interact = createInteraction({ camera, world, touch: IS_TOUCH });
 scene.add(interact.outline);
 
+// A mistake in one feature must not stop the others or the picture; it is told once.
+const failed = new Set();
+function runAll(fns, ...args) {
+  for (const fn of fns) {
+    try { fn(...args); } catch (error) { if (!failed.has(fn)) { failed.add(fn); console.error(error); } }
+  }
+}
 const listeners = new Map();
 function emit(name, ...args) { for (const fn of listeners.get(name) ?? []) fn(...args); }
 
@@ -330,7 +338,7 @@ const game = {
 };
 for (const feature of features) await feature(game);
 
-onChange("shaders", (mode) => { pixelScale = 1; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
+onChange("shaders", (mode) => { pixelScale = 1; frames.before = 0; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
 onChange("snow", (on) => { sky.snow.visible = on; });
 let started = false;
 onChange("time", (time) => { sky.setNight(time === "night", !started); started = true; });
@@ -384,7 +392,7 @@ let lockAfter = 0, lockTimer = 0;
 function capturePointer() {
   clearTimeout(lockTimer);
   lockTimer = setTimeout(() => {
-    if (!gui.screen && !reader.open && !controls.isLocked) canvas.requestPointerLock()?.catch?.(() => {});
+    if (!gui.screen && !reader.open && !controls.isLocked) canvas.requestPointerLock?.()?.catch?.(() => {});
   }, lockAfter - performance.now());
 }
 let released = false; // the pointer was given back by us, not by the visitor's Esc
@@ -634,18 +642,25 @@ canvas.addEventListener("webglcontextlost", () => {
 });
 canvas.addEventListener("webglcontextrestored", () => { clearInterval(blindTimer); renderer.shadowMap.needsUpdate = true; });
 
-// "Auto" starts from the kind of device and steps down while frames are slow.
-function watchFrameRate(delta) {
-  if (settings.shaders !== "auto" || document.hidden) return;
-  frames.time += delta; frames.count += 1;
+// "Auto" starts from the kind of device and steps down while frames are slow. If that was of no use, the sharp picture
+// comes back: a phone that saves its battery shows 30 pictures a second, however little work they are.
+function watchFrameRate(seconds) {
+  if (settings.shaders !== "auto" || document.hidden || frames.before < 0 || seconds > 1) return;
+  if (reader.open) { frames.time = frames.count = 0; return; } // the page would be set anew under the reader's finger
+  frames.time += seconds; frames.count += 1;
   if (frames.time < 4) return;
   const fps = frames.count / frames.time;
   frames.time = frames.count = 0;
   if (fps > 38 || !frames.warm) { frames.warm = true; return; }
   frames.warm = false; // let the next setting settle before judging it
+  frames.before ||= fps;
   if (pixelScale > 0.75) { pixelScale -= 0.25; fitPixels(); }
   else if (quality === "fancy") setQuality("fast");
   else if (pixelScale > 0.5) { pixelScale = 0.5; fitPixels(); }
+  else {
+    if (fps < frames.before * 1.15) { pixelScale = 1; setQuality(IS_TOUCH ? "fast" : "fancy"); }
+    frames.before = -1; // that was the last word
+  }
 }
 
 // ---------- Every frame ----------
@@ -676,11 +691,13 @@ const clock = new THREE.Clock();
 const rayColor = new THREE.Color();
 let delta = 0;
 function animate() {
-  delta = Math.min(clock.getDelta(), 0.05);
+  requestAnimationFrame(animate); // first of all, so that a mistake does not stop the world
+  const seconds = clock.getDelta();
+  delta = Math.min(seconds, 0.05);
   const time = clock.elapsedTime;
-  watchFrameRate(delta); // before the picture: a canvas that changes its size is empty until something is drawn
+  watchFrameRate(seconds); // before the picture: a canvas that changes its size is empty until something is drawn
   if (gui.atTitle) titleCamera(time); else player.update(delta);
-  for (const fn of game.frames) fn(delta, time);
+  runAll(game.frames, delta, time);
   game.blocks.update(delta);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
@@ -703,7 +720,6 @@ function animate() {
     camera.layers.set(0);
     renderer.autoClear = true;
   }
-  requestAnimationFrame(animate);
 }
 
 ready = true;

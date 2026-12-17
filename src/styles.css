@@ -317,7 +317,7 @@ body { --h: calc(var(--px) * 20); }
   align-items: center;
   background: rgba(0, 0, 0, 0.25);
   backdrop-filter: blur(calc(var(--px) * 2));
-  -webkit-backdrop-filter: blur(calc(var(--px) * 2));
+  -webkit-backdrop-filter: blur(5px); /* Safari knows no var() here */
 }
 
 .menu-title {

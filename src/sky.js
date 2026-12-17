@@ -38,8 +38,8 @@ export const SKY_GLSL = /* glsl */`
 uniform vec3 uSunDir, uSunColor, uSkyLight, uGroundLight, uLampColor, uZenith, uHorizon, uGlow, uFlash;
 uniform float uTime, uNight, uFog, uCave, uVision;
 vec3 skyColor(vec3 d) {
-  float h = max(d.y, 0.0);
-  vec3 c = mix(uHorizon, uZenith, 1.0 - pow(1.0 - h, 3.0));
+  float h = max(1.0 - max(d.y, 0.0), 0.0); // not a hair below 0: pow() of that is no number, and the bloom makes a blot of it
+  vec3 c = mix(uHorizon, uZenith, 1.0 - h * h * h);
   c = mix(c, uHorizon * vec3(0.82, 0.88, 0.96), smoothstep(0.0, -0.5, d.y));
   float s = max(dot(d, uSunDir), 0.0);
   return c + uGlow * (pow(s, 8.0) * 0.22 + pow(s, 64.0) * 0.35) + uFlash * 0.1;
@@ -185,7 +185,7 @@ void main() {
   float alpha = tex.a;
   if (vGlass > 0.5) {
     vec3 view = normalize(toPoint), r = reflect(view, n);
-    float fresnel = 0.04 + 0.7 * pow(1.0 - abs(dot(view, n)), 5.0);
+    float fresnel = 0.04 + 0.7 * pow(max(1.0 - abs(dot(view, n)), 0.0), 5.0);
     vec3 mirror = skyColor(vec3(r.x, abs(r.y), r.z)) + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * 6.0 * direct;
     c = mix(c, mirror, fresnel * open);
     alpha = mix(alpha, 1.0, fresnel * open);

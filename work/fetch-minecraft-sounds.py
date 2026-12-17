@@ -45,7 +45,7 @@ PACKS = {
     "bangs": ["entity.tnt.primed", "entity.generic.explode", "entity.creeper.*", "entity.wind_charge.wind_burst"],
     "thunder": ["entity.lightning_bolt.*"],
     "portal": ["block.portal.*"],
-    "magic": ["block.beacon.*", "item.totem.use", "block.enchantment_table.use", "block.end_portal_frame.fill", "block.end_portal.spawn", "block.respawn_anchor.(charge|deplete|set_spawn)"],
+    "magic": ["block.beacon.*", "item.totem.use", "item.shield.break", "block.enchantment_table.use", "block.end_portal_frame.fill", "block.end_portal.spawn", "block.respawn_anchor.(charge|deplete|set_spawn)"],
     "tools": ["block.anvil.(use|land)", "block.smithing_table.use", "block.grindstone.use", "block.brewing_stand.brew", "block.furnace.*", "block.dispenser.*", "block.piston.*",
               "ui.(loom|stonecutter|cartography_table).take_result", "block.pumpkin.carve", "block.composter.(fill|fill_success|ready)", "block.crafter.craft", "block.decorated_pot.shatter",
               "block.cake.add_candle", "block.sweet_berry_bush.pick_berries", "item.bottle.(fill|empty)", "item.bucket.(empty|fill)", "item.armor.equip_(iron|diamond|gold)#2",

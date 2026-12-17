@@ -95,7 +95,9 @@ for (const ref of refs) {
   tiles.forEach((data, i) => {
     for (let y = 0; y < TILE; y += 1) data.copy(sheet, ((Math.floor(i / ROW) * TILE + y) * width + (i % ROW) * TILE) * 4, y * TILE * 4, (y + 1) * TILE * 4);
   });
-  await sharp(sheet, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, effort: 10 }).toFile(`${to}/textures/blocks.png`);
+  // No `effort` here: with it sharp keeps only 256 colours, and the walls of the mine turn see-through.
+  await sharp(sheet, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, adaptiveFiltering: true }).toFile(`${to}/textures/blocks.png`);
+  if (!(await sharp(`${to}/textures/blocks.png`).ensureAlpha().raw().toBuffer()).equals(sheet)) throw new Error("build: blocks.png is not the same picture as the textures");
   writeFileSync(`${to}/textures/blocks.json`, JSON.stringify(list));
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);

@@ -22,10 +22,11 @@ import { fireworks } from "./fireworks.js";
 import { snowballs } from "./snowballs.js";
 import { drops } from "./drops.js";
 import { presents } from "./presents.js";
+import { elytra } from "./elytra.js";
 import { signs } from "./signs.js";
 import { commits } from "./commits.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, drops, presents, signs, commits, things, compass, consoleCommands
+  companion, minecart, snowballs, fireworks, drops, presents, elytra, signs, commits, things, compass, consoleCommands
 ];

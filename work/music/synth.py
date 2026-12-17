@@ -84,7 +84,7 @@ class Piano:
         # The layers are normalised by the sampler: bring back the loudness of the touch.
         x = x * (velocity / 80) ** 1.1
         # Felt: a low-pass that follows the key and the touch, a little open for loud notes.
-        cut = np.clip(hertz(pitch) * (3.2 + 3.5 * velocity / 127) + 500, 700, 9000)
+        cut = np.clip(hertz(pitch) * (4 + 4.5 * velocity / 127) + 900, 1000, 10000)
         soft = filtered(x, "lowpass", cut, 2)
         x = soft * felt + x * (1 - felt)
         # The first milliseconds of a felt hammer swell instead of knocking.

@@ -4,6 +4,7 @@ import { life } from "./life.js";
 import { welcome } from "./welcome.js";
 import { footsteps } from "./footsteps.js";
 import { ambience } from "./ambience.js";
+import { noteblocks } from "./noteblocks.js";
 import { travel } from "./travel.js";
 import { villagers } from "./villagers.js";
 import { owner } from "./owner.js";
@@ -11,4 +12,4 @@ import { cats } from "./cats.js";
 import { animals } from "./animals.js";
 import { companion } from "./companion.js";
 
-export const features = [life, welcome, footsteps, ambience, travel, villagers, owner, cats, animals, companion];
+export const features = [life, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals, companion];

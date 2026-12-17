@@ -70,7 +70,7 @@ export const ADVANCEMENTS = [
     text: { en: "Ride the mine past every job. Seat belts were out of scope", ru: "Проехать в шахте мимо всех мест работы. Ремни в скоуп не вошли" } },
   { id: "mine", parent: "ride", x: 2, y: 3, frame: "task", icon: "iron_pickaxe",
     title: { en: "Data Mining", ru: "Дата-майнинг" },
-    text: { en: "Dig a skill out of the ore in the forge", ru: "Выкопать навык из руды в кузнице" } },
+    text: { en: "Dig all eight skills out of the ores in the forge", ru: "Выкопать в кузнице все восемь навыков" } },
   { id: "hole", parent: "mine", x: 3, y: 3, frame: "task", icon: "iron_shovel",
     title: { en: "Memory Leak", ru: "Утечка памяти" },
     text: { en: "Fall into the hole in the plaza. There was a sign, by the way", ru: "Провалиться в дыру на площади. Табличка, между прочим, висела" } },

@@ -687,17 +687,67 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (type) loose.set(spot(x, y, z), type); else loose.delete(spot(x, y, z));
     return type;
   }
+  // A lamp has gone on or off. lights: [[x, y, z, how far it reaches]]. Its surroundings are lit again as at the start,
+  // from everything that still shines in them and from what comes in from outside, and the vertices there get the new light.
+  // Returns the patches that have to be drawn again.
+  function relight(lights) {
+    const a = [0, 1, 2].map((k) => Math.max(lo[k] + 1, Math.min(...lights.map((l) => l[k] - l[3])))), b = [0, 1, 2].map((k) => Math.min(hi[k] - 1, Math.max(...lights.map((l) => l[k] + l[3]))));
+    const within = (x, y, z) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2];
+    const levels = Array.from({ length: 16 }, () => []), slabs = [], inBox = new Uint8Array(cells.length);
+    for (let y = a[1] - 1; y <= b[1] + 1; y += 1) for (let z = a[2] - 1; z <= b[2] + 1; z += 1) for (let x = a[0] - 1, i = index(x, y, z); x <= b[0] + 1; x += 1, i += 1) {
+      const type = at(i);
+      if (within(x, y, z)) { inBox[i] = 1; lamp[i] = type?.emit ?? 0; if (type?.stopsLight && !type.opaque) slabs.push(i); }
+      const level = type?.stopsLight ? type.emit : lamp[i];
+      if (level) levels[level].push(i);
+    }
+    for (let level = 15; level > 1; level -= 1) for (const i of levels[level]) {
+      if (lamp[i] > level) continue;
+      for (const step of STEP) {
+        const j = i + step;
+        if (!inBox[j] || lamp[j] >= level - 1) continue;
+        const type = at(j), next = level - 1 - (type?.name.endsWith("_leaves") ? 1 : 0);
+        if (type?.stopsLight || lamp[j] >= next) continue;
+        lamp[j] = next; levels[next].push(j);
+      }
+    }
+    for (const i of slabs) lamp[i] = Math.max(lamp[i], ...STEP.map((s) => lamp[i + s]));
+    const q = { straight: true, dir: 0 }, p = [0, 0, 0], n = [0, 0, 0];
+    for (const { geometry, cells: owners } of [...parts, ...[...dynamic.values()].flatMap(({ states }) => Object.values(states).flatMap((state) => state.parts))]) {
+      const { position, normal, aLight } = geometry.attributes;
+      let from = Infinity, to = -1;
+      for (let k = 0; k < owners.length; k += 1) {
+        const i = owners[k];
+        if (!inBox[i]) continue;
+        const x = i % sx + lo[0], y = Math.floor(i / layerSize) + lo[1], z = Math.floor((i % layerSize) / sx) + lo[2];
+        for (let c = 0; c < 3; c += 1) n[c] = normal.array[k * 16 + c];
+        const straight = DIRS.findIndex((d) => d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 125);
+        q.straight = straight >= 0; q.dir = straight;
+        for (let v = k * 4; v < k * 4 + 4; v += 1) {
+          for (let c = 0; c < 3; c += 1) p[c] = position.array[v * 3 + c];
+          sample(p, q, x, y, z);
+          aLight.array[v * 4 + 1] = out[1] * 255;
+        }
+        from = Math.min(from, k); to = k;
+      }
+      if (to < 0) continue;
+      aLight.addUpdateRange(from * 16, (to - from + 1) * 16);
+      aLight.needsUpdate = true;
+    }
+    return [...patches.keys()].filter((key) => key.split("|").every((part, k) => { const start = Number(part) * 16 + lo[k]; return start <= b[k] && start + 15 >= a[k]; }));
+  }
   /**
    * list: [{ at: [x, y, z], to }], to: a state from data.needs ("deepslate_coal_ore"), a number from stateAt(), or null for air.
    * Returns [{ key, parts }]: the meshes that take the place of those returned under the same key before.
    */
   function change(list) {
-    const fresh = new Set(), redraw = new Set();
+    const fresh = new Set(), redraw = new Set(), lights = [];
     for (const { at: [x, y, z], to } of list) {
       const i = index(x, y, z), next = stateOf(to);
       if (next < 0 || !inside(x, y, z)) { console.warn("no such block:", to); continue; }
+      const glow = at(i)?.emit ?? 0;
       cells[i] = next;
       const type = at(i);
+      if ((type?.emit ?? 0) !== glow) lights.push([x, y, z, Math.max(glow, type?.emit ?? 0)]);
       if (!type?.stopsLight) { // what was hidden in the rock gets the light of its neighbours
         sky[i] = Math.max(sky[i], ...STEP.map((s) => sky[i + s] - 1)); lamp[i] = Math.max(lamp[i], type?.emit ?? 0, ...STEP.map((s) => lamp[i + s] - 1));
         if (!under[i] && STEP.some((s) => under[i + s] === 1)) under[i] = 1;
@@ -713,6 +763,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       }
     }
     fold(fresh);
+    if (lights.length) for (const key of relight(lights)) redraw.add(key);
     whole = false; // faces towards the mine and towards the surface apart
     return [...redraw].map((key) => {
       builders = new Map();

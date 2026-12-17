@@ -1,6 +1,7 @@
 // The hall of skills under the eastern house: tuff and copper, four niches on either side with an ore in each,
 // the boards over them, and at the end of the copper path a forge between two falls of lava.
 import { blend, chance } from "../map-lib.mjs";
+import { rockAt } from "../cave.mjs";
 import { old } from "../north.mjs";
 
 const { FORGE } = old;
@@ -12,9 +13,8 @@ export default function forge(map) {
   // What is left of the old cave around the hall: nobody sees it any more.
   map.fill([X0 + 1, FLOOR + 1, -9], [X1, 46, 15], (x, y, z) => (/^(light|moss_carpet|short_grass|fern|azalea|flowering_azalea|hanging_roots|spore_blossom|glow_lichen|lantern|.*vines?(_plant)?|pointed_dripstone|.*_(fence|stairs|slab|trapdoor|bars|log|furnace|table|cauldron)|grindstone|barrel|anvil|torch)$/.test(map.name(x, y, z) ?? "") ? null : undefined));
 
-  // ---- The front: a mossy wall with an arch ----
-  const rock = blend({ moss_block: 5, stone: 2, tuff: 2, mossy_cobblestone: 1 });
-  map.fill([X0, FLOOR, -9], [X0, 46, 15], (x, y, z) => { const n = map.name(x, y, z); return !n || !map.name(x - 1, y, z) ? rock(x, y, z) : undefined; });
+  // ---- The front: the rock of the cave with an arch ----
+  map.fill([X0, FLOOR, -9], [X0, 46, 15], (x, y, z) => { const n = map.name(x, y, z); return !n || !map.name(x - 1, y, z) ? rockAt(x, y, z, "side") : undefined; });
 
   // ---- The shell ----
   const bricks = blend({ tuff_bricks: 7, polished_tuff: 1 });

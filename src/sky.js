@@ -58,7 +58,8 @@ flat varying float vLayer, vEmit, vGlass, vBlink;
 #include <shadowmap_pars_vertex>
 void main() {
   vUv = uv; vLight = aLight; vTint = aTint.rgb; vNormal = normal;
-  vLayer = aTex.x + mod(floor(uTime * 10.0), aTex.y);
+  float frames = mod(aTex.y, 256.0), ticks = max(1.0, floor(aTex.y / 256.0)); // how long a frame lasts, 20 ticks a second
+  vLayer = aTex.x + floor(mod(floor(uTime * 20.0 / ticks) + 0.5, frames)); // + 0.5: without it 3 mod 3 can be 3
   vEmit = aTex.w / 15.0;
   vGlass = step(2.5, aTex.z) * step(aTex.z, 3.5);
   vBlink = aTex.z - 4.0; // strings of lights: 0..7, the rhythm of the bulb

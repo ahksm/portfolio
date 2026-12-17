@@ -43,10 +43,10 @@ export const WARPS = [
 export const OWNER = { feet: [4, 49.5, -11], yaw: 0 };
 
 // The New Year tree: foot of the trunk and the star on top.
-export const TREE = { at: [1, 50, -13], star: [1, 67, -13] };
+export const TREE = { at: [1, 50, -13], star: [1, 65, -13] };
 
 // A blank wall for the countdown to New Year: centre of the face, size in blocks, yaw it faces.
-export const COUNTDOWN = { at: [11, 55, -14.49], width: 7, height: 3, yaw: 0 };
+export const COUNTDOWN = { at: [10, 55, -14.49], width: 7, height: 3, yaw: 0 };
 
 // One house for every project of src/portfolio.js: where the villager stands, the blank board for
 // the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.

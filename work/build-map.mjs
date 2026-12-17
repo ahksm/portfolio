@@ -100,7 +100,7 @@ export const map = {
     const p = state === null ? -1 : paletteIndex(state), k = key(x, y, z);
     if (decorating) { festive.set(k, p); touched.festive.add(k); return; }
     touched.base.add(k);
-    if (p < 0) cells.delete(k); else cells.set(k, p);
+    if (p < 0) cells.delete(k); else { cells.set(k, p); festive.delete(k); } // what is built later pushes decorations out
   },
   // Every block of a box, both corners included. state may be a function of (x, y, z); undefined leaves the block.
   fill([x0, y0, z0], [x1, y1, z1], state) {
@@ -109,8 +109,8 @@ export const map = {
       if (value !== undefined) map.set(x, y, z, value);
     }
   },
-  // What is set inside is a New Year decoration: it is there only in December and January.
-  festive(build) { decorating = true; try { build(); } finally { decorating = false; } },
+  // A New Year decoration, there only in December and January: one block, or everything that a function sets.
+  festive(build, ...rest) { decorating = true; try { if (typeof build === "function") build(); else map.set(build, ...rest); } finally { decorating = false; } },
   // A block that changes in the game: game.setBlock(id, state). states: { closed: "oak_door[...]", open: ... }, null is air.
   dynamic(id, at, states, initial = Object.keys(states)[0]) {
     if (dynamic.has(id)) throw new Error(`two changing blocks are called ${id}`);

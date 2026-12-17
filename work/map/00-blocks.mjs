@@ -21,6 +21,11 @@ export default function things(map) {
       elements: [box([0, y, 7.6], [16, y + 0.8, 8.4], "#wire"), box([2.5, y - 4, 6.5], [5.5, y, 9.5], "#a"), box([10.5, y - 4, 6.5], [13.5, y, 9.5], "#b")]
     });
   }
+  for (const [name, texture] of [["red", "red_concrete"], ["gold", "gold_block"], ["blue", "blue_concrete"], ["white", "quartz_block_side"]]) {
+    map.define(`ball_${name}`, { textures: { ball: `block/${texture}`, cap: "block/iron_block" }, elements: [box([5, 6, 4.5], [11, 13, 11.5], "#ball"), box([4.5, 6, 5], [11.5, 13, 11], "#ball"), box([5, 5.5, 5], [11, 13.5, 11], "#ball"), box([7, 13.5, 7], [9, 16, 9], "#cap")] });
+  }
+  // The star on the tree: bigger than a block on purpose.
+  map.define("bulb_star", { textures: { gold: "block/ochre_froglight_side" }, elements: [box([5, -3, 5], [11, 25, 11], "#gold"), box([-6, 8, 5.5], [22, 14, 10.5], "#gold"), box([5.5, 8, -6], [10.5, 14, 22], "#gold"), box([2, 5, 2], [14, 17, 14], "#gold"), box([7, 25, 7], [9, 30, 9], "#gold"), box([-10, 10, 7], [26, 12, 9], "#gold"), box([7, 10, -10], [9, 12, 26], "#gold")] });
   map.define("wreath", {
     textures: { green: "block/spruce_leaves", bow: "block/red_wool", berry: "block/gold_block" },
     elements: [

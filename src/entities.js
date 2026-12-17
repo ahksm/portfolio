@@ -5,6 +5,7 @@
 // atlas.png, put together by work/bundle-entities.mjs), so a room full of cats costs the
 // graphics card about as much as one tree. What the bones do is in poses.js.
 import * as THREE from "three";
+import { early } from "./early.js";
 import { KINDS } from "./poses.js";
 import { SKY_GLSL, light } from "./sky.js";
 import { image } from "./world.js";
@@ -132,7 +133,7 @@ class Joint {
 
 export async function createEntities({ scene, camera, world, texturesBase }) {
   const [data, sheet, shadowMap] = await Promise.all([
-    fetch("./assets/minecraft/models/entities.json").then((r) => { if (!r.ok) throw new Error(`no creatures: ${r.status}`); return r.json(); }),
+    early("./assets/minecraft/models/entities.json").then((r) => { if (!r.ok) throw new Error(`no creatures: ${r.status}`); return r.json(); }),
     image(`${texturesBase}/${"entity/atlas"}.png`),
     new THREE.TextureLoader().loadAsync(`${texturesBase}/${"misc/shadow"}.png`)
   ]);

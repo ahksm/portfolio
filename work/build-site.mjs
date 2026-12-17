@@ -131,12 +131,11 @@ for (const [name, text] of [["main.js", address(js)], ["styles.css", address(css
   writeFileSync(`${out}/src/${file}`, text);
   pages["index.html"] = replaceOnce(pages["index.html"], `"./src/${name}"`, `"/src/${file}"`);
 }
-// The large files are asked for together with the code instead of one after the other.
-const early = [
-  ...["imported/world.json", "imported/models.json", "minecraft/models/block-bundle.json", "minecraft/textures/blocks.json", "minecraft/models/entities.json", "minecraft/sounds/sounds.json"].map((file) => `<link rel="preload" href="${base}/${file}" as="fetch" crossorigin />`),
-  ...["minecraft/textures/blocks.png", "minecraft/textures/entity/atlas.png"].map((file) => `<link rel="preload" href="${base}/${file}" as="image" />`)
-];
-pages["index.html"] = replaceOnce(pages["index.html"], "</head>", `  ${early.join("\n    ")}\n  </head>`);
+// The large files are asked for together with the code instead of one after the other (src/early.js).
+const early = ["imported/world.json", "imported/models.json", "minecraft/models/block-bundle.json", "minecraft/textures/blocks.json", "minecraft/models/entities.json", "minecraft/sounds/sounds.json"].map((file) => `${base}/${file}`);
+pages["index.html"] = replaceOnce(pages["index.html"], "</head>", `  <script>window.early = {}; for (const file of ${JSON.stringify(early)}) early[file] = fetch(file);</script>
+    ${["minecraft/textures/blocks.png", "minecraft/textures/entity/atlas.png"].map((file) => `<link rel="preload" href="${base}/${file}" as="image" />`).join("\n    ")}
+  </head>`);
 for (const [name, html] of Object.entries(pages)) writeFileSync(`${out}/${name}`, address(html));
 
 // A wrong address would only show up on the live site, so look for it here.

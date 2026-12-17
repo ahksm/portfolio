@@ -38,7 +38,7 @@ What the build does (`work/build-site.mjs`):
 - copies only the textures that the code, CSS, pages and models mention. A texture is found if it appears
   as a quoted path (`"gui/sprites/widget/button"`), as `textures/….png`, or as `icon: "item_name"`;
 - puts the textures of all blocks into one picture as well (`textures/blocks.png`), because 400 small files took a
-  phone seconds, and asks for the large files together with the code;
+  phone seconds, and asks for the large files together with the code (`src/early.js`);
 - serves all heavy files from `/a/<hash>/…`, so browsers may keep them for a year and still see every
   change. The code keeps saying `./assets/…`; the build rewrites it and stops if an address is missed;
 - turns the pictures in `assets/portfolio/` into WebP, so replacing a PNG is enough;

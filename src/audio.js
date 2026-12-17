@@ -4,6 +4,7 @@
 // Everything goes through Web Audio: a sound is decoded once and then plays without delay.
 // The files come in packs and only when they are needed. What is not there yet stays silent.
 import { blockSoundOf } from "./blocksounds.js";
+import { early } from "./early.js";
 import { Music } from "./music.js";
 import { onChange, settings } from "./settings.js";
 
@@ -92,7 +93,7 @@ export class AudioEngine {
   // Reads the list of sounds.
   async load() {
     try {
-      const response = await fetch(`${FOLDER}sounds.json`);
+      const response = await early(`${FOLDER}sounds.json`);
       if (!response.ok) return false;
       const list = await response.json();
       this.loopPad = list.loopPad;

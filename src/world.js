@@ -2,6 +2,7 @@
 // dropped, smooth light and corner shading are baked per vertex as the game does,
 // and a winter pass covers everything open to the sky with snow.
 import * as THREE from "three";
+import { early } from "./early.js";
 
 const PX = 16;
 const KINDS = ["solid", "cutout", "blend"];
@@ -90,7 +91,7 @@ const FRAME_TICKS = { prismarine: 60, sea_lantern: 5, lantern: 8, magma: 8, camp
 async function packedTiles(base) {
   if (typeof __BUILT__ === "undefined") return () => null;
   const [list, sheet] = await Promise.all([
-    fetch(`${base}/blocks.json`).then((r) => { if (!r.ok) throw new Error(`no textures: ${r.status}`); return r.json(); }), image(`${base}/blocks.png`)
+    early(`${base}/blocks.json`).then((r) => { if (!r.ok) throw new Error(`no textures: ${r.status}`); return r.json(); }), image(`${base}/blocks.png`)
   ]);
   const { data } = sheet.getContext("2d").getImageData(0, 0, sheet.width, sheet.height), row = sheet.width * 4;
   const cut = (i) => {

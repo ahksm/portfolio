@@ -46,6 +46,10 @@ const KINDS = {
   flash: { frames: ["particle/flash"], life: () => 4, size: () => 3, drag: 1, speed: 0, glow: 1, alpha: 0.6, fade: 1, count: 1 },
   sweep: { frames: series("sweep", 0, 7), life: () => 4, size: () => 1, drag: 1, speed: 0, count: 1 },
   petal: { frames: series("cherry", 0, 11), still: true, life: () => between(120, 200), size: () => between(0.05, 0.075), drag: 0.98, fall: 0.03, speed: 0.02, sway: 0.004, collide: true, count: 3, spread: 1 },
+  // The lush cave: spores in the air, water that gathers at the point of a stalactite and falls.
+  spore: { frames: ["particle/generic_0"], color: () => [0.08, 0.22, 0.045], life: () => between(140, 240), size: () => between(0.03, 0.07), drag: 1, fall: 0, speed: 0.006, rise: -0.012, fade: 0.3, glow: 0.35, count: 1 },
+  drip: { frames: ["particle/drip_hang"], life: () => 40, size: () => 0.11, drag: 1, speed: 0, tint: [0.2, 0.4, 1], glow: 0.25, count: 1 },
+  drop: { frames: ["particle/drip_fall"], life: () => 60, size: () => 0.1, drag: 0.98, fall: 1.2, speed: 0, collide: true, tint: [0.2, 0.4, 1], glow: 0.25, count: 1 },
   firefly: { frames: ["particle/firefly"], life: () => between(40, 80), size: () => 0.1, drag: 0.96, speed: 0.02, glow: 1, fade: 0.5, count: 3, spread: 1 },
   confetti: { frames: ["confetti"], color: () => CONFETTI[Math.floor(random() * CONFETTI.length)].slice(), life: () => between(60, 110), size: () => between(0.03, 0.06), drag: 0.88, fall: 0.16, speed: 0.4, rise: 0.22, sway: 0.006, collide: true, count: 60, spread: 0.2 },
   thrown: { frames: ["particle/flash"], life: () => 1e6, size: () => 0.25, drag: 1, speed: 0, count: 1 }, // an item in the air; whoever throws it moves it

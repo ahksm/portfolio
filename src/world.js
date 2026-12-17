@@ -43,7 +43,6 @@ function emission(name, props) {
   if (name === "bulb_star") return 14;
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
-  if (name === "light") return 11;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
   if (/candle/.test(name)) return props?.lit === "true" ? 3 * Number(props.candles ?? 1) : 0;
   if (/^(waxed_)?copper_bulb$/.test(name)) return props?.lit === "true" ? 15 : 0;
@@ -292,13 +291,14 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^light$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
  *   center, bounds { lo, hi }, palette [{ name, props, parts }], blocks [[x, y, z, palette index]],
  *   festive [[x, y, z, palette index or -1 for air]]: the New Year decorations, laid over the blocks,
  *   dynamic [{ id, at: [x, y, z] from the centre, states: { name: palette index }, initial }]: blocks that change,
+ *   glow [[x, y, z, level]]: light in the open without a lamp,
  *   needs { state: palette index }: blocks only the features use, toggles [[index, index]]: doors and what they turn into.
  */
 export async function createWorld({ data, baker, texturesBase, festive = true }) {
@@ -375,6 +375,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       type.boxes.push(...modelBoxes(model, x, y, tall));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name), part.lift ?? 0));
     }
+    if (/^cave_vines/.test(name)) type.boxes = [[-0.4375, -0.5, -0.4375, 0.4375, 0.5, 0.4375]]; // two crossed planes are hard to point at
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
   await layers.load(wanted);
@@ -398,6 +399,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && !PASSABLE.test(type.name);
   }
   const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
+
+  const glow = new Map((data.glow ?? []).map(([x, y, z, level]) => [index(x - ccx, y - ccy, z - ccz), level])); // cell -> level
 
   // ---- Light: the game's flood fill, 15 levels, separately for sky and lamps ----
   const flood = (seed) => {
@@ -438,6 +441,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   });
   const lamp = flood((put) => {
     for (let i = 0; i < cells.length; i += 1) { const e = at(i)?.emit; if (e) put(i, e); }
+    for (const [i, level] of glow) if (!at(i)?.stopsLight) put(i, level);
   });
   const lightAt = (x, y, z) => {
     const [a, b, c] = [Math.round(x), Math.round(y), Math.round(z)];
@@ -700,7 +704,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     const levels = Array.from({ length: 16 }, () => []), slabs = [], inBox = new Uint8Array(cells.length);
     for (let y = a[1] - 1; y <= b[1] + 1; y += 1) for (let z = a[2] - 1; z <= b[2] + 1; z += 1) for (let x = a[0] - 1, i = index(x, y, z); x <= b[0] + 1; x += 1, i += 1) {
       const type = at(i);
-      if (within(x, y, z)) { inBox[i] = 1; lamp[i] = type?.emit ?? 0; if (type?.stopsLight && !type.opaque) slabs.push(i); }
+      if (within(x, y, z)) { inBox[i] = 1; lamp[i] = Math.max(type?.emit ?? 0, type?.stopsLight ? 0 : glow.get(i) ?? 0); if (type?.stopsLight && !type.opaque) slabs.push(i); }
       const level = type?.stopsLight ? type.emit : lamp[i];
       if (level) levels[level].push(i);
     }

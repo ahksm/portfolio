@@ -21,7 +21,8 @@ const KEEP = [
 const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
 
 export default function lush(map) {
-  map.define("light", { textures: {}, elements: [] });
+  map.define("light", { textures: {}, elements: [] }); // see build-map.mjs: it becomes light without a block
+  map.need("cave_vines[berries=false]", "cave_vines_plant[berries=false]");
   // Nothing hangs into the face of whoever rides, and there is something to see ahead.
   const ride = new Set();
   for (const [x, y, z] of MINE.path) for (let a = -1; a <= 1; a += 1) for (let b = -1; b <= 1; b += 1) for (let h = -1; h <= (a || b ? 3 : 5); h += 1) ride.add(key(x + a, y + h, z + b));
@@ -73,7 +74,8 @@ export default function lush(map) {
     const [x, y, z] = k.split(",").map(Number);
     for (const [a, b, c] of [...SIDES, [0, 1, 0], [0, -1, 0]]) {
       const t = [x + a, y + b, z + c], n = map.name(...t), id = key(...t);
-      if (!n || hollow.has(id) || !NATURAL.test(n) || kept(...t) || (t[1] > 47)) continue;
+      if (!n || hollow.has(id) || !NATURAL.test(n) || kept(...t) || t[1] > 48 || (t[1] === 48 && !map.name(t[0], 49, t[2]))) continue; // not what can be seen from the streets
+
       const s = skin.get(id) ?? { up: false, down: false, side: false }; // up: open above
       if (b < 0) s.up = true; else if (b > 0) s.down = true; else s.side = true;
       skin.set(id, s);
@@ -84,7 +86,7 @@ export default function lush(map) {
     let what = bare(x, y, z);
     if (y <= LAKE) what = r < 0.55 ? "clay" : r < 0.8 ? "gravel" : "moss_block";
     else if (drips(x, y, z) && r < 0.82) what = "dripstone_block";
-    else if (s.up) { if (green > -1.6) what = r < 0.9 ? "moss_block" : "clay"; }
+    else if (s.up) { if (green > -1.6) what = y < LAKE + 4 && wave(x, y, z, 4.2) > 0.9 ? "clay" : r < 0.94 ? "moss_block" : "rooted_dirt"; }
     else if (s.down) { if (green > -0.9) what = r < 0.84 ? "moss_block" : "rooted_dirt"; }
     else if (green > -0.15) what = r < 0.93 ? "moss_block" : "rooted_dirt";
     map.set(x, y, z, what);

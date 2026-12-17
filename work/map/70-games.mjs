@@ -1,7 +1,7 @@
 // The mini-games: the parkour over the roofs (src/course.js) and the blocks that the games put up and take away.
 import { PAINT } from "../../src/dropper-levels.js";
 import { FINISH, SECTIONS, START, STOPS, platform } from "../../src/course.js";
-import { DROPPER } from "../../src/places.js";
+import { DROPPER, TNTRUN } from "../../src/places.js";
 
 const box = (from, to, texture, more = {}) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture, ...more }])) });
 
@@ -9,6 +9,9 @@ export default function games(map) {
   models(map);
   parkour(map);
   map.need(...Object.values(PAINT)); // the pictures in the dropper
+  // The floors of the TNT run, and light without a lamp between them: whoever runs has to see the holes.
+  map.need("sand", "gravel", "red_sand", "tnt");
+  for (const { from: [x0, y, z0], to: [x1, , z1] } of TNTRUN.floors) for (const x of [x0 + 3, x1 - 3]) for (const z of [z0 + 3, z1 - 3]) map.set(x, y + 2, z, "light");
   pool(map);
 }
 

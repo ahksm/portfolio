@@ -170,7 +170,7 @@ export const DROPPER = { start: [1, 45.5, 11], water: [1, 20, 4], shaft: [[-4, 2
 // TNT run: floors of sand that fall away under the feet. Corners of the floors, top floor first; the last fall ends in water.
 export const TNTRUN = {
   start: [13, 30.5, 1],
-  floors: [{ from: [15, 29, -5], to: [27, 29, 7] }, { from: [15, 25, -5], to: [27, 25, 7] }, { from: [15, 21, -5], to: [27, 21, 7] }],
+  floors: [{ from: [15, 29, -5], to: [27, 29, 7] }, { from: [15, 24, -5], to: [27, 24, 7] }, { from: [15, 19, -5], to: [27, 19, 7] }],
   exit: { feet: [12, 34.5, 1], yaw: 90 }
 };
 // The shooting range for snowballs: where one stands, where the targets move ([from, to]).

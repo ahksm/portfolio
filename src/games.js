@@ -16,7 +16,8 @@
 //     won: { en, ru }                 // a line in the chat for the winner: %s the name, %s the result
 //   })
 //   const run = parkour.start(); game.games.running; game.games.best("parkour")
-//   run.ticks, run.time (text), run.warp(feet, yaw, pitch), run.win(result = run.ticks), run.lose(text), run.leave(reason)
+//   run.ticks, run.time (text), run.warp(feet, yaw, pitch), run.win(result = run.ticks), run.leave(reason)
+//   run.lose(text, result): over without a victory; a result counts all the same, if it is the best so far
 // The clock counts ticks of the world, so it stands still in the menus; run.hold = true stops it as well. Nobody can fly while a game is on.
 import { span } from "./chat.js";
 import { pick, t } from "./lang.js";
@@ -99,10 +100,14 @@ export function games(game) {
     ended.def.end?.(ended, won);
     game.emit("game", ended.def.id, won ? "win" : "end");
   }
-  function finish(result = run.ticks) {
-    const { def } = run, show = def.show ?? clock, before = progress.best[def.id];
-    const record = before === undefined || (def.more ? result > before : result < before);
+  // Writes the result down if it is the best so far.
+  function keep({ def }, result) {
+    const before = progress.best[def.id], record = before === undefined || (def.more ? result > before : result < before);
     if (record) { progress.best[def.id] = result; saveProgress(); }
+    return { record, before };
+  }
+  function finish(result = run.ticks) {
+    const { def } = run, show = def.show ?? clock, { record, before } = keep(run, result);
     run.result = result;
     stop(true);
     gui.title(show(result), record ? pick(TEXT.record) : fill(TEXT.previous, show(before)), { in: 4, stay: 60, out: 15, color: "#ffaa00" });
@@ -124,8 +129,9 @@ export function games(game) {
     game.particles?.burst("totem", [x, y + 1, z], { count: 40 });
     if (game.fireworks) spots.slice(0, 3).forEach((at, i) => window.setTimeout(() => game.fireworks.launch(at, { life: 14 + i * 4 }), 150 + i * 350));
   }
-  function lose(text) {
+  function lose(text, result) {
     const { def } = run, { time } = run;
+    if (result !== undefined) { if (keep(run, result).record) gui.chat(span(`${pick(TEXT.record)} ${(def.show ?? clock)(result)}`, "gold")); if (def.award) gui.award(def.award); }
     stop(false);
     gui.title(pick(def.lost ?? TEXT.lost), text ?? time, { in: 2, stay: 40, out: 10, color: "#ff5555" });
   }

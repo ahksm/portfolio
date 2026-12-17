@@ -29,7 +29,7 @@ export function createMobs(game) {
     if (world.solidAt(x, y, z)) {
       const boxes = world.boxesAt(x, y, z), top = boxes ? topOf(boxes) : 0.5;
       if (top > 0.05) return null; // slabs are low enough, the rest belongs to the cell above
-      feet = y + top;
+      feet = y + top + (top < 0.05 && /^cushion.*_low$/.test(world.nameAt(x, y + 1, z) ?? "") ? 0.14 : 0); // on a raised floor the cushion is in the next cell
     } else {
       if (!world.solidAt(x, y - 1, z) || AVOID.test(world.nameAt(x, y - 1, z))) return null;
       const boxes = world.boxesAt(x, y - 1, z), top = boxes ? topOf(boxes) : 0.5;

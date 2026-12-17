@@ -153,7 +153,7 @@ export const BELL = { at: [19, 51, -29] };
 export const JUKEBOX = { at: [-17, 55, 38] };
 export const NOTEBLOCKS = [1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 17, 18, 20].map((note, i) => ({ at: [-23 + i, 55, 41], note }));
 // Every campfire and where it burns: smoke, crackle, warm hands.
-export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-3, 53, 32], [-3, 53, 33]];
+export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-2, 53, 33]];
 
 // ---- Mini-games. They are built by work/map/70-games.mjs; their room is kept free by the files before it. ----
 // Parkour: checkpoints in order, start first, finish last (feet), and how far below them a fall counts.
@@ -181,9 +181,9 @@ export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], 
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
   spots: [
-    { feet: [-1, 52.75, 35], yaw: 180 }, { feet: [-3, 52.75, 35], yaw: 230 }, { feet: [-3, 52.75, 30], yaw: 300 }, { feet: [0, 53.1, 35], yaw: 90 },
-    { feet: [5, 52.75, 35], yaw: 180 }, { feet: [3, 52.75, 35], yaw: 180 }, { feet: [7, 52.75, 29], yaw: 0 }, { feet: [11, 52.75, 32], yaw: 90 },
-    { feet: [11, 54.5, 30], yaw: 90 }, { feet: [11, 56.5, 33], yaw: 90 }, { feet: [10, 56.5, 35], yaw: 180 }, { feet: [10, 54.56, 30], yaw: 60 }, { feet: [8, 55.56, 32], yaw: 0 }
+    { feet: [-1, 53.15, 34], yaw: 60 }, { feet: [-3, 53.15, 34], yaw: 300 }, { feet: [-3, 53.15, 32], yaw: 250 }, { feet: [-1, 53.15, 32], yaw: 120 },
+    { feet: [5, 52.65, 35], yaw: 180 }, { feet: [3, 52.65, 35], yaw: 180 }, { feet: [7, 52.65, 29], yaw: 30 }, { feet: [11, 52.65, 32], yaw: 90 },
+    { feet: [11, 53.56, 30], yaw: 90 }, { feet: [11, 54.56, 31], yaw: 90 }, { feet: [11, 55.56, 33], yaw: 90 }, { feet: [10, 53, 31], yaw: 140 }, { feet: [8, 52.65, 30], yaw: 270 }
   ]
 };
 // The portal to childhood (old textures): corners of the opening, and where one comes out.

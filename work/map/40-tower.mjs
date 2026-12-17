@@ -1,36 +1,34 @@
-// The tower: a cat café in its foot, a lift of bubbles through its middle, the platform with the view on top.
+// The tower: a lift of bubbles through its middle, the platform with the view on top. The cat café in its foot is in 41-cats.mjs.
 import { old } from "../north.mjs";
 
-const { CATS, TOWER } = old;
-import { blend, chance, frame } from "../map-lib.mjs";
+const { TOWER } = old;
+import { blend, chance } from "../map-lib.mjs";
 
 export default function tower(map) {
-  cafe(map);
   lift(map);
   top(map);
 }
 
 const UP = [3, 33], DOWN = [5, 33]; // x and z of the two columns
 
+// A glass case between dark posts; the cats like to watch it. In and out below is a red gate: 41-cats.mjs.
 function lift(map) {
-  // A glass case with three ribs a storey; the cats like to watch it.
   for (let y = 52; y <= 80; y += 1) for (let x = 2; x <= 6; x += 1) for (let z = 32; z <= 34; z += 1) {
     const middle = z === 33 && (x === UP[0] || x === DOWN[0]);
     if (middle) { map.set(x, y, z, y === 52 ? (x === UP[0] ? "soul_sand" : "magma_block") : x === UP[0] ? "bubble_column_up" : y === 53 ? "water" : "bubble_column_down"); continue; }
     if (y === 80) continue;
-    const corner = x % 2 === 0 && z !== 33;
-    map.set(x, y, z, y === 52 || y === 58 || y === 79 ? "dark_prismarine" : corner ? "oxidized_cut_copper" : "glass");
+    const post = x % 2 === 0 && z !== 33;
+    map.set(x, y, z, y === 52 ? "dark_oak_planks" : y === 58 || y === 79 ? (post ? "dark_oak_planks" : "stripped_dark_oak_log[axis=x]") : post ? "stripped_dark_oak_log" : "glass");
   }
-  for (const [x] of [UP, DOWN]) map.fill([x, 53, 32], [x, 54, 32], null); // in and out, towards the door
-  for (const y of [61, 66, 71, 76]) map.set(4, y, 33, "sea_lantern"); 
-  map.set(4, 53, 32, "sea_lantern"); map.set(4, 56, 33, "sea_lantern");
+  for (const [x] of [UP, DOWN]) map.fill([x, 53, 32], [x, 55, 32], null); // in and out, towards the door
+  for (const y of [56, 61, 66, 71, 76]) map.set(4, y, 33, "ochre_froglight");
 }
 
 function top(map) {
   const planks = blend({ spruce_planks: 6, dark_oak_planks: 1 });
   map.fill([-5, 80, 27], [13, 80, 37], (x, y, z) => (map.name(x, y, z) === "spruce_planks" ? planks(x, y, z) : undefined));
-  for (let x = 2; x <= 6; x += 1) for (let z = 32; z <= 34; z += 1) if (map.name(x, 80, z) && !/bubble/.test(map.name(x, 80, z))) map.set(x, 80, z, "dark_prismarine");
-  map.set(4, 81, 33, "oxidized_cut_copper_slab"); map.set(4, 80, 33, "sea_lantern");
+  for (let x = 2; x <= 6; x += 1) for (let z = 32; z <= 34; z += 1) if (map.name(x, 80, z) && !/bubble/.test(map.name(x, 80, z))) map.set(x, 80, z, "dark_oak_planks");
+  map.set(4, 81, 33, "dark_oak_slab"); map.set(4, 80, 33, "ochre_froglight");
   // The way out to the north: the balcony to fly from, a runway with nothing at the end.
   map.fill([3, 81, 26], [5, 83, 26], null); map.fill([3, 81, 25], [5, 83, 25], null);
   map.fill([1, 80, 21], [7, 80, 25], (x, y, z) => (x < 3 || x > 5 ? "dark_oak_planks" : (z - 21) % 2 ? "white_concrete" : "red_concrete"));
@@ -64,44 +62,4 @@ function top(map) {
     map.set(x, 84, z, "lantern[hanging=true]");
   }
   for (const [x, z] of [[-5, 27], [13, 27], [13, 37]]) { map.set(x, 81, z, "ochre_froglight"); map.set(x, 82, z, "spruce_slab"); }
-}
-
-// The cat café: warm wood, wool everywhere, a fire, a counter with fish.
-function cafe(map) {
-  const wall = blend({ spruce_planks: 4, stripped_spruce_wood: 1 }), floor = blend({ oak_planks: 5, birch_planks: 1 });
-  map.fill([-4, 52, 28], [12, 58, 36], (x, y, z) => (y === 52 ? floor(x, y, z) : y === 58 ? "spruce_planks" : x === -4 || x === 12 || z === 28 || z === 36 ? wall(x, y, z) : null));
-  // From the plaza: steps through the cliff, a small yard with a lantern, the door.
-  map.fill([-1, 50, 22], [3, 58, 27], (x, y, z) => (y > 49 + Math.min(3, z - 21) ? (map.name(x, y, z) ? null : undefined) : undefined));
-  for (let i = 0; i < 3; i += 1) for (const x of [0, 1, 2]) { map.set(x, 50 + i, 22 + i, "spruce_stairs[facing=south]"); map.fill([x, 48, 22 + i], [x, 49 + i, 22 + i], "cobblestone"); }
-  map.fill([-1, 52, 25], [3, 52, 27], (x, y, z) => (x < 0 || x > 2 ? "cobblestone" : floor(x, y, z))); map.fill([-1, 50, 25], [3, 51, 27], "cobblestone");
-  for (const x of [-1, 3]) for (let z = 22; z <= 27; z += 1) { const y = Math.min(52, 49 + z - 21); map.fill([x, 49, z], [x, y, z], "cobblestone"); map.set(x, y + 1, z, "cobblestone_wall"); if (z === 22 || z === 27) map.set(x, y + 2, z, "lantern"); }
-  map.door("cats", [1, 53, 28], "spruce_door", "south");
-  map.festive(1, 55, 27, "wreath[facing=north]");
-  // The sign needs no letters.
-  ["o...o", "ooooo", "okoko", "wwpww", ".www."].forEach((row, i) => [...row].forEach((c, u) => { if (c !== ".") map.set(3 - u, 60 - i, 27, { o: "orange_wool", k: "black_wool", w: "white_wool", p: "pink_wool" }[c]); }));
-  // Windows with candles.
-  for (const [x, z] of [[-2, 28], [-1, 28], [5, 28], [6, 28], [9, 28], [10, 28], [0, 36], [1, 36], [8, 36], [9, 36]]) map.fill([x, 54, z], [x, 55, z], "glass_pane[east=true,west=true]");
-  for (const z of [31, 32]) map.fill([12, 54, z], [12, 55, z], "glass_pane[north=true,south=true]");
-  map.fill([-2, 53, 27], [10, 56, 26], (x, y, z) => (x < -1 || x > 3 ? (/grass|leaves|terracotta|andesite|stone$/.test(map.name(x, y, z) ?? "") && y > 53 ? null : undefined) : undefined));
-  for (const [x, colour] of [[-2, "white"], [6, "red"], [9, "white"]]) map.set(x, 53, 29, "spruce_slab[type=top]"), map.set(x, 54, 29, `${colour}_candle[candles=${x === 6 ? 3 : 2},lit=true]`);
-
-  // The fire on the western wall.
-  map.fill([-4, 53, 31], [-4, 57, 34], "bricks"); map.fill([-3, 53, 31], [-3, 57, 34], (x, y, z) => (z === 31 || z === 34 || y > 54 ? "bricks" : null));
-  for (const z of [32, 33]) { map.set(-3, 53, z, z === 32 ? "campfire[lit=true,facing=east]" : "campfire[lit=true,facing=east]"); map.set(-4, 53, z, "nether_bricks"); map.set(-3, 52, z, "bricks"); }
-  for (let z = 31; z <= 34; z += 1) map.set(-2, 55, z, "spruce_slab[type=top]"); 
-  map.set(-2, 56, 31, "potted_fern"); map.set(-2, 56, 34, "white_candle[candles=3,lit=true]");
-  for (const z of [32, 33]) map.festive(-2, 54, z, z === 32 ? "ball_red" : "ball_gold");
-  map.fill([-2, 53, 31], [0, 53, 34], (x, y, z) => ((x + z) % 2 ? "white_carpet" : "orange_carpet"));
-  map.set(0, 53, 30, "spruce_stairs[facing=east]"); map.set(0, 53, 35, "bed_white_head[facing=south]"); map.set(-1, 53, 35, "cushion_red"); map.set(-3, 53, 35, "cushion_blue"); map.set(-3, 53, 30, "cushion_gold");
-
-  // The eastern half: a climbing wall, scratching posts, a counter.
-  const climb = [[11, 54, 30, "orange_wool"], [11, 55, 31, "spruce_slab[type=top]"], [11, 56, 33, "white_wool"], [11, 55, 34, "spruce_slab[type=top]"], [11, 54, 35, "spruce_slab[type=top]"], [10, 56, 35, "light_blue_wool"], [8, 56, 35, "spruce_slab[type=top]"], [7, 56, 35, "spruce_slab[type=top]"]];
-  for (const [x, y, z, state] of climb) map.set(x, y, z, state);
-  for (const [x, z, h, top] of [[10, 30, 2, "orange_carpet"], [8, 32, 3, "white_carpet"]]) { map.fill([x, 53, z], [x, 52 + h, z], "scratcher"); map.set(x, 53 + h, z, top); }
-  map.fill([8, 53, 34], [10, 53, 34], "spruce_planks"); map.set(8, 54, 34, "fish"); map.set(10, 54, 34, "fish"); map.set(9, 54, 34, "cup"); map.set(8, 53, 35, "barrel[facing=up]"); map.set(9, 53, 35, "smoker[facing=north,lit=true]"); map.set(7, 53, 35, "barrel[facing=up]"); map.set(7, 53, 34, null);
-  const [cx, cy, cz] = CATS.bowl; map.set(cx, cy, cz, "bowl");
-  map.set(5, 53, 35, "cushion_green"); map.set(3, 53, 35, "cushion_red"); map.set(7, 53, 29, "cushion_blue"); map.set(11, 53, 32, "cushion_gold"); map.set(4, 53, 29, "potted_azalea_bush");
-  map.set(11, 53, 29, "bed_pink_head[facing=west]"); 
-  for (const [x, z] of [[-1, 30], [8, 30], [1, 34], [10, 32]]) map.set(x, 57, z, "lantern[hanging=true]");
-  const f = frame(map, [-4, 52, 28], "south"); void f;
 }

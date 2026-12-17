@@ -17,13 +17,14 @@ const T = {
 };
 
 // Mats two by one over a rectangle of floor: neighbours lie across each other, and no four corners meet. What is left over is half a mat.
-export function tatami(map, y, [x0, z0], [x1, z1], skip = () => false) {
+// kind: "carpet" lies flat on the floor, "deck" is a floor half a block higher, as in old houses; what stands on it is called ..._low.
+export function tatami(map, y, [x0, z0], [x1, z1], skip = () => false, kind = "carpet") {
   const done = new Set(), key = (x, z) => `${x},${z}`, free = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && !skip(x, z) && !done.has(key(x, z)) && !map.name(x, y, z);
-  const lay = (x, z, a, b) => { const along = a !== x; map.set(x, y, z, `tatami_wa_carpet[facing=${along ? "west" : "north"}]`); map.set(a, y, b, `tatami_wa_carpet[facing=${along ? "east" : "south"}]`); done.add(key(x, z)); done.add(key(a, b)); };
+  const lay = (x, z, a, b) => { const along = a !== x; map.set(x, y, z, `tatami_wa_${kind}[facing=${along ? "west" : "north"}]`); map.set(a, y, b, `tatami_wa_${kind}[facing=${along ? "east" : "south"}]`); done.add(key(x, z)); done.add(key(a, b)); };
   for (let z = z0; z <= z1; z += 1) for (let x = x0; x <= x1; x += 1) {
     if (!free(x, z)) continue;
     const across = ((x - x0 + 2 * (z - z0)) % 4) < 2, ways = across ? [[x + 1, z], [x, z + 1]] : [[x, z + 1], [x + 1, z]], to = ways.find(([a, b]) => free(a, b));
-    if (to) lay(x, z, ...to); else { map.set(x, y, z, "tatami_wa_half_carpet"); done.add(key(x, z)); }
+    if (to) lay(x, z, ...to); else { map.set(x, y, z, `tatami_wa_half_${kind}`); done.add(key(x, z)); }
   }
 }
 
@@ -46,14 +47,19 @@ export default function furniture(map) {
   const make = (name, elements) => {
     const used = new Set(elements.flatMap((e) => Object.values(e.faces).map((f) => f.texture.slice(1)))), textures = Object.fromEntries([...used].map((k) => [k, `block/${T[k] ?? k}`]));
     map.define(name, { textures, elements });
-    // What stands on a low table stands half a block lower than its own block.
-    if (/^cup_|^wa_(andon|bonsai|neko)$/.test(name)) map.define(`${name}_low`, { textures, elements: raised(elements, -8) });
+    // What stands on a low table or on a raised floor stands half a block lower than its own block.
+    map.define(name.replace(/_banner$/, "") === name ? `${name}_low` : name.replace(/_banner$/, "_low_banner"), { textures, elements: raised(elements, -8) });
     return elements;
   };
 
   // ---- Floors: half a tatami mat (two of them, end to end, make one), boards ----
   make("tatami_wa_carpet", [{ from: [1, 0, 0], to: [15, 1, 15.5], faces: { up: { texture: "#straw", tintindex: 0 } } }, box([0, 0, 0], [1, 1, 16], "heri", ["up", "west"]), box([15, 0, 0], [16, 1, 16], "heri", ["up", "east"]), box([1, 0, 15.5], [15, 1, 16], "seam", ["up", "south"])]);
   make("tatami_wa_half_carpet", [{ from: [1, 0, 0.5], to: [15, 1, 15.5], faces: { up: { texture: "#straw", tintindex: 0 } } }, box([0, 0, 0], [1, 1, 16], "heri", ["up", "west"]), box([15, 0, 0], [16, 1, 16], "heri", ["up", "east"]), box([1, 0, 15.5], [15, 1, 16], "seam", ["up", "south"]), box([1, 0, 0], [15, 1, 0.5], "seam", ["up", "north"])]);
+  // The same mats as a floor half a block high, the edge of it in dark wood; the step of an alcove in such a room.
+  const deck = (more) => [box([0, 0, 0], [16, 7.9, 16], "dark", ["north", "south", "west", "east"]), box([0, 0, 0], [1, 8, 16], "heri", ["up"]), box([15, 0, 0], [16, 8, 16], "heri", ["up"]), box([1, 0, 15.5], [15, 8, 16], "seam", ["up"]), ...more];
+  const straw = (z) => ({ from: [1, 0, z], to: [15, 8, 15.5], faces: { up: { texture: "#straw", tintindex: 0 } } });
+  make("tatami_wa_deck", deck([straw(0)])); make("tatami_wa_half_deck", deck([straw(0.5), box([1, 0, 0], [15, 8, 0.5], "seam", ["up"])]));
+  make("wa_toko", [box([0, 0, 0], [16, 8.6, 14.4], "darklog"), box([0, 0, 14.4], [16, 10, 16], "dark")]);
   make("boards_wa_carpet", [box([0, 0, 0], [16, 1, 16], "dark", ROUND)]);
   make("boards_wa_light_carpet", [box([0, 0, 0], [16, 1, 16], "spruce", ROUND)]);
 
@@ -109,11 +115,16 @@ export default function furniture(map) {
     // With a plain round mark in the middle.
     make(`noren_wa_${name}_mark_banner`, [...cloth, box([5, 5.4, 7.5], [11, 11.4, 8.5], "paper"), box([6, 4.6, 7.5], [10, 12.2, 8.5], "paper"), box([4.2, 6.4, 7.5], [11.8, 10.4, 8.5], "paper"), dyed([6.2, 6.6, 7.45], [9.8, 10.2, 8.55])]);
   }
+  // For the cats: a paw; for a lift: which way it goes.
+  const mark = (dye, name, spots) => make(`noren_wa_${dye}_${name}_banner`, [box([0, 14.4, 7.2], [16, 15.8, 8.8], "bamboo"), dyed([0.35, 1.6, 7.6], [15.65, 14.4, 8.4]), dyed([2.4, 13.4, 7.4], [3.8, 15.9, 8.6]), dyed([12.2, 13.4, 7.4], [13.6, 15.9, 8.6]), ...spots.map(([x, y, w, h]) => box([x, y, 7.5], [x + w, y + h, 8.5], "paper"))]);
+  const PAW = [[5.4, 3.4, 5.2, 3.4], [6.2, 6.8, 3.6, 1.2], [3.2, 7, 1.9, 2.6], [5.6, 9, 1.9, 2.8], [8.5, 9, 1.9, 2.8], [10.9, 7, 1.9, 2.6]], ARROW = [[6.8, 3.2, 2.4, 5], [4, 7.4, 8, 1.6], [5.2, 9, 5.6, 1.4], [6.4, 10.4, 3.2, 1.4]];
+  mark("red", "paw", PAW); mark("indigo", "paw", PAW); mark("red", "up", ARROW); mark("indigo", "down", ARROW.map(([x, y, w, h]) => [x, 15 - y - h, w, h]));
   const scroll = (name, ink) => make(`scroll_wa_${name}_banner`, [box([0.6, 13.6, 0.2], [15.4, 15, 1.6], "darklog"), box([1.6, -14, 0.3], [14.4, 13.6, 0.7], "clay"), box([2.8, -10, 0.7], [13.2, 11, 0.85], "paper"), box([0.6, -15, 0.2], [15.4, -13.6, 1.6], "darklog"), box([7.8, 15, 0.3], [8.2, 18, 0.6], "dark"), ...ink]);
   const stroke = (x, y, w, h, angle = 0, paint = "black") => tilt(box([x, y, 0.85], [x + w, y + h, 1], paint, FRONT), "z", angle, [x + w / 2, y + h / 2, 1]);
   scroll("enso", [stroke(5, 4.6, 5.4, 1.2, 8), stroke(4, -1.2, 1.3, 5.6), stroke(5, -2.8, 4.4, 1.5, -10), stroke(9.8, -1.6, 1, 4.6, 12), stroke(9.4, 2.6, 1, 2.4, 40), stroke(10.6, -8.4, 1.4, 1.4, 0, "red")]);
   scroll("pine", [stroke(8.4, -8, 0.8, 8, -12), stroke(6.8, -1, 0.7, 6, 18), stroke(4, 4, 5, 1.6, 0, "green"), stroke(6, 5.6, 4.4, 1.4, 0, "green"), stroke(8, 0.4, 4.4, 1.5, 0, "green"), stroke(3.6, -2.4, 3.6, 1.2, 0, "green"), stroke(3.4, -8.8, 8.6, 0.5, 4, "clay"), stroke(3.6, -8.6, 1.4, 1.4, 0, "red")]);
   scroll("blank", []);
+  scroll("cat", [stroke(6.6, 5.4, 5.4, 4.2, 0, "ochre"), stroke(7.4, 4.8, 3.8, 5.4, 0, "ochre"), stroke(4.6, -8.8, 5.6, 6.2), stroke(5.2, -2.6, 4.4, 1.8), stroke(4.7, -0.8, 5.4, 3.6), stroke(4.7, 2.8, 1.4, 1.4), stroke(8.7, 2.8, 1.4, 1.4), stroke(10.2, -8.8, 1.8, 1), stroke(11.2, -7.8, 0.9, 3.4), stroke(3.4, 8.4, 1.4, 1.4, 0, "red")]);
 
   // ---- Light ----
   make("wa_andon", [box([2.6, 0, 2.6], [13.4, 1, 13.4], "dark"), ...[[3, 3], [12, 3], [3, 12], [12, 12]].map(([x, z]) => box([x, 1, z], [x + 1, 14.4, z + 1], "dark")), box([3.5, 1.6, 3.5], [12.5, 13.6, 12.5], "lit"), box([3, 7.4, 3], [13, 8, 13], "dark", ["north", "south", "west", "east"]), box([2.6, 13.6, 2.6], [13.4, 14.6, 13.4], "dark", ROUND)]);
@@ -172,6 +183,7 @@ export default function furniture(map) {
 
   // ---- Tea, ink, shoes by the door ----
   make("cup_wa_tea", [box([3, 0, 4], [13, 0.7, 12], "darklog"), box([5.6, 0.7, 5.6], [10.4, 4.2, 10.4], "soot"), box([5.2, 1.4, 5.2], [10.8, 3.4, 10.8], "soot"), box([6.6, 4.2, 6.6], [9.4, 4.8, 9.4], "soot"), box([7.5, 4.8, 7.5], [8.5, 5.5, 8.5], "dark"), box([10.8, 2, 7.5], [12.2, 2.8, 8.5], "soot"), box([4, 4, 7.6], [4.6, 7.4, 8.4], "dark"), box([11.4, 4, 7.6], [12, 7.4, 8.4], "dark"), box([4, 7.4, 7.6], [12, 8, 8.4], "dark"), ...[[1.2, 2.4], [12.4, 11]].flatMap(([x, z]) => [box([x, 0, z], [x + 2.6, 2.2, z + 2.6], "clay"), box([x + 0.4, 2.2, z + 0.4], [x + 2.2, 2.3, z + 2.2], "tea", ["up"])])]);
+  make("cup_wa_mikan", [box([4, 0, 4], [12, 1, 12], "darklog"), box([3.2, 1, 3.2], [12.8, 3, 12.8], "jungle"), ...[[4, 3, 4.2], [8.4, 3, 4], [4.2, 3, 8.4], [8.4, 3, 8.4], [6.2, 5.6, 6.2]].flatMap(([x, y, z]) => [box([x, y - 0.4, z], [x + 3.6, y + 2.6, z + 3.6], "orange_terracotta"), box([x + 1.4, y + 2.6, z + 1.4], [x + 2.2, y + 3.1, z + 2.2], "moss")])]);
   make("cup_wa_ink", [tilt(box([2, 0, 3], [10, 0.25, 14], "plain"), "y", 3), box([4, 0, 2.6], [8.4, 0.8, 3.6], "steel"), box([11.4, 0, 8], [14.4, 1, 13], "black"), box([11.9, 1, 8.6], [13.9, 1.1, 10.4], "soot", ["up"]), tilt(box([12.4, 0.9, 1.4], [13.1, 1.6, 8.4], "bamboo"), "y", 12), box([12.2, 0.6, 1], [13.4, 1.6, 2.2], "black")]);
   make("cup_wa_geta", [[2.4, 4], [9.4, 4.6]].flatMap(([x, z]) => [box([x, 1.4, z], [x + 4, 2.2, z + 8], "oak"), box([x + 0.2, 0, z + 1.6], [x + 3.8, 1.4, z + 2.6], "dark"), box([x + 0.2, 0, z + 5.4], [x + 3.8, 1.4, z + 6.4], "dark"), tilt(box([x + 0.4, 2.2, z + 2.6], [x + 1.1, 2.8, z + 5.4], "red"), "y", -18), tilt(box([x + 2.9, 2.2, z + 2.6], [x + 3.6, 2.8, z + 5.4], "red"), "y", 18)]));
 

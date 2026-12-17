@@ -4,7 +4,7 @@ export default function corners(map) {
   const fill = (a, b, state) => map.fill(a, b, (x, y, z) => { const n = map.name(x, y, z); return !n || /grass$|bluet|dandelion|poppy|daisy|fern/.test(n) ? state : undefined; });
   fill([-31, 48, 15], [-26, 55, 16], "andesite"); // behind the western hall
   fill([-22, 50, 0], [-20, 54, 0], "andesite"); fill([-22, 50, 8], [-20, 54, 8], "andesite"); fill([-23, 51, 13], [-20, 54, 13], "andesite"); // beside its porch
-  fill([-18, 50, -12], [-17, 52, -9], leaves);
+  fill([-18, 50, -12], [-17, 54, -9], leaves);
   fill([-11, 51, -22], [-7, 53, -21], leaves); fill([-6, 51, -22], [-4, 53, -21], leaves); // beside the porch of the club
   map.fill([18, 51, 10], [23, 57, 17], (x, y, z) => (/dark_oak_fence|glowstone|trapdoor/.test(map.name(x, y, z) ?? "") ? null : undefined)); // a lamp that barred the way out of a flower bed
   fill([38, 51, 18], [38, 52, 19], "stone"); fill([34, 53, 12], [35, 54, 12], "sandstone"); fill([17, 50, 8], [18, 50, 8], "polished_andesite");

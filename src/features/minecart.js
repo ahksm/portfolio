@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { span } from "../chat.js";
 import { pick } from "../lang.js";
-import { MINE } from "../places.js";
+import { MINE, stationOf } from "../places.js";
 import { onTap } from "../touch.js";
 
 const TEXT = {
@@ -19,8 +19,8 @@ const TEXT = {
   end: { en: "Last Stop", ru: "Конечная" },
   endText: { en: "Please leave the train", ru: "Просьба освободить вагоны" },
   bye: {
-    en: "Those were all the places akasymov has worked.",
-    ru: "Это были все места, где работал akasymov."
+    en: "Those were all the places akasymov has worked, plus two personal projects.",
+    ru: "Это были все места, где работал akasymov, и два личных проекта."
   },
   speaker: { en: "Driver", ru: "Машинист" }
 };
@@ -59,7 +59,7 @@ export function minecart(game) {
   const { player, entities, interact, gui, audio, camera, world, touch, portfolio } = game;
   if (!entities) return;
   const line = railway(MINE.path), START = 0.5, END = line.length - 0.6;
-  const stops = MINE.stations.map((station) => ({ ...station, s: line.of(station.rail), job: portfolio.experience[station.job] }));
+  const stops = MINE.stations.map((station) => ({ ...station, s: line.of(station.rail), job: stationOf(portfolio, station) }));
 
   entities.picture("entity/minecart");
   const cart = entities.add("minecart", { range: 70 });
@@ -116,6 +116,7 @@ export function minecart(game) {
     stand(s, seat).y += SEAT;
     player.mount(vehicle);
     touch.setRiding(true);
+    document.body.classList.add("riding");
     passed = stops.filter((stop) => stop.s < s - 2).length;
     told = -1;
     untouched = 99;
@@ -186,6 +187,7 @@ export function minecart(game) {
     if (what !== vehicle) return;
     riding = false;
     touch.setRiding(false);
+    document.body.classList.remove("riding");
     for (const voice of rolling ?? []) voice.stop(0.4);
     rolling = null;
     speed = 0;

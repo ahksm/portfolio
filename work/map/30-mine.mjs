@@ -7,7 +7,38 @@ import { blend, chance, disc, frame } from "../map-lib.mjs";
 
 const LAKE = 4; // the block height of its surface
 
+// Two pictures for the last two stations, larger than a block: a chat with a link that has become a video, and a small Earth.
+function models(map) {
+  const SIDES = ["down", "up", "north", "south", "west", "east"];
+  const C = { sky: "light_blue_concrete", back: "cyan_concrete", white: "white_concrete", ink: "black_concrete", blue: "blue_concrete", red: "red_concrete", grey: "gray_concrete", green: "lime_concrete", sea: "blue_concrete", land: "moss_block", sand: "sandstone_top", ice: "snow", dark: "dark_oak_planks" };
+  const textures = Object.fromEntries(Object.entries(C).map(([k, v]) => [k, `block/${v}`]));
+  // The chat: everything in pixels of a panel 48 wide and 40 high, every layer a little before the last one.
+  let depth = 0;
+  const X = (x) => 8 + (x - 24) * 1.3, Y = (y) => 12 + (y - 20) * 1.3;
+  const flat = (x, y, w, h, colour) => ({ from: [X(x), Y(y), 0.2], to: [X(x + w), Y(y + h), 1.2 + (depth += 0.04)], faces: { south: { texture: `#${colour}` } } });
+  const bubble = (x, y, w, h, colour) => [flat(x, y + 1, w, h - 2, colour), flat(x + 1, y, w - 2, h, colour)];
+  const play = () => Array.from({ length: 10 }, (_, i) => flat(24.5 + i, 14.5 - (9 - i) * 0.55, 1, (9 - i) * 1.1 + 1, "white"));
+  map.define("ny_chat", { textures, elements: [
+    { from: [X(0), Y(0), 0], to: [X(48), Y(40), 1], faces: Object.fromEntries(SIDES.map((side) => [side, { texture: side === "south" ? "#sky" : "#dark" }])) },
+    ...bubble(2, 31, 24, 7, "white"), flat(4, 34.6, 18, 1.2, "blue"), flat(4, 32.6, 12, 1.2, "blue"), // the link
+    ...bubble(11, 2, 35, 26, "green"), flat(13, 5, 31, 21, "ink"), ...play(), flat(15, 7, 27, 1, "grey"), flat(15, 7, 10, 1, "red"), flat(24, 6.4, 2, 2.2, "white") // the video
+  ] });
+  // The Earth: voxels of four pixels, 11 across, only their outer faces.
+  const R = 5.4, N = 5, size = 3.6, at = new Map();
+  const land = (x, y, z) => Math.sin(x * 0.9 + 1.3) + Math.sin(z * 0.8 - y * 0.5) + Math.sin((x + y) * 0.7 + z * 0.4 + 2) > 0.45;
+  for (let x = -N; x <= N; x += 1) for (let y = -N; y <= N; y += 1) for (let z = -N; z <= N; z += 1) if (Math.hypot(x, y, z) <= R) at.set(`${x},${y},${z}`, Math.abs(y) > 4.4 ? "ice" : land(x, y, z) ? (Math.abs(y) < 2 && land(x + 2, y, z - 2) ? "sand" : "land") : "sea");
+  const NEXT = { down: [0, -1, 0], up: [0, 1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
+  const elements = [];
+  for (const [k, colour] of at) {
+    const [x, y, z] = k.split(",").map(Number), faces = {};
+    for (const [side, [a, b, c]] of Object.entries(NEXT)) if (!at.has(`${x + a},${y + b},${z + c}`)) faces[side] = { texture: `#${colour}` };
+    if (Object.keys(faces).length) elements.push({ from: [x, y, z].map((v) => 8 + (v - 0.5) * size), to: [x, y, z].map((v) => 8 + (v + 0.5) * size), faces });
+  }
+  map.define("ny_earth", { textures, elements });
+}
+
 export default function mine(map) {
+  models(map);
   const { path, stations } = MINE;
   const onRails = new Set(path.map(([x, , z]) => `${x},${z}`));
   // Does a block get in the way of somebody in the cart?
@@ -283,6 +314,25 @@ const STAGES = [
       for (const [u, light] of [[1, "ochre_froglight"], [2, "ochre_froglight"], [3, "ochre_froglight"]]) { f.set(u, 1, 4, "dropper[facing=F]"); f.set(u, 2, 4, "dispenser[facing=F]"); f.set(u, 3, 4, light); f.set(u, 4, 4, "brown_concrete"); f.set(u, 1, 3, u === 2 ? "cup" : "polished_blackstone_pressure_plate"); }
       f.set(4, 1, 4, "barrel[facing=F]"); f.set(5, 1, 4, "barrel[facing=F]"); f.set(4, 2, 4, "barrel[facing=up]"); f.set(5, 2, 4, "barrel[facing=F]"); f.set(5, 3, 4, "barrel[facing=up]"); f.set(5, 1, 3, "barrel[facing=up]"); f.set(5, 2, 3, "screen_table[facing=F]");
       f.set(1, 1, 1, "jungle_fence"); f.set(1, 2, 1, "brown_carpet"); f.set(5, 1, 1, "composter[level=0]"); f.set(3, 1, 1, "brown_carpet"); f.set(2, 1, 2, "brown_carpet"); f.set(3, 1, 2, "brown_carpet");
+    }
+    },
+  { // smari: a link goes in, a video comes out
+    walls: "stripped_dark_oak_wood", floor: "dark_oak_planks", roof: "dark_oak_planks", trim: "stripped_dark_oak_log",
+    build(f) {
+      f.set(3, 2, 4, "ny_chat[facing=F]"); f.set(3, 2, 3, "light[level=12]");
+      ["left", "mid", "right"].forEach((part, i) => f.set(2 + i, 5, 1, `ny_catch_${part}[facing=F]`)); // what it has caught
+      f.set(1, 1, 4, "barrel[facing=up]"); f.set(1, 2, 4, "cup_tea[facing=F]"); f.set(1, 1, 3, "barrel[facing=R]"); f.set(1, 1, 2, "ny_tub[facing=F]");
+      f.set(5, 1, 4, "jukebox"); f.set(5, 1, 3, "note_block"); f.set(5, 1, 2, "ny_postbox[facing=F]");
+      f.fill([2, 1, 1], [4, 1, 3], "light_blue_carpet"); f.fill([3, 1, 1], [3, 1, 3], "white_carpet");
+    }
+  },
+  { // Genesis: a small Earth over the savanna where its people live
+    walls: (x, y) => (y > 30 ? "light_blue_concrete" : y > 29 ? "white_concrete" : "orange_terracotta"), floor: blend({ grass_block: 4, coarse_dirt: 1 }), roof: "waxed_oxidized_cut_copper", trim: "stripped_dark_oak_log", light: null,
+    build(f) {
+      f.set(3, 3, 3, "ny_earth[facing=F]"); f.set(3, 5, 3, "iron_chain"); f.set(3, 3, 1, "light[level=13]");
+      const tree = (u, v, tall) => { for (let h = 1; h <= tall; h += 1) f.set(u, h, v, h === tall ? "savanna_trunk_fork" : "savanna_trunk"); f.set(u, tall + 1, v, "savanna_crown"); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!f.name(u + a, tall + 1, v + b)) f.set(u + a, tall + 1, v + b, "savanna_crown_small"); };
+      tree(1, 4, 2); tree(5, 3, 1);
+      f.set(4, 1, 2, "campfire[lit=true]"); for (const [u, v] of [[2, 1], [1, 2], [5, 1], [2, 4], [4, 4], [3, 3]]) f.set(u, 1, v, "short_dry_grass");
     }
   }
 ];

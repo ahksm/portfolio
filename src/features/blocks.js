@@ -3,7 +3,7 @@
 // each with something to say. The ores of the forge are in forge.js, note blocks and jukeboxes in noteblocks.js.
 import { pick } from "../lang.js";
 import { between, oneOf, wrap } from "../mobs.js";
-import { BELL, BOARDS, CAMPFIRES, DOORS, MINE, TOWER } from "../places.js";
+import { BELL, BOARDS, CAMPFIRES, DOORS, MINE, TOWER, stationOf } from "../places.js";
 import { MOMENTS } from "./daytime.js";
 
 const NAMES = {
@@ -376,10 +376,10 @@ export function blocks(game) {
   for (const { at } of all(/^lectern$/)) {
     const station = MINE.stations.find(({ set: [a, b] }) => at[0] >= Math.min(a[0], b[0]) - 1 && at[0] <= Math.max(a[0], b[0]) + 1 && at[2] >= Math.min(a[2], b[2]) - 1 && at[2] <= Math.max(a[2], b[2]) + 1 && Math.abs(at[1] - a[1]) < 6);
     if (at.join() !== TOWER.lectern.join() && !station) continue;
-    const company = station && game.portfolio.experience[station.job].company;
+    const told = station && stationOf(game.portfolio, station);
     interact.addBlock(...at, {
-      label: () => (station ? pick(NAMES.job).replace("%s", pick(company)) : pick(NAMES.contacts)),
-      use() { audio.play("page", { at }); if (station) game.open("experience", `job-${station.job}`); else game.open("contact"); }
+      label: () => (station ? pick(NAMES.job).replace("%s", pick(told.company)) : pick(NAMES.contacts)),
+      use() { audio.play("page", { at }); if (told) game.open(...told.page); else game.open("contact"); }
     });
   }
 

@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { age, newYear, split } from "../age.js";
-import { COUNTDOWN, HOUSES, MINE, NOTICES } from "../places.js";
+import { COUNTDOWN, HOUSES, MINE, NOTICES, stationOf } from "../places.js";
 import { onChange, settings } from "../settings.js";
 import { light, SKY_GLSL } from "../sky.js";
 import { panelArt } from "../panels.js";
@@ -137,10 +137,10 @@ export async function signs(game) {
   }
 
   // ---- Stations ----
-  for (const { job, sign } of MINE.stations) {
-    const { company, role, dates } = portfolio.experience[job];
+  for (const station of MINE.stations) {
+    const { sign } = station, { company, role, dates, page } = stationOf(portfolio, station);
     write({ ...sign, pad: 0.14, lines: () => [{ text: pick(company), size: 2, color: "#ffe27a", grow: true }, ...[role, dates].filter(Boolean).map((line, i) => ({ text: pick(line), color: i ? "#b8c4d8" : "#ffffff" }))] });
-    interact.addTarget({ at: sign.at, size: sized(sign.yaw, sign.width, sign.height), reach: 12, label: () => pick(TEXT.read).replace("%s", pick(company)), use: () => game.open("experience", `job-${job}`) });
+    interact.addTarget({ at: sign.at, size: sized(sign.yaw, sign.width, sign.height), reach: 12, label: () => pick(TEXT.read).replace("%s", pick(company)), use: () => game.open(...page) });
   }
 
   // ---- The hole ----

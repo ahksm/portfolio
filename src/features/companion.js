@@ -101,8 +101,8 @@ export function companion(game) {
   // It begins on the left: from the spawn the two countdowns are on the right.
   let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, trail = 0, lost = 0, hidden = false;
   allay.think = (delta) => {
-    const playing = Boolean(game.games?.running);
-    if (playing !== away) { // no spectators: in a mini-game every block ahead counts
+    const playing = Boolean(game.games?.running || player.vehicle);
+    if (playing !== away) { // no spectators: in a mini-game every block ahead counts, in the cart it would hover before the stations
       away = playing;
       if (!away) pos.copy(beside(side));
       particles.burst("poof", pos, { count: 8, spread: 0.2, size: 0.6 });
@@ -154,8 +154,7 @@ export function companion(game) {
       }
     } else {
       const spot = beside(side);
-      if (player.vehicle) spot.set(player.pos.x + Math.sin(player.yaw) * 2.6, player.pos.y + 1.9, player.pos.z + Math.cos(player.yaw) * 2.6); // out of sight: not in front of the stations of the ride
-      else if (!free(spot)) { const other = beside(-side); if (free(other)) side = -side; else spot.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
+      if (!free(spot)) { const other = beside(-side); if (free(other)) side = -side; else spot.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
       // It stays where it is while the visitor stands and looks around.
       if (goal.distanceTo(spot) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(spot);
     }

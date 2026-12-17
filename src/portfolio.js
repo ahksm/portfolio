@@ -44,6 +44,10 @@ export const portfolio = {
       role: { en: "My own project, open source", ru: "Свой проект, открытый код" },
       live: "https://github.com/ahksm/genesis", // there is no site yet: the repository
       tags: { en: ["Rust", "TypeScript", "WebGL", "Simulation", "Learning agents"], ru: ["Rust", "TypeScript", "WebGL", "Симуляция", "Обучение агентов"] },
+      ride: { // two lines for the minecart
+        en: ["A simulation where people start from scratch. No language models inside.", "I write the core in Rust, the plan is the whole Earth at 1:1."],
+        ru: ["Симуляция, где люди начинают с нуля. Языковых моделей внутри нет.", "Ядро пишу на Rust, в планах вся Земля в масштабе 1:1."]
+      },
       blurb: {
         en: "A simulation where people start from scratch. Nobody tells them which berry is poisonous, where the water is or how to make a fire: they only know what they have seen, tried or picked up from others. They fall ill, find a partner, raise children and die, and for every death you can ask \"Why?\". There are no language models inside. I write the core in Rust, and the same seed always gives the same history, bit for bit. The plan is the whole Earth at 1:1, but that's still a long way off.",
         ru: "Симуляция, в которой люди начинают с нуля. Никто им не скажет, какая ягода ядовитая, где вода и как развести огонь: они знают только то, что сами увидели, попробовали или переняли у других. Они болеют, находят пару, растят детей и умирают, а про каждую смерть можно спросить «Почему?». Языковых моделей внутри нет. Ядро я пишу на Rust, один и тот же сид всегда даёт одну и ту же историю, бит в бит. В планах вся Земля в масштабе 1:1, но до неё ещё далеко."
@@ -88,6 +92,10 @@ export const portfolio = {
       role: { en: "My own Telegram bot", ru: "Свой бот в Telegram" },
       live: "https://t.me/skachayagent",
       tags: ["Python", "aiogram", "yt-dlp", "FFmpeg", "Whisper", "Telegram Bot API"],
+      ride: { // two lines for the minecart
+        en: ["You send a link and the bot sends back the video, the music or the photos.", "Type @skachayagent in any chat, it's free."],
+        ru: ["Кидаете ссылку — бот присылает видео, музыку или фото.", "В любом чате пишете @skachayagent и ссылку, бот бесплатный."]
+      },
       blurb: {
         en: "You send a link from YouTube, TikTok, Instagram, VK or hundreds of other sites, and the bot sends back the video, the music or the photos. You can add what you need after the link: \"1080\", \"audio\", \"0:05-0:12 as a gif\". It also names a song, turns voice messages into text and translates. It works in any chat: type @skachayagent and the link. The bot is free.",
         ru: "Кидаете ссылку с YouTube, TikTok, Instagram, VK и ещё сотен сайтов — бот присылает видео, музыку или фото. После ссылки можно дописать, что нужно: «1080», «музон», «0:05-0:12 гифкой». Ещё он узнаёт песню, расшифровывает голосовые и переводит. Работает в любом чате: пишете @skachayagent и ссылку. Бот бесплатный."

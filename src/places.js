@@ -78,7 +78,7 @@ export const FORGE = {
 };
 
 // The career mine in the hollow of the island. path: the rails in travel order ([x, y, z] of each rail block);
-// stations: { job: index in portfolio.experience, rail: index in path where the cart slows down, set: the little
+// stations: { job: index in portfolio.experience (or project: its slug), rail: index in path where the cart slows down, set: the little
 // stage beside the rails (both corners of its floor), open: the side that faces the rails, sign: { at, width, height, yaw } },
 // oldest job first; board: where the cart waits; exit: where the visitor gets out at the end.
 // The rails run straight from corner to corner and climb or fall evenly in between.
@@ -96,7 +96,7 @@ const RAILS = track([
   [-13, 22, -2], [-13, 18, 2], [-13, 19, 4], [-13, 19, 12], [-11, 19, 12], [-11, 19, 17], // the western wall
   [-9, 18, 17], [-1, 18, 17], [-1, 18, 15], [1, 18, 15], [1, 18, 17], [3, 17, 17], [12, 17, 17], [12, 17, 15], [12, 11, 9], [12, 11, 6], [10, 11, 6], [10, 11, 2], [12, 11, 2], [12, 11, 1], [12, 8, -2], [12, 8, -9], // south and down again
   [-8, 6, -9], [-11, 6, -9], [-11, 6, 4], [13, 6, 4], [15, 8, 4], [17, 8, 4], // across the lake, under the glass shaft
-  [17, 8, 5], [17, 13, 10], [18, 13, 10], [23, 18, 10], [23, 18, 11], [23, 25, 18], [22, 25, 18], [17, 30, 18], [17, 30, 19], [17, 28, 21], [17, 28, 24], [17, 33, 29], [17, 33, 30], // up in a spiral, one more drop
+  [17, 8, 5], [17, 13, 10], [18, 13, 10], [27, 22, 10], [27, 22, 11], [27, 22, 17], [27, 22, 18], [26, 22, 18], [18, 30, 18], [17, 30, 18], [17, 30, 19], [17, 28, 21], [17, 28, 24], [17, 33, 29], [17, 33, 30], // up in a spiral, one more drop
   [16, 33, 30], [8, 41, 30], [7, 42, 30], [7, 42, 29], [7, 50, 21], [7, 50, 16] // and out on the plaza
 ]);
 const at = (x, z) => RAILS.findIndex((r) => r[0] === x && r[2] === z);
@@ -109,12 +109,22 @@ export const MINE = {
     { job: 3, rail: at(5, 17), set: [[2, 16, 19], [8, 16, 24]], open: "north", sign: { at: [5, 21.5, 18.49], width: 7, height: 2, yaw: 180 } },
     { job: 2, rail: at(0, -9), set: [[-3, 6, -16], [3, 6, -11]], open: "south", sign: { at: [0, 11.5, -10.49], width: 7, height: 2, yaw: 0 } },
     { job: 1, rail: at(-4, 4), set: [[-7, 5, 6], [-1, 5, 11]], open: "north", sign: { at: [-4, 10.5, 5.49], width: 7, height: 2, yaw: 180 } },
-    { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 10.5, 2.51], width: 7, height: 2, yaw: 0 } }
+    { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 10.5, 2.51], width: 7, height: 2, yaw: 0 } },
+    // Two projects of his own, on the way up.
+    { project: "smari", rail: at(27, 14), set: [[19, 21, 11], [25, 21, 17]], open: "east", sign: { at: [25.51, 26.5, 14], width: 7, height: 2, yaw: 270 } },
+    { project: "genesis", rail: at(17, 22), set: [[19, 27, 19], [25, 27, 25]], open: "west", sign: { at: [18.49, 32.5, 22], width: 7, height: 2, yaw: 90 } }
   ],
   entrance: { feet: [19, 49.5, -15], yaw: 270 }, // before the gate in the north-east, the way down on foot
   exit: { feet: [5, 49.5, 17], yaw: 90 },
   lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
   hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza
+};
+
+// What is told at a station: { company, role, dates, bullets, page: what to open }.
+export const stationOf = (portfolio, { job, project }) => {
+  if (job !== undefined) return { ...portfolio.experience[job], page: ["experience", `job-${job}`] };
+  const { title, role, ride } = portfolio.projects.find(({ slug }) => slug === project);
+  return { company: title, role, bullets: ride, page: ["projects", project] };
 };
 
 // The signs that warn of the hole: block and the side one reads them from.

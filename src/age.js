@@ -1,5 +1,5 @@
-// The owner's age, counted like a level of the game: the bar fills up until the next birthday. And New Year, which
-// is the same midnight. Both by the clock of Tashkent, wherever the visitor is.
+// The owner's age, counted like a level of the game: the bar fills up until the next birthday. And New Year.
+// Both by the clock of Tashkent, wherever the visitor is.
 import { portfolio } from "./portfolio.js";
 
 const ZONE = 5 * 3600e3; // Tashkent, UTC+5 all year round

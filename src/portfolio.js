@@ -1,7 +1,7 @@
 // Who the owner is and what they built. Facts follow the owner's résumé.
 export const portfolio = {
   owner: { en: "Abdurakhman Kasymov", ru: "Абдурахман Касымов" },
-  born: "2005-01-01",
+  born: "2005-01-05",
   role: { en: "Full-Stack Engineer", ru: "Full-Stack инженер" },
   focus: { en: "ERP, SaaS, mobile apps", ru: "ERP, SaaS, мобильные приложения" },
   tagline: {

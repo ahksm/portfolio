@@ -307,7 +307,7 @@ export function commandTable(game, { say, fail, piece, offer, reply }) {
     } },
     { name: "snowball", help: { en: "a rain of snowballs", ru: "дождь из снежков" }, args: ["rain"], run() { game.things.rain(8); tell("rain"); } },
     { name: "fill", help: { en: "fill the island with blocks", ru: "залить остров блоками" }, args: [arg.text("from to block", [], { optional: true })], run: () => fail(...fill(M.filled)) },
-    { name: "seed", help: { en: "the key of this world", ru: "ключ этого мира" }, run() { tell("seed", piece("[20050101]", { className: "green", title: pick(M.clickCopy), run: () => navigator.clipboard?.writeText("20050101").catch(() => {}) })); say(piece(pick(M.seedNote), { className: "gray" })); } },
+    { name: "seed", help: { en: "the key of this world", ru: "ключ этого мира" }, run() { tell("seed", piece("[20050105]", { className: "green", title: pick(M.clickCopy), run: () => navigator.clipboard?.writeText("20050105").catch(() => {}) })); say(piece(pick(M.seedNote), { className: "gray" })); } },
     { name: "difficulty", help: { en: "peaceful, easy, normal, hard", ru: "мирная, лёгкая, нормальная, сложная" }, args: [arg.choice("difficulty", Object.keys(M.difficulties), { optional: true })], run(v) {
       if (!v.difficulty) tell("difficultyIs", pick(M.difficulties[difficulty]));
       else if (v.difficulty === difficulty) fail(...fill(M.difficultySame, pick(M.difficulties[difficulty])));

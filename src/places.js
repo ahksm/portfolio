@@ -45,8 +45,8 @@ export const OWNER = { feet: [5, 49.5, -15], yaw: 35 };
 // The New Year tree: foot of the trunk and the star on top.
 export const TREE = { at: [12, 50, -27], star: [12, 66, -27] };
 
-// The clock over the way to the winter square, one face to the plaza and one to the square: how long until New Year,
-// which is the owner's birthday too. Middle of the first face, size in blocks, yaw it faces; back: the other face.
+// The clock over the way to the winter square, one face to the plaza and one to the square: how long until New Year
+// and until the owner's birthday. Middle of the first face, size in blocks, yaw it faces; back: the other face.
 export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, back: [1, 59, -12.51] };
 
 // One house for every project of src/portfolio.js: where the villager stands, the blank board for

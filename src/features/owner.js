@@ -22,18 +22,16 @@ const SAYS = {
   ]
 };
 
-// What he says on the first of January.
+// What he says on his birthday.
 const PARTY = {
   en: [
     "It's my birthday today. The cake is right here, help yourself.",
     "I'm %s now. No difference so far.",
-    "Born on January 1, so the fireworks come for free.",
     "I made a wish. Not telling."
   ],
   ru: [
     "У меня сегодня день рождения. Торт рядом, угощайтесь.",
     "Мне теперь %s. Пока без изменений.",
-    "Родился первого января, так что салют каждый год бесплатный.",
     "Желание уже загадал. Не скажу."
   ]
 };

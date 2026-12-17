@@ -1,4 +1,4 @@
-// The owner's birthday, 1 January by the clock of Tashkent: a cake with candles beside him, balloons, a paper
+// The owner's birthday by the clock of Tashkent: a cake with candles beside him, balloons, a paper
 // hat and lines of his own (owner.js), confetti and a song when the cake is clicked, and a word in the chat for
 // whoever comes on that day. The countdown and the moment itself are in signs.js.
 import { age } from "../age.js";

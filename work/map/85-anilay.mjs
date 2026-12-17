@@ -47,7 +47,7 @@ function yard(map, put, wall) {
 
 // ---- The porch: stone floor, shoes off ----
 function porch(map, put, wall) {
-  wall([-4, 52, -39], [0, 54, -39], null); // the way into the hall
+  wall([-4, 52, -39], [0, 54, -39], null); wall([-4, 51, -39], [0, 51, -39], "stripped_dark_oak_log[axis=x]"); // the way into the hall; there was no floor below the wall
   put(1, 52, -38, "shoe_shelf[facing=west]"); put(1, 53, -38, "shoe_shelf[facing=west]"); put(1, 54, -38, "daruma[facing=west]"); put(1, 52, -37, "cup_umbrellas");
   put(-5, 52, -38, "tansu_drawers[facing=east]"); put(-5, 53, -38, "cup_vase"); put(-5, 52, -37, "shoe_shelf[facing=east]"); put(-5, 53, -37, "bonsai[facing=east]");
   put(-4, 54, -39, "ranma[facing=north]"); put(0, 54, -39, "ranma[facing=north]");
@@ -57,7 +57,7 @@ function porch(map, put, wall) {
 function gallery(map, put, wall) {
   wall([X[0], 55, -41], [X[1], 55, -40], "spruce_slab[type=top]"); wall([X[0], 55, Z[0]], [-8, 55, -42], "spruce_slab[type=top]");
   wall([-8, 55, Z[0]], [-8, 55, -42], "stripped_dark_oak_log[axis=z]"); wall([-8, 55, -41], [3, 55, -41], "stripped_dark_oak_log[axis=x]");
-  for (const [x, z] of [[-8, -41], [-8, -48], [-5, -41], [1, -41]]) wall([x, 52, z], [x, 54, z], "stripped_dark_oak_log");
+  for (const [x, z] of [[-8, -41], [-8, -49], [-5, -41], [1, -41]]) wall([x, 52, z], [x, 54, z], "stripped_dark_oak_log");
   for (let x = -8; x <= 3; x += 1) put(x, 56, -41, "dark_oak_fence");
   for (let z = Z[0]; z <= -42; z += 1) put(-8, 56, z, "dark_oak_fence");
   // The stairs: every step is a chest.
@@ -69,7 +69,7 @@ function gallery(map, put, wall) {
   // The bay over the porch is a part of it.
   wall([-5, 55, -38], [1, 55, -37], "spruce_slab[type=top]");
   wall([-4, 56, -39], [0, 58, -39], null);
-  for (const x of [-5, 1]) wall([x, 56, -40], [x, 58, -40], "stripped_dark_oak_log"); wall([-6, 59, -40], [2, 59, -40], "stripped_dark_oak_log[axis=x]");
+  wall([-6, 59, -40], [2, 59, -40], "stripped_dark_oak_log[axis=x]");
   put(-7, 58, -40, "cloth_banner_scroll_branch[facing=north]"); put(3, 58, -40, "cloth_banner_scroll_mountain[facing=north]");
 }
 

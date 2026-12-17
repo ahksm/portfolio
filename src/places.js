@@ -122,7 +122,7 @@ export const PRESENTS = [
   { at: [12, 50, -30], yaw: 180 }, // behind the trunk of the tree
   { at: [-29, 50, -12], yaw: 0 }, // at the far end of the salon
   { at: [30, 55, 17], yaw: 90 }, // in the store of the coffee machines
-  { at: [4, 52, -48], yaw: 45 }, // beside the stage of the club
+  { at: [4, 52, -48], yaw: 45 }, // beside the stage of the theatre
   { at: [16, 49, -43], yaw: 0 }, // in the igloo
   { at: [10, 52, -52], yaw: 90 }, // behind the snowballs
   { at: [20, 52, 20], yaw: 270 }, // in the hut

@@ -443,12 +443,12 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   // What a slot of the hotbar is for, in the game's tooltip above it.
   const cardNode = $("#card");
   let cardTimer = 0;
-  function card(name, text, hint) {
+  function card(name, text, hint, time = 5000) {
     showItemName("");
     cardNode.replaceChildren(el("p", { className: "name", textContent: name }), el("p", { textContent: text }), el("p", { className: "hint", textContent: hint }));
     cardNode.classList.add("visible");
     clearTimeout(cardTimer);
-    cardTimer = setTimeout(hideCard, 5000);
+    cardTimer = setTimeout(hideCard, time);
   }
   function hideCard() { clearTimeout(cardTimer); cardNode.classList.remove("visible"); }
   const actionBar = flash($("#toast"), 2000);

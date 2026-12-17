@@ -427,6 +427,13 @@ const MINECART = [
   { name: "right", parent: "cart", pivot: [0, 2, 7], cubes: [{ origin: [-8, 3, 6], size: [16, 8, 2], uv: [0, 0] }] }
 ];
 
+// And of its chest. The lid turns about its back edge.
+const CHEST = [
+  { name: "base", pivot: [0, 0, 0], cubes: [{ origin: [-7, 0, -7], size: [14, 10, 14], uv: [0, 19] }] },
+  { name: "lid", pivot: [0, 9, 7], cubes: [{ origin: [-7, 9, -7], size: [14, 5, 14], uv: [0, 0] }, { origin: [-1, 7, -8], size: [2, 4, 1], uv: [0, 0] }] }
+];
+const chestPose = (p, e) => { const k = 1 - (1 - (e.open ?? 0)) ** 3; p.lid.rx = -k * HALF; if (e.scale) p.all.v[6] = e.scale; };
+
 export const KINDS = {
   cat: { skin: "cat/tabby", size: 0.8, shadow: 0.5, eyes: 0.35, reach: 1.1, rig: CAT_RIG, pose: catPose, box: [0.75, 0.7], pace: 1.5 },
   kitten: { skin: "cat/tabby_baby", shadow: 0.25, eyes: 0.25, reach: 0.8, rig: KITTEN_RIG, pose: kittenPose, box: [0.55, 0.55], pace: 1.6 },
@@ -447,5 +454,6 @@ export const KINDS = {
   axolotl: { skin: "axolotl/lucy", size: 0.9, shadow: 0, eyes: 0.2, reach: 1, pose: axolotlPose, box: [0.9, 0.5], pace: 1 },
   bat: { skin: "bat/bat", shadow: 0.2, eyes: 0.4, reach: 0.9, rig: { loose: [] }, pose: batPose, box: [0.6, 0.7], pace: 3 },
   minecart: { skin: "entity/minecart", shadow: 0.7, eyes: 0.6, reach: 1.5, bones: MINECART, pose: (p, e) => p.all.turn(-(e.tilt ?? 0), 0, e.sway ?? 0), box: [1.2, 0.8], pace: 0 }, // src/features/minecart.js
+  chest: { skin: "entity/chest/normal", shadow: 0, eyes: 0.7, reach: 1.2, bones: CHEST, pose: chestPose, box: [0.9, 0.9], pace: 0 }, // src/features/presents.js
   prop: { skin: "cat/tabby", shadow: 0.15, eyes: 0.2, reach: 0.6, box: [0.5, 0.5], pace: 0 } // nothing but what hold() gives it: an item on the ground
 };

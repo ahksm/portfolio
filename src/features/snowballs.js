@@ -10,6 +10,7 @@ import { between, oneOf } from "../mobs.js";
 
 const TEXT = {
   ball: { en: "Snowball", ru: "Снежок" },
+  party: { en: "Party Snowball", ru: "Праздничный снежок" },
   card: { en: "Throw it at anything. Some of them throw back.", ru: "Бросайте во что угодно. Некоторые бросают в ответ." },
   hint: { en: "Click to throw, hold for more", ru: "Нажмите, чтобы бросить. Удерживайте — полетит очередь" },
   hintTouch: { en: "Tap where it should go", ru: "Коснитесь места, куда бросить" },
@@ -79,6 +80,10 @@ export function snowballs(game) {
   const broken = new Map();
   function splash({ x, y, z }, name) {
     particles.burst("item:snowball", [x, y, z], { count: 8, spread: 0.12 });
+    if (game.party) { // for whoever has found all the presents
+      particles.burst("heart", [x, y, z], { count: 5, spread: 0.4 });
+      particles.burst("glitter", [x, y, z], { count: 16, spread: 0.1, speed: 0.16, color: oneOf([0xff5a4d, 0xffe27a, 0x7ee36b, 0x66a9ff, 0xff7ab0]), life: 22 });
+    }
     particles.burst("snow", [x, y, z], { count: 4, spread: 0.15 });
     audio.blockSound(name && !BREAKS.test(name) ? "snow_block" : "powder_snow", "break", { x, y, z }, { volume: 0.5, pitch: 1.2 });
   }
@@ -199,7 +204,7 @@ export function snowballs(game) {
   // ---- The snowball in the hand ----
   let inHand = false, held = false, wait = 0;
   const item = {
-    id: "snowball", icon: "snowball", hold: true, label: () => pick(TEXT.ball),
+    id: "snowball", icon: "snowball", hold: true, label: () => pick(game.party ? TEXT.party : TEXT.ball),
     card: () => ({ text: pick(TEXT.card), hint: pick(game.isTouch ? TEXT.hintTouch : TEXT.hint) }),
     first: ({ object }) => bodies().some(({ body }) => body.object === object),
     use(aim) { wait = 4; gui.hideCard(); mine(aim); }

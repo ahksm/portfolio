@@ -154,6 +154,16 @@ export function range(game) {
   });
 
   // ---- The game ----
+  // Whoever starts it looks down at the counter. During the countdown the view turns to the targets; on a phone the
+  // farthest row would otherwise lie under the buttons at the top.
+  const UP = 8; // degrees
+  let turn = 0;
+  game.onFrame((delta) => {
+    if (turn <= 0) return;
+    const { rotation } = game.camera, deg = THREE.MathUtils.radToDeg, part = Math.min(1, delta / turn), aside = deg(Math.atan2(Math.sin(rotation.y), Math.cos(rotation.y)));
+    turn -= delta;
+    game.face(RANGE.yaw - aside * (1 - part), -(deg(rotation.x) + (UP - deg(rotation.x)) * part));
+  });
   const onDeck = ({ x, y, z }) => x > -4.5 && x < 12.5 && z > CZ - 0.9 && z < RANGE.feet[2] + 4 && y > RANGE.feet[1] - 1;
   const def = game.games.add({
     id: "range", name: TEXT.name, award: "range", more: true, won: TEXT.won, show: points, noClock: true, backName: TEXT.back,
@@ -164,8 +174,9 @@ export function range(game) {
       gold.on = false; gold.block.move(0, -60, 0);
       player.autoJump = false;
       clear(true); // the visitor stands right behind it
+      turn = 0.4;
     },
-    enter(run) { run.warp([RANGE.feet[0], RANGE.feet[1], CZ + 1.6], RANGE.yaw, -4); },
+    enter(run) { run.warp([RANGE.feet[0], RANGE.feet[1], CZ + 1.6], RANGE.yaw, -UP); },
     rows: (run) => [[pick(TEXT.left), Math.ceil((LASTS - run.ticks) / 20)], [pick(TEXT.score), run.score], [pick(TEXT.hits), run.hits]],
     bar: (run) => (run.count > 0 ? pick(TEXT.soon) : `0:${String(Math.ceil((LASTS - run.ticks) / 20)).padStart(2, "0")}`),
     leash: (at) => !onDeck(at),

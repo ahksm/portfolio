@@ -87,9 +87,9 @@ const FRAME_TICKS = { prismarine: 60, sea_lantern: 5, lantern: 8, magma: 8, camp
 
 // The built site has the textures of all blocks in one picture (work/build-site.mjs), because 400 files took a phone
 // seconds. list: the first tile of a texture and how many there are, 32 in a row.
-/* global __PACKED__ */
+/* global __BUILT__ */
 async function packedTiles(base) {
-  if (typeof __PACKED__ === "undefined") return () => null;
+  if (typeof __BUILT__ === "undefined") return () => null;
   const [list, sheet] = await Promise.all([
     fetch(`${base}/blocks.json`).then((r) => { if (!r.ok) throw new Error(`no textures: ${r.status}`); return r.json(); }), image(`${base}/blocks.png`)
   ]);
@@ -448,11 +448,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.opaque = type.cube && !type.glass && type.quads.every((q) => /overlay/.test(q.tex) || layers.info.get(q.tex).alpha === "solid");
     type.shadesCorners = type.cube && !type.glass && type.name !== "ice";
     type.stopsLight = type.opaque || /_slab$|_stairs$/.test(type.name);
+    type.leaves = type.name.endsWith("_leaves");
     type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && !PASSABLE.test(type.name);
   }
   const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
 
   // ---- Light: the game's flood fill, 15 levels, separately for sky and lamps ----
+  const dimming = new Uint8Array(palette.length + 1); // what a step into this block costs; 16: no light gets in
+  palette.forEach((type, i) => { dimming[i + 1] = type.stopsLight ? 16 : type.leaves ? 1 : 0; });
   const flood = (seed) => {
     const light = new Uint8Array(cells.length);
     const levels = Array.from({ length: 16 }, () => []);
@@ -462,12 +465,11 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       for (const i of levels[level]) {
         if (light[i] !== level) continue;
         const x = i % sx, z = Math.floor((i % layerSize) / sx), y = Math.floor(i / layerSize);
-        for (let d = 0; d < 6; d += 1) {
-          const [dx, dy, dz] = DIRS[d];
-          if (x + dx < 0 || x + dx >= sx || y + dy < 0 || y + dy >= sy || z + dz < 0 || z + dz >= sz) continue;
-          const j = i + STEP[d], type = at(j);
-          if (light[j] >= level - 1 || type?.stopsLight) continue;
-          put(j, level - 1 - (type?.name.endsWith("_leaves") ? 1 : 0));
+        for (let d = 0; d < 6; d += 1) { // this runs millions of times
+          const way = DIRS[d], a = x + way[0], b = y + way[1], c = z + way[2];
+          if (a < 0 || a >= sx || b < 0 || b >= sy || c < 0 || c >= sz) continue;
+          const j = i + STEP[d], cost = dimming[cells[j]];
+          if (cost < 16 && light[j] < level - 1) put(j, level - 1 - cost);
         }
       }
     }
@@ -484,7 +486,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       for (let y = sy - 1; y >= 0 && level > 0; y -= 1) {
         const i = c + y * layerSize, type = at(i);
         if (type?.stopsLight) break;
-        if (type?.name.endsWith("_leaves")) level -= 1;
+        if (type?.leaves) level -= 1;
         if (level > 0) put(i, level);
       }
     }
@@ -499,19 +501,17 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
 
   // Light and corner shading at one vertex: the four cells in front of the face,
   // weighted by distance (at a block corner that is the plain average).
-  const out = [0, 0, 0];
+  const out = [0, 0, 0], own = [0, 0, 0], cell = [0, 0, 0], blocked = [false, false, false, false], idx = [0, 0, 0, 0]; // used again for every vertex
   const sample = (p, q, bx, by, bz) => {
-    const own = [bx, by, bz];
+    own[0] = bx; own[1] = by; own[2] = bz;
     if (!q.straight) { const i = index(bx, by, bz); out[0] = sky[i] / 15; out[1] = lamp[i] / 15; out[2] = 1; return; }
     const a = q.dir >> 1, axis = a === 0 ? 1 : a === 1 ? 2 : 0; // down/up -> y, north/south -> z, west/east -> x
     const b = (axis + 1) % 3, c = (axis + 2) % 3;
-    const cell = [0, 0, 0];
     cell[axis] = Math.floor(p[axis] + 0.5 + 0.01 * DIRS[q.dir][axis]);
     const b0 = Math.floor(p[b]), c0 = Math.floor(p[c]), fb = p[b] - b0, fc = p[c] - c0;
-    const blocked = [false, false, false, false], idx = [0, 0, 0, 0];
     for (let k = 0; k < 4; k += 1) {
       cell[b] = b0 + (k & 1); cell[c] = c0 + (k >> 1);
-      idx[k] = inside(...cell) ? index(...cell) : -1;
+      idx[k] = inside(cell[0], cell[1], cell[2]) ? index(cell[0], cell[1], cell[2]) : -1;
       blocked[k] = idx[k] >= 0 && Boolean(at(idx[k])?.shadesCorners);
     }
     const diagonal = (b0 + 1 === own[b] ? 0 : 1) + (c0 + 1 === own[c] ? 0 : 2);
@@ -570,14 +570,15 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (!builders.has(key)) builders.set(key, Object.assign(new Builder(), { kind, under: !whole && below }));
     return builders.get(key);
   };
+  const ao = [0, 0, 0, 0], p = [0, 0, 0];
   const emit = (q, info, type, x, y, z, wave = 0, variant = 0) => {
     const b = builder(info.alpha, isUnder(q, type, index(x, y, z)), x, y, z);
-    const ao = [];
     b.grow();
     for (let k = 0; k < 4; k += 1) {
-      const p = [q.pos[k][0] + x, q.pos[k][1] + y, q.pos[k][2] + z];
+      const corner = q.pos[k];
+      p[0] = corner[0] + x; p[1] = corner[1] + y; p[2] = corner[2] + z;
       sample(p, q, x, y, z);
-      ao.push(out[2] + (out[0] + out[1]) * 0.01);
+      ao[k] = out[2] + (out[0] + out[1]) * 0.01;
       b.vertex(p, q.normal, q.uv[k], info.layer + variant, variant ? 1 : info.frames, wave, type.emit, out, q.shade, q.tint ? type.tint : WHITE);
     }
     b.quad(ao[0] + ao[2] < ao[1] + ao[3], index(x, y, z));
@@ -589,15 +590,16 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     else if (type.fluid) fluid(type, i, x, y, z);
     else {
       if (type.liquid) fluid(type, i, x, y, z);
-      const wave = type.name.endsWith("_leaves") ? 1 : isPlant(type.name) ? 2 : type.name === "ice" ? 3 : 0;
+      type.wave ??= type.leaves ? 1 : isPlant(type.name) ? 2 : type.name === "ice" ? 3 : 0;
+      type.blinks ??= /^bulb/.test(type.name);
       // Every bulb blinks in its own rhythm, neighbours never together.
-      const blink = /^bulb/.test(type.name) ? 4 + ((x * 3 + y * 5 + z * 7) % 8 + 8) % 8 : 0;
+      const blink = type.blinks ? 4 + ((x * 3 + y * 5 + z * 7) % 8 + 8) % 8 : 0;
       for (const q of type.quads) {
         if (q.cull >= 0) {
           const next = at(i + STEP[q.cull]);
           if (next?.opaque || (type.name === "ice" && next?.name === "ice") || (type.name === "snow" && next === type)) continue;
         }
-        emit(q, layers.info.get(q.tex), type, x, y, z, blink || wave);
+        emit(q, layers.info.get(q.tex), type, x, y, z, blink || type.wave);
       }
     }
   }

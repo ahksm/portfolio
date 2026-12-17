@@ -33,7 +33,7 @@ const isPane = (n) => /glass_pane$/.test(n);
 const isWater = (n) => n === "water" || /^bubble_column/.test(n);
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 
 // How much light a block gives, 0..15, as in the game.
@@ -284,7 +284,7 @@ function modelBoxes(model, rx, ry, tall) {
 const WINTER_FLOOR = 40;
 
 // Decoration the player walks through.
-const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):

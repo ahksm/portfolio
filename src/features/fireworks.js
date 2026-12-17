@@ -168,15 +168,15 @@ export function fireworks(game) {
   (game.items ??= []).push({
     id: "rocket", icon: "firework_rocket", hold: true, label: () => pick(TEXT.rocket),
     card: () => ({ text: pick(TEXT.card), hint: pick(game.isTouch ? TEXT.hintTouch : TEXT.hint) }),
-    use() {
+    use(aim) {
       if (cooldown > 0) return;
       cooldown = 5;
       gui.hideCard();
       gui.award("fireworks");
       if (player.gliding) { boosting = 22; audio.play("firework_launch", { volume: 1 }); return; }
-      const ahead = interact.hit().block;
+      const ahead = interact.hit(aim).block;
       if (ahead && ahead.distance < 5 && ahead.normal[1] > 0) { launch(ahead.point, { life: between(20, 26), stars: [{ ...random(), scale: 1.35 }] }); return; } // put on the ground it rises by itself
-      camera.getWorldDirection(look);
+      if (aim) look.set(aim.x, aim.y, 0.5).unproject(camera).sub(camera.position).normalize(); else camera.getWorldDirection(look);
       start3.copy(camera.position).addScaledVector(look, 0.6); start3.y -= 0.25;
       launch(start3, { direction: look, life: between(13, 17), stars: [{ ...random(), scale: 1.35 }] });
     }

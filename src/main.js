@@ -351,7 +351,8 @@ document.addEventListener("contextmenu", (event) => { if (!event.target.closest(
 
 // { icon, label(), use(), hold } and, for what needs explaining, card() -> { text, hint }.
 // The first press on a slot shows its card, the next one uses it. Things with `hold` stay in
-// the hand and work with the mouse button or a tap on the world.
+// the hand and work with the mouse button or a tap on the world: use(at) gets the place on the screen that was
+// tapped; first(target) says what they are meant for rather than for a click: a snowball goes into a face.
 const HOTBAR = [...game.warpItems, ...(game.items ?? [])].slice(0, 9);
 let selected = 0;
 gui.buildHotbar(HOTBAR, pressSlot);
@@ -375,9 +376,9 @@ function pressSlot(index) {
   if (index !== selected || (item.card && !gui.cardShown)) selectSlot(index);
   else if (!item.hold) useSlot(index);
 }
-function useSlot(index) {
+function useSlot(index, at) {
   if (gui.screen) return;
-  HOTBAR[index].use();
+  HOTBAR[index].use(at);
   emit("used", HOTBAR[index]);
 }
 
@@ -409,6 +410,7 @@ function useAt(at) {
   if (reader.open) return false;
   const found = interact.hit(at);
   if (!found.target) return false;
+  if (HOTBAR[selected].hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
   found.target.use(found);
   return true;
 }
@@ -502,7 +504,7 @@ function enterTouchMode() {
 function tapWorld(x, y) {
   if (reader.open) { if (!useAt(screenPoint(x, y))) reader.close(); return; }
   for (const [dx, dy] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) if (useAt(screenPoint(x + dx, y + dy))) return;
-  if (HOTBAR[selected].hold) useSlot(selected); // a tap on nothing throws the snowball in the hand
+  if (HOTBAR[selected].hold) useSlot(selected, screenPoint(x, y)); // a tap on nothing throws the snowball in the hand
 }
 
 // "Details" in the server list: the project's page in the world.

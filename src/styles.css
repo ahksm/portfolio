@@ -901,3 +901,7 @@ a {
 /* The panel takes the pointer and draws its own arrows and cross. */
 .reading .crosshair,
 .touch-ui.reading .touch-reading { display: none; }
+
+/* A snowball in the face: the frozen rim of the game, melting away. */
+.frost { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: url("../assets/minecraft/textures/misc/powder_snow_outline.png") center / 100% 100%; image-rendering: pixelated; }
+.frost.melting { transition: opacity 2.2s ease-in 0.3s; }

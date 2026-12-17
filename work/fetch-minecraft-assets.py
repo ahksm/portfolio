@@ -17,7 +17,7 @@ KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", 
         "font/include/", "textures/particle/", "textures/entity/chest/ender.png", "textures/entity/chest/normal.png", "textures/entity/chest/christmas.png", "textures/entity/minecart.png",
         "textures/entity/shulker/shulker_purple.png",
         # Creatures, for work/bundle-entities.mjs.
-        "textures/misc/shadow.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
+        "textures/misc/shadow.png", "textures/misc/powder_snow_outline.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
         "textures/entity/allay/", "textures/entity/bear/", "textures/entity/creeper/creeper.png", "textures/entity/snow_golem.png")
 
 def get(url):

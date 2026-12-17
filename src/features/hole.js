@@ -38,7 +38,7 @@ export function hole(game) {
       wind = audio.play("elytra", { loop: true, volume: 0 });
       title(pick(FALLS[falls % FALLS.length][0]), 17);
     }
-    if (player.flying || player.gliding || player.vehicle || pos.y > top + 1) { end(); return; } // saved by the wings
+    if (player.flying || player.gliding || player.vehicle || pos.y > top + 1 || Math.hypot(pos.x - a[0], pos.z - a[2]) > 9) { end(); return; } // the wings, or /spawn
     wind?.volume(Math.min(0.8, vel.y * vel.y * 0.16));
     wind?.pitch(1 + Math.min(0.5, -vel.y * 0.15));
     if (told === 1 && pos.y < 27) { told = 2; title(pick(FALLS[falls % FALLS.length][1]), 15); }

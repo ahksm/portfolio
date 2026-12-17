@@ -15,7 +15,7 @@ const TEXT = {
 // In the order of a walk over the island; which project comes next depends on what has been read.
 const STOPS = [
   { id: "about", at: () => OWNER.feet },
-  { id: "projects", at: () => (HOUSES.find(({ project }) => !progress.projects.includes(project)) ?? HOUSES[0]).villager.feet },
+  { id: "projects", at: () => (HOUSES.find(({ project }) => project !== "yours" && !progress.projects.includes(project)) ?? HOUSES[0]).villager.feet },
   { id: "skills", at: () => FORGE.feet },
   { id: "experience", at: () => MINE.board.feet },
   { id: "github", at: () => COMMITS.feet },

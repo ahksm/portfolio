@@ -26,7 +26,7 @@ const near = (project, x, z, roam = 4) => { const { feet } = HOUSES.find((h) => 
 const MORE = [
   { kind: "wolf", ...near("ironlab", -3, 2, 5) }, { kind: "wolf_baby", ...near("ironlab", -2, 3, 4) },
   { kind: "rabbit", ...near("montix", 4, 4) }, { kind: "rabbit", ...near("montix", 5, 5) }, { kind: "rabbit_baby", ...near("montix", 5, 4) },
-  { kind: "parrot", ...near("moodo", -4, 0, 3) }, { kind: "parrot", ...near("moodo", -5, 1, 3) },
+  { kind: "parrot", ...near("yours", -4, 0, 3) }, { kind: "parrot", ...near("yours", -5, 1, 3) },
   { kind: "polar_bear", ...near("ayalito", -3, -5, 3) }, { kind: "polar_bear_baby", ...near("ayalito", -4, -4, 3) },
   { kind: "creeper", feet: PORTAL.feet, roam: 4 }
 ];

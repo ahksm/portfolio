@@ -1,11 +1,12 @@
-// Seven houses around the plaza, one for every project. Each can be told by its looks before its name is read.
+// Seven houses around the plaza: one for every project, the last one free. Each can be told by its looks before its
+// name is read.
 import { HOUSES } from "../../src/places.js";
 import { blend, chance, frame, lamp } from "../map-lib.mjs";
 
 const SIDE = { 0: [0, 1], 90: [-1, 0], 180: [0, -1], 270: [1, 0] };
 
 export default function houses(map) {
-  for (const build of [sorevis, ayalito, anilay, montix, ironlab, kartext, moodo]) build(map, HOUSES.find((h) => h.project === build.name));
+  for (const build of [sorevis, ayalito, anilay, montix, ironlab, kartext, yours]) build(map, HOUSES.find((h) => h.project === build.name));
 }
 
 // The blank board that the game writes the name on, with a rim and lamps that shine on it.
@@ -213,8 +214,8 @@ function kartext(map, { sign }) {
   map.set(-9, 52, 21, "soul_lantern"); map.set(-11, 53, 19, "redstone_lamp[lit=false]"); map.set(-9, 51, 20, "potted_dead_bush");
 }
 
-// Moodo: a glass house full of flowers.
-function moodo(map, { sign }) {
+// The free house: glass, light and flowers, so that somebody would like to move in.
+function yours(map, { sign }) {
   const [x0, x1, z0, z1] = [9, 15, 16, 23];
   map.fill([10, 50, 13], [14, 56, 15], (x, y, z) => (/anvil|wall$|glowstone|trapdoor/.test(map.name(x, y, z) ?? "") ? null : undefined)); // a lamp stood in front of the door
   map.fill([x0 - 1, 49, z0 - 2], [x1 + 3, 64, z1 + 1], (x, y, z) => { const n = map.name(x, y, z) ?? ""; return (y > 49 && /leaves|log$|spruce_wood|grass$|bluet|poppy|dandelion|daisy/.test(n)) ? null : undefined; });
@@ -229,7 +230,7 @@ function moodo(map, { sign }) {
   for (let z = z0; z <= z1; z += 1) for (let x = x0; x <= x1; x += 1) { const h = 54 + Math.min(x - x0, x1 - x); map.set(x, h, z, (z - z0) % 3 === 1 || z === z1 ? "stripped_birch_log[axis=z]" : h === 57 ? "birch_planks" : "glass"); if (z === z1 || z === z0) for (let y = 54; y < h; y += 1) map.set(x, y, z, "glass"); }
   for (const x of [x0 - 1, x1 + 1]) map.fill([x, 53, z0], [x, 53, z1], (p, y, z) => (map.name(p, y, z) ? undefined : "birch_slab[type=top]"));
   board(map, sign, "pink_terracotta");
-  map.door("moodo", [12, 50, z0], "birch_door", "south");
+  map.door("yours", [12, 50, z0], "birch_door", "south");
   map.festive(11, 52, z0 - 1, "wreath[facing=north]"); map.festive(13, 52, z0 - 1, "wreath[facing=north]");
   // Beds of flowers in steps, a counter with bouquets, a pond with lilies.
   const flowers = ["red_tulip", "pink_tulip", "white_tulip", "orange_tulip", "allium", "azure_bluet", "oxeye_daisy", "cornflower", "lily_of_the_valley", "poppy", "dandelion", "blue_orchid"];

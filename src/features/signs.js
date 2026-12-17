@@ -1,5 +1,5 @@
-// Writing on the walls: names of the houses, stations of the mine, the countdown to New Year and the
-// warnings by the hole. One texture per board, letters only, so the wood behind them stays the wall's own.
+// Writing on the walls: names of the houses, stations of the mine, the countdowns to New Year and to the
+// owner's birthday, the warnings by the hole. One texture per board, letters only, so the wood behind them stays the wall's own.
 //
 //   const board = game.signs.write({ at, width, height, yaw, lines: () => [{ text, size, color }, ...], pad })
 //   board.redraw() after lines() would return something else; board.remove()
@@ -7,7 +7,8 @@
 // Letters glow like a sign rubbed with a glow ink sac: full colour in the dark, with a dark edge around them.
 import * as THREE from "three";
 import { pick } from "../lang.js";
-import { COUNTDOWN, HOUSES, MINE, NOTICES } from "../places.js";
+import { age, split } from "../age.js";
+import { BIRTHDAY, COUNTDOWN, HOUSES, MINE, NOTICES } from "../places.js";
 import { onChange, settings } from "../settings.js";
 import { light, SKY_GLSL } from "../sky.js";
 import { panelArt } from "../panels.js";
@@ -20,10 +21,12 @@ const ABOUT = {
   montix: { en: "AI images and video", ru: "ИИ-картинки и видео" },
   ironlab: { en: "Website, CRM and bot", ru: "Сайт, CRM и бот" },
   kartext: { en: "On hold", ru: "На паузе" },
-  moodo: { en: "Flowers and gifts", ru: "Цветы и подарки" }
+  yours: { en: "This house is free", ru: "Этот дом свободен" }
 };
 const TEXT = {
   read: { en: "Read: %s", ru: "Подробнее: %s" },
+  yours: { en: "Your project", ru: "Ваш проект" },
+  write: { en: "Write to akasymov", ru: "Написать akasymov" },
   left: { en: "Until New Year %s", ru: "До Нового %s года" },
   days: { en: { one: "day", other: "days" }, ru: { one: "день", few: "дня", many: "дней", other: "дня" } },
   seconds: { en: { one: "second", other: "seconds" }, ru: { one: "секунда", few: "секунды", many: "секунд", other: "секунды" } },
@@ -33,6 +36,10 @@ const TEXT = {
   ten: { en: "%s...", ru: "%s..." },
   midnight: { en: "Happy New Year!", ru: "С Новым годом!" },
   wishes: { en: "Green builds and no deploys on Fridays!", ru: "Зелёных сборок и никаких релизов по пятницам!" },
+  turning: { en: "I turn %s in", ru: "Мне исполнится %s через" },
+  turned: { en: "It's my birthday!", ru: "У меня день рождения!" },
+  levelUp: { en: "Level up!", ru: "Новый уровень!" },
+  level: { en: "akasymov is now level %s", ru: "akasymov теперь %s уровня" },
   // By the hole in the plaza.
   holes: [
     { en: ["CAUTION", "Error 404:", "floor not found"], ru: ["ОСТОРОЖНО", "Ошибка 404:", "пол не найден"] },
@@ -124,10 +131,10 @@ export async function signs(game) {
 
   // ---- Houses ----
   for (const { project: slug, sign } of HOUSES) {
-    const project = portfolio.projects.find((p) => p.slug === slug);
+    const project = portfolio.projects.find((p) => p.slug === slug) ?? { title: TEXT.yours, free: true };
     const low = sign.height < 1.5;
-    write({ ...sign, pad: low ? 0.06 : 0.16, lines: () => [{ text: project.title, size: low ? 1.5 : 2, color: "#ffe27a", grow: true }, { text: pick(ABOUT[slug]), color: project.paused ? "#ffb04a" : "#ffffff" }] });
-    interact.addTarget({ at: sign.at, size: sized(sign.yaw, sign.width, sign.height), reach: 10, label: () => pick(TEXT.read).replace("%s", project.title), use: () => game.open("projects", slug) });
+    write({ ...sign, pad: low ? 0.06 : 0.16, lines: () => [{ text: pick(project.title), size: low ? 1.5 : 2, color: "#ffe27a", grow: true }, { text: pick(ABOUT[slug]), color: project.paused ? "#ffb04a" : "#ffffff" }] });
+    interact.addTarget({ at: sign.at, size: sized(sign.yaw, sign.width, sign.height), reach: 10, label: () => (project.free ? pick(TEXT.write) : pick(TEXT.read).replace("%s", project.title)), use: () => (project.free ? game.open("contact") : game.open("projects", slug)) });
   }
 
   // ---- Stations ----
@@ -163,6 +170,37 @@ export async function signs(game) {
       return [first, ...(d ? [{ text: `${d} ${many(TEXT.days, d)}`, size: 1.8, color: "#ffd24a" }] : []), { text: [h, m, s].map(two).join(":"), size: d ? 1.8 : 2.4, color: d ? "#9fe0ff" : "#ffd24a" }];
     }
   });
+
+  // ---- The birthday, by the clock of Tashkent ----
+  let owner = age(game.now());
+  const untilBirthday = () => Math.max(0, Math.ceil((owner.next - game.now()) / 1000) * 1000);
+  const birthday = write({
+    ...BIRTHDAY, pad: 0.2,
+    lines() {
+      if (owner.today) return [{ text: pick(TEXT.turned) }, { text: String(owner.years), size: 2.4, color: "#80ff20" }];
+      const { days, clock: hours } = split(untilBirthday()), first = { text: pick(TEXT.turning).replace("%s", owner.years + 1), gap: 2 };
+      return [first, ...(days ? [{ text: `${days} ${many(TEXT.days, days)}`, size: 1.8, color: "#ff9ad5" }] : []), { text: hours, size: days ? 1.8 : 2.4, color: days ? "#80ff20" : "#ff9ad5" }];
+    }
+  });
+  interact.addTarget({ at: BIRTHDAY.at, size: sized(BIRTHDAY.yaw, BIRTHDAY.width, BIRTHDAY.height), reach: 14, label: () => pick(TEXT.read).replace("%s", "akasymov"), use: () => game.open("about") });
+  let ticked = 0;
+  game.onFrame(() => {
+    const left = untilBirthday();
+    if (left === ticked) return;
+    ticked = left;
+    const before = owner;
+    owner = age(game.now());
+    if (game.camera.position.distanceToSquared(birthday.mesh.position) < 80 ** 2 || owner.today !== before.today) birthday.redraw();
+    // In Tashkent both come at the same midnight: New Year goes first.
+    if (owner.today && !before.today && !gui.atTitle) window.setTimeout(levelUp, Math.abs(game.now() - new Date(time.year, 0, 1)) < 5000 ? 9000 : 0);
+  });
+  function levelUp() {
+    gui.title(pick(TEXT.levelUp), pick(TEXT.level).replace("%s", owner.years), { in: 4, stay: 100, out: 30, color: "#80ff20" });
+    gui.chat(pick(TEXT.level).replace("%s", owner.years));
+    audio.play("entity.player.levelup", { volume: 0.9 });
+    game.fireworks?.show({ seconds: 20 });
+    game.emit("birthday", owner.years);
+  }
 
   // Every second, if somebody can see it; the last minute of the year everywhere.
   let shown = time.left;

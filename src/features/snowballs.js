@@ -115,7 +115,7 @@ export function snowballs(game) {
     if (kind === "villager") {
       who.say("villager_no");
       particles.burst("angry", [body.pos.x, body.pos.y + 2, body.pos.z], { count: 4 });
-      if (talk) game.say(game.portfolio.projects.find((p) => p.slug === who.project).title, oneOf(pick(TEXT.villager)));
+      if (talk) game.say(pick(who.title), oneOf(pick(TEXT.villager)));
     } else if (kind === "owner") {
       if (talk) { game.say("akasymov", oneOf(pick(TEXT.owner))); answer(body, 1.4); }
     } else if (kind === "snow_golem") {

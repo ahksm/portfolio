@@ -1,5 +1,5 @@
 // The plaza: the New Year tree, the fair, the ice rink, lights on every roof.
-import { COUNTDOWN, TREE } from "../../src/places.js";
+import { BIRTHDAY, COUNTDOWN, TREE } from "../../src/places.js";
 import { LIGHTS } from "./00-blocks.mjs";
 import { bench, chance, disc, lamp, stall, string } from "../map-lib.mjs";
 
@@ -96,14 +96,17 @@ function rink(map) {
   }
 }
 
-// The wall for the countdown, on two legs.
+// The walls for the two countdowns, one above the other on two legs: New Year and the owner's birthday.
 function countdown(map) {
-  const [x0, y, zf] = COUNTDOWN.at, z = Math.round(zf - 0.5), half = (COUNTDOWN.width - 1) / 2, h = (COUNTDOWN.height - 1) / 2;
-  map.fill([x0 - half - 1, 50, z - 1], [x0 + half + 1, y + h + 2, z + 1], (a, b, c) => (/leaves|log|wood/.test(map.name(a, b, c) ?? "") ? null : undefined));
-  map.fill([x0 - half, y - h, z], [x0 + half, y + h, z], "black_concrete");
-  for (const s of [-1, 1]) map.fill([x0 + s * (half + 1), 50, z], [x0 + s * (half + 1), y + h + 1, z], "stripped_dark_oak_log");
-  map.fill([x0 - half, y - h - 1, z], [x0 + half, y - h - 1, z], "dark_oak_slab[type=top]"); map.fill([x0 - half, y + h + 1, z], [x0 + half, y + h + 1, z], "dark_oak_slab");
-  for (let x = x0 - half; x <= x0 + half; x += 1) map.festive(x, y + h + 1, z + 1, `bulbs_0${(x + 30) % 3}[facing=south]`);
+  const [x0, low, zf] = COUNTDOWN.at, z = Math.round(zf - 0.5), half = (COUNTDOWN.width - 1) / 2, h = (COUNTDOWN.height - 1) / 2;
+  const top = BIRTHDAY.at[1] + (BIRTHDAY.height - 1) / 2;
+  map.fill([x0 - half - 1, 50, z - 1], [x0 + half + 1, top + 2, z + 1], (a, b, c) => (/leaves|log|wood/.test(map.name(a, b, c) ?? "") ? null : undefined));
+  for (const s of [-1, 1]) map.fill([x0 + s * (half + 1), 50, z], [x0 + s * (half + 1), top + 1, z], "stripped_dark_oak_log");
+  map.fill([x0 - half, low - h - 1, z], [x0 + half, low - h - 1, z], "dark_oak_slab[type=top]");
+  map.fill([x0 - half, low - h, z], [x0 + half, top, z], "black_concrete");
+  map.fill([x0 - half, low + h + 1, z], [x0 + half, BIRTHDAY.at[1] - (BIRTHDAY.height - 1) / 2 - 1, z], "stripped_dark_oak_log[axis=x]");
+  map.fill([x0 - half, top + 1, z], [x0 + half, top + 1, z], "dark_oak_slab");
+  for (let x = x0 - half; x <= x0 + half; x += 1) for (const y of [low + h + 1, top + 1]) map.festive(x, y, z + 1, `bulbs_0${(x + 30) % 3}[facing=south]`);
 }
 
 // Along the edge of every roof around the plaza: icicles, and lights for the holiday.

@@ -157,7 +157,7 @@ export function commandTable(game, { say, fail, piece, offer, reply }) {
   // Where things are, for /locate: [name, feet].
   const SPOTS = () => [
     ...WARPS.filter((w) => !w.secret).map((w) => [w.section ?? w.id, pick(w.name), w.feet]),
-    ...(game.villagers ?? []).map((v) => [v.project, portfolio.projects.find((p) => p.slug === v.project).title, v.pos.toArray()])
+    ...(game.villagers ?? []).map((v) => [v.project, pick(v.title), v.pos.toArray()])
   ];
   function locate(id) {
     let name, feet;

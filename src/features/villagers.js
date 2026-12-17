@@ -1,7 +1,9 @@
-// A villager in front of every project: says something silly, then opens the project.
+// A villager in front of every project: says something silly, then opens the project. The one in front of the
+// free house opens the contacts.
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { HOUSES } from "../places.js";
+import { settings } from "../settings.js";
 
 // skin: the profession, name: who speaks in the chat, says: one line after another.
 const PEOPLE = {
@@ -47,11 +49,11 @@ const PEOPLE = {
       ru: ["Хр-р... а? Простите, закрыто. Проект на паузе.", "Одно фото — и карточка товара готова. Только не сегодня, извините.", "Паутину не трогайте, на ней всё держится."]
     }
   },
-  moodo: {
-    skin: "villager/farmer", name: { en: "Moodo florist", ru: "Флорист Moodo" },
+  yours: {
+    skin: "villager/farmer", title: { en: "Your project", ru: "Ваш проект" }, name: { en: "Estate agent", ru: "Риелтор" },
     says: {
-      en: ["A bouquet anywhere in Tashkent within the hour. The creeper asked for one too. Refused.", "Every florist is verified. I sniffed the bouquets myself.", "One click and it is ordered. Careful, you have just clicked."],
-      ru: ["Букет по Ташкенту за час. Крипер тоже просил. Отказали.", "Все флористы проверены. Букеты нюхал лично.", "Заказ в один клик. Осторожно, вы только что кликнули."]
+      en: ["Hrmm. The house is free. Your project could live here.", "Bright, warm, with a view of production. The deadline is negotiable.", "Moving in is quick: one message and the keys are yours."],
+      ru: ["Хрм. Дом свободен. Здесь может жить ваш проект.", "Светло, тепло, окна на прод. Дедлайн обсудим.", "Заселяем быстро: одно сообщение, и ключи ваши."]
     }
   }
 };
@@ -62,13 +64,14 @@ export function villagers(game) {
   if (!mobs) return;
   let opening = 0;
   game.villagers = HOUSES.map(({ project, villager }) => {
-    const who = PEOPLE[project], { title, paused } = portfolio.projects.find((p) => p.slug === project);
+    const who = PEOPLE[project], { title, paused } = portfolio.projects.find((p) => p.slug === project) ?? who;
+    const called = (lang) => `${title[lang] ?? title}${paused ? ` (${PAUSED[lang]})` : ""}`;
     const mob = new mobs.Mob("villager", { skin: who.skin, feet: villager.feet, yaw: villager.yaw, roam: 0 });
     const home = mob.body.yaw, head = new THREE.Vector3();
     let said = 0, awake = 0, sound = 5 + Math.random() * 30, answer = { name: "", left: 0 };
     mob.touchable({
-      label: () => `${title}${paused ? ` (${pick(PAUSED)})` : ""}`,
-      tag: paused ? { en: `${title} (${PAUSED.en})`, ru: `${title} (${PAUSED.ru})` } : title, range: 16,
+      label: () => called(settings.lang),
+      tag: { en: called("en"), ru: called("ru") }, range: 16,
       use() {
         const lines = pick(who.says), wait = who.asleep && awake <= 0 ? 1900 : 1500;
         game.say(pick(who.name), lines[said++ % lines.length]);
@@ -77,7 +80,7 @@ export function villagers(game) {
         answer = { name: who.asleep ? "no" : "yes", left: 1.6 };
         if (!who.asleep) particles.burst("glint", [mob.pos.x, mob.pos.y + 1.2, mob.pos.z], { count: 8, spread: [0.5, 0.8, 0.5] });
         window.clearTimeout(opening);
-        opening = window.setTimeout(() => { if (!game.gui.screen) game.open("projects", project); }, wait); // time to read the line
+        opening = window.setTimeout(() => { if (game.gui.screen) return; if (who.title) game.open("contact"); else game.open("projects", project); }, wait); // time to read the line
       }
     });
     let breath = 0;
@@ -96,6 +99,6 @@ export function villagers(game) {
       if (sound < 0) { sound = 15 + Math.random() * 35; if (far < 12 && !sleeping) mob.say("villager_ambient", { volume: 0.5 }); }
       mob.step(delta);
     };
-    return Object.assign(mob, { project });
+    return Object.assign(mob, { project, title });
   });
 }

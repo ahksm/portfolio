@@ -68,7 +68,9 @@ export function createInteraction({ camera, world, touch }) {
     ray.setFromCamera(screen, camera);
     const far = touch ? TOUCH_REACH : REACH;
     const block = blockAlong(ray.ray.origin, ray.ray.direction, Math.max(far, 8));
-    const wall = block ? block.distance + 0.05 : Infinity;
+    // A creature can be touched through a flower or a tuft of grass in front of it, not through what has a use of its own.
+    const thin = block && !world.solidAt(block.x, block.y, block.z) && !usable.has(key(block.x, block.y, block.z));
+    const wall = block ? block.distance + (thin ? 1.2 : 0.05) : Infinity;
     let best = null;
     for (const target of targets) {
       if (target.object && !visible(target.object)) continue;

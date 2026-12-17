@@ -957,6 +957,7 @@ button.cell { cursor: pointer; }
 
 @media (orientation: portrait) {
   .touch .item-card { top: 48%; bottom: auto; } /* above the buttons */
+  .touch .action-bar { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 100px + var(--dot) * 66); } /* above the cross, not behind it */
   .touch .toasts { top: calc(var(--top) + 60px); }
   .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 66); width: 100vw; } /* below two toasts, above the name at the spawn */
 }
@@ -1054,6 +1055,7 @@ button.cell { cursor: pointer; }
 /* Beta 1.7.3 knew neither hunger nor experience; the hearts sat right on the hotbar. */
 .beta :is(.hunger, .xp) { display: none; }
 @media (orientation: landscape) { .touch.beta .chat:not(.open) .chat-log { top: calc(var(--top) + 4px + var(--px) * 11); } }
+@media (orientation: portrait) { .touch .old-version { max-width: calc(var(--cx) - 62px - var(--left)); } } /* left of the chat and pause buttons */
 .beta .hearts { bottom: calc(var(--px) * 24); }
 .beta .button:is(:active, :focus-visible) { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
 .beta .menu { background: linear-gradient(rgba(16, 16, 16, 0.75), rgba(16, 16, 16, 0.82)); backdrop-filter: none; -webkit-backdrop-filter: none; }

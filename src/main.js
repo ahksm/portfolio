@@ -646,6 +646,7 @@ canvas.addEventListener("webglcontextrestored", () => { clearInterval(blindTimer
 // comes back: a phone that saves its battery shows 30 pictures a second, however little work they are.
 function watchFrameRate(seconds) {
   if (settings.shaders !== "auto" || document.hidden || frames.before < 0 || seconds > 1) return;
+  if (reader.open) { frames.time = frames.count = 0; return; } // the page would be set anew under the reader's finger
   frames.time += seconds; frames.count += 1;
   if (frames.time < 4) return;
   const fps = frames.count / frames.time;

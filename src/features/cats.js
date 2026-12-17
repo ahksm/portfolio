@@ -124,7 +124,7 @@ export function cats(game) {
       this.who = who;
       this.coat = this.body.skin;
       this.body.seed = who.id.length * 1.7 + who.id.charCodeAt(0); // everyone flicks their tail in their own time
-      this.friend = friends.has(who.id);
+      this.befriend(friends.has(who.id));
       this.ordered = false; // told to sit
       this.doing = "sit"; this.left = between(1, 6); this.spot = null; this.purr = 0; this.voice = between(4, 40); this.gift = between(50, 90); this.wary = 0; this.still = 0;
       if (who.hat && game.festive) {
@@ -137,6 +137,8 @@ export function cats(game) {
       this.body.think = (delta) => { this.live(delta); this.step(delta); };
     }
     get name() { return pick(this.who.name); }
+    // A friend has to notice from anywhere that the visitor has gone.
+    befriend(on) { this.friend = on; if (on) this.body.range = Infinity; }
     hearts(count = 5) { particles.burst("heart", [this.pos.x, this.pos.y + 0.45, this.pos.z], { count, spread: [0.35, 0.25, 0.35] }); }
     leaveSpot() { if (this.spot) { this.spot.cat = null; this.spot = null; } }
     do(what, time) { this.doing = what; this.left = time; if (what !== "walk") this.stop(); }
@@ -173,7 +175,7 @@ export function cats(game) {
         const before = this.friend;
         this.hearts(8);
         this.say("cat_purr", { volume: 1.4 });
-        this.friend = true;
+        this.befriend(true);
         this.ordered = false;
         this.gift = between(50, 80);
         friends.add(this.who.id);

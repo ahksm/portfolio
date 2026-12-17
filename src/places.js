@@ -194,7 +194,7 @@ export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
 // A block as [x, y, z]; signs as in NOTICES: the block and the side one reads them from; feet and roam as in ANIMALS.
 export const MEMORIES = {
   hole: { top: [9, 49, -33], bottom: [9, 44, -33], sign: [9, 50, -34, "south"] }, // never dig straight down
-  generator: { water: [22, 34, 9], cobble: [23, 34, 9], lava: [24, 34, 9] },
+  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
   sheep: { feet: [6, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },

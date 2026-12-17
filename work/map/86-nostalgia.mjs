@@ -45,7 +45,8 @@ export default function nostalgia(map) {
     ground([wx - 1, y - 1, z - 1], [lava[0] + 1, y - 1, z + 1]);
     map.set(wx, y - 1, z, "light_blue_concrete"); map.set(wx, y, z, "water"); // dark rock under it would swallow the blue
     map.set(...cobble, "cobblestone"); map.set(...lava, "lava");
-    clear([wx, y + 1, z], [lava[0], y + 2, z]);
+    clear([wx, y + 1, z - 1], [lava[0], y + 2, z]);
+    if (!map.name(wx, y, z - 1)) map.set(wx, y, z - 1, "stone");
     map.need("cobblestone");
   }
   // The farm every village has, under glass, because it is December.

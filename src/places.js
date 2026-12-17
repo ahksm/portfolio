@@ -135,7 +135,7 @@ export const PRESENTS = [
 
 // Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
 export const ANIMALS = [
-  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [13, 49.5, -32], yaw: 90, roam: 4 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
+  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [-12, 49.5, -28], yaw: 90, roam: 3 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
   { kind: "snow_golem", feet: [-5, 49.5, -14], yaw: 330, roam: 3 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -36], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
@@ -190,3 +190,22 @@ export const CATS = {
 export const PORTAL = { from: [23, 52, 25], to: [23, 54, 26], feet: [21, 51.5, 25], yaw: 90 };
 // The shrine of old horror stories: the block to light.
 export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
+// Small things everybody who played remembers (src/features/memories.js); built by work/map/86-nostalgia.mjs.
+// A block as [x, y, z]; signs as in NOTICES: the block and the side one reads them from; feet and roam as in ANIMALS.
+export const MEMORIES = {
+  hole: { top: [9, 49, -33], bottom: [9, 44, -33], sign: [9, 50, -34, "south"] }, // never dig straight down
+  generator: { water: [22, 34, 9], cobble: [23, 34, 9], lava: [24, 34, 9] },
+  field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
+  cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
+  sheep: { feet: [6, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },
+  booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
+  tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
+  chest: { at: [22, 52, 18], yaw: 0 },
+  tree: [28, 50, -34], // the log that hangs in the air
+  diamond: [18, 35, 7],
+  night: { dirt: [28, 52, 25], torch: [29, 53, 25] }, // a hole in the hill, 1 x 2
+  notch: [2, 52, 38],
+  bed: [[26, 52, 28], [27, 52, 28]],
+  jukebox: [-9, 29, 34], // beside the shrine
+  pillar: { from: [-20, 50, -29], to: [-20, 55, -29] } // dirt under one's own feet, to look around
+};

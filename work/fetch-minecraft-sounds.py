@@ -61,6 +61,7 @@ PACKS = {
     "golem": ["entity.snow_golem.*", "entity.iron_golem.(repair|step|hurt)"],
     "sheep": ["entity.sheep.(ambient|step|shear)"],
     "chicken": ["entity.chicken.(ambient|hurt|egg|step)"],
+    "pig": ["entity.pig.(ambient|step|saddle)"],
     "cow": ["entity.cow.(ambient|hurt|milk|step)"],
     "bat": ["entity.bat.(ambient|takeoff|loop)"],
     "bear": ["entity.polar_bear.(ambient|ambient_baby|step|warning)"],

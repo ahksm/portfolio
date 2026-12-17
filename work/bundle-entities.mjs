@@ -79,6 +79,16 @@ skins["snow_golem/snow_golem"] = await picture(`${JAR}/entity/snow_golem.png`);
 skins["allay/allay"] = await picture(`${JAR}/entity/allay/allay.png`);
 skins["creeper/creeper"] = await picture(`${JAR}/entity/creeper/creeper.png`);
 
+// Two layers in one picture, the second one below the first: wool over a sheep, a saddle on a pig.
+const stack = (top, bottom) => {
+  const out = { w: 64, h: 64, data: Buffer.alloc(64 * 64 * 4) };
+  [top, bottom].forEach((p, i) => { for (let y = 0; y < 32; y += 1) p.data.copy(out.data, at(out, 0, y + i * 32), at(p, 0, y), at(p, 0, y) + 256); });
+  return out;
+};
+skins.sheep = stack(await picture(`${JAR}/entity/sheep/sheep.png`), await picture(`${JAR}/entity/sheep/sheep_wool.png`));
+skins.pig = stack(await picture(`${JAR}/entity/pig/temperate_pig.png`), await picture(`${JAR}/entity/equipment/pig_saddle/saddle.png`));
+skins.chicken = await picture(`${JAR}/entity/chicken/temperate_chicken.png`);
+skins.steve = await picture(`${ROOT}/programmer_art/textures/entity/player/wide/steve.png`); // the old one: src/features/nostalgia.js paints his eyes
 for (const coat of ["lucy", "cyan", "blue"]) skins[`axolotl/${coat}`] = await picture(`${PACK}/axolotl/axolotl_${coat}.png`);
 skins["bat/bat"] = await picture(`${PACK}/bat_v2.png`);
 
@@ -114,7 +124,8 @@ const MODELS = { // ours: [file, geometry]
   parrot: ["parrot", "geometry.parrot"], polar_bear: ["polar_bear", "geometry.polarbear"], polar_bear_baby: ["baby_polar_bear"],
   snow_golem: ["snow_golem", "geometry.snowgolem.v1.8"], allay: ["allay", "geometry.allay"], villager: ["villager_v2", "geometry.villager_v2"],
   player: ["humanoid.custom", "geometry.humanoid.custom"], creeper: ["creeper", "geometry.creeper.v1.8"],
-  axolotl: ["axolotl", "geometry.axolotl"], bat: ["bat_v2", "geometry.bat_v2"]
+  axolotl: ["axolotl", "geometry.axolotl"], bat: ["bat_v2", "geometry.bat_v2"], sheep: ["sheep", "geometry.sheep.sheared.v1.8"], pig: ["pig", "geometry.pig.v1.8"],
+  chicken: ["chicken", "geometry.chicken.v1.12"]
 };
 const models = {};
 for (const [ours, [file, wanted]] of Object.entries(MODELS)) {
@@ -122,13 +133,22 @@ for (const [ours, [file, wanted]] of Object.entries(MODELS)) {
   const all = json["minecraft:geometry"];
   const geometry = !all ? json[wanted] : wanted ? all.find((g) => g.description.identifier === wanted) : all[0]; // the old format has the names as keys
   if (!geometry) throw new Error(`no ${wanted} in ${file}`);
-  models[ours] = geometry.bones.map(({ name, parent, pivot = [0, 0, 0], rotation, mirror, cubes = [] }) => ({
+  models[ours] = geometry.bones.map(({ name, parent, pivot = [0, 0, 0], rotation, mirror, bind_pose_rotation: laid, cubes = [] }) => ({
     name, parent, pivot, rotation,
     cubes: cubes.length ? cubes.map((c) => {
       if (!Array.isArray(c.uv)) throw new Error(`${ours}/${name}: a cube with separate faces`);
-      return { origin: c.origin, size: c.size, uv: c.uv, inflate: c.inflate, mirror: (c.mirror ?? mirror) || undefined, pivot: c.pivot, rotation: c.rotation };
+      return { origin: c.origin, size: c.size, uv: c.uv, inflate: c.inflate, mirror: (c.mirror ?? mirror) || undefined, pivot: c.pivot ?? (laid && pivot), rotation: c.rotation ?? laid };
     }) : undefined
   }));
+}
+// The second layer: the same boxes, a little bigger, with the lower half of the picture. Wool is dyed on its own.
+const grown = (cube, inflate, changes) => ({ ...cube, uv: [cube.uv[0], cube.uv[1] + 32], inflate, ...changes });
+for (const bone of models.pig) bone.cubes.push(...bone.cubes.map((c) => grown(c, 0.5)));
+for (const bone of models.sheep) {
+  const [c] = bone.cubes, [x, y, z] = c.origin;
+  if (bone.name === "head") bone.cubes.push(grown(c, 0.6, { origin: [x, y, z + 2], size: [6, 6, 6], dyed: true }));
+  else if (bone.name === "body") bone.cubes.push(grown(c, 1.75, { dyed: true }));
+  else bone.cubes.push(grown(c, 0.5, { origin: [x, y + 6, z], size: [4, 6, 4], dyed: true }));
 }
 
 // ---- Animations with keyframes; the rest is short enough to be code (src/poses.js) ----

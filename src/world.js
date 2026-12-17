@@ -98,11 +98,31 @@ class TextureLayers {
     }));
   }
 
+  pixels(tiles = this.tiles) {
+    const size = PX * PX * 4, data = new Uint8Array(size * tiles.length);
+    tiles.forEach((t, i) => data.set(bleed(t), i * size));
+    return data;
+  }
+
+  // Other pictures in the same places: look(name) gives the tiles of a texture, or nothing where it stays as it is.
+  dressed(look) {
+    const tiles = [...this.tiles];
+    for (const [name, { layer, frames, alpha }] of this.info) {
+      const old = name.endsWith("#") ? look(name.slice(0, -1)) : look(name);
+      if (!old) continue;
+      const worn = !name.endsWith("#") ? old : /glass/.test(name) ? glassTiles(old[0]) : null;
+      for (let i = 0; worn && i < frames % 256; i += 1) {
+        const t = new Uint8ClampedArray(worn[i % worn.length]), now = this.tiles[layer + i];
+        // A face without holes was built as one: what the old picture left open shows today's.
+        if (alpha === "solid") for (let k = 0; k < t.length; k += 4) if (t[k + 3] < 255) t.set(now.subarray(k, k + 4), k);
+        tiles[layer + i] = t;
+      }
+    }
+    return this.pixels(tiles);
+  }
+
   texture() {
-    const size = PX * PX * 4;
-    const data = new Uint8Array(size * this.tiles.length);
-    this.tiles.forEach((t, i) => data.set(bleed(t), i * size));
-    const texture = new THREE.DataArrayTexture(data, PX, PX, this.tiles.length);
+    const texture = new THREE.DataArrayTexture(this.pixels(), PX, PX, this.tiles.length);
     texture.format = THREE.RGBAFormat;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.magFilter = THREE.NearestFilter;
@@ -747,8 +767,11 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     });
   }
 
+  const texture = layers.texture(), today = texture.image.data;
   return {
-    group: new THREE.Group(), texture: layers.texture(), parts, effects, dynamic, setState, lightAt, change,
+    group: new THREE.Group(), texture, parts, effects, dynamic, setState, lightAt, change,
+    // All blocks in other pictures (TextureLayers.dressed), without a new world; null for today's.
+    dress(look) { texture.image.data = look ? layers.dressed(look) : today; texture.needsUpdate = true; },
     // What to give change() to bring a block back, and what a door or gate turns into (undefined: it does not move).
     stateAt: (x, y, z) => cells[index(x, y, z)], twinOf: (x, y, z) => twins.get(cells[index(x, y, z)]),
     propsAt: (x, y, z) => typeAt(x, y, z)?.props ?? {},

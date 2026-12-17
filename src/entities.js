@@ -97,7 +97,7 @@ function buildRig(bones, { loose = [], keep = [], parts: changes = {} }) {
     rest.set(change.at ?? [pivot[0] - above[0], above[1] - pivot[1], pivot[2] - above[2]]);
     rest.set(change.turn ?? (bone.rotation ?? [0, 0, 0]).map(THREE.MathUtils.degToRad), 3);
     rest[6] = 1;
-    const cubes = (bone.cubes ?? []).map(({ origin, size, uv, inflate = 0, mirror, pivot: own, rotation: r }) => {
+    const cubes = (bone.cubes ?? []).map(({ origin, size, uv, inflate = 0, mirror, pivot: own, rotation: r, dyed }) => {
       const grown = size.map((v) => Math.max(v + inflate * 2, 0.002));
       const local = new THREE.Matrix4().makeTranslation(-(origin[0] + size[0] / 2) - grown[0] / 2 + pivot[0], origin[1] - inflate - pivot[1], origin[2] - inflate - pivot[2]);
       local.scale(new THREE.Vector3(...grown));
@@ -105,7 +105,7 @@ function buildRig(bones, { loose = [], keep = [], parts: changes = {} }) {
         const o = [pivot[0] - own[0], own[1] - pivot[1], own[2] - pivot[2]];
         local.premultiply(shift.makeTranslation(-o[0], -o[1], -o[2])).premultiply(rotation(turn, r.map(THREE.MathUtils.degToRad))).premultiply(shift.makeTranslation(...o));
       }
-      return { local, uv, size: size.map(Math.floor), mirror: mirror ? 1 : 0 };
+      return { local, uv, size: size.map(Math.floor), mirror: mirror ? 1 : 0, dyed };
     });
     return { name: bone.name, parent, rest, cubes };
   });
@@ -168,8 +168,26 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     context.imageSmoothingEnabled = false;
     draw(context, (other, x = 0, y = 0) => context.drawImage(sheet, ...places[other], x, y, places[other][2], places[other][3]));
     context.restore();
+    today.delete(name); dressUp(name);
     texture.needsUpdate = true;
     return name;
+  }
+  // Another look for the same places: look(name) gives [picture, x, y, w, h] or nothing; null brings today's back.
+  const today = new Map(); // name -> its pixels of now
+  let look = null;
+  function dressUp(name) {
+    const from = look?.(name), to = places[name], context = sheet.getContext("2d");
+    if (!from || from[3] !== to[2] || from[4] !== to[3]) return;
+    today.set(name, context.getImageData(...to));
+    context.clearRect(...to);
+    context.drawImage(...from, ...to);
+  }
+  function dress(other) {
+    for (const [name, pixels] of today) sheet.getContext("2d").putImageData(pixels, places[name][0], places[name][1]);
+    today.clear();
+    look = other;
+    Object.keys(places).forEach(dressUp);
+    texture.needsUpdate = true;
   }
   // Puts a texture of the game into the picture, e.g. "item/snowball". Resolves to its place [x, y, w, h].
   const loaded = new Map();
@@ -341,14 +359,15 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
   const frustum = new THREE.Frustum(), sphere = new THREE.Sphere(), matrix = new THREE.Matrix4(), root = new THREE.Matrix4(), local = new THREE.Matrix4();
   const place = new THREE.Matrix4();
 
-  function writeCube(to, m, { uv, size, mirror, flat }, skin, entity, glow) {
+  function writeCube(to, m, { uv, size, mirror, flat, dyed }, skin, entity, glow) {
     if (to.count >= to.size) return;
     const a = to.buffer.array, o = to.count * STRIDE, e = m.elements;
     for (let row = 0; row < 3; row += 1) for (let column = 0; column < 4; column += 1) a[o + row * 4 + column] = e[column * 4 + row];
     a[o + 12] = skin[0] + uv[0]; a[o + 13] = skin[1] + uv[1]; a[o + 14] = flat ? 1 : 0; a[o + 15] = 1;
     a[o + 16] = size[0]; a[o + 17] = size[1]; a[o + 18] = size[2]; a[o + 19] = mirror;
     a[o + 20] = entity.light[0]; a[o + 21] = entity.light[1]; a[o + 22] = glow; a[o + 23] = entity.hurt;
-    a[o + 24] = entity.tint[0]; a[o + 25] = entity.tint[1]; a[o + 26] = entity.tint[2]; a[o + 27] = 1;
+    const tint = (dyed && entity.dye) || entity.tint; // wool has a colour of its own
+    a[o + 24] = tint[0]; a[o + 25] = tint[1]; a[o + 26] = tint[2]; a[o + 27] = 1;
     to.count += 1;
   }
   const jointMatrix = (out, v) => {
@@ -459,7 +478,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
   return {
     /** kind: a key of KINDS in poses.js; options: { skin, feet: [x, y, z], yaw (degrees as in the game), size, shadow, glow, tint, range (blocks) }. */
     add: (kind, options) => new Entity(kind, options),
-    all, update, paint, picture, blockSkin, itemCubes, places, texture, groundTop, animations: data.animations,
+    all, update, paint, dress, picture, blockSkin, itemCubes, places, texture, groundTop, animations: data.animations,
     stats: () => ({ creatures: [...all].filter((e) => e.seen).length, boxes: solid.count + glassy.count, shadows: spots.count })
   };
 }

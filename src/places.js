@@ -173,8 +173,8 @@ export const TNTRUN = {
   floors: [{ from: [15, 29, -5], to: [27, 29, 7] }, { from: [15, 24, -5], to: [27, 24, 7] }, { from: [15, 19, -5], to: [27, 19, 7] }],
   exit: { feet: [12, 34.5, 1], yaw: 90 }
 };
-// The shooting range for snowballs: where one stands, where the targets move ([from, to]).
-export const RANGE = { feet: [4, 51.5, -52], yaw: 180, targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
+// The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
+export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks.
 export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 55, 6], [12, 35, 3], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.

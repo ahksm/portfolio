@@ -75,6 +75,11 @@ export function tntrun(game) {
   const ours = (x, y, z) => onFloor(Math.round(x), Math.round(z)) && y < TOP.y + 1;
   function hide() { blocks.clear(ours); shown = false; missing.length = 0; }
 
+  // The gate is open until it begins; after that nobody gets back on the platform by mistake.
+  function gate(closed) {
+    for (const z of [0, 1, 2]) { if (closed) blocks.put(TOP.x0 - 1, TOP.y + 2, z, "iron_bars[north=true,south=true,west=false,east=false]"); else blocks.remove(TOP.x0 - 1, TOP.y + 2, z); }
+  }
+
   // ---- Falling away ----
   const dying = new Map(); // "x,y,z" -> ticks left
   // The block that carries feet: the one under the middle, otherwise the nearest that still holds them.
@@ -195,14 +200,16 @@ export function tntrun(game) {
       dismiss();
       pack = RUNNERS.map((who) => new Runner(who));
       player.airJump = leap;
+      player.autoJump = false;
     },
     enter(run) { lack(); grow(Infinity); run.warp([TOP.x0 + 1, TOP.y + 0.5, MIDDLE[1]], 270); },
     rows: (run) => [[pick(TEXT.players), `${alive() + 1}/${pack.length + 1}`], [pick(TEXT.floor), `${Math.max(1, FLOORS.findIndex(({ y }) => pos.y > y) + 1 || FLOORS.length)}/${FLOORS.length}`], [pick(TEXT.jumps), run.jumps]],
     bar: (run) => (run.count > 0 ? pick(TEXT.soon).replace("%s", Math.ceil(run.count / 20)) : clock(run.ticks)),
     tick,
-    leash: (at, run) => (run.count > 0 ? !onFloor(Math.round(at.x), Math.round(at.z)) || at.y > TOP.y + 3 : Math.hypot(at.x - MIDDLE[0], at.z - MIDDLE[1]) > 16 || at.y < 8 || (player.onGround && at.y > TOP.y + 0.9)),
+    leash: (at, run) => (run.count > 0 ? !onFloor(Math.round(at.x), Math.round(at.z)) || at.y > TOP.y + 3 : Math.hypot(at.x - MIDDLE[0], at.z - MIDDLE[1]) > 16 || at.y < 8),
     end(run) {
       player.airJump = null;
+      gate(false);
       dying.clear();
       dismiss();
       lack();
@@ -221,6 +228,8 @@ export function tntrun(game) {
       for (const one of pack) one.tick(false);
       if (run.count) return;
       run.hold = false;
+      gate(true);
+      audio.play("block.iron_trapdoor.close", { at: [TOP.x0 - 1, TOP.y + 2, 1] });
       audio.note("pling", 24, undefined, 0.8);
       gui.title(pick(TEXT.go), "", { in: 0, stay: 14, out: 8, color: "#55ff55" });
       return;
@@ -241,7 +250,8 @@ export function tntrun(game) {
       if (!left) { audio.play("levelup", { volume: 0.6 }); gui.title(pick(TEXT.last), pick(TEXT.on), { in: 2, stay: 24, out: 8, color: "#ffaa00" }); }
     }
     if (player.onGround) doom(under(pos.x, pos.y, pos.z, 0.295));
-    if (pos.y < LOW.y - 1 && (player.inWater || player.onGround)) {
+    // In the water, or saved on the platform or a beam: that is cheating.
+    if ((pos.y < LOW.y - 1 && (player.inWater || player.onGround)) || (player.onGround && pos.y > TOP.y + 0.9)) {
       run.hold = true; run.splash = 14;
       if (!player.inWater) audio.play("oof");
       gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": alive() }), "yellow"));

@@ -62,6 +62,10 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/sky.js`, `src/postfx.js` | sky, snow, shaders |
 | `src/lanterns.js` | the lanterns, the open panel in the world, the fox-fire |
 | `src/panels.js` | draws the panels on a canvas |
+| `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
+| `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
+| `src/particles.js` | the game's particles, fireworks included |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/blocksounds.js` | which sound every block has |

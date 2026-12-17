@@ -6,9 +6,10 @@
   "scripts": {
     "start": "node server.js",
     "bundle-models": "node work/bundle-models.mjs",
+    "bundle-entities": "node work/bundle-entities.mjs",
     "build": "node work/build-site.mjs",
     "deploy": "npm run build && cf deploy --prebuilt",
-    "fetch-assets": "python3 -I work/fetch-minecraft-assets.py && python3 -I work/fetch-minecraft-sounds.py && python3 -I work/build-font.py && npm run bundle-models"
+    "fetch-assets": "python3 -I work/fetch-minecraft-assets.py && python3 -I work/fetch-minecraft-sounds.py && python3 -I work/build-font.py && npm run bundle-models && npm run bundle-entities"
   },
   "dependencies": {
     "three": "^0.165.0"

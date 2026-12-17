@@ -82,6 +82,8 @@ def render(piece, piano):
                 touch -= 5  # the bass note carries the bar
         bar = note["beat"] / piece["beats"] + 1
         touch = touch * (0.88 + 0.16 * arch) * np.interp(bar, *zip(*piece["shape"])) + rng.normal(0, 1.8)
+        if touch < 43:  # the softest samples are ten decibels down: nobody would hear an opening made of them
+            touch = 43 - (43 - touch) * 0.5
         if note["hand"] == "B":
             bell = glass if "echo" in piece else music_box
             bells.add(bell(note["pitch"], (touch if note["touch"] else 58) * (1 if note["touch"] else 0.93 + 0.12 * arch), rng), at, 0.16 if bell is glass else 0.30)

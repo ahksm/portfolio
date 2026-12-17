@@ -6,7 +6,8 @@
 //
 // A tick is a redstone tick, a tenth of a second: the shortest delay of a repeater, so both
 // songs could be built in the game. Semitones are those of the block, 0..24. Without a place a song
-// comes from places.NOTEBLOCKS, where every note finds a block of its own.
+// comes from places.NOTEBLOCKS, where every note finds a block of its own; so does a song in the
+// jukebox next to them.
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { PIECES } from "../music.js";
@@ -14,8 +15,8 @@ import { JUKEBOX, NOTEBLOCKS } from "../places.js";
 
 const TEXT = {
   noteblock: { en: "Note Block", ru: "Нотный блок" },
-  put: { en: "Jukebox: next disc — %s", ru: "Проигрыватель: следующая пластинка — %s" },
-  eject: { en: "Take out the disc: %s", ru: "Достать пластинку: %s" },
+  put: { en: "Play “%s”", ru: "Поставить «%s»" },
+  eject: { en: "Take out “%s”", ru: "Достать «%s»" },
   playing: { en: "Now Playing: %s", ru: "Сейчас играет: %s" }, // the game's words
   loading: { en: "The disc is spinning up...", ru: "Пластинка раскручивается..." }
 };
@@ -145,8 +146,8 @@ export function noteblocks(game) {
   // ---- Songs ----
   const row = NOTEBLOCKS.map(({ at, note }) => ({ at, note }));
   // The block of the row that stands for a note: the one tuned like it, otherwise the nearest.
-  const blockFor = ({ instrument, semitone }) => {
-    if (instrument === "hat" || !row.length) return null;
+  const blockFor = ({ semitone }) => {
+    if (!row.length) return undefined;
     const off = (note) => Math.abs((note % 12) - (semitone % 12)) * 30 + Math.abs(note - semitone); // the same letter first, then the height
     return row.reduce((a, b) => (off(b.note) < off(a.note) ? b : a)).at;
   };
@@ -167,8 +168,8 @@ export function noteblocks(game) {
       const now = clock();
       while (next < song.notes.length && begin + song.notes[next].tick / 10 < now + 0.25) {
         const note = song.notes[next++], when = begin + note.tick / 10, from = me.at ?? blockFor(note);
-        me.voices.add(audio.note(note.instrument, note.semitone, from ?? undefined, note.volume, when));
-        later(Math.max(0, when - now), () => { if (!me.at && from) light(from, note.semitone); onNote?.(note, from); });
+        me.voices.add(audio.note(note.instrument, note.semitone, from, note.volume, when));
+        later(Math.max(0, when - now), () => { if (!me.at && from && note.instrument !== "hat") light(from, note.semitone); onNote?.(note, from); });
       }
       for (const voice of me.voices) if (voice.stopped) me.voices.delete(voice);
       if (next < song.notes.length || clock() < begin + song.ticks / 10) later(0.08, ahead); else if (current === me) stop();
@@ -205,8 +206,7 @@ export function noteblocks(game) {
   // ---- Jukeboxes: a press takes the disc out or puts the next one in ----
   const discs = [...PIECES.filter(({ scenes }) => !scenes.includes("title")), PIECES[0], ...SONGS].map(({ id, title }) => ({ id, title, song: SONGS.some((song) => song.id === id) }));
   if (game.festive) discs.sort((a, b) => (b.id === "tangerines") - (a.id === "tangerines"));
-  const given = [JUKEBOX].flat().filter(Boolean).map((one) => one.at ?? one);
-  const jukeboxes = Array.isArray(JUKEBOX) && typeof JUKEBOX[0] === "number" ? [JUKEBOX] : given.length ? given : world.find(/^jukebox$/).map(({ x, y, z }) => [x, y, z]);
+  const jukeboxes = new Map([...(JUKEBOX ? [JUKEBOX.at] : []), ...world.find(/^jukebox$/).map(({ x, y, z }) => [x, y, z])].map((at) => [at.join(), at]));
   let turn = 0, inside = null; // { at, disc }
   const say = (text, title) => gui.actionBar(title ? pick(text).replace("%s", pick(title)) : pick(text));
   function eject() {
@@ -219,11 +219,11 @@ export function noteblocks(game) {
     const disc = discs[turn++ % discs.length];
     eject();
     stop();
-    if (disc.song) play(disc.id, at); else audio.music.playDisc(disc.id, at);
+    if (disc.song) play(disc.id, at.join() === JUKEBOX?.at.join() ? undefined : at); else audio.music.playDisc(disc.id, at);
     inside = { at, disc }; // only now, because the music that has just stopped reports its end
     if (disc.song) say(TEXT.playing, disc.title); else say(TEXT.loading);
   }
-  for (const at of jukeboxes) {
+  for (const at of jukeboxes.values()) {
     const mine = () => inside && inside.at.join() === at.join();
     interact.addBlock(...at, {
       label: () => (mine() ? pick(TEXT.eject).replace("%s", pick(inside.disc.title)) : pick(TEXT.put).replace("%s", pick(discs[turn % discs.length].title))),

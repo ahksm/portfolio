@@ -144,7 +144,22 @@ export const map = {
       map.set(x, y, z, `${name}[shape=${shape}${name === "rail" ? "" : ",powered=true"}]`);
     });
   },
-  each(fn) { for (const [k, p] of cells) fn(...k.split(",").map(Number), palette[p]); }
+  each(fn) { for (const [k, p] of cells) fn(...k.split(",").map(Number), palette[p]); },
+  // Moves blocks, decorations and changing blocks: where(x, y, z, name) gives the new place, null removes, undefined leaves.
+  move(where) {
+    for (const [layer, marks] of [[cells, touched.base], [festive, touched.festive]]) {
+      const landed = [];
+      for (const [k, p] of [...layer]) {
+        const to = where(...k.split(",").map(Number), p < 0 ? null : palette[p].name);
+        if (to === undefined) continue;
+        layer.delete(k);
+        const marked = marks.delete(k);
+        if (to) landed.push([key(...to), p, marked]);
+      }
+      for (const [k, p, marked] of landed) { layer.set(k, p); if (marked) marks.add(k); }
+    }
+    for (const d of dynamic.values()) d.at = where(...d.at, "") ?? d.at;
+  }
 };
 
 for (const file of readdirSync("work/map").filter((name) => name.endsWith(".mjs")).sort()) {

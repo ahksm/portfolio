@@ -1,5 +1,5 @@
-// Writing on the walls: names of the houses, stations of the mine, the countdowns to New Year and to the
-// owner's birthday, the warnings by the hole. One texture per board, letters only, so the wood behind them stays the wall's own.
+// Writing on the walls: names of the houses, stations of the mine, the clock that counts down to New Year
+// and to the owner's birthday, the warnings by the hole. One texture per board, letters only, so the wood behind them stays the wall's own.
 //
 //   const board = game.signs.write({ at, width, height, yaw, lines: () => [{ text, size, color }, ...], pad })
 //   board.redraw() after lines() would return something else; board.remove()
@@ -7,8 +7,8 @@
 // Letters glow like a sign rubbed with a glow ink sac: full colour in the dark, with a dark edge around them.
 import * as THREE from "three";
 import { pick } from "../lang.js";
-import { age, split } from "../age.js";
-import { BIRTHDAY, COUNTDOWN, HOUSES, MINE, NOTICES } from "../places.js";
+import { age, newYear, split } from "../age.js";
+import { COUNTDOWN, HOUSES, MINE, NOTICES } from "../places.js";
 import { onChange, settings } from "../settings.js";
 import { light, SKY_GLSL } from "../sky.js";
 import { panelArt } from "../panels.js";
@@ -29,17 +29,13 @@ const TEXT = {
   write: { en: "Write to akasymov", ru: "Написать akasymov" },
   left: { en: "Until New Year %s", ru: "До Нового %s года" },
   days: { en: { one: "day", other: "days" }, ru: { one: "день", few: "дня", many: "дней", other: "дня" } },
-  seconds: { en: { one: "second", other: "seconds" }, ru: { one: "секунда", few: "секунды", many: "секунд", other: "секунды" } },
   happy: { en: "Happy New Year", ru: "С Новым годом" },
-  soon: { en: "One minute to New Year! Everyone to the tree!", ru: "До Нового года минута! Все к ёлке!" },
-  wish: { en: "Make a wish, it goes straight to the backlog.", ru: "Загадывайте желание, оно сразу уйдёт в бэклог." },
-  ten: { en: "%s...", ru: "%s..." },
-  midnight: { en: "Happy New Year!", ru: "С Новым годом!" },
-  wishes: { en: "Green builds and no deploys on Fridays!", ru: "Зелёных сборок и никаких релизов по пятницам!" },
-  turning: { en: "I turn %s in", ru: "Мне исполнится %s через" },
-  turned: { en: "It's my birthday!", ru: "У меня день рождения!" },
-  levelUp: { en: "Level up!", ru: "Новый уровень!" },
-  level: { en: "akasymov is now level %s", ru: "akasymov теперь %s уровня" },
+  soon: { en: "One minute left", ru: "Осталась минута" },
+  midnight: { en: "Happy New Year", ru: "С Новым годом" },
+  turning: { en: "I turn %s the same second", ru: "В ту же секунду мне %s" },
+  turned: { en: "I am %s today", ru: "Мне сегодня %s" },
+  levelUp: { en: "Level %s", ru: "Уровень %s" },
+  level: { en: "akasymov turned %s", ru: "akasymov исполнилось %s" },
   // By the hole in the plaza.
   holes: [
     { en: ["CAUTION", "Error 404:", "floor not found"], ru: ["ОСТОРОЖНО", "Ошибка 404:", "пол не найден"] },
@@ -150,83 +146,48 @@ export async function signs(game) {
     write({ at: [x, y + 0.83 - 0.5, z], width: 1, height: 0.5, yaw, off: 0.052, pad: 0.015, lines: () => pick(TEXT.holes[i]).map((text, n) => ({ text, color: n ? "#ffffff" : "#ff7a5c" })) });
   });
 
-  // ---- The countdown to New Year ----
+  // ---- The clock on the gate: New Year, and the owner's birthday in the same second ----
   const many = (words, n) => pick(words)[new Intl.PluralRules(settings.lang).select(n)];
-  const two = (n) => String(n).padStart(2, "0");
-  // What the clock on the wall of the visitor says.
-  function clock() {
-    const now = new Date(game.now()), year = now.getFullYear();
-    if (now.getMonth() === 0 && now.getDate() <= 14) return { year, celebrating: true, left: Infinity };
-    return { year: year + 1, left: Math.max(0, Math.ceil((new Date(year + 1, 0, 1) - now) / 1000)) };
-  }
-  let time = clock();
-  const digits = (left) => [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
-  const countdown = write({
-    ...COUNTDOWN, pad: 0.2,
-    lines() {
-      if (time.celebrating) return [{ text: pick(TEXT.happy), size: 1, color: "#ffffff" }, { text: String(time.year), size: 2.4, color: "#ffd24a" }];
-      const [d, h, m, s] = digits(time.left), first = { text: pick(TEXT.left).replace("%s", time.year), gap: 2 };
-      if (time.left < 60) return [first, { text: String(time.left), size: 2.4, color: "#ff6a4a" }, { text: many(TEXT.seconds, time.left), color: "#ffb04a" }];
-      return [first, ...(d ? [{ text: `${d} ${many(TEXT.days, d)}`, size: 1.8, color: "#ffd24a" }] : []), { text: [h, m, s].map(two).join(":"), size: d ? 1.8 : 2.4, color: d ? "#9fe0ff" : "#ffd24a" }];
-    }
-  });
-
-  // ---- The birthday, by the clock of Tashkent ----
-  let owner = age(game.now());
-  const untilBirthday = () => Math.max(0, Math.ceil((owner.next - game.now()) / 1000) * 1000);
-  const birthday = write({
-    ...BIRTHDAY, pad: 0.2,
-    lines() {
-      if (owner.today) return [{ text: pick(TEXT.turned) }, { text: String(owner.years), size: 2.4, color: "#80ff20" }];
-      const { days, clock: hours } = split(untilBirthday()), first = { text: pick(TEXT.turning).replace("%s", owner.years + 1), gap: 2 };
-      return [first, ...(days ? [{ text: `${days} ${many(TEXT.days, days)}`, size: 1.8, color: "#ff9ad5" }] : []), { text: hours, size: days ? 1.8 : 2.4, color: days ? "#80ff20" : "#ff9ad5" }];
-    }
-  });
-  interact.addTarget({ at: BIRTHDAY.at, size: sized(BIRTHDAY.yaw, BIRTHDAY.width, BIRTHDAY.height), reach: 14, label: () => pick(TEXT.read).replace("%s", "akasymov"), use: () => game.open("about") });
-  let ticked = 0;
-  game.onFrame(() => {
-    const left = untilBirthday();
-    if (left === ticked) return;
-    ticked = left;
-    const before = owner;
-    owner = age(game.now());
-    if (game.camera.position.distanceToSquared(birthday.mesh.position) < 80 ** 2 || owner.today !== before.today) birthday.redraw();
-    // In Tashkent both come at the same midnight: New Year goes first.
-    if (owner.today && !before.today && !gui.atTitle) window.setTimeout(levelUp, Math.abs(game.now() - new Date(time.year, 0, 1)) < 5000 ? 9000 : 0);
-  });
-  function levelUp() {
-    gui.title(pick(TEXT.levelUp), pick(TEXT.level).replace("%s", owner.years), { in: 4, stay: 100, out: 30, color: "#80ff20" });
-    gui.chat(pick(TEXT.level).replace("%s", owner.years));
-    audio.play("entity.player.levelup", { volume: 0.9 });
-    game.fireworks?.show({ seconds: 20 });
-    game.emit("birthday", owner.years);
-  }
+  const read = () => { const { year, celebrating, left } = newYear(game.now()); return { year, celebrating, left: Math.ceil(left / 1000) }; }; // in seconds
+  let time = read(), owner = age(game.now());
+  const lines = () => {
+    if (time.celebrating) return [{ text: pick(TEXT.happy), size: 1.2 }, { text: String(time.year), size: 3, color: "#ffd24a" }, ...(owner.today ? [{ text: pick(TEXT.turned).replace("%s", owner.years), color: "#80ff20", gap: 1 }] : [])];
+    const first = { text: pick(TEXT.left).replace("%s", time.year), gap: 2 }, last = { text: pick(TEXT.turning).replace("%s", owner.years + 1), color: "#80ff20" };
+    if (time.left < 60) return [first, { text: String(time.left), size: 3, color: "#ff6a4a" }, last];
+    const { days, clock } = split(time.left * 1000);
+    return [first, ...(days ? [{ text: `${days} ${many(TEXT.days, days)}`, size: 1.7, color: "#ffd24a" }] : []), { text: clock, size: days ? 1.7 : 2.4, color: days ? "#9fe0ff" : "#ffd24a", gap: 3 }, last];
+  };
+  const { at, back, width, height, yaw } = COUNTDOWN;
+  const faces = [write({ at, width, height, yaw, pad: 0.25, lines }), write({ at: back, width, height, yaw: yaw + 180, pad: 0.25, lines })];
+  for (const { mesh } of faces) interact.addTarget({ at: mesh.position.toArray(), size: sized(yaw, width, height), reach: 12, label: () => pick(TEXT.read).replace("%s", "akasymov"), use: () => game.open("about") });
 
   // Every second, if somebody can see it; the last minute of the year everywhere.
-  let shown = time.left;
   game.onFrame(() => {
     const before = time;
-    time = clock();
+    time = read();
     if (time.left === before.left && time.celebrating === before.celebrating) return;
-    if (game.camera.position.distanceToSquared(countdown.mesh.position) < 80 ** 2 || time.celebrating !== before.celebrating) { countdown.redraw(); shown = time.left; }
+    owner = age(game.now());
+    if (game.camera.position.distanceToSquared(faces[0].mesh.position) < 90 ** 2 || time.celebrating !== before.celebrating) for (const face of faces) face.redraw();
     if (gui.atTitle) return;
     if (!time.celebrating && before.left > 60 && time.left <= 60 && time.left > 10) { gui.chat(pick(TEXT.soon)); audio.play("bell", { volume: 0.7 }); }
-    if (time.left === 30) gui.chat(pick(TEXT.wish));
     if (time.left <= 10 && time.left > 0) {
       gui.title(String(time.left), "", { in: 0, stay: 18, out: 4, color: "#ffd24a" });
-      if (time.left <= 5) gui.chat(pick(TEXT.ten).replace("%s", time.left));
       audio.note("pling", time.left <= 3 ? 19 : 12, undefined, 0.8);
     }
-    if (time.celebrating && !before.celebrating) midnight();
+    if (time.celebrating && !before.celebrating) { midnight(); window.setTimeout(levelUp, 9000); }
   });
   function midnight() {
     gui.title(pick(TEXT.midnight), String(time.year), { in: 4, stay: 120, out: 30, color: "#ffd24a" });
     gui.chat(pick(TEXT.midnight));
-    window.setTimeout(() => gui.chat(pick(TEXT.wishes)), 2500);
     for (let i = 0; i < 12; i += 1) window.setTimeout(() => audio.play("bell", { volume: 0.6 }), i * 900);
     game.fireworks?.show({ seconds: 60, grand: true });
-    if (shown !== time.left) countdown.redraw();
     game.emit("newyear", time.year);
+  }
+  function levelUp() {
+    gui.title(pick(TEXT.levelUp).replace("%s", owner.years), pick(TEXT.level).replace("%s", owner.years), { in: 4, stay: 100, out: 30, color: "#80ff20" });
+    gui.chat(pick(TEXT.level).replace("%s", owner.years));
+    audio.play("entity.player.levelup", { volume: 0.9 });
+    game.emit("birthday", owner.years);
   }
 
   // The font is a file of its own.

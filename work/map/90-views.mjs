@@ -1,13 +1,14 @@
-// Last of all: what must be seen from where one stands is cleared of branches, bulbs and balls.
-import { BIRTHDAY, COUNTDOWN, SPAWN, WARPS } from "../../src/places.js";
+// Last of all: what must be seen from where one stands is cleared of branches, bulbs and balls; a post in the way is an error.
+import { COUNTDOWN, SPAWN } from "../../src/places.js";
 
 const EYE = 1.62, SOFT = /_leaves$|^bulb|^ball_|^vine$|^icicle/;
 
 export default function views(map) {
-  const eyes = [SPAWN.feet, WARPS.find(({ id }) => id === "owner").feet].map(([x, y, z]) => [x, y + EYE, z]);
+  // The clock from the spawn, also a step to the side and from the foot of the stairs.
+  const eyes = [SPAWN.feet, [SPAWN.feet[0] - 1.5, SPAWN.feet[1], SPAWN.feet[2]], [SPAWN.feet[0] + 2.5, SPAWN.feet[1], SPAWN.feet[2]], [1, 51.5, -4]].map(([x, y, z]) => [x, y + EYE, z]);
   let cut = 0;
-  for (const board of [COUNTDOWN, BIRTHDAY]) for (const eye of eyes) cut += clear(map, eye, board);
-  console.log(`  ${cut} leaves and lights out of the way of the countdowns`);
+  for (const eye of eyes) cut += clear(map, eye, COUNTDOWN);
+  console.log(`  ${cut} leaves and lights out of the way of the clock`);
 }
 
 function clear(map, eye, { at: [cx, cy, cz], width, height }) {

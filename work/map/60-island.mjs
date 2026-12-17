@@ -1,13 +1,12 @@
 // The rest of the island: ways to the mini-games, the forge of skills, the well and the hole, the wood with the
 // first night's hut, an igloo, the old temple, the shrine, and small things so that no street is empty.
-import { BELL, FORGE, JUKEBOX, LUCKY, MINE, NOTEBLOCKS, PORTAL, PRESENTS, SHRINE, HOUSES, WARPS, SPAWN } from "../../src/places.js";
+import { old } from "../north.mjs";
+
+const { FORGE, JUKEBOX, LUCKY, MINE, NOTEBLOCKS, PORTAL, PRESENTS, SHRINE, HOUSES, WARPS, SPAWN } = old;
 import { blend, chance, disc, frame, lamp } from "../map-lib.mjs";
 
 export default function island(map) {
   well(map); forge(map); range(map); wood(map); igloo(map); temple(map); shrine(map); gates(map); mineEntrance(map);
-  const [bx, by, bz] = BELL.at;
-  map.set(bx, by - 1, bz, "chiseled_stone_bricks"); map.set(bx, by, bz, "bell");
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) map.set(bx + dx, by - 1, bz + dz, `stone_brick_stairs[facing=${dx > 0 ? "west" : dx < 0 ? "east" : dz > 0 ? "north" : "south"}]`);
   scatter(map);
   // Room for the presents and the lucky blocks (the blocks themselves come from other files).
   const wrong = [];
@@ -175,11 +174,11 @@ function scatter(map) {
   const quiet = [...HOUSES.flatMap((h) => [h.villager.feet, h.door.feet]), ...WARPS.map((w) => w.feet), SPAWN.feet, ...PRESENTS.map((p) => p.at), ...LUCKY, [1, 50, -18], [4, 50, -11], [1, 50, 21], [7, 50, 18]];
   const solid = (n) => n && !/slab|stairs|carpet|leaves|grass|fence|lantern|glass|pane|door|rail|ice|bulb|snow|sign|candle|pot|barrel|campfire|wall$|torch|button|warning/.test(n);
   for (let x = -20; x <= 21; x += 1) for (let z = -20; z <= 21; z += 1) {
-    if (!solid(map.name(x, 49, z)) || [50, 51, 52].some((y) => map.name(x, y, z)) || Math.hypot(x - 14.5, z + 9) < 7) continue;
+    if (!solid(map.name(x, 49, z)) || [50, 51, 52].some((y) => map.name(x, y, z))) continue;
     if (quiet.some(([a, , c]) => Math.abs(a - x) < 2.5 && Math.abs(c - z) < 2.5)) continue;
     const sides = [["north", 0, -1], ["south", 0, 1], ["west", -1, 0], ["east", 1, 0]].filter(([, dx, dz]) => solid(map.name(x + dx, 50, z + dz)) && map.name(x + dx, 51, z + dz));
     if (!sides.length || sides.length > 2) continue;
-    const r = chance(x, 50, z, 41), [back] = sides[0], axis = /th$/.test(back) ? "z" : "x";
+    const r = chance(x, 50, z, 41) * 3, [back] = sides[0], axis = /th$/.test(back) ? "z" : "x";
     if (r < 0.05) { map.set(x, 50, z, "barrel[facing=up]"); if (r < 0.025) map.set(x, 51, z, r < 0.012 ? "lantern" : "potted_spruce_sapling"); }
     else if (r < 0.11) { map.set(x, 50, z, `spruce_log[axis=${axis}]`); if (r < 0.085) map.set(x, 51, z, `spruce_log[axis=${axis}]`); }
     else if (r < 0.14) map.set(x, 50, z, "hay_block[axis=y]");

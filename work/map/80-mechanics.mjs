@@ -1,5 +1,7 @@
 // What src/features/ needs from the map: levers for the lamps, and blocks that stand nowhere yet.
-import { MINE, NOTICES } from "../../src/places.js";
+import { old } from "../north.mjs";
+
+const { MINE, NOTICES } = old;
 
 export default function mechanics(map) {
   // A lever by the door of every house with lamps: coffee machines, the stage of the club, the closed shop.

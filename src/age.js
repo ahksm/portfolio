@@ -1,4 +1,5 @@
-// The owner's age, counted like a level of the game: the bar fills up until the next birthday.
+// The owner's age, counted like a level of the game: the bar fills up until the next birthday. And New Year, which
+// is the same midnight. Both by the clock of Tashkent, wherever the visitor is.
 import { portfolio } from "./portfolio.js";
 
 const ZONE = 5 * 3600e3; // Tashkent, UTC+5 all year round
@@ -20,4 +21,11 @@ export function split(ms) {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   const two = (n) => String(n).padStart(2, "0");
   return { days: Math.floor(seconds / 86400), clock: [seconds / 3600 % 24, seconds / 60 % 60, seconds % 60].map((n) => two(Math.floor(n))).join(":") };
+}
+
+// { year, left (ms) } until the next New Year; celebrating: the first two weeks of a year, year is the new one then.
+export function newYear(now = Date.now()) {
+  const here = new Date(now + ZONE), year = here.getUTCFullYear();
+  if (here.getUTCMonth() === 0 && here.getUTCDate() <= 14) return { year, celebrating: true, left: Infinity };
+  return { year: year + 1, celebrating: false, left: Math.max(0, Date.UTC(year + 1, 0, 1) - ZONE - now) };
 }

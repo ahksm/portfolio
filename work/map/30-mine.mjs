@@ -1,6 +1,8 @@
 // The career mine: the hollow of the island with the station, the railway, a stage for every
 // job, the wall of commits, the lake and the lift of bubbles that brings everybody back up.
-import { COMMITS, DROPPER, MINE, TNTRUN } from "../../src/places.js";
+import { old } from "../north.mjs";
+
+const { COMMITS, DROPPER, MINE, TNTRUN } = old;
 import { blend, chance, disc, frame } from "../map-lib.mjs";
 
 const LAKE = 4; // the block height of its surface

@@ -1,6 +1,8 @@
 // Seven houses around the plaza: one for every project, the last one free. Each can be told by its looks before its
 // name is read.
-import { HOUSES } from "../../src/places.js";
+import { old } from "../north.mjs";
+
+const { HOUSES } = old;
 import { blend, chance, frame, lamp } from "../map-lib.mjs";
 
 const SIDE = { 0: [0, 1], 90: [-1, 0], 180: [0, -1], 270: [1, 0] };

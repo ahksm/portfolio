@@ -1,42 +1,66 @@
-// Ayalito: the first hall is full of coffee machines, the second is the store behind them.
-import { board, chance, frame, lampPair, swap } from "../map-lib.mjs";
-import { old } from "../north.mjs";
-
-const { HOUSES } = old;
+// Ayalito: coffee machines and the system that runs them. A coffee house in front: a wall of machines to the left of the
+// door, a long bar in the bright wing. Behind a curtain the storehouse: sacks, casks, a handcart on rails, the ledger.
+// The building is the original one; only what stood about in it (workbenches, furnaces, a table across the room) has gone.
+import { HOUSES } from "../../src/places.js";
+import { kanban, tatami } from "./01-furniture-wa.mjs";
 
 export default function ayalito(map) {
   const { sign } = HOUSES.find((h) => h.project === "ayalito");
-  board(map, sign, "brown_concrete", "stripped_jungle_log");
-  swap(map, [23, 54, -1], [46, 62, 21], /^(furnace|note_block|crafting_table)$/, (x, y, z) => (z < 8 && x < 32 ? null : `barrel[facing=${["up", "west", "south", "up"][Math.floor(chance(x, y, z) * 4)]}]`));
-  // A cup over the gate.
-  for (const z of [3, 9]) { map.set(17, 54, z, "brown_concrete"); map.set(17, 55, z, "white_concrete"); }
-  const bar = frame(map, [25, 54, 3], "south");
-  bar.fill([0, 1, 0], [6, 3, 2], null);
-  for (let u = 1; u <= 5; u += 1) {
-    const odd = u % 2;
-    bar.set(u, 1, 2, "dropper[facing=F]"); bar.set(u, 2, 2, "dispenser[facing=F]"); bar.set(u, 3, 2, odd ? "ochre_froglight" : "brown_concrete"); bar.set(u, 4, 2, "stripped_jungle_log[axis=U]");
-    bar.set(u, 1, 1, odd ? "cup" : "polished_blackstone_pressure_plate");
-  }
-  bar.set(0, 1, 2, "stripped_jungle_log"); bar.set(0, 2, 2, "stripped_jungle_log"); bar.set(0, 3, 2, "stripped_jungle_log"); bar.set(6, 1, 2, "stripped_jungle_log"); bar.set(6, 2, 2, "stripped_jungle_log"); bar.set(6, 3, 2, "stripped_jungle_log");
-  bar.set(0, 1, 1, "barrel[facing=up]"); bar.set(0, 2, 1, "potted_jungle_sapling"); bar.set(6, 1, 1, "composter[level=0]");
-  for (const u of [2, 4]) { bar.set(u, 1, -1, "dark_oak_fence"); bar.set(u, 2, -1, "brown_carpet"); }
-  // The store: shelves to the ceiling, a line of rails for the carts, a code to scan at the end.
-  const store = frame(map, [26, 54, 10], "north"); // the visitor looks south, right is west
-  map.fill([25, 55, 10], [30, 58, 18], (x, y, z) => (/slab|fence|note|barrel|crafting|furnace/.test(map.name(x, y, z) ?? "") ? null : undefined));
-  for (const x of [25, 31]) for (let z = 10; z <= 18; z += 1) {
-    if (z % 4 === 2) { map.fill([x, 55, z], [x, 58, z], "stripped_jungle_log"); continue; }
-    for (const y of [55, 57]) if (chance(x, y, z, 3) < 0.85) map.set(x, y, z, `barrel[facing=${x < 28 ? "east" : "west"}]`);
-    map.set(x, 56, z, "jungle_slab[type=bottom]"); if (chance(x, 58, z, 3) < 0.5) map.set(x, 58, z, "barrel[facing=up]");
-  }
-  for (let z = 10; z <= 18; z += 1) map.set(28, 55, z, z === 10 || z === 18 ? "rail" : "rail");
-  const code = ["#####", "#.#.#", "##.##", ".#.#.", "###.#"];
-  code.forEach((row, i) => [...row].forEach((c, u) => map.set(26 + u, 59 - i, 19, c === "#" ? "black_concrete" : "white_concrete")));
-  void store;
-  // A map of the routes on the floor of the eastern wing: machines stand on it, the way between them is red.
-  map.fill([37, 53, 6], [42, 53, 10], (x, y, z) => ((x + z) % 2 ? "green_wool" : "lime_wool"));
-  for (const [x, z] of [[38, 6], [38, 7], [38, 8], [39, 8], [40, 8], [41, 8], [42, 8], [42, 9], [40, 9], [40, 10]]) map.set(x, 53, z, "red_wool");
-  map.fill([37, 54, 6], [40, 56, 10], (x, y, z) => (/barrel|lantern|dispenser/.test(map.name(x, y, z) ?? "") ? null : undefined));
-  map.set(38, 54, 6, "dispenser[facing=south]"); map.set(42, 54, 9, "dispenser[facing=west]"); map.set(40, 54, 10, "dispenser[facing=north]");
-  map.set(37, 54, 10, "lantern"); map.set(41, 55, 7, "cup");
-  lampPair(map, [17, 50, 4], [17, 50, 4], "z"); // not by the stairs of the pavilion: the way to the seventh house
+  map.fill([26, 55, 2], [30, 58, 18], (x, y, z) => (/^(furnace|note_block|crafting_table|dark_oak_slab)$/.test(map.name(x, y, z) ?? "") ? null : undefined));
+  map.fill([33, 53, 6], [42, 56, 10], (x, y, z) => (/^(furnace|note_block|crafting_table|dark_oak_slab)$/.test(map.name(x, y, z) ?? "") ? null : undefined));
+  map.fill([33, 53, 5], [33, 54, 5], (x, y, z) => map.name(x, y, z) ?? "sandstone"); // a hole in the wall
+
+  outside(map, sign);
+  machines(map);
+  bar(map);
+  store(map);
+}
+
+function outside(map, sign) {
+  kanban(map, sign, { roof: null, lamp: null, rim: "stripped_dark_oak_log" });
+  for (const z of [3, 9]) map.set(18, 55, z, "wa_chochin_red");
+  for (const z of [5, 6, 7]) map.set(24, 57, z, `noren_wa_brown${z === 6 ? "_mark" : ""}_banner[facing=west]`);
+  for (const z of [4, 8]) map.set(17, 50, z, "wa_toro");
+}
+
+// Three drinks machines in a wall of boards under a little roof, as in the side streets of Tokyo.
+function machines(map) {
+  for (const [x, colour] of [[26, "cream"], [28, "red"], [30, "green"]]) { map.set(x, 55, 2, `wa_vending_${colour}_low[facing=south]`); map.set(x, 56, 2, `wa_vending_${colour}_top[facing=south]`); }
+  for (const x of [27, 29]) { map.set(x, 55, 2, "spruce_planks"); map.set(x, 56, 2, "stripped_dark_oak_log"); }
+  map.fill([26, 57, 2], [30, 57, 2], "stripped_dark_oak_log[axis=x]");
+  map.fill([26, 58, 2], [30, 58, 2], "dark_oak_stairs[facing=north]"); map.fill([26, 58, 3], [30, 58, 3], "dark_oak_slab");
+  for (const x of [27, 29]) map.set(x, 57, 3, "wa_chochin_paper");
+  map.set(26, 55, 4, "wa_stool"); map.set(30, 55, 4, "potted_bamboo");
+}
+
+function bar(map) {
+  for (let x = 34; x <= 41; x += 1) map.set(x, 53, 7, "wa_bar[facing=south]");
+  for (const [x, what] of [[34, "cup_wa_set"], [35, "cup_wa_siphon"], [37, "cup_wa_mill"], [38, "cup_wa_drip"], [39, "cup_wa_kettles"], [40, "cup_wa_cake"], [41, "wa_neko"]]) map.set(x, 54, 7, `${what}[facing=south]`);
+  for (const x of [34, 35, 37, 38, 40]) map.set(x, 53, 8, "wa_stool");
+  // Behind the bar: shelves between the windows.
+  for (const [x, low, high] of [[34, "tins", "cups"], [35, "cups", "jars"], [36, "jars", "tins"], [39, "cups", "jars"]]) { map.set(x, 55, 6, `wa_shelf_${low}[facing=south]`); map.set(x, 56, 6, `wa_shelf_${high}[facing=south]`); }
+  map.set(33, 53, 6, "wa_tansu[facing=south]"); map.set(42, 53, 6, "wa_cask[facing=south]"); map.set(42, 53, 7, "wa_sack"); map.set(42, 54, 6, "potted_fern");
+  // A quiet corner on mats at the far window.
+  tatami(map, 53, [41, 9], [42, 10]);
+  map.set(42, 53, 10, "wa_table"); map.set(42, 54, 10, "cup_wa_set_low"); map.set(41, 53, 10, "cushion_wa_indigo"); map.set(42, 53, 9, "cushion_wa_red");
+  map.set(34, 56, 10, "wa_map[facing=north]");
+  map.set(42, 56, 8, "scroll_wa_pine_banner[facing=west]");
+}
+
+function store(map) {
+  // The curtain between the house and the store.
+  for (const x of [26, 30]) map.fill([x, 55, 10], [x, 57, 10], "stripped_dark_oak_log");
+  map.fill([26, 58, 10], [30, 58, 10], "stripped_dark_oak_log[axis=x]");
+  for (const x of [27, 28, 29]) map.set(x, 57, 10, `noren_wa_indigo${x === 28 ? "_mark" : ""}_banner[facing=north]`);
+  for (let z = 11; z <= 16; z += 1) map.set(28, 55, z, "rail");
+  map.set(28, 55, 14, "wa_cart[facing=south]");
+  const shelf = (x, z, facing, ...rows) => rows.forEach((row, i) => { if (row) map.set(x, 55 + i, z, row.replace("%", `[facing=${facing}]`)); });
+  shelf(26, 11, "east", "wa_cask%", "wa_cask%", "spruce_slab", "wa_sack_tied"); shelf(26, 12, "east", "wa_sack"); shelf(26, 13, "east", "wa_sack_tied", "wa_sack_tied"); shelf(26, 14, "east", "wa_sack");
+  shelf(26, 15, "east", "wa_tansu%", "wa_tansu%", "wa_shelf_jars%"); shelf(26, 16, "east", "barrel[facing=up]"); shelf(26, 17, "east", "barrel[facing=east]", "barrel[facing=up]"); shelf(26, 18, "east", "wa_cask%", "wa_cask%");
+  shelf(30, 11, "west", "barrel[facing=west]", "barrel[facing=west]", "spruce_slab", "potted_dead_bush"); shelf(30, 12, "west", "barrel[facing=west]"); shelf(30, 13, "west", "wa_cask%"); shelf(30, 14, "west", "wa_cask%", "wa_sack_tied");
+  shelf(30, 15, "west", "wa_tansu%", "wa_shelf_tins%", "wa_shelf_jars%"); shelf(30, 16, "west", "wa_sack"); shelf(30, 18, "west", "wa_sack_tied");
+  // The ledger under the southern windows.
+  map.set(28, 55, 18, "wa_table_mid"); map.set(27, 55, 18, "wa_table_end[facing=west]"); map.set(29, 55, 18, "wa_table_end[facing=east]");
+  map.set(28, 56, 18, "cup_wa_ledger_low[facing=north]"); map.set(29, 56, 18, "wa_andon_low"); map.set(28, 55, 17, "cushion_wa_indigo");
+  map.set(28, 58, 18, "scroll_wa_enso_banner[facing=north]");
 }

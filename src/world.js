@@ -41,10 +41,14 @@ const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
 const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$/.test(n);
+// Furniture of work/map/01-furniture-wa.mjs: no snow on it, and some of it is lit from inside.
+const isFurniture = (n) => /^(wa|cloth_wa)_/.test(n);
+const isLitFurniture = (n) => /^wa_(andon|chochin|shoji_lit|vending_\w+_top)/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
+  if (isLitFurniture(name)) return /shoji|vending/.test(name) ? 9 : 12;
   if (/^screen/.test(name)) return 8;
   if (name === "bulb_star") return 14;
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
@@ -60,7 +64,13 @@ function emission(name, props) {
   return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, lucky_block: 5, magma_block: 3 }[name] ?? 0;
 }
 
+// The dyes of old Japanese cloth, for the parts of the furniture that are marked for it; and mats that are still a little green.
+const DYES = { indigo: 0x35507f, red: 0x9c352c, green: 0x5d6e42, ochre: 0xbf8a3c, brown: 0x70492f };
+
 function tintFor(name) {
+  const dye = /^(?:tatami|\w+_wa)_(\w+?)(?:_|$)/.exec(name)?.[1];
+  if (dye === "wa") return rgb(0xd9dfab);
+  if (DYES[dye]) return rgb(DYES[dye]);
   if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
   if (isWater(name)) return TINT.water;
   if (name === "wreath") return TINT.spruce;
@@ -405,7 +415,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         const column = (x - lo[0]) + (z - lo[2]) * sx;
         if (heights[column] < -999) heights[column] = y + 0.5;
         if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open) cells[i] = ICE; break; }
-        if (isThin(name)) continue;
+        if (isThin(name) || isFurniture(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
         const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
         if (!bare && !cells[i + layerSize]) {

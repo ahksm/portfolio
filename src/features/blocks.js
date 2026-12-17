@@ -136,7 +136,7 @@ export function blocks(game) {
   const label = (name) => () => pick(NAMES[name]);
 
   // Everything the list below is about, by name, from one walk through the world.
-  const FOUND = new RegExp(`${MOVES.source}|^(lever|redstone_lamp|barrel|cake|lectern|dispenser|dropper|bed_\\w+)$|${TALKERS.map(([names]) => names.source).join("|")}`);
+  const FOUND = new RegExp(`${MOVES.source}|^(lever|redstone_lamp|barrel|cake|lectern|wa_vending_\\w+|bed_\\w+)$|${TALKERS.map(([names]) => names.source).join("|")}`);
   const found = world.find(FOUND).map(({ x, y, z, name }) => ({ at: [x, y, z], name }));
   const all = (names) => found.filter(({ name }) => names.test(name));
 
@@ -375,11 +375,11 @@ export function blocks(game) {
 
   // ---------- The coffee machines of Ayalito ----------
 
-  // A column of two: the dispenser with the buttons and the dropper with the cup.
-  const machines = all(/^(dispenser|dropper)$/).filter(({ at: [x, y, z], name }) => world.nameAt(x, y + (name === "dropper" ? 1 : -1), z) === (name === "dropper" ? "dispenser" : "dropper") && y > 49);
+  // A column of two, as they stand in the streets of Japan: the cans behind glass above, the flap below. They look south.
+  const machines = all(/^wa_vending_\w+_(top|low)$/);
   let brewing = 0;
   for (const { at: [x, y, z], name } of machines) {
-    const low = name === "dropper" ? y : y - 1;
+    const low = name.endsWith("_low") ? y : y - 1;
     interact.addBlock(x, y, z, {
       label: label("coffee"),
       use() {

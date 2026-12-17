@@ -212,6 +212,11 @@ function commits(map) {
   map.fill([6, 29, -13], [7, 31, -4], null);
   map.fill([-7, 29, -9], [5, 29, -9], "spruce_fence"); map.fill([-7, 29, -8], [-7, 29, -4], "spruce_fence"); map.fill([7, 29, -10], [7, 29, -4], "spruce_fence"); map.fill([8, 29, -11], [8, 29, -11], "spruce_fence");
   map.fill([8, 28, -11], [8, 28, -11], "spruce_slab[type=top]");
+  // It goes on to where the newest days are, at the end of the wall.
+  map.fill([15, 29, -13], [15, 29, -12], null);
+  map.fill([16, 28, -13], [26, 28, -11], floor); map.fill([16, 28, -14], [26, 28, -14], "spruce_slab[type=top]");
+  map.fill([16, 29, -14], [26, 29, -14], "spruce_fence"); map.fill([16, 29, -11], [26, 29, -11], "spruce_fence"); map.fill([26, 29, -13], [26, 29, -12], "spruce_fence");
+  for (const x of [16, 21, 26]) { map.set(x, 30, -11, "lantern"); map.fill([x, 25, -12], [x, 27, -12], "spruce_fence"); map.set(x, 27, -13, "spruce_stairs[facing=south,half=top]"); }
   for (const x of [-7, 5]) map.set(x, 30, -9, "lantern");
   for (const x of [-6, -2, 2, 6]) { map.set(x, 27, -4, "spruce_fence"); map.set(x, 26, -4, "spruce_fence"); map.set(x, 27, -5, "spruce_stairs[facing=south,half=top]"); }
   // Somewhere to sit and look.

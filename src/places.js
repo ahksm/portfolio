@@ -11,13 +11,13 @@ export const WARPS = [
     name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. I am standing next to it.", ru: "Ёлка на площади. Я стою рядом." } },
   { id: "projects", section: "projects", icon: "item_frame", feet: [-9, 51.5, 4], yaw: 90, pitch: -4,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. One is still free.", ru: "Дома вокруг площади, по одному на проект. Один пока свободен." } },
-  { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 104,
+  { id: "mine", section: "experience", icon: "minecart", feet: [11.6, 34.5, 1], yaw: 117, pitch: 24,
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "A minecart goes past every place I have worked at.", ru: "Вагонетка едет мимо всех мест, где я работал." } },
   { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [19, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "A hall with ores in the cave. Every ore is a skill.", ru: "Зал с рудами в пещере. Каждая руда — навык." } },
   { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 30], yaw: 180,
     name: { en: "Contact", ru: "Контакты" }, text: { en: "The top of the tower. Fireworks and elytra are up there too.", ru: "Вершина башни. Там же салют и элитры." } },
-  { id: "commits", section: "github", icon: "diamond", feet: [2, 28.5, -6], yaw: 180,
+  { id: "commits", section: "github", icon: "diamond", feet: [22, 28.5, -13.2], yaw: 190, pitch: 8,
     name: { en: "Commits", ru: "Коммиты" }, text: { en: "A wall of ore: one block for every day on GitHub.", ru: "Стена из руды: каждый день на GitHub — один блок." } },
   { id: "spawn", icon: "campfire", feet: SPAWN.feet, yaw: SPAWN.yaw,
     name: { en: "Spawn", ru: "Спавн" }, text: { en: "This is where you came in.", ru: "Здесь вы появились." } },
@@ -112,7 +112,7 @@ export const MINE = {
 export const NOTICES = [[-12, 50, 12, "north"], [-12, 50, 14, "west"]];
 
 // The wall of commits: lower left corner of 53 x 7 blocks (weeks x days), right: the direction of time.
-export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [2, 28.5, -6], yaw: 180 };
+export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [22, 28.5, -13.2], yaw: 190 };
 
 // The tower: the top platform, the elytra, the launch button and where rockets start.
 export const TOWER = { feet: [4, 80.5, 30], yaw: 180, elytra: [0, 81, 28], button: [6, 82, 28], lectern: [2, 81, 28], jump: [4, 80.5, 22], rockets: [[-6, 92, 22], [14, 92, 22], [4, 102, 32]] };

@@ -1,4 +1,4 @@
-// Draws the lantern panels as Minecraft screens on a canvas.
+// Draws the panels of the portfolio as Minecraft screens on a canvas.
 //
 // All positions are in GUI pixels: one pixel of the game's font and sprites. The
 // canvas has `scale` real pixels per GUI pixel, so everything stays on one grid.

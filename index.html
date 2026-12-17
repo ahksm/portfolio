@@ -87,6 +87,11 @@
     </div>
 
     <link rel="stylesheet" href="./src/styles.css" />
+    <!-- Without JavaScript there is no world, but the two things that matter still open. -->
+    <noscript>
+      <style>.loading-screen, .title-buttons { display: none; }</style>
+      <p class="no-script"><a href="./assets/portfolio/resume.pdf">Résumé (PDF)</a> <a href="https://t.me/itskasy">Telegram</a> <a href="mailto:abdurahmankasymov0501@gmail.com">Email</a> <a href="https://github.com/ahksm">GitHub</a></p>
+    </noscript>
 
     <canvas id="world"></canvas>
 
@@ -99,11 +104,11 @@
         <button id="play-button" class="button wide" type="button" data-t="title.loading" disabled>Loading terrain...</button>
         <button class="button wide" type="button" data-screen="servers" data-t="menu.multiplayer">Multiplayer</button>
         <a id="resume-button" class="button half" href="./assets/portfolio/resume.pdf" target="_blank" rel="noopener" data-t="menu.resume">Résumé</a>
+        <button id="contact-button" class="button icon-button" type="button" data-screen="contact"><span class="icon icon-invite"></span><span class="name" data-t="item.contact">Contact</span></button>
         <button class="button half" type="button" data-screen="advancements" data-t="gui.advancements">Advancements</button>
-        <button id="lang-button" class="button icon-button" type="button" data-label="title.language" aria-label="Русский язык"><span class="icon icon-language"></span></button>
         <button class="button half" type="button" data-screen="options" data-t="menu.options">Options...</button>
+        <button id="lang-button" class="button icon-button" type="button" data-label="title.language" aria-label="Русский язык"><span class="icon icon-language"></span></button>
         <button id="quit-button" class="button half" type="button" data-t="menu.quit">Quit Game</button>
-        <button id="contact-button" class="button icon-button" type="button" data-screen="contact" data-label="item.contact" aria-label="Contact"><span class="icon icon-invite"></span></button>
       </nav>
       <p class="title-about"><span id="title-about">Full-stack engineer. I turn real-world operations into software: ERP, SaaS, mobile apps and AI assistants.</span></p>
       <p class="title-version" data-t="title.version">Portfolio 1.21.10</p>

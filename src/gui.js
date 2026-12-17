@@ -17,6 +17,19 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// A label that is wider than its button slides to and fro, as in the game.
+function scrollLabels(root) {
+  for (const button of root.querySelectorAll(".button:not(.icon-button)")) {
+    button.querySelector(".sliding")?.replaceWith(button.textContent);
+    const style = getComputedStyle(button), room = button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), over = textWidth(button.textContent) * guiPixel() - room;
+    if (button.children.length || over < 1) continue;
+    const text = el("span", { className: "sliding", textContent: button.textContent });
+    text.style.setProperty("--over", `${-over}px`);
+    text.style.animationDuration = `${Math.max(3, over / guiPixel() / 2)}s`;
+    button.replaceChildren(text);
+  }
+}
+
 const px = (n) => `calc(var(--px) * ${n})`;
 const guiPixel = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--px"));
 
@@ -83,6 +96,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     menu.hidden = !SCREENS[name];
     menu.dataset.screen = name;
     menu.replaceChildren(...(SCREENS[name]?.() ?? []));
+    document.body.classList.toggle("in-menu", !menu.hidden);
+    scrollLabels(menu);
     $("#toasts").hidden = name !== null; // they would cover the buttons
     if (!name) nextToast();
     if (!menu.hidden) {
@@ -117,6 +132,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     box.clear();
     pickSplash();
     show("title");
+    scrollLabels(title);
   }
 
   function button(label, onclick, { className = "", ...props } = {}) {
@@ -219,7 +235,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const key = (action, name) => row("", t(`controls.${action}`), keyCap(name));
       const rows = touch
         ? [head("movement"), key("walk", t("key.dpad")), key("sprint", t("key.dpad2")), key("look", t("key.drag")), key("jump", t("key.jump")), key("fly", t("key.jump2")), key("sneak", t("key.sneakTouch")),
-          head("gameplay"), key("open", t("key.tap")), key("use", t("key.tapSlot")), key("pages", t("key.arrows")),
+          head("gameplay"), key("open", t("key.tap")), key("use", t("key.tapSlot")), key("pages", t("key.pagesTouch")),
           head("interface"), key("travel", t("key.more")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
         : [head("movement"), key("walk", "W, A, S, D"), key("sprint", t("key.sprint")), key("look", t("key.mouse")), key("jump", t("key.space")), key("fly", t("key.fly")), key("sneak", t("key.sneak")),
           head("gameplay"), key("open", t("key.left")), key("slots", t("key.slots")), key("use", t("key.right")), key("pages", t("key.pages")),
@@ -410,7 +426,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   function nextToast() {
     if (screen || reading) return;
-    const slots = isTouch() ? 2 : Math.min(5, Math.max(2, Math.floor(window.innerHeight / guiPixel() / 32) - 3));
+    const slots = isTouch() ? (window.innerHeight > window.innerWidth ? 1 : 2) : Math.min(5, Math.max(2, Math.floor(window.innerHeight / guiPixel() / 32) - 3));
     while (waiting.length) {
       const slot = Array.from({ length: slots }, (_, i) => i).find((i) => !shown[i]);
       if (slot === undefined) return;
@@ -444,15 +460,17 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     }, 600);
   }
 
-  function award(id) {
+  // quiet: not in the chat as well.
+  function award(id, { quiet = false } = {}) {
     const a = earn(id);
     if (!a) return;
+    if (hint && isTouch() && window.innerHeight > window.innerWidth) tutorial(null); // there is room for one only
     const lines = wrap(pick(a.title), 125);
     const name = el("p", { className: "name", textContent: lines.join("\n") });
     if (lines.length > 1) name.style.top = px(15 - lines.length * 4.5);
     showToast(el("div", { className: `mc-toast ${lines.length > 1 ? "long" : ""}` },
       itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(`toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
-    if (!atTitle && !isTouch()) { // a phone has no room to say it twice
+    if (!atTitle && !quiet && !isTouch()) { // a phone has no room to say it twice
       const [before, after] = t(`chat.${a.frame}`, t("chat.player")).split("%s");
       box.add(before, box.piece(`[${pick(a.title)}]`, { className: a.frame === "challenge" ? "purple" : "green", title: pick(a.text), run() {} }), after);
     }
@@ -561,6 +579,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const item = hotbarItems[index], icon = typeof item?.icon === "function" ? item.icon() : item?.icon;
       slot.ariaLabel = item?.label() ?? "";
       slot.firstChild.style.backgroundImage = icon ? texture(icon) : "";
+      item?.paint?.(slot.firstChild); // one that draws itself
     });
   }
   function selectSlot(index) {
@@ -600,6 +619,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
     for (const node of document.querySelectorAll("[data-label]")) node.ariaLabel = t(node.dataset.label);
     $("#title-about").textContent = pick(portfolio.tagline);
+    if (!title.hidden) document.fonts.ready.then(() => scrollLabels(title));
     pickSplash();
     refreshHotbar();
     if (SCREENS[screen]) {
@@ -622,6 +642,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     addScreen(name, build, left) { SCREENS[name] = () => { if (left) leaving = left; return build({ button, el, texture }); }; },
     showItemName, actionBar, title: bigTitle,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
+    get toasts() { return shown.filter(Boolean).length + waiting.length; },
     get cardShown() { return cardNode.classList.contains("visible"); },
     worldReady() { worldState("menu.singleplayer"); },
     worldFailed() { worldState("title.failed"); playButton.onclick = () => window.location.reload(); }

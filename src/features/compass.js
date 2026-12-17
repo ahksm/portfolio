@@ -29,15 +29,31 @@ export function compass(game) {
 
   // ---------- The needle ----------
 
-  // Points to the spawn. Drawn 32 times by the game, once for every direction.
-  let needle = 0;
-  const frame = () => String(needle).padStart(2, "0");
+  // Points to the spawn. Drawn 32 times by the game, once for every direction. All of them go
+  // into one picture: a new file for every turn of the head would flicker.
+  let needle = 0, strip = "";
+  function paint(node) {
+    if (!strip) return;
+    node.style.backgroundImage = strip;
+    node.style.backgroundSize = "100% 3200%";
+    node.style.backgroundPosition = `0 ${(needle / 31) * 100}%`;
+  }
+  async function drawStrip() {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 16, height: 512 }), context = canvas.getContext("2d");
+    await Promise.all(Array.from({ length: 32 }, async (_, i) => {
+      const name = `item/compass_${String(i).padStart(2, "0")}`, picture = Object.assign(new Image(), { src: `${game.textures}/${name}.png` });
+      await picture.decode();
+      context.drawImage(picture, 0, i * 16);
+    }));
+    strip = `url(${canvas.toDataURL()})`;
+    gui.refreshHotbar(8);
+  }
   const item = isTouch
     ? { className: "more", icon: null, instant: true, label: () => pick(TEXT.more), use: () => gui.open("compass") }
-    : { icon: () => `item/compass_${frame()}`, label: () => pick(TEXT.name), card: () => ({ text: pick(TEXT.card), hint: pick(TEXT.hint) }), use: () => gui.open("compass") };
+    : { icon: "compass_00", paint, label: () => pick(TEXT.name), card: () => ({ text: pick(TEXT.card), hint: pick(TEXT.hint) }), use: () => gui.open("compass") };
   game.compass = item;
   if (!isTouch) {
-    game.on("entered", () => { game.needles ??= Array.from({ length: 32 }, (_, i) => Object.assign(new Image(), { src: `${game.textures}/item/compass_${String(i).padStart(2, "0")}.png` })); });
+    drawStrip().catch(() => {}); // then it stands still
     const ahead = new THREE.Vector3();
     let wobble = 0, speed = 0;
     game.onTick(() => {
@@ -75,9 +91,9 @@ export function compass(game) {
     for (let i = 0; i < 27; i += 1) if (!cells.has(i)) cells.set(i, { icon: "block/gray_stained_glass", pane: true });
     game.things?.pocket.forEach(({ id, count }, i) => cells.set(27 + i, { icon: ITEMS[id].icon, count, lines: () => [{ text: pick(ITEMS[id]), colour: "white" }, { text: pick(TEXT.carry) }] }));
     game.hotbar.forEach((thing, i) => {
-      if (!thing || thing === item) return;
+      if (!thing || thing.instant) return;
       const icon = typeof thing.icon === "function" ? thing.icon() : thing.icon;
-      cells.set(54 + i, { icon, lines: () => [{ text: thing.label(), colour: "white" }, ...(thing.card ? [{ text: thing.card().text }] : [])], run: () => { gui.close(); if (!isTouch) game.capturePointer(); game.selectSlot(i); } });
+      cells.set(54 + i, { icon, paint: thing.paint, lines: () => [{ text: thing.label(), colour: "white" }, ...(thing.card ? [{ text: thing.card().text }] : [])], run: () => { gui.close(); if (!isTouch) game.capturePointer(); game.selectSlot(i); } });
     });
 
     const grid = el("div", { className: "chest" }, el("h2", { textContent: pick(TEXT.title) }), el("p", { textContent: pick(TEXT.inventory) }));
@@ -88,7 +104,7 @@ export function compass(game) {
       const node = el(cell?.run ? "button" : "span", { className: `cell ${cell?.pane ? "pane" : ""}`, ...(cell?.run ? { type: "button", ariaLabel: name } : {}) });
       const row = Math.floor(i / 9), top = row < 3 ? 18 + row * 18 : row < 6 ? 86 + (row - 3) * 18 - 1 : 143; // as in the picture: 3 rows, the bag, the hotbar
       node.style.setProperty("--x", 8 + (i % 9) * 18); node.style.setProperty("--y", top);
-      if (cell) { const picture = el("i"); picture.style.backgroundImage = texture(cell.icon); node.append(picture); if (cell.count > 1) node.append(el("b", { textContent: cell.count })); }
+      if (cell) { const picture = el("i"); picture.style.backgroundImage = texture(cell.icon); cell.paint?.(picture); node.append(picture); if (cell.count > 1) node.append(el("b", { textContent: cell.count })); }
       node.onpointermove = (event) => { if (event.pointerType === "mouse" && cell) show(cell, node, event); };
       node.onpointerleave = (event) => { if (event.pointerType === "mouse") tooltip.hide(); };
       node.onfocus = () => { if (cell?.run && node.matches(":focus-visible")) show(cell, node); };

@@ -120,6 +120,10 @@ a {
   cursor: default;
 }
 
+/* Too long a label goes to and fro with a rest at both ends. */
+.sliding { display: inline-block; float: left; animation: sliding 3s ease-in-out infinite alternate; }
+@keyframes sliding { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--over)); } }
+
 .icon-button { width: calc(var(--px) * 20); }
 .icon-button .icon { position: absolute; inset: calc(var(--px) * -0.5) auto auto calc(var(--px) * -0.5); }
 
@@ -266,6 +270,9 @@ a {
 /* In the game the language button hangs to the left of the last row. */
 .title-buttons .icon-button { position: absolute; left: calc(var(--px) * -24); bottom: 0; }
 .title-buttons #contact-button { left: auto; right: calc(var(--px) * -24); }
+#contact-button .name { position: absolute; opacity: 0; } /* only upright phones have room for the word */
+.no-script { position: fixed; z-index: 20; top: 50%; left: 0; right: 0; text-align: center; }
+.no-script a { margin: 0 calc(var(--px, 2px) * 4); text-decoration: underline; }
 
 .title-about {
   position: absolute;
@@ -705,12 +712,10 @@ button.cell { cursor: pointer; }
 .item-card {
   position: absolute;
   left: var(--cx);
-  bottom: calc(var(--px) * 49 + var(--bottom));
+  bottom: calc(var(--px) * 57 + var(--bottom));
   z-index: 46;
-  box-sizing: border-box;
   width: max-content;
-  max-width: min(calc(var(--px) * 240), 100vw - 8px);
-  padding: calc(var(--px) * 5) calc(var(--px) * 6);
+  max-width: min(calc(var(--px) * 228), 100vw - var(--px) * 12);
   transform: translateX(-50%);
   text-align: left;
   visibility: hidden;
@@ -718,16 +723,18 @@ button.cell { cursor: pointer; }
 }
 .item-card.visible { visibility: visible; }
 .item-card::before, .item-card::after, .tooltip::before, .tooltip::after {
+  /* The picture has 8 empty pixels around the box, the box 4 around the text. */
   content: "";
   position: absolute;
-  inset: calc(var(--px) * -4);
+  inset: calc(var(--px) * -11) calc(var(--px) * -12);
   z-index: -1;
   border: calc(var(--px) * 9) solid transparent;
   border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / calc(var(--px) * 9) stretch;
   image-rendering: pixelated;
 }
 .item-card::after, .tooltip::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: calc(var(--px) * 10); border-width: calc(var(--px) * 10); }
-.item-card p, .tooltip p { margin: 0; color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; line-height: calc(var(--px) * 10); }
+.item-card p, .tooltip p { margin: 0; line-height: calc(var(--px) * 10); }
+:where(.item-card, .tooltip) { color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; }
 .item-card .name { color: #5ff; text-shadow: var(--px) var(--px) 0 #153f3f; }
 .item-card .hint { margin-top: calc(var(--px) * 3); color: #ff5; text-shadow: var(--px) var(--px) 0 #3f3f15; }
 .tooltip {
@@ -735,7 +742,6 @@ button.cell { cursor: pointer; }
   z-index: 80;
   width: max-content;
   max-width: min(calc(var(--px) * 200), 100vw - var(--px) * 12);
-  padding: var(--px) calc(var(--px) * 2);
   isolation: isolate;
   pointer-events: none;
 }
@@ -909,6 +915,8 @@ button.cell { cursor: pointer; }
   .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
 }
 
+/* A menu has the screen for itself, as in Pocket Edition. */
+.in-menu .touch-ui { visibility: hidden; }
 /* Nothing lies over a panel while it is being read. */
 .reading :is(.chat, .action-bar, .item-name, .item-card, .big-title, .stats, .toasts) { visibility: hidden; }
 
@@ -958,7 +966,7 @@ button.cell { cursor: pointer; }
 @media (orientation: portrait) {
   .touch .item-card { top: 48%; bottom: auto; } /* above the buttons */
   .touch .toasts { top: calc(var(--top) + 60px); }
-  .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 66); width: 100vw; } /* below two toasts, above the name at the spawn */
+  .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 34); width: 100vw; } /* below the toast */
 }
 
 /* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */
@@ -985,8 +993,10 @@ button.cell { cursor: pointer; }
   .title-buttons { top: auto; bottom: calc(var(--bottom) + var(--cy) * 0.42); left: calc(var(--cx) - var(--wide) / 2); width: var(--wide); }
   .title-buttons .icon-button,
   .title-buttons #contact-button { position: relative; left: auto; right: auto; }
-  .title-buttons .half { width: calc(50% - var(--px) * 2); }
-  .title-buttons .icon-button ~ .half { flex: 1 1 auto; width: auto; }
+  .title-buttons :is(.half, #contact-button) { width: calc(50% - var(--px) * 2); }
+  .title-buttons #lang-button ~ .half { flex: 1; width: auto; }
+  #contact-button .name { position: static; opacity: 1; }
+  #contact-button .icon { display: none; }
   .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 22); display: grid; place-items: center; }
   .title-version { bottom: calc(var(--px) * 10 + var(--bottom)); }
   .splash { top: 108%; left: 72%; transform: rotate(-12deg) scale(calc(1.15 * var(--fit, 1))); animation-name: splash-small; }
@@ -1022,6 +1032,7 @@ button.cell { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .splash, .caret, .server-ping.pinging { animation: none; }
+  .sliding { animation-timing-function: steps(1); } /* jumps from one end to the other */
   .mc-toast.in, .mc-toast.out, .fade, .loading-screen { transition: none; }
 }
 

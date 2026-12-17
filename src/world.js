@@ -25,7 +25,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), river: rgb(0x3f86d4) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
 const WHITE = [1, 1, 1];
 // The green of Beta, for TextureLayers.dressed.
 const OLD_GREEN = {
@@ -43,15 +43,15 @@ const POOL = { tint: TINT.cave, emit: 0, liquid: "water", opaque: false }; // th
 // Snow falls past these onto what is below them.
 const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$|^toro_|^onsen_|^bamboo$/.test(n);
 // Furniture of work/map/01-furniture-wa.mjs: no snow on it, and some of it is lit from inside.
-const isFurniture = (n) => /^(wa|cloth_wa)_/.test(n);
-const isLitFurniture = (n) => /^wa_(andon|chochin|shoji_lit|vending_\w+_top)/.test(n);
+const isFurniture = (n) => /^(wa|cloth_wa|mine|cup_mine)_/.test(n);
+const isLitFurniture = (n) => /^(wa_(andon|chochin|shoji_lit|vending_\w+_top)|mine_(lamp|helmets|stove|table)$)/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 // What roofs are laid with. Tiles are always a roof, timber and sandstone only high above the streets.
 const isRoofing = (n, y) => (/^(red_)?nether_brick|^(cracked_)?deepslate_tile|^nether_wart_block$|^netherrack$/.test(n) && y > 52) || (/^(dark_oak|spruce|crimson|sandstone|smooth_sandstone|end_stone_brick|red_sandstone)_(stairs|slab|planks)$/.test(n) && y > 55);
 
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
-  if (isLitFurniture(name)) return /shoji|vending/.test(name) ? 9 : 12;
+  if (isLitFurniture(name)) return /shoji|vending|helmets|table/.test(name) ? 9 : 12;
   if (/^screen/.test(name)) return 8;
   if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit_lamp|toro_)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs)
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
@@ -75,6 +75,7 @@ function tintFor(name, props) {
   if (dye === "wa") return rgb(0xd9dfab);
   if (DYES[dye]) return rgb(DYES[dye]);
   if (name.startsWith("savanna_")) return TINT.savanna; // under the dome of Genesis it is another climate
+  if (props?.lush) return /grass/.test(name) ? TINT.lush : TINT.lushleaf; // down in the cave it is never winter
   if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
   if (isWater(name)) return props?.warm ? TINT.warm : props?.river ? TINT.river : TINT.water;
   if (name === "wreath") return TINT.spruce;

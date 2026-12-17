@@ -12,6 +12,8 @@ const RULES = [
   ["glass", "icicle_\\w+|globe|bulbs?_\\w+|ball_\\w+|screen_\\w+"], ["wool", "(gift|present|rug|cushion)_\\w+|scratcher|deer|candy|cloth_\\w+"], ["wood", "head_\\w+"], ["decorated_pot", "cup|bowl"], ["grass", "wreath"], ["slime_block", "fish"], ["wood", "armor_stand(_bare)?|bed_\\w+|warning|notice_sign|lucky_block"], ["metal", "pickaxes|bell_frame"], ["wool", "party_cake"], ["stone", "wishing_well|toro_\\w+"],
   // the furniture of work/map/01-furniture-wa.mjs
   ["wool", "tatami_wa_\\w*carpet|noren_wa_\\w+|scroll_wa_\\w+|kotatsu_wa_\\w+|wa_(sack\\w*|byobu_\\w)"], ["wood", "boards_wa_\\w*carpet|cup_wa_(geta|ledger|mill)"], ["decorated_pot", "cup_wa_\\w+"], ["anvil", "wa_(dumbbells|barbell|kettlebells|kettle)"], ["iron", "wa_vending_\\w+"], ["stone", "wa_(toro|tsukubai)"], ["wood", "wa_\\w+"],
+  // what the miners left standing about (work/map/01-furniture-mine.mjs)
+  ["wool", "mine_(sacks|cot_\\w+)|cup_mine_rope"], ["iron", "mine_(tub_\\w+|stove|pipe|lamp|helmets|buckets)"], ["wood", "mine_\\w+|cup_mine_map"],
   // the hot spring (work/map/87-garden.mjs)
   ["wool", "onsen_(noren_\\w+|towels|ropes)"], ["wood", "onsen_(shelf|buckets?|geta\\w*|umbrella)"], ["bamboo_wood", "onsen_shishi_\\w+"],
   // silence

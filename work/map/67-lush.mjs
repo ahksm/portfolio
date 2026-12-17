@@ -21,7 +21,7 @@ const KEEP = [
   [[MINE.hole[0][0] - 1, 1, MINE.hole[0][2] - 1], [MINE.hole[1][0] + 1, 49, MINE.hole[1][2] + 1]],
   ...MINE.stations.map(({ set: [[a, b, c], [d, , f]], open }) => [[min(a, d) - (open === "west" ? 5 : 0), b, min(c, f) - (open === "north" ? 5 : 0)], [max(a, d) + (open === "east" ? 5 : 0), b + 7, max(c, f) + (open === "south" ? 5 : 0)]])
 ];
-const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
+export const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
 
 // The room with the portal to the dropper and the stairs to it are open to nothing here.
 const inRoom = ([x, y, z]) => x >= -7 && x <= 5 && y >= 43 && z >= 9 && z <= 18;

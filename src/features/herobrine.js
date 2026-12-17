@@ -12,13 +12,14 @@ import { SHRINE } from "../places.js";
 const TEXT = {
   shrine: { en: "Old Shrine", ru: "Старое святилище" },
   lit: { en: "It has become very quiet", ru: "Стало очень тихо" },
+  watched: { en: "Somebody is looking at you", ru: "Кто-то на вас смотрит" },
   removed: { en: "Removed Herobrine", ru: "Херобрин удалён" },
   version: { en: "Changelog, 1.21.10-hotfix-2:", ru: "Список изменений, 1.21.10-hotfix-2:" },
   burning: { en: "It is burning already. Somebody is looking at you.", ru: "Уже горит. И кто-то на вас смотрит." },
   calm: { en: "A quiet little fire. Your settings ask for less motion, and even Herobrine respects that.", ru: "Тихий маленький огонёк. В ваших настройках меньше движения, и даже Херобрин это уважает." }
 };
 const CALM = window.matchMedia("(prefers-reduced-motion: reduce)");
-const AWAY = 15; // blocks: closer than this he is not there any more
+const AWAY = 11; // blocks: closer than this he is not there any more
 const PATIENCE = 75; // seconds he waits to be found
 const MIDNIGHT = 18000;
 
@@ -29,13 +30,13 @@ export function herobrine(game) {
 
   // ---------- The figure ----------
 
-  let him = null;
+  let him = null, whites = [];
   if (entities) {
     const white = [[9, 12], [13, 12]]; // where the old skin has its eyes, two pixels each
     entities.paint("herobrine", 64, 64, (context, copy) => { copy("steve"); context.fillStyle = "#fff"; for (const [a, b] of white) context.fillRect(a, b, 2, 1); });
     entities.paint("white eyes", 8, 4, (context) => { context.fillStyle = "#fff"; context.fillRect(0, 0, 8, 4); });
-    him = entities.add("player", { skin: "herobrine", feet: [0, -40, 0], range: 90 });
-    for (const side of [-2, 2]) him.hold("head", { box: { skin: "white eyes", size: [2, 1, 0.1], uv: [0, 0], faces: [2, 1, 1] }, at: [side, -3.5, -4.06], glow: 1 });
+    him = entities.add("player", { skin: "herobrine", feet: [0, -40, 0], range: 90, glow: 0.14 }); // a little more than the dark around him
+    whites = [-2, 2].map((side) => him.hold("head", { box: { skin: "white eyes", size: [2.1, 1.2, 0.1], uv: [0, 0], faces: [2, 1, 1] }, at: [side, -3.5, -4.06], glow: 1 }));
     him.visible = false;
   }
   const eyes = new THREE.Vector3(), to = new THREE.Vector3(), ahead = new THREE.Vector3();
@@ -47,19 +48,24 @@ export function herobrine(game) {
     const far = to.length(), hit = interact.blockAlong(eyes, to.normalize(), far);
     return !hit;
   }
-  // Somewhere to stand, so many blocks away, that can be seen from here.
-  function somewhere(nearest, farthest, narrow) {
+  // Somewhere to stand, so many blocks away, that can be seen from here: at eye level rather than on a roof.
+  // sides: how far from the middle of the picture, in radians, from and to.
+  function somewhere(nearest, farthest, [from, to]) {
     eyes.copy(player.pos).y += 1.62;
-    for (let i = 0; i < 40; i += 1) {
-      const a = Math.random() * Math.PI * 2, r = between(nearest, farthest), px = Math.round(eyes.x + Math.cos(a) * r), pz = Math.round(eyes.z + Math.sin(a) * r);
-      if (narrow && (aside(px, pz) > 0.75 || aside(px, pz) < 0.12)) continue;
-      // Down from a few heights: a hill, a roof, a ledge of the cave.
-      for (const up of [2, 9, 18, -5]) {
-        const found = mobs.floorNear(px, eyes.y + up, pz, 6, 2);
-        if (found && Math.hypot(found[0] - eyes.x, found[2] - eyes.z) > AWAY + 1 && inSight(...found)) return found;
+    let best = null, found = 0;
+    for (let i = 0; i < 160 && found < 12; i += 1) {
+      const a = Math.random() * Math.PI * 2, r = between(nearest, farthest), px = Math.round(eyes.x + Math.cos(a) * r), pz = Math.round(eyes.z + Math.sin(a) * r), off = aside(px, pz);
+      if (off < from || off > to) continue;
+      for (const up of [0, 9, 18, -7]) { // a hill, a roof, a ledge of the cave
+        const place = mobs.floorNear(px, eyes.y + up, pz, 4, 2);
+        if (!place || Math.hypot(place[0] - eyes.x, place[2] - eyes.z) < AWAY + 1 || !inSight(...place)) continue;
+        const bad = Math.abs(place[1] - player.pos.y) + Math.abs(r - 17) * 0.4 + off;
+        found += 1;
+        if (!best || bad < best.bad) best = { place, bad };
+        break;
       }
     }
-    return null;
+    return best?.place ?? null;
   }
   function stand([a, b, c]) {
     him.pos.set(a, b, c);
@@ -73,6 +79,7 @@ export function herobrine(game) {
     him.yaw = Math.atan2(-dx, -dz);
     him.look.yaw = 0;
     him.look.pitch = -Math.atan2(player.pos.y - him.pos.y, Math.hypot(dx, dz));
+    for (const eye of whites) eye.size = 1 + Math.max(0, Math.hypot(dx, dz) - 14) * 0.035; // from far away the eyes are all one sees
   }
   const distance = () => Math.hypot(player.pos.x - him.pos.x, player.pos.y - him.pos.y, player.pos.z - him.pos.z);
   const watched = () => { eyes.copy(camera.position); return aside(him.pos.x, him.pos.z) < 0.5 && inSight(him.pos.x, him.pos.y, him.pos.z); };
@@ -126,14 +133,15 @@ export function herobrine(game) {
     if (!s.over) { s.mist = Math.min(1, s.mist + delta / 5); sky.setStorm(s.mist); sky.setMist(s.mist); }
     if (!s.over && s.at > 5) {
       if (!him.visible) { // a new place now and then, until there is one that can be seen
-        if ((s.next = (s.next ?? 0) - delta) < 0) { s.next = 0.5; const place = somewhere(AWAY + 4, 34, s.at < 25); if (place) stand(place); }
+        if ((s.next = (s.next ?? 0) - delta) < 0) { s.next = 0.5; const place = somewhere(AWAY + 3, 30, s.at < 9 ? [1, Math.PI] : [0, 1.1]); if (place) { stand(place); if (!s.shown) gui.actionBar(pick(TEXT.watched)); s.shown = true; } }
       } else {
         const far = distance();
         stare();
         if (watched()) { s.found += delta; s.lost = 0; } else s.lost = (s.lost ?? 0) + delta;
-        if (far < AWAY) finish(); // somebody went to look
+        if (far > 36) vanish(); // the visitor has gone elsewhere
+        else if (far < AWAY) finish(); // somebody went to look
         else if (s.found > 9 && !watched()) finish(); // looked away for a moment: gone
-        else if (!s.found && s.lost > 6) vanish(); // nobody has seen him there
+        else if (!s.found && s.lost > (s.at < 24 ? 15 : 6)) vanish(); // nobody has seen him there
       }
       if (s.at > PATIENCE) finish();
     }
@@ -176,7 +184,7 @@ export function herobrine(game) {
     if ((rest -= delta) > 0) return;
     rest = 4;
     if (player.vehicle || player.gliding || Math.random() > 0.3) return;
-    const place = somewhere(24, 40, true);
+    const place = somewhere(24, 40, [0.15, 0.75]);
     if (place) { seen = 0; stays = 12; stand(place); }
   }
 

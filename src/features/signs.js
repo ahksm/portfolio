@@ -70,7 +70,7 @@ export async function signs(game) {
   let ready = false;
   const boards = new Set();
 
-  function write({ at: [x, y, z], width, height, yaw, lines, pad = 0.1, off = 0.02 }) {
+  function write({ at: [x, y, z], width, height, yaw, lines, pad = 0.1, off = 0.02, most = Infinity }) {
     const canvas = document.createElement("canvas"), texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.magFilter = THREE.NearestFilter;
@@ -93,7 +93,7 @@ export async function signs(game) {
         const high = height - 2 * pad, long = width - 2 * pad;
         const measured = () => [rows.reduce((sum, { size, gap = 0 }) => sum + LINE * size + gap, 2), Math.max(...rows.map(({ text, size }) => measure(text) * size)) + 4];
         let [tall, wide] = measured();
-        const unit = Math.min(high / tall, long / wide); // blocks per pixel of the font
+        const unit = Math.min(most, high / tall, long / wide); // blocks per pixel of the font, most: for boards that should look alike
         // Where a long line keeps everything small, the name above it may still be large.
         const title = rows.find(({ grow }) => grow);
         while (title && (tall + LINE / 4) * unit <= high && measure(title.text) * (title.size + 0.25) * unit <= long) { title.size += 0.25; [tall] = measured(); }

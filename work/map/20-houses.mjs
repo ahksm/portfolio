@@ -93,7 +93,7 @@ function ayalito(map, { sign }) {
   map.fill([37, 54, 6], [40, 56, 10], (x, y, z) => (/barrel|lantern|dispenser/.test(map.name(x, y, z) ?? "") ? null : undefined));
   map.set(38, 54, 6, "dispenser[facing=south]"); map.set(42, 54, 9, "dispenser[facing=west]"); map.set(40, 54, 10, "dispenser[facing=north]");
   map.set(37, 54, 10, "lantern"); map.set(41, 55, 7, "cup");
-  lampPair(map, [17, 50, 4], [17, 50, 8], "z");
+  lampPair(map, [17, 50, 4], [17, 50, 4], "z"); // not by the stairs of the pavilion: the way to the seventh house
 }
 const lampPair = (map, a, b, axis) => { for (const p of [a, b]) if (!map.name(...p) && !map.name(p[0], p[1] + 1, p[2])) lamp(map, ...p, axis); };
 
@@ -137,7 +137,6 @@ function anilay(map, { sign }) {
   f.set(14, 1, 3, "cherry_slab[type=top]"); f.set(14, 1, 2, "cherry_slab[type=top]"); f.set(14, 2, 2, "cup"); f.set(14, 2, 3, "screen_site[facing=R]"); f.set(13, 1, 2, "cherry_stairs[facing=L]"); f.set(13, 1, 3, "cherry_stairs[facing=L]");
   for (const [u, v] of [[2, 7], [14, 7]]) { f.set(u, 1, v, "cherry_leaves[persistent=true]"); f.set(u, 2, v, "cherry_leaves[persistent=true]"); }
   for (const [u, v] of [[5, 3], [11, 3], [8, 5], [2, 8], [14, 5]]) hang(map, f.at(u, 0, v), 51, "lantern[hanging=true]");
-  map.festive(-1, 55, -17, "wreath[facing=south]");
 }
 // A lamp on a chain from the ceiling, two and a half blocks over the floor.
 function hang(map, [x, , z], floor, what) {

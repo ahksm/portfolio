@@ -13,7 +13,7 @@ export const WARPS = [
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. The seventh is waiting for yours.", ru: "Дома вокруг площади, по одному на проект. Седьмой ждёт ваш." } },
   { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 90,
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "The career mine: ride a minecart past every job.", ru: "Шахта карьеры: вагонетка едет мимо каждой работы." } },
-  { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [26, 34.5, 4], yaw: 270,
+  { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [19, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "The forge cave. Every ore is a skill.", ru: "Кузница в пещере. Каждая руда — навык." } },
   { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 30], yaw: 180,
     name: { en: "Contact", ru: "Контакты" }, text: { en: "The top of the tower: contacts, fireworks and elytra.", ru: "Вершина башни: контакты, салют и элитры." } },
@@ -63,7 +63,11 @@ export const HOUSES = [
 ];
 
 // The forge under the eastern house. ores: one block to mine for every skill group, in the order of portfolio.skills.
-export const FORGE = { feet: [26, 34.5, 4], yaw: 270, ores: [[27, 36, 1], [27, 36, 7], [29, 36, 1], [29, 36, 7], [31, 36, 1], [31, 36, 7], [33, 36, 1], [33, 36, 7]] };
+// sign: over the arch; stack: at the end of the hall.
+export const FORGE = {
+  feet: [19, 34.5, 4], yaw: 270, sign: { at: [20.49, 41, 4], width: 6.6, height: 1.8, yaw: 90 }, stack: { at: [38.49, 39, 4], width: 3, height: 3, yaw: 90 },
+  ores: [[24, 36, 0], [24, 36, 8], [28, 36, 0], [28, 36, 8], [32, 36, 0], [32, 36, 8], [36, 36, 0], [36, 36, 8]]
+};
 
 // The career mine in the hollow of the island. path: the rails in travel order ([x, y, z] of each rail block);
 // stations: { job: index in portfolio.experience, rail: index in path where the cart slows down, set: the little

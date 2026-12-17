@@ -15,6 +15,9 @@ export default function plaza(map) {
   // The shutters of the eastern house stood out into the street, which is only three blocks wide there.
   map.fill([17, 51, 4], [17, 52, 8], (x, y, z) => (/trapdoor/.test(map.name(x, y, z) ?? "") ? null : undefined));
 
+  // The last posts of the railings at the eastern stairs of the pavilion stood in the street.
+  for (const z of [2, 6]) map.fill([14, 51, z], [14, 53, z], null);
+
   // Three snowmen of different tempers.
   for (const [x, z, look, hat] of [[-8, 11, "east", "black_carpet"], [16, -4, "west", "red_carpet"], [5, -19, "south", "flower_pot"]]) {
     map.set(x, 50, z, "snow_block"); map.set(x, 51, z, "snow_block"); map.set(x, 52, z, `carved_pumpkin[facing=${look}]`); map.set(x, 53, z, hat);

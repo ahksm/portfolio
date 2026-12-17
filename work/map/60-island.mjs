@@ -111,6 +111,7 @@ function kamakura(map) {
   for (const z of [3, 4]) for (let a = -2; a <= 2; a += 1) RIM[2 - Math.abs(a)].forEach((state, h) => map.set(cx + a, floor + h, cz + z, state));
   map.fill([cx - 1, floor, cz + 2], [cx + 1, floor + 1, cz + 2], null);
   map.set(cx, floor + 2, cz + 4, "white_candle[lit=true]");
+  map.fill([cx - 1, floor, cz + 3], [cx + 1, floor, cz + 4], "snow[layers=1]"); // blown in
   // Inside. The middle is free: a present lies at the back wall.
   disc([cx, cz], 2.8, (x, z, d) => { if (!map.name(x, floor, z)) map.set(x, floor, z, d < 0.6 ? "red_carpet" : "white_carpet"); });
   map.set(cx - 1, floor, cz, "chabudai_tea[facing=east]"); map.set(cx - 1, floor, cz - 1, "cushion_rust"); map.set(cx - 1, floor, cz + 1, "cushion_indigo"); map.set(cx + 1, floor, cz - 2, "andon"); map.set(cx - 1, floor, cz - 2, "ny_kagami");

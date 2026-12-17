@@ -122,7 +122,11 @@ const dark = world.mouths.filter(([, , , daylight]) => daylight < 12);
 const lids = new THREE.InstancedMesh(new THREE.BoxGeometry(0.99, 0.99, 0.99), new THREE.MeshBasicMaterial({ color: 0x05060a }), dark.length);
 dark.forEach(([x, y, z], i) => lids.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y - 0.2, z)));
 world.group.add(lids);
+// The mine cannot be seen at the start: it is sent to the graphics card after the first picture, a few meshes per frame.
+const later = halves.below.slice();
+for (const mesh of later) mesh.visible = false;
 function showHalves() {
+  if (later.length && renderer.info.render.frame > 2) { for (const mesh of later.splice(0, 4)) mesh.visible = true; renderer.shadowMap.needsUpdate = true; }
   const { x, y, z } = camera.position;
   const deep = world.under(x, y, z) && !world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 18);
   if (halves.deep === deep) return;

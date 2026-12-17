@@ -4,7 +4,8 @@
 import * as THREE from "three";
 
 const PX = 16;
-const CHUNK = 26;
+const KINDS = ["solid", "cutout", "blend"];
+const CHUNK = { solid: 26, cutout: 52 }; // a mesh costs time when it is first sent to the graphics card, so there are not too many
 const DIRS = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
 const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6];
 const FACE_NAMES = ["down", "up", "north", "south", "west", "east"];
@@ -498,7 +499,9 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   let builders = new Map();
   let whole = false; // all into one mesh per kind
   const builder = (kind, below, x, y, z) => {
-    const key = whole ? kind : kind === "blend" ? `${kind}${below}` : `${kind}${below}|${Math.floor((x - lo[0]) / CHUNK)}|${Math.floor((y - lo[1]) / CHUNK)}|${Math.floor((z - lo[2]) / CHUNK)}`;
+    const size = CHUNK[kind], part = (v) => Math.floor(v / size); // see-through faces are sorted together, so they are not cut up
+    const chunk = whole || !size ? 0 : (part(x - lo[0]) * 64 + part(y - lo[1])) * 64 + part(z - lo[2]);
+    const key = (chunk * 2 + (below && !whole ? 1 : 0)) * 4 + KINDS.indexOf(kind);
     if (!builders.has(key)) builders.set(key, Object.assign(new Builder(), { kind, under: !whole && below }));
     return builders.get(key);
   };
@@ -681,13 +684,13 @@ class Builder {
   }
 
   vertex(p, n, uv, layer, frames, wave, emit, light, shade, tint) {
-    const i = this.n;
-    this.position.set(p, i * 3);
-    this.normal.set([n[0] * 127, n[1] * 127, n[2] * 127, 0], i * 4);
-    this.uv.set(uv, i * 2);
-    this.tex.set([layer, frames, wave, emit], i * 4);
-    this.light.set([light[0] * 255, light[1] * 255, light[2] * 255, shade * 255], i * 4);
-    this.tint.set([tint[0] * 255, tint[1] * 255, tint[2] * 255, 255], i * 4);
+    const i = this.n, a = i * 2, b = i * 3, c = i * 4; // written cell by cell: there are a million of these
+    this.position[b] = p[0]; this.position[b + 1] = p[1]; this.position[b + 2] = p[2];
+    this.normal[c] = n[0] * 127; this.normal[c + 1] = n[1] * 127; this.normal[c + 2] = n[2] * 127;
+    this.uv[a] = uv[0]; this.uv[a + 1] = uv[1];
+    this.tex[c] = layer; this.tex[c + 1] = frames; this.tex[c + 2] = wave; this.tex[c + 3] = emit;
+    this.light[c] = light[0] * 255; this.light[c + 1] = light[1] * 255; this.light[c + 2] = light[2] * 255; this.light[c + 3] = shade * 255;
+    this.tint[c] = tint[0] * 255; this.tint[c + 1] = tint[1] * 255; this.tint[c + 2] = tint[2] * 255; this.tint[c + 3] = 255;
     this.n += 1;
   }
 
@@ -703,7 +706,7 @@ class Builder {
     const set = (name, array, size, normalized) => g.setAttribute(name, new THREE.BufferAttribute(array.slice(0, this.n * size), size, normalized));
     set("position", this.position, 3); set("normal", this.normal, 4, true); set("uv", this.uv, 2);
     set("aTex", this.tex, 4); set("aLight", this.light, 4, true); set("aTint", this.tint, 4, true);
-    g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.index), 1));
+    g.setIndex(new THREE.BufferAttribute(new (this.n > 65535 ? Uint32Array : Uint16Array)(this.index), 1));
     g.computeBoundingSphere();
     return g;
   }

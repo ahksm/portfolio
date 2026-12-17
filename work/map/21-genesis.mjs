@@ -133,7 +133,7 @@ function way(map) {
   // Under the cherry: a cut through the rock, then the forecourt.
   for (let x = 33; x <= 43; x += 1) for (let z = -18; z <= -6; z += 1) {
     const path = x <= 36 ? z >= -12 : z <= -9;
-    if (!path || (x <= 34 && z < -9) || x + z < 20 && x < 38 && z < -12) continue;
+    if (!path || (x <= 33 && z < -9) || x + z < 20 && x < 38 && z < -12) continue;
     if (/wood$/.test(map.name(x, FLOOR + 1, z) ?? "") || /wood$/.test(map.name(x, FLOOR, z) ?? "")) continue; // the trunk and its roots stay
     const lane = x <= 36 ? z >= -11 && z - x * 0 <= -6 : z >= -15 && z <= -10;
     clear(x, z, FLOOR, 4);
@@ -145,7 +145,7 @@ function way(map) {
   for (let x = 33; x <= 36; x += 1) for (let z = -20; z <= -10; z += 1) for (let y = FLOOR; y <= 61; y += 1) if (covered(x, y, z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !map.name(x + a, y, z + b) && !covered(x + a, y, z + b))) face.push([x, y, z]);
   for (const at of face) map.set(...at, chance(...at, 224) < 0.75 ? "stone" : "mossy_cobblestone");
   // Stone lanterns along it, always one ahead.
-  for (const [x, z] of [[23, -9], [27, -5], [31, -5], [34, -9], [36, -12], [39, -16], [39, -9], [42, -18], [42, -8]]) {
+  for (const [x, z] of [[23, -9], [27, -5], [31, -5], [34, -12], [39, -16], [39, -9], [42, -18], [42, -8]]) {
     let y = FLOOR + 2; while (y > 46 && !map.name(x, y, z)) y -= 1;
     if (/leaves|wood|log|lantern|toro/.test(map.name(x, y, z) ?? "")) continue;
     map.set(x, y + 1, z, "wa_toro");

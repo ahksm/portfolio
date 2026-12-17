@@ -15,10 +15,12 @@ const ABOUT = {
   polar_bear: { names: ["Cold Start"], says: { en: ["Wakes up slowly. After that, very scalable.", "You have just stroked a polar bear. Bold release strategy."], ru: ["Просыпается долго. Зато потом отлично масштабируется.", "Вы только что погладили белого медведя. Смелая стратегия релиза."] } },
   polar_bear_baby: { names: ["Warm Cache"], says: { en: ["Warm and very small."], ru: ["Тёплый и совсем маленький."] } },
   snow_golem: { names: ["Code Freeze", "Winter Intern", "Snowflake"], says: { en: ["Pumpkin off. The face has been there all along.", "Pumpkin back on. Version rolled back."], ru: ["Тыкву сняли. А лицо там было всегда.", "Тыкву вернули. Откатились на прошлую версию."] } },
+  axolotl: { names: ["Axios", "Promise", "Async"], says: { en: ["200 OK. Grows back after any timeout.", "Not a library. Answers requests all the same.", "Lives in the lake. No cold water leaks so far."], ru: ["200 OK. Отрастает после любого таймаута.", "Не библиотека, но на запросы отвечает.", "Живёт в озере. Утечек памяти не замечено."] } },
+  bat: { names: ["autoexec.bat", "build.bat"], says: { en: ["Runs by itself. Nobody remembers why.", "Finds bugs by echo. Literally."], ru: ["Запускается сам. Зачем, уже никто не помнит.", "Находит баги по эху. Буквально."] } },
   creeper: { names: ["rm -rf"], says: { en: ["Tsss... Relax, it is a dry run.", "Aw man."], ru: ["Тссс... Спокойно, это пробный запуск.", "Aw man."] } }
 };
-const SOUNDS = { fox: "fox_ambient", wolf: "wolf_ambient", parrot: "parrot_ambient", polar_bear: "polar_bear_ambient", polar_bear_baby: "polar_bear_ambient_baby", snow_golem: null, rabbit: "rabbit_ambient", creeper: null };
-const SKINS = { rabbit: ["rabbit/white", "rabbit/white_splotched", "rabbit/brown", "rabbit/salt"], parrot: ["parrot/red_blue", "parrot/blue", "parrot/green", "parrot/yellow_blue", "parrot/grey"], wolf: ["wolf/wolf_snowy", "wolf/wolf_ashen"] };
+const SOUNDS = { fox: "fox_ambient", wolf: "wolf_ambient", parrot: "parrot_ambient", polar_bear: "polar_bear_ambient", polar_bear_baby: "polar_bear_ambient_baby", snow_golem: null, rabbit: "rabbit_ambient", bat: "bat_ambient", axolotl: "axolotl_idle_water", creeper: null };
+const SKINS = { rabbit: ["rabbit/white", "rabbit/white_splotched", "rabbit/brown", "rabbit/salt"], parrot: ["parrot/red_blue", "parrot/blue", "parrot/green", "parrot/yellow_blue", "parrot/grey"], wolf: ["wolf/wolf_snowy", "wolf/wolf_ashen"], axolotl: ["axolotl/lucy", "axolotl/cyan", "axolotl/blue"] };
 // Who lives where if places.ANIMALS does not know the kind yet: in front of one of the houses, so many blocks aside.
 const near = (project, x, z, roam = 4) => { const { feet } = HOUSES.find((h) => h.project === project).door; return { feet: [feet[0] + x, feet[1], feet[2] + z], roam }; };
 const MORE = [
@@ -30,19 +32,21 @@ const MORE = [
 ];
 
 export function animals(game) {
-  const { mobs, entities, particles, player, gui } = game;
+  const { mobs, entities, particles, player, gui, world } = game;
   if (!mobs) return;
   const { visitor } = mobs;
   const v = new THREE.Vector3();
   const count = {};
   const places = ANIMALS.filter(({ kind }) => kind !== "cat" && (ABOUT[kind] || /^(fox|wolf|rabbit)_baby$/.test(kind)));
+  const lake = places.filter(({ kind }) => kind === "axolotl");
+  if (lake.length === 1) places.push(...[1, -1].map((x) => ({ ...lake[0], feet: [lake[0].feet[0] + x, lake[0].feet[1], lake[0].feet[2]] }))); // nobody swims alone
   places.push(...MORE.filter(({ kind }) => !places.some((p) => p.kind === kind)));
 
   class Animal extends mobs.Mob {
     constructor(where) {
       const { kind } = where, family = kind.replace(/_baby$/, ""), n = count[family] = (count[family] ?? -1) + 1;
       const skin = SKINS[family]?.[n % SKINS[family].length];
-      super(kind, { feet: where.feet, yaw: where.yaw ?? between(0, 360), roam: where.roam ?? 4, skin: where.skin ?? (skin && kind === "rabbit_baby" ? `${skin}_baby` : /_baby$/.test(kind) ? undefined : skin), range: 50 });
+      super(kind, { feet: where.feet, yaw: where.yaw ?? between(0, 360), roam: where.roam ?? 4, fixed: family === "bat" || family === "axolotl", skin: where.skin ?? (skin && kind === "rabbit_baby" ? `${skin}_baby` : /_baby$/.test(kind) ? undefined : skin), range: 50 });
       this.family = family;
       this.about = ABOUT[kind] ?? ABOUT[family];
       this.doing = "idle"; this.left = between(1, 8); this.voice = between(5, 40); this.said = n; this.wary = 0; this.love = 0;
@@ -76,7 +80,7 @@ export function animals(game) {
       game.say(this.name, line);
       gui.award("pet");
       this.love = 7; this.wary = -10;
-      if (family !== "creeper") { this.stop(); this.do(family === "parrot" ? "dance" : family === "rabbit" ? "alert" : "sit", 6); }
+      if (!/creeper|bat|axolotl/.test(family)) { this.stop(); this.do(family === "parrot" ? "dance" : family === "rabbit" ? "alert" : "sit", 6); }
     }
     do(what, time) { this.doing = what; this.left = time; if (!/walk|pounce/.test(what)) this.stop(); }
 
@@ -84,6 +88,7 @@ export function animals(game) {
       const { family, pos } = this, far = this.distanceTo(visitor.pos), night = light.uNight.value > 0.5;
       this.left -= delta; this.voice -= delta; this.wary += delta; this.love -= delta;
       if (this.voice < 0) { this.voice = between(18, 60); if (far < 16 && SOUNDS[this.kind] && this.doing !== "sleep") this.say(SOUNDS[this.kind], { volume: 0.7 }); }
+      if (family === "bat" || family === "axolotl") { this.drift(delta, far); return; }
       const asleep = this.doing === "sleep";
       this.gaze = !asleep && far < 8 && this.doing !== "pounce" ? visitor.eyes : null;
       this.idle(delta);
@@ -112,6 +117,42 @@ export function animals(game) {
     }
 
     // ----- What only this kind does -----
+    // Through the water or the air of a cave, from one free place to the next.
+    drift(delta, far) {
+      const { pos, home, family } = this, swims = family === "axolotl";
+      const open = (x, y, z) => { const name = world.nameAt(Math.round(x), Math.round(y), Math.round(z)); return swims ? /^(water|seagrass|kelp)/.test(name ?? "") : !name || name === "air"; };
+      if (this.hanging) {
+        this.speeding = 0;
+        if ((far < 3 || this.left < 0) && !visitor.away) { this.hanging = false; this.say("bat_takeoff"); }
+      } else if (!this.aim || this.left < 0) {
+        this.aim = null; this.left = between(2, 5);
+        for (let i = 0; i < 8 && !this.aim; i += 1) {
+          const a = Math.random() * 6.3, r = Math.random() * this.roam, to = v.set(home.x + Math.cos(a) * r, home.y + between(-1, 1) * (swims ? 1.5 : this.roam * 0.4), home.z + Math.sin(a) * r).clone();
+          let free = true;
+          for (let k = 0; k <= 1 && free; k += 0.08) free = open(pos.x + (to.x - pos.x) * k, pos.y + (to.y - pos.y) * k, pos.z + (to.z - pos.z) * k) && (swims || open(pos.x + (to.x - pos.x) * k, pos.y + (to.y - pos.y) * k + 0.7, pos.z + (to.z - pos.z) * k));
+          if (free) this.aim = to;
+        }
+        if (swims && Math.random() < 0.35) { this.aim = null; this.left = between(1, 4); } // hovers for a while
+      }
+      if (this.aim && !this.hanging) {
+        v.copy(this.aim).sub(pos);
+        const away = v.length(), fast = (swims ? 1 : 3) * Math.min(1, away * 2);
+        if (away < 0.25) {
+          // A bat that meets a ceiling may hang itself up.
+          if (!swims && Math.random() < 0.5 && far > 5) { for (let y = Math.round(pos.y); y < pos.y + 6; y += 1) if (world.solidAt(Math.round(pos.x), y + 1, Math.round(pos.z)) && !world.boxesAt(Math.round(pos.x), y + 1, Math.round(pos.z))) { this.base = y - 0.22; pos.x = Math.round(pos.x); pos.z = Math.round(pos.z); this.hanging = true; this.left = between(15, 50); break; } }
+          this.aim = null;
+        } else {
+          v.setLength(Math.min(away, fast * delta));
+          pos.x += v.x; pos.z += v.z; this.base += v.y;
+          if (Math.hypot(v.x, v.z) > 1e-4) this.wantYaw = Math.atan2(-v.x, -v.z);
+        }
+      }
+      this.lift = this.hanging ? 0 : Math.sin(this.body.age * (swims ? 0.08 : 0.5)) * 0.06;
+      this.gaze = far < 6 && !this.aim ? visitor.eyes : null;
+      if (swims && far < 5 && !this.aim) this.faceTo(visitor.pos);
+      if (swims && this.body.seen && Math.random() < delta * 0.6) particles.burst("bubble", [pos.x, pos.y + 0.3, pos.z], { count: 1, spread: 0.2 });
+      this.pose({ swim: this.aim ? 1 : 0, hang: this.hanging ? 1 : 0 });
+    }
     // A fox that has heard something under the snow: crouches, jumps high and dives in nose first.
     fox(delta) {
       if (this.doing === "stalk" && this.left < 0.1) {

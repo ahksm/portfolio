@@ -53,15 +53,16 @@ for source, name in TOUCH.items():
     count += 1
 
 # The jar keeps the shapes of creatures in its code, so those come from the sample pack
-# as well, with the skins that differ from the jar's: foxes, rabbits and the young ones.
+# as well, with the skins that differ from the jar's (foxes, rabbits, the young ones) or come with a shape.
 # work/bundle-entities.mjs makes one picture and one small JSON of it.
 CATS = ("white", "tuxedo", "redtabby", "siamese", "britishshorthair", "calico", "persian", "ragdoll", "tabby", "jellie", "allblackcat")
 RABBITS = ("brown", "white", "black", "gold", "salt", "toast", "white_splotched")
-ENTITIES = [f"models/entity/{name}.geo.json" for name in ("allay", "cat", "baby_cat", "creeper", "fox", "baby_fox", "humanoid.custom",
+ENTITIES = [f"models/entity/{name}.geo.json" for name in ("allay", "axolotl", "bat_v2", "cat", "baby_cat", "creeper", "fox", "baby_fox", "humanoid.custom",
             "parrot", "polar_bear", "baby_polar_bear", "rabbit.v2", "baby_rabbit", "snow_golem", "villager_v2", "wolf", "baby_wolf")]
 ENTITIES += ["animations/rabbit.v2.animation.json"]
 ENTITIES += [f"textures/entity/{name}.png" for name in (
     *(f"cat/{cat}_baby" for cat in CATS), *(f"rabbit/rabbit_{coat}{age}" for coat in RABBITS for age in ("", "_baby")),
+    *(f"axolotl/axolotl_{coat}" for coat in ("lucy", "cyan", "blue")), "bat_v2",
     "fox/fox", "fox/arctic_fox", "fox/fox_baby", "fox/fox_snow_baby", "fox/fox_snow_sleep_baby", "wolf/wolf_baby", "polar_bear/polar_bear_baby")]
 for name in ENTITIES:
     target = OUT / "entities" / name

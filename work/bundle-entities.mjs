@@ -79,6 +79,9 @@ skins["snow_golem/snow_golem"] = await picture(`${JAR}/entity/snow_golem.png`);
 skins["allay/allay"] = await picture(`${JAR}/entity/allay/allay.png`);
 skins["creeper/creeper"] = await picture(`${JAR}/entity/creeper/creeper.png`);
 
+for (const coat of ["lucy", "cyan", "blue"]) skins[`axolotl/${coat}`] = await picture(`${PACK}/axolotl/axolotl_${coat}.png`);
+skins["bat/bat"] = await picture(`${PACK}/bat_v2.png`);
+
 const series = (name, n) => Array.from({ length: n }, (_, i) => `${name}_${i}`);
 const PARTICLES = ["angry", "bubble", "copper_fire_flame", "critical_hit", "damage", "drip_fall", "drip_hang", "drip_land", "enchanted_hit", "firefly", "flame", "flash",
   "glint", "glow", "heart", "lava", "nautilus", "note", "soul_fire_flame",
@@ -110,7 +113,8 @@ const MODELS = { // ours: [file, geometry]
   wolf: ["wolf", "geometry.wolf"], wolf_baby: ["baby_wolf"], rabbit: ["rabbit.v2", "geometry.rabbit.v2"], rabbit_baby: ["baby_rabbit", "geometry.rabbit.baby"],
   parrot: ["parrot", "geometry.parrot"], polar_bear: ["polar_bear", "geometry.polarbear"], polar_bear_baby: ["baby_polar_bear"],
   snow_golem: ["snow_golem", "geometry.snowgolem.v1.8"], allay: ["allay", "geometry.allay"], villager: ["villager_v2", "geometry.villager_v2"],
-  player: ["humanoid.custom", "geometry.humanoid.custom"], creeper: ["creeper", "geometry.creeper.v1.8"]
+  player: ["humanoid.custom", "geometry.humanoid.custom"], creeper: ["creeper", "geometry.creeper.v1.8"],
+  axolotl: ["axolotl", "geometry.axolotl"], bat: ["bat_v2", "geometry.bat_v2"]
 };
 const models = {};
 for (const [ours, [file, wanted]] of Object.entries(MODELS)) {

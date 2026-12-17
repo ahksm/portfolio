@@ -393,6 +393,30 @@ function creeperPose(p, e) {
   p.leg0.rx = swing(e); p.leg1.rx = swing(e, 1.4, PI); p.leg2.rx = swing(e, 1.4, PI); p.leg3.rx = swing(e);
 }
 
+// ---------- In the caves ----------
+
+// is.swim: 1 = on its way, 0 = hovers in the water.
+function axolotlPose(p, e) {
+  const { is } = e, go = is.swim ?? 0, still = 1 - go, fast = e.age * 0.33, slow = e.age * 0.075;
+  p.body.rx = mix(-0.15 + 0.075 * cos(slow), 0.13 * sin(fast) - (e.look.pitch ?? 0), go);
+  p.body.y -= 0.45 * cos(fast) * go + 0.6 * sin(slow) * still;
+  p.head.rx = -p.body.rx * mix(1, 1.8, go);
+  p.top_gills.rx = 0.8 * go + mix(0.2 * cos(slow), -0.5 * sin(fast), go);
+  const gills = mix(0.3 * cos(slow) + 0.19, 0.3 * sin(fast) + 0.9, go);
+  p.left_gills.ry = -gills; p.right_gills.ry = gills;
+  p.tail.ry = mix(0.5 * sin(slow), 0.35 * cos(fast * 0.9), go);
+  const paddle = mix(0.11 * sin(slow * 2), 0.35 * sin(fast), go), back = 0.9 * go;
+  for (const [leg, side] of [[p.left_arm, 1], [p.left_leg, 1], [p.right_arm, -1], [p.right_leg, -1]]) { leg.rz += side * (paddle - back); }
+}
+// is.hang: upside down under a ceiling, wrapped in its wings.
+function batPose(p, e) {
+  const hang = e.is.hang ?? 0, beat = cos(e.age * 0.63 * 2);
+  p.body.rx = 0.61 * (1 - hang); p.Head.rx = 0.35 * (1 - hang) + e.look.pitch * 0.5; p.feet.rx = (0.45 + beat * 0.3) * (1 - hang);
+  p.rightWing.ry = mix(0.35 + beat * 1.15, -0.17, hang); p.leftWing.ry = -p.rightWing.ry;
+  p.rightWingTip.ry = mix(0.45 + cos(e.age * 1.26 - 0.9) * 0.5, -2.1, hang); p.leftWingTip.ry = -p.rightWingTip.ry;
+  if (hang) { e.joints.all.at(0, -8.5 * hang, 0).turn(0, 0, PI * hang); p.Head.ry = e.look.yaw * hang; }
+}
+
 export const KINDS = {
   cat: { skin: "cat/tabby", size: 0.8, shadow: 0.5, eyes: 0.35, reach: 1.1, rig: CAT_RIG, pose: catPose, box: [0.75, 0.7], pace: 1.5 },
   kitten: { skin: "cat/tabby_baby", shadow: 0.25, eyes: 0.25, reach: 0.8, rig: KITTEN_RIG, pose: kittenPose, box: [0.55, 0.55], pace: 1.6 },
@@ -410,5 +434,7 @@ export const KINDS = {
   villager: { skin: "villager/none", size: 0.9375, shadow: 0.5, eyes: 1.62, reach: 1.6, rig: VILLAGER_RIG, pose: villagerPose, box: [0.75, 1.95], pace: 1.4 },
   player: { skin: "player", size: 0.9375, shadow: 0.5, eyes: 1.62, reach: 1.7, rig: PLAYER_RIG, pose: playerPose, box: [0.8, 1.85], pace: 4.3 },
   creeper: { skin: "creeper/creeper", shadow: 0.5, eyes: 1.4, reach: 1.5, rig: CREEPER_RIG, pose: creeperPose, box: [0.7, 1.7], pace: 1.6 },
+  axolotl: { skin: "axolotl/lucy", size: 0.9, shadow: 0, eyes: 0.2, reach: 1, pose: axolotlPose, box: [0.9, 0.5], pace: 1 },
+  bat: { skin: "bat/bat", shadow: 0.2, eyes: 0.4, reach: 0.9, rig: { loose: [] }, pose: batPose, box: [0.6, 0.7], pace: 3 },
   prop: { skin: "cat/tabby", shadow: 0.15, eyes: 0.2, reach: 0.6, box: [0.5, 0.5], pace: 0 } // nothing but what hold() gives it: an item on the ground
 };

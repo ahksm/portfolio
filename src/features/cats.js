@@ -118,7 +118,7 @@ export function cats(game) {
 
   class Cat extends mobs.Mob {
     constructor(who) {
-      const inside = who.where === "cafe", walker = inside ? null : roamers.shift();
+      const inside = who.where === "cafe", walker = /tree|houses/.test(who.where) ? roamers.shift() : null;
       const feet = inside ? floor() : walker?.feet ?? outside[who.where]();
       super(who.kitten ? "kitten" : "cat", { skin: `cat/${who.coat}${who.kitten ? "_baby" : ""}`, feet, yaw: between(0, 360), roam: inside ? 4.5 : walker?.roam ?? 5, range: inside ? 30 : 48 });
       this.who = who;

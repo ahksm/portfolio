@@ -130,7 +130,7 @@ export function cats(game) {
         this.body.hold("head", { box: { skin: "santa hat", size: [2, 1.6, 1.6], uv: [0, 0], faces: [2, 2, 2] }, at: [0.6, -5.4, 0], turn: [0, 0, 0.35] });
         this.body.hold("head", { box: { skin: "santa hat", size: [1.4, 1.4, 1.4], uv: [0, 8], faces: [1, 1, 1] }, at: [1.6, -6.2, 0] });
       }
-      this.touchable({ label: () => pick(who.name), tag: who.name, range: 4.5, use: () => this.click() });
+      this.touchable({ label: () => pick(who.name), tag: who.name, range: 7, shy: true, use: () => this.click() });
       this.body.think = (delta) => { this.live(delta); this.step(delta); };
     }
     get name() { return pick(this.who.name); }
@@ -143,7 +143,7 @@ export function cats(game) {
       if (this.friend) {
         this.ordered = !this.ordered;
         this.do("sit", this.ordered ? 1e9 : 0.5);
-        gui.actionBar(pick(TEXT[this.ordered ? "sit" : "up"])(this.name));
+        gui.chat(pick(TEXT[this.ordered ? "sit" : "up"])(this.name));
         this.say("cat_purreow");
         this.hearts(2);
         return;
@@ -176,8 +176,7 @@ export function cats(game) {
         friends.add(this.who.id);
         stroked.add(this.who.id);
         save();
-        game.say(this.name, pick(this.who.says));
-        gui.actionBar(pick(TEXT[before ? "fed" : "friend"])(this.name));
+        gui.chat(pick(TEXT[before ? "fed" : "friend"])(this.name));
         gui.award("pet");
         if (stroked.size >= 5) gui.award("cats");
       }, 2200);
@@ -293,7 +292,7 @@ export function cats(game) {
     prop.think = (delta) => { // lies and turns like every dropped item
       prop.yaw += delta * 2.2;
       prop.held[0].at[1] = 19 + Math.sin(prop.age * 0.1) * 1.6;
-      if (prop.age > prop.until || player.pos.distanceTo(prop.pos) < 1.1) { if (prop.age <= prop.until) { game.audio.play?.("pickup"); gui.actionBar(pick(text)); } prop.remove(); presents.delete(prop); }
+      if (prop.age > prop.until || player.pos.distanceTo(prop.pos) < 1.1) { if (prop.age <= prop.until) { game.audio.play?.("pickup"); particles.burst("glint", prop.pos, { count: 5, spread: 0.3 }); } prop.remove(); presents.delete(prop); }
     };
     prop.until = prop.age + 20 * 90;
     presents.add(prop);
@@ -318,11 +317,11 @@ export function cats(game) {
   interact.addTarget({
     object: dish.object, size: [0.75, 0.6, 0.75], offset: [0, 0.3, 0], reach: 5, label: () => pick(TEXT.bowl),
     use() {
-      if (fish) { gui.actionBar(pick(TEXT.still)); return; }
+      if (fish) { gui.chat(pick(TEXT.still)); return; }
       fish = entities.add("prop", { shadow: 0 });
       fish.hold("", { item: "item/cod", at: [0, 16, 0], turn: [0.1, 0.5, 0.55], size: 0.8 });
       game.audio.play?.("pickup");
-      gui.actionBar(pick(TEXT.took));
+      gui.chat(pick(TEXT.took));
     }
   });
   function dropFish() { fish?.remove(); fish = null; }
@@ -349,7 +348,7 @@ export function cats(game) {
   function save() { try { localStorage.setItem(KEY, JSON.stringify([...friends])); } catch { /* private mode */ } }
   game.on("entered", () => {
     const friend = herd.find((c) => c.friend);
-    if (friend) window.setTimeout(() => { gui.actionBar(pick(TEXT.back)(friend.name)); friend.hearts(4); friend.say("cat_purreow"); }, 4000);
+    if (friend) window.setTimeout(() => { gui.chat(pick(TEXT.back)(friend.name)); friend.hearts(4); friend.say("cat_purreow"); }, 4000);
   });
   // A snowball that lands near them is the best toy there is: game.emit("snowball", { x, y, z }).
   game.on("snowball", (where) => {

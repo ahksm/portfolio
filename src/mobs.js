@@ -112,7 +112,13 @@ export function createMobs(game) {
 
   // ---------- A creature on its feet ----------
 
-  const eye = new THREE.Vector3();
+  const eye = new THREE.Vector3(), ahead = new THREE.Vector3();
+  // Whether the visitor looks at a place, give or take.
+  function looking({ x, y, z }, up) {
+    eye.set(x, y + up, z).sub(game.camera.position);
+    const far = eye.length();
+    return far < 8 && Math.acos(clamp(eye.dot(game.camera.getWorldDirection(ahead)) / far, -1, 1)) < 0.08 + 0.45 / far;
+  }
   class Mob {
     // options: those of entities.add, plus roam (radius around feet).
     constructor(kind, options = {}) {
@@ -138,11 +144,18 @@ export function createMobs(game) {
     // What it does from now on, e.g. pose({ sit: 1 }); the body gets there softly.
     pose(want) { this.want = want; }
     say(name, options) { sound(name, this.pos, options); }
-    /** Makes it answer to clicks. label(), use(hit) as in interact.js; tag: a name over it, { en, ru }. */
-    touchable({ label, use, tag, range = 6, reach = 5, size }) {
+    /**
+     * Makes it answer to clicks. label(), use(hit) as in interact.js; tag: a name over it, { en, ru }.
+     * shy: the name shows only while one looks at the creature, as with the named animals of the game.
+     */
+    touchable({ label, use, tag, range = 6, reach = 5, size, shy = false }) {
       const [w, h] = size ?? this.body.type.box, k = this.body.size;
       this.untouch = game.interact.addTarget({ object: this.body.object, size: [w * k + 0.15, h * k + 0.1, w * k + 0.15], offset: [0, h * k / 2, 0], reach, label, use });
-      if (tag) this.tag = game.reader.addTag(this.body.object, h * k + 0.45, tag, { range });
+      if (!tag) return;
+      this.sign = new THREE.Object3D();
+      this.body.object.add(this.sign);
+      this.shy = shy;
+      this.tag = game.reader.addTag(this.sign, h * k + 0.45, tag, { range });
     }
     get pos() { return this.body.pos; }
     get is() { return this.body.is; }
@@ -215,6 +228,7 @@ export function createMobs(game) {
         if (this.leg.way >= length - 1e-4) { this.leg = null; this.base = to.y; if (!this.path.length) this.path = null; }
       }
       pos.y = this.base + this.lift;
+      if (this.shy) this.sign.visible = looking(pos, this.body.type.box[1] * 0.5);
       for (const key in this.want) if (!(key in this.is)) this.is[key] = 0;
       for (const key in this.is) this.is[key] = approach(this.is[key], this.want[key] ?? 0, delta * (key === "swing" ? 99 : 4.5));
       this.speed = delta ? moved / delta : 0;

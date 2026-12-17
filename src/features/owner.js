@@ -21,7 +21,6 @@ const SAYS = {
     "Крипер на худи — это юнит-тест. Молча он ещё ни разу не падал."
   ]
 };
-const REPLY = { en: "akasymov opens the book about himself...", ru: "akasymov открывает книгу о себе..." };
 
 export function owner(game) {
   const { entities, reader, interact, player, gui } = game;
@@ -51,7 +50,6 @@ export function owner(game) {
       game.audio.play?.("click", { at: me.pos });
       window.clearTimeout(opening);
       opening = window.setTimeout(() => { if (!gui.screen) game.open("about"); }, 900);
-      gui.actionBar?.(pick(REPLY));
     }
   });
   let opening = 0;

@@ -46,7 +46,7 @@ export function animals(game) {
       this.about = ABOUT[kind] ?? ABOUT[family];
       this.doing = "idle"; this.left = between(1, 8); this.voice = between(5, 40); this.said = n; this.wary = 0; this.love = 0;
       const name = this.about.names[n % this.about.names.length];
-      this.touchable({ label: () => name, tag: name, range: 7, use: () => this.click() });
+      this.touchable({ label: () => name, tag: name, range: 8, shy: true, use: () => this.click() });
       this.name = name;
       this.start?.();
       this.body.think = (delta) => { this.live(delta); this.step(delta); };

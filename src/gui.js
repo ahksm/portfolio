@@ -51,7 +51,7 @@ function onSwitch(key, fn) {
 /**
  * sections: ids of the portfolio sections. play(): enter the world or go back to it.
  * showProject(index): show a project in the world. screenChanged(name): null while playing.
- * sound(name): "click", "toast" or "challenge".
+ * sound(name): "click", "toast", "toast_out" or "challenge".
  */
 export function createGui({ portfolio, sections, play, showProject, screenChanged, sound }) {
   const { projects } = portfolio;
@@ -345,7 +345,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       $("#toasts").append(toast.node);
       void toast.node.offsetWidth; // start the slide from outside the screen
       toast.node.classList.add("in");
-      sound(toast.sound);
+      sound("toast");
+      if (toast.sound !== "toast") sound(toast.sound);
       if (toast.time) setTimeout(() => hideToast(toast), toast.time);
     }
   }
@@ -360,6 +361,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   function hideToast(toast) {
     if (waiting.includes(toast)) waiting.splice(waiting.indexOf(toast), 1);
     toast.node.classList.add("out");
+    sound("toast_out");
     setTimeout(() => {
       toast.node.remove();
       if (shown.includes(toast)) shown[shown.indexOf(toast)] = undefined;

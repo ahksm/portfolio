@@ -341,7 +341,7 @@ const game = {
 for (const feature of features) await feature(game);
 
 onChange("shaders", (mode) => { pixelScale = 1; frames.before = 0; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
-onChange("snow", (on) => { sky.snow.visible = on; });
+onChange("snow", (kind) => { sky.snow.visible = kind !== "off"; sky.snow.material.uniforms.uAmount.value = kind === "heavy" ? 1 : 0; });
 let started = false;
 onChange("time", (time) => { sky.setNight(time === "night", !started); started = true; });
 loading.tick();

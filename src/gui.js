@@ -164,18 +164,19 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       if (settings.music > 0) volume = settings.music;
       setSetting("music", settings.music > 0 ? 0 : volume);
       node.textContent = label();
-    }, { className: "wide" });
+    }, { className: "half" });
     return node;
   }
 
   // A button that steps a setting through its values.
-  function cycle(key, values, label) {
+  function cycle(key, values, label, className = "") {
     const node = button(label(settings[key]), () => {
       setSetting(key, values[(values.indexOf(settings[key]) + 1) % values.length]);
       node.textContent = label(settings[key]);
-    });
+    }, { className });
     return node;
   }
+  const snowButton = (className) => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`, className);
 
   // A phone is put into full screen by the first touch, where that is possible at all.
   let fullNode = null;
@@ -218,6 +219,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         opens("options", t("menu.options"), "half"),
         opens("contact", t("menu.offers"), "half"), // where the game has "Open to LAN"
         musicButton(),
+        snowButton("half"),
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
 
@@ -264,7 +266,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         slider("sound", t("options.sound")),
         cycle("shaders", ["auto", "fancy", "fast"], (v) => `${t("options.shaders")}: ${t(`options.shaders.${v}`)}`),
         cycle("time", ["day", "night"], (v) => `${t("options.time")}: ${t(`options.time.${v}`)}`),
-        cycle("snow", [true, false], (v) => `${t("options.snow")}: ${t(v ? "options.on" : "options.off")}`),
+        snowButton(),
         cycle("lang", ["en", "ru"], () => t("options.language")),
         opens("controls", t("options.controls")),
         fullScreenButton(),
@@ -710,7 +712,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   });
   onSwitch("lang", () => award("language"));
   onSwitch("time", (time) => { refreshHotbar(); if (time === "night") award("night"); });
-  onSwitch("snow", (snow) => { if (!snow) award("snow"); });
+  onSwitch("snow", (snow) => { if (snow === "off") award("snow"); });
   onSwitch("shaders", (mode) => { if (mode === "fancy") award("fancy"); if (mode === "fast") award("potato"); });
   document.fonts.load("8px Minecraft").then(pickSplash, () => {}); // splash widths need the font
 

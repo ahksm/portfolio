@@ -94,6 +94,11 @@ export default function mine(map) {
     }
   }
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { map.fill([lx + dx, 1, lz + dz], [lx + dx, LAKE + 1, lz + dz], "copper_block"); map.set(lx + dx, LAKE + 2, lz + dz, "lantern"); }
+  // Open above the water on all four sides, with a landing stage around it that reaches the line of the railway: nobody has to dive.
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) map.fill([lx + dx, LAKE + 1, lz + dz], [lx + dx, LAKE + 2, lz + dz], null);
+  const pier = blend({ spruce_planks: 4, dark_oak_planks: 1 });
+  map.fill([lx - 2, LAKE, lz - 2], [lx + 2, LAKE, lz + 2], (x, y, z) => (Math.max(Math.abs(x - lx), Math.abs(z - lz)) === 2 || Math.abs(x - lx) + Math.abs(z - lz) === 1 ? pier(x, y, z) : undefined));
+  map.fill([lx - 1, LAKE, lz - 4], [lx, LAKE, lz - 3], pier);
   const [[hx, hy, hz], [gx, , gz]] = MINE.hole;
   map.fill([hx, hy, hz], [gx, hy, gz], null);
   map.fill([hx - 1, 1, hz - 1], [gx + 1, LAKE, gz + 1], (x, y, z) => (hollow.has(`${x},${y},${z}`) ? "water" : undefined)); // no ice where people land

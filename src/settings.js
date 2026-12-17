@@ -5,7 +5,7 @@ const defaults = {
   lang: navigator.language?.toLowerCase().startsWith("ru") ? "ru" : "en",
   shaders: "auto", // auto | fancy | fast | off
   time: "day", // day | night
-  snow: true, // falling snow
+  snow: "light", // falling snow: light | heavy | off
   music: 0.5, // 0..1
   sound: 0.8 // 0..1
 };
@@ -16,6 +16,7 @@ function load() {
 }
 
 export const settings = { ...defaults, ...load() };
+if (typeof settings.snow === "boolean") settings.snow = settings.snow ? "light" : "off"; // saved before there was light snow
 
 export function setSetting(key, value) {
   if (settings[key] === value) return;

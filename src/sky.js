@@ -374,10 +374,10 @@ function snowfall(texture) {
   for (let x = -R; x <= R; x += 1) for (let z = -R; z <= R; z += 1) if (Math.hypot(x, z) <= R + 0.5) cells.push(x, z);
   g.setAttribute("aCell", new THREE.InstancedBufferAttribute(new Float32Array(cells), 2));
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...light, uMap: { value: texture }, uHeights: { value: null }, uArea: { value: new THREE.Vector4() } },
+    uniforms: { ...light, uMap: { value: texture }, uHeights: { value: null }, uArea: { value: new THREE.Vector4() }, uAmount: { value: 0 } }, // 0 a few flakes, 1 as thick as in the game
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
-      attribute vec2 aCell; uniform sampler2D uHeights; uniform vec4 uArea; uniform float uTime;
+      attribute vec2 aCell; uniform sampler2D uHeights; uniform vec4 uArea; uniform float uTime, uAmount;
       varying vec2 vUv; varying float vAlpha;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
@@ -388,8 +388,8 @@ function snowfall(texture) {
         vec2 to = cell - cameraPosition.xz; float dist = length(to);
         vec2 side = dist > 0.01 ? vec2(-to.y, to.x) / dist : vec2(1.0, 0.0);
         float r = hash(cell), y = mix(y0, max(y0, y1), position.y);
-        vUv = vec2(position.x + r * 4.0 + sin(uTime * 0.3 + r * 6.0) * 0.3, y * 0.25 + r * 7.0 + uTime * (0.22 + 0.1 * r));
-        vAlpha = (1.0 - dist * dist / ${((R + 0.5) ** 2).toFixed(1)}) * 0.75 * step(y0, y1) * smoothstep(0.6, 2.0, dist);
+        vUv = vec2(position.x + r * 4.0 + sin(uTime * 0.3 + r * 6.0) * 0.3, y * 0.25 + r * 7.0 + uTime * (0.22 + 0.1 * r) * mix(0.6, 1.0, uAmount));
+        vAlpha = (1.0 - dist * dist / ${((R + 0.5) ** 2).toFixed(1)}) * 0.75 * step(y0, y1) * mix(smoothstep(2.0, 4.5, dist) * step(fract(r * 37.0), 0.22), smoothstep(0.6, 2.0, dist), uAmount);
         gl_Position = projectionMatrix * viewMatrix * vec4(cell.x + side.x * position.x, y, cell.y + side.y * position.x, 1.0);
       }`,
     fragmentShader: /* glsl */`

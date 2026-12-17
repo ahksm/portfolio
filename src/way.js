@@ -55,7 +55,7 @@ export function createWay(world) {
     if (name) {
       const bubbles = name.startsWith("bubble"), ladder = CLIMB.test(name);
       if (name !== "bubble_column_down") { const up = node(x, y + 1, z); if (up) link(a, up, bubbles ? 0.4 : 2); }
-      if (name !== "bubble_column_up") { const down = node(x, y - 1, z); if (down) link(a, down, bubbles ? 0.4 : ladder ? 1.5 : 2); }
+      if (name !== "bubble_column_up") { const down = node(x, y - 1, z); if (down) link(a, down, bubbles ? 0.4 : ladder ? 1.5 : 16); } // a visitor floats: nobody is led down to the bottom if there is another way
     }
     for (const [dx, dz] of SIDES) {
       const tx = x + dx, tz = z + dz;

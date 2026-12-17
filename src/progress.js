@@ -165,6 +165,7 @@ const saved = load();
 export const progress = {
   advancements: saved.advancements ?? {}, // id -> date
   sections: saved.sections ?? [],
+  shown: saved.shown ?? [], // sections the allay has led to, read or not
   projects: saved.projects ?? [],
   days: saved.days ?? [],
   presents: saved.presents ?? [], // numbers of the opened ones

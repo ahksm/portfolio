@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { COMMITS, FORGE, HOUSES, MINE, OWNER, TOWER, WARPS } from "../places.js";
-import { progress } from "../progress.js";
+import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
 import { createWay } from "../way.js";
 
@@ -32,23 +32,27 @@ export function companion(game) {
   const goal = pos.clone(), speed = new THREE.Vector3(), ahead = new THREE.Vector3(), eye = new THREE.Vector3(), v = new THREE.Vector3();
   const title = (id) => pick(game.sections.find((s) => s.id === id).title);
   const AHEAD = 5; // blocks between the visitor and the allay on the way
-  const way = createWay(world), seen = new Set(); // places one has been led to without reading anything there
+  const way = createWay(world);
+  let place = null, arrived = false, stayed = 0; // where the stop is, whether the visitor has been there, for how long
   let known = false; // the whole island has been looked at
   let stop = null, route = null, thing = null, path = null, rest = 3, search = 0, look = 0, dance = 0, hum = 8, remove = null, spark = 0, tag = null;
 
-  // What it leads to next.
+  // What it leads to next. Every place once, whether anything has been read there or not: whoever has stood in front of
+  // it, has taken the cart or has flown past knows where it is, and nobody likes to be led round in circles.
+  const unread = () => STOPS.filter(({ id }) => !progress.sections.includes(id));
   function choose() {
-    const open = STOPS.filter(({ id }) => !progress.sections.includes(id));
-    if (open.length && open.every(({ id }) => seen.has(id))) seen.clear();
-    const next = open.find(({ id }) => !seen.has(id)) ?? null;
-    if (next === stop) { route = null; return; } // there may be another house to see now
-    stop = next; route = null; path = null;
+    const next = unread().find(({ id }) => !progress.shown.includes(id)) ?? null;
+    if (next === stop) return;
+    stop = next; place = next?.at() ?? null; route = null; path = null; arrived = false; stayed = 0;
     thing?.remove();
     thing = null;
     if (next) thing = allay.hold("", { item: `item/${WARPS.find(({ section }) => section === next.id).icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
     tag?.redraw();
   }
   choose();
+  const shown = (id) => { if (!STOPS.some((one) => one.id === id)) return; mark("shown", id); if (stop?.id === id && !arrived) { arrived = true; stayed = 0; } };
+  game.on("travelled", (warp) => shown(warp?.section));
+  game.on("riding", (on) => { if (on) shown("experience"); });
   game.on("read", () => { const before = stop; choose(); if (before !== stop) { dance = 3; rest = 3; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
 
   const target = {
@@ -57,6 +61,7 @@ export function companion(game) {
     use() {
       game.audio.play?.("allay_item_given", { at: pos.toArray() });
       particles.burst("note", [pos.x, pos.y + 0.9, pos.z], { color: new THREE.Color().setHSL(Math.random(), 1, 0.5).toArray() });
+      if (!stop && unread().length) { progress.shown.length = 0; choose(); } // asked for it: once more round what is still unread
       if (!stop) { dance = 5; game.say(pick(NAME), pick(TEXT.done)); return; }
       if (asked && performance.now() - asked < 8000) { asked = 0; game.say(pick(NAME), pick(TEXT.again)(title(stop.id))); game.travel?.to(WARPS.find(({ section }) => section === stop.id).id); return; }
       asked = performance.now();
@@ -94,7 +99,7 @@ export function companion(game) {
   }
 
   // It begins on the left: from the spawn the two countdowns are on the right.
-  let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, arrived = false, trail = 0, lost = 0, hidden = false;
+  let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, trail = 0, lost = 0, hidden = false;
   allay.think = (delta) => {
     const playing = Boolean(game.games?.running);
     if (playing !== away) { // no spectators: in a mini-game every block ahead counts
@@ -111,13 +116,16 @@ export function companion(game) {
     if (!known && !player.vehicle) known = way.grow(player.pos, 1.5);
     if (stop && (search -= delta) < 0 && known) {
       search = 0.25;
-      route ??= way.to(stop.at());
+      route ??= way.to(place);
       path = busy || reader.open ? null : route?.from(player.pos, 60) ?? null;
     }
     const leading = stop && path && rest < 0;
-    if (leading && path.length <= 4) { // here it is; whoever goes on without reading is shown the next place
-      if (!arrived) { arrived = true; dance = 2.5; }
-    } else if (arrived && (!path || path.length > 9)) { arrived = false; if (path) { seen.add(stop.id); choose(); rest = 2; } }
+    if (leading && path.length <= 4 && !arrived) { shown(stop.id); dance = 2.5; } // here it is
+    // Whoever goes on or has looked at it long enough is shown the next place.
+    if (stop && arrived && !busy && !reader.open) {
+      stayed += delta;
+      if (stayed > 25 || Math.hypot(player.pos.x - place[0], (player.pos.y - place[1]) * 1.5, player.pos.z - place[2]) > 9) { choose(); rest = 2; }
+    }
 
     if (leading && path) {
       // How far along the way it is itself, so that it turns the corners instead of flying through them.
@@ -136,7 +144,7 @@ export function companion(game) {
         particles.burst("poof", pos, { count: 6, spread: 0.2, size: 0.6 });
       }
       aim = Math.min(aim, path.length - 1);
-      const step = path[least > 5 ? aim : Math.max(0, Math.min(aim, mine + (aim > mine ? 2 : -2)))];
+      const step = path[least > 5 || Math.abs(aim - mine) <= 2 ? aim : mine + Math.sign(aim - mine) * 2];
       goal.set(step.x, step.y + (free({ x: step.x, y: step.y + 2, z: step.z }) ? 1.6 : 1.1), step.z);
       spark -= delta;
       if (spark < 0 && !arrived && path.length > 5) { // a spark runs along the ground towards the place
@@ -145,11 +153,11 @@ export function companion(game) {
         if (at) particles.burst("glitter", [at.x, at.y + 0.25, at.z], { count: 1, spread: 0.12, speed: 0.004, color: [0.35, 0.85, 1], life: 22 });
       }
     } else {
-      const place = beside(side);
-      if (player.vehicle) place.set(player.pos.x + Math.sin(player.yaw) * 2.6, player.pos.y + 1.9, player.pos.z + Math.cos(player.yaw) * 2.6); // out of sight: not in front of the stations of the ride
-      else if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
+      const spot = beside(side);
+      if (player.vehicle) spot.set(player.pos.x + Math.sin(player.yaw) * 2.6, player.pos.y + 1.9, player.pos.z + Math.cos(player.yaw) * 2.6); // out of sight: not in front of the stations of the ride
+      else if (!free(spot)) { const other = beside(-side); if (free(other)) side = -side; else spot.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
       // It stays where it is while the visitor stands and looks around.
-      if (goal.distanceTo(place) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(place);
+      if (goal.distanceTo(spot) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(spot);
     }
     if (check < 0) { check = 0.25; if (inTheWay()) dodge = 1.2; }
     v.copy(goal);

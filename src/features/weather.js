@@ -65,11 +65,12 @@ export function weather(game) {
   }
 
   function set(kind) {
+    const wasStorm = thunder;
     thunder = kind === "thunder";
     if (thunder) audio.prepare("lightning", "thunder");
     next = 2.5;
     setting = true;
-    setSetting("snow", kind !== "clear");
+    setSetting("snow", { clear: "off", thunder: "heavy" }[kind] ?? (settings.snow === "heavy" && !wasStorm ? "heavy" : "light"));
     setting = false;
   }
   onChange("snow", () => { if (!setting) thunder = false; }); // the switch in the options ends a storm, too
@@ -86,5 +87,5 @@ export function weather(game) {
     light.uFlash.value.setScalar(on && !CALM.matches ? 1.1 : 0);
     if (life <= 0) { bolt.visible = false; light.uFlash.value.setScalar(0); }
   });
-  game.weather = { set, strike, ground, get now() { return thunder ? "thunder" : settings.snow ? "snow" : "clear"; } };
+  game.weather = { set, strike, ground, get now() { return thunder ? "thunder" : settings.snow !== "off" ? "snow" : "clear"; } };
 }

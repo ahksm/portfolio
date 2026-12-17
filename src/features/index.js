@@ -8,6 +8,8 @@ import { powers } from "./powers.js";
 import { things } from "./things.js";
 import { compass } from "./compass.js";
 import { consoleCommands } from "./console.js";
+import { talk } from "./talk.js";
+import { visits } from "./visits.js";
 import { welcome } from "./welcome.js";
 import { footsteps } from "./footsteps.js";
 import { ambience } from "./ambience.js";
@@ -42,5 +44,5 @@ import { memories } from "./memories.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, blocks, forge, lush, hole, birthday, commits, parkour, dropper, tntrun, range, lucky, nostalgia, herobrine, memories, things, compass, consoleCommands
+  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, blocks, forge, lush, hole, birthday, commits, parkour, dropper, tntrun, range, lucky, nostalgia, herobrine, memories, things, compass, talk, consoleCommands, visits
 ];

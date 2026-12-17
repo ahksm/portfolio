@@ -76,17 +76,20 @@ const PAUSED = { en: "on hold", ru: "на паузе" };
 export function villagers(game) {
   const { mobs, particles, portfolio } = game;
   if (!mobs) return;
-  let opening = 0;
+  let opening = 0, asked = "";
   game.villagers = HOUSES.map(({ project, villager }) => {
     const who = PEOPLE[project], { title, paused } = portfolio.projects.find((p) => p.slug === project) ?? who;
     const called = (lang) => `${title[lang] ?? title}${paused ? ` (${PAUSED[lang]})` : ""}`;
     const mob = new mobs.Mob("villager", { skin: who.skin, feet: villager.feet, yaw: villager.yaw, roam: 0 });
     const home = mob.body.yaw, head = new THREE.Vector3();
     let said = 0, awake = 0, sound = 5 + Math.random() * 30, answer = { name: "", left: 0 };
+    const opens = () => { window.clearTimeout(opening); opening = 0; if (game.gui.screen) return; if (who.title) game.open("contact"); else game.open("projects", project); };
     mob.touchable({
       label: () => called(settings.lang),
       tag: { en: called("en"), ru: called("ru") }, range: 16,
       use() {
+        if (opening && asked === project) { opens(); return; } // a second click does not wait for the line
+        asked = project;
         const lines = pick(who.says), wait = who.asleep && awake <= 0 ? 1900 : 1500;
         game.say(pick(who.name), lines[said++ % lines.length]);
         mob.say(who.asleep ? "villager_no" : "villager_yes");
@@ -94,7 +97,7 @@ export function villagers(game) {
         answer = { name: who.asleep ? "no" : "yes", left: 1.6 };
         if (!who.asleep) particles.burst("glint", [mob.pos.x, mob.pos.y + 1.2, mob.pos.z], { count: 8, spread: [0.5, 0.8, 0.5] });
         window.clearTimeout(opening);
-        opening = window.setTimeout(() => { if (game.gui.screen) return; if (who.title) game.open("contact"); else game.open("projects", project); }, wait); // time to read the line
+        opening = window.setTimeout(opens, wait); // time to read the line
       }
     });
     let breath = 0;
@@ -113,6 +116,9 @@ export function villagers(game) {
       if (sound < 0) { sound = 15 + Math.random() * 35; if (far < 12 && !sleeping) mob.say("villager_ambient", { volume: 0.5 }); }
       mob.step(delta);
     };
-    return Object.assign(mob, { project, title });
+    // In a talk (talk.js): it wakes up and turns to the visitor; then it answers.
+    const listen = () => { window.clearTimeout(opening); opening = 0; awake = 30; };
+    const reply = () => { awake = 30; answer = { name: "yes", left: 1.6 }; mob.say("villager_yes"); };
+    return Object.assign(mob, { project, title, who: who.name, listen, answer: reply });
   });
 }

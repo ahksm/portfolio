@@ -234,7 +234,8 @@ export function createChat({ root, textWidth, touch, labels, click }) {
       past = chat.history.length; draft = "";
     }
     // On a phone there is something to read and to tap on afterwards, so the chat may stay.
-    const stay = text && chat.send(text) === "stay" && touch;
+    // In a talk it stays everywhere: an empty line or Esc ends it.
+    const then = text ? chat.send(text) : "", stay = then === "talk" || (then === "stay" && touch);
     put("");
     if (!stay) close();
     else if (text.startsWith("/") || root.classList.contains("low")) input.blur(); // room to read: the keyboard goes

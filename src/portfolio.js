@@ -89,8 +89,8 @@ export const portfolio = {
       live: "https://t.me/skachayagent",
       tags: ["Python", "aiogram", "yt-dlp", "FFmpeg", "Whisper", "Telegram Bot API"],
       blurb: {
-        en: "A bot for every day. Send it a link from YouTube, TikTok, Instagram, VK or a few hundred other sites and it sends back the video, the music or the photos. A word after the link changes the result: \"1080\", \"audio\", \"0:05-0:12\". It also names a song, turns a voice message into text and translates. In any chat: type @skachayagent and the link.",
-        ru: "Бот на каждый день. Кидаете ссылку с YouTube, TikTok, Instagram, VK и ещё сотен сайтов, он присылает видео, музыку или фото. Можно дописать после ссылки: «1080», «музон», «0:05-0:12 гифкой». Ещё узнаёт песню, расшифровывает голосовые и переводит. Работает в любом чате: @skachayagent и ссылка."
+        en: "A bot for every day. Send it a link from YouTube, TikTok, Instagram, VK or a few hundred other sites and it sends back the video, the music or the photos. A word after the link changes the result: \"1080\", \"audio\", \"0:05-0:12\". It also names a song, turns a voice message into text and translates. Works in any chat: @skachayagent and the link. Free.",
+        ru: "Бот на каждый день. Кидаете ссылку с YouTube, TikTok, Instagram, VK и ещё сотен сайтов, он присылает видео, музыку или фото. Можно дописать после ссылки: «1080», «музон», «0:05-0:12 гифкой». Ещё узнаёт песню, расшифровывает голосовые и переводит. Работает в любом чате: @skachayagent и ссылка. Бесплатно."
       }
     },
     {

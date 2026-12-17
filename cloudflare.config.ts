@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 // Static files plus a small Worker. `npm run build` writes both to .cloudflare/output/,
 // `npm run deploy` uploads them.
@@ -13,6 +13,13 @@ export default defineConfig({
     domains: ["akasymov.com", "www.akasymov.com"],
     // Files first: the Worker runs only for addresses that have no file.
     assets: { htmlHandling: "auto-trailing-slash", notFoundHandling: "404-page" },
-    env: { ASSETS: bindings.assets() }
+    env: {
+      ASSETS: bindings.assets(),
+      AI: bindings.ai(), // the residents answer (worker/talk.js)
+      DB: bindings.d1({ name: "akasymov-portfolio", id: "6fc4c673-a4e5-4e35-b23c-a95b011b6ca3" }), // visits and talks (worker/visits.js)
+      TALK_LIMIT: bindings.rateLimit({ namespace: "7001", simple: { limit: 10, period: 60 } }), // from one address
+      VISIT_LIMIT: bindings.rateLimit({ namespace: "7002", simple: { limit: 20, period: 60 } })
+    },
+    triggers: [triggers.scheduled({ schedule: "17 3 * * *" })] // old rows go
   }
 });

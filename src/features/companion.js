@@ -173,5 +173,5 @@ export function companion(game) {
     hum -= delta;
     if (hum < 0) { hum = 14 + Math.random() * 22; game.audio.play?.(thing ? "allay_ambient_with_item" : "allay_ambient_without_item", { at: pos.toArray(), volume: 0.5 }); }
   };
-  game.companion = Object.defineProperty(Object.assign(allay, { way, lead: () => { rest = 0; } }), "path", { get: () => path });
+  game.companion = Object.defineProperty(Object.assign(allay, { way, named: NAME, lead: () => { rest = 0; } }), "path", { get: () => path });
 }

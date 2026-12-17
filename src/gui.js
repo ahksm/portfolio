@@ -74,7 +74,7 @@ function onSwitch(key, fn) {
  * showProject(index): show a project in the world. screenChanged(name): null while playing.
  * sound(name): "click", "toast", "toast_out" or "challenge".
  */
-export function createGui({ portfolio, sections, play, showProject, screenChanged, fullScreen, sound }) {
+export function createGui({ portfolio, sections, play, showProject, screenChanged, fullScreen, sound, onLink }) {
   const { projects } = portfolio;
   const click = () => sound("click");
   const title = $("#start-screen");
@@ -533,6 +533,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     progress.stats.links += 1;
     if (href === portfolio.resume) award("resume");
     award("link");
+    onLink?.(href);
   }
 
   function openLink(href) {

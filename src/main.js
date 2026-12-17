@@ -55,7 +55,7 @@ let ready = false; // the world is there; before that only the menus work
 let menuOpen = true; // a menu or the title screen is open
 let playerView = null; // where the player looks, kept while the title screen has the camera
 const keys = new Set(); // codes of the keys held down
-const gui = createGui({ portfolio, sections: SECTIONS.map(({ id }) => id), play, showProject, screenChanged, fullScreen: () => fullScreen(), sound: (name) => audio.ui(name) });
+const gui = createGui({ portfolio, sections: SECTIONS.map(({ id }) => id), play, showProject, screenChanged, fullScreen: () => fullScreen(), sound: (name) => audio.ui(name), onLink: (href) => emit("link", href) });
 for (const failure of ["error", "unhandledrejection"]) {
   window.addEventListener(failure, () => { if (!window.__voxel) { gui.worldFailed(); loading.finish(); } });
 }

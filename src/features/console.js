@@ -1,6 +1,6 @@
 // The chat as a console: T or Enter opens it, / opens it with a slash. Commands come from
-// src/commands.js; plain words get an answer of akasymov's character out of a small list, with
-// a tag that says it is an automatic one.
+// src/commands.js. Plain words go to whoever stands nearest (talk.js); beside akasymov, or if nobody can
+// answer, his character says something out of a small list, with a tag that says it is an automatic one.
 import { span } from "../chat.js";
 import { commandTable } from "../commands.js";
 import { ERRORS, createParser, explain, fill, usage } from "../command-parser.js";
@@ -134,7 +134,9 @@ export function consoleCommands(game) {
     say(`<${t("chat.player")}> ${text}`);
     const now = performance.now();
     recent = [...recent.filter((time) => now - time < 8000), now];
-    if (recent.length > 5) fail(pick(TEXT.quiet)); else reply(text);
+    if (recent.length > 5) fail(pick(TEXT.quiet));
+    else if (game.talk.ask(text, () => reply(text))) return "talk";
+    else reply(text);
     return "stay";
   };
   for (const command of commandTable(game, { say, fail, piece, offer, reply })) game.commands.add(command);

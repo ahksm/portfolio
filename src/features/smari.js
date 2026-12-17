@@ -33,4 +33,5 @@ export function smari(game) {
     window.setTimeout(land, bite);
   }
   interact.addBlock(x, y, z, { label: () => pick(CAST), use: cast });
+  game.smari = { cast };
 }

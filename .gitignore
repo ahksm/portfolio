@@ -4,3 +4,4 @@ assets/minecraft/
 dist/
 .cloudflare/
 __pycache__/
+.versions/

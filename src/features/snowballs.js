@@ -98,7 +98,7 @@ export function snowballs(game) {
     window.setTimeout(() => { broken.delete(key); game.changeBlocks([{ at: [x, y, z], to: state }]); }, AWAY);
   }
   // Somebody throws one back at the visitor, from where their hand is.
-  function answer(body, up) {
+  function answer(body, up, wait = 900) {
     window.setTimeout(() => {
       from.set(body.pos.x, body.pos.y + up, body.pos.z);
       step.copy(camera.position).sub(from);
@@ -106,7 +106,7 @@ export function snowballs(game) {
       if (far > 24) return;
       step.y += far * far * 0.0068; // aims higher, the farther away
       toss(from.addScaledVector(look.copy(step).setY(0).normalize(), 0.7), step, { by: body });
-    }, 900);
+    }, wait);
   }
   function react({ who, body, kind }, ball) {
     body.hurt = 1; sore.add(body);
@@ -234,5 +234,5 @@ export function snowballs(game) {
     wait = 4; hold.used = true; gui.hideCard(); mine(aim);
   });
 
-  game.snowballs = { throw: toss, catchers, item, count: () => balls.length };
+  game.snowballs = { throw: toss, at: (body, up) => answer(body, up, 0), catchers, item, count: () => balls.length };
 }

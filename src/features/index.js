@@ -20,6 +20,7 @@ import { owner } from "./owner.js";
 import { cats } from "./cats.js";
 import { animals } from "./animals.js";
 import { companion } from "./companion.js";
+import { deeds } from "./deeds.js";
 import { minecart } from "./minecart.js";
 import { fireworks } from "./fireworks.js";
 import { snowballs } from "./snowballs.js";
@@ -49,5 +50,5 @@ import { memories } from "./memories.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, blocks, stage, smari, forge, lush, onsen, genesis, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, lucky, nostalgia, herobrine, memories, things, compass, talk, consoleCommands, visits
+  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, blocks, stage, smari, forge, lush, onsen, genesis, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, lucky, nostalgia, herobrine, memories, things, deeds, compass, talk, consoleCommands, visits
 ];

@@ -530,6 +530,13 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     updateXp();
   }
 
+  // One that nobody has written: what a villager hands out in the chat. It is not counted.
+  function mockAward(title) {
+    const lines = wrap(title, 125), name = el("p", { className: "name", textContent: lines.join("\n") });
+    if (lines.length > 1) name.style.top = px(15 - lines.length * 4.5);
+    showToast(el("div", { className: `mc-toast ${lines.length > 1 ? "long" : ""}` }, itemIcon("emerald"), el("p", { className: "kind challenge", textContent: t("toast.challenge") }), name), 5600, "challenge");
+  }
+
   // ---------- What the visitor has seen ----------
 
   // A page of a section's panel was opened; project is its slug if the page shows one.
@@ -728,7 +735,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   return {
     get screen() { return screen; },
     get atTitle() { return atTitle; },
-    open, back, close, toTitle, award, pageRead, openLink, askLink, linkOpened, setReading, fullScreenChanged, tutorial, box, chat: box.add,
+    open, back, close, toTitle, award, mockAward, pageRead, openLink, askLink, linkOpened, setReading, fullScreenChanged, tutorial, box, chat: box.add,
     // A screen of a feature: build() returns its elements, left() runs when it goes.
     addScreen(name, build, left) { SCREENS[name] = () => { if (left) leaving = left; return build({ button, el, texture }); }; },
     pauseButtons(fn) { extras = fn; },

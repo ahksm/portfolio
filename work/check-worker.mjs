@@ -1,7 +1,8 @@
 // Tries the Worker's talk and visits in Node: the database is SQLite in memory, the models are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { deedsIn } from "../worker/deeds.js";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
@@ -10,7 +11,8 @@ import { describe, parse } from "../worker/visits.js";
 
 function database() {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(new URL("../worker/migrations/0001_visits.sql", import.meta.url), "utf8"));
+  const all = new URL("../worker/migrations/", import.meta.url);
+  for (const file of readdirSync(all).sort()) db.exec(readFileSync(new URL(file, all), "utf8"));
   const prepare = (sql) => {
     const run = (values) => ({
       first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: async () => db.prepare(sql).run(...values)
@@ -45,6 +47,11 @@ const tests = {
     assert.equal(tidy("HOW TO ANSWER - one line", "smari", "prompt?"), "");
     assert(tidy(`${"Слово слово слово. ".repeat(40)}`, "smari", "").length <= 301);
   },
+  "deeds are taken out of the line"() {
+    { const { text, deeds } = deedsIn("Ладно. [leave]", "allay"); assert.equal(text.trim(), "Ладно."); assert.deepEqual(deeds, [["leave"]]); }
+    assert.deepEqual(deedsIn("Лови [gift cookie][award Спорщик года] [night]", "smari").deeds, [["gift", "cookie"], ["award", "Спорщик года"]]);
+    assert.deepEqual(deedsIn("Нет [format disk] [gift tnt]", "smari").deeds, []);
+  },
   async "the quicker good answer wins"() {
     const env = { AI: models({ qwen: says("q"), gemma: says("g") }) };
     assert.equal((await reply(env, one, { patience: 20 })).line, "q");
@@ -62,7 +69,7 @@ const tests = {
     const env = { AI: models({ qwen: says("Кидайте ссылку."), gemma: says("g") }), DB: database() }, id = "a".repeat(20);
     const body = { who: "smari", lang: "ru", visit: id, messages: [{ me: true, text: "что умеешь?" }] };
     const answer = await call(env, post("/api/talk", body));
-    assert.deepEqual([answer.status, await answer.json()], [200, { text: "Кидайте ссылку." }]);
+    assert.deepEqual([answer.status, await answer.json()], [200, { text: "Кидайте ссылку.", deeds: [] }]);
     assert.equal(env.DB.db.prepare("SELECT question FROM talks").get().question, "что умеешь?");
     assert.equal((await call(env, post("/api/talk", body, { Origin: "https://evil.example" }))).status, 403);
     assert.equal((await call(env, post("/api/talk", "{"))).status, 400);

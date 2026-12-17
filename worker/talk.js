@@ -1,13 +1,19 @@
-// POST /api/talk { who, lang, visit?, messages: [{ me: true | false, text }] } -> { text }.
+// POST /api/talk { who, lang, visit?, now?, messages: [{ me: true | false, text }] } -> { text, deeds: [[name, word?], ...], picture? }.
+// now: what is going on around the visitor, [time, weather, what the one asked is doing]; deeds: see worker/deeds.js.
 // A villager answers through Workers AI. Qwen speaks the better Russian but is often busy, so
 // after a few seconds Gemma is asked too and the first good answer wins. Whatever goes wrong is
 // answered with an error, and the page falls back to its own lines.
+import { deedsIn, written } from "./deeds.js";
 import { PEOPLE, instructions } from "./people.js";
 
 const QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26b-a4b-it";
-// Both models together stay below the free 10,000 neurons a day: a reply costs about 70 with Qwen and 14 with Gemma.
-const DAILY = { qwen: 80, all: 360, visit: 60 };
+// Both models together stay below the free 10,000 neurons a day: a reply costs about 125 with Qwen and 27 with Gemma.
+const DAILY = { qwen: 40, all: 200, visit: 60 };
 const PATIENCE = 4500, LIMIT = 13000; // ms: before Gemma is asked as well; before the visitor hears nothing more
+const NOW = [
+  { day: "it is day", sunset: "the sun is going down", night: "it is night" }, { clear: "clear sky", snow: "it snows", thunder: "a thunderstorm" },
+  { home: "you are at your place", follow: "you go along with the visitor", stay: "you wait where the visitor told you to", away: "you have gone away and hear the visitor from afar ([come] brings you back)", lead: "you are showing the visitor the way" }
+];
 const HISTORY = 8, LENGTH = 300;
 
 const sorry = (error, status) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -23,7 +29,7 @@ export function conversation(body) {
     if (messages.at(-1)?.role === role) messages.at(-1).content = `${messages.at(-1).content} ${content}`.slice(-LENGTH);
     else messages.push({ role, content });
   }
-  return messages.at(-1)?.role === "user" ? { who: body.who, lang: body.lang === "ru" ? "ru" : "en", messages } : null;
+  return messages.at(-1)?.role === "user" ? { who: body.who, lang: body.lang === "ru" ? "ru" : "en", messages, now: NOW.map((words, i) => (Object.hasOwn(words, body.now?.[i]) ? words[body.now[i]] : null)).filter(Boolean).join(", ") } : null;
 }
 
 /** One line of chat out of what a model has written; "" if it cannot be used. */
@@ -34,19 +40,20 @@ export function tidy(text, who, question) {
   // Addresses that are not on the site are not to be trusted.
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
-  if (/HOW TO ANSWER|WHAT YOU KNOW|LIMITS\b|You play one character/i.test(line)) return ""; // its instructions
+  if (/HOW TO ANSWER|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b|You play one character/i.test(line)) return ""; // its instructions
   if (line.length > 320) { const end = Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark, 300))); line = end > 80 ? line.slice(0, end + 1) : `${line.slice(0, 300)}…`; }
   return line;
 }
 
-async function ask(env, model, { who, lang, messages }) {
+async function ask(env, model, { who, lang, messages, now }) {
   const result = await env.AI.run(model, {
-    messages: [{ role: "system", content: instructions(who, lang) }, ...messages],
-    max_completion_tokens: 220, temperature: 0.6, chat_template_kwargs: { enable_thinking: false }
+    messages: [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `${now ? `(Right now ${now}.)\n` : ""}${messages.at(-1).content}` }],
+    max_completion_tokens: 220, temperature: 0.8, chat_template_kwargs: { enable_thinking: false }
   });
-  const line = tidy(result?.choices?.[0]?.message?.content ?? result?.response, who, messages.at(-1).content);
+  const { text, deeds } = deedsIn(String(result?.choices?.[0]?.message?.content ?? result?.response ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), who);
+  const line = tidy(text, who, messages.at(-1).content) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
   if (!line) throw new Error(`${model}: nothing usable`);
-  return { line, model };
+  return { line, deeds, model };
 }
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -83,7 +90,7 @@ export async function talk(request, env, ctx) {
     return sorry("nobody answers", 503);
   }
   if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO talks (visit, at, who, question, answer, model, ms) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(visit, started, asked.who, asked.messages.at(-1).content, said.line, said.model === QWEN ? "qwen" : "gemma", Date.now() - started).run()
+    .bind(visit, started, asked.who, asked.messages.at(-1).content, said.line + written(said.deeds), said.model === QWEN ? "qwen" : "gemma", Date.now() - started).run()
     .catch((error) => console.warn("talk:", error.message)));
-  return Response.json({ text: said.line }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ text: said.line, deeds: said.deeds }, { headers: { "Cache-Control": "no-store" } });
 }

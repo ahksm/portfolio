@@ -36,7 +36,7 @@ export function companion(game) {
   const { mobs, entities, particles, player, camera, world, interact, reader } = game;
   if (!mobs) return;
   const allay = entities.add("allay", { feet: [player.pos.x + 1.4, player.pos.y + 1.3, player.pos.z - 2.4] });
-  const { visitor } = mobs, { pos } = allay;
+  const { visitor } = mobs, { pos, size: own } = allay;
   const goal = pos.clone(), speed = new THREE.Vector3(), ahead = new THREE.Vector3(), eye = new THREE.Vector3(), v = new THREE.Vector3();
   const title = (one) => one.warp?.name ?? game.sections.find((s) => s.id === one.id).title;
   const AHEAD = 5; // blocks between the visitor and the allay on the way
@@ -59,8 +59,23 @@ export function companion(game) {
     tag?.redraw();
   }
   choose();
+  // What it has been asked to do in the chat (deeds.js). mood: null: its usual round, "quiet": along with the visitor without
+  // leading anywhere, "stay": waits at spot; gone: away until it is called.
+  let mood = null, gone = false, leaving = 0, spot_ = null, turned = 0, throwing = 0, nextBall = 0, size = 1;
+  const back = (next = null) => { mood = next; gone = false; leaving = 0; turned = 0; tag?.redraw(); };
+  function obey(name) {
+    if (name === "leave") { leaving = 2.2; mood = "quiet"; tag?.redraw(); }
+    else if (name === "come") { if (gone || mood === "stay") back("quiet"); else back(mood); goal.copy(beside(side)); dance = 1.2; }
+    else if (name === "follow") back("quiet");
+    else if (name === "stay") { back("stay"); spot_ = pos.clone(); }
+    else if (name === "dance" || name === "jump") dance = name === "dance" ? 7 : 2.5;
+    else if (name === "turn") turned = 14;
+    else if (name === "snowfight") throwing = 9;
+    else if (name === "giant" || name === "tiny" || name === "normal") { size = { giant: 4, tiny: 0.5, normal: 1 }[name]; particles.burst("poof", pos, { count: 12, spread: 0.4 }); }
+  }
   // Takes a thing to lead by; null: back to the usual round.
   function follow(id, held = true) {
+    if (id) back();
     if (wanted === id && !(arrived && stop?.id === id)) return;
     wanted = id;
     if (id && stop?.id === id) stop = null; // it has been there already: once more
@@ -102,7 +117,7 @@ export function companion(game) {
   let asked = 0, told = false;
   const reach = () => { remove = interact.addTarget(target); };
   reach();
-  const named = (lang) => (stop ? `${NAME[lang]} → ${title(stop)[lang]}` : NAME[lang]);
+  const named = (lang) => (stop && !mood ? `${NAME[lang]} → ${title(stop)[lang]}` : NAME[lang]);
   tag = reader.addTag(allay.object, 1, { get en() { return named("en"); }, get ru() { return named("ru"); } }, { range: 12 });
 
   const free = ({ x, y, z }) => !world.solidAt(Math.round(x), Math.round(y), Math.round(z)) && !world.solidAt(Math.round(x), Math.round(y + 0.5), Math.round(z));
@@ -131,7 +146,8 @@ export function companion(game) {
   // It begins on the left: from the spawn the two countdowns are on the right.
   let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, trail = 0, lost = 0, hidden = false;
   allay.think = (delta) => {
-    const playing = Boolean(settings.allay === "off" || game.games?.running || player.vehicle);
+    if (leaving > 0 && (leaving -= delta) <= 0) gone = true;
+    const playing = Boolean(settings.allay === "off" || gone || game.games?.running || player.vehicle);
     if (playing !== away) { // no spectators: in a mini-game every block ahead counts, in the cart it would hover before the stations
       away = playing;
       if (away) remove(); else { pos.copy(beside(side)); reach(); }
@@ -150,7 +166,10 @@ export function companion(game) {
       route ??= way.to(place);
       path = busy || reader.open ? null : route?.from(player.pos, 60) ?? null;
     }
-    const leading = stop && path && rest < 0;
+    if (allay.size !== size * own) { allay.size += (size * own - allay.size) * Math.min(1, delta * 4); if (Math.abs(size * own - allay.size) < 0.01) allay.size = size * own; }
+    turned -= delta;
+    if (throwing > 0) { throwing -= delta; nextBall -= delta; if (nextBall < 0) { nextBall = 0.75; game.snowballs?.at(allay, 0.3); } }
+    const leading = stop && path && rest < 0 && !mood;
     if (leading && path.length <= 4 && !arrived) { shown(stop.id); dance = 2.5; } // here it is
     // Whoever goes on or has looked at it long enough is shown the next place.
     if (stop && arrived && !busy && !reader.open) {
@@ -183,7 +202,9 @@ export function companion(game) {
         const at = path[trail + 1];
         if (at) particles.burst("glitter", [at.x, at.y + 0.25, at.z], { count: 1, spread: 0.12, speed: 0.004, color: [0.35, 0.85, 1], life: 22 });
       }
-    } else {
+    } else if (leaving > 0) goal.set(pos.x + (pos.x - player.pos.x) * 3, pos.y + 6, pos.z + (pos.z - player.pos.z) * 3);
+    else if (mood === "stay") goal.copy(spot_);
+    else {
       const spot = beside(side);
       if (!free(spot)) { const other = beside(-side); if (free(other)) side = -side; else spot.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
       // It stays where it is while the visitor stands and looks around.
@@ -194,7 +215,7 @@ export function companion(game) {
     if (dodge > 0) v.y = Math.max(v.y, player.pos.y + 2.9); // up and out of the way
     v.y += Math.sin(allay.age * 0.09) * 0.08;
 
-    if (far > 22 || pos.y < player.pos.y - 14) { pos.copy(beside(side)); goal.copy(pos); speed.set(0, 0, 0); particles.burst("poof", pos, { count: 6, spread: 0.2, size: 0.6 }); }
+    if (mood !== "stay" && !leaving && (far > 22 || pos.y < player.pos.y - 14)) { pos.copy(beside(side)); goal.copy(pos); speed.set(0, 0, 0); particles.burst("poof", pos, { count: 6, spread: 0.2, size: 0.6 }); }
     // Towards the goal like something light: quickly at first, softly at the end.
     v.sub(pos);
     const fast = Math.min(v.length() * 2.6, Math.max(5, visitor.speed * 1.5 + 2));
@@ -210,7 +231,7 @@ export function companion(game) {
     const moving = Math.hypot(speed.x, speed.z);
     allay.walk.speed = Math.min(1, moving / 5); allay.walk.at += allay.walk.speed * delta * 20;
     // On the way it looks ahead; when it waits, back at the visitor.
-    const want = moving > 1.6 ? Math.atan2(-speed.x, -speed.z) : Math.atan2(pos.x - visitor.eyes.x, pos.z - visitor.eyes.z);
+    const want = turned > 0 ? Math.atan2(visitor.eyes.x - pos.x, visitor.eyes.z - pos.z) : moving > 1.6 ? Math.atan2(-speed.x, -speed.z) : Math.atan2(pos.x - visitor.eyes.x, pos.z - visitor.eyes.z);
     allay.yaw += wrap(want - allay.yaw) * Math.min(1, delta * 6);
     look += ((moving > 1.6 ? 0 : Math.atan2(pos.y + 0.4 - visitor.eyes.y, Math.max(0.5, Math.hypot(pos.x - visitor.eyes.x, pos.z - visitor.eyes.z)))) - look) * Math.min(1, delta * 5);
     allay.look.pitch = THREE.MathUtils.clamp(look, -0.7, 0.7);
@@ -219,7 +240,8 @@ export function companion(game) {
     hum -= delta;
     if (hum < 0) { hum = 14 + Math.random() * 22; game.audio.play?.(thing ? "allay_ambient_with_item" : "allay_ambient_without_item", { at: pos.toArray(), volume: 0.5 }); }
   };
-  game.companion = Object.defineProperty(Object.assign(allay, { way, named: NAME, lead: () => { rest = 0; },
+  game.companion = Object.defineProperty(Object.assign(allay, { way, named: NAME, obey, lead: () => { rest = 0; },
     /** Leads to one of places.WARPS, whatever is in the hand. */
     follow: (id) => { const warp = WARPS.find((one) => one.id === id && !one.secret); if (warp) follow(warp.section ?? id, false); } }), "path", { get: () => path });
+  Object.defineProperty(allay, "doing", { get: () => (gone || leaving > 0 ? "away" : mood === "stay" ? "stay" : stop && path && rest < 0 && !mood ? "lead" : "follow") });
 }

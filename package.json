@@ -9,7 +9,7 @@
     "bundle-entities": "node work/bundle-entities.mjs",
     "bundle-old": "node work/bundle-old.mjs",
     "build": "node work/build-site.mjs",
-    "deploy": "npm run build && cf deploy --prebuilt",
+    "deploy": "npm run build && node work/deploy.mjs",
     "fetch-assets": "python3 -I work/fetch-minecraft-assets.py && python3 -I work/fetch-minecraft-sounds.py && python3 -I work/build-font.py && npm run bundle-models && npm run bundle-entities && npm run bundle-old"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { pick } from "../lang.js";
 import { HOUSES } from "../places.js";
 import { settings } from "../settings.js";
+import { orders } from "./deeds.js";
 
 // skin: the profession, name: who speaks in the chat, says: one line after another.
 const PEOPLE = {
@@ -100,16 +101,19 @@ export function villagers(game) {
         opening = window.setTimeout(opens, wait); // time to read the line
       }
     });
+    const told = orders(mob, { game, home: mob.pos.toArray(), yaw: home }); // what it has been asked to do in the chat
     let breath = 0;
     mob.body.think = (delta) => {
       const { visitor } = mobs, far = mob.distanceTo(visitor.pos), close = far < 8;
       awake -= delta;
       answer.left -= delta;
+      const ordered = told.step(delta);
+      if (ordered || told.doing !== "home") awake = Math.max(awake, 1);
       const sleeping = who.asleep && awake <= 0;
       mob.body.skin = sleeping ? "villager/none_asleep" : who.skin;
       mob.pose({ sleep: sleeping ? 1 : 0, [answer.name || "yes"]: answer.left > 0 ? 1 : 0, talk: answer.left > 0 ? 1 : 0 });
-      mob.gaze = close && !sleeping ? visitor.eyes : null;
-      if (close && !sleeping) mob.faceTo(visitor.pos); else mob.wantYaw = home;
+      mob.gaze = close && !sleeping && !told.turned ? visitor.eyes : null;
+      if (ordered) { if (!mob.moving && /stay|follow/.test(told.doing)) mob.faceTo(visitor.pos); } else if (close && !sleeping) mob.faceTo(visitor.pos); else if (told.doing === "home") mob.wantYaw = home;
       mob.idle(delta);
       if (sleeping) { mob.glance = null; breath -= delta; if (breath < 0 && far < 14) { breath = 2.6; mob.body.partAt("head", head, [0, -4, -6]); particles.burst("poof", head, { count: 1, spread: 0.05, speed: 0.01, size: 0.5, rise: 0.02 }); } }
       sound -= delta;
@@ -119,6 +123,7 @@ export function villagers(game) {
     // In a talk (talk.js): it wakes up and turns to the visitor; then it answers.
     const listen = () => { window.clearTimeout(opening); opening = 0; awake = 30; };
     const reply = () => { awake = 30; answer = { name: "yes", left: 1.6 }; mob.say("villager_yes"); };
-    return Object.assign(mob, { project, title, who: who.name, listen, answer: reply });
+    const obey = (name) => { if (name === "no") answer = { name: "no", left: 1.6 }; else if (name === "sleep") awake = 0; else told.obey(name); };
+    return Object.defineProperty(Object.assign(mob, { project, title, who: who.name, listen, answer: reply, obey }), "doing", { get: () => told.doing });
   });
 }

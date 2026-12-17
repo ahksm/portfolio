@@ -34,5 +34,6 @@ export function stage(game) {
     for (let k = half; k >= 1; k -= 1) { await wait(STEP); game.changeBlocks(pair(k, false)); audio.blockSound("white_wool", "break", middle); }
     busy = false;
   }
+  game.stage = { change };
   if (world.nameAt(...drum) === "taiko_mat") interact.addBlock(...drum, { label: () => pick(DRUM), use: change });
 }

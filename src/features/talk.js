@@ -57,14 +57,16 @@ export function talk(game) {
       who.mob?.listen?.();
       fetch("/api/talk", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(PATIENCE),
-        body: JSON.stringify({ who: who.id, lang: settings.lang, visit: game.talk.visit, messages: talk.slice(-KEPT) })
-      }).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`talk: ${answer.status}`)))).then(({ text: answer }) => {
+        body: JSON.stringify({ who: who.id, lang: settings.lang, visit: game.talk.visit, now: game.deeds?.now(who.mob), messages: talk.slice(-KEPT) })
+      }).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`talk: ${answer.status}`)))).then(({ text: answer, deeds = [] }) => {
         line.remove();
-        talk.push({ me: false, text: answer });
+        // What it has done stays in the talk, so that the next answer knows of it.
+        talk.push({ me: false, text: answer + deeds.map((deed) => ` [${deed.join(" ")}]`).join("") });
         gui.chat(`<${name}> `, ...parts(answer));
         who.mob?.answer?.();
         const place = who.id === "allay" && answer.match(/\/tp ([a-z]+)/); // it does not only talk about a place, it flies there
         if (place) game.companion.follow(place[1]);
+        game.deeds?.run(who.mob, deeds);
         game.emit("talked", who.id);
       }).catch(() => { line.remove(); talk.pop(); failed(); }).finally(() => { if (waiting === line) waiting = null; });
       return true;

@@ -21,6 +21,8 @@ export default function square(map) {
   rink(map);
   bell(map);
   fire(map);
+  // Stepping stones from the way to the ice and from the fire to the bell.
+  for (const [x, z] of [[4, -15], [5, -15], [6, -15], [18, -27], [19, -26], [19, -25]]) stand(map, x, 50, z, "ny_stones_carpet");
   for (const [x, y, z] of [...PRESENTS.map((p) => p.at), ...LUCKY]) if (between(x, y, z) || (z > SEAM && z <= FIRST && x >= -9 && x <= EAST)) { if (!map.name(x, y - 1, z)) throw new Error(`nothing under ${x}, ${y}, ${z}`); map.set(x, y, z, null); map.festive(x, y, z, null); }
 
   // Crumbs that the move left in the air.
@@ -78,7 +80,7 @@ function yatai(map, at, open, cloth) {
   f.fill([1, 1, 0], [3, 1, 0], "spruce_planks");
   f.fill([1, 1, 2], [3, 1, 2], "dark_oak_planks"); f.fill([1, 2, 2], [3, 3, 2], "shoji_wall[facing=F]");
   ridge(map, [x, y, z], /east|west/.test(open) ? "z" : "x", 5, "stall");
-  for (let u = -0; u <= 4; u += 1) f.set(u, 4, -1, u === 0 || u === 4 ? "chochin_red" : `cloth_banner_short_${cloth}[facing=F]`);
+  for (let u = 0; u <= 4; u += 1) f.set(u, 4, -1, u === 0 || u === 4 ? "chochin_red" : `cloth_banner_short_${cloth}[facing=F]`);
   // No snow under the eaves, and no grass where everybody stands.
   for (let u = 0; u <= 4; u += 1) for (let v = -1; v <= 3; v += 1) { const [a, b, c] = f.at(u, 0, v); map.sweep(a, c); if (v === -1) map.set(a, b, c, "packed_mud"); }
   return f;
@@ -108,7 +110,7 @@ function ricecakes(map) {
 // Sweet rice wine, hot from the kettle.
 function amazake(map) {
   const f = yatai(map, [-6, 49, -28], "east", "red");
-  f.set(3, 1, 0, "furnace[facing=F,lit=true]"); f.set(3, 2, 0, "cauldron"); f.set(1, 2, 0, "cup_tea[facing=F]"); f.set(2, 2, 0, "cup");
+  f.set(3, 1, 0, "furnace[facing=F,lit=true]"); f.set(3, 2, 0, "cauldron"); f.set(1, 2, 0, "cup_tea[facing=F]"); f.set(2, 2, 0, "daruma[facing=F]");
   f.set(1, 1, 2, "ny_keg_indigo[facing=F]"); f.set(2, 1, 2, "ny_keg_red[facing=F]"); f.set(3, 1, 2, "ny_keg_pine[facing=F]");
 }
 

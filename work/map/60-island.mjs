@@ -153,7 +153,7 @@ function shrine(map) {
 function gates(map) {
   gate(map, [-5, 50, 18], "x", 1, "indigo"); // the dropper
   gate(map, [-21, 55, 17], "z", 2, "green"); // the parkour
-  gate(map, [17, 51, 15], "x", 2, "ochre"); // the wood with the hut
+  gate(map, [17, 51, 15], "x", 2, "ochre", 0); // the wood with the hut, beside the board of the free house
   gate(map, [9, 50, -21], "x", 2, "red"); // the snowballs
   // In the mine, before the floors that fall away.
   for (const s of [-1, 1]) { map.fill([13 + s * 2, 31, 5], [13 + s * 2, 34, 5], "tnt"); map.set(13 + s * 2, 35, 5, "lantern"); }

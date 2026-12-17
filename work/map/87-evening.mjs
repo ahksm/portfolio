@@ -12,7 +12,7 @@ export default function evening(map) {
   garland(map, [-18, 58.2, -1], [-5, 58.2, -1], { sag: 1.7 }); garland(map, [-18, 58.2, 9], [-5, 58.2, 9], { sag: 1.7 });
   garland(map, [7, 58.2, 9], [17, 58.2, 9], { sag: 1.5 });
   eaves(map); icicles(map);
-  kadomatsu(map, [[-18, 50, 1, "east"], [-18, 50, 8, "east"], [17, 50, 3, "west"], [17, 50, 9, "west"]]);
+  kadomatsu(map, [[-18, 50, 1, "east"], [-18, 50, 8, "east"], [17, 50, 3, "west"], [17, 50, 9, "west"], [-5, 50, -33, "south"], [1, 50, -33, "south"]]);
 }
 
 const roof = (map, x, y, z) => { const n = map.name(x, y, z); return n && ROOF.test(n) && !NOT.test(n); };

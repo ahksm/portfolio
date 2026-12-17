@@ -123,6 +123,7 @@ best result. A game describes itself with `game.games.add({ id, name, begin, tic
 one more function in `SURPRISES`. Blocks that come and go are put by `src/blocks.js`; a state that stands nowhere on
 the map has to be asked for with `map.need("sand")` in `work/map/70-games.mjs` or `86-lucky.mjs`. After a change of
 the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: they play both through without a browser.
+`node work/check-views.mjs` says what stands between the places where one arrives and the boards and the clock.
 
 ## Commands
 

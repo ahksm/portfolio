@@ -185,14 +185,14 @@ export const glimmer = (map, x, y, z, what, level = 11) => { stand(map, x, y, z,
 export const post = (map, x, y, z, high) => { map.set(x, y, z, "roof_post_foot"); if (high > 1) map.fill([x, y + 1, z], [x, y + high - 1, z], "roof_post"); };
 /**
  * A gate in the one style of the island: two posts, a beam, a little roof, a short cloth in the colour of what is behind it.
- * at: the middle of the way, its lowest free block; axis: along which the gate stands; wide: from the middle to a post.
+ * at: the middle of the way, its lowest free block; axis: along which the gate stands; wide: from the middle to a post; over: how far the roof comes out.
  */
-export function gate(map, [x, y, z], axis, wide, cloth) {
+export function gate(map, [x, y, z], axis, wide, cloth, over = 1) {
   const at = (k, h) => (axis === "x" ? [x + k, y + h, z] : [x, y + h, z + k]);
   for (const s of [-1, 1]) post(map, ...at(s * wide, 0), 3);
   map.fill(at(-wide, 3), at(wide, 3), `stripped_dark_oak_log[axis=${axis}]`);
   for (let k = -wide + 1; k < wide; k += 1) { map.fill(at(k, 0), at(k, 1), null); map.set(...at(k, 2), `cloth_banner_short_${cloth}[facing=${axis === "x" ? "south" : "east"}]`); }
-  ridge(map, at(axis === "x" ? -wide - 1 : wide + 1, 4), axis, wide * 2 + 3, "gate");
+  ridge(map, at(axis === "x" ? -wide - over : wide + over, 4), axis, (wide + over) * 2 + 1, "gate");
 }
 // A lamp post, two blocks high.
 export const lampPost = (map, x, y, z) => { stand(map, x, y, z, "dark_oak_fence"); map.set(x, y + 1, z, "ny_lit_lamp"); };

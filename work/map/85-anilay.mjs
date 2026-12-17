@@ -3,6 +3,7 @@
 // Built after 82-north.mjs has moved the house, so everything here is where it is in the game.
 import { STAGE } from "../../src/places.js";
 import { tatami } from "./01-wa.mjs";
+import { chance } from "../map-lib.mjs";
 
 const [BLACK, RED, , , BLUE, PURPLE, , , , PINK, , YELLOW, , , , WHITE] = [...Array(16).keys()]; // dyes
 const X = [-11, 5], Z = [-49, -40]; // the hall, inside its walls
@@ -23,11 +24,16 @@ export default function anilay(map) {
 // ---- Before the house: a red gate, two foxes, steps, the name between the windows ----
 function yard(map, put, wall) {
   for (const y of [50, 51, 52, 53, 54]) for (const x of [-3]) for (const z of [-31, -30, -29]) if (/fence|slab|wall|lantern/.test(map.name(x, y, z) ?? "")) put(x, y, z, null); // a lamp stood in the way to the gate
-  const z = -32;
-  for (const x of [-4, 0]) { put(x, 50, z, "torii_foot"); for (const y of [51, 53]) put(x, y, z, "torii_post"); put(x, 52, z, "torii_tie_post"); }
-  for (const x of [-3, -2, -1]) { put(x, 52, z, "torii_tie"); put(x, 51, z, "string_rope"); }
-  put(-5, 52, z, "torii_tie_left"); put(1, 52, z, "torii_tie_right"); put(-2, 53, z, "torii_strut");
-  wall([-5, 54, z], [1, 54, z], "torii_top"); put(-6, 54, z, "torii_top_left"); put(2, 54, z, "torii_top_right");
+  const z = -33;
+  // High enough that the door is seen below the tie beam and the name above the roof of the gate.
+  for (const x of [-4, 0]) { put(x, 50, z, "torii_foot"); for (const y of [51, 52, 54]) put(x, y, z, "torii_post"); put(x, 53, z, "torii_tie_post"); }
+  for (const x of [-3, -2, -1]) put(x, 53, z, "torii_tie");
+  put(-5, 53, z, "torii_tie_left"); put(1, 53, z, "torii_tie_right");
+  wall([-5, 55, z], [1, 55, z], "torii_top"); put(-6, 55, z, "torii_top_left"); put(2, 55, z, "torii_top_right");
+  wall([-4, 49, -33], [0, 49, -30], (x, y, c) => (/grass|dirt|snow|mud/.test(map.name(x, y, c) ?? "") ? (chance(x, y, c, 171) < 0.7 ? "polished_andesite" : "stone_bricks") : undefined));
+  for (let x = -4; x <= 0; x += 1) for (let c = -33; c <= -30; c += 1) map.sweep(x, c);
+  // Raw ground showed beside the new steps: a dry stone wall in two terraces.
+  wall([2, 50, -36], [8, 51, -33], (x, y, c) => (/^(grass_block|dirt|cyan_terracotta)$/.test(map.name(x, y, c) ?? "") ? ["andesite", "stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks"][Math.floor(chance(x, y, c, 172) * 4)] : undefined));
   // Steps up to the door, a stone on each side with a fox on it.
   for (let x = -4; x <= 0; x += 1) { put(x, 50, -34, "polished_andesite_stairs[facing=north]"); put(x, 50, -35, "polished_andesite"); put(x, 51, -35, "polished_andesite_stairs[facing=north]"); }
   put(1, 50, -35, "cracked_stone_bricks"); put(1, 51, -35, "polished_andesite"); put(1, 50, -34, "polished_andesite"); put(1, 51, -34, "polished_andesite");
@@ -35,7 +41,7 @@ function yard(map, put, wall) {
   // The door, its little roof, a curtain with the sign of the fox.
   wall([-3, 52, -36], [-1, 53, -36], null);
   for (let x = -5; x <= 1; x += 1) put(x, 55, -35, "dark_oak_stairs[facing=north]");
-  for (const x of [-3, -2, -1]) put(x, 54, -35, `cloth_banner_noren_rust${x === -2 ? "_mark" : ""}`);
+  for (const x of [-3, -2, -1]) put(x, 54, -35, `cloth_banner_noren_cream${x === -2 ? "_mark" : ""}`);
   for (const x of [-5, -4, 0, 1]) put(x, 54, -35, x === -5 || x === 1 ? "spruce_fence" : "chochin_red");
   ["left", "mid", "right"].forEach((part, i) => { put(-3 + i, 59, -35, `kanban_top_${part}`); put(-3 + i, 58, -35, `kanban_low_${part}`); }); // the eaves are its roof
   // Flags on poles beside it, as before every theatre.
@@ -85,7 +91,8 @@ function stage(map, put, wall) {
   wall([-6, 56, -49], [2, 56, -49], "dark_oak_slab[type=bottom]");
   for (let x = STAGE.curtain.from[0]; x <= STAGE.curtain.to[0]; x += 1) put(x, 57, -47, `cloth_banner_valance_${STAGE.curtain.colours[(x - STAGE.curtain.from[0]) % 3]}`);
   const { from: [x0, y0, front], to: [x1, y1], colours } = STAGE.curtain;
-  for (const x of [x0, x1]) for (let y = y0; y <= y1; y += 1) put(x, y, front, `cloth_banner_curtain_black${y === y0 ? "_hem" : ""}`);
+  for (const x of [x0, x1]) for (let y = y0; y <= y1; y += 1) put(x, y, front, `cloth_banner_curtain_open${y === y0 ? "_hem" : ""}`);
+  wall([-6, 57, -49], [2, 59, -49], (x, y, c) => (/slab|log/.test(map.name(x, y, c) ?? "") ? undefined : `cloth_banner_curtain_${y === 57 ? "black_hem" : "black"}`)); // it is evening behind the screen
   for (const colour of colours) map.need(`cloth_banner_curtain_${colour}`, `cloth_banner_curtain_${colour}_hem`);
   for (const [at, state] of Object.entries(STAGE.scenes[0])) put(...at.split(",").map(Number), state);
   for (const scene of STAGE.scenes) map.need(...Object.values(scene));
@@ -104,7 +111,8 @@ function library(map, put, wall) {
   wall([-11, 52, -49], [-11, 54, -43], (x, y, z) => `manga_${"abcd"[(((y * 3 + z * 5) % 4) + 4) % 4]}[facing=east]`);
   wall([-10, 52, -49], [-9, 54, -49], (x, y) => `manga_${"abcd"[(((y * 2 + x * 3) % 4) + 4) % 4]}[facing=south]`);
   put(-10, 52, -46, "kotatsu_fruit[facing=south]"); put(-9, 52, -46, "kotatsu_snacks[facing=west]"); put(-9, 52, -45, "kotatsu_tea[facing=north]"); put(-10, 52, -45, "kotatsu_bare[facing=east]");
-  put(-10, 52, -47, "cushion_teal"); put(-8, 52, -46, "cushion_ochre"); put(-9, 52, -44, "cushion_indigo"); put(-10, 52, -44, "cup_manga");
+  put(-10, 52, -47, "cushion_teal_mat"); put(-8, 52, -46, "cushion_ochre_mat"); put(-9, 52, -44, "cushion_indigo_mat"); put(-10, 52, -44, "cup_manga_mat");
+  tatami(map, [-10, 52, -48], [-8, 52, -43], [-10, -48]);
   // What is sold: sweets, popcorn, tea.
   for (const z of [-41, -40]) put(-7, 52, z, "counter_lattice[facing=east]");
   put(-7, 53, -40, "cup_popcorn"); put(-7, 53, -41, "cup_tea[facing=east]");
@@ -136,7 +144,7 @@ function light(map, put) {
     put(x, y, z, `chochin_${kind}`);
     for (let h = y + 1; h < 62 && !map.name(x, h, z); h += 1) put(x, h, z, "iron_chain");
   }
-  for (const x of [-6, -4, -2, 0, 2]) put(x, 57, -46, "chochin_red"); // below the beam of the stage
+  for (const x of [-6, 2]) put(x, 57, -46, "chochin_red"); // at the posts of the stage, the valance stays free
   for (const x of [-7, -4, 0, 3]) put(x, 54, -42, "chochin_red"); // before the gallery
   for (const [x, y, z] of [[-9, 54, -46], [-9, 54, -41], [2, 54, -40], [-2, 59, -37]]) put(x, y, z, "chochin_white");
 }

@@ -20,15 +20,15 @@ export default function island(map) {
   if (wrong.length) throw new Error(`nothing under the presents or lucky blocks at ${wrong.join("; ")}`);
 }
 
-// The bubbles come up in a round of stones with a low fence, open to both sides: nothing high stands here, because the shop
+// The bubbles come up in a round of stones: nothing high stands here, because the shop
 // behind it must be seen. Next to it is the one hole that everybody is warned about.
 function well(map) {
   const [x, z] = MINE.lift;
   for (let dx = -1; dx <= 1; dx += 1) for (let dz = -1; dz <= 1; dz += 1) if (dx || dz) {
     if (!map.name(x + dx, 49, z + dz)) map.set(x + dx, 49, z + dz, "stone_bricks");
     map.sweep(x + dx, z + dz); map.fill([x + dx, 50, z + dz], [x + dx, 54, z + dz], null);
-    if (dz) map.set(x + dx, 50, z + dz, dx ? "ny_fence_post" : "ny_fence");
   }
+  map.set(x - 1, 50, z - 1, "ny_yukimi"); map.set(x - 1, 51, z - 1, "light[level=11]"); // the ring of stones and one low lantern say enough
   const [[hx, hy, hz], [gx, , gz]] = MINE.hole;
   for (let a = hx - 1; a <= gx + 1; a += 1) for (let b = hz - 1; b <= gz + 1; b += 1) {
     const ew = a < hx || a > gx, ns = b < hz || b > gz;
@@ -40,7 +40,6 @@ function well(map) {
     map.set(a, hy + 1, b, ew && ns ? "ny_fence_post" : `ny_fence[facing=${ns ? "south" : "east"}]`);
   }
   map.fill([hx, hy + 1, hz], [gx, hy + 3, gz], null);
-  map.set(hx, hy + 2, hz - 1, "warning[facing=north]");
 }
 
 // A path behind the northern house to a deck over the void.
@@ -176,12 +175,15 @@ function mineEntrance(map) {
 }
 
 // Out in the snow, away from the streets: boulders, mushrooms, small firs.
+const isLeafy = (n) => /leaves|wood$|log$|wool$|icicle|^bulb|^string|vine/.test(n);
 function scatter(map) {
   const quiet = [...HOUSES.flatMap((h) => [h.villager.feet, h.door.feet]), ...WARPS.map((w) => w.feet), SPAWN.feet, ...PRESENTS.map((p) => p.at), ...LUCKY];
   for (let x = -46; x <= 46; x += 1) for (let z = -46; z <= 46; z += 1) {
     if (Math.abs(x) < 22 && Math.abs(z) < 22) continue;
     let y = 62; while (y > 40 && !map.name(x, y, z)) y -= 1;
     if (y < 42 || y > 56 || !/^(grass_block|stone|andesite|cyan_terracotta|polished_andesite|cobblestone|clay|diorite)$/.test(map.name(x, y, z)) || quiet.some(([a, , c]) => Math.abs(a - x) < 3 && Math.abs(c - z) < 3)) continue;
+    const roofed = (h) => h < 84 && ((map.name(x, h, z) && !isLeafy(map.name(x, h, z))) || roofed(h + 1));
+    if (roofed(63)) continue; // the floor of a room is no ground
     const r = chance(x, 0, z, 42);
     if (r < 0.012) { map.fill([x, y + 1, z], [x, y + 2, z], "spruce_log"); for (const [h, w] of [[3, 2], [4, 1], [5, 1]]) disc([x, z], w + 0.3, (a, b) => { if (!map.name(a, y + h, b)) map.set(a, y + h, b, "spruce_leaves[persistent=true]"); }); map.set(x, y + 3, z, "spruce_log"); map.set(x, y + 6, z, "spruce_leaves[persistent=true]"); }
     else if (r < 0.02) map.set(x, y + 1, z, "cobblestone"); else if (r < 0.026) map.set(x, y + 1, z, "mossy_cobblestone_slab"); else if (r < 0.034) map.set(x, y + 1, z, "sweet_berry_bush[age=3]"); else if (r < 0.038) map.set(x, y + 1, z, "lantern");

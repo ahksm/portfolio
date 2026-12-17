@@ -494,6 +494,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         const type = cells[i] && palette[cells[i] - 1];
         if (!type) continue;
         const { name } = type;
+        if (name === "wheat" && swept.has((x - lo[0]) + (z - lo[2]) * sx)) break;
         if (isPlant(name)) { if (!canopy || noise(x, z, 3) > 0.35) cells[i] = 0; continue; }
         const column = (x - lo[0]) + (z - lo[2]) * sx;
         if (heights[column] < -999) heights[column] = y + 0.5;

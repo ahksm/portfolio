@@ -90,13 +90,14 @@ function yatai(map, at, open, cloth) {
 // written in the letter goes through the slot of the red box into the hopper and comes out of the barrel.
 function fisherman(map) {
   const f = yatai(map, [-6, 49, -15], "east", "indigo");
-  f.set(3, 1, 0, "jukebox"); f.set(1, 2, 0, "cup_tea[facing=F]");
+  f.set(3, 1, 0, "jukebox"); f.set(2, 2, 0, "cup_tea[facing=F]"); f.set(3, 2, 1, "light[level=13]");
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 3, 0, `ny_catch_${part}[facing=F]`));
   f.set(3, 1, 2, "barrel[facing=F]"); f.set(2, 1, 2, "barrel[facing=F]"); f.set(1, 1, 2, "barrel[facing=F]");
   for (const [u, v] of [[-1, 0], [5, 0], [5, 1]]) { const [a, b, c] = f.at(u, 0, v); map.set(a, b, c, "packed_mud"); map.sweep(a, c); }
   f.set(5, 1, 0, "hopper[facing=B]"); f.set(5, 2, 0, "ny_postbox[facing=F]"); f.set(5, 1, 1, "barrel[facing=F]");
   f.set(-1, 1, 0, "ny_tub[facing=F]");
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 6, 0, `ny_board_${part}[facing=F]`));
+  for (const x of [-9, -8]) for (let z = -18; z <= -13; z += 1) if (map.name(x, 49, z) === "grass_block") map.set(x, 49, z, "snow_block"); // a strip of summer was left behind it
   const sign = HOUSES.find((h) => h.project === "smari").sign.at, [x, y, z] = f.at(2, 6, 0);
   if (Math.abs(sign[0] - x) > 0.5 || Math.abs(sign[1] - y) > 0.7 || sign[2] !== z) throw new Error(`the board of smari is at ${x}, ${y}, ${z}`);
 }
@@ -161,12 +162,14 @@ function rink(map) {
   glimmer(map, 7, 50, -17, "ny_yukimi"); glimmer(map, 15, 50, -11, "ny_yukimi");
 }
 
-// A little belfry beside the tree.
+// A little belfry beside the tree: two posts and a roof, so that the bell hangs free, and a lantern over it.
 function bell(map) {
   const [x, y, z] = BELL.at;
-  for (let a = -1; a <= 1; a += 1) for (let b = -1; b <= 1; b += 1) { map.set(x + a, 49, z + b, "stone_bricks"); map.sweep(x + a, z + b); if (a && b) { post(map, x + a, 50, z + b, 3); map.set(x + a, 53, z + b, "stripped_dark_oak_log[axis=x]"); } else if (a || b) map.set(x + a, 53, z + b, `stripped_dark_oak_log[axis=${a ? "z" : "x"}]`); }
-  map.set(x, y - 1, z, "chiseled_stone_bricks"); map.set(x, y, z, "bell");
-  ridge(map, [x - 1, 54, z], "x", 3, "stall");
+  for (let a = -1; a <= 1; a += 1) for (let b = -1; b <= 1; b += 1) { map.set(x + a, 49, z + b, "stone_bricks"); map.sweep(x + a, z + b); }
+  for (const b of [-1, 1]) post(map, x, 50, z + b, 3);
+  map.fill([x, 53, z - 1], [x, 53, z + 1], "stripped_dark_oak_log[axis=z]");
+  map.set(x, y - 1, z, "chiseled_stone_bricks"); map.set(x, y, z, "bell"); map.set(x, 52, z, "chochin_white");
+  ridge(map, [x, 54, z - 1], "z", 3, "stall");
 }
 
 // A fire in the far corner, with a red bench under a paper umbrella.

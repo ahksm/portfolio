@@ -2,6 +2,7 @@
 // prints has moved in around it: the same picture on five screens, from the bare paper to the finished sheet. Of the second altar,
 // which was of gold, the stones are left; cloth is dyed there.
 import { tatami } from "./01-wa.mjs";
+import { chance } from "../map-lib.mjs";
 
 const [BLACK, RED, BLUE, GREY, PINK, YELLOW, SKY, ORANGE, WHITE] = [0, 1, 4, 7, 9, 11, 12, 14, 15]; // dyes
 const STAGES = [
@@ -65,6 +66,14 @@ export default function montix(map) {
   for (const [x, y, z] of [[-25, 54, -17], [-21, 54, -21], [-18, 55, -25], [-14, 54, -21], [-16, 55, -16], [-21, 55, -12]]) if (!map.name(x, y, z)) put(x, y, z, "chochin_white"); else throw new Error(`no room for a lantern at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`);
   // A long picture on the floor on the way to the painter, not finished yet.
   ["left", "mid", "right"].forEach((part, i) => put(-21 + i, 50, -14, `scroll_${part}_carpet[facing=south]`));
+
+  // ---- The long wall on the way to Sorevis: one grid of polished stone, now patched by many hands, mossy at its foot ----
+  map.fill([-17, 50, -9], [-13, 52, -2], (x, y, z) => {
+    if (map.name(x, y, z) !== "polished_andesite") return undefined;
+    const patch = chance(x >> 1, y, z >> 1, 181), one = chance(x, y, z, 182);
+    return patch < 0.42 ? (one < 0.3 ? "andesite" : one < 0.62 ? "stone_bricks" : y === 50 || one < 0.8 ? "mossy_stone_bricks" : "cracked_stone_bricks") : y === 50 && one < 0.25 ? "mossy_cobblestone" : undefined;
+  });
+  put(-12, 50, -7, "wa_toro");
 
   // ---- The name across the corner over the door ----
   [["left", -15, -14], ["mid", -14, -15], ["right", -13, -16]].forEach(([part, x, z]) => { put(x, 55, z, `kanban_se_top_${part}`); put(x, 54, z, `kanban_se_low_${part}`); });

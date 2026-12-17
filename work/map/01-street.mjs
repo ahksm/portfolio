@@ -12,7 +12,7 @@ const round = (y0, y1, r, texture, [x, z] = [8, 8]) => [box([x - r, y0, z - r * 
 const T = {
   dark: "dark_oak_planks", black: "stripped_dark_oak_log", wood: "stripped_spruce_log", boards: "spruce_planks", pale: "stripped_birch_log", bark: "spruce_log", paper: "bone_block_side", white: "white_wool", linen: "quartz_block_bottom", snow: "snow", ink: "black_wool", iron: "polished_blackstone",
   red: "red_wool", lacquer: "red_concrete", rust: "red_terracotta", amber: "orange_terracotta", mikan: "orange_concrete", indigo: "blue_wool", leaf: "moss_block", pine: "green_wool", hay: "hay_block_side", straw: "stripped_bamboo_block", green: "bamboo_block", cut: "stripped_bamboo_block_top",
-  stone: "andesite", smooth: "polished_andesite", light: "ochre_froglight_side", tile: "deepslate_tiles", water: "blue_ice", steel: "iron_block",
+  stone: "andesite", smooth: "polished_andesite", light: "ochre_froglight_side", tile: "deepslate_tiles", water: "blue_ice", steel: "iron_block", sky: "light_blue_wool", deep: "blue_concrete", pink: "pink_wool",
   disc: "music_disc_cat", disc2: "music_disc_blocks", picture: "painting", cod: "cod", clock: "clock_00", rod: "fishing_rod_cast"
 };
 const ITEM = /^(disc2?|picture|cod|clock|rod)$/;
@@ -98,7 +98,7 @@ export default function street(map) {
   // A low fence of bamboo canes tied with black cord; its ends are posts.
   const cane = (x) => [box([x - 0.8, 0, 7.4], [x + 0.8, 11, 9], "green")];
   const rails = (x0, x1) => [3.2, 8].flatMap((y) => [box([x0, y, 6.4], [x1, y + 1.4, 7.6], "straw")]);
-  define("ny_fence", [...rails(0, 16), ...[2.6, 7.9, 13.3].flatMap((x) => [...cane(x), ...[3, 7.8].map((y) => box([x - 1, y, 6.2], [x + 1, y + 1.8, 9.2], "ink"))])]);
+  define("ny_fence", [...rails(0, 16), ...[2.6, 7.9, 13.3].flatMap((x) => [...cane(x), ...[3.5].map((y) => box([x - 0.9, y, 6.3], [x + 0.9, y + 0.9, 9.1], "bark"))])]);
   define("ny_fence_end", [...round(0, 12.6, 2, "bark"), ...rails(8, 16), ...cane(13.3)]);
   define("ny_fence_post", [...round(0, 12.6, 2, "bark"), box([6.4, 12.6, 6.4], [9.6, 13.4, 9.6], "snow")]);
   // The snowman of two balls, with a pail on his head.
@@ -139,10 +139,12 @@ export default function street(map) {
   ]);
   // What has been caught so far, on cords under the roof.
   const caught = (x, y, what, long = 4) => [box([x - 0.2, y + 8, 7.9], [x + 0.2, y + 8 + long, 8.1], "ink"), ...["south", "north"].map((side) => flat(side, [x - 4, y, 7.9], [x + 4, y + 8, 8.1], what, [0, 0, 16, 16]))];
-  const framed = (x, y) => [box([x - 4, y, 7.4], [x + 4, y + 7, 8.6], "dark"), ...["south", "north"].map((side) => flat(side, [x - 3.6, y - 0.2, 7.3], [x + 3.6, y + 7.2, 8.7], "picture", [0, 0, 16, 16])), box([x - 0.2, y + 7, 7.9], [x + 0.2, 16, 8.1], "ink")];
-  define("ny_catch_left", [...framed(4, 6), ...caught(12, 4, "disc")]);
+  // Photos in a frame: what is in them is a few flat patches, the same from both sides. Each: x, y, width, height, colour.
+  const PHOTOS = { sea: [[0, 0, 7, 6, "sky"], [0, 0, 7, 2.2, "deep"], [4.4, 3.6, 1.6, 1.6, "mikan"], [0.8, 1.8, 2.2, 0.5, "dark"], [1.6, 2.3, 0.9, 1.5, "white"]], hill: [[0, 0, 7, 6, "pink"], [1, 0, 5, 2, "indigo"], [2, 2, 3, 1.2, "indigo"], [2.7, 3.2, 1.6, 0.8, "white"], [0, 0, 7, 0.9, "leaf"]] };
+  const framed = (x, y, photo) => [box([x - 4, y, 7.4], [x + 4, y + 7, 8.6], "dark"), ...PHOTOS[photo].flatMap(([a, b, w, h, colour], i) => { const k = 0.06 + i * 0.03; return [flat("south", [x - 3.5 + a, y + 0.5 + b, 7.4], [x - 3.5 + a + w, y + 0.5 + b + h, 8.6 + k], colour), flat("north", [x + 3.5 - a - w, y + 0.5 + b, 7.4 - k], [x + 3.5 - a, y + 0.5 + b + h, 8.6], colour)]; }), box([x - 0.2, y + 7, 7.9], [x + 0.2, 16, 8.1], "ink")];
+  define("ny_catch_left", [...framed(4, 6, "sea"), ...caught(12, 4, "disc")]);
   define("ny_catch_mid", [...caught(4, 5, "cod", 3), ...caught(12, 4, "clock")]);
-  define("ny_catch_right", [...caught(4, 4, "disc2"), ...framed(12, 6)]);
+  define("ny_catch_right", [...caught(4, 4, "disc2"), ...framed(12, 6, "hill")]);
   // A red post box: what goes in at the slot falls into the hopper below it.
   define("ny_postbox", [...round(0, 11, 5, "lacquer"), ...round(0, 1.4, 5.4, "ink"), ...round(11, 12.4, 5.8, "lacquer"), ...round(12.4, 14, 4, "lacquer"), box([4.8, 7.6, 12.2], [11.2, 8.8, 13.3], "ink"), box([5.6, 3, 12.4], [10.4, 6.2, 13.2], "paper")]);
 }

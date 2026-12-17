@@ -49,7 +49,7 @@ export default function nostalgia(map) {
     if (!map.name(wx, y, z - 1)) map.set(wx, y, z - 1, "stone");
     map.need("cobblestone");
   }
-  // The farm every village has, under glass, because it is December.
+  // The farm every village has. Somebody keeps the snow off it.
   function field() {
     const { from: [x0, y, z0], to: [x1, , z1] } = M.field, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
     ground([x0 - 1, y - 2, z0 - 1], [x1 + 1, y - 2, z1 + 1], "dirt");
@@ -58,9 +58,7 @@ export default function nostalgia(map) {
     map.fill([x0, y, z0], [x1, y, z1], (x, _, z) => (x === mx && z === mz ? null : "wheat[age=7]"));
     for (let z = z0; z <= z1 + 1; z += 1) map.set(x1 + 1, y - 1, z, "stripped_dark_oak_log[axis=z]");
     for (let x = x0 - 1; x <= x1; x += 1) map.set(x, y - 1, z1 + 1, "stripped_dark_oak_log[axis=x]");
-    // Four posts and a roof of glass.
-    for (const [x, z] of [[x0 - 1, z1 + 1], [x1 + 1, z1 + 1], [x1 + 1, z0 - 1], [x0 - 1, z0 - 1]]) for (let h = y; h < y + 3; h += 1) if (!map.name(x, h, z) || SOFT.test(map.name(x, h, z))) map.set(x, h, z, h === y ? "roof_post_foot" : "roof_post");
-    map.fill([x0 - 1, y + 3, z0 - 1], [x1 + 1, y + 3, z1 + 1], (x, h, z) => (map.name(x, h, z) ? undefined : "glass"));
+    for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) map.sweep(x, z);
     map.need(...[0, 2, 4, 6, 7].map((stage) => `wheat[age=${stage}]`));
   }
   // At the end of a dark room behind the wall of commits. You monster.

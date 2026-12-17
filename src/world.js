@@ -455,6 +455,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       type.boxes.push(...modelBoxes(model, x, y, tall));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name), part.lift ?? 0));
     }
+    if (name.startsWith("savanna_")) type.boxes.length = 1; // the ground; nobody gets caught in its grass
     if (/^cave_vines/.test(name)) type.boxes = [[-0.4375, -0.5, -0.4375, 0.4375, 0.5, 0.4375]]; // two crossed planes are hard to point at
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }

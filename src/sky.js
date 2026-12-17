@@ -16,7 +16,11 @@ export const light = {
   uFlash: { value: new THREE.Color(0, 0, 0) }, // a firework lights up the island for a moment (src/features/fireworks.js)
   uFine: { value: 1 }, // 0: shadows from 4 places of their map instead of 25, for phones (setQuality in main.js)
   uCave: { value: 0 }, // 1 deep underground, where the distance is dark instead of bright
-  uVision: { value: 0 } // 1 with the night vision of the game
+  uVision: { value: 0 }, // 1 with the night vision of the game
+  // Under the dome of Genesis hangs a lamp of its own (src/features/genesis.js). uDome: the middle of the savanna, w: 1 once it is there;
+  // uDomeLamp: where the lamp is; uCrowns: the trees that give shade, x, height, z and half their width.
+  uDome: { value: new THREE.Vector4() }, uDomeLamp: { value: new THREE.Vector3(0, 1, 0) }, uDomeSun: v3(), uDomeSky: v3(),
+  uCrowns: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -1e3, 0, 0)) }
 };
 
 const DAY = {
@@ -49,6 +53,29 @@ vec3 applyFog(vec3 c, vec3 toPoint) {
   float f = 1.0 - exp(-pow(dist * uFog, 1.35));
   if (f < 0.004) return c; // not to be seen
   return mix(c, mix(skyColor(toPoint / max(dist, 1e-3)), mix(vec3(0.008, 0.011, 0.02), vec3(0.16, 0.18, 0.22), uVision), uCave), f);
+}`;
+
+// The other climate: whether a place lies in the hall of Genesis (n: the side of the face, so that the outside of a wall does not
+// count), and how much of the lamp gets there past the crowns of the trees.
+export const DOME_GLSL = /* glsl */`
+uniform vec4 uDome, uCrowns[4];
+uniform vec3 uDomeLamp, uDomeSun, uDomeSky;
+bool underDome(vec3 p, vec3 n) {
+  vec3 d = p + n * 0.3 - uDome.xyz;
+  float r = max(max(abs(d.x), abs(d.z)), (abs(d.x) + abs(d.z) + 5.0) * 0.5);
+  return uDome.w > 0.5 && r < 11.5 && d.y > -3.0 && (r < 8.6 ? d.y < 25.0 : d.y < 21.9 - r);
+}
+vec3 domeLight(vec3 p, vec3 n, float sky, float ao) {
+  vec3 to = uDomeLamp - p;
+  float lit = max(dot(n, normalize(to)), 0.0) * 0.85 + 0.15;
+  for (int i = 0; i < 4; i++) {
+    float up = uCrowns[i].y - p.y;
+    if (up < 0.0) continue;
+    vec2 q = abs(p.xz + to.xz * up / to.y - uCrowns[i].xz);
+    lit *= mix(0.3, 1.0, smoothstep(-0.25, 0.25, max(max(q.x, q.y), (q.x + q.y) * 0.75) - uCrowns[i].w));
+  }
+  float open = smoothstep(0.1, 1.0, sky);
+  return uDomeSun * lit * open * mix(0.6, 1.0, ao) + uDomeSky * (0.72 + 0.28 * n.y) * (0.25 + 0.75 * open) * mix(0.25, 1.0, ao);
 }`;
 
 // ---------- Blocks ----------
@@ -114,6 +141,7 @@ flat varying float vLayer, vEmit, vGlass, vBlink;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${SKY_GLSL}
+${DOME_GLSL}
 uniform float uFine;
 // How much of the sun gets here. Most of a phone's work for a picture was in this, so it is only asked where the sun can be.
 float sunlight() {
@@ -159,20 +187,22 @@ void main() {
   #else
   vec3 n = normalize(vNormal);
   if (dot(n, toPoint) > 0.0) n = -n;
-  float facing = dot(n, uSunDir);
+  bool tropic = underDome(vWorld, n);
+  float facing = tropic ? 0.0 : dot(n, uSunDir);
   #ifdef CUTOUT
   float direct = max(facing, 0.0) * 0.75 + 0.22; // thin leaves let some sun through
   #else
   float direct = max(facing, 0.0);
   #endif
-  direct *= smoothstep(0.15, 0.5, sky) * mix(0.6, 1.0, ao);
+  direct *= tropic ? 0.0 : smoothstep(0.15, 0.5, sky) * mix(0.6, 1.0, ao);
   if (direct > 0.0) direct *= sunlight();
   float open = pow(sky, 1.7);
   vec3 ambient = (mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) + uFlash) * open;
   ambient *= 0.82 + 0.18 * abs(n.z) + 0.1 * max(n.y, 0.0); // the game darkens east and west sides
   float flicker = 1.0 + 0.03 * sin(uTime * 9.0 + vWorld.x) * sin(uTime * 6.3 + vWorld.z);
   vec3 lamps = uLampColor * (pow(lamp, 3.2) + 0.1 * lamp) * flicker;
-  vec3 c = albedo * (uSunColor * direct + (ambient + lamps + vec3(0.02, 0.022, 0.028) + 0.75 * uVision) * mix(0.25, 1.0, ao));
+  vec3 c = albedo * (uSunColor * direct + (tropic ? vec3(0.0) : ambient * mix(0.25, 1.0, ao)) + (lamps + vec3(0.02, 0.022, 0.028) + 0.75 * uVision) * mix(0.25, 1.0, ao));
+  if (tropic) c += albedo * domeLight(vWorld, n, sky, ao);
   // Light sources glow by the brightness of their own texels.
   c = mix(c, albedo * (0.5 + 3.4 * dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(1.25, 1.0, 0.8), step(0.4, vEmit));
   #ifndef SINGLE_MAP
@@ -189,6 +219,8 @@ void main() {
     vec3 mirror = skyColor(vec3(r.x, abs(r.y), r.z)) + uSunColor * pow(max(dot(r, uSunDir), 0.0), 220.0) * 6.0 * direct;
     c = mix(c, mirror, fresnel * open);
     alpha = mix(alpha, 1.0, fresnel * open);
+    vec3 d = vWorld - uDome.xyz;
+    if (uDome.w > 0.5 && !tropic && d.y > 14.4 && dot(d.xz, d.xz) < 90.0) { c += uDomeSun * 0.35 + uDomeSky * 0.5; alpha = max(alpha, 0.3); } // seen from outside it shines into the snow
   }
   gl_FragColor = vec4(applyFog(c, toPoint), alpha);
   #endif

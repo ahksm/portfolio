@@ -84,6 +84,12 @@ function models(map) {
     ...[[2.2, 10.4, 1.7], [4.6, 11.6, 1.5], [3, 12.8, 1.4], [5.2, 9.6, 1.3]].map(([x, z, s]) => bar([x, 9, z], [x + s, 9 + s, z + s], "orange_wool")), // what everybody likes
     turned(bar([10, 9, 10], [13, 10.2, 12], "deepslate"), "y", 22.5, [11, 9, 11]), turned(bar([12, 9, 12.6], [13.8, 9.8, 14], "deepslate"), "y", -22.5, [13, 9, 13])
   ]);
+  // The lamp that runs along the rib of the dome: a paper ball, white by day, orange in the evening, blue at night (only in the game).
+  for (const [name, paper, band] of [["sun", "sandstone_top", "birch_planks"], ["dusk", "orange_terracotta", "birch_planks"], ["moon", "packed_ice", "oxidized_copper"]]) {
+    const ball = [[3, 2, 10, 12], [1.6, 4, 12.8, 8], [0.8, 6, 14.4, 4]].flatMap(([c, y, w, h]) => [bar([c, y, c], [c + w, y + h, c + w], paper)]);
+    model(map, `wa_chochin_${name}`, [...ball, bar([5, 1, 5], [11, 2, 11], band), bar([5, 14, 5], [11, 15, 11], band), bar([7.4, 15, 7.4], [8.6, 24, 8.6], METAL)]);
+  }
+  map.need("wa_chochin_sun", "wa_chochin_dusk", "wa_chochin_moon");
   // A skull of some animal of the herd on a little stand.
   model(map, "cup_genesis_skull", [bar([5, 0, 5], [11, 1, 11], "dark_oak_planks"), bar([7.5, 1, 7.5], [8.5, 4, 8.5], METAL), bar([5.8, 4, 4], [10.2, 8, 9], "bone_block_side"), bar([6.4, 4, 9], [9.6, 6.6, 13], "bone_block_side"), ...[4.6, 10.2].map((x) => turned(bar([x, 7, 5], [x + 1.2, 13, 6.2], "dripstone_block"), "z", x < 8 ? 22.5 : -22.5, [x + 0.6, 7, 5.6])), ...[5.7, 9.4].map((x) => bar([x, 5.6, 7.4], [x + 0.9, 6.8, 8.6], "black_terracotta"))]);
 }

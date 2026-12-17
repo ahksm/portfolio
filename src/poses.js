@@ -449,6 +449,60 @@ function chickenPose(p, e) {
   if (e.upsideDown) { p.all.turn(0, 0, PI); p.all.y = -15.5; } // anybody called Dinnerbone
 }
 
+// ---------- Under the dome of Genesis (src/features/genesis.js): people a third of a block high, and what grazes there ----------
+
+const limb = (name, parent, pivot, origin, size, uv, extra = {}) => ({ name, parent, pivot, cubes: [{ origin, size, uv, ...extra }] });
+const FOLK = [
+  limb("body", undefined, [0, 5, 0], [-2.5, 5, -1.5], [5, 6, 3], [0, 10]),
+  { name: "head", parent: "body", pivot: [0, 11, 0], cubes: [{ origin: [-2.5, 11, -2.5], size: [5, 5, 5], uv: [0, 0] }, { origin: [-2.5, 11, -2.5], size: [5, 5, 5], uv: [20, 0], inflate: 0.4 }] },
+  limb("armR", "body", [-3.4, 10.4, 0], [-4.4, 6.4, -1], [2, 5, 2], [16, 10]), limb("armL", "body", [3.4, 10.4, 0], [2.4, 6.4, -1], [2, 5, 2], [16, 10], { mirror: true }),
+  limb("legR", undefined, [-1.25, 5, 0], [-2.25, 0, -1], [2, 5, 2], [24, 10]), limb("legL", undefined, [1.25, 5, 0], [0.25, 0, -1], [2, 5, 2], [24, 10], { mirror: true })
+];
+function folkPose(p, e) {
+  const { is } = e, beat = e.age * 0.12 + (e.seed ?? 0);
+  lookAround(p.head, e);
+  p.armR.rx = swing(e, 0.9, PI); p.armL.rx = swing(e, 0.9); p.legR.rx = swing(e, 1.1); p.legL.rx = swing(e, 1.1, PI);
+  p.armR.rz = 0.08 + sin(beat) * 0.03; p.armL.rz = -0.08 - sin(beat) * 0.03;
+  partly(p, is.carry, () => { p.armR.rx = -1.3; p.armL.rx = -1.3; p.armR.ry = -0.25; p.armL.ry = 0.25; });
+  partly(p, is.point, () => { p.armR.turn(-1.5, 0.15); });
+  partly(p, is.bend, () => { // down to the water, or to something on the ground
+    const reach = sin(e.age * 0.35) * 0.35;
+    p.body.rx = 0.95; p.body.z += 1.4; p.head.rx = -0.25; p.armR.rx = -1.35 + reach; p.armL.rx = -1.35 - reach; p.legR.rx = 0.25; p.legL.rx = -0.35;
+  });
+  partly(p, is.pick, () => { const reach = sin(e.age * 0.4) * 0.4; p.body.rx = 0.2; p.armR.rx = -1.7 + reach; p.armL.rx = -1.7 - reach; });
+  partly(p, is.sit, () => {
+    p.all.y = 4; p.legR.turn(-1.42, 0.25); p.legL.turn(-1.42, -0.25); p.armR.rx = p.armL.rx = -0.75; p.armR.rz = p.armL.rz = 0; p.body.rx = 0.12 + sin(beat) * 0.02;
+  });
+  partly(p, is.ill, () => { p.all.y = 4; p.body.rx = 0.5 + sin(beat * 1.6) * 0.06; p.head.turn(0.55, sin(beat) * 0.2); p.legR.turn(-1.42, 0.3); p.legL.turn(-1.42, -0.3); p.armR.turn(-1.1, -0.5); p.armL.turn(-1.1, 0.5); });
+  partly(p, is.afraid, () => { p.armR.turn(-2.6, 0, 0.35 + sin(e.age * 0.8) * 0.1); p.armL.turn(-2.6, 0, -0.35 - sin(e.age * 0.8) * 0.1); p.body.rx = -0.1; });
+  partly(p, is.lie, () => { // on the side, knees pulled up
+    const breath = sin(e.age * 0.07 + (e.seed ?? 0)) * 0.04;
+    p.all.at(0, -3.2, 0).turn(0, 0, HALF); p.body.rx = 0.25 + breath; p.head.turn(0.35, 0, 0.1); p.legR.rx = -1; p.legL.rx = -0.7; p.armR.rx = -1.2; p.armL.rx = -1;
+  });
+}
+
+const GAZELLE = [
+  limb("body", undefined, [0, 8, 0], [-2, 6, -4.5], [4, 4, 9], [0, 0]),
+  limb("neck", "body", [0, 9, -3.6], [-1, 8, -4.6], [2, 5, 2], [26, 0]),
+  { name: "head", parent: "neck", pivot: [0, 13, -3.6], cubes: [{ origin: [-1, 12, -7], size: [2, 2, 4], uv: [0, 13] }, ...[-0.9, 0.3].map((x) => ({ origin: [x, 14, -4], size: [0.6, 4, 0.6], uv: [34, 8], pivot: [x, 14, -4], rotation: [22, 0, x < 0 ? -8 : 8] }))] },
+  ...[["frontR", -1.9, -4], ["frontL", 0.9, -4], ["backR", -1.9, 3], ["backL", 0.9, 3]].map(([name, x, z]) => limb(name, undefined, [x + 0.5, 6, z + 0.5], [x, 0, z], [1, 6, 1], [34, 0]))
+];
+const GIRAFFE = [
+  { name: "body", pivot: [0, 14, 0], cubes: [{ origin: [-2.5, 13, -5], size: [5, 7, 11], uv: [0, 0], pivot: [0, 13, 5], rotation: [-10, 0, 0] }] },
+  limb("neck", "body", [0, 20, -4], [-1.5, 19, -5.5], [3, 14, 3], [32, 0]),
+  { name: "head", parent: "neck", pivot: [0, 32, -4], cubes: [{ origin: [-1.5, 31, -9], size: [3, 3, 7], uv: [0, 18] }, ...[-1.3, 0.3].map((x) => ({ origin: [x, 34, -4], size: [1, 2, 1], uv: [20, 18] }))] },
+  ...[["frontR", -2.4, -4.6], ["frontL", 0.4, -4.6], ["backR", -2.4, 3], ["backL", 0.4, 3]].map(([name, x, z]) => limb(name, undefined, [x + 1, 14, z + 1], [x, 0, z], [2, 14, 2], [44, 0]))
+];
+// is.graze: the head goes down to the grass; is.drink: further down, as at the river.
+const grazer = (lean, low, width) => (p, e) => {
+  const { is } = e, beat = e.age * 0.1 + (e.seed ?? 0);
+  p.frontR.rx = swing(e, width); p.backL.rx = swing(e, width); p.frontL.rx = swing(e, width, PI); p.backR.rx = swing(e, width, PI);
+  p.neck.rx = lean + sin(e.walk.at * 0.6662) * 0.05 * e.walk.speed; p.head.rx = -lean + sin(beat * 0.4) * 0.05;
+  partly(p, is.graze, () => { p.neck.rx = low; p.head.rx = -low * 0.45 + sin(e.age * 0.5) * 0.08; });
+  partly(p, is.lie, () => { const drop = p.frontR.y; p.all.y = 24 - drop - 1.4; for (const leg of [p.frontR, p.frontL]) leg.turn(-HALF); for (const leg of [p.backR, p.backL]) leg.turn(HALF); p.neck.rx = lean + 0.2; });
+  p.neck.ry += e.look.yaw * 0.6; p.head.ry += e.look.yaw * 0.4;
+};
+
 export const KINDS = {
   sheep: { skin: "sheep", shadow: 0.7, eyes: 1.1, reach: 1.5, rig: {}, pose: sheepPose, box: [1, 1.3], pace: 1.2 },
   pig: { skin: "pig", shadow: 0.7, eyes: 0.7, reach: 1.4, rig: {}, pose: pigPose, box: [1, 0.95], pace: 1.4 },
@@ -473,5 +527,8 @@ export const KINDS = {
   bat: { skin: "bat/bat", shadow: 0.2, eyes: 0.4, reach: 0.9, rig: { loose: [] }, pose: batPose, box: [0.6, 0.7], pace: 3 },
   minecart: { skin: "entity/minecart", shadow: 0.7, eyes: 0.6, reach: 1.5, bones: MINECART, pose: (p, e) => p.all.turn(-(e.tilt ?? 0), 0, e.sway ?? 0), box: [1.2, 0.8], pace: 0 }, // src/features/minecart.js
   chest: { skin: "entity/chest/normal", shadow: 0, eyes: 0.7, reach: 1.2, bones: CHEST, pose: chestPose, box: [0.9, 0.9], pace: 0 }, // src/features/presents.js
+  folk: { skin: "folk 0", size: 0.36, shadow: 0.36, eyes: 0.9, reach: 1.6, bones: FOLK, pose: folkPose, box: [0.8, 1], pace: 0.55 }, // src/features/genesis.js, like the next two
+  gazelle: { skin: "gazelle", size: 0.34, shadow: 0.4, eyes: 0.8, reach: 1.7, bones: GAZELLE, pose: grazer(0.5, 2.3, 0.9), box: [0.9, 1], pace: 0.5 },
+  giraffe: { skin: "giraffe", size: 0.5, shadow: 0.5, eyes: 1.6, reach: 2.8, bones: GIRAFFE, pose: grazer(0.35, 2.2, 0.5), box: [0.9, 2.2], pace: 0.4 },
   prop: { skin: "cat/tabby", shadow: 0.15, eyes: 0.2, reach: 0.6, box: [0.5, 0.5], pace: 0 } // nothing but what hold() gives it: an item on the ground
 };

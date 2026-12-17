@@ -333,7 +333,8 @@ const game = {
   blocks: createBlocks({ world, materials, group: world.group }),
   // A mesh of a feature that hangs in the world; on the surface it is hidden together with it.
   hang(mesh, y = mesh.position.y) { if (y > 47) { halves.above.push(mesh); halves.deep = undefined; } world.group.add(mesh); return mesh; },
-  widen(degrees) { widened = degrees; fitCamera(); },
+  // Degrees on top of the usual view, or off it: through a telescope the hand is as steady as without.
+  widen(degrees) { widened = degrees; fitCamera(); controls.pointerSpeed = degrees < 0 ? camera.fov / (camera.fov - degrees) : 1; },
   now: () => Date.now(), // the clock of the world; checks set it to New Year's Eve
   capturePointer, releasePointer
 };

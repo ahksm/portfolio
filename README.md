@@ -76,7 +76,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
 | `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
 | `src/particles.js` | the game's particles, fireworks included |
-| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js` |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/blocksounds.js` | which sound every block has |
@@ -127,6 +127,13 @@ game.commands.add({
 
 Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of arguments are in
 `src/command-parser.js`. Whatever is typed or comes from GitHub is put on the page as text, never as HTML.
+
+## The old look
+
+Behind the portal the world wears the textures of Beta 1.7.3. `npm run fetch-assets` takes them from Mojang: the pack
+"Programmer Art", and the wool of the old client, which the pack no longer has. `work/bundle-old.mjs` packs them into
+`textures/old/` and `models/old.json`; the page loads them when somebody walks through. Nothing is rebuilt: `dress()` in
+`src/world.js` and `src/entities.js` swaps the pixels.
 
 ## Sounds and music
 

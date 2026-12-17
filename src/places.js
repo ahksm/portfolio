@@ -151,6 +151,8 @@ export const DOORS = [["ironlab", 22, 50, 1], ["yours", 12, 50, 16], ["cats", 1,
 // The trapdoors nailed over the door of the closed shop.
 export const BOARDS = [[-10, 51, 17], [-10, 50, 17]];
 export const BELL = { at: [19, 51, -29] };
+// The tub with the rod at the stall of smari (src/features/smari.js).
+export const FISHING = { tub: [-6, 50, -14] };
 export const JUKEBOX = { at: [-17, 55, 38] };
 export const NOTEBLOCKS = [1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 17, 18, 20].map((note, i) => ({ at: [-23 + i, 55, 41], note }));
 // The theatre of Anilay: a beat on the drum draws the curtain, and behind it the next of the scenes is put on the stage

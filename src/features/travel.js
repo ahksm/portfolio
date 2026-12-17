@@ -16,9 +16,9 @@ export function travel(game) {
   const isNear = (warp) => far(warp) < NEAR && WARPS.every((other) => !other.section || other === warp || far(other) > far(warp));
 
   let busy = false;
-  // Teleports to one of places.WARPS, behind a blink of the screen.
+  // Teleports to one of places.WARPS (its id, or any { feet, yaw }), behind a blink of the screen.
   function go(id, then) {
-    const warp = WARPS.find((w) => w.id === id);
+    const warp = typeof id === "string" ? WARPS.find((w) => w.id === id) : id;
     if (!warp || busy) return false;
     busy = true;
     game.close();

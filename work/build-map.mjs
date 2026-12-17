@@ -10,6 +10,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 const MC = "assets/minecraft";
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 const base = read("assets/imported/world.base.json");
+const deeps = [];
 const banners = read("assets/imported/banners.json").map(({ x, y, z, ...rest }) => ({ ...rest, at: [x - base.center[0], y - base.center[1], z - base.center[2]] }));
 const [cx, cy, cz] = base.center;
 const strip = (ref) => ref.replace(/^minecraft:/, "");
@@ -124,6 +125,8 @@ export const map = {
   // A cloth of the game with patterns, [code, dye] as in src/banners.js, on a wall or across a corner (turn: degrees as the yaw of the game,
   // 315 looks south-east). off: how far behind the middle of its place it hangs, size: 1 is the banner of the game.
   banner(at, turn, base, patterns = [], { off, size } = {}) { banners.push({ at, turn, base, patterns: patterns.map(([p, c]) => ({ p, c })), wall: true, ...(off === undefined ? {} : { off }), ...(size ? { size } : {}) }); },
+  // A room of its own under the ground that is not part of the mine: the world draws it with what lies below.
+  deep(x, y, z) { deeps.push([x, y, z]); },
   // Takes down the cloths for which take(banner) is true and returns them.
   unhang(take) { const down = banners.filter(take); for (const one of down) banners.splice(banners.indexOf(one), 1); return down; },
   // Blocks that only the code of the site uses (src/features/): the world knows them although they stand nowhere.
@@ -268,7 +271,7 @@ for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_blo
 const behind = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] };
 const hanging = banners.filter(({ at: [x, y, z], facing: f, turn, wall }) => turn !== undefined || wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
 
-writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging }));
+writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, deeps: deeps.map(([x, y, z]) => [x + cx, y + cy, z + cz]), swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging }));
 writeFileSync("assets/imported/models.json", JSON.stringify(keep));
 console.log(`${hanging.length} of ${banners.length} banners`);
 console.log(`${blocks.length} blocks, ${compact.length} kinds, ${Object.keys(keep).length} models, from ${bounds.lo.map((v, i) => v - base.center[i])} to ${bounds.hi.map((v, i) => v - base.center[i])}`);

@@ -11,7 +11,7 @@ export const WARPS = [
     name: { en: "About Me", ru: "Обо мне" }, text: { en: "I'm by the New Year tree on the plaza, come say hi.", ru: "Я стою у ёлки на площади, подходите." } },
   { id: "projects", section: "projects", icon: "item_frame", feet: [-9, 51.5, 4], yaw: 90, pitch: -4,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "The houses around the plaza are my projects. One is still free, it could be yours.", ru: "Дома вокруг площади — мои проекты. Один пока свободен, можно занять." } },
-  { id: "mine", section: "experience", icon: "minecart", feet: [11.6, 34.5, 1], yaw: 117, pitch: 24,
+  { id: "mine", section: "experience", icon: "minecart", feet: [11.6, 34.5, 1], yaw: 104, pitch: 14,
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "Hop in the minecart, it takes you past every place I've worked.", ru: "Садитесь в вагонетку: она едет мимо всех мест, где я работал." } },
   { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [19, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "A hall of ores in the cave. Every ore is a skill, mine any of them.", ru: "Зал с рудами в пещере. Каждая руда — навык, добывайте любую." } },
@@ -27,7 +27,7 @@ export const WARPS = [
     name: { en: "Hot Spring", ru: "Горячий источник" }, text: { en: "Warm water at the edge of the island, with foxes sitting in it.", ru: "Тёплая вода на краю острова, в ней сидят лисы." } },
   { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Forty jumps along the edge of the island and over the roofs to the tower, against the clock.", ru: "Сорок прыжков по краю острова и крышам до самой башни, на время." } },
-  { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
+  { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, -40], yaw: 180,
     name: { en: "Dropper", ru: "Дроппер" }, text: { en: "Jump down the shaft and aim for the water at the bottom. Three levels.", ru: "Прыгаете в шахту и целитесь в воду внизу. Три уровня." } },
   { id: "tntrun", game: true, icon: "tnt_minecart", feet: [13, 30.5, 1], yaw: 270,
     name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away under your feet, and the last one to fall wins.", ru: "Пол проваливается под ногами, выигрывает тот, кто упал последним." } },
@@ -95,7 +95,7 @@ const RAILS = track([
   [2, 24, -13], [2, 24, -11], [-2, 24, -11], [-2, 24, -13], [-10, 22, -13], [-13, 22, -13], // along the wall of commits
   [-13, 22, -2], [-13, 18, 2], [-13, 19, 4], [-13, 19, 12], [-11, 19, 12], [-11, 19, 17], // the western wall
   [-9, 18, 17], [-1, 18, 17], [-1, 18, 15], [1, 18, 15], [1, 18, 17], [3, 17, 17], [12, 17, 17], [12, 17, 15], [12, 11, 9], [12, 11, 6], [10, 11, 6], [10, 11, 2], [12, 11, 2], [12, 11, 1], [12, 8, -2], [12, 8, -9], // south and down again
-  [-8, 6, -9], [-11, 6, -9], [-11, 6, 4], [13, 6, 4], [15, 8, 4], [17, 8, 4], // across the lake, under the glass shaft
+  [-8, 6, -9], [-11, 6, -9], [-11, 6, 4], [13, 6, 4], [15, 8, 4], [17, 8, 4], // across the lake
   [17, 8, 5], [17, 13, 10], [18, 13, 10], [27, 22, 10], [27, 22, 11], [27, 22, 17], [27, 22, 18], [26, 22, 18], [18, 30, 18], [17, 30, 18], [17, 30, 19], [17, 28, 21], [17, 28, 24], [17, 33, 29], [17, 33, 30], // up in a spiral, one more drop
   [16, 33, 30], [8, 41, 30], [7, 42, 30], [7, 42, 29], [7, 50, 21], [7, 50, 16] // and out on the plaza
 ]);
@@ -204,7 +204,12 @@ export const PARKOUR = {
 };
 // The dropper: where one jumps, the water to land in, the shaft that the levels may fill (both corners),
 // the bubble lift back to the start.
-export const DROPPER = { start: [1, 45.5, 11], water: [1, 20, 4], shaft: [[-4, 21, -1], [6, 48, 9]], lift: [-2, 19, 10] };
+// It hangs under the northern square; gate: the portal to it in the room beside the plaza, back: the one that leads back. film: both
+// corners of the purple film, feet and yaw: where one comes out of it.
+export const DROPPER = {
+  start: [1, 45.5, -41], water: [1, 20, -48], shaft: [[-4, 21, -53], [6, 48, -43]], lift: [-2, 19, -42],
+  gate: { film: [[0, 46, 10], [2, 48, 10]], feet: [1, 45.5, 12.6], yaw: 60 }, back: { film: [[0, 46, -38], [2, 48, -38]], feet: [1, 45.5, -40], yaw: 180 }
+};
 // TNT run: floors of sand that fall away under the feet. Corners of the floors, top floor first; the last fall ends in water.
 export const TNTRUN = {
   start: [13, 30.5, 1],

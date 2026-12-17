@@ -1,11 +1,11 @@
 // The mine is a cave of bare rock in steps too high to climb, and what is green in it is where the water is: pools in clay
-// on terraces one above the other with moss and dripleaves around them, and vines with glowing berries over five of them.
-// Two corners are dripstone. Shapes and rock: ../cave.mjs.
+// around the lake at the bottom, with moss and dripleaves around them and vines with glowing berries from the rims above.
+// Two corners are dripstone, and a geode hangs in the middle of the vault. Shapes and rock: ../cave.mjs.
 import { chance } from "../map-lib.mjs";
-import { AROUND, LAKE, POOLS, SIDES, inLake, inPool, isDripstone, key, rideCells, rockAt } from "../cave.mjs";
+import { AROUND, GEODE, LAKE, POOLS, SIDES, geodeAt, inLake, inPool, isDripstone, key, noise, rideCells, rockAt } from "../cave.mjs";
 import { old } from "../north.mjs";
 
-const { COMMITS, DROPPER, MINE, TNTRUN } = old;
+const { COMMITS, MINE, TNTRUN } = old;
 const { abs, ceil, floor, hypot, max, min, round, sin } = Math;
 const NATURAL = /^(stone|andesite|granite|diorite|tuff|calcite|deepslate|cobbled_deepslate|polished_deepslate|cobblestone|mossy_cobblestone|dirt|coarse_dirt|rooted_dirt|grass_block|clay|gravel|moss_block|dripstone_block|cyan_terracotta|polished_andesite|polished_diorite|smooth_stone|cracked_stone_bricks|stone_bricks|.*_ore)$/;
 const OPEN = /^(vine|glow_lichen|cobweb|brown_mushroom|red_mushroom|pointed_dripstone)$/;
@@ -23,14 +23,11 @@ const KEEP = [
 ];
 const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
 
-// The shaft of the dropper and the room one jumps from are open to the cave, but nothing may grow into them.
-const [[SX0, SY0, SZ0], [SX1, SY1, SZ1]] = DROPPER.shaft, SX = (SX0 + SX1) / 2, SZ = (SZ0 + SZ1) / 2;
-const inShaft = ([x, y, z]) => (x >= SX0 && x <= SX1 && y >= SY0 - 4 && y <= SY1 && z >= SZ0 && z <= SZ1 && abs(x - SX) + abs(z - SZ) <= 8) || // an octagon: its corners are cut
-   (x >= -7 && x <= 5 && y >= 43 && z >= SZ1 + 1 && z <= SZ1 + 9);
+// The room with the portal to the dropper and the stairs to it are open to nothing here.
+const inRoom = ([x, y, z]) => x >= -7 && x <= 5 && y >= 43 && z >= 9 && z <= 18;
 
-// What hangs from the vault, in groups with calm between them: [x, z, radius, longest].
-const VINES = [[-16, 1, 3.2, 9], [-12, 26, 3, 8], [9, -22, 3.2, 9], [30, -15, 3, 7], [9, 20, 3, 8]];
-const STALACTITES = [[23, 29, 4.5, 8], [34, 27, 4, 7], [28, 37, 3.4, 5], [-25, -12, 4.5, 8], [-29, -20, 3.6, 6]];
+// Dripstone under the vault, in groups with calm between them: [x, z, radius, longest].
+const STALACTITES = [[23, 29, 4.5, 8], [34, 27, 4, 7], [28, 37, 3.4, 5], [-25, -12, 4.5, 8], [-29, -20, 3.6, 6], [-21, 7, 5, 12], [-15, 24, 4.4, 11], [18, -22, 4.6, 11], [-13, -24, 4, 9], [2, 27, 3.6, 8], [31, -13, 3.8, 8]];
 // Where one of them has met its answer from below: [x, z, half its width at the ends].
 const COLUMNS = [[31, 31, 3.4], [23, 33, 2.6], [-28, -12, 3]];
 
@@ -47,7 +44,7 @@ export default function lush(map) {
     for (const [a, b, c] of AROUND) {
       const t = [x + a, y + b, z + c], k = key(...t);
       // Not out of the water: under its surface the shell of the island has gaps.
-      if (t[1] > 47 || t[1] < 1 || hollow.has(k) || inShaft(t) || !(WET.test(map.name(...t) ?? "") || (empty(...t) && !WET.test(map.name(x, y, z) ?? "")))) continue;
+      if (t[1] > 47 || t[1] < 1 || hollow.has(k) || inRoom(t) || !(WET.test(map.name(...t) ?? "") || (empty(...t) && !WET.test(map.name(x, y, z) ?? "")))) continue;
       if (abs(t[0]) > 52 || abs(t[2]) > 52) throw new Error(`the mine is open to the outside near ${k}`);
       hollow.add(k); queue.push(t);
     }
@@ -60,6 +57,13 @@ export default function lush(map) {
   const rock = (x, y, z) => { if (may(x, y, z)) rocks.add(key(x, y, z)); };
   const slow = (x, y, z) => (sin(x * 0.5 + y * 0.2) + sin(z * 0.45 - y * 0.25 + 2) + sin((x + z) * 0.3 + y * 0.35)) / 3; // -1..1
   mantle(rock, slow);
+  // Between the roof of a stage and the rock over it there is no slit to look through.
+  for (const { set: [[a, b, c], [d, , f]], open } of MINE.stations) for (let x = min(a, d) - 1; x <= max(a, d) + 1; x += 1) for (let z = min(c, f) - 1; z <= max(c, f) + 1; z += 1) {
+    const deep = { north: z - min(c, f), south: max(c, f) - z, west: x - min(a, d), east: max(a, d) - x }[open], k = key(x, b + 7, z);
+    if (deep >= 1 && hollow.has(k) && !ride.has(k) && !map.name(x, b + 7, z) && map.name(x, b + 6, z)) rocks.add(k);
+  }
+  relief(map, { hollow, rock });
+  crystals(map, { hollow, may, fixed, rocks });
   terraces(map, { hollow, rock, may, rocks, fixed, water, falls, slow });
   // No pits and no single blocks: what is closed in on four sides or between two walls fills up.
   for (let pass = 0; pass < 3; pass += 1) for (const k of hollow) {
@@ -105,6 +109,7 @@ export default function lush(map) {
 
   // ---- What grows and hangs ----
   const free = (x, y, z) => air(x, y, z) && !map.name(x, y, z) && !ride.has(key(x, y, z)) && !kept(x, y, z);
+  sparkle(map, { free, ride });
   garden(map, { hollow, free, water, fixed });
   hanging(map, { hollow, free, rocks, skin });
 
@@ -121,25 +126,64 @@ export default function lush(map) {
   console.log(`  lush cave: ${Object.entries(count).map(([n, c]) => `${c} ${n}`).join(", ")}, ${built} blocks of new rock, ${water.size} of water in ${POOLS.length} pools, ${falls.size} falling`);
 }
 
-// The shaft of the dropper and the stages of the jobs are dug into rock: a coat around them, thicker here and thinner there.
+// The hall of the TNT run and the stages of the jobs are dug into rock: a coat around them, thicker here and thinner there.
+// Around the hall it is the cliff that carries the station.
 function mantle(rock, slow) {
-  const low = SY0 - 4; // the last block under the pool at the end of the shaft
-  for (let x = SX - 11; x <= SX + 11; x += 1) for (let z = SZ - 11; z <= SZ + 11; z += 1) {
-    const dx = abs(x - SX), dz = abs(z - SZ), out = max(dx, dz, (dx + dz) / 1.4) - 6; // from the octagon outwards
-    for (let y = low - 5; y <= 47; y += 1) {
-      const thick = max(1.15, 1.2 + slow(x, y, z) * 0.9); // nowhere thinner than a block: the pictures inside are red sandstone
-      // Under its pool the pillar tapers off, like a stalactite as thick as a house.
-      if (y >= low ? out > 0 && out <= thick : hypot(dx, dz) <= 7.4 * ((y - low + 6.5) / 6.5) ** 0.7 + slow(x, y, z) * 0.8) rock(x, y, z);
-    }
+  const [{ from: [ax, top, az], to: [bx, , bz] }] = TNTRUN.floors, [x0, x1, z0, z1] = [ax - 5, bx + 2, az - 2, bz + 2];
+  for (let x = x0 - 6; x <= x1 + 6; x += 1) for (let z = z0 - 6; z <= z1 + 6; z += 1) for (let y = 5; y <= top + 5; y += 1) {
+    const far = hypot(max(0, x0 - x, x - x1), max(0, z0 - z, z - z1)), thick = 1.3 + (noise(x / 5, y / 4, z / 5, 12) * 4.4) * (y > 31 ? 0.4 : 1);
+    // It stands on the ground, and narrows on the way down.
+    if (y >= 14 ? far <= thick : far <= thick - (14 - y) * 0.55 || (far === 0 && hypot(max(0, x0 + 14 - y - x, x - x1 - y + 14), max(0, z0 + (14 - y) * 0.8 - z, z - z1 + (14 - y) * 0.8)) <= thick)) rock(x, y, z);
   }
   for (const { set: [[a, b, c], [d, , f]], open } of MINE.stations) {
     const [x0, x1, z0, z1] = [min(a, d), max(a, d), min(c, f), max(c, f)], front = { north: z0, south: z1, west: x0, east: x1 }[open];
     for (let x = x0 - 4; x <= x1 + 4; x += 1) for (let z = z0 - 4; z <= z1 + 4; z += 1) for (let y = b - 2; y <= b + 10; y += 1) {
       if (open === "north" ? z <= front : open === "south" ? z >= front : open === "west" ? x <= front : x >= front) continue;
-      const far = hypot(max(0, x0 - x, x - x1), max(0, z0 - z, z - z1), max(0, b - y, y - b - 6));
+      const far = hypot(max(0, x0 - x, x - x1), max(0, z0 - z, z - z1), max(0, b - y, y - b - 7)); // over the roof as well
       if (far > 0 && far <= 1.9 + slow(x, y, z)) rock(x, y, z);
     }
   }
+}
+
+// The walls were as flat as the inside of a bucket. Ledges, bulges and niches grow out of them now, low and wide, as the
+// game carves its caves; least of all near the vault, and nothing where somebody built something.
+function relief(map, { hollow, rock }) {
+  const built = new Set(), far = new Map(), queue = [];
+  map.each((x, y, z, { name }) => {
+    if (y < 1 || y > 47 || NATURAL.test(name) || OPEN.test(name) || WET.test(name) || /^light$|bubble/.test(name)) return;
+    for (let a = -2; a <= 2; a += 1) for (let c = -2; c <= 2; c += 1) for (let h = -2; h <= 4; h += 1) built.add(key(x + a, y + h, z + c));
+  });
+  for (const k of hollow) { const [x, y, z] = parse(k); if (SIDES.some(([a, , c]) => !hollow.has(key(x + a, y, z + c)) && NATURAL.test(map.name(x + a, y, z + c) ?? ""))) { far.set(k, 1); queue.push([x, y, z]); } }
+  for (const [x, y, z] of queue) { const d = far.get(key(x, y, z)); if (d < 8) for (const [a, , c] of SIDES) { const k = key(x + a, y, z + c); if (hollow.has(k) && !far.has(k)) { far.set(k, d + 1); queue.push([x + a, y, z + c]); } } }
+  for (const [k, d] of far) {
+    const [x, y, z] = parse(k);
+    if (built.has(k) || (y > 30 && x > 2 && x < 23 && z > -14 && z < 15)) continue; // from the station one sees the whole cave
+    const n = noise(x / 10, y / 5.5, z / 10, 21) * 0.7 + noise(x / 4, y / 3, z / 4, 22) * 0.3, calm = min(1, max(0.25, (44 - y) / 12));
+    if (d <= (n - 0.4) * 17 * calm) rock(x, y, z);
+  }
+}
+
+// The geode: smooth basalt around calcite around amethyst, its underside broken away.
+function crystals(map, { hollow, may, fixed, rocks }) {
+  const [gx, gy, gz] = GEODE.at, { r } = GEODE;
+  for (let x = gx - r - 2; x <= gx + r + 2; x += 1) for (let z = gz - r - 2; z <= gz + r + 2; z += 1) for (let y = gy - r - 1; y <= gy; y += 1) {
+    const d = geodeAt(x, y, z), k = key(x, y, z), rim = gy - 1.6 - noise(x / 3.4, 1, z / 3.4, 43) * 3; // where it has broken off
+    if (d > r || y < rim || !may(x, y, z) || d <= r - 3.1) continue;
+    rocks.add(k); fixed.set(k, d > r - 1.1 ? "smooth_basalt" : d > r - 2.1 ? "calcite" : chance(x, y, z, 44) < 0.12 ? "budding_amethyst" : "amethyst_block");
+  }
+  // Inside, the plate under the spawn is its ceiling.
+  for (let x = gx - r; x <= gx + r; x += 1) for (let z = gz - r; z <= gz + r; z += 1) if (geodeAt(x, gy, z) <= r - 2 && map.name(x, gy + 1, z)) map.set(x, gy + 1, z, chance(x, 1, z, 44) < 0.12 ? "budding_amethyst" : "amethyst_block");
+}
+function sparkle(map, { free, ride }) {
+  const [gx, gy, gz] = GEODE.at, { r } = GEODE, SIZES = ["amethyst_cluster", "amethyst_cluster", "large_amethyst_bud", "medium_amethyst_bud"];
+  for (let x = gx - r; x <= gx + r; x += 1) for (let z = gz - r; z <= gz + r; z += 1) for (let y = gy - r; y <= gy; y += 1) {
+    if (!free(x, y, z) || ride.has(key(x, y, z)) || chance(x, y, z, 45) > 0.42) continue;
+    const side = AROUND.find(([a, b, c]) => /^(amethyst_block|budding_amethyst)$/.test(map.name(x - a, y - b, z - c) ?? ""));
+    if (!side) continue;
+    const [a, b, c] = side;
+    map.set(x, y, z, `${SIZES[floor(chance(x, y, z, 46) * 4)]}[facing=${b > 0 ? "up" : b < 0 ? "down" : a > 0 ? "east" : a < 0 ? "west" : c > 0 ? "south" : "north"}]`);
+  }
+  for (const [x, y, z] of [[0, 45, 1], [-3, 44, -1], [3, 44, 3], [0, 41, 1], [2, 45, -2], [-2, 45, 4]]) if (free(x, y, z)) map.set(x, y, z, "light");
 }
 
 // The ground of the hollow rises in steps from the lake, with a pool on every one of them, and ledges grow out of the walls.
@@ -232,14 +276,14 @@ function spike(map, x, y, z, long, way) {
   }
 }
 
-// A few veins in the bare rock, whole ones instead of single blocks.
+// Veins in the bare rock, whole ones instead of single blocks.
 function ores(map, skin, fixed) {
   const bare = [...skin].filter(([k, side]) => side === "side" && !fixed.has(k) && /^(stone|deepslate)$/.test(map.name(...parse(k)))).map(([k]) => parse(k));
   const seeds = [];
-  for (const t of bare.sort((a, b) => chance(...a, 101) - chance(...b, 101))) if (seeds.length < 14 && t[1] > 6 && t[1] < 34 && seeds.every((s) => hypot(s[0] - t[0], s[1] - t[1], s[2] - t[2]) > 11)) seeds.push(t);
+  for (const t of bare.sort((a, b) => chance(...a, 101) - chance(...b, 101))) if (seeds.length < 46 && t[1] > 6 && t[1] < 43 && seeds.every((s) => hypot(s[0] - t[0], s[1] - t[1], s[2] - t[2]) > 8)) seeds.push(t);
   seeds.forEach((s, i) => {
     const what = (s[1] < 16 ? ["deepslate_diamond_ore", "deepslate_gold_ore", "deepslate_lapis_ore", "deepslate_iron_ore"] : ["copper_ore", "coal_ore", "iron_ore", "coal_ore", "emerald_ore"])[i % (s[1] < 16 ? 4 : 5)];
-    bare.filter((t) => hypot(s[0] - t[0], s[1] - t[1], s[2] - t[2]) < 1.9).sort((a, b) => hypot(s[0] - a[0], s[1] - a[1], s[2] - a[2]) - hypot(s[0] - b[0], s[1] - b[1], s[2] - b[2])).slice(0, /diamond|emerald/.test(what) ? 3 : 5).forEach((t) => map.set(...t, what));
+    bare.filter((t) => hypot(s[0] - t[0], s[1] - t[1], s[2] - t[2]) < 2.3).sort((a, b) => hypot(s[0] - a[0], s[1] - a[1], s[2] - a[2]) - hypot(s[0] - b[0], s[1] - b[1], s[2] - b[2])).slice(0, /diamond|emerald/.test(what) ? 3 : 7).forEach((t) => map.set(...t, what));
   });
 }
 
@@ -299,27 +343,16 @@ function garden(map, { hollow, free, water, fixed }) {
   }
 }
 
-// From above: vines with berries from the vault, shorter ones from the rims of the ledges and from the old wood.
+// From above: vines with berries from the rims over the pools.
 function hanging(map, { hollow, free, rocks, skin }) {
   const vine = (x, y, z, long, ripe) => { for (let h = 0; h < long; h += 1) map.set(x, y - h, z, `${h === long - 1 ? "cave_vines" : "cave_vines_plant"}[berries=${chance(x, y - h, z, 83) < ripe}]`); };
   const room = (x, y, z) => { let n = 0; while (n < 20 && free(x, y - n, z)) n += 1; return n; }; // free blocks from here down
-  const under = (x, z) => { let y = 47; while (y > 24 && !hollow.has(key(x, y, z))) y -= 1; return y > 24 && free(x, y, z) ? y : null; };
-  for (const [cx, cz, r, longest] of VINES) {
-    for (let x = floor(cx - r - 1); x <= cx + r + 1; x += 1) for (let z = floor(cz - r - 1); z <= cz + r + 1; z += 1) {
-      const d = hypot(x - cx, z - cz) / r, y = d < 1.35 ? under(x, z) : null;
-      if (y === null || !/^(stone|moss_block)$/.test(map.name(x, y + 1, z) ?? "")) continue;
-      if (skin.has(key(x, y + 1, z))) map.set(x, y + 1, z, "moss_block"); // they grow from moss
-      const c = chance(x, 5, z, 81), deep = room(x, y, z);
-      if (d < 1 && c < 0.62 - d * 0.2) { const long = min(deep - 3, 1 + round((1 - d) * longest + chance(x, 6, z, 82) * 2.5)); if (long > 0) vine(x, y, z, long, 0.36); }
-      else if (d > 0.9 && c < 0.1 && deep > 3) map.set(x, y, z, "spore_blossom");
-    }
-  }
-  // The rims of the ledges with a pool.
+  // The rims of the ledges over a pool.
   let small = 0;
   for (const k of rocks) {
     const [x, y, z] = parse(k);
     if (y < 11 || y > 25 || !skin.has(k) || !free(x, y - 1, z) || !/^(moss_block|clay|stone|deepslate)$/.test(map.name(x, y, z) ?? "")) continue;
-    if (!POOLS.some((p) => p.shelf && y <= p.y && y > p.y - 4 && inPool(p, x, z) < 1.7)) continue;
+    if (!POOLS.some((p) => (y > p.y + 3 && y < p.y + 12 && inPool(p, x, z) < 2) || (p.shelf && y <= p.y && y > p.y - 4 && inPool(p, x, z) < 1.7))) continue;
     const deep = room(x, y - 1, z), patch = sin(x * 0.9 + y) + sin(z * 0.8 - y * 0.5);
     if (deep < 3 || patch < 0.35 || chance(x, y, z, 84) > 0.38) continue;
     vine(x, y - 1, z, min(deep - 2, 1 + floor(chance(x, y, z, 85) * 4.4)), 0.45); small += 1;

@@ -14,7 +14,6 @@ export default function games(map) {
   map.need("sand", "gravel", "red_sand", "tnt", "iron_bars[north=true,south=true,west=false,east=false]");
   map.need("target", "gold_block", "rug_red", "rug_blue"); // what flies at the range
   for (const { from: [x0, y, z0], to: [x1, , z1] } of TNTRUN.floors) for (const x of [x0 + 3, x1 - 3]) for (const z of [z0 + 3, z1 - 3]) map.set(x, y + 2, z, "light");
-  pool(map);
   counter(map);
 }
 
@@ -28,7 +27,7 @@ function counter(map) {
 
 // The bottom of the dropper: over red sandstone in the light of glowstone water looks like mud. One has to see from
 // the top what to aim at, so the pool is lined with blue and lit by sea lanterns.
-function pool(map) {
+export function pool(map) {
   const [[x0, y0, z0], [x1, , z1]] = DROPPER.shaft, floor = y0 - 3, water = (x, z) => map.name(x, floor + 1, z) === "water";
   for (let x = x0 - 1; x <= x1 + 1; x += 1) for (let z = z0 - 1; z <= z1 + 1; z += 1) {
     const dx = Math.abs(x - (x0 + x1) / 2), dz = Math.abs(z - (z0 + z1) / 2);

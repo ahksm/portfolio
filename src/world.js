@@ -720,7 +720,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const under = new Uint8Array(cells.length), mouths = [];
   {
     const queue = [index(0, 10, -10)], lid = index(lo[0], ROOF, lo[2]);
-    under[queue[0]] = 1;
+    for (const [x, y, z] of data.deeps ?? []) queue.push(index(x - data.center[0], y - data.center[1], z - data.center[2]));
+    for (const i of queue) under[i] = 1;
     while (queue.length) {
       const i = queue.pop();
       if (i % sx === 0 || i % sx === sx - 1) { console.warn("the mine is open to the sky somewhere"); under.fill(0); mouths.length = 0; break; }

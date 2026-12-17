@@ -34,11 +34,11 @@ export default function entrance(map) {
   box([16, 20], [FLOOR + 1, FLOOR + 4], [-4, -1], dig);
 
   // ---- The skin ----
-  // Soft patches: stone and andesite at the top, moss and deepslate where the warm air of the cave comes up.
+  // Soft patches: stone and andesite at the top, more gravel on the ground the deeper it gets.
   const soft = (x, y, z, s) => sin(x * 0.45 + s) + sin(z * 0.5 - s) + sin((x + z) * 0.28 + y * 0.35 + s);
   const rock = (x, y, z, up) => {
     const warm = (47 - y) / 12 + (x < 24 ? 0.5 : 0); // 0 at the gate, 1 at the bottom
-    if (soft(x, y, z, 0.7) + warm * 2.2 > (up ? 1 : 2.1)) return "moss_block";
+    if (up && soft(x, y, z, 0.7) + warm * 1.2 > 2.2) return "gravel";
     return soft(x, y, z, 3.1) > 0.9 ? "andesite" : soft(x, y, z, 5) > 1.1 ? "tuff" : "stone";
   };
   const way = (x, z) => (x <= 24 && z < -10) || (x >= 25 && x <= 34 && z <= -13 && z >= -18); // the old tunnel is wider than the way

@@ -43,7 +43,7 @@ function fall({ rings, fall: fastest, air }, late, sloppy) {
     keys.clear();
     const ring = rings.findIndex(({ y }) => pos.y > y - 0.5);
     if (ring !== next) { next = ring; seen = tick + late; }
-    if (tick === seen) aim = (ring >= 0 ? middle(rings[ring]) : [1, 4]).map((v) => v + random() * sloppy);
+    if (tick === seen) aim = (ring >= 0 ? middle(rings[ring]) : [DROPPER.water[0], DROPPER.water[2]]).map((v) => v + random() * sloppy);
     if (pos.y > 45.2) keys.add("KeyW"); else if (aim) {
       const dx = aim[0] - pos.x - vel.x * 5, dz = aim[1] - pos.z - vel.z * 5;
       if (dx > 0.25) keys.add("KeyD"); if (dx < -0.25) keys.add("KeyA"); if (dz > 0.25) keys.add("KeyS"); if (dz < -0.25) keys.add("KeyW");

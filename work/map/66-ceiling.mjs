@@ -2,7 +2,6 @@
 // ceiling; the real ways in and out stay open. Under all of it the cave gets a vault of its own.
 import { AROUND, domeAt, key, rideCells, vaultOver } from "../cave.mjs";
 import { old } from "../north.mjs";
-import { DROPPER } from "../../src/places.js";
 
 const THIN = /fence|_gate$|_wall$|_door$|trapdoor|torch|_pane$|bars$|^potted|flower_pot|carpet|lantern$|rail$|button|lever|candle|chain|rod$|head$|lichen|ladder|vine|cobweb|leaves$|grass$|tulip|poppy|dandelion|bluet|daisy|mushroom|fern|bush|allium|orchid|cornflower|water|^snow$|^bulb|icicle|sign/;
 const OPEN = [[-12, 8, -4, 16], [2, 11, 5, 14], [-3, 37, 1, 41], [5, 21, 11, 26], [27, -18, 43, -7], [20, -4, 34, 15]]; // [x0, z0, x1, z1]
@@ -37,8 +36,8 @@ function vault(map) {
     const name = map.name(x, y, z) ?? "";
     if ((y <= top && ROCKS.test(name) && !(y < 38 && z > 3)) || (LAMPS.test(name) && y > (x > 12 ? 38 : 41))) map.set(x, y, z, null);
   }
-  // The shaft of the dropper, its room and the stairs to it are no cave: the skin goes around them, not through the doorway between them.
-  const ROOMS = [DROPPER.shaft, [[-3, 45, 10], [5, 48, 10]], [[-7, 45, 11], [4, 48, 14]], [[-6, 45, 14], [-4, 50, 17]]];
+  // The room with the portal and the stairs to it are no cave: the skin goes around them.
+  const ROOMS = [[[-7, 45, 9], [5, 48, 14]], [[-6, 45, 14], [-4, 50, 17]]];
   const inRoom = ([x, y, z]) => ROOMS.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
   const { MINE } = old, seen = new Set(["0,10,-10"]), queue = [[0, 10, -10]];
   const soft = (name) => !name || (THIN.test(name) && !/^(water|sea_lantern)$/.test(name));

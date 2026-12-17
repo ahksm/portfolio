@@ -2,8 +2,10 @@
 // job, the wall of commits, the lake and the lift of bubbles that brings everybody back up.
 import { old } from "../north.mjs";
 
-const { COMMITS, DROPPER, MINE, TNTRUN } = old;
+const { COMMITS, MINE, TNTRUN } = old;
 import { blend, chance, disc, frame } from "../map-lib.mjs";
+import { DROPPER } from "../../src/places.js";
+import { gate } from "./83-dropper.mjs";
 
 const LAKE = 4; // the block height of its surface
 
@@ -46,6 +48,8 @@ export default function mine(map) {
   for (const [x, y, z] of path) for (let h = 0; h < 3; h += 1) way.set(`${x},${y + h},${z}`, true);
   const clear = (x, y, z) => !way.has(`${x},${y},${z}`);
   const put = (x, y, z, state, over = false) => { if (clear(x, y, z) && (over || !map.name(x, y, z))) map.set(x, y, z, state); };
+
+  takeDown(map);
 
   // ---- The hollow: every air block that can be reached from its middle ----
   const hollow = new Set(), queue = [[0, 10, -10]];
@@ -136,7 +140,7 @@ export default function mine(map) {
   map.fill([hx - 1, 0, hz - 1], [gx + 1, 0, gz + 1], "prismarine");
 
   arena(map);
-  dropper(map);
+  gateRoom(map);
   void isAir; void put;
 }
 
@@ -150,12 +154,11 @@ function rock(map, hollow) {
       if (!name || seen.has(t.join())) continue;
       seen.add(t.join());
       if (t[1] > 45 || !/^(stone|andesite|cyan_terracotta|polished_andesite|clay|cracked_stone_bricks|stone_bricks|granite|dirt|cobblestone)$/.test(name)) continue;
-      if (inShaft(t) || (t[0] > 10 && t[1] > 32 && t[2] > -12 && t[2] < 19 && t[0] < 40)) continue; // the glass shaft and the forge keep their walls
+      if ((t[0] > 10 && t[1] > 32 && t[2] > -12 && t[2] < 19 && t[0] < 40)) continue; // the forge keeps its walls
       map.set(...t, t[1] < 16 ? "deepslate" : "stone");
     }
   }
 }
-const inShaft = ([x, , z]) => x >= -8 && x <= 10 && z >= -5 && z <= 13;
 
 // The platform where the cave opens into the hollow.
 function station(map) {
@@ -164,12 +167,13 @@ function station(map) {
   map.fill([10, 35, -1], [15, 38, 4], null);
   map.fill([8, 35, -1], [8, 38, 4], null);
   for (const [x, z] of [[15, -1], [15, 4], [12, 4]]) for (let y = 33; y > 20; y -= 1) { if (map.name(x, y, z)) break; map.set(x, y, z, y === 33 ? "stripped_spruce_log" : "spruce_fence"); }
-  // A small roof over the waiting cart, its back against the rock of the shaft.
-  map.fill([8, 35, -1], [8, 38, 4], "stone");
+  // A small roof over the waiting cart. Behind the rails there is only a fence: from here one looks over the whole cave.
+  map.fill([8, 35, 0], [8, 35, 3], "spruce_fence");
+  for (const z of [-1, 4]) map.fill([8, 35, z], [8, 38, z], "dark_oak_log");
   for (const z of [-1, 4]) { map.set(11, 35, z, "polished_deepslate"); map.fill([11, 36, z], [11, 37, z], "dark_oak_log"); map.fill([9, 38, z], [12, 38, z], "stripped_dark_oak_log[axis=x]"); }
   map.fill([9, 39, 0], [12, 39, 3], "dark_oak_planks");
   for (const [z, y, side] of [[-2, 38, "south"], [-1, 39, "south"], [0, 40, "south"], [1, 41, "south"], [2, 41, "north"], [3, 40, "north"], [4, 39, "north"]]) map.fill([9, y, z], [13, y, z], `nether_brick_stairs[facing=${side}]`);
-  for (const [x, type] of [[8, "stone"], [12, "dark_oak_planks"]]) { map.fill([x, 39, 0], [x, 40, 3], (a, y, z) => (y === 40 && (z === 0 || z === 3) ? undefined : type)); }
+  for (const [x, type] of [[8, "dark_oak_planks"], [12, "dark_oak_planks"]]) { map.fill([x, 39, 0], [x, 40, 3], (a, y, z) => (y === 40 && (z === 0 || z === 3) ? undefined : type)); }
   map.fill([13, 39, 0], [13, 39, 3], "dark_oak_slab[type=top]");
   for (const z of [0, 3]) map.set(11, 38, z, "lantern[hanging=true]");
   map.set(9, 38, 2, "lantern[hanging=true]");
@@ -346,6 +350,14 @@ function arena(map) {
   map.fill([a[0], low, a[1]], [b[0], low + 1, b[1]], (x, y, z) => (x === a[0] || x === b[0] || z === a[1] || z === b[1] ? "polished_deepslate" : y === low ? "water" : null));
   for (const x of [a[0], b[0]]) for (const z of [a[1], b[1]]) map.fill([x, low + 1, z], [x, top + 3, z], (p, y) => (y % 4 === 1 ? "ochre_froglight" : "polished_deepslate"));
   for (const y of [top + 3]) { map.fill([a[0], y, a[1]], [b[0], y, a[1]], "polished_deepslate_slab"); map.fill([a[0], y, b[1]], [b[0], y, b[1]], "polished_deepslate_slab"); map.fill([a[0], y, a[1]], [a[0], y, b[1]], "polished_deepslate_slab"); map.fill([b[0], y, a[1]], [b[0], y, b[1]], "polished_deepslate_slab"); }
+  // Walls all around: it lies inside the cliff now. The cart passes on its southern side and looks in.
+  const brick = blend({ deepslate_bricks: 6, cracked_deepslate_bricks: 1, deepslate_tiles: 2 }, 3);
+  map.fill([a[0], low + 2, a[1]], [b[0], top + 3, b[1]], (x, y, z) => {
+    if ((x !== a[0] && x !== b[0] && z !== a[1] && z !== b[1]) || ((x === a[0] || x === b[0]) && (z === a[1] || z === b[1]))) return undefined;
+    if (x === a[0] && y > top) return undefined; // towards the place to start from
+    return z === b[1] && y % 5 > 1 && y < top && (x - a[0]) % 4 > 1 ? "iron_bars" : y % 5 === 4 ? "polished_deepslate" : brick(x, y, z);
+  });
+  for (const [p, q] of [[[b[0] + 1, a[1] - 1], [b[0] + 1, b[1]]], [[a[0], a[1] - 1], [b[0], a[1] - 1]]]) map.fill([p[0], low - 1, p[1]], [q[0], top + 3, q[1]], (x, y, z) => (map.name(x, y, z) ? undefined : "stone")); // no gap behind them
   // The place to start from, and stairs to it from the station above.
   const [sx, sy, sz] = TNTRUN.start, y0 = Math.round(sy - 0.5);
   map.fill([sx - 1, y0, sz - 2], [sx + 1, y0, 8], (x, y, z) => (x === x0 ? undefined : blend({ deepslate_tiles: 3, polished_deepslate: 1 })(x, y, z)));
@@ -360,31 +372,34 @@ function arena(map) {
   map.set(a[0] - 1, y0, sz + 3, "polished_deepslate"); map.set(a[0] - 1, y0 + 1, sz + 3, null);
 }
 
-// The dropper: the shaft without its glass discs, a room to jump from and a lift back to it.
-function dropper(map) {
-  const { shaft: [[x0, y0, z0], [x1, y1, z1]], lift: [lx, , lz] } = DROPPER;
-  map.fill([x0, y0, z0], [x1, y1, z1], (x, y, z) => (/glass/.test(map.name(x, y, z) ?? "") ? null : undefined));
-  // The room under the garden, south of the shaft. Its floor is at 45.
+// The shaft of the dropper stood in the middle of the cave. Its blocks are kept for 83-dropper.mjs, which builds it up
+// again under the north: [[x, y, z] from its middle, state].
+export const SHAFT = [];
+function takeDown(map) {
+  const X = 1, Z = 4;
+  map.each((x, y, z, { name, props }) => {
+    const a = Math.abs(x - X), b = Math.abs(z - Z);
+    if (y < 5 || y > 47 || Math.max(a, b, (a + b) / 1.4) > 7.6) return;
+    SHAFT.push([[x - X, y, z - Z], name + (props && Object.keys(props).length ? `[${Object.entries(props).map((p) => p.join("=")).join()}]` : "")]);
+  });
+  for (const [[x, y, z]] of SHAFT) map.set(x + X, y, z + Z, null);
+  for (let i = SHAFT.length - 1; i >= 0; i -= 1) if (SHAFT[i][0][1] < 17) SHAFT.splice(i, 1);
+}
+
+// The room beside the plaza from which one used to jump into it: a portal leads to the dropper now.
+function gateRoom(map) {
   const wall = blend({ stone_bricks: 5, cracked_stone_bricks: 1, mossy_stone_bricks: 1 });
-  map.fill([-7, 44, 11], [4, 49, 14], (x, y, z) => (y === 49 ? (map.name(x, y, z) ? undefined : "stone_bricks") : x === -7 || x === 4 || z === 14 || y === 44 ? wall(x, y, z) : y === 45 ? "polished_andesite" : null));
-  map.fill([-3, 44, 10], [5, 48, 10], (x, y, z) => (map.name(x, y, z) ? undefined : wall(x, y, z)));
-  for (const x of [0, 1, 2]) { map.fill([x, 46, 10], [x, 48, 10], null); map.set(x, 45, 10, "smooth_stone"); }
+  map.fill([-7, 44, 9], [5, 49, 14], (x, y, z) => (y === 49 ? (map.name(x, y, z) ? undefined : "stone_bricks") : x === -7 || x === 5 || z <= 10 || z === 14 || y === 44 || y === 48 && z === 11 ? wall(x, y, z) : y === 45 ? "polished_andesite" : null));
+  gate(map, DROPPER.gate, "north");
   map.set(-1, 47, 11, "wall_torch[facing=south]"); map.set(3, 47, 11, "wall_torch[facing=south]");
-  map.set(-5, 48, 12, "lantern[hanging=true]"); map.set(3, 46, 13, "barrel[facing=up]"); map.set(3, 47, 13, "lantern"); map.set(-6, 46, 11, "barrel[facing=south]");
+  map.set(-5, 48, 12, "lantern[hanging=true]"); map.set(4, 46, 13, "barrel[facing=up]"); map.set(4, 47, 13, "lantern"); map.set(-6, 46, 11, "barrel[facing=south]");
   // Stairs from the plaza, west of the steps of the pavilion.
   for (let i = 0; i < 4; i += 1) {
     const z = 17 - i, y = 49 - i;
-    map.fill([-5, y, z], [-5, 51, z], (x, h) => (h > 49 && z === 14 && map.name(x, h, z) && h > 50 ? undefined : null));
+    map.fill([-5, y, z], [-5, 51, z], (x, h) => (h > 50 && z === 14 && map.name(x, h, z) ? undefined : null));
     map.set(-5, y, z, "stone_brick_stairs[facing=south]");
     map.set(-5, y - 1, z, "stone_bricks");
-    for (const x of [-6, -4]) map.fill([x, 44, z], [x, 48, z], (a, h, c) => (z === 14 && x === -4 ? wall(a, h, c) : wall(a, h, c)));
+    for (const x of [-6, -4]) map.fill([x, 44, z], [x, 48, z], wall);
   }
-  map.fill([-5, 46, 14], [-5, 48, 14], (x, y, z) => (y === 46 ? "stone_brick_stairs[facing=south]" : null));
-  // The lift: in at the bottom of the shaft, out into the room.
-  for (let y = 18; y <= 45; y += 1) {
-    map.set(lx, y, lz, y === 18 ? "soul_sand" : "bubble_column_up");
-    for (const [dx, dz] of [[-1, 0], [0, 1], [-1, 1], [1, 1]]) if (!map.name(lx + dx, y, lz + dz)) map.set(lx + dx, y, lz + dz, y % 9 === 0 ? "sea_lantern" : "stone_bricks");
-  }
-  map.fill([lx, 46, lz], [lx, 48, lz], null); map.fill([lx - 1, 46, lz], [lx - 1, 49, lz], "stone_bricks"); map.set(lx, 49, lz, "stone_bricks");
-  map.fill([lx + 1, 19, lz], [lx + 1, 20, lz], "water"); map.set(lx + 1, 21, lz, "sea_lantern");
+  map.fill([-5, 46, 14], [-5, 48, 14], (x, y) => (y === 46 ? "stone_brick_stairs[facing=south]" : null));
 }

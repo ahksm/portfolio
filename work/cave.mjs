@@ -21,11 +21,26 @@ export function rockAt(x, y, z, side) {
   if (side === "up" && isDamp(x, y, z)) return "moss_block";
   // Layers, as rock lies: deepslate at the bottom, stone above, between them and high up a band of tuff.
   const layer = y + wave(x, y, z, 3) * 0.9;
-  if (layer > 17 && layer < 30 && wave(x, y, z, 7) > 1.7) return side === "up" ? "gravel" : "andesite"; // large patches, not grain
+  // Lumps of other stone as everywhere under the ground, as large as a room.
+  if (layer > 16.5) { const lump = noise(x / 7, y / 6, z / 7, 61); if (lump > 0.7) return side === "up" ? "gravel" : ["andesite", "granite", "tuff", "andesite"][floor(noise(x / 26, y / 26, z / 26, 62) * 3.99)]; }
   return layer < 13 ? "deepslate" : layer < 16.5 || (layer > 30 && layer < 32.5) ? "tuff" : "stone";
 }
 
 export const isDamp = (x, y, z) => POOLS.some((p) => Math.abs(p.y - y) < 3 && inPool(p, x, z) < 1.6 + wave(x, y, z, 0.9) * 0.12) || (y <= LAKE + 2 && inLake(x, z) > -2.6 + wave(x, y, z, 2) * 0.4);
+
+// Soft noise, 0..1, without the grain of chance().
+const { imul } = Math;
+const spot = (x, y, z, s) => { let h = (x * 374761393 + y * 668265263 + z * 1440662683 + s * 1274126177) | 0; h = imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export function noise(x, y, z, s = 0) {
+  const X = floor(x), Y = floor(y), Z = floor(z), ease = (t) => t * t * (3 - 2 * t), u = ease(x - X), v = ease(y - Y), w = ease(z - Z);
+  let sum = 0;
+  for (let i = 0; i < 8; i += 1) { const a = i & 1, b = (i >> 1) & 1, c = i >> 2; sum += spot(X + a, Y + b, Z + c, s) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w); }
+  return sum;
+}
+
+// The geode in the middle of the vault, right under the purple glass of the spawn: a shell that is broken open below.
+export const GEODE = { at: [0, 47, 1], r: 9 };
+export const geodeAt = (x, y, z) => hypot(x - GEODE.at[0], (y - GEODE.at[1]) * 1.18, z - GEODE.at[2]) + (noise(x / 3, y / 3, z / 3, 41) - 0.5) * 1.1;
 
 // ---- What nothing may grow into ----
 // The cart and whoever sits in it.
@@ -55,7 +70,7 @@ export function vaultOver(hollow) {
   const arch = (d, wide, low, high) => low + (high - low) * sqrt(1 - (1 - min(1, d / wide)) ** 2);
   // What already hangs from above: one layer of rock has to fit under it, and the vault comes down to it gently.
   const hangs = [];
-  for (let x = -R; x <= R; x += 1) for (let z = -R; z <= R; z += 1) { if (!has(x, 37, z)) continue; let y = 38; while (y < 48 && has(x, y, z)) y += 1; const limit = min(y - 2, inNorth(x, 48, z) ? 45 : 46); if (limit < 46) hangs.push([x, z, limit]); }
+  for (let x = -R; x <= R; x += 1) for (let z = -R; z <= R; z += 1) { if (!has(x, 37, z)) continue; let y = 38; while (y < 48 && has(x, y, z)) y += 1; let over = y + 1; while (over < 47 && !has(x, over, z)) over += 1; if (over < 47) continue; /* a roof that stands in the cave hangs from nothing */ const limit = min(y - 2, inNorth(x, 48, z) ? 45 : 46); if (limit < 46) hangs.push([x, z, limit]); }
   const high = MINE.path.filter(([, y]) => y > 30);
   const tops = new Map();
   for (let x = -R; x <= R; x += 1) for (let z = -R; z <= R; z += 1) {
@@ -79,7 +94,7 @@ export function domeAt(x, z) {
   return floor(min(44.6, 40.2 + side * 1.5) - out * 0.9 + (sin(x * 0.7) + sin(z * 0.8 + 1)) * 0.35);
 }
 
-// ---- The pools ----
+// ---- The pools: the lush part of the cave is its bottom, around the lake; above it there is only rock ----
 // As the game makes them (clay_pool_with_dripleaves): clay on the ground with a ragged outline, and one block of water
 // wherever there is clay on all four sides of it. at: the middle, y: the height of the water, r: half its width in x and z,
 // shelf: how thick the ledge is that carries it out of the wall (the others lie on the ground), turn: how its outline turns,
@@ -90,11 +105,6 @@ export const POOLS = [
   { at: [23, 13], y: 11, r: [6, 4.8], turn: 4 },
   { at: [20, -13], y: 13, r: [5.4, 4.4], turn: 0.4, falls: [[14, -15]] },
   { at: [-15, 0], y: 13, r: [4.6, 4.6], turn: 3.1, shelf: 1.5, falls: [[-9, 0]] },
-  { at: [26, 18], y: 17, r: [3.2, 2.8], turn: 5, falls: [[25, 14]] },
-  { at: [8, -23], y: 18, r: [5.8, 3.8], turn: 1.4, shelf: 4, falls: [[9, -18]] },
-  { at: [29, -15], y: 21, r: [5.4, 4.4], turn: 2.7, shelf: 5, falls: [[23, -14]] },
-  { at: [29, 23], y: 24, r: [5.4, 4.4], turn: 0.2, shelf: 5 },
-  { at: [-12, 25], y: 26, r: [5, 4.2], turn: 3.7, shelf: 5, falls: [[-10, 19]] },
   { at: [-9, 18], y: 10, r: [3.4, 2.8], turn: 2, falls: [[-7, 14]] }
 ];
 // How far a place is from the middle of a pool: below 1 there is clay.

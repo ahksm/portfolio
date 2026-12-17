@@ -40,7 +40,7 @@ const isPane = (n) => /glass_pane$/.test(n);
 const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/.test(n); // plants under water stand in it
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$|^ny_/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 // What roofs are laid with. Tiles are always a roof, timber and sandstone only high above the streets.
 const isRoofing = (n, y) => (/^(red_)?nether_brick|^(cracked_)?deepslate_tile|^nether_wart_block$|^netherrack$/.test(n) && y > 52) || (/^(dark_oak|spruce|crimson|sandstone|smooth_sandstone|end_stone_brick|red_sandstone)_(stairs|slab|planks)$/.test(n) && y > 55);
@@ -48,7 +48,7 @@ const isRoofing = (n, y) => (/^(red_)?nether_brick|^(cracked_)?deepslate_tile|^n
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
   if (/^screen/.test(name)) return 8;
-  if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs)
+  if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit_lamp)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs)
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
@@ -415,7 +415,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   for (let c = 0; c < layerSize; c += 1) {
     for (let y = hi[1] - 1; y > 52; y -= 1) {
       const type = cells[c + (y - lo[1]) * layerSize] && palette[cells[c + (y - lo[1]) * layerSize] - 1];
-      if (!type || isThin(type.name) || isCanopy(type.name)) continue;
+      if (!type || isThin(type.name) || isCanopy(type.name) || /^ny_/.test(type.name)) continue;
       if (isRoofing(type.name, y)) tops[c] = y + (/_stairs$/.test(type.name) ? 0.25 : /_slab$/.test(type.name) && type.props?.type === "bottom" ? 0 : 0.5);
       break;
     }
@@ -485,11 +485,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isPlant(name)) { if (!canopy || noise(x, z, 3) > 0.35) cells[i] = 0; continue; }
         const column = (x - lo[0]) + (z - lo[2]) * sx;
         if (heights[column] < -999) heights[column] = y + 0.5;
+        // Things of the New Year street let it pass, its own roofs and the swept ways stay bare (work/map/01-street.mjs).
+        if (/^ny_/.test(name)) continue;
+        if (isRoofing(name, y)) { layOnRoof(type, i, x, y, z); break; }
+        if (/^roof_/.test(name) || (y < 53 && swept.has(column) && !isThin(name) && !isCanopy(name) && !isWater(name))) break;
         if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open) cells[i] = ICE; break; }
         if (isThin(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
-        if (isRoofing(name, y)) { layOnRoof(type, i, x, y, z); break; }
-        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^roof_|^magma_block$|^dirt_path$|^slime_block$/.test(name) || (y < 53 && swept.has(column));
+        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
         if (!bare && !cells[i + layerSize]) {
           const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
           const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;

@@ -3,7 +3,7 @@
 // stall, the mortar for the rice cakes, the stall with sweet rice wine; to the right the ice and behind it the tree.
 import { BELL, COUNTDOWN, HOUSES, LUCKY, PRESENTS, TREE } from "../../src/places.js";
 import { LIGHTS } from "./00-blocks.mjs";
-import { garland, kadomatsu, ridge } from "./01-street.mjs";
+import { garland, glimmer, kadomatsu, post, ridge, stand } from "./01-street.mjs";
 import { blend, chance, disc, frame } from "../map-lib.mjs";
 import { BY, EAST, SEAM, between, west } from "../north.mjs";
 
@@ -60,7 +60,7 @@ function clock(map) {
 // before its board.
 function lanterns(map) {
   for (const x of POSTS) {
-    for (const z of [-22, -31]) { map.fill([x, 50, z], [x, 54, z], "dark_oak_fence"); map.set(x, 55, z, "dark_oak_slab"); }
+    for (const z of [-22, -31]) { stand(map, x, 50, z, "roof_post_foot"); post(map, x, 50, z, 5); map.set(x, 55, z, "dark_oak_slab"); }
     if (x > 0) garland(map, [x, 55.1, -13], [x, 54.3, -21], { sag: 1.3 });
     garland(map, [x, 54.3, -23], [x, 54.3, -30], { sag: 1.2 });
   }
@@ -90,6 +90,7 @@ function fisherman(map) {
   f.set(3, 1, 0, "jukebox"); f.set(1, 2, 0, "cup_tea[facing=F]");
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 3, 0, `ny_catch_${part}[facing=F]`));
   f.set(3, 1, 2, "barrel[facing=F]"); f.set(2, 1, 2, "barrel[facing=F]"); f.set(1, 1, 2, "barrel[facing=F]");
+  for (const [u, v] of [[-1, 0], [5, 0], [5, 1]]) { const [a, b, c] = f.at(u, 0, v); map.set(a, b, c, "packed_mud"); map.sweep(a, c); }
   f.set(5, 1, 0, "hopper[facing=B]"); f.set(5, 2, 0, "ny_postbox[facing=F]"); f.set(5, 1, 1, "barrel[facing=F]");
   f.set(-1, 1, 0, "ny_tub[facing=F]");
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 6, 0, `ny_board_${part}[facing=F]`));
@@ -99,7 +100,7 @@ function fisherman(map) {
 
 // Rice is steamed, beaten in the mortar and made into round cakes.
 function ricecakes(map) {
-  map.set(-5, 50, -25, "ny_usu[facing=north]"); map.set(-7, 50, -26, "ny_steamer[facing=east]"); map.set(-7, 50, -24, "ny_keg_red[facing=east]"); map.set(-7, 50, -25, "ny_kine[facing=west]");
+  stand(map, -5, 50, -25, "ny_usu[facing=north]"); stand(map, -7, 50, -26, "ny_steamer[facing=east]"); stand(map, -7, 50, -24, "ny_keg_red[facing=east]"); stand(map, -7, 50, -25, "ny_kine[facing=west]");
   map.festive(-7, 51, -24, "ny_kagami[facing=east]");
 }
 
@@ -154,13 +155,13 @@ function rink(map) {
     if (d <= 1) map.set(x, 49, z, d < 0.5 ? "ice" : "packed_ice");
     else if (rim <= 1 && !(Math.abs(z - cz) < 1.5 && x < cx) && !(Math.abs(x - cx) < 1.6 && z > cz)) map.set(x, 50, z, `snow[layers=${3 + Math.round(chance(x, 50, z, 26) * 2)}]`);
   }
-  map.set(7, 50, -17, "ny_lit_yukimi"); map.set(15, 50, -11, "ny_lit_yukimi");
+  glimmer(map, 7, 50, -17, "ny_yukimi"); glimmer(map, 15, 50, -11, "ny_yukimi");
 }
 
 // A little belfry beside the tree.
 function bell(map) {
   const [x, y, z] = BELL.at;
-  for (let a = -1; a <= 1; a += 1) for (let b = -1; b <= 1; b += 1) { map.set(x + a, 49, z + b, "stone_bricks"); map.sweep(x + a, z + b); if (a && b) { map.fill([x + a, 50, z + b], [x + a, 53, z + b], "stripped_dark_oak_log"); } else if (a || b) map.set(x + a, 53, z + b, `stripped_dark_oak_log[axis=${a ? "z" : "x"}]`); }
+  for (let a = -1; a <= 1; a += 1) for (let b = -1; b <= 1; b += 1) { map.set(x + a, 49, z + b, "stone_bricks"); map.sweep(x + a, z + b); if (a && b) { post(map, x + a, 50, z + b, 3); map.set(x + a, 53, z + b, "stripped_dark_oak_log[axis=x]"); } else if (a || b) map.set(x + a, 53, z + b, `stripped_dark_oak_log[axis=${a ? "z" : "x"}]`); }
   map.set(x, y - 1, z, "chiseled_stone_bricks"); map.set(x, y, z, "bell");
   ridge(map, [x - 1, 54, z], "x", 3, "stall");
 }
@@ -168,7 +169,7 @@ function bell(map) {
 // A fire in the far corner, with a red bench under a paper umbrella.
 function fire(map) {
   map.set(18, 50, -22, "campfire[lit=true]");
-  ["left", "mid", "right"].forEach((part, i) => map.set(17 + i, 50, -24, `ny_bench_${part}`));
-  map.set(16, 50, -25, "ny_umbrella");
+  ["left", "mid", "right"].forEach((part, i) => stand(map, 17 + i, 50, -24, `ny_bench_${part}`));
+  stand(map, 16, 50, -25, "ny_umbrella");
   map.set(16, 50, -22, "stripped_spruce_log[axis=z]"); map.set(16, 50, -21, "stripped_spruce_log[axis=z]");
 }

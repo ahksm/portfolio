@@ -1,6 +1,6 @@
 // What stands and hangs in the streets on the evening before New Year and has no block in the game: pine and bamboo at the
 // doors, rice cakes, the mortar, barrels of sake, lanterns of stone and of paper, the roofs of stalls and gates.
-// All textures are the game's. A model faces south (towards +z). Snow falls past what is called ny_..., and ny_lit_... shines
+// All textures are the game's. A model faces south (towards +z). Snow falls past what is called ny_..., ny_lit_lamp shines
 // (src/world.js); the roofs are called roof_... and keep the snow off.
 const SIDES = ["down", "up", "north", "south", "west", "east"];
 const box = (from, to, texture) => ({ from, to, faces: Object.fromEntries(SIDES.map((side) => [side, { texture: `#${texture}` }])) });
@@ -63,7 +63,7 @@ export default function street(map) {
 
   // ---- Light ----
   // The low lantern of gardens, its wide hat full of snow.
-  define("ny_lit_yukimi", [
+  define("ny_yukimi", [
     ...[[2, 2], [11, 2], [2, 11], [11, 11]].map(([x, z]) => box([x, 0, z], [x + 3, 5, z + 3], "stone")), box([2.6, 4.6, 2.6], [13.4, 6.6, 13.4], "smooth"), box([4.4, 6.6, 4.4], [11.6, 11.4, 11.6], "stone"), box([5.4, 7.4, 4.1], [10.6, 10.8, 11.9], "light"), box([4.1, 7.4, 5.4], [11.9, 10.8, 10.6], "light"),
     box([7.5, 7.2, 3.9], [8.5, 11, 12.1], "stone"), box([3.9, 7.2, 7.5], [12.1, 11, 8.5], "stone"), box([-1, 11.4, -1], [17, 13, 17], "stone"), box([1, 13, 1], [15, 14.6, 15], "stone"), box([-0.4, 13, -0.4], [16.4, 14, 16.4], "snow"), box([1.6, 14.6, 1.6], [14.4, 15.8, 14.4], "snow"), box([6.2, 15, 6.2], [9.8, 17.2, 9.8], "stone"), box([7, 17.2, 7], [9, 18.6, 9], "stone")
   ]);
@@ -73,7 +73,7 @@ export default function street(map) {
     box([2, 12, 2], [14, 13.4, 14], "dark"), box([2.6, 13.4, 2.6], [13.4, 14.4, 13.4], "snow"), box([5, 14.4, 5], [11, 15.4, 11], "dark")
   ]);
   // A small house of snow with a candle in it, as children build them.
-  define("ny_lit_kamakura", [
+  define("ny_kamakura", [
     box([1.5, 0, 1.5], [14.5, 7, 4], "snow"), box([1.5, 0, 4], [4.4, 7, 14], "snow"), box([11.6, 0, 4], [14.5, 7, 14], "snow"), box([2, 7, 2], [14, 10.4, 13.4], "snow"), box([4, 10.4, 4], [12, 12.4, 11.6], "snow"),
     box([7, 0, 7], [9, 3.4, 9], "light"), box([7.7, 3.4, 7.7], [8.3, 4.8, 8.3], "mikan")
   ]);
@@ -124,11 +124,12 @@ export default function street(map) {
     if (ends === "left" || ends === "right") { const x = ends === "left" ? x0 - 1.6 : x1 - 1; out.push(box([x, top, 5], [x + 2.6, top + 6, 11], "dark"), box([x, top - 3, 7], [x + 2.6, top, 9], "rust")); }
     return out;
   };
+  define("roof_post", [box([5, 0, 5], [11, 16, 11], "black")]); define("roof_post_foot", [box([5, 3, 5], [11, 16, 11], "black"), box([4, 0, 4], [12, 3, 12], "smooth")]); // what carries them
   for (const ends of ["left", "mid", "right"]) { define(`roof_stall_${ends}`, roof(32, 17, ends)); define(`roof_gate_${ends}`, roof(16, 9, ends)); }
 
   // ---- The stalls ----
   // Short cloths under the eaves, and a board for a name: one row and a half, the game writes on it.
-  for (const [name, cloth] of [["indigo", "indigo"], ["red", "red"]]) define(`cloth_banner_short_${name}`, [box([0, 14.6, 7.4], [16, 15.6, 8.6], "dark"), ...[[0.3, 4.7], [5.6, 4.8], [10.9, 4.8]].map(([x, w], i) => box([x, 3 + (i % 2) * 0.4, 7.7 + (i % 2) * 0.2], [x + w, 15.2, 8.1 + (i % 2) * 0.2], cloth)), ...[[0.3, 4.7], [5.6, 4.8], [10.9, 4.8]].map(([x, w], i) => box([x, 3.8 + (i % 2) * 0.4, 7.65 + (i % 2) * 0.2], [x + w, 4.8 + (i % 2) * 0.4, 8.15 + (i % 2) * 0.2], "white"))]);
+  for (const [name, cloth] of [["indigo", "indigo"], ["red", "red"], ["green", "pine"], ["ochre", "amber"], ["white", "linen"]]) define(`cloth_banner_short_${name}`, [box([0, 14.6, 7.4], [16, 15.6, 8.6], "dark"), ...[[0.3, 4.7], [5.6, 4.8], [10.9, 4.8]].map(([x, w], i) => box([x, 3 + (i % 2) * 0.4, 7.7 + (i % 2) * 0.2], [x + w, 15.2, 8.1 + (i % 2) * 0.2], cloth)), ...[[0.3, 4.7], [5.6, 4.8], [10.9, 4.8]].map(([x, w], i) => box([x, 3.8 + (i % 2) * 0.4, 7.65 + (i % 2) * 0.2], [x + w, 4.8 + (i % 2) * 0.4, 8.15 + (i % 2) * 0.2], "white"))]);
   for (const [name, l, r] of [["left", 1, 0], ["mid", 0, 0], ["right", 0, 1]]) define(`ny_board_${name}`, [box([0, 0, 0], [16, 22, 4], "black"), box([0, 0, 0], [16, 1.2, 5.4], "dark"), box([0, 20.8, 0], [16, 22, 5.4], "dark"), ...(l ? [box([0, 0, 0], [1.4, 22, 5.4], "dark")] : []), ...(r ? [box([14.6, 0, 0], [16, 22, 5.4], "dark")] : [])]);
   // The fisherman's.
   define("ny_tub", [
@@ -177,7 +178,28 @@ export function garland(map, a, b, { sag = 1.5, every = 3, colours = ["red", "wh
 export function ridge(map, [x, y, z], axis, n, what) {
   for (let i = 0; i < n; i += 1) map.set(x + (axis === "x" ? i : 0), y, z - (axis === "z" ? i : 0), `roof_${what}_${i ? (i === n - 1 ? "right" : "mid") : "left"}[facing=${axis === "x" ? "south" : "east"}]`);
 }
+// A thing in the snow: no green spot of grass shows below it.
+export const stand = (map, x, y, z, what) => { map.set(x, y, z, what); if (map.name(x, y - 1, z) === "grass_block") map.set(x, y - 1, z, "snow_block"); };
+// A lantern of stone, or a small house of snow with a candle: a warm light, but not as bright as a lamp.
+export const glimmer = (map, x, y, z, what, level = 11) => { stand(map, x, y, z, what); if (!map.name(x, y + 1, z)) map.set(x, y + 1, z, `light[level=${level}]`); };
+export const post = (map, x, y, z, high) => { map.set(x, y, z, "roof_post_foot"); if (high > 1) map.fill([x, y + 1, z], [x, y + high - 1, z], "roof_post"); };
+/**
+ * A gate in the one style of the island: two posts, a beam, a little roof, a short cloth in the colour of what is behind it.
+ * at: the middle of the way, its lowest free block; axis: along which the gate stands; wide: from the middle to a post.
+ */
+export function gate(map, [x, y, z], axis, wide, cloth) {
+  const at = (k, h) => (axis === "x" ? [x + k, y + h, z] : [x, y + h, z + k]);
+  for (const s of [-1, 1]) post(map, ...at(s * wide, 0), 3);
+  map.fill(at(-wide, 3), at(wide, 3), `stripped_dark_oak_log[axis=${axis}]`);
+  for (let k = -wide + 1; k < wide; k += 1) { map.fill(at(k, 0), at(k, 1), null); map.set(...at(k, 2), `cloth_banner_short_${cloth}[facing=${axis === "x" ? "south" : "east"}]`); }
+  ridge(map, at(axis === "x" ? -wide - 1 : wide + 1, 4), axis, wide * 2 + 3, "gate");
+}
 // A lamp post, two blocks high.
-export const lampPost = (map, x, y, z) => { map.set(x, y, z, "dark_oak_fence"); map.set(x, y + 1, z, "ny_lit_lamp"); };
+export const lampPost = (map, x, y, z) => { stand(map, x, y, z, "dark_oak_fence"); map.set(x, y + 1, z, "ny_lit_lamp"); };
 // Pine and bamboo on both sides of a door; they go when the holidays are over.
-export function kadomatsu(map, spots) { for (const [x, y, z, facing] of spots) { if (map.name(x, y, z) || !map.name(x, y - 1, z)) throw new Error(`no place for the kadomatsu at ${x}, ${y}, ${z}: ${map.name(x, y, z)} on ${map.name(x, y - 1, z)}`); map.festive(x, y, z, `ny_kadomatsu[facing=${facing}]`); } }
+export function kadomatsu(map, spots) {
+  for (const [x, y, z, facing] of spots) {
+    if (map.name(x, y, z) || !map.name(x, y - 1, z)) console.log(`  no place for the pine and bamboo at ${x}, ${y}, ${z}: ${map.name(x, y, z)} on ${map.name(x, y - 1, z)}`);
+    else { if (map.name(x, y - 1, z) === "grass_block") map.set(x, y - 1, z, "snow_block"); map.festive(x, y, z, `ny_kadomatsu[facing=${facing}]`); }
+  }
+}

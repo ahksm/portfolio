@@ -115,14 +115,13 @@ export function dropper(game) {
   const wind = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
   wind.frustumCulled = false; wind.visible = false; wind.renderOrder = 4;
   game.scene.add(wind);
-  let strength = 0, base = 0, voice = null, travel = 0;
+  let strength = 0, voice = null, travel = 0;
   game.onFrame((delta) => {
     const run = game.games.running, falling = run?.def.id === "dropper" && pos.y < LEDGE && !player.inWater && !player.onGround;
     strength += ((falling ? 1 : 0) - strength) * Math.min(1, delta * (falling ? 3 : 9));
     if (strength > 0.01) {
-      if (!base) { base = camera.fov; voice = audio.play("elytra", { loop: true, volume: 0 }); wind.visible = true; }
-      camera.fov = base + 13 * strength;
-      camera.updateProjectionMatrix();
+      if (!voice) { voice = audio.play("elytra", { loop: true, volume: 0 }); wind.visible = true; }
+      game.widen(13 * strength);
       voice.volume(strength * 0.55); voice.pitch(0.9 + strength * 0.35);
       travel += delta * 26;
       wind.material.opacity = strength * 0.34;
@@ -131,9 +130,9 @@ export function dropper(game) {
         points.set([x, camera.position.y + y, z, x, camera.position.y + y + 0.5 + length * 0.9, z], i * 6);
       });
       geometry.attributes.position.needsUpdate = true;
-    } else if (base) {
-      camera.fov = base; camera.updateProjectionMatrix();
-      base = strength = 0; wind.visible = false; voice.stop(0.2); voice = null;
+    } else if (voice) {
+      game.widen(0);
+      strength = 0; wind.visible = false; voice.stop(0.2); voice = null;
     }
     if (hurt > 0) { // the game tilts the head of whoever is hit
       hurt = Math.max(0, hurt - delta);

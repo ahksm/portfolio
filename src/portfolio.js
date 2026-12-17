@@ -82,17 +82,6 @@ export const portfolio = {
         en: "An AI helper for sellers on Uzum, Uzbekistan's largest marketplace. One product photo becomes a complete listing: title, attributes, category and description, with analytics and payments on top. Built solo, including a reverse-engineered XLSM importer and Uzum Pay. Temporarily paused.",
         ru: "ИИ-помощник для продавцов на Uzum, крупнейшем маркетплейсе Узбекистана. Одно фото товара превращается в готовую карточку: заголовок, характеристики, категория и описание, а сверху аналитика и платежи. Сделал в одиночку, включая импорт XLSM через реверс-инжиниринг и Uzum Pay. Проект временно на паузе."
       }
-    },
-    {
-      slug: "moodo",
-      title: "Moodo",
-      role: { en: "Full-stack developer", ru: "Full-stack разработчик" },
-      live: "https://moodo.uz",
-      tags: ["Marketplace", "Next.js", "Multi-vendor", "Catalog & filters", "Mobile web"],
-      blurb: {
-        en: "A flowers-and-gifts marketplace for Tashkent: bouquets from verified florists with one-hour delivery. A storefront with catalog filters and one-click checkout, seller onboarding, and a site that works equally well on a phone.",
-        ru: "Маркетплейс цветов и подарков для Ташкента: букеты от проверенных флористов с доставкой за час. Витрина с фильтрами и заказом в один клик, подключение продавцов и сайт, которым удобно пользоваться с телефона."
-      }
     }
   ],
   skills: {

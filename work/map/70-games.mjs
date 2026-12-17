@@ -10,7 +10,7 @@ export default function games(map) {
   parkour(map);
   map.need(...Object.values(PAINT)); // the pictures in the dropper
   // The floors of the TNT run, and light without a lamp between them: whoever runs has to see the holes.
-  map.need("sand", "gravel", "red_sand", "tnt");
+  map.need("sand", "gravel", "red_sand", "tnt", "iron_bars[north=true,south=true,west=false,east=false]");
   for (const { from: [x0, y, z0], to: [x1, , z1] } of TNTRUN.floors) for (const x of [x0 + 3, x1 - 3]) for (const z of [z0 + 3, z1 - 3]) map.set(x, y + 2, z, "light");
   pool(map);
 }

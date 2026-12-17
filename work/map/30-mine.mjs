@@ -1,6 +1,8 @@
 // The career mine: the hollow of the island with the station, the railway, a stage for every
 // job, the wall of commits, the lake and the lift of bubbles that brings everybody back up.
-import { COMMITS, DROPPER, MINE, TNTRUN } from "../../src/places.js";
+import { old } from "../north.mjs";
+
+const { COMMITS, DROPPER, MINE, TNTRUN } = old;
 import { blend, chance, disc, frame } from "../map-lib.mjs";
 
 const LAKE = 4; // the block height of its surface
@@ -61,15 +63,16 @@ export default function mine(map) {
     const alongX = p[2] === n[2], straight = alongX || p[0] === n[0];
     if (!straight) return;
     const side = (s) => (alongX ? [x, z + s] : [x + s, z]);
+    const underHole = (a, b) => a >= MINE.hole[0][0] && a <= MINE.hole[1][0] && b >= MINE.hole[0][2] && b <= MINE.hole[1][2]; // whoever jumps lands in the lake
     if (i % 6 === 2) { // a pier down to the rock, at most 14 blocks
       let low = y - 2;
       while (low > y - 16 && low >= 0 && (!map.name(x, low, z) || map.name(x, low, z) === "water") && clear(x, low, z)) low -= 1;
       if (map.name(x, low, z) && clear(x, low, z)) for (let h = low + 1; h < y - 1; h += 1) map.set(x, h, z, h === y - 2 ? "stripped_spruce_log" : "spruce_fence");
-      for (const s of [-1, 1]) { const [a, b] = side(s); if (!map.name(a, y - 1, b) && clear(a, y - 1, b)) map.set(a, y - 1, b, `spruce_stairs[facing=${alongX ? (s < 0 ? "south" : "north") : s < 0 ? "east" : "west"},half=top]`); }
+      for (const s of [-1, 1]) { const [a, b] = side(s); if (!map.name(a, y - 1, b) && clear(a, y - 1, b) && !underHole(a, b)) map.set(a, y - 1, b, `spruce_stairs[facing=${alongX ? (s < 0 ? "south" : "north") : s < 0 ? "east" : "west"},half=top]`); }
     }
     const onStage = stations.some((s) => Math.abs(s.rail - i) < 5);
     if (i % 8 === 5 && !onStage && p[1] === y && n[1] === y) { // a frame with a lantern, as in an abandoned mineshaft
-      const free = [-1, 1].every((s) => { const [a, b] = side(s); return [0, 1, 2, 3].every((h) => !map.name(a, y - 1 + h, b) && !onRails.has(`${a},${b}`)); }) && !map.name(x, y + 3, z);
+      const free = [-1, 1].every((s) => { const [a, b] = side(s); return !underHole(a, b) && [0, 1, 2, 3].every((h) => !map.name(a, y - 1 + h, b) && !onRails.has(`${a},${b}`)); }) && !map.name(x, y + 3, z);
       if (!free) return;
       for (const s of [-1, 1]) { const [a, b] = side(s); map.fill([a, y - 1, b], [a, y + 2, b], "spruce_fence"); map.set(a, y + 3, b, "spruce_planks"); map.set(a, y + 4, b, "spruce_slab"); }
       map.set(x, y + 3, z, `stripped_spruce_log[axis=${alongX ? "z" : "x"}]`);

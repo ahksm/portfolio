@@ -23,7 +23,8 @@ const BANNER_PATTERN = {
   ts: "stripe_top", bt: "triangle_bottom", tt: "triangle_top", bts: "triangles_bottom", tts: "triangles_top"
 };
 
-export async function buildBanners({ banners, center, world, textures }) {
+// banners: [{ at, facing, base (a dye), patterns: [{ p, c }], wall }] from assets/imported/world.json
+export async function buildBanners({ banners, world, textures }) {
   const YAW = { south: 0, north: Math.PI, east: Math.PI / 2, west: -Math.PI / 2 };
   const designs = new Map();
   for (const banner of banners) {
@@ -50,7 +51,7 @@ export async function buildBanners({ banners, center, world, textures }) {
 
     const pos = [], normal = [], uv = [], tex = [], shade = [], index = [];
     for (const b of list) {
-      const [bx, by, bz] = [b.x - center[0], b.y - center[1], b.z - center[2]];
+      const [bx, by, bz] = b.at;
       const s = Math.sin(YAW[b.facing]), k = Math.cos(YAW[b.facing]);
       const [skyLevel, lampLevel] = world.lightAt(bx, by, bz);
       const strip = (points) => { // points: [x, y, out, u, v, sway]

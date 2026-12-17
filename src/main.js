@@ -91,8 +91,8 @@ const frames = { time: 0, count: 0, warm: false };
 
 // ---- The world ----
 const read = (name) => fetch(`./assets/imported/${name}.json`).then((r) => { if (!r.ok) throw new Error(`no ${name}: ${r.status}`); return r.json(); });
-loading.setTotal(5);
-const [data, banners, models] = await Promise.all(["world", "banners", "models"].map((name) => read(name).finally(() => loading.tick())));
+loading.setTotal(4);
+const [data, models] = await Promise.all(["world", "models"].map((name) => read(name).finally(() => loading.tick())));
 const baker = createModelBaker(THREE);
 baker.ingest(models);
 const [world, sky] = await Promise.all([
@@ -136,7 +136,7 @@ function showHalves() {
   lids.visible = deep;
   renderer.shadowMap.needsUpdate = true;
 }
-world.group.add(...await buildBanners({ banners, center: data.center, world, textures: TEXTURES }));
+world.group.add(...await buildBanners({ banners: data.banners, world, textures: TEXTURES }));
 world.group.add(await createEffects({ effects: world.effects, texturesBase: TEXTURES, image }));
 // Blocks that change: one group per state, only the current one is shown.
 for (const block of world.dynamic.values()) {

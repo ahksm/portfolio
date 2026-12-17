@@ -7,6 +7,9 @@ import { between } from "../mobs.js";
 import { FORGE } from "../places.js";
 
 const TEXT = {
+  name: { en: "What I write in", ru: "На чём пишу" },
+  dig: { en: "Every ore can be mined", ru: "Любую руду можно добыть" },
+  years: { en: ["4+", "years in", "production"], ru: ["4+", "года", "в проде"] },
   hold: { en: "Hold to mine", ru: "Удерживайте кнопку, чтобы добыть" },
   holdTouch: { en: "Keep your finger on the ore to mine it", ru: "Держите палец на руде, чтобы добыть" },
   got: { en: "Mined: %s", ru: "Добыто: %s" },
@@ -60,11 +63,16 @@ export function forge(game) {
     ore.release = interact.addBlock(x, y, z, ore.target);
     return ore;
   });
-  // Its name on the block below, towards the aisle.
-  for (const { at: [x, y, z], group } of ores) {
-    const south = z < FORGE.feet[2];
-    game.signs?.write({ at: [x, y - 0.9, z + (south ? 0.5 : -0.5)], width: 1, height: 0.42, yaw: south ? 0 : 180, pad: 0.03, lines: () => [{ text: group()[0], color: "#ffe27a" }] });
+  // What it stands for, on the wall over the niche: green while the ore is mined.
+  for (const ore of ores) {
+    const [x, y, z] = ore.at, south = z < FORGE.feet[2];
+    ore.board = game.signs?.write({
+      at: [x, y + 2.5, z + (south ? 0.5 : -0.5)], width: 3, height: 2, yaw: south ? 0 : 180, pad: 0.1, most: 0.0215,
+      lines: () => { const [title, list] = ore.group(); return [{ text: title, size: 2, gap: 3, color: ore.gone ? "#8ce06a" : "#ffe27a" }, ...rows(list).map((text) => ({ text }))]; }
+    });
   }
+  game.signs?.write({ ...FORGE.sign, lines: () => [{ text: pick(TEXT.name), size: 2, color: "#ffe27a", grow: true }, { text: pick(TEXT.dig) }] });
+  game.signs?.write({ ...FORGE.stack, pad: 0.3, lines: () => pick(TEXT.years).map((text, i) => ({ text, size: i ? 1 : 2, color: i ? "#ffffff" : "#ffe27a" })) });
 
   let held = false, hinted = false;
   const mined = new Set();
@@ -109,11 +117,22 @@ export function forge(game) {
     ore.cracks.visible = true;
   }
 
+  // A list in lines of about the same length, the fewest that stay readable.
+  function rows(list) {
+    const words = list.split(", "), most = Math.max(20, Math.ceil(list.length / 3) + 2), out = [];
+    for (const [i, word] of words.entries()) {
+      const text = word + (i < words.length - 1 ? "," : "");
+      if (out.length && (out.at(-1) + " " + text).length <= most) out[out.length - 1] += ` ${text}`; else out.push(text);
+    }
+    return out;
+  }
+
   function breakOre(ore) {
     const { at, name } = ore, [x, y, z] = at, [title, list] = ore.group(), side = z < FORGE.feet[2] ? 1 : -1;
     Object.assign(ore, { done: 0, credit: 0, gone: true, until: performance.now() + GROWS });
     ore.cracks.visible = false;
     ore.release();
+    ore.board?.redraw();
     game.changeBlocks([{ at, to: null }]);
     audio.blockSound(name, "break", at);
     particles?.burst(`block:${name}`, at, { count: 36, spread: 0.42, speed: 0.06 });
@@ -144,6 +163,7 @@ export function forge(game) {
     game.changeBlocks([{ at: ore.at, to: ore.state }]);
     if (player.stuck()) { game.changeBlocks([{ at: ore.at, to: null }]); ore.until = performance.now() + 3000; return; } // somebody is in there
     ore.gone = false;
+    ore.board?.redraw();
     ore.release = interact.addBlock(x, y, z, ore.target);
     audio.blockSound(ore.name, "place", ore.at);
     particles?.burst("poof", ore.at, { count: 8, spread: 0.5 });

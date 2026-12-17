@@ -1,5 +1,7 @@
 // The tower: a cat café in its foot, a lift of bubbles through its middle, the platform with the view on top.
-import { CATS, TOWER } from "../../src/places.js";
+import { old } from "../north.mjs";
+
+const { CATS, TOWER } = old;
 import { blend, chance, frame } from "../map-lib.mjs";
 
 export default function tower(map) {

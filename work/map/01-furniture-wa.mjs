@@ -13,7 +13,7 @@ const T = {
   bamboo: "stripped_bamboo_block", green_bamboo: "bamboo_block", straw: "sandstone_top", hay: "hay_block_side", heri: "green_terracotta", seam: "stripped_oak_log",
   paper: "bone_block_side", white: "white_wool", plain: "white_concrete", black: "black_terracotta", soot: "polished_deepslate", iron: "anvil", steel: "iron_block",
   red: "red_terracotta", redwool: "red_wool", indigo: "blue_concrete", green: "green_terracotta", ochre: "yellow_terracotta", brown: "brown_terracotta", brownwool: "brown_wool", clay: "cyan_terracotta",
-  tea: "lime_terracotta", coffee: "brown_concrete", beans: "coarse_dirt", burlap: "mushroom_block_inside", lit: "sandstone_top", moss: "moss_block", pink: "pink_wool", body: "mangrove_planks", stone: "andesite", mossy: "mossy_cobblestone", water: "blue_ice", gold: "raw_gold_block", glass: "white_stained_glass"
+  tea: "lime_terracotta", coffee: "brown_concrete", beans: "coarse_dirt", burlap: "mushroom_block_inside", lit: "sandstone_top", moss: "moss_block", pink: "pink_wool", body: "mangrove_planks", cloth: "snow", stone: "andesite", mossy: "mossy_cobblestone", water: "blue_ice", gold: "raw_gold_block", glass: "white_stained_glass"
 };
 
 // Mats two by one over a rectangle of floor: neighbours lie across each other, and no four corners meet. What is left over is half a mat.
@@ -21,6 +21,12 @@ const T = {
 export function tatami(map, y, [x0, z0], [x1, z1], skip = () => false, kind = "carpet") {
   const done = new Set(), key = (x, z) => `${x},${z}`, free = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && !skip(x, z) && !done.has(key(x, z)) && !map.name(x, y, z);
   const lay = (x, z, a, b) => { const along = a !== x; map.set(x, y, z, `tatami_wa_${kind}[facing=${along ? "west" : "north"}]`); map.set(a, y, b, `tatami_wa_${kind}[facing=${along ? "east" : "south"}]`); done.add(key(x, z)); done.add(key(a, b)); };
+  if ((x1 - x0 + 1) * (z1 - z0 + 1) > 40) { // a hall: herringbone
+    for (let z = z0; z <= z1; z += 1) for (let x = x0; x <= x1; x += 1) {
+      const step = (((x - x0) - (z - z0)) % 4 + 4) % 4, to = step === 0 ? [x + 1, z] : step === 3 ? [x, z + 1] : null;
+      if (to && free(x, z) && free(...to)) lay(x, z, ...to);
+    }
+  }
   for (let z = z0; z <= z1; z += 1) for (let x = x0; x <= x1; x += 1) {
     if (!free(x, z)) continue;
     const across = ((x - x0 + 2 * (z - z0)) % 4) < 2, ways = across ? [[x + 1, z], [x, z + 1]] : [[x, z + 1], [x + 1, z]], to = ways.find(([a, b]) => free(a, b));
@@ -135,6 +141,7 @@ export default function furniture(map) {
   for (const [name, wood] of [["shoji", "black"], ["shoji_lit", "dark"]]) make(`wa_${name}`, [box([0, 0, 0.2], [16, 16, 0.9], "paper"), ...lattice(wood, 0.9, 0.7)]);
   make("wa_window", [box([0, 0, 7.6], [16, 16, 8.4], "paper"), ...lattice("dark", 8.4, 0.8), ...lattice("dark", 6.8, 0.8)]);
   make("wa_panel", [box([0, 0, 0], [16, 14.6, 0.9], "spruce"), box([0, 14.6, 0], [16, 16, 2], "dark"), box([0, 0, 0], [16, 1.6, 1.6], "dark"), box([3.4, 1.6, 0.9], [4.6, 14.6, 1.5], "darklog"), box([11.4, 1.6, 0.9], [12.6, 14.6, 1.5], "darklog")]);
+  make("wa_panel_light", [box([0, 0, 0], [16, 14.6, 0.9], "birch"), box([0, 14.6, 0], [16, 16, 2], "spruced"), box([0, 0, 0], [16, 1.6, 1.6], "spruced"), box([3.4, 1.6, 0.9], [4.6, 14.6, 1.5], "oak"), box([11.4, 1.6, 0.9], [12.6, 14.6, 1.5], "oak")]);
   make("wa_post", [box([4.5, 0, 0], [11.5, 16, 3], "darklog")]);
   make("wa_koshi", [box([0, 0, 0], [16, 1, 2], "dark"), box([0, 15, 0], [16, 16, 2], "dark"), ...[0.5, 3.7, 6.9, 10.1, 13.3].map((x) => box([x, 1, 0.4], [x + 1.6, 15, 1.8], "darklog"))]);
 
@@ -219,11 +226,22 @@ export default function furniture(map) {
   make("wa_camera", [...[[3, 3, -8, "z", 1], [12, 3, 8, "z", 1], [7.5, 12, 8, "x", 1]].map(([x, z, a, axis]) => tilt(box([x, 0, z], [x + 1.2, 15, z + 1.2], "dark"), axis, a, [x, 15, z])), box([5, 14, 4.6], [11, 15.2, 10.4], "darklog"), box([4, 15.2, 4], [12, 22, 10], "spruced"), box([5.4, 16.2, 10], [10.6, 21, 11.4], "soot"), box([6.4, 17, 11.4], [9.6, 20.2, 13.6], "iron"), box([7, 17.6, 13.6], [9, 19.6, 13.7], "gold", FRONT), box([3.6, 13, 2.4], [12.4, 22.6, 4], "black")]);
   make("wa_paper_stage", [box([0, 6, 2], [16, 8, 16], "dark"), leg(1, 3), leg(13, 3), leg(1, 13), leg(13, 13), box([1.4, 8, 3.6], [14.6, 8.3, 15.4], "plain"), tilt(box([1.4, 8, 2.8], [14.6, 11, 3.2], "plain"), "x", 24, [8, 8, 3]), box([1.4, 10.4, 1.4], [14.6, 26, 1.8], "plain"), box([0, 25.6, 1], [16, 27, 2.6], "darklog"), ...raised(cherry, 8.3).map((e) => e)]);
 
-  // ---- White cloths over the furniture of a closed shop ----
-  const folds = (h, d) => [[0, 0.2, 3.4], [4.2, 0.9, 2.4], [8, 0.3, 3], [12.4, 0.5, 3.4]].flatMap(([x, y, w]) => [box([x, y, d], [x + w, h, d + 0.5], "white"), box([x, y, 16 - d - 0.5], [x + w, h, 16 - d], "white")]);
-  make("cloth_wa_low", [box([0.6, 0.8, 0.6], [15.4, 9.6, 15.4], "white"), box([1.2, 9.6, 1.2], [14.8, 10.2, 14.8], "white", ROUND), ...folds(9.4, 0.1), ...[[0.1, 1, 4], [0.1, 9, 3.4], [15.4, 3, 3.6], [15.4, 10, 4]].map(([x, z, w]) => box([x, 0.2, z], [x + 0.5, 9.3, z + w], "white"))]);
-  make("cloth_wa_tall", [box([0.6, 0.8, 1.6], [15.4, 25, 14.4], "white"), box([1.4, 25, 2.6], [14.6, 26, 13.4], "white", ROUND), ...folds(24.6, 1.1), ...[[0.1, 2, 4], [0.1, 9, 3.4], [15.4, 3, 3.6], [15.4, 9, 4]].map(([x, z, w]) => box([x, 0.2, z], [x + 0.5, 24.4, z + w], "white"))]);
-  make("cloth_wa_chair", [box([2.6, 0.4, 3], [13.4, 8.4, 13], "white"), box([2.6, 8.4, 3], [13.4, 17, 5.6], "white"), box([3.4, 17, 3.4], [12.6, 17.8, 5.2], "white"), ...[[2.4, 3.6], [7, 3], [11, 2.6]].map(([x, w]) => box([x, 0, 12.8], [x + w, 8, 13.6], "white"))]);
+  // ---- White cloths over the furniture of a closed shop: folds down to the hem, under which the feet still show ----
+  const folds = ([x0, x1], [z0, z1], hem, top, salt = 0) => {
+    const out = [], run = (from, to, put) => { for (let a = from, i = salt; a < to - 0.4; i += 1) { const w = Math.min([2.2, 1.4, 2.8, 1.8, 1.2, 2.4][i % 6], to - a); put(a, a + w, [0.7, 0.2, 0.9, 0.35, 0.6, 0.1][(i * 5) % 6], hem + [0, 0.7, 0.2, 1, 0.4][(i * 3) % 5]); a += w; } };
+    run(x0, x1, (a, b, d, y) => out.push(box([a, y, z1], [b, top, z1 + d], "cloth", ["south", "west", "east", "down"])));
+    run(x0, x1, (a, b, d, y) => out.push(box([a, y, z0 - d], [b, top, z0], "cloth", ["north", "west", "east", "down"])));
+    run(z0, z1, (a, b, d, y) => out.push(box([x1, y, a], [x1 + d, top, b], "cloth", ["east", "north", "south", "down"])));
+    run(z0, z1, (a, b, d, y) => out.push(box([x0 - d, y, a], [x0, top, b], "cloth", ["west", "north", "south", "down"])));
+    return out;
+  };
+  const feet = (x0, x1, z0, z1, w = 1.8, h = 4) => [[x0, z0], [x1 - w, z0], [x0, z1 - w], [x1 - w, z1 - w]].map(([x, z]) => box([x, 0, z], [x + w, h, z + w], "darklog"));
+  make("cloth_wa_low", [...feet(1.6, 14.4, 1.6, 14.4), box([1, 3.4, 1], [15, 10.4, 15], "cloth"), box([1.6, 10.4, 1.6], [14.4, 10.8, 14.4], "cloth", ROUND), ...folds([1, 15], [1, 15], 2.6, 10.2)]);
+  make("cloth_wa_tall", [...feet(1.6, 14.4, 2.6, 13.4, 2.4), box([1, 3.2, 2], [15, 24.6, 14], "cloth"), box([1.8, 24.6, 2.8], [14.2, 25.4, 13.2], "cloth", ROUND), box([0.3, 15, 1.3], [15.7, 15.8, 14.7], "hay"), box([7, 13.6, 14.7], [9, 17, 15.3], "hay"), ...folds([1, 15], [2, 14], 2.4, 24.4, 2)]);
+  make("cloth_wa_chair", [...feet(3, 13, 3.4, 12.6, 1.4), box([2.8, 3, 3], [13.2, 8.6, 13], "cloth"), box([2.8, 8.6, 3], [13.2, 17.4, 5.4], "cloth"), box([3.6, 17.4, 3.4], [12.4, 18, 5], "cloth", ROUND), ...folds([2.8, 13.2], [3, 13], 2, 8.4, 1), ...folds([2.8, 13.2], [3, 5.4], 8.4, 17.2, 3)]);
+  // A broom and an umbrella that lean on a wall; a cloth over a door, taken down and rolled up.
+  make("wa_broom", [tilt(box([3.4, 7, 2], [4.4, 25, 3], "bamboo"), "z", -5, [4, 0, 2]), tilt(box([1.8, 0, 1], [6, 6, 4], "hay"), "z", -5, [4, 0, 2]), tilt(box([2.6, 6, 1.4], [5.2, 8, 3.6], "brown"), "z", -5, [4, 0, 2]), tilt(box([10.4, 1, 2], [12.8, 15, 4.4], "redwool"), "z", 7, [11.6, 0, 3]), tilt(box([11.2, 0, 2.8], [12, 18, 3.6], "bamboo"), "z", 7, [11.6, 0, 3])]);
+  make("cup_wa_rolled", [box([0.4, 0, 6], [15.6, 3.2, 9.2], "indigo"), box([-0.6, 1, 7], [16.6, 2.2, 8.2], "bamboo"), box([4, -0.1, 5.8], [5, 3.4, 9.4], "hay"), box([11, -0.1, 5.8], [12, 3.4, 9.4], "hay")]);
 
   // A map of the round, two blocks wide to the east: where the machines stand and the way from one to the next.
   make("wa_map", [box([0, 0, 0], [32, 16, 1], "dark"), box([1, 1, 1], [31, 15, 1.2], "straw", FRONT), ...[[1, 9, 30, 0.6], [1, 4.4, 30, 0.5], [7, 1, 0.6, 14], [16.4, 1, 0.5, 14], [24, 1, 0.6, 14]].map(([x, y, w, h]) => box([x, y, 1.2], [x + w, y + h, 1.25], "clay", FRONT)), box([2, 10.6, 1.2], [6, 13.8, 1.25], "moss", FRONT), box([26, 1.6, 1.2], [30, 3.4, 1.25], "water", FRONT),

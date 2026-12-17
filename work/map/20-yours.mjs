@@ -27,7 +27,7 @@ function front(map, sign) {
   map.set(MIDDLE, 54, Z0, "wa_window[facing=north]");
   for (const x of [10, 14]) { map.set(x, 52, Z0, "spruce_planks"); map.set(x, 52, 16, "wa_koshi[facing=north]"); map.fill([x, 53, Z0], [x, 54, Z0], "wa_window[facing=north]"); }
   // The veranda: posts at its corners, a rail, shoes by the door.
-  for (const x of [X0, X1]) { map.fill([x, 52, 16], [x, 54, 16], "stripped_spruce_log"); map.set(x, 50, 15, "wa_toro"); }
+  for (const x of [X0, X1]) { map.fill([x, 52, 16], [x, 54, 16], "stripped_spruce_log"); map.set(x === X0 ? 10 : 14, 50, 15, "wa_toro"); } // the stone lanterns at the steps, the villager stands beside one
   map.set(11, 52, 16, "cup_wa_geta[facing=north]");
   kanban(map, sign, { roof: null, ends: false, lamp: null });
   for (const x of [10, 14]) map.set(x, 54, 16, "wa_chochin_paper");
@@ -35,7 +35,7 @@ function front(map, sign) {
 }
 
 function walls(map) {
-  const plaster = blend({ smooth_sandstone: 4, birch_planks: 1, calcite: 2 }, 14);
+  const plaster = blend({ smooth_sandstone: 4, sandstone: 1 }, 14);
   for (const x of [X0, X1]) for (let z = Z0 + 1; z <= Z1; z += 1) {
     if (z === 20 || z === Z1) { post(map, x, z); continue; }
     const window = x === X0 ? z < 20 : z > 20 && z < 23;

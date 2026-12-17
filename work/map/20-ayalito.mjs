@@ -31,6 +31,10 @@ function machines(map) {
   map.fill([26, 58, 2], [30, 58, 2], "dark_oak_stairs[facing=north]"); map.fill([26, 58, 3], [30, 58, 3], "dark_oak_slab");
   for (const x of [27, 29]) map.set(x, 57, 3, "wa_chochin_paper");
   map.set(26, 55, 4, "wa_stool"); map.set(30, 55, 4, "potted_bamboo");
+  // The bare wall beside them gets a round window, the corner by the door a chest and a place to wait.
+  map.set(30, 56, 3, "wa_shoji_lit_round[facing=west]");
+  map.set(26, 55, 9, "wa_tansu[facing=north]"); map.set(26, 56, 9, "wa_bonsai[facing=north]"); map.set(26, 55, 8, "wa_stool");
+  map.set(30, 55, 9, "wa_vase_pine[facing=west]"); map.set(29, 57, 8, "wa_chochin_red"); map.set(29, 58, 8, "iron_chain");
 }
 
 function bar(map) {
@@ -56,7 +60,8 @@ function store(map) {
   map.set(28, 55, 14, "wa_cart[facing=south]");
   const shelf = (x, z, facing, ...rows) => rows.forEach((row, i) => { if (row) map.set(x, 55 + i, z, row.replace("%", `[facing=${facing}]`)); });
   shelf(26, 11, "east", "wa_cask%", "wa_cask%", "spruce_slab", "wa_sack_tied"); shelf(26, 12, "east", "wa_sack"); shelf(26, 13, "east", "wa_sack_tied", "wa_sack_tied"); shelf(26, 14, "east", "wa_sack");
-  shelf(26, 15, "east", "wa_tansu%", "wa_tansu%", "wa_shelf_jars%"); shelf(26, 16, "east", "barrel[facing=up]"); shelf(26, 17, "east", "barrel[facing=east]", "barrel[facing=up]"); shelf(26, 18, "east", "wa_cask%", "wa_cask%");
+  shelf(26, 15, "east", "wa_tansu%", "wa_tansu%", "wa_shelf_jars%"); shelf(26, 16, "east", "smoker[facing=east,lit=true]", "hopper[facing=down]"); // the roaster
+  shelf(26, 17, "east", "barrel[facing=east]", "barrel[facing=up]"); shelf(26, 18, "east", "wa_cask%", "wa_cask%");
   shelf(30, 11, "west", "barrel[facing=west]", "barrel[facing=west]", "spruce_slab", "potted_dead_bush"); shelf(30, 12, "west", "barrel[facing=west]"); shelf(30, 13, "west", "wa_cask%"); shelf(30, 14, "west", "wa_cask%", "wa_sack_tied");
   shelf(30, 15, "west", "wa_tansu%", "wa_shelf_tins%", "wa_shelf_jars%"); shelf(30, 16, "west", "wa_sack"); shelf(30, 18, "west", "wa_sack_tied");
   // The ledger under the southern windows.

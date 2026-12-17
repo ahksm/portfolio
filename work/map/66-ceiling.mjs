@@ -27,8 +27,11 @@ export default function ceiling(map) {
 const HOLLOWS = [[-20, 50, 20], [16, 50, 38], [33, 50, 16]];
 const FURNITURE = /ladder|lantern|torch|glowstone|froglight|carpet|chest|barrel|rail|_door|bulb|bed_|candle|prismarine|glass|water/;
 
+const ROOMS = [[-14, 49, 18, -8, 53, 24], [9, 51, 16, 15, 58, 24], [24, 54, 1, 43, 60, 19]]; // the shop, the tea room, the coffee house: their dark corners are no hollows
+
 function hollows(map, free) {
   const inside = (x, y, z) => x > -30 && x < 47 && z > 13 && z < 49 && y > 47 && y < 56;
+  const room = (x, y, z) => ROOMS.some(([a, b, c, d, e, f]) => x >= a && x <= d && y >= b && y <= e && z >= c && z <= f);
   const near = (x, y, z) => [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]];
   // How many steps it is from here to a place under the open sky or beside a lamp, a ladder, a carpet.
   const steps = new Map(), queue = [];
@@ -51,6 +54,6 @@ function hollows(map, free) {
     if (seen.has(key) || !inside(x, y, z) || !free(x, y, z) || steps.has(key)) continue;
     seen.add(key); todo.push(...near(x, y, z));
   }
-  for (const key of seen) { const [x, y, z] = key.split(",").map(Number); map.set(x, y, z, ROCK[Math.abs(x * 7 + y * 3 + z * 13) % ROCK.length]); }
+  for (const key of seen) { const [x, y, z] = key.split(",").map(Number); if (!room(x, y, z)) map.set(x, y, z, ROCK[Math.abs(x * 7 + y * 3 + z * 13) % ROCK.length]); }
   console.log(`  ${seen.size} blocks of rock in empty hollows`);
 }

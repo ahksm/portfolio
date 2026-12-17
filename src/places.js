@@ -139,7 +139,7 @@ export const ANIMALS = [
   { kind: "snow_golem", feet: [-5, 49.5, -14], yaw: 330, roam: 3 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -36], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
-  { kind: "parrot", feet: [12, 49.5, 19], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
+  { kind: "parrot", feet: [8, 49.5, 14], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 }
 ];
 

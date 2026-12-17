@@ -8,7 +8,7 @@ import { MOMENTS } from "./daytime.js";
 
 const NAMES = {
   door: { en: "Door", ru: "Дверь" }, boards: { en: "Boarded Up", ru: "Заколочено" }, lever: { en: "Lever", ru: "Рычаг" }, bell: { en: "Bell", ru: "Колокол" }, campfire: { en: "Campfire", ru: "Костёр" },
-  bed: { en: "Bed", ru: "Кровать" }, barrel: { en: "Barrel", ru: "Бочка" }, cake: { en: "Cake", ru: "Торт" }, coffee: { en: "Coffee Machine", ru: "Кофейный автомат" },
+  bed: { en: "Bed", ru: "Кровать" }, barrel: { en: "Barrel", ru: "Бочка" }, cake: { en: "Cake", ru: "Торт" }, coffee: { en: "Coffee Machine", ru: "Кофейный автомат" }, drum: { en: "Drum", ru: "Барабан" },
   contacts: { en: "Read: Contact", ru: "Подробнее: Контакты" }, job: { en: "Read: %s", ru: "Подробнее: %s" }
 };
 const TEXT = {
@@ -136,7 +136,7 @@ export function blocks(game) {
   const label = (name) => () => pick(NAMES[name]);
 
   // Everything the list below is about, by name, from one walk through the world.
-  const FOUND = new RegExp(`${MOVES.source}|^(lever|redstone_lamp|barrel|cake|lectern|wa_vending_\\w+|bed_\\w+)$|${TALKERS.map(([names]) => names.source).join("|")}`);
+  const FOUND = new RegExp(`${MOVES.source}|^(lever|redstone_lamp|barrel|cake|lectern|wa_taiko|wa_vending_\\w+|bed_\\w+)$|${TALKERS.map(([names]) => names.source).join("|")}`);
   const found = world.find(FOUND).map(({ x, y, z, name }) => ({ at: [x, y, z], name }));
   const all = (names) => found.filter(({ name }) => names.test(name));
 
@@ -371,6 +371,19 @@ export function blocks(game) {
         back = window.setTimeout(() => { bites = 0; game.changeBlocks([{ at, to: fresh }]); particles?.burst("poof", at, { count: 8, spread: 0.3 }); }, 45000);
       }
     });
+  }
+
+  // ---------- The big drum of the dojo ----------
+
+  for (const { at } of all(/^wa_taiko$/)) {
+    const [x, y, z] = at, [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[world.propsAt(x, y, z)?.facing ?? "south"];
+    const strike = () => {
+      const head = [x + dx * 0.6, y + 0.4, z + dz * 0.6];
+      audio.note("basedrum", 3, head, 1.4); audio.note("didgeridoo", 0, head, 0.35); // the skin and the hollow behind it
+      particles?.burst("note", [head[0], y + 1.2, head[2]], { count: 1, spread: 0.3 });
+    };
+    for (const up of [0, 1]) interact.addBlock(x, y + up, z, { label: label("drum"), use: strike });
+    game.on("struck", ({ name }) => { if (name === "wa_taiko") strike(); });
   }
 
   // ---------- The coffee machines of Ayalito ----------

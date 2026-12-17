@@ -1028,6 +1028,10 @@ button.cell { cursor: pointer; }
 /* The panel takes the pointer. */
 .reading .crosshair { display: none; }
 
+/* In bed the game goes dark slowly, and wakes up at once. */
+.sleep { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: #101020; transition: opacity 0.5s linear; }
+.sleep.on { opacity: 0.88; transition: opacity 3s linear; }
+
 /* A snowball in the face: the frozen rim of the game, melting away. */
 .frost { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: url("../assets/minecraft/textures/misc/powder_snow_outline.png") center / 100% 100%; image-rendering: pixelated; }
 .frost.melting { transition: opacity 2.2s ease-in 0.3s; }

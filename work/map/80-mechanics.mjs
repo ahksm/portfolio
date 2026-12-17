@@ -22,6 +22,18 @@ export default function mechanics(map) {
   const box = (from, to, texture) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture }])) });
   map.define("armor_stand_bare", { textures: { wood: "block/stripped_oak_log", base: "block/smooth_stone" }, elements: [box([2, 0, 2], [14, 1, 14], "#base"), box([5, 1, 7], [7, 12, 9], "#wood"), box([9, 1, 7], [11, 12, 9], "#wood"), box([4, 12, 7], [12, 14, 9], "#wood"), box([5, 14, 7.5], [6.5, 21, 8.5], "#wood"), box([9.5, 14, 7.5], [11, 21, 8.5], "#wood"), box([2, 21, 6.5], [14, 24, 9.5], "#wood"), box([7, 24, 7], [9, 30, 9], "#wood")] });
   map.need("armor_stand_bare[facing=south]");
+  // What src/features/blocks.js does to blocks: barrels open, cakes get eaten, the bell swings in its frame.
+  for (const facing of ["up", "down", "north", "south", "west", "east"]) map.need(`barrel[facing=${facing},open=true]`);
+  for (let bites = 1; bites < 7; bites += 1) map.need(`cake[bites=${bites}]`);
+  map.define("bell_frame", { textures: { wood: "block/dark_oak_planks", post: "block/stone" }, elements: [box([2, 13, 7], [14, 15, 9], "#wood"), box([14, 0, 6], [16, 16, 10], "#post"), box([0, 0, 6], [2, 16, 10], "#post")] });
+  // The cake of the owner's birthday, src/features/birthday.js: two storeys and five candles.
+  const cake = (from, to) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture: { down: "#bottom", up: "#top" }[side] ?? "#side" }])) });
+  const candle = (x, z, y, colour) => ({ from: [x - 0.75, y, z - 0.75], to: [x + 0.75, y + 4, z + 0.75], faces: Object.fromEntries(["up", "north", "south", "west", "east"].map((side) => [side, { uv: side === "up" ? [0, 6, 2, 8] : [0, 8, 2, 12], texture: `#${colour}` }])) });
+  map.define("party_cake", {
+    textures: { bottom: "block/cake_bottom", top: "block/cake_top", side: "block/cake_side", ...Object.fromEntries(["red", "yellow", "lime", "light_blue", "pink"].map((colour) => [colour, `block/${colour}_candle_lit`])) },
+    elements: [cake([1, 0, 1], [15, 8, 15]), cake([4, 8, 4], [12, 14, 12]), candle(8, 8, 14, "yellow"), candle(5.5, 5.5, 14, "red"), candle(10.5, 5.5, 14, "lime"), candle(5.5, 10.5, 14, "light_blue"), candle(10.5, 10.5, 14, "pink")]
+  });
+  map.need("bell_frame", "party_cake");
 }
 
 // On the nearest free piece of wall around a place.

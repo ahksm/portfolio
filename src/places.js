@@ -144,6 +144,8 @@ export const ANIMALS = [
 // states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].
 export const DOORS = [["anilay", -1, 52, -20], ["ironlab", 22, 50, 1], ["yours", 12, 50, 16], ["cats", 1, 53, 28]]
   .map(([id, ...at]) => ({ id, at, ids: [id, `${id}.top`], states: ["closed", "open"], sound: id === "ironlab" ? "iron_door" : "wooden_door" }));
+// The trapdoors nailed over the door of the closed shop.
+export const BOARDS = [[-10, 51, 17], [-10, 50, 17]];
 export const BELL = { at: [13, 51, 8] };
 export const JUKEBOX = { at: [-17, 55, 38] };
 export const NOTEBLOCKS = [1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 17, 18, 20].map((note, i) => ({ at: [-23 + i, 55, 41], note }));

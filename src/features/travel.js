@@ -3,6 +3,7 @@
 // place, and once they are there the next one opens the section.
 import { pick, t } from "../lang.js";
 import { MINE, TOWER, WARPS } from "../places.js";
+import { progress } from "../progress.js";
 
 const NEAR = 9; // blocks
 
@@ -47,8 +48,9 @@ export function travel(game) {
   });
 
   const hint = (name) => t(`travel.${name}${game.isTouch ? ".touch" : ""}`);
-  game.warpItems = WARPS.filter((warp) => warp.section).map((warp) => ({
-    icon: warp.icon, warp,
+  game.on("read", () => gui.refreshHotbar());
+  game.warpItems = WARPS.filter((warp) => warp.section && warp.section !== "github").map((warp) => ({
+    icon: warp.icon, warp, seen: () => progress.sections.includes(warp.section),
     label: () => pick(warp.name),
     card: () => ({ text: pick(warp.text), hint: hint(isNear(warp) ? "read" : "go") }),
     use() {

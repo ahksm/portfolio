@@ -628,12 +628,19 @@ button.cell { cursor: pointer; }
 .hotbar {
   position: absolute;
   bottom: var(--bottom);
-  left: calc(var(--cx) - var(--px) * 91);
+  left: calc(var(--cx) - var(--px) * (var(--cells, 9) * 10 + 1));
   display: flex;
-  width: calc(var(--px) * 182);
+  width: calc(var(--px) * (var(--cells, 9) * 20 + 2));
   height: calc(var(--px) * 22);
   padding: 0 var(--px);
-  background: url(../assets/minecraft/textures/gui/sprites/hud/hotbar.png) 0 0 / 100% 100%;
+  background: url(../assets/minecraft/textures/gui/sprites/hud/hotbar.png) 0 0 / calc(var(--px) * 182) 100%;
+}
+.hotbar::after { /* the right end of the picture, for a bar with fewer cells */
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--px);
+  background: url(../assets/minecraft/textures/gui/sprites/hud/hotbar.png) 100% 0 / calc(var(--px) * 182) 100%;
 }
 
 .slot {
@@ -655,6 +662,15 @@ button.cell { cursor: pointer; }
 }
 
 .slot .item { position: relative; }
+.slot.seen .item::after { /* read */
+  content: "";
+  position: absolute;
+  right: calc(var(--px) * -1);
+  bottom: calc(var(--px) * -1);
+  width: calc(var(--px) * 7);
+  height: calc(var(--px) * 6);
+  background: url(../assets/minecraft/textures/gui/sprites/icon/checkmark.png) 0 0 / 100% 100%;
+}
 
 .stats {
   position: absolute;
@@ -962,6 +978,7 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .touch .crosshair { display: none; }
 .touch .hotbar { z-index: 45; pointer-events: auto; }
 .touch .slot { touch-action: manipulation; }
+.touch .slot.empty { display: none; }
 /* At least 44 CSS pixels high for a finger. */
 .touch .slot::after { content: ""; position: absolute; inset: min(0px, var(--px) * 22 - 48px) 0 0; }
 

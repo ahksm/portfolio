@@ -445,9 +445,11 @@ document.addEventListener("contextmenu", (event) => { if (!event.target.closest(
 // The first press on a slot shows its card, the next one uses it. Things with `hold` stay in
 // the hand and work with the mouse button or a tap on the world: use(at) gets the place on the screen that was
 // tapped; first(target) says what they are meant for rather than for a click: a snowball goes into a face.
-// `instant` ones open at once. Nine slots as in the game: the sections, what features bring along, and the
-// compass in the last one.
-const HOTBAR = Array.from({ length: 9 }, (_, i) => (i === 8 ? game.compass : [...game.warpItems, ...(game.items ?? [])][i]));
+// `instant` ones open at once. Nine slots as in the game: the sections on the left, the toys and the compass with all
+// the other places on the right, and what is free between them is for things the visitor gets.
+const HOTBAR = Array(9).fill(undefined);
+game.warpItems.forEach((item, i) => { HOTBAR[i] = item; });
+[...(game.items ?? []), game.compass].forEach((item, i, all) => { HOTBAR[9 - all.length + i] = item; });
 let selected = 0;
 let ownThings = null; // the visitor's hotbar while a mini-game has lent another one
 gui.buildHotbar(HOTBAR, pressSlot);

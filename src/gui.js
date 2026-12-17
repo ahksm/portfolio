@@ -176,6 +176,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     }, { className });
     return node;
   }
+  const allayButton = (className) => cycle("allay", ["on", "off"], (v) => `${t("options.allay")}: ${t(`options.${v}`)}`, className);
   const snowButton = (className) => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`, className);
 
   // A phone is put into full screen by the first touch, where that is possible at all.
@@ -220,6 +221,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         opens("contact", t("menu.offers"), "half"), // where the game has "Open to LAN"
         musicButton(),
         snowButton("half"),
+        allayButton("half"),
+        cycle("lang", ["en", "ru"], () => t("options.language"), "half"),
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
 
@@ -267,6 +270,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         cycle("shaders", ["auto", "fancy", "fast"], (v) => `${t("options.shaders")}: ${t(`options.shaders.${v}`)}`),
         cycle("time", ["day", "night"], (v) => `${t("options.time")}: ${t(`options.time.${v}`)}`),
         snowButton(),
+        allayButton(),
         cycle("lang", ["en", "ru"], () => t("options.language")),
         opens("controls", t("options.controls")),
         fullScreenButton(),
@@ -643,10 +647,13 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     [...$("#hotbar").children].forEach((slot, index) => {
       if (only !== undefined && only !== index) return;
       const item = hotbarItems[index], icon = typeof item?.icon === "function" ? item.icon() : item?.icon;
+      slot.classList.toggle("empty", !item);
+      slot.classList.toggle("seen", Boolean(item?.seen?.())); // a section that has been read
       slot.ariaLabel = item?.label() ?? "";
       slot.firstChild.style.backgroundImage = icon ? texture(icon) : "";
       item?.paint?.(slot.firstChild); // one that draws itself
     });
+    $("#hotbar").style.setProperty("--cells", isTouch() ? hotbarItems.filter(Boolean).length : hotbarItems.length); // a small screen has no room for empty cells
   }
   function selectSlot(index) {
     [...$("#hotbar").children].forEach((slot, i) => slot.classList.toggle("active", i === index));

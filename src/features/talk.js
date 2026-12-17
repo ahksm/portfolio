@@ -26,7 +26,7 @@ export function talk(game) {
     const [x, y, z] = OWNER.feet, owner = away({ x, y, z });
     all.sort((a, b) => a.far - b.far);
     if (owner < NEAR && !(all[0]?.far < owner)) return null;
-    return all[0] ?? (game.companion ? { id: "allay", name: game.companion.named, mob: null } : null);
+    return all[0] ?? (game.companion && settings.allay !== "off" ? { id: "allay", name: game.companion.named, mob: null } : null);
   }
 
   // Commands inside an answer can be clicked.

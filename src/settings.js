@@ -6,6 +6,7 @@ const defaults = {
   shaders: "auto", // auto | fancy | fast | off
   time: "day", // day | night
   snow: "light", // falling snow: light | heavy | off
+  allay: "on", // the guide: on | off
   music: 0.5, // 0..1
   sound: 0.8 // 0..1
 };

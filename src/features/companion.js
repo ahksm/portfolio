@@ -6,13 +6,15 @@ import { pick } from "../lang.js";
 import { COMMITS, FORGE, HOUSES, MINE, OWNER, TOWER, WARPS } from "../places.js";
 import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
+import { settings } from "../settings.js";
 import { createWay } from "../way.js";
 
 const NAME = { en: "Allay", ru: "Тихоня" };
 const TEXT = {
   next: { en: (what) => `Next: ${what}, follow me. Press again and I'll teleport you.`, ru: (what) => `Дальше «${what}», идите за мной. Нажмёте ещё раз — телепортирую.` },
   again: { en: (what) => `Teleporting you to ${what}.`, ru: (what) => `Телепортирую: «${what}».` },
-  done: { en: "That's everything I wanted to show you. Have fun!", ru: "Это всё, что я хотела показать. Гуляйте!" }
+  done: { en: "That's everything I wanted to show you. Have fun!", ru: "Это всё, что я хотела показать. Гуляйте!" },
+  off: { en: "If I'm in the way, turn me off in the pause menu.", ru: "Если мешаю, отключите меня в меню паузы." }
 };
 // In the order of a walk over the island; which project comes next depends on what has been read.
 const STOPS = [
@@ -67,9 +69,10 @@ export function companion(game) {
       asked = performance.now();
       rest = 0;
       game.say(pick(NAME), pick(TEXT.next)(title(stop.id)));
+      if (!told) { told = true; game.say(pick(NAME), pick(TEXT.off)); }
     }
   };
-  let asked = 0;
+  let asked = 0, told = false;
   const reach = () => { remove = interact.addTarget(target); };
   reach();
   const named = (lang) => (stop ? `${NAME[lang]} → ${game.sections.find((s) => s.id === stop.id).title[lang]}` : NAME[lang]);
@@ -101,10 +104,10 @@ export function companion(game) {
   // It begins on the left: from the spawn the two countdowns are on the right.
   let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, trail = 0, lost = 0, hidden = false;
   allay.think = (delta) => {
-    const playing = Boolean(game.games?.running || player.vehicle);
+    const playing = Boolean(settings.allay === "off" || game.games?.running || player.vehicle);
     if (playing !== away) { // no spectators: in a mini-game every block ahead counts, in the cart it would hover before the stations
       away = playing;
-      if (!away) pos.copy(beside(side));
+      if (away) remove(); else { pos.copy(beside(side)); reach(); }
       particles.burst("poof", pos, { count: 8, spread: 0.2, size: 0.6 });
       goal.copy(pos); speed.set(0, 0, 0);
       allay.object.visible = !away;

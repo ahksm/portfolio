@@ -18,5 +18,39 @@ export default function ceiling(map) {
     }
   }
   for (const [x, y, z] of gaps) map.set(x, y, z, ROCK[Math.abs(x * 7 + z * 13 + (x * z) % 5) % ROCK.length]);
+  hollows(map, free);
   console.log(`  ceiling closed at ${gaps.length} places`);
+}
+
+// Between the paving and the hills lay low dark spaces one could wander into and find nothing there. They are solid rock now,
+// except for the first steps from the daylight and around anything that somebody put there.
+const HOLLOWS = [[-20, 50, 20], [16, 50, 38], [33, 50, 16]];
+const FURNITURE = /ladder|lantern|torch|glowstone|froglight|carpet|chest|barrel|rail|_door|bulb|bed_|candle|prismarine|glass|water/;
+
+function hollows(map, free) {
+  const inside = (x, y, z) => x > -30 && x < 47 && z > 13 && z < 49 && y > 47 && y < 56;
+  const near = (x, y, z) => [[x + 1, y, z], [x - 1, y, z], [x, y + 1, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1]];
+  // How many steps it is from here to a place under the open sky or beside a lamp, a ladder, a carpet.
+  const steps = new Map(), queue = [];
+  for (let x = -30; x <= 47; x += 1) for (let z = 13; z <= 49; z += 1) {
+    let sky = true;
+    for (let y = 103; y > 46; y -= 1) {
+      const name = map.name(x, y, z);
+      if (name && !free(x, y, z)) sky = false;
+      if (inside(x, y, z) && ((sky && free(x, y, z)) || (name && FURNITURE.test(name)))) { steps.set(`${x},${y},${z}`, 0); queue.push([x, y, z]); }
+    }
+  }
+  for (const [x, y, z] of queue) {
+    const d = steps.get(`${x},${y},${z}`);
+    if (d >= 4) continue;
+    for (const [a, b, c] of near(x, y, z)) { const key = `${a},${b},${c}`; if (inside(a, b, c) && free(a, b, c) && !steps.has(key)) { steps.set(key, d + 1); queue.push([a, b, c]); } }
+  }
+  const seen = new Set(), todo = HOLLOWS.slice();
+  while (todo.length) {
+    const [x, y, z] = todo.pop(), key = `${x},${y},${z}`;
+    if (seen.has(key) || !inside(x, y, z) || !free(x, y, z) || steps.has(key)) continue;
+    seen.add(key); todo.push(...near(x, y, z));
+  }
+  for (const key of seen) { const [x, y, z] = key.split(",").map(Number); map.set(x, y, z, ROCK[Math.abs(x * 7 + y * 3 + z * 13) % ROCK.length]); }
+  console.log(`  ${seen.size} blocks of rock in empty hollows`);
 }

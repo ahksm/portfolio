@@ -9,6 +9,8 @@ export default function corners(map) {
   map.fill([18, 51, 10], [23, 57, 17], (x, y, z) => (/dark_oak_fence|glowstone|trapdoor/.test(map.name(x, y, z) ?? "") ? null : undefined)); // a lamp that barred the way out of a flower bed
   fill([38, 51, 18], [38, 52, 19], "stone"); fill([34, 53, 12], [35, 54, 12], "sandstone"); fill([17, 50, 8], [18, 50, 8], "polished_andesite");
   fill([-34, 63, -31], [-34, 65, -31], leaves); fill([-28, 62, 20], [-28, 64, 20], leaves);
+  fill([3, 49, 27], [13, 52, 27], "spruce_planks"); // a trench along the café
+  fill([11, 49, 24], [13, 50, 25], "cobblestone"); fill([37, 52, 29], [37, 54, 29], "stone"); fill([38, 52, 30], [38, 54, 30], "stone");
   // Holes between the plants, right through the crust into the mine.
   const holes = { polished_andesite: [[-6, 49, -5], [-5, 49, -5], [-4, 49, -6], [-3, 49, -6], [-2, 49, -6], [4, 49, -6], [5, 49, -6], [6, 49, -6], [7, 49, -5], [8, 49, -5], [7, 49, 12]], stone: [[35, 47, 3], [35, 48, 3], [35, 46, 3]], grass_block: [[13, 48, -18], [15, 48, -19], [19, 50, 22], [24, 50, 25], [24, 50, 26], [29, 49, -3], [30, 45, -32], [31, 45, -34], [37, 48, 17], [41, 48, 17]] };
   for (const [state, list] of Object.entries(holes)) for (const [x, y, z] of list) { map.set(x, y, z, state); if (!map.name(x, y - 1, z)) map.set(x, y - 1, z, "stone"); }

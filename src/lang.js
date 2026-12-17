@@ -22,7 +22,7 @@ const STRINGS = {
     "menu.returnToMenu": "Save and Quit to Title",
     "menu.offers": "Open to Offers",
     "contact.title": "Server Links",
-    "contact.text": "I am open to offers. Write wherever it suits you.",
+    "contact.text": "Open to offers. Write wherever it suits you.",
     "contact.resume": "Résumé (PDF)",
     "link.ask": "Are you sure you want to open the following website?",
     "link.warning": "Never open links from people that you don't trust!",

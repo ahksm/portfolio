@@ -2,6 +2,7 @@
 // src/features/: each file there exports a function that gets the `game` object below.
 import * as THREE from "three";
 import { PointerLockControls } from "../node_modules/three/examples/jsm/controls/PointerLockControls.js";
+import { festiveNow } from "./age.js";
 import { AudioEngine } from "./audio.js";
 import { buildBanners } from "./banners.js";
 import { createModelBaker } from "./blockmodels.js";
@@ -41,7 +42,7 @@ const SECTIONS = [
 
 // The New Year decorations stay up from December to the Old New Year in the middle of January.
 const params = new URLSearchParams(window.location.search);
-const festive = params.has("festive") ? params.get("festive") !== "0" : (([m, d]) => m === 11 || (m === 0 && d <= 14))([new Date().getMonth(), new Date().getDate()]);
+const festive = params.has("festive") ? params.get("festive") !== "0" : festiveNow();
 
 // ---- Menus. They come before the renderer, so that they work even where the world cannot. ----
 const loading = createLoadingScreen();

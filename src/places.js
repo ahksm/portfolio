@@ -56,7 +56,7 @@ export const HOUSES = [
   { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
   { project: "anilay", villager: { feet: [-4, 49.5, -33], yaw: 0 }, sign: { at: [-1, 55.5, -33.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-1, 49.5, -29], yaw: 180 } },
-  { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-11, 54.5, -15.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
+  { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
   { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
   { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 } },
   { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }

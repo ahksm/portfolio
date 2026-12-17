@@ -50,9 +50,9 @@ export default function wa(map) {
   for (const [row, t, b] of [["top", 1, 0], ["low", 0, 1]]) for (const [col, l, r] of [["left", 1, 0], ["mid", 0, 0], ["right", 0, 1]]) {
     define(`kanban_${row}_${col}`, board(l, r, t, b));
     // Across a corner a block is 22.6 long. The little roof belongs to it, stairs cannot stand like that.
-    const x0 = l ? -6 : -3.32, x1 = r ? 22 : 19.32;
-    define(`kanban_se_${row}_${col}`, SE([...board(l, r, t, b, x0, x1).map((e) => ({ ...e, from: [e.from[0], e.from[1], e.from[2] + 5], to: [e.to[0], e.to[1], e.to[2] + 5] })),
-      ...(t ? [box([x0 - (l ? 2 : 0), 16, 3], [x1 + (r ? 2 : 0), 17.5, 13.5], "dark"), box([x0 - (l ? 1 : 0), 17.5, 3], [x1 + (r ? 1 : 0), 19, 10.5], "dark"), box([x0, 19, 3], [x1, 20.5, 7.5], "dark")] : [])]));
+    const x0 = l ? -9 : -3.32, x1 = r ? 25 : 19.32;
+    define(`kanban_se_${row}_${col}`, SE([...board(l, r, t, b, x0, x1).map((e) => ({ ...e, from: [e.from[0], e.from[1], e.from[2] + 8.2], to: [e.to[0], e.to[1], e.to[2] + 8.2] })),
+      ...(t ? [box([x0 - (l ? 2 : 0), 16, 5], [x1 + (r ? 2 : 0), 17.5, 17], "dark"), box([x0 - (l ? 1 : 0), 17.5, 5], [x1 + (r ? 1 : 0), 19, 14], "dark"), box([x0, 19, 5], [x1, 20.5, 11], "dark")] : [])]));
   }
 
   // ---- Light ----
@@ -149,7 +149,7 @@ export default function wa(map) {
 
   // ---- The painter's ----
   // A panel of a folding screen as tall as three blocks, across the corners of a wall that runs like a stair; the picture is a banner before it.
-  define("byobu_panel", SE([box([-3.2, 1, 6.2], [19.2, 45, 7.2], "paper"), box([-3.3, 0, 5.8], [-1.9, 46, 7.8], "black"), box([17.9, 0, 5.8], [19.3, 46, 7.8], "black"), box([-1.9, 44.4, 5.8], [17.9, 46, 7.8], "black"), box([-1.9, 0.4, 5.8], [17.9, 2.4, 7.8], "black")]));
+  define("byobu_panel", SE([box([-3.2, 1, 8], [19.2, 45, 9], "paper"), box([-3.3, 0, 7.6], [-1.9, 46, 9.8], "black"), box([17.9, 0, 7.6], [19.3, 46, 9.8], "black"), box([-1.9, 44.4, 7.6], [17.9, 46, 9.8], "black"), box([-1.9, 0.4, 7.6], [17.9, 2.4, 9.8], "black")]));
   const pots = (list) => list.flatMap(([x, z, colour, h = 4]) => [box([x, 0, z], [x + 5, h, z + 5], "clay"), box([x + 0.8, h - 0.4, z + 0.8], [x + 4.2, h + 0.2, z + 4.2], colour), box([x + 1.6, h - 1.6, z + 4.9], [x + 3.4, h, z + 5.2], colour)]);
   define("cup_dyes_a", pots([[0.6, 1, "indigo", 5], [8.6, 0.6, "teal"], [2.2, 9, "rust"], [10, 8.4, "ochre", 5.4]])); define("cup_dyes_b", pots([[1, 2, "red", 5.6], [9.4, 1.4, "plum", 4], [0.8, 9.6, "ink"], [8, 9, "moss", 5]]));
   define("cup_dyes_c", pots([[1.6, 0.8, "ochre"], [9, 2.4, "ink", 6], [4.6, 9.4, "teal", 5]]));

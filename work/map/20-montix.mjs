@@ -1,1 +1,61 @@
-export default function montix() {}
+// Montix: pictures out of a few words. The house is as it was found, with its two altars, one of gold and purple, one turquoise;
+// a painter of prints has moved in between them: the same picture on five screens, from the bare paper to the finished sheet.
+import { tatami } from "./01-wa.mjs";
+
+const [BLACK, RED, BLUE, GREY, PINK, YELLOW, SKY, ORANGE, WHITE] = [0, 1, 4, 7, 9, 11, 12, 14, 15]; // dyes
+const STAGES = [
+  null, // paper
+  [["bt", GREY], ["mc", GREY]], // two strokes: a mountain and the sun
+  [["bt", SKY], ["mc", PINK]], // the first thin colour
+  [["gra", YELLOW], ["mc", RED], ["bt", BLUE], ["bs", SKY]],
+  [["gra", ORANGE], ["mc", RED], ["bt", BLUE], ["bs", SKY], ["bts", WHITE], ["tts", WHITE]] // and the waves
+];
+
+export default function montix(map) {
+  const put = (x, y, z, state) => map.set(x, y, z, state);
+
+  // ---- The screens along the wall across from the door, which runs like a stair ----
+  STAGES.forEach((picture, i) => {
+    const x = -26 + i, z = -19 - i;
+    put(x, 50, z, "byobu_panel[facing=south]");
+    if (picture) map.banner([x, 51.67, z], 315, WHITE, picture, { off: 0.08, size: 1.5 });
+  });
+
+  // ---- The painter's place: a low table on mats, a lamp, the light in the floor ----
+  put(-24, 50, -17, "chabudai_paper_mat"); put(-23, 50, -17, "chabudai_ink_mat");
+  put(-24, 50, -18, "cushion_plum_mat"); put(-23, 50, -18, "cushion_teal_mat"); put(-24, 50, -16, "andon_mat"); put(-25, 50, -18, "cup_spots");
+  tatami(map, [-25, 50, -19], [-23, 50, -18], [-25, -18]); tatami(map, [-24, 50, -16], [-23, 50, -16], [-24, -16]);
+  // The wall of colours: a shelf at the height of the hand, one over the head, brushes between them.
+  map.fill([-27, 50, -15], [-23, 50, -15], "dark_oak_slab[type=top]"); map.fill([-27, 53, -15], [-23, 53, -15], "dark_oak_slab[type=top]");
+  ["cup_dyes_a", "cup_brushes", "cup_dyes_b", "cup_dyes_c", "cup_brushes"].forEach((what, i) => put(-27 + i, 51, -15, `${what}[facing=north]`));
+  for (const x of [-27, -26, -24]) put(x, 52, -15, "brush_rack[facing=north]");
+  for (const [x, what] of [[-27, "cup_dyes_c"], [-26, "cup_towels"], [-24, "cup_dyes_a"], [-23, "bonsai"]]) put(x, 54, -15, `${what}[facing=north]`);
+  put(-25, 52, -15, "chochin_white");
+  // Paper in rolls in the corner.
+  for (const z of [-17, -16]) { put(-28, 50, z, "scroll_rack[facing=east]"); put(-28, 51, z, "scroll_rack[facing=east]"); }
+  put(-28, 52, -17, "cup_vase"); put(-28, 50, -15, "tansu_drawers[facing=east]"); put(-28, 51, -15, "cup_dyes_b[facing=east]");
+  put(-27, 50, -18, "tansu_doors[facing=east]"); put(-27, 51, -18, "cup_brushes"); 
+
+  // ---- The far corner: an easel with a half painted picture, prints drying over it ----
+  put(-20, 50, -25, "easel[facing=south]"); put(-20, 50, -24, "stool"); put(-21, 50, -24, "cup_dyes_b"); put(-19, 50, -24, "cup_spots"); put(-21, 50, -23, "cup_spots[facing=east]");
+  const dry = (y, z, from, names) => names.forEach((name, i) => put(from + i, y, z, name ? `string_print_${name}` : "string_bare"));
+  dry(53, -24, -21, ["mountain", null, "wave", "sketch", null, "moon", "crane"]);
+  dry(53, -13, -22, ["crane", "sketch", null, "mountain", "wave"]);
+
+  // ---- The other wall: finished work on scrolls ----
+  put(-16, 52, -25, "cloth_banner_scroll_mountain[facing=south]"); put(-14, 52, -23, "cloth_banner_scroll_branch[facing=south]");
+  put(-16, 50, -25, "tansu_drawers[facing=south]"); put(-16, 51, -25, null); put(-17, 50, -26, "andon");
+  put(-14, 50, -23, "bonsai[facing=south]"); put(-13, 50, -22, "tansu_doors[facing=south]"); put(-13, 51, -22, "cup_tea[facing=south]");
+  put(-12, 50, -19, "loom[facing=west]"); put(-12, 51, -19, "cup_towels[facing=west]");
+
+  // ---- The store at the narrow end ----
+  for (const x of [-22, -21, -20]) { put(x, 50, -11, "scroll_rack[facing=north]"); if (x !== -20) put(x, 51, -11, "scroll_rack[facing=north]"); }
+  put(-20, 51, -11, "cup_dyes_a"); put(-22, 50, -12, "barrel[facing=up]"); put(-22, 51, -12, "cup_brushes"); put(-19, 50, -12, "tansu_drawers[facing=west]"); put(-19, 51, -12, "andon");
+
+  // ---- Light: paper lanterns at different heights under the ceiling ----
+  for (const [x, y, z] of [[-25, 55, -17], [-21, 54, -21], [-18, 55, -25], [-14, 54, -20], [-16, 55, -16], [-21, 55, -12]]) if (!map.name(x, y, z)) put(x, y, z, `chochin_white${y === 54 ? "_low" : ""}`); else console.log(`  no room for a lantern at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`);
+
+  // ---- The name across the corner over the door ----
+  [["left", -15, -14], ["mid", -14, -15], ["right", -13, -16]].forEach(([part, x, z]) => { put(x, 55, z, `kanban_se_top_${part}`); put(x, 54, z, `kanban_se_low_${part}`); });
+  for (const [x, z] of [[-16, -13], [-12, -17]]) put(x, 54, z, "chochin_white");
+}

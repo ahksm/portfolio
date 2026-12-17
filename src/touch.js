@@ -182,6 +182,12 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
   top.append(press("chat", () => on.chat()), press("pause", () => on.pause()));
 
   root.replaceChildren(look, pad, right, top);
+
+  // Safari: a finger from the edge would go back a page, two quick taps would bring the magnifying glass, two fingers
+  // would zoom, and :active only works where somebody listens.
+  for (const node of [look, pad, right]) node.addEventListener("touchstart", (event) => { if (event.cancelable) event.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", (event) => event.preventDefault());
+  document.addEventListener("touchstart", () => {}, { passive: true });
   rest();
 
   // Buttons are 22 sprite pixels wide: about a seventh of the short side of the screen,

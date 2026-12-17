@@ -193,6 +193,9 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     if (body === "bubble_column_up") vel.y = WATER.test(head) ? Math.min(0.7, vel.y + 0.06) : Math.min(1.8, vel.y + 0.1);
     else if (body === "bubble_column_down") vel.y = Math.max(-0.3, vel.y - 0.03);
     const before = vel.y, { pos } = player, height = pos.y;
+    // A fall takes whoever is in it down with it: nobody swims up there.
+    const fall = world.propsAt?.(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z))?.level === "8";
+    if (fall) vel.y = Math.min(vel.y, -0.1);
     travel(go, false);
     // The bubbles draw whoever floats in them, or bumps against the rim of the tube above, to the middle of the column.
     if (body === "bubble_column_up" && (!go.moving || (before > 0.05 && pos.y - height < 0.01))) {
@@ -201,7 +204,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     vel.x *= 0.8; vel.y *= 0.8; vel.z *= 0.8;
     vel.y -= 0.02;
     // Out of the water onto the shore.
-    if (hitWall && before > -0.5 && !overlaps(player.pos.x + go.x * 0.2, player.pos.y + 0.7, player.pos.z + go.z * 0.2, HEIGHT)) vel.y = 0.3;
+    if (hitWall && !fall && before > -0.5 && !overlaps(player.pos.x + go.x * 0.2, player.pos.y + 0.7, player.pos.z + go.z * 0.2, HEIGHT)) vel.y = 0.3;
   }
 
   // Elytra, the formula of the game.

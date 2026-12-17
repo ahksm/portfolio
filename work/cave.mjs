@@ -17,12 +17,15 @@ export const isDripstone = (x, y, z) => DRIPSTONE.some(([a, b, r, low]) => y >= 
 // side: "up" for what one can stand on, "down" for what hangs over one, "side" for a wall.
 export function rockAt(x, y, z, side) {
   if (isDripstone(x, y, z)) return "dripstone_block";
-  const green = wave(x, y, z, 0.9);
-  // The pillar around the shaft of the dropper stands in the middle of the garden: more moss on it, the lower the more.
-  const pillar = hypot(x - 1, z - 4) < 11 && y > 13 ? 0.35 + max(0, 34 - y) * 0.045 : 0;
-  if (green > { up: -2.4, side: 0.35, down: -0.35 }[side] - pillar) return "moss_block";
-  return y + wave(x, y, z, 3) * 1.6 < 15 ? "deepslate" : "stone";
+  // Moss only where it is wet: on the ground around the pools and on the shore of the lake. Walls are bare rock.
+  if (side === "up" && isDamp(x, y, z)) return "moss_block";
+  // Layers, as rock lies: deepslate at the bottom, stone above, between them and high up a band of tuff.
+  const layer = y + wave(x, y, z, 3) * 0.9;
+  if (layer > 17 && layer < 30 && wave(x, y, z, 7) > 1.7) return side === "up" ? "gravel" : "andesite"; // large patches, not grain
+  return layer < 13 ? "deepslate" : layer < 16.5 || (layer > 30 && layer < 32.5) ? "tuff" : "stone";
 }
+
+export const isDamp = (x, y, z) => POOLS.some((p) => Math.abs(p.y - y) < 3 && inPool(p, x, z) < 1.6 + wave(x, y, z, 0.9) * 0.12) || (y <= LAKE + 2 && inLake(x, z) > -2.6 + wave(x, y, z, 2) * 0.4);
 
 // ---- What nothing may grow into ----
 // The cart and whoever sits in it.
@@ -90,7 +93,7 @@ export const POOLS = [
   { at: [26, 18], y: 17, r: [3.2, 2.8], turn: 5, falls: [[25, 14]] },
   { at: [8, -23], y: 18, r: [5.8, 3.8], turn: 1.4, shelf: 4, falls: [[9, -18]] },
   { at: [29, -15], y: 21, r: [5.4, 4.4], turn: 2.7, shelf: 5, falls: [[23, -14]] },
-  { at: [29, 23], y: 24, r: [5.4, 4.4], turn: 0.2, shelf: 5, falls: [[26, 18]] },
+  { at: [29, 23], y: 24, r: [5.4, 4.4], turn: 0.2, shelf: 5 },
   { at: [-12, 25], y: 26, r: [5, 4.2], turn: 3.7, shelf: 5, falls: [[-10, 19]] },
   { at: [-9, 18], y: 10, r: [3.4, 2.8], turn: 2, falls: [[-7, 14]] }
 ];

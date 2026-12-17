@@ -1,5 +1,6 @@
-// The mine is a lush cave: moss over the rock, pools in clay on terraces one above the other, dripleaves in them, vines
-// with glowing berries that light it, spore blossoms, and two corners of dripstone. Shapes and rock: ../cave.mjs.
+// The mine is a cave of bare rock in steps too high to climb, and what is green in it is where the water is: pools in clay
+// on terraces one above the other with moss and dripleaves around them, and vines with glowing berries over five of them.
+// Two corners are dripstone. Shapes and rock: ../cave.mjs.
 import { chance } from "../map-lib.mjs";
 import { AROUND, LAKE, POOLS, SIDES, inLake, inPool, isDripstone, key, rideCells, rockAt } from "../cave.mjs";
 import { old } from "../north.mjs";
@@ -28,7 +29,7 @@ const inShaft = ([x, y, z]) => (x >= SX0 && x <= SX1 && y >= SY0 - 4 && y <= SY1
    (x >= -7 && x <= 5 && y >= 43 && z >= SZ1 + 1 && z <= SZ1 + 9);
 
 // What hangs from the vault, in groups with calm between them: [x, z, radius, longest].
-const VINES = [[-12, -9, 3.6, 10], [-21, 5, 3, 8], [-19, 18, 3.4, 9], [-4, 22, 3.2, 10], [10, 22, 3.2, 8], [3, -8, 2.6, 9], [16, -19, 3.4, 9], [33, -13, 3, 7], [-6, -27, 3, 6], [-14, 32, 2.6, 5], [14, 33, 2.4, 4], [38, 12, 2.6, 5]];
+const VINES = [[-16, 1, 3.2, 9], [-12, 26, 3, 8], [9, -22, 3.2, 9], [30, -15, 3, 7], [9, 20, 3, 8]];
 const STALACTITES = [[23, 29, 4.5, 8], [34, 27, 4, 7], [28, 37, 3.4, 5], [-25, -12, 4.5, 8], [-29, -20, 3.6, 6]];
 // Where one of them has met its answer from below: [x, z, half its width at the ends].
 const COLUMNS = [[31, 31, 3.4], [23, 33, 2.6], [-28, -12, 3]];
@@ -143,7 +144,9 @@ function mantle(rock, slow) {
 
 // The ground of the hollow rises in steps from the lake, with a pool on every one of them, and ledges grow out of the walls.
 function terraces(map, { hollow, rock, may, rocks, fixed, water, falls, slow }) {
-  const lows = new Map(), clay = [];
+  const lows = new Map(), clay = [], STEP = 4;
+  // Where something was built on the ground it stays as it is, and a little around it.
+  const used = (x, y, z) => { for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) for (let h = -2; h <= 3; h += 1) { const n = map.name(x + a, y + h, z + b); if (n && !NATURAL.test(n) && !OPEN.test(n) && !WET.test(n)) return true; } return false; };
   for (const k of hollow) { const [x, y, z] = parse(k), c = `${x},${z}`; lows.set(c, min(lows.get(c) ?? 99, y)); }
   for (const [c, low] of lows) {
     const [x, z] = parse(c), near = POOLS.map((pool) => ({ pool, e: inPool(pool, x, z) })).map((p) => ({ ...p, out: (p.e - 1) * min(...p.pool.r) }));
@@ -155,6 +158,8 @@ function terraces(map, { hollow, rock, may, rocks, fixed, water, falls, slow }) 
     else {
       for (const { pool, out } of near) if (!pool.shelf) top = max(top, pool.y - ceil((out - 1.2) * (0.95 + slow(x, 3, z) * 0.3)));
       if (low <= LAKE) top = max(top, LAKE);
+      // Everywhere else the ground goes up in steps four blocks high: calm to look at, and nobody climbs them.
+      if (!near.some(({ pool, out }) => out < 3.5 && abs(pool.y - low) < 5) && !used(x, low, z)) top = max(top, LAKE + STEP * ceil((low - 1 - LAKE) / STEP - 0.2 + slow(x, 3, z) * 0.3));
     }
     for (let y = low; y <= top; y += 1) rock(x, y, z);
     // The ledges.
@@ -284,7 +289,7 @@ function garden(map, { hollow, free, water, fixed }) {
       if (r < 0.07 && free(x, y + 1, z)) small(x, y, z, false);
       else if (r < 0.11 && free(x, y + 1, z) && free(x, y + 2, z)) big(x, y, z, false, floor(q * 3));
     } else if (under === "moss_block") {
-      const e = near(x, y - 1, z), thick = e < 2 ? 0.55 : e < 3 ? 0.3 : 0.12;
+      const e = near(x, y - 1, z), thick = e < 1.4 ? 0.5 : e < 2 ? 0.25 : 0.1;
       if (r > thick) continue;
       if (q < 0.5) map.set(x, y, z, "short_grass");
       else if (q < 0.6 && free(x, y + 1, z)) { map.set(x, y, z, "tall_grass[half=lower]"); map.set(x, y + 1, z, "tall_grass[half=upper]"); }
@@ -309,29 +314,15 @@ function hanging(map, { hollow, free, rocks, skin }) {
       else if (d > 0.9 && c < 0.1 && deep > 3) map.set(x, y, z, "spore_blossom");
     }
   }
-  // The ledges and the foot of the shaft.
+  // The rims of the ledges with a pool.
   let small = 0;
   for (const k of rocks) {
     const [x, y, z] = parse(k);
     if (y < 11 || y > 25 || !skin.has(k) || !free(x, y - 1, z) || !/^(moss_block|clay|stone|deepslate)$/.test(map.name(x, y, z) ?? "")) continue;
+    if (!POOLS.some((p) => p.shelf && y <= p.y && y > p.y - 4 && inPool(p, x, z) < 1.7)) continue;
     const deep = room(x, y - 1, z), patch = sin(x * 0.9 + y) + sin(z * 0.8 - y * 0.5);
     if (deep < 3 || patch < 0.35 || chance(x, y, z, 84) > 0.38) continue;
     vine(x, y - 1, z, min(deep - 2, 1 + floor(chance(x, y, z, 85) * 4.4)), 0.45); small += 1;
   }
-  // Wooden piers and beams are old: moss on them and vines from them.
-  for (const k of hollow) {
-    const [x, y, z] = parse(k);
-    if (y < LAKE + 2 || !free(x, y, z) || !/^(spruce_planks|oak_planks|dark_oak_planks|stripped_spruce_log|spruce_slab)$/.test(map.name(x, y + 1, z) ?? "")) continue;
-    if (chance(x, y, z, 84) < 0.06 && room(x, y, z) > 5) { vine(x, y, z, 1 + floor(chance(x, y, z, 85) * 3), 0.4); small += 1; }
-  }
-  // Curtains of plain vines on a few walls.
-  let walls = 0;
-  for (const k of hollow) {
-    const [x, y, z] = parse(k);
-    if (y < LAKE + 6 || !free(x, y, z) || sin(x * 0.55 + 1) + sin(z * 0.5 + 2) + sin(y * 0.4) < 1.75) continue;
-    const beside = SIDES.find(([a, , c]) => skin.get(key(x + a, y, z + c)) && map.name(x + a, y, z + c) === "moss_block");
-    if (!beside || chance(x, 7, z, 86) < 0.35) continue;
-    map.set(x, y, z, `vine[${beside[0] > 0 ? "east" : beside[0] < 0 ? "west" : beside[2] > 0 ? "south" : "north"}=true]`); walls += 1;
-  }
-  console.log(`  ${small} small vines, ${walls} of vine on the walls`);
+  console.log(`  ${small} small vines`);
 }

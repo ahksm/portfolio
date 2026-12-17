@@ -16,6 +16,7 @@ export function createWay(world) {
   const queue = [];
   const key = (x, y, z) => `${x},${y},${z}`;
   const medium = (x, y, z) => { const name = world.nameAt(x, y, z) ?? ""; return WET.test(name) || CLIMB.test(name) ? name : null; };
+  const falls = (x, y, z) => world.propsAt?.(x, y, z)?.level === "8";
   const FULL = [[-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]];
   // The boxes of a block that are in the way at a point of its cell: an open door only at its side.
   const boxes = (x, y, z, px = 0, pz = 0, wide = 0.28) => (world.solidAt(x, y, z) ? (world.boxesAt(x, y, z) ?? FULL).filter((b) => b[0] < px + wide && b[3] > px - wide && b[2] < pz + wide && b[5] > pz - wide) : []);
@@ -54,7 +55,7 @@ export function createWay(world) {
     const { x, y, z, name } = a;
     if (name) {
       const bubbles = name.startsWith("bubble"), ladder = CLIMB.test(name);
-      if (name !== "bubble_column_down") { const up = node(x, y + 1, z); if (up) link(a, up, bubbles ? 0.4 : 2); }
+      if (name !== "bubble_column_down" && !falls(x, y, z)) { const up = node(x, y + 1, z); if (up) link(a, up, bubbles ? 0.4 : 2); }
       if (name !== "bubble_column_up") { const down = node(x, y - 1, z); if (down) link(a, down, bubbles ? 0.4 : ladder ? 1.5 : 16); } // a visitor floats: nobody is led down to the bottom if there is another way
     }
     for (const [dx, dz] of SIDES) {
@@ -62,7 +63,7 @@ export function createWay(world) {
       if (dx && dz && (name || solid(tx, y + 1, z) || solid(x, y + 1, tz) || !node(tx, y, z) || !node(x, y, tz))) continue; // no cutting corners
       if (!dx !== !dz && [0, 1].some((h) => shut(x, y + h, z, dx, dz) || shut(tx, y + h, tz, -dx, -dz))) continue; // a door in between
       for (const dy of dx && dz ? [0] : [0, 1, -1, -2, -3, -4]) {
-        if (dy > 0 && solid(x, y + 2, z)) continue; // no room to jump
+        if (dy > 0 && (solid(x, y + 2, z) || falls(x, y, z))) continue; // no room to jump, or a fall that takes one down
         if (dy < 0 && (solid(tx, y + dy + 1, tz) || solid(tx, y + 1, tz) || (solid(tx, y, tz) && standAt(tx, y, tz) === null))) break; // a wall
         const b = node(tx, y + dy, tz);
         if (!b) continue;

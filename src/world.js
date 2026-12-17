@@ -29,22 +29,34 @@ const WHITE = [1, 1, 1];
 const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/.test(n);
 const isGlass = (n) => /^glass$|_stained_glass$/.test(n);
 const isPane = (n) => /glass_pane$/.test(n);
-const isFluid = (n) => n === "water" || n === "lava";
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|flower_pot|_carpet$|anvil|chest$|lantern$|banner/.test(n);
+// Columns of bubbles are water that pushes up or pulls down.
+const isWater = (n) => n === "water" || /^bubble_column/.test(n);
+const isFluid = (n) => n === "lava" || isWater(n);
+// Snow falls past these onto what is below them.
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^screen|^leaf_litter$|_petals$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 
-function emission(name) {
-  if (/^(glowstone|sea_lantern|lava|lantern|jack_o_lantern|shroomlight)$/.test(name)) return 15;
-  if (/torch$|fire$/.test(name)) return 14;
-  if (name === "ender_chest") return 7;
-  return 0;
+// How much light a block gives, 0..15, as in the game.
+function emission(name, props) {
+  if (/^screen/.test(name)) return 8;
+  if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
+  if (props?.lit === "false") return 0;
+  if (/candle/.test(name)) return props?.lit === "true" ? 3 * Number(props.candles ?? 1) : 0;
+  if (/^(redstone_lamp|.*furnace|smoker)$/.test(name)) return props?.lit === "true" ? 14 : 0;
+  if (/^(glowstone|sea_lantern|lava|lantern|jack_o_lantern|shroomlight|campfire|beacon|conduit|end_portal|.*_froglight)$/.test(name)) return 15;
+  if (/^redstone_(wall_)?torch$/.test(name)) return 7;
+  if (/^soul_(wall_)?(torch|lantern|campfire|fire)$/.test(name)) return 10;
+  if (/torch$|fire$|^end_rod$/.test(name)) return 14;
+  return { nether_portal: 11, crying_obsidian: 10, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, magma_block: 3 }[name] ?? 0;
 }
 
 function tintFor(name) {
-  if (/^(grass_block|short_grass|tall_grass|fern|large_fern)$/.test(name)) return TINT.grass;
+  if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
+  if (/^bubble_column/.test(name)) return TINT.water;
+  if (name === "wreath") return TINT.spruce;
   if (name === "birch_leaves") return TINT.birch;
   if (name === "spruce_leaves") return TINT.spruce;
-  if (/_leaves$|vine/.test(name)) return TINT.foliage;
+  if (/_leaves$|vine|^lily_pad$/.test(name)) return TINT.foliage;
   return WHITE;
 }
 
@@ -264,8 +276,11 @@ function modelBoxes(model, rx, ry, tall) {
 
 // ---------- The world ----------
 
+// Below this height the sky is never near: water that falls into the mine stays water.
+const WINTER_FLOOR = 40;
+
 // Decoration the player walks through.
-const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column)/;
+const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^screen|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -299,7 +314,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   for (let z = lo[2]; z <= hi[2]; z += 1) {
     for (let x = lo[0]; x <= hi[0]; x += 1) {
       let canopy = false;
-      for (let y = hi[1] - 1; y >= lo[1]; y -= 1) {
+      for (let y = hi[1] - 1; y >= WINTER_FLOOR; y -= 1) {
         const i = index(x, y, z);
         const type = cells[i] && palette[cells[i] - 1];
         if (!type) continue;
@@ -307,10 +322,10 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isPlant(name)) { if (!canopy || noise(x, z, 3) > 0.35) cells[i] = 0; continue; }
         const column = (x - lo[0]) + (z - lo[2]) * sx;
         if (heights[column] < -999) heights[column] = y + 0.5;
-        if (name === "water") { if (!canopy) cells[i] = ICE; break; }
+        if (isWater(name)) { if (!canopy && name === "water") cells[i] = ICE; break; }
         if (isThin(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
-        const bare = isFluid(name) || emission(name) || /_stairs$/.test(name);
+        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$/.test(name);
         if (!bare && !cells[i + layerSize]) {
           const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
           const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;
@@ -334,7 +349,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   for (const type of palette) {
     const { name } = type;
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
-    type.emit = emission(name);
+    type.emit = emission(name, type.props);
+    type.liquid = isWater(name) ? "water" : type.fluid ? name : null;
     type.tint = tintFor(name);
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
     type.quads = []; type.boxes = [];
@@ -344,11 +360,21 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       if (model) y = FACING[type.props?.facing] ?? 0;
       else model = await baker.model(part.model);
       type.boxes.push(...modelBoxes(model, x, y, tall));
-      if (!type.glass && !type.pane && !type.fluid) type.quads.push(...modelQuads(model, x, y, /_stairs$/.test(name), part.lift ?? 0));
+      if (!type.glass && !type.pane && !type.fluid) type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name), part.lift ?? 0));
     }
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
   await layers.load(wanted);
+  // The grass on the side of a block is a second face in the same plane, which flickers from afar: paint it on.
+  if (layers.info.has("block/grass_block_side_overlay")) {
+    const tileOf = (name) => layers.tiles[layers.info.get(name).layer], side = new Uint8ClampedArray(tileOf("block/grass_block_side")), over = tileOf("block/grass_block_side_overlay");
+    const toLinear = (v) => (v / 255) ** 2.2, toByte = (v) => 255 * v ** (1 / 2.2);
+    for (let i = 0; i < side.length; i += 4) if (over[i + 3]) for (let k = 0; k < 3; k += 1) side[i + k] = toByte(toLinear(over[i + k]) * TINT.grass[k]);
+    layers.add("block/grass_block_side#", [side], "solid");
+    for (const type of palette) if (type.quads.some((q) => /side_overlay/.test(q.tex))) {
+      type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q));
+    }
+  }
   for (const type of palette) {
     if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(layers.tiles[layers.info.get(type.tex).layer]), "blend");
     const cube = type.boxes.some((b) => b.every((v, i) => Math.abs(v) === 0.5));
@@ -463,12 +489,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     else if (type.fluid) fluid(type, i, x, y, z);
     else {
       const wave = type.name.endsWith("_leaves") ? 1 : isPlant(type.name) ? 2 : type.name === "ice" ? 3 : 0;
+      // Every bulb blinks in its own rhythm, neighbours never together.
+      const blink = /^bulb/.test(type.name) ? 4 + ((x * 3 + y * 5 + z * 7) % 8 + 8) % 8 : 0;
       for (const q of type.quads) {
         if (q.cull >= 0) {
           const next = at(i + STEP[q.cull]);
           if (next?.opaque || (type.name === "ice" && next?.name === "ice") || (type.name === "snow" && next === type)) continue;
         }
-        emit(q, layers.info.get(q.tex), type, x, y, z, wave);
+        emit(q, layers.info.get(q.tex), type, x, y, z, blink || wave);
       }
     }
   }
@@ -483,6 +511,18 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     }
   }
   const parts = geometries();
+
+  // Where small fires burn and bubbles rise (src/effects.js).
+  const effects = { flames: [], bubbles: [], smoke: [] };
+  for (let i = 0; i < cells.length; i += 1) {
+    const type = at(i);
+    if (!type) continue;
+    const { name, props } = type, x = i % sx + lo[0], y = Math.floor(i / layerSize) + lo[1], z = Math.floor((i % layerSize) / sx) + lo[2];
+    const flames = FLAMES.find(([test]) => test.test(name))?.[1](props ?? {});
+    if (flames) for (const [a, b, c, size] of flames) effects.flames.push([x + a, y + b, z + c, size, /soul/.test(name) ? 1 : 0]);
+    if (/^bubble_column/.test(name)) effects.bubbles.push([x, y, z, /down$/.test(name) ? -1 : 1]);
+    if (/campfire$/.test(name) && props?.lit !== "false") effects.smoke.push([x, y, z]);
+  }
 
   // Blocks that change have a mesh of their own for every state.
   whole = true;
@@ -531,12 +571,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
 
   function fluid(type, i, x, y, z) {
-    const top = at(i + layerSize)?.name === type.name ? 0.5 : 0.375;
-    const info = layers.info.get(`block/${type.name}_still`);
+    const top = at(i + layerSize)?.liquid === type.liquid ? 0.5 : 0.375;
+    const info = layers.info.get(`block/${type.liquid}_still`);
     for (const f of GLASS_FACES) {
       const next = at(i + STEP[f.dir]);
-      if (next?.name === type.name || next?.opaque || (type.name === "water" && next?.name === "ice")) continue;
-      emit({ ...f, pos: f.pos.map(([a, b, c]) => [a, Math.min(b, top), c]), tint: type.name === "water" }, info, type, x, y, z);
+      if ((next && next.liquid === type.liquid) || next?.opaque || (type.liquid === "water" && next?.name === "ice")) continue;
+      emit({ ...f, pos: f.pos.map(([a, b, c]) => [a, Math.min(b, top), c]), tint: type.liquid === "water" }, info, type, x, y, z);
     }
   }
 
@@ -558,18 +598,27 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   for (const { id, state } of dynamic.values()) setState(id, state);
 
   return {
-    group: new THREE.Group(), texture: layers.texture(), parts, dynamic, setState, lightAt,
+    group: new THREE.Group(), texture: layers.texture(), parts, effects, dynamic, setState, lightAt,
     // The block at a place, e.g. "stone_bricks"; undefined for air.
     nameAt: (x, y, z) => typeAt(x, y, z)?.name,
     solidAt: (x, y, z) => Boolean(typeAt(x, y, z)?.solid),
     // Collision boxes of a block that is not a full cube.
     boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },
     // What the crosshair can point at: everything but air and water.
-    outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid ? type.boxes : null; },
+    outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid && type.boxes.length ? type.boxes : null; },
     heights: { data: heights, width: sx, depth: sz, x: lo[0], z: lo[2] },
     bounds: { lo, hi }
   };
 }
+
+// Flames on wicks: [test, (props) => [[x, y, z, size], ...]], from the middle of the block.
+const WALL = { north: [0, 0.27], south: [0, -0.27], east: [-0.27, 0], west: [0.27, 0] };
+const WICKS = { 1: [[0, 0, 0]], 2: [[-0.125, -0.0625, 0], [0.125, 0, -0.0625]], 3: [[0, -0.1875, 0.125], [-0.125, -0.0625, 0], [0.0625, 0, -0.0625]], 4: [[-0.0625, -0.1875, 0.0625], [0.125, -0.0625, 0.0625], [-0.125, -0.0625, -0.125], [0.0625, 0, -0.125]] };
+const FLAMES = [
+  [/^(soul_)?wall_torch$/, (p) => { const [a, c] = WALL[p.facing] ?? [0, 0]; return [[a, 0.42, c, 0.2]]; }],
+  [/^(soul_)?torch$/, () => [[0, 0.2, 0, 0.2]]],
+  [/candle$/, (p) => (p.lit === "true" ? (WICKS[p.candles] ?? WICKS[1]).map(([a, b, c]) => [a, 0.03 + b, c, 0.13]) : null)]
+];
 
 const GLASS_FACES = [
   { dir: 1, u: [1, 0, 0], v: [0, 0, -1] }, { dir: 0, u: [1, 0, 0], v: [0, 0, 1] },

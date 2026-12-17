@@ -25,7 +25,7 @@ export const WARPS = [
     name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "A warm house full of cats. They like fish.", ru: "Тёплый дом, полный кошек. Рыбу любят все." } },
   { id: "parkour", game: true, icon: "feather", feet: [-20, 54.5, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Over the edge of the island and the roofs, up to the tower.", ru: "По краю острова и крышам до самой башни. На время." } },
-  { id: "dropper", game: true, icon: "water_bucket", feet: [1, 46.5, 14], yaw: 180,
+  { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
     name: { en: "Dropper", ru: "Дроппер" }, text: { en: "A jump down the glass shaft. Aim for the water.", ru: "Прыжок в стеклянную шахту. Цельтесь в воду." } },
   { id: "tntrun", game: true, icon: "tnt_minecart", feet: [13, 30.5, 1], yaw: 270,
     name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away behind you. Do not stop.", ru: "Пол проваливается под ногами. Главное — не стоять." } },
@@ -89,13 +89,13 @@ const at = (x, z) => RAILS.findIndex((r) => r[0] === x && r[2] === z);
 export const MINE = {
   board: { feet: [11, 34.5, 1], yaw: 90 }, path: RAILS,
   stations: [
-    { job: 6, rail: at(-13, -6), set: [[-21, 21, -9], [-15, 21, -3]], open: "east", sign: { at: [-15, 27, -6], width: 7, height: 1, yaw: 270 } },
-    { job: 5, rail: at(-13, 8), set: [[-21, 18, 5], [-15, 18, 11]], open: "east", sign: { at: [-15, 24, 8], width: 7, height: 1, yaw: 270 } },
-    { job: 4, rail: at(-5, 17), set: [[-8, 17, 19], [-2, 17, 24]], open: "north", sign: { at: [-5, 23, 19], width: 7, height: 1, yaw: 180 } },
-    { job: 3, rail: at(5, 17), set: [[2, 16, 19], [8, 16, 24]], open: "north", sign: { at: [5, 22, 19], width: 7, height: 1, yaw: 180 } },
-    { job: 2, rail: at(0, -9), set: [[-3, 6, -16], [3, 6, -11]], open: "south", sign: { at: [0, 12, -11], width: 7, height: 1, yaw: 0 } },
-    { job: 1, rail: at(-4, 4), set: [[-7, 5, 6], [-1, 5, 11]], open: "north", sign: { at: [-4, 11, 6], width: 7, height: 1, yaw: 180 } },
-    { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 11, 2], width: 7, height: 1, yaw: 0 } }
+    { job: 6, rail: at(-13, -6), set: [[-21, 21, -9], [-15, 21, -3]], open: "east", sign: { at: [-14.49, 26.5, -6], width: 7, height: 2, yaw: 270 } },
+    { job: 5, rail: at(-13, 8), set: [[-21, 18, 5], [-15, 18, 11]], open: "east", sign: { at: [-14.49, 23.5, 8], width: 7, height: 2, yaw: 270 } },
+    { job: 4, rail: at(-5, 17), set: [[-8, 17, 19], [-2, 17, 24]], open: "north", sign: { at: [-5, 22.5, 18.49], width: 7, height: 2, yaw: 180 } },
+    { job: 3, rail: at(5, 17), set: [[2, 16, 19], [8, 16, 24]], open: "north", sign: { at: [5, 21.5, 18.49], width: 7, height: 2, yaw: 180 } },
+    { job: 2, rail: at(0, -9), set: [[-3, 6, -16], [3, 6, -11]], open: "south", sign: { at: [0, 11.5, -10.49], width: 7, height: 2, yaw: 0 } },
+    { job: 1, rail: at(-4, 4), set: [[-7, 5, 6], [-1, 5, 11]], open: "north", sign: { at: [-4, 10.5, 5.49], width: 7, height: 2, yaw: 180 } },
+    { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 10.5, 2.51], width: 7, height: 2, yaw: 0 } }
   ],
   exit: { feet: [5, 49.5, 17], yaw: 90 },
   lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
@@ -134,7 +134,7 @@ export const PARKOUR = {
 };
 // The dropper: where one jumps, the water to land in, the shaft that the levels may fill (both corners),
 // the bubble lift back to the start.
-export const DROPPER = { start: [1, 46.5, 12], water: [1, 20, 4], shaft: [[-4, 21, -1], [6, 46, 9]], lift: [-2, 20, 11] };
+export const DROPPER = { start: [1, 45.5, 11], water: [1, 20, 4], shaft: [[-4, 21, -1], [6, 48, 9]], lift: [-2, 19, 10] };
 // TNT run: floors of sand that fall away under the feet. Corners of the floors, top floor first; the last fall ends in water.
 export const TNTRUN = {
   start: [13, 30.5, 1],

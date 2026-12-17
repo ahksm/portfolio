@@ -2,7 +2,7 @@
 // dropped, smooth light and corner shading are baked per vertex as the game does,
 // and a winter pass covers everything open to the sky with snow.
 import * as THREE from "three";
-import { early } from "./early.js";
+import { early, PAUSES, pause } from "./early.js";
 
 const PX = 16;
 const KINDS = ["solid", "cutout", "blend"];
@@ -189,7 +189,10 @@ export function image(src) {
       c.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0);
       resolve(c);
     };
-    img.onerror = () => reject(new Error(`no image ${src}`));
+    let tries = 0;
+    img.onerror = () => { // the same patience as in early.js
+      if (tries < PAUSES.length) pause(PAUSES[tries++]).then(() => { img.src = src; }); else reject(new Error(`no image ${src}`));
+    };
     img.src = src;
   });
 }

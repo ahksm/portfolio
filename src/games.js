@@ -1,0 +1,158 @@
+// What all mini-games share, the way the servers of our childhood did it: a scoreboard at the right, the time over
+// the hotbar, three things in the hotbar (back, again, leave), a big title at the end, fireworks and the best result.
+//
+//   const parkour = game.games.add({
+//     id: "parkour", name: { en, ru },
+//     award: "parkour",               // the advancement for finishing
+//     more: false,                    // true: a higher result is better; otherwise the faster one (ticks) wins
+//     show: clock,                    // how a result is written
+//     begin(run), tick(run), end(run, won),   // all optional; tick comes 20 times a second
+//     rows: (run) => [[name, value], ...],    // lines of the scoreboard under the time
+//     bar: (run) => text,             // the line over the hotbar, the time by default; null leaves it alone
+//     back(run),                      // the first thing in the hotbar: to the last checkpoint, to the top
+//     items: [{ icon, label(), ... }],  // more things for the hotbar, they come first
+//     leash: (pos, run) => true,      // the visitor has walked away
+//     enter(),                        // how "start over" begins the game, start() by default
+//     won: { en, ru }                 // a line in the chat for the winner: %s the name, %s the result
+//   })
+//   const run = parkour.start(); game.games.running; game.games.best("parkour")
+//   run.ticks, run.time (text), run.warp(feet, yaw, pitch), run.win(result = run.ticks), run.lose(text), run.leave(reason)
+// The clock counts ticks of the world, so it stands still in the menus. Nobody can fly while a game is on.
+import { span } from "./chat.js";
+import { pick, t } from "./lang.js";
+import { progress, saveProgress } from "./progress.js";
+
+const TEXT = {
+  time: { en: "Time", ru: "Время" },
+  best: { en: "Best", ru: "Рекорд" },
+  record: { en: "New best!", ru: "Новый рекорд!" },
+  previous: { en: "Your best: %s", ru: "Ваш рекорд: %s" },
+  back: { en: "To the checkpoint", ru: "К чекпоинту" },
+  again: { en: "Start over", ru: "Начать заново" },
+  leave: { en: "Leave the game", ru: "Выйти из игры" },
+  left: { en: "You left the game: %s.", ru: "Вы вышли из игры «%s»." },
+  fast: { en: "akasymov-anticheat: %s moved too quickly!", ru: "akasymov-anticheat: %s двигается слишком быстро!" },
+  lost: { en: "Game over", ru: "Игра окончена" }
+};
+const LEAP = 5; // blocks in one tick: nobody moves like that on foot
+const fill = (text, ...values) => values.reduce((line, value) => line.replace("%s", value), pick(text));
+
+// 1234 ticks -> "1:01.70"
+export const clock = (ticks) => {
+  const all = Math.round(ticks * 5), rest = all % 6000;
+  return `${Math.floor(all / 6000)}:${String(Math.floor(rest / 100)).padStart(2, "0")}.${String(rest % 100).padStart(2, "0")}`;
+};
+
+export function games(game) {
+  const { player, gui, audio } = game;
+  const defs = new Map();
+  let run = null;
+  const last = { x: 0, y: 0, z: 0 };
+  const here = () => { last.x = player.pos.x; last.y = player.pos.y; last.z = player.pos.z; };
+
+  function start(def) {
+    if (run) stop(false);
+    if (player.vehicle) player.dismount();
+    const { powers } = game;
+    if (powers && /^(creative|spectator)$/.test(powers.mode)) powers.setMode("adventure");
+    powers?.clear();
+    player.setFlying(false);
+    const elytra = player.hasElytra;
+    player.canFly = player.hasElytra = false;
+    run = {
+      def, ticks: 0, elytra, result: null,
+      get time() { return clock(run?.ticks ?? 0); },
+      warp(feet, yaw, pitch) { game.warp(feet, yaw, pitch); here(); },
+      win: (result) => finish(result), lose, leave: (reason) => leave(reason)
+    };
+    here();
+    const instant = (icon, label, use) => ({ icon, instant: true, label: () => pick(label), use });
+    const things = [...(def.items ?? []), def.back && instant("ender_pearl", def.backName ?? TEXT.back, () => def.back(run)), instant("clock_00", TEXT.again, () => again()), instant("barrier", TEXT.leave, () => leave())];
+    const slots = Array(9).fill(undefined), own = def.items?.length ?? 0;
+    things.filter(Boolean).forEach((thing, i) => { slots[i < own ? i : (own ? 6 : 3) + i - own] = thing; });
+    game.lendHotbar(slots, 0);
+    def.begin?.(run);
+    board();
+    game.emit("game", def.id, "start");
+    return run;
+  }
+  function again() { const { def } = run; stop(false); def.enter ? def.enter() : start(def); }
+
+  // Puts everything back as it was before.
+  function stop(won) {
+    if (!run) return;
+    const ended = run;
+    run = null;
+    gui.sidebar(null);
+    gui.actionBar("");
+    game.lendHotbar(null);
+    player.canFly = !/^survival$/.test(game.powers?.mode ?? "");
+    player.hasElytra = ended.elytra || player.hasElytra;
+    player.autoJump = true;
+    ended.def.end?.(ended, won);
+    game.emit("game", ended.def.id, won ? "win" : "end");
+  }
+  function finish(result = run.ticks) {
+    const { def } = run, show = def.show ?? clock, before = progress.best[def.id];
+    const record = before === undefined || (def.more ? result > before : result < before);
+    if (record) { progress.best[def.id] = result; saveProgress(); }
+    run.result = result;
+    stop(true);
+    gui.title(show(result), record ? pick(TEXT.record) : fill(TEXT.previous, show(before)), { in: 4, stay: 60, out: 15, color: "#ffaa00" });
+    audio.play("levelup");
+    celebrate();
+    if (def.award) gui.award(def.award);
+    if (def.won) gui.chat(span(fill(def.won, t("chat.player"), show(result)), "gold"));
+  }
+  // Three rockets around the winner; under a roof only sparks.
+  function celebrate() {
+    const { x, y, z } = player.pos;
+    const open = game.world.lightAt(x, y + 2, z)[0] > 0.9;
+    if (!open || !game.fireworks) { game.particles?.burst("totem", [x, y + 1, z], { count: 70 }); return; }
+    [[2.6, 1.2], [-2.4, 1.6], [0.4, -2.8]].forEach(([dx, dz], i) => window.setTimeout(() => game.fireworks.launch([x + dx, y + 0.6, z + dz], { life: 20 + i * 4 }), i * 350));
+  }
+  function lose(text) {
+    const { def } = run, { time } = run;
+    stop(false);
+    gui.title(pick(def.lost ?? TEXT.lost), text ?? time, { in: 2, stay: 40, out: 10, color: "#ff5555" });
+  }
+  function leave(reason) {
+    if (!run) return;
+    const { def } = run;
+    stop(false);
+    gui.chat(span(reason ?? fill(TEXT.left, pick(def.name)), reason ? "red" : "gray"));
+  }
+
+  function board() {
+    const { def } = run, best = progress.best[def.id], show = def.show ?? clock;
+    const rows = [...(def.noClock ? [] : [[pick(TEXT.time), clock(run.ticks)]]), ...(def.rows?.(run) ?? []), ...(best === undefined ? [] : [[pick(TEXT.best), show(best)]])];
+    gui.sidebar(pick(def.name).toUpperCase(), rows);
+    const text = def.bar ? def.bar(run) : clock(run.ticks);
+    if (text !== null) gui.actionBar(text, true);
+  }
+
+  game.onTick(() => {
+    if (!run) return;
+    const { pos } = player;
+    if (player.vehicle) { leave(); return; }
+    if (Math.hypot(pos.x - last.x, pos.y - last.y, pos.z - last.z) > LEAP) { leave(fill(TEXT.fast, t("chat.player"))); return; } // /tp, /kill, the void
+    here();
+    run.ticks += 1;
+    const now = run;
+    run.def.tick?.(run);
+    if (run !== now) return;
+    if (run.def.leash?.(pos, run)) { leave(); return; }
+    if (run.ticks % 2 === 0) board();
+  });
+  game.on("travelled", () => leave());
+  game.on("gamemode", () => { if (run) { const mode = game.powers.mode; leave(); player.canFly = mode !== "survival"; } });
+  game.on("left", () => stop(false));
+  gui.pauseButtons(() => (run ? [[pick(TEXT.leave), () => leave()]] : []));
+
+  game.games = {
+    add(def) { defs.set(def.id, def); return { start: () => start(def) }; },
+    start: (id) => start(defs.get(id)),
+    leave, best: (id) => progress.best[id],
+    get running() { return run; }
+  };
+}

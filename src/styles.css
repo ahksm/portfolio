@@ -746,6 +746,14 @@ button.cell { cursor: pointer; }
 .effect { width: calc(var(--px) * 24); height: calc(var(--px) * 24); padding: calc(var(--px) * 3); background: url(../assets/minecraft/textures/gui/sprites/hud/effect_background.png) 0 0 / 100% 100%; }
 .effect i { display: block; width: 100%; height: 100%; background: 0 0 / 100% 100%; }
 
+/* The scoreboard of a mini-game (src/games.js), at the right side a little above the middle. */
+.sidebar { position: absolute; right: calc(var(--px) + var(--right)); top: 42%; transform: translateY(-50%); min-width: calc(var(--px) * 88); background: rgba(0, 0, 0, 0.3); text-shadow: none; pointer-events: none; visibility: hidden; }
+.sidebar.visible { visibility: visible; }
+.sidebar h2 { margin: 0; padding: 0 calc(var(--px) * 4); background: rgba(0, 0, 0, 0.1); font: inherit; text-align: center; color: #ffff55; }
+.sidebar p { display: flex; justify-content: space-between; gap: calc(var(--px) * 8); min-height: calc(var(--px) * 9); margin: 0; padding: 0 calc(var(--px) * 2); white-space: nowrap; }
+.sidebar b { font-weight: normal; color: #ffff55; }
+.sidebar .address { justify-content: center; color: #ffaa00; }
+
 /* Game modes: no hearts in creative mode, nothing in the hands of a spectator. */
 [data-mode="creative"] .stats,
 [data-mode="spectator"] :is(.stats, .hotbar) { display: none; }
@@ -910,7 +918,7 @@ button.cell { cursor: pointer; }
 }
 
 /* Nothing lies over a panel while it is being read. */
-.reading :is(.chat, .action-bar, .item-name, .item-card, .big-title, .stats, .toasts) { visibility: hidden; }
+.reading :is(.chat, .action-bar, .item-name, .item-card, .big-title, .stats, .toasts, .sidebar) { visibility: hidden; }
 
 /* ---------- The rest of the interface on touch screens ---------- */
 

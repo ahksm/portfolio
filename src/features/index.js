@@ -1,5 +1,6 @@
 // Everything that lives in the world. Order matters only where a feature uses another one's
 // additions to `game`.
+import { games } from "../games.js";
 import { life } from "./life.js";
 import { daytime } from "./daytime.js";
 import { weather } from "./weather.js";
@@ -27,5 +28,5 @@ import { commits } from "./commits.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, drops, presents, signs, commits, things, compass, consoleCommands
+  companion, minecart, snowballs, fireworks, games, drops, presents, signs, commits, things, compass, consoleCommands
 ];

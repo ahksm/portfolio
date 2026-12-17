@@ -59,7 +59,8 @@ export const HOUSES = [
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
   { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
   { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 } },
-  { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
+  { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } },
+  { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } } // a stall on the northern square
 ];
 
 // The forge under the eastern house. ores: one block to mine for every skill group, in the order of portfolio.skills.
@@ -136,7 +137,7 @@ export const PRESENTS = [
 // Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
 export const ANIMALS = [
   { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [-12, 49.5, -28], yaw: 90, roam: 3 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
-  { kind: "snow_golem", feet: [-5, 49.5, -14], yaw: 330, roam: 3 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
+  { kind: "snow_golem", feet: [8, 49.5, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -36], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
   { kind: "parrot", feet: [12, 49.5, 19], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },

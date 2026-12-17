@@ -50,7 +50,7 @@ skins["cat/collar"] = await picture(`${JAR}/entity/cat/cat_collar.png`);
 
 // Villagers: skin, clothes of the snowy lands, clothes of the profession. A hat of the profession replaces the other one.
 const villager = await picture(`${JAR}/entity/villager/villager.png`), snowy = await picture(`${JAR}/entity/villager/type/snow.png`);
-for (const job of ["none", "shepherd", "butcher", "librarian", "cartographer", "armorer", "farmer", "toolsmith", "fletcher", "cleric"]) {
+for (const job of ["none", "shepherd", "butcher", "librarian", "cartographer", "armorer", "farmer", "toolsmith", "fletcher", "cleric", "fisherman", "nitwit"]) {
   let layers = [snowy];
   if (job !== "none") {
     let meta = {};

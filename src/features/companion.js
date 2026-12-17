@@ -1,10 +1,12 @@
-// An allay that keeps the visitor company. It carries the picture of the next section nobody
-// has read yet and shows the way there: flies ahead, waits, looks back.
+// An allay that shows the visitor around. It carries the picture of the next section nobody has read yet and flies
+// ahead on the way there, through doors, down stairs and up the lift, with a trail of sparks over the ground. It keeps
+// a few blocks ahead of whoever follows and waits for whoever does not.
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { COMMITS, FORGE, HOUSES, MINE, OWNER, TOWER, WARPS } from "../places.js";
 import { progress } from "../progress.js";
 import { wrap } from "../mobs.js";
+import { createWay } from "../way.js";
 
 const NAME = { en: "Allay", ru: "Тихоня" };
 const TEXT = {
@@ -29,21 +31,25 @@ export function companion(game) {
   const { visitor } = mobs, { pos } = allay;
   const goal = pos.clone(), speed = new THREE.Vector3(), ahead = new THREE.Vector3(), eye = new THREE.Vector3(), v = new THREE.Vector3();
   const title = (id) => pick(game.sections.find((s) => s.id === id).title);
-  let stop = null, thing = null, mode = "beside", left = 4, path = null, search = 0, look = 0, dance = 0, hum = 8, remove = null;
+  const AHEAD = 5; // blocks between the visitor and the allay on the way
+  const way = createWay(world), seen = new Set(); // places one has been led to without reading anything there
+  let known = false; // the whole island has been looked at
+  let stop = null, route = null, thing = null, path = null, rest = 3, search = 0, look = 0, dance = 0, hum = 8, remove = null, spark = 0, tag = null;
 
   // What it leads to next.
   function choose() {
-    const next = STOPS.find(({ id }) => !progress.sections.includes(id)) ?? null;
-    if (next === stop) return;
-    stop = next;
+    const open = STOPS.filter(({ id }) => !progress.sections.includes(id));
+    if (open.length && open.every(({ id }) => seen.has(id))) seen.clear();
+    const next = open.find(({ id }) => !seen.has(id)) ?? null;
+    if (next === stop) { route = null; return; } // there may be another house to see now
+    stop = next; route = null; path = null;
     thing?.remove();
     thing = null;
-    if (!next) return;
-    const { icon } = WARPS.find(({ section }) => section === next.id);
-    thing = allay.hold("", { item: `item/${icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
+    if (next) thing = allay.hold("", { item: `item/${WARPS.find(({ section }) => section === next.id).icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
+    tag?.redraw();
   }
   choose();
-  game.on("read", () => { const before = stop; choose(); if (before !== stop) { dance = 3; left = 3; mode = "beside"; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
+  game.on("read", () => { const before = stop; choose(); if (before !== stop) { dance = 3; rest = 3; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
 
   const target = {
     object: allay.object, size: [0.5, 0.7, 0.5], offset: [0, 0.35, 0], reach: 5, label: () => "", // its name is over its head already
@@ -54,17 +60,23 @@ export function companion(game) {
       if (!stop) { dance = 5; game.say(pick(NAME), pick(TEXT.done)); return; }
       if (asked && performance.now() - asked < 8000) { asked = 0; game.say(pick(NAME), pick(TEXT.again)(title(stop.id))); game.travel?.to(WARPS.find(({ section }) => section === stop.id).id); return; }
       asked = performance.now();
+      rest = 0;
       game.say(pick(NAME), pick(TEXT.next)(title(stop.id)));
-      lead(40);
     }
   };
   let asked = 0;
-  const lead = (time) => { mode = "lead"; left = time; path = null; search = 0; };
   const reach = () => { remove = interact.addTarget(target); };
   reach();
-  reader.addTag(allay.object, 1, NAME, { range: 5 });
+  const named = (lang) => (stop ? `${NAME[lang]} → ${game.sections.find((s) => s.id === stop.id).title[lang]}` : NAME[lang]);
+  tag = reader.addTag(allay.object, 1, { get en() { return named("en"); }, get ru() { return named("ru"); } }, { range: 12 });
 
   const free = ({ x, y, z }) => !world.solidAt(Math.round(x), Math.round(y), Math.round(z)) && !world.solidAt(Math.round(x), Math.round(y + 0.5), Math.round(z));
+  // Whether the visitor can see it there: it never waits behind a corner.
+  function seenFrom(x, y, z) {
+    const { eyes } = visitor, dx = x - eyes.x, dy = y - eyes.y, dz = z - eyes.z, steps = Math.ceil(Math.hypot(dx, dy, dz) / 0.4);
+    for (let i = 1; i < steps; i += 1) if (world.solidAt(Math.round(eyes.x + (dx * i) / steps), Math.round(eyes.y + (dy * i) / steps), Math.round(eyes.z + (dz * i) / steps))) return false;
+    return true;
+  }
   // Beside the visitor: at the edge of the picture, wherever the screen has room.
   function beside(side) {
     const wide = camera.aspect > 1;
@@ -82,40 +94,52 @@ export function companion(game) {
   }
 
   // It begins on the left: from the spawn the two countdowns are on the right.
-  let side = -1, dodge = 0, check = 0, away = false;
+  let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, arrived = false, trail = 0;
   allay.think = (delta) => {
     const playing = Boolean(game.games?.running);
     if (playing !== away) { // no spectators: in a mini-game every block ahead counts
       away = playing;
       if (!away) pos.copy(beside(side));
       particles.burst("poof", pos, { count: 8, spread: 0.2, size: 0.6 });
-      goal.copy(pos); speed.set(0, 0, 0); mode = "beside";
+      goal.copy(pos); speed.set(0, 0, 0);
       allay.object.visible = !away;
     }
     if (away) return;
     const far = pos.distanceTo(player.pos), busy = player.vehicle || player.gliding || player.flying;
-    left -= delta; search -= delta; check -= delta; dance -= delta; dodge -= delta;
+    rest -= delta; check -= delta; dance -= delta; dodge -= delta;
 
-    if (mode === "beside" && left < 0 && stop && !busy && !reader.open && visitor.calm) {
-      const [x, y, z] = stop.at();
-      if (Math.hypot(player.pos.x - x, player.pos.y - y, player.pos.z - z) > 4) lead(25); else left = 10;
+    if (!known && !player.vehicle) known = way.grow(player.pos, 1.5);
+    if (stop && (search -= delta) < 0 && known) {
+      search = 0.25;
+      route ??= way.to(stop.at());
+      path = busy || reader.open ? null : route?.from(player.pos, 60) ?? null;
     }
-    if (mode === "lead" && (left < 0 || busy || reader.open || !stop || far > 14)) { mode = "beside"; left = 25 + Math.random() * 20; }
+    const leading = stop && path && rest < 0;
+    if (leading && path.length <= 4) { // here it is; whoever goes on without reading is shown the next place
+      if (!arrived) { arrived = true; dance = 2.5; }
+    } else if (arrived && (!path || path.length > 9)) { arrived = false; if (path) { seen.add(stop.id); choose(); rest = 2; } }
 
-    if (mode === "lead") {
-      const [x, y, z] = stop.at();
-      if (search < 0) { // the way on foot from where the visitor is now, as far as it can be seen
-        search = 1.6;
-        path = mobs.findPath(player.pos, { x, y, z }, { near: 1.5, limit: 500 });
+    if (leading) {
+      // How far along the way it is itself, so that it turns the corners instead of flying through them.
+      let mine = 0, least = Infinity;
+      for (let i = 0; i < path.length && i < 14; i += 1) { const d = Math.hypot(path[i].x - pos.x, path[i].y + 1.4 - pos.y, path[i].z - pos.z); if (d < least) { least = d; mine = i; } }
+      if (sight-- < 0) { // not in every frame
+        sight = 8;
+        for (aim = Math.min(AHEAD, path.length - 1); aim > 2 && !seenFrom(path[aim].x, path[aim].y + 1.5, path[aim].z); aim -= 1);
       }
-      const step = path?.[Math.min(5, path.length - 1)];
-      if (step) goal.set(step.x, step.y + 1.5, step.z);
-      else goal.set(x - player.pos.x, 0, z - player.pos.z).clampLength(0, 4).add(player.pos).setY(player.pos.y + 2);
-      if (Math.hypot(player.pos.x - x, player.pos.y - y, player.pos.z - z) < 3.5) { mode = "beside"; left = 20; dance = 2.5; } // here it is
+      aim = Math.min(aim, path.length - 1);
+      const step = path[least > 5 ? aim : Math.max(0, Math.min(aim, mine + (aim > mine ? 2 : -2)))];
+      goal.set(step.x, step.y + (free({ x: step.x, y: step.y + 2, z: step.z }) ? 1.6 : 1.1), step.z);
+      spark -= delta;
+      if (spark < 0 && !arrived && path.length > 5) { // a spark runs along the ground towards the place
+        spark = 0.09; trail = (trail + 1) % 14;
+        const at = path[trail + 1];
+        if (at) particles.burst("glitter", [at.x, at.y + 0.25, at.z], { count: 1, spread: 0.12, speed: 0.004, color: [0.35, 0.85, 1], life: 22 });
+      }
     } else {
       const place = beside(side);
       if (player.vehicle) place.set(player.pos.x + Math.sin(player.yaw) * 2.6, player.pos.y + 1.9, player.pos.z + Math.cos(player.yaw) * 2.6); // out of sight: not in front of the stations of the ride
-      else if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no room: behind the visitor
+      else if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
       // It stays where it is while the visitor stands and looks around.
       if (goal.distanceTo(place) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(place);
     }
@@ -149,5 +173,5 @@ export function companion(game) {
     hum -= delta;
     if (hum < 0) { hum = 14 + Math.random() * 22; game.audio.play?.(thing ? "allay_ambient_with_item" : "allay_ambient_without_item", { at: pos.toArray(), volume: 0.5 }); }
   };
-  game.companion = Object.assign(allay, { lead: () => lead(40) });
+  game.companion = Object.defineProperty(Object.assign(allay, { way, lead: () => { rest = 0; } }), "path", { get: () => path });
 }

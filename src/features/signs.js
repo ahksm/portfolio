@@ -20,6 +20,8 @@ const ABOUT = {
   anilay: { en: "An anime community", ru: "Про аниме" },
   montix: { en: "AI images and video", ru: "ИИ-картинки и видео" },
   ironlab: { en: "Website, CRM and bot", ru: "Сайт, CRM и бот" },
+  genesis: { en: "People starting from nothing", ru: "Люди с нуля" },
+  smari: { en: "Downloads by link", ru: "Качает по ссылке" },
   kartext: { en: "On hold", ru: "На паузе" },
   yours: { en: "This house is free", ru: "Этот дом свободен" }
 };

@@ -74,7 +74,7 @@ function onSwitch(key, fn) {
  * showProject(index): show a project in the world. screenChanged(name): null while playing.
  * sound(name): "click", "toast", "toast_out" or "challenge".
  */
-export function createGui({ portfolio, sections, play, showProject, screenChanged, sound }) {
+export function createGui({ portfolio, sections, play, showProject, screenChanged, fullScreen, sound }) {
   const { projects } = portfolio;
   const click = () => sound("click");
   const title = $("#start-screen");
@@ -176,6 +176,15 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     return node;
   }
 
+  // A phone is put into full screen by the first touch, where that is possible at all.
+  let fullNode = null;
+  const fullName = () => `${t("options.fullscreen")}: ${t(document.fullscreenElement ? "options.on" : "options.off")}`;
+  function fullScreenButton() {
+    if (document.body.classList.contains("touch") || !document.documentElement.requestFullscreen) return "";
+    return fullNode = button(fullName(), fullScreen);
+  }
+  const fullScreenChanged = () => { if (fullNode?.isConnected) fullNode.textContent = fullName(); };
+
   function slider(key, name) {
     const text = () => `${name}: ${settings[key] ? `${Math.round(settings[key] * 100)}%` : t("options.off")}`;
     const label = el("span", { textContent: text() });
@@ -252,6 +261,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         cycle("snow", [true, false], (v) => `${t("options.snow")}: ${t(v ? "options.on" : "options.off")}`),
         cycle("lang", ["en", "ru"], () => t("options.language")),
         opens("controls", t("options.controls")),
+        fullScreenButton(),
         button(t("options.credits"), () => window.open("./credits.html", "_blank", "noopener"))),
       footer(done())
     ],
@@ -267,7 +277,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
           head("interface"), key("travel", t("key.more")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
         : [head("movement"), key("walk", "W, A, S, D"), key("sprint", t("key.sprint")), key("look", t("key.mouse")), key("jump", t("key.space")), key("fly", t("key.fly")), key("sneak", t("key.sneak")),
           head("gameplay"), key("open", t("key.left")), key("slots", t("key.slots")), key("use", t("key.right")), key("pages", t("key.pages")),
-          head("interface"), key("travel", "E"), key("chat", "T"), key("command", "/"), row("", t("gui.advancements"), keyCap("L")), key("sound", "M"), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
+          head("interface"), key("travel", "E"), key("chat", "T"), key("command", "/"), row("", t("gui.advancements"), keyCap("L")), row("", t("options.fullscreen"), keyCap("F11")), key("sound", "M"), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
       return [heading(t(touch ? "controls.titleTouch" : "controls.title")), listBox({}, ...rows), footer(done())];
     },
 
@@ -690,7 +700,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   return {
     get screen() { return screen; },
     get atTitle() { return atTitle; },
-    open, back, close, toTitle, award, pageRead, openLink, askLink, linkOpened, setReading, tutorial, box, chat: box.add,
+    open, back, close, toTitle, award, pageRead, openLink, askLink, linkOpened, setReading, fullScreenChanged, tutorial, box, chat: box.add,
     // A screen of a feature: build() returns its elements, left() runs when it goes.
     addScreen(name, build, left) { SCREENS[name] = () => { if (left) leaving = left; return build({ button, el, texture }); }; },
     pauseButtons(fn) { extras = fn; },

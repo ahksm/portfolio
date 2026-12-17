@@ -114,7 +114,7 @@ export default function lush(map) {
     if (hollow.has(key(a, b, c)) && !map.name(a, b, c) && !kept(a, b, c)) { map.set(a, b, c, "light"); lights += 1; }
   }
   // And some more over the pools, so that one sees them from afar.
-  for (const { at: [x, z], y, r: [rx] } of POOLS) for (const a of [-1, 1]) { const t = [x + round(a * rx * 0.5), y + 3, z]; if (free(...t)) map.set(...t, "light[level=15]"); }
+  for (const { at: [x, z], y, r: [rx, rz] } of POOLS) for (const [a, h, b] of [[-0.5, 3, 0], [0.5, 3, 0], [0, 2, -0.6], [0, 2, 0.6], [-0.7, 2, 0.3], [0.7, 2, -0.3], [0, 2, 0]]) { const t = [x + round(a * rx), y + h, z + round(b * rz)]; if (free(...t)) map.set(...t, "light[level=15]"); }
   const count = { lights };
   map.each((x, y, z, { name, props }) => { if (y < 48 && /^(cave_vines|spore_blossom|pointed_dripstone|moss_block|dripstone_block|clay$|.*dripleaf$|water)/.test(name)) { count[name] = (count[name] ?? 0) + 1; if (props?.berries === "true") count.berries = (count.berries ?? 0) + 1; } });
   console.log(`  lush cave: ${Object.entries(count).map(([n, c]) => `${c} ${n}`).join(", ")}, ${built} blocks of new rock, ${water.size} of water in ${POOLS.length} pools, ${falls.size} falling`);

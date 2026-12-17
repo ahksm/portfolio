@@ -111,12 +111,18 @@ export function games(game) {
     if (def.award) gui.award(def.award);
     if (def.won) gui.chat(span(fill(def.won, t("chat.player"), show(result)), "gold"));
   }
-  // Three rockets around the winner; under a roof only sparks.
+  // Three rockets around the winner, from a balcony out in the open in front of the eyes; under the ground only sparks.
   function celebrate() {
-    const { x, y, z } = player.pos;
-    const open = game.world.lightAt(x, y + 2, z)[0] > 0.9;
-    if (!open || !game.fireworks) { game.particles?.burst("totem", [x, y + 1, z], { count: 70 }); return; }
-    [[2.6, 1.2], [-2.4, 1.6], [0.4, -2.8]].forEach(([dx, dz], i) => window.setTimeout(() => game.fireworks.launch([x + dx, y + 0.6, z + dz], { life: 20 + i * 4 }), i * 350));
+    const { x, y, z } = player.pos, { x: lx, z: lz } = game.camera.getWorldDirection(game.camera.position.clone()), ahead = Math.atan2(lz, lx);
+    const spots = [];
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) for (const far of [5, 8, 11, 14]) {
+      const at = [x + Math.cos(ahead + turn) * far, y + 1, z + Math.sin(ahead + turn) * far];
+      if (game.world.lightAt(...at)[0] < 0.95 || game.world.solidAt(...at.map(Math.round))) continue;
+      spots.push(at);
+      break;
+    }
+    game.particles?.burst("totem", [x, y + 1, z], { count: 40 });
+    if (game.fireworks) spots.slice(0, 3).forEach((at, i) => window.setTimeout(() => game.fireworks.launch(at, { life: 14 + i * 4 }), 150 + i * 350));
   }
   function lose(text) {
     const { def } = run, { time } = run;

@@ -137,7 +137,7 @@ for (const [ours, [file, wanted]] of Object.entries(MODELS)) {
     name, parent, pivot, rotation,
     cubes: cubes.length ? cubes.map((c) => {
       if (!Array.isArray(c.uv)) throw new Error(`${ours}/${name}: a cube with separate faces`);
-      return { origin: c.origin, size: c.size, uv: c.uv, inflate: c.inflate, mirror: (c.mirror ?? mirror) || undefined, pivot: c.pivot ?? (laid && pivot), rotation: c.rotation ?? laid };
+      return { origin: c.origin, size: c.size, uv: c.uv, inflate: c.inflate, mirror: (c.mirror ?? mirror) || undefined, pivot: c.pivot ?? (laid ? pivot : c.rotation && c.origin.map((v, i) => v + c.size[i] / 2)), rotation: c.rotation ?? laid };
     }) : undefined
   }));
 }

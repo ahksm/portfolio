@@ -130,6 +130,9 @@ export const ADVANCEMENTS = [
   { id: "herobrine", parent: "nostalgia", x: 3, y: 6, frame: "challenge", icon: "ender_eye",
     title: { en: "Heisenbug", ru: "Гейзенбаг" },
     text: { en: "Light the old shrine. Nobody could reproduce what happened next", ru: "Зажечь старое святилище. Что было дальше, воспроизвести не удалось" } },
+  { id: "memories", parent: "herobrine", x: 4, y: 6, frame: "challenge", icon: "clock_00",
+    title: { en: "Cache Hit", ru: "Попадание в кэш" },
+    text: { en: "Find every little thing you remember from childhood. Nothing has been evicted", ru: "Найти на острове все мелочи из детства. Из памяти ничего не вытеснено" } },
 
   { id: "night", parent: "root", x: 1, y: 7, frame: "task", icon: "clock_32",
     title: { en: "Dark Theme", ru: "Тёмная тема" },
@@ -164,6 +167,7 @@ export const progress = {
   projects: saved.projects ?? [],
   days: saved.days ?? [],
   presents: saved.presents ?? [], // numbers of the opened ones
+  memories: saved.memories ?? [], // keys of places.MEMORIES
   tutorialDone: saved.tutorialDone ?? false,
   stats: { time: 0, distance: 0, jumps: 0, falls: 0, links: 0, ...saved.stats }
 };

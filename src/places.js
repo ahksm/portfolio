@@ -186,3 +186,22 @@ export const CATS = {
 export const PORTAL = { from: [23, 52, 25], to: [23, 54, 26], feet: [21, 51.5, 25], yaw: 90 };
 // The shrine of old horror stories: the block to light.
 export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
+// Small things everybody who played remembers (src/features/memories.js); built by work/map/80-nostalgia.mjs.
+// A block as [x, y, z]; signs as in NOTICES: the block and the side one reads them from; feet and roam as in ANIMALS.
+export const MEMORIES = {
+  hole: { top: [10, 48, -17], bottom: [10, 43, -17], sign: [10, 49, -18, "south"] }, // never dig straight down
+  generator: { water: [22, 34, 9], cobble: [23, 34, 9], lava: [24, 34, 9] },
+  field: { from: [6, 50, -19], to: [8, 50, -17], hoe: [9.1, 49.5, -17.6] }, // wheat around one block of water
+  cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
+  sheep: { feet: [9, 49.5, -14], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-14, 50.5, -26], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },
+  booth: { door: [20, 49, -24], feet: [21, 48.5, -24], yaw: 90 }, // somebody is in there
+  tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
+  chest: { at: [22, 52, 18], yaw: 0 },
+  tree: [28, 50, -34], // the log that hangs in the air
+  diamond: [18, 35, 7],
+  night: { dirt: [28, 52, 25], torch: [29, 53, 25] }, // a hole in the hill, 1 x 2
+  notch: [2, 52, 38],
+  bed: [[26, 52, 28], [27, 52, 28]],
+  jukebox: [-9, 29, 34], // beside the shrine
+  pillar: { from: [-20, 50, -29], to: [-20, 55, -29] } // dirt under one's own feet, to look around
+};

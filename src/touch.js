@@ -3,7 +3,7 @@
 // the middle sneaks), jump on the right (twice = fly), chat and menu at the top.
 const TEXTURES = "./assets/minecraft/textures/";
 const DOUBLE_TAP = 300; // ms
-const TAP_TIME = 300, TAP_SLOP = 12; // longer or further is a drag
+const TAP_TIME = 300, TAP_SLOP = 12; // a finger that stays longer holds, one that goes further drags
 
 const PAD = [
   ["gui/controls/up_left", "gui/controls/up_left_pressed", -1, 1],
@@ -37,7 +37,7 @@ function drawButton(sign, state) {
  * root: an empty element over the whole screen. labels: { chat, pause } for screen readers.
  * on: { look(dx, dy), tap(x, y), jump(), pause(), chat() }.
  * The returned object holds what the fingers are doing: x, y (-1..1), jump, sneak, down, sprint, and
- * hold: where on the screen a finger rests ({ x, y } in pixels) or null.
+ * hold: where on the screen a finger rests ({ x, y } in pixels) or null. Whoever does something with it sets hold.used.
  */
 export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) {
   const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, hold: null, show, setReading, setFlying, setRiding };
@@ -118,7 +118,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
       on.look(event.clientX - last.clientX, event.clientY - last.clientY);
       last = event;
     },
-    up(event, lifted) { letGo(); if (lifted && start && event.timeStamp - start.timeStamp < TAP_TIME) on.tap(event.clientX, event.clientY); }
+    up(event, lifted) { const used = state.hold?.used; letGo(); if (lifted && start && !used) on.tap(event.clientX, event.clientY); } // a slow tap is a tap as well, if the finger has not dug
   });
 
   // ---- D-pad ----

@@ -231,7 +231,7 @@ export function snowballs(game) {
     if (!hold) return;
     const aim = { x: (hold.x / window.innerWidth) * 2 - 1, y: 1 - (hold.y / window.innerHeight) * 2 }, { target } = game.interact.hit(aim);
     if (target && !item.first(target)) return;
-    wait = 4; gui.hideCard(); mine(aim);
+    wait = 4; hold.used = true; gui.hideCard(); mine(aim);
   });
 
   game.snowballs = { throw: toss, catchers, item, count: () => balls.length };

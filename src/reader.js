@@ -132,9 +132,9 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
   function redraw() {
     if (!open || !artReady) return;
     renderer.getDrawingBufferSize(size);
-    const { w, h, px } = panelSize(size.x, size.y, renderer.getPixelRatio(), touch);
-    const scale = px <= 3 ? px * 2 : px;
-    do panel = drawPanel(open, page, env, { w, h, scale });
+    const { w, h, px, finger } = panelSize(size.x, size.y, renderer.getPixelRatio(), touch);
+    const scale = px <= 3 ? Math.round(px * 2) : Math.round(px);
+    do panel = drawPanel(open, page, env, { w, h, scale, finger });
     while (wanted && panel.key !== wanted && ++page < panel.pages);
     wanted = undefined;
     page = panel.page;
@@ -199,7 +199,13 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
     const uv = raycaster.intersectObject(mesh, false)[0]?.uv;
     return uv ? { x: uv.x * panel.canvas.width, y: (1 - uv.y) * panel.canvas.height } : null;
   }
-  const rectAt = (point) => panel.rects.findLast((r) => point.x >= r.x && point.x < r.x + r.w && point.y >= r.y && point.y < r.y + r.h) ?? null;
+  function rectAt(point) {
+    const beside = (r) => Math.hypot(Math.max(r.x - point.x, 0, point.x - r.x - r.w), Math.max(r.y - point.y, 0, point.y - r.y - r.h));
+    const hit = panel.rects.findLast((r) => beside(r) === 0);
+    if (hit || !touch) return hit ?? null;
+    const near = panel.rects.filter((r) => !r.tip).sort((a, b) => beside(a) - beside(b))[0]; // a finger that has just missed
+    return near && beside(near) < 5 * panel.scale ? near : null;
+  }
   // Uses what is there. Returns whether there was something: the panel always counts,
   // so that a click on its text does not reach what is behind.
   function use(at) {

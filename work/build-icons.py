@@ -10,7 +10,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent / "assets"
 # slug: left, top and size of the square, in pixels of the 1536 px wide picture
 SQUARES = {
-    "sorevis": (229, 26, 32), "ayalito": (200, 344, 125),
+    "sorevis": (229, 26, 32), "ayalito": (200, 344, 125), "genesis": (690, 538, 136), "smari": (120, 104, 144),
 }
 for slug in sys.argv[1:] or SQUARES:
     x, y, size = SQUARES[slug]

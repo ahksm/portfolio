@@ -276,7 +276,7 @@ function contact({ lang, portfolio, finger }, box) {
   if (pairs) for (let i = 0; i < main.length; i += 2) blocks.push({ h: tall, draw: (p, y) => main.slice(i, i + 2).forEach(({ label, href }, k) => p.button(label, box.x + k * (w + 4), y, w, { href }, tall)) });
   else for (const { label, href } of main) blocks.push({ h: tall, draw: (p, y) => p.button(label, center(w), y, w, { href }, tall) });
 
-  const live = portfolio.projects.filter((project) => project.live && !project.paused).map((project) => ({ label: host(project.live), href: project.live }));
+  const live = portfolio.projects.filter((project) => project.live && !project.paused).map(({ live: href, title }) => ({ label: /^https:\/\/(t\.me|github\.com)\//.test(href) ? title : host(href), href }));
   const cell = Math.max(...live.map(({ label }) => measure(label))) + 16;
   const rows = Math.ceil(live.length / Math.floor((box.w + 4) / (cell + 4)));
   const columns = Math.ceil(live.length / rows);

@@ -39,6 +39,17 @@ export const portfolio = {
       }
     },
     {
+      slug: "genesis",
+      title: "Genesis",
+      role: { en: "My own project, open source", ru: "Свой проект, открытый код" },
+      live: "https://github.com/ahksm/genesis", // there is no site yet: the repository
+      tags: { en: ["Rust", "TypeScript", "WebGL", "Simulation", "Learning agents"], ru: ["Rust", "TypeScript", "WebGL", "Симуляция", "Обучение агентов"] },
+      blurb: {
+        en: "A world where people start from nothing. Nobody tells them which berry is poisonous, where the water is or how to make a fire: they only know what they have seen, tried or picked up from others. They fall ill, find a partner, raise children and die, and for every death you can ask \"Why?\". No language models in their heads. The core is in Rust and fully repeatable: the same seed gives the same history, bit for bit. The plan is the whole Earth, 1:1. Most of the road is still ahead.",
+        ru: "Мир, в котором люди начинают с нуля. Никто им не скажет, какая ягода ядовитая, где вода и как развести огонь: знают они только то, что сами увидели, попробовали или переняли у других. Болеют, находят пару, растят детей, умирают, и про каждую смерть можно спросить «Почему?». Языковых моделей у них в головах нет. Ядро на Rust, всё повторяется: один сид — одна и та же история, бит в бит. План — вся Земля, 1:1. Бо́льшая часть пути ещё впереди."
+      }
+    },
+    {
       slug: "anilay",
       title: "Anilay",
       role: { en: "Backend and a bit of frontend", ru: "Бэкенд и немного фронтенда" },
@@ -69,6 +80,17 @@ export const portfolio = {
       blurb: {
         en: "Everything for a digital agency: the site, a client portal, a CRM with an admin panel, a Telegram bot and a Mini App on one API. Messages from the site and from Telegram end up in one conversation. Calls are planned across time zones, and the Zoom and Meet links are made automatically. The Mini App needs no password.",
         ru: "Всё для диджитал-агентства: сайт, личный кабинет клиента, CRM с админкой, Telegram-бот и Mini App на одном API. Сообщения с сайта и из Telegram попадают в одну переписку. Созвоны ставятся с учётом часовых поясов, ссылки на Zoom и Meet создаются автоматически. В Mini App вход без пароля."
+      }
+    },
+    {
+      slug: "smari",
+      title: "smari",
+      role: { en: "My own Telegram bot", ru: "Свой бот в Telegram" },
+      live: "https://t.me/skachayagent",
+      tags: ["Python", "aiogram", "yt-dlp", "FFmpeg", "Whisper", "Telegram Bot API"],
+      blurb: {
+        en: "A bot for every day. Send it a link from YouTube, TikTok, Instagram, VK or a few hundred other sites and it sends back the video, the music or the photos. A word after the link changes the result: \"1080\", \"audio\", \"0:05-0:12\". It also names a song, turns a voice message into text and translates. In any chat: type @skachayagent and the link.",
+        ru: "Бот на каждый день. Кидаете ссылку с YouTube, TikTok, Instagram, VK и ещё сотен сайтов, он присылает видео, музыку или фото. Можно дописать после ссылки: «1080», «музон», «0:05-0:12 гифкой». Ещё узнаёт песню, расшифровывает голосовые и переводит. Работает в любом чате: @skachayagent и ссылка."
       }
     },
     {

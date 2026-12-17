@@ -42,6 +42,20 @@ const PEOPLE = {
       ru: ["Сайт, CRM, бот. Что куём?", "Нужен созвон? Ссылку на Zoom пришлю.", "Пароль не нужен, заходите."]
     }
   },
+  genesis: {
+    skin: "villager/nitwit", name: { en: "Genesis watcher", ru: "Смотритель Genesis" },
+    says: {
+      en: ["Nobody has told them about fire. I keep quiet too.", "That one ate a red berry yesterday. Won't do it again.", "Same seed, same history. I checked twice."],
+      ru: ["Про огонь им никто не рассказывал. Я тоже молчу.", "Вон тот вчера съел красную ягоду. Больше не будет.", "Сид один — история одна. Проверял дважды."]
+    }
+  },
+  smari: {
+    skin: "villager/fisherman", name: { en: "smari fisherman", ru: "Рыбак из smari" },
+    says: {
+      en: ["Throw in a link, I'll pull out the video.", "Add \"audio\" and you get just the song.", "Caught one in 1080 this morning."],
+      ru: ["Кидайте ссылку, вытащу видео.", "Допишете «музон» — будет только песня.", "Утром вытянул одно в 1080."]
+    }
+  },
   kartext: {
     skin: "villager/none", asleep: true, name: { en: "Kartext seller", ru: "Продавец Kartext" },
     says: {

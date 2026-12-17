@@ -13,7 +13,7 @@ const TEXT = {
   party: { en: "Party Snowball", ru: "Праздничный снежок" },
   card: { en: "Throw it at anything. Some of them throw back.", ru: "Бросайте во что угодно. Некоторые бросают в ответ." },
   hint: { en: "Click to throw, hold for more", ru: "Нажмите, чтобы бросить. Удерживайте — полетит очередь" },
-  hintTouch: { en: "Tap where it should go", ru: "Коснитесь места, куда бросить" },
+  hintTouch: { en: "Tap where it should go, hold for more", ru: "Коснитесь места, куда бросить. Удерживайте — полетит очередь" },
   villager: {
     en: ["Hrmm! That goes into your review.", "Hrmm. Was that a feature request?", "Hit. I will file it as \"works as intended\".", "Hrmm! The price has just gone up."],
     ru: ["Хм-м! Запишу это вам в ревью.", "Хм-м. Это была хотелка или баг?", "Попали. Закрою как «так и задумано».", "Хм-м! Цена только что выросла."]
@@ -222,7 +222,17 @@ export function snowballs(game) {
   // The button held down throws one every four ticks, like the game.
   window.addEventListener("mousedown", () => { held = inHand && game.playing() && wait >= 3; });
   window.addEventListener("mouseup", () => { held = false; });
-  game.onTick(() => { wait -= 1; if (held && inHand && !game.isTouch && wait <= 0) { wait = 4; mine(); } });
+  // On a phone a finger that stays does the same, at the place where it is, unless there is something to use.
+  game.onTick(() => {
+    wait -= 1;
+    if (!inHand || wait > 0) return;
+    const { hold } = game.touch;
+    if (!game.isTouch) { if (held) { wait = 4; mine(); } return; }
+    if (!hold) return;
+    const aim = { x: (hold.x / window.innerWidth) * 2 - 1, y: 1 - (hold.y / window.innerHeight) * 2 }, { target } = game.interact.hit(aim);
+    if (target && !item.first(target)) return;
+    wait = 4; gui.hideCard(); mine(aim);
+  });
 
   game.snowballs = { throw: toss, catchers, item, count: () => balls.length };
 }

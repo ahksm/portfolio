@@ -991,7 +991,7 @@ button.cell { cursor: pointer; }
 @media (orientation: portrait) {
   .touch .item-card { top: 48%; bottom: auto; } /* above the buttons */
   .touch .toasts { top: calc(var(--top) + 60px); }
-  .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 34); width: 100vw; } /* below the toast */
+  .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 34); width: 100vw; max-height: calc(var(--px) * 63); } /* below the toast */
 }
 
 /* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */

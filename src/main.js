@@ -455,6 +455,7 @@ function useAt(at) {
   const found = interact.hit(at);
   if (!found.target) return false;
   if (HOTBAR[selected]?.hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
+  gui.hideCard(); // of the slot; what has been used may show one of its own
   found.target.use(found);
   emit("touched", found.target);
   return true;

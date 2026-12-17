@@ -107,6 +107,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
       vel.set(vel.x * 0.75 + go.x * speed * 0.25, vel.y * 0.6 + (Number(go.jump) - Number(go.down)) * 0.38 * 0.4, vel.z * 0.75 + go.z * speed * 0.25);
       player.wantJump = player.onGround = false;
       fallFrom = null;
+      player.border?.(pos, vel);
       if (player.noclip) { pos.add(vel); return; } // a spectator goes through walls
       if (sweep("y", vel.y)) { if (vel.y < 0) setFlying(false); vel.y = 0; }
       for (const axis of ["x", "z"]) if (sweep(axis, vel[axis])) vel[axis] = 0;

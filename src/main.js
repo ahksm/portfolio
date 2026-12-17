@@ -242,6 +242,23 @@ const player = createPlayer({
     dismounted: (vehicle) => emit("dismounted", vehicle)
   }
 });
+// The border of the world for whoever flies: a little way round the island and over it, and not below it, where there is
+// nothing but the dark side of the rock. Inside the mine one flies freely.
+{
+  const { lo, hi } = world.bounds, ROUND = 14, OVER = 18, BELOW = 42;
+  let told = -Infinity;
+  const ground = (x, y, z) => { for (let h = Math.round(y); h > y - 6; h -= 1) if (world.solidAt(Math.round(x), h, Math.round(z))) return true; return false; };
+  player.border = (pos, vel) => {
+    const [x, y, z] = [pos.x + vel.x, pos.y + vel.y, pos.z + vel.z], before = [vel.x, vel.y, vel.z].join();
+    if (x < lo[0] - ROUND) vel.x = Math.max(vel.x, 0.2); else if (x > hi[0] + ROUND) vel.x = Math.min(vel.x, -0.2);
+    if (z < lo[2] - ROUND) vel.z = Math.max(vel.z, 0.2); else if (z > hi[2] + ROUND) vel.z = Math.min(vel.z, -0.2);
+    if (y > hi[1] + OVER) vel.y = Math.min(vel.y, -0.1);
+    if (y < BELOW && !world.under(pos.x, pos.y, pos.z) && !world.under(x, y, z) && !ground(x, y, z)) vel.y = Math.max(vel.y, y < BELOW - 1 ? 0.5 : 0);
+    if (before === [vel.x, vel.y, vel.z].join() || performance.now() - told < 6000) return;
+    told = performance.now();
+    gui.actionBar(t("chat.border"));
+  };
+}
 const playing = () => (controls.isLocked || player.touchActive || gui.box.open) && !menuOpen; // the world does not wait for whoever types
 function respawn() { player.place(...SPAWN.feet); }
 // Yaw as in the game: 0 = south, 90 = west, 180 = north.

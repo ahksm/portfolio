@@ -64,9 +64,43 @@ export const HOUSES = [
 export const FORGE = { feet: [26, 34.5, 4], yaw: 270, ores: [] };
 
 // The career mine in the hollow of the island. path: the rails in travel order ([x, y, z] of each rail block);
-// stations: { job: index in portfolio.experience, rail: index in path, sign: { at, width, height, yaw } }, oldest job first;
-// board: where the cart waits; exit: where the visitor gets out at the end.
-export const MINE = { board: { feet: [11, 34.5, 1], yaw: 90 }, path: [], stations: [], exit: { feet: [5, 49.5, 17], yaw: 90 } };
+// stations: { job: index in portfolio.experience, rail: index in path where the cart slows down, set: the little
+// stage beside the rails (both corners of its floor), open: the side that faces the rails, sign: { at, width, height, yaw } },
+// oldest job first; board: where the cart waits; exit: where the visitor gets out at the end.
+// The rails run straight from corner to corner and climb or fall evenly in between.
+function track(corners) {
+  const rails = [corners[0]];
+  corners.slice(1).forEach(([x, y, z], i) => {
+    const [a, b, c] = corners[i], n = Math.abs(x - a) + Math.abs(z - c);
+    for (let k = 1; k <= n; k += 1) rails.push([a + ((x - a) * k) / n, b + Math.round(((y - b) * k) / n), c + ((z - c) * k) / n]);
+  });
+  return rails;
+}
+const RAILS = track([
+  [9, 35, 1], [9, 35, -1], [9, 24, -12], [9, 24, -13], // down through the shelf of the cave: the first drop
+  [2, 24, -13], [2, 24, -11], [-2, 24, -11], [-2, 24, -13], [-10, 22, -13], [-13, 22, -13], // along the wall of commits
+  [-13, 22, -2], [-13, 18, 2], [-13, 19, 4], [-13, 19, 12], [-11, 19, 12], [-11, 19, 17], // the western wall
+  [-9, 18, 17], [-1, 18, 17], [-1, 18, 15], [1, 18, 15], [1, 18, 17], [3, 17, 17], [12, 17, 17], [12, 17, 15], [12, 11, 9], [12, 11, 6], [10, 11, 6], [10, 11, 2], [12, 11, 2], [12, 11, 1], [12, 8, -2], [12, 8, -9], // south and down again
+  [-8, 6, -9], [-11, 6, -9], [-11, 6, 4], [13, 6, 4], [15, 8, 4], [17, 8, 4], // across the lake, under the glass shaft
+  [17, 8, 5], [17, 13, 10], [18, 13, 10], [23, 18, 10], [23, 18, 11], [23, 25, 18], [22, 25, 18], [17, 30, 18], [17, 30, 19], [17, 28, 21], [17, 28, 24], [17, 33, 29], [17, 33, 30], // up in a spiral, one more drop
+  [16, 33, 30], [8, 41, 30], [7, 42, 30], [7, 42, 29], [7, 50, 21], [7, 50, 16] // and out on the plaza
+]);
+const at = (x, z) => RAILS.findIndex((r) => r[0] === x && r[2] === z);
+export const MINE = {
+  board: { feet: [11, 34.5, 1], yaw: 90 }, path: RAILS,
+  stations: [
+    { job: 6, rail: at(-13, -6), set: [[-21, 21, -9], [-15, 21, -3]], open: "east", sign: { at: [-15, 27, -6], width: 7, height: 1, yaw: 270 } },
+    { job: 5, rail: at(-13, 8), set: [[-21, 18, 5], [-15, 18, 11]], open: "east", sign: { at: [-15, 24, 8], width: 7, height: 1, yaw: 270 } },
+    { job: 4, rail: at(-5, 17), set: [[-8, 17, 19], [-2, 17, 24]], open: "north", sign: { at: [-5, 23, 19], width: 7, height: 1, yaw: 180 } },
+    { job: 3, rail: at(5, 17), set: [[2, 16, 19], [8, 16, 24]], open: "north", sign: { at: [5, 22, 19], width: 7, height: 1, yaw: 180 } },
+    { job: 2, rail: at(0, -9), set: [[-3, 6, -16], [3, 6, -11]], open: "south", sign: { at: [0, 12, -11], width: 7, height: 1, yaw: 0 } },
+    { job: 1, rail: at(-4, 4), set: [[-7, 5, 6], [-1, 5, 11]], open: "north", sign: { at: [-4, 11, 6], width: 7, height: 1, yaw: 180 } },
+    { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 11, 2], width: 7, height: 1, yaw: 0 } }
+  ],
+  exit: { feet: [5, 49.5, 17], yaw: 90 },
+  lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
+  hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza
+};
 
 // The wall of commits: lower left corner of 53 x 7 blocks (weeks x days), right: the direction of time.
 export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [2, 28.5, -6], yaw: 180 };

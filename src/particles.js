@@ -14,6 +14,7 @@ const between = (a, b) => a + random() * (b - a);
 const series = (name, from, to) => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => `particle/${name}_${from + Math.sign(to - from) * i}`);
 const FADING = series("generic", 7, 0), GLITTER = series("glitter", 7, 0), SPARK = series("spark", 7, 0);
 const gray = (a, b) => () => { const g = between(a, b); return [g, g, g]; };
+const CONFETTI = [[0.9, 0.06, 0.06], [1, 0.62, 0.02], [0.1, 0.72, 0.08], [0.04, 0.4, 0.95], [0.9, 0.16, 0.6], [0.95, 0.95, 0.95]]; // linear
 
 // life in ticks, size in blocks (half the width, as in the game), drag per tick, fall: gravity (1 = 0.04 blocks per
 // tick and tick), speed: random, in blocks per tick, rise: added upwards, frames: played over the life, glow: not lit.
@@ -46,12 +47,14 @@ const KINDS = {
   sweep: { frames: series("sweep", 0, 7), life: () => 4, size: () => 1, drag: 1, speed: 0, count: 1 },
   petal: { frames: series("cherry", 0, 11), still: true, life: () => between(120, 200), size: () => between(0.05, 0.075), drag: 0.98, fall: 0.03, speed: 0.02, sway: 0.004, collide: true, count: 3, spread: 1 },
   firefly: { frames: ["particle/firefly"], life: () => between(40, 80), size: () => 0.1, drag: 0.96, speed: 0.02, glow: 1, fade: 0.5, count: 3, spread: 1 },
+  confetti: { frames: ["confetti"], color: () => CONFETTI[Math.floor(random() * CONFETTI.length)].slice(), life: () => between(60, 110), size: () => between(0.03, 0.06), drag: 0.88, fall: 0.16, speed: 0.4, rise: 0.22, sway: 0.006, collide: true, count: 60, spread: 0.2 },
   thrown: { frames: ["particle/flash"], life: () => 1e6, size: () => 0.25, drag: 1, speed: 0, count: 1 }, // an item in the air; whoever throws it moves it
   crumb: { life: () => 4 / between(0.1, 1) + 4, size: () => between(0.05, 0.1), drag: 0.98, fall: 1, speed: 0.08, rise: 0.1, collide: true, count: 12, spread: 0.3 } // a piece of an item or a block
 };
 
 export function createParticles({ scene, camera, world, entities }) {
   const { places, texture } = entities;
+  entities.paint("confetti", 4, 4, (context) => { context.fillStyle = "#fff"; context.fillRect(0, 0, 4, 4); context.fillStyle = "#ddd"; context.fillRect(0, 2, 4, 2); });
   const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(POOL * STRIDE), STRIDE);
   buffer.setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.InstancedBufferGeometry();

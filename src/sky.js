@@ -371,6 +371,7 @@ export async function createSky({ scene, sun, hemiLight, texturesBase, image }) 
   let blend = 0, target = 0, onShadows = () => {};
   let clock = null; // ticks of the day, 0..24000 as in the game; null: simply day or night
   let storm = 0; // 0..1, thunderclouds
+  let mist = 0; // 0..1, fog as thick as in old horror stories (src/features/herobrine.js)
   const ORANGE = new THREE.Color(0xf08a4b), aimed = new THREE.Vector3(), dir = new THREE.Vector3(), grey = new THREE.Color();
   const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // Shadows are drawn again only once the sun has moved by more than a degree.
@@ -397,7 +398,7 @@ export async function createSky({ scene, sun, hemiLight, texturesBase, image }) 
     light.uSunColor.value.copy(k < 0.5 ? DAY.uSunColor : NIGHT.uSunColor).multiplyScalar(power * (1 - storm * 0.88));
     light.uHorizon.value.lerp(ORANGE, dusk * 0.55);
     light.uNight.value = k;
-    light.uFog.value = DAY.fog + (NIGHT.fog - DAY.fog) * k + storm * 0.0035;
+    light.uFog.value = DAY.fog + (NIGHT.fog - DAY.fog) * k + storm * 0.0035 + mist * 0.026;
     if (storm) {
       grey.lerpColors(STORM[0], STORM[1], k);
       light.uHorizon.value.lerp(grey, storm * 0.85); light.uZenith.value.lerp(grey, storm * 0.92);
@@ -420,6 +421,7 @@ export async function createSky({ scene, sun, hemiLight, texturesBase, image }) 
     // Puts the sun where it stands at a time of the game's day: 0 sunrise, 6000 noon, 12000 sunset, 18000 midnight.
     setClock(ticks) { clock = ((ticks % 24000) + 24000) % 24000; apply(); },
     setStorm(amount) { storm = amount; apply(); },
+    setMist(amount) { mist = amount; apply(); },
     onShadowsNeeded(fn) { onShadows = fn; },
     // openness: how much sky the eye gets, 0..1
     update(delta, openness = 1) {

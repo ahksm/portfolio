@@ -32,14 +32,15 @@ export default function mechanics(map) {
   for (const facing of ["up", "down", "north", "south", "west", "east"]) map.need(`barrel[facing=${facing},open=true]`);
   for (let bites = 1; bites < 7; bites += 1) map.need(`cake[bites=${bites}]`);
   map.define("bell_frame", { textures: { wood: "block/dark_oak_planks", post: "block/stone" }, elements: [box([2, 13, 7], [14, 15, 9], "#wood"), box([14, 0, 6], [16, 16, 10], "#post"), box([0, 0, 6], [2, 16, 10], "#post")] });
-  // The cake of the owner's birthday, src/features/birthday.js: two storeys and five candles.
-  const cake = (from, to) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture: { down: "#bottom", up: "#top" }[side] ?? "#side" }])) });
+  // The cake of the owner's birthday on its table, src/features/birthday.js: two storeys and five candles.
+  const cake = ([x, y, z], [X, Y, Z]) => ({ from: [x, y, z], to: [X, Y, Z], faces: { up: { uv: [x, z, X, Z], texture: "#top" }, ...Object.fromEntries(["north", "south", "west", "east"].map((side) => [side, { uv: [x, 8, X, 8 + Y - y], texture: "#side" }])) } });
   const candle = (x, z, y, colour) => ({ from: [x - 0.75, y, z - 0.75], to: [x + 0.75, y + 4, z + 0.75], faces: Object.fromEntries(["up", "north", "south", "west", "east"].map((side) => [side, { uv: side === "up" ? [0, 6, 2, 8] : [0, 8, 2, 12], texture: `#${colour}` }])) });
   map.define("party_cake", {
-    textures: { bottom: "block/cake_bottom", top: "block/cake_top", side: "block/cake_side", ...Object.fromEntries(["red", "yellow", "lime", "light_blue", "pink"].map((colour) => [colour, `block/${colour}_candle_lit`])) },
-    elements: [cake([1, 0, 1], [15, 8, 15]), cake([4, 8, 4], [12, 14, 12]), candle(8, 8, 14, "yellow"), candle(5.5, 5.5, 14, "red"), candle(10.5, 5.5, 14, "lime"), candle(5.5, 10.5, 14, "light_blue"), candle(10.5, 10.5, 14, "pink")]
+    textures: { top: "block/cake_top", side: "block/cake_side", wood: "block/dark_oak_planks", cloth: "block/white_wool", hem: "block/pink_wool", ...Object.fromEntries(["red", "yellow", "lime", "light_blue", "pink"].map((colour) => [colour, `block/${colour}_candle_lit`])) },
+    elements: [...[[1, 1], [13, 1], [1, 13], [13, 13]].map(([x, z]) => box([x, 0, z], [x + 2, 6, z + 2], "#wood")), box([0, 4.5, 0], [16, 8, 16], "#cloth"), box([-0.2, 4, -0.2], [16.2, 5, 16.2], "#hem"),
+      cake([1.5, 8, 1.5], [14.5, 15, 14.5]), cake([4, 15, 4], [12, 21, 12]), candle(8, 8, 21, "yellow"), candle(5.5, 5.5, 21, "red"), candle(10.5, 5.5, 21, "lime"), candle(5.5, 10.5, 21, "light_blue"), candle(10.5, 10.5, 21, "pink")]
   });
-  map.need("bell_frame", "party_cake");
+  map.need("bell_frame", "party_cake", "gift_gold", "gift_blue");
 }
 
 // On the nearest free piece of wall around a place.

@@ -7,7 +7,12 @@ import { t, pick, SPLASHES } from "./lang.js";
 import { PRESENTS } from "./places.js";
 import { ADVANCEMENTS, progress, earn, mark } from "./progress.js";
 
-const texture = (name) => `url(./assets/minecraft/textures/${name.includes("/") ? name : `item/${name}`}.png)`;
+// look: other pictures of items, by path (src/features/nostalgia.js).
+export const look = { of: null };
+const texture = (name) => {
+  const path = name.includes("/") ? name : `item/${name}`;
+  return look.of?.(path) ?? `url(./assets/minecraft/textures/${path}.png)`;
+};
 const $ = (selector) => document.querySelector(selector);
 
 function el(tag, props = {}, ...children) {
@@ -475,7 +480,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const name = el("p", { className: "name", textContent: lines.join("\n") });
     if (lines.length > 1) name.style.top = px(15 - lines.length * 4.5);
     showToast(el("div", { className: `mc-toast ${lines.length > 1 ? "long" : ""}` },
-      itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(`toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
+      itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(look.of ? "toast.old" : `toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
     if (!atTitle && !quiet && !isTouch()) { // a phone has no room to say it twice
       const [before, after] = t(`chat.${a.frame}`, t("chat.player")).split("%s");
       box.add(before, box.piece(`[${pick(a.title)}]`, { className: a.frame === "challenge" ? "purple" : "green", title: pick(a.text), run() {} }), after);

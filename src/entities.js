@@ -200,7 +200,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     ["aRow0", "aRow1", "aRow2", "aUv", "aSize", "aShine", "aTint"].forEach((name, i) => geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4)));
     geometry.instanceCount = 0;
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      defines: blend ? { BLEND: "" } : {}, lights: true, transparent: blend,
+      defines: blend ? { BLEND: "" } : {}, lights: true, transparent: blend, side: blend ? THREE.DoubleSide : THREE.FrontSide, // a wing is painted on one side only
       uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...light, uMap: { value: texture }, uAtlas: { value: new THREE.Vector2(sheet.width, sheet.height) } },
       vertexShader: VERTEX, fragmentShader: FRAGMENT
     }));
@@ -378,7 +378,9 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     for (const thing of entity.held) {
       if (thing.hidden) continue;
       heldJoint.set(thing.at); heldJoint.set(thing.turn, 3); heldJoint[6] = thing.size;
-      matrix.multiplyMatrices(thing.part < 0 ? root : matrices[thing.part], jointMatrix(local, heldJoint));
+      jointMatrix(local, heldJoint);
+      if (thing.part < 0) local.elements[13] += 24;
+      matrix.multiplyMatrices(thing.part < 0 ? root : matrices[thing.part], local);
       if (thing.part >= 0 && list[thing.part].hidden) continue;
       for (const box of thing.cubes) writeCube(solid, place.multiplyMatrices(matrix, box.local), box, box.skin ? places[box.skin] : NOWHERE, entity, thing.glow ?? 0);
     }

@@ -40,7 +40,7 @@ export function companion(game) {
     thing = null;
     if (!next) return;
     const { icon } = WARPS.find(({ section }) => section === next.id);
-    thing = allay.hold("", { item: `item/${icon}`, at: [0, 17.6, -3.2], turn: [0.15, Math.PI / 2, 0], size: 0.36 });
+    thing = allay.hold("", { item: `item/${icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36 });
   }
   choose();
   game.on("read", () => { const before = stop; choose(); if (before !== stop) { dance = 3; left = 3; mode = "beside"; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
@@ -67,7 +67,7 @@ export function companion(game) {
   // Beside the visitor: at the edge of the picture, wherever the screen has room.
   function beside(side) {
     const wide = camera.aspect > 1;
-    const out = wide ? 1.75 : 0.95, forward = wide ? 2.1 : 2.5, up = wide ? 1.55 : 2.35, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    const out = wide ? 2.4 : 1, forward = wide ? 2.9 : 3.3, up = wide ? 1.75 : 2.8, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     return v.set(player.pos.x - sin * forward + cos * out * side, player.pos.y + up, player.pos.z - cos * forward - sin * out * side);
   }
   // True if something that can be used lies behind it, so that it must not catch the click.
@@ -105,7 +105,7 @@ export function companion(game) {
       const place = beside(side);
       if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.copy(player.pos).setY(player.pos.y + 2.1); }
       // It stays where it is while the visitor stands and looks around.
-      if (goal.distanceTo(place) > 2.6 || visitor.speed > 1.5 || far > 5.5 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(place);
+      if (goal.distanceTo(place) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(place);
     }
     if (check < 0) { check = 0.25; if (inTheWay()) dodge = 1.2; }
     v.copy(goal);

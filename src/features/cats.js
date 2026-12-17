@@ -84,7 +84,7 @@ export function cats(game) {
   // ---------- Skins ----------
 
   // A cat with a collar is the same picture with the game's grey collar, dyed, on top.
-  function withCollar(skin, kitten) {
+  function withCollar(skin) {
     const name = `${skin}+collar`;
     if (!entities.places[name]) {
       const [, , w, h] = entities.places[skin];
@@ -92,8 +92,7 @@ export function cats(game) {
       band.width = w; band.height = h;
       entities.paint(name, w, h, (context, copy) => {
         copy(skin);
-        const dye = band.getContext("2d"), collar = entities.places[kitten ? "cat/collar_baby" : "cat/collar"];
-        if (!collar) return;
+        const dye = band.getContext("2d"), collar = entities.places["cat/collar"];
         dye.drawImage(entities.texture.image, ...collar, 0, 0, w, h);
         dye.globalCompositeOperation = "multiply"; dye.fillStyle = COLLAR; dye.fillRect(0, 0, w, h);
         dye.globalCompositeOperation = "destination-in"; dye.drawImage(entities.texture.image, ...collar, 0, 0, w, h);
@@ -108,6 +107,9 @@ export function cats(game) {
     context.fillStyle = "#f3f5f8"; context.fillRect(0, 8, 32, 8);
     context.fillStyle = "#dfe5ec"; for (let i = 0; i < 24; i += 1) context.fillRect((i * 11) % 32, 8 + (i * 3) % 8, 1, 1);
   });
+
+  // Kittens have no collar of their own in the game, so theirs is a ribbon around the neck.
+  entities.paint("ribbon", 16, 8, (context) => { context.fillStyle = COLLAR; context.fillRect(0, 0, 16, 8); context.fillStyle = "#e8c33a"; context.fillRect(7, 4, 2, 2); });
 
   // ---------- A cat ----------
 
@@ -128,7 +130,7 @@ export function cats(game) {
         this.body.hold("head", { box: { skin: "santa hat", size: [2, 1.6, 1.6], uv: [0, 0], faces: [2, 2, 2] }, at: [0.6, -5.4, 0], turn: [0, 0, 0.35] });
         this.body.hold("head", { box: { skin: "santa hat", size: [1.4, 1.4, 1.4], uv: [0, 8], faces: [1, 1, 1] }, at: [1.6, -6.2, 0] });
       }
-      this.touchable({ label: () => pick(who.name), tag: who.name, range: 5.5, use: () => this.click() });
+      this.touchable({ label: () => pick(who.name), tag: who.name, range: 4.5, use: () => this.click() });
       this.body.think = (delta) => { this.live(delta); this.step(delta); };
     }
     get name() { return pick(this.who.name); }
@@ -187,9 +189,10 @@ export function cats(game) {
       this.left -= delta; this.purr -= delta; this.voice -= delta; this.wary += delta;
       if (this.voice < 0) { this.voice = between(20, 60); if (far < 12 && !/curl/.test(this.doing)) this.say(this.purr > 0 || this.friend ? "cat_purreow" : oneOf(["cat_ambient", "cat_stray_ambient"]), { volume: 0.7 }); }
       const asleep = this.doing === "curl" && this.purr < 0;
-      const coat = this.friend ? withCollar(this.coat, this.who.kitten) : this.coat;
+      const collar = this.friend && !this.who.kitten, coat = collar ? withCollar(this.coat) : this.coat;
+      if (this.friend && this.who.kitten) this.ribbon ??= this.body.hold("head", { box: { skin: "ribbon", size: [4.4, 1, 3], uv: [0, 0], faces: [4, 1, 3] }, at: [0, 1.1, 0.3] });
       const sleeping = `${this.coat}_asleep`;
-      this.body.skin = asleep && entities.places[sleeping] ? (this.friend ? withCollar(sleeping, this.who.kitten) : sleeping) : coat;
+      this.body.skin = asleep && entities.places[sleeping] ? (collar ? withCollar(sleeping) : sleeping) : coat;
 
       // Somebody comes running: away. Not from friends, not from fish.
       if (!this.friend && !fish && !visitor.calm && far < 4.5 && this.wary > 0 && this.doing !== "flee" && !visitor.away) {

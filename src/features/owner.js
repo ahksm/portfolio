@@ -26,11 +26,18 @@ const REPLY = { en: "akasymov opens the book about himself...", ru: "akasymov о
 export function owner(game) {
   const { entities, reader, interact, player, gui } = game;
   if (!entities) return;
-  entities.paint("player", 64, 64, drawSkin);
+  entities.paint("player", 64, 64, (context) => drawSkin(context, game.festive));
   const me = entities.add("player", { feet: OWNER.feet, yaw: OWNER.yaw });
-  const pickaxe = me.hold("rightArm", { item: "item/diamond_pickaxe", at: [1, 11.5, -3.4], turn: [0.1, Math.PI / 2, -0.95], size: 0.86 });
-  pickaxe.hidden = false;
+  me.hold("rightArm", { item: "item/diamond_pickaxe", at: [1, 9.6, -5.2], turn: [0.1, -Math.PI / 2, 1.95], size: 0.86 });
   me.is.hold = 1;
+  // The headband, and in winter the hat with its pompom: real boxes, because a skin alone is flat up there.
+  entities.paint("owner cloth", 32, 16, (context) => [["#1b1e26", 0, 0, 32, 4], ["#c22a2a", 0, 4, 32, 6], ["#a32020", 3, 5, 2, 1], ["#a32020", 14, 7, 3, 1], ["#a32020", 22, 5, 2, 1], ["#f4f6f9", 0, 10, 32, 6], ["#dfe6ee", 4, 12, 2, 1], ["#dfe6ee", 11, 11, 1, 2]]
+    .forEach(([colour, ...box]) => { context.fillStyle = colour; context.fillRect(...box); }));
+  const put = (size, at, turn, row) => me.hold("head", { box: { skin: "owner cloth", size, uv: [0, row], faces: [1, 1, 1] }, at, turn });
+  if (game.festive) {
+    put([6.6, 2.4, 6.6], [0, -9.6, 0], [0, 0, 0.06], 4); put([4.6, 2.4, 4.6], [0.6, -11.6, 0.3], [0, 0, 0.3], 4);
+    put([3, 3, 3], [2.4, -13, 0.6], [0, 0, 0.8], 4); put([2.4, 2.4, 2.4], [4.6, -13.2, 0.8], [0, 0, 0.3], 11);
+  } else put([9.6, 1, 2], [0, -8.9, 0], [0, 0, 0], 0);
   reader.addTag(me.object, 2.15, "akasymov", { range: 24 });
 
   const home = { x: OWNER.feet[0], z: OWNER.feet[2], yaw: me.yaw };
@@ -90,7 +97,7 @@ const COLOURS = {
   j: "#31476f", J: "#293c60", n: "#eceff3", N: "#c9ced6", r: "#c22a2a", R: "#a32020", f: "#ffffff", F: "#dfe6ee",
   p: "#15171c", P: "#3c4250", q: "#38d6ff"
 };
-function drawSkin(context) {
+function drawSkin(context, hat) {
   let seed = 7;
   const noise = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   // rows: strings of the letters above; every pixel gets a little lighter or darker, like the skins of the game.
@@ -110,11 +117,12 @@ function drawSkin(context) {
   draw(16, 8, ["hhhhhhhh", "hhhhhhhh", "hhhhhhhh", "hshhhhhh", "sssShhhh", "ssssShhh", "ssssShhH", "sssssSHH"]);
   draw(24, 8, ["hhhhhhhh", "hhhhhhhh", "hhhhhhhh", "hhhhhhhh", "hhhhhhhh", "hhhhhhhh", "HhhhhhhH", "SHHhhHHS"]);
   // The outer layer: the hat with its white rim and the pompom hanging to the left, headphones over the ears.
-  draw(40, 0, ["rrrrrrrr", "rRrrrrrr", "rrrrrRrr", "rrrrrrrr", "rrrrRrrf", "rrrrrrff", "rRrrrrrf", "rrrrrrrr"]);
-  draw(32, 8, ["rrrrrrrr", "ffffffff", "FfFffFfF", "...pp...", "..pPPp..", "..pqPp..", "..pPPp..", "...pp..."]);
-  draw(40, 8, ["rrrrrrrr", "ffffffff", "FffFfFfF", "........", "........", "........", "........", "........"]);
-  draw(48, 8, ["ffrrrrrr", "ffffffff", "FfFfFffF", "...pp...", "..pPPp..", "..pPqp..", "..pPPp..", "...pp..."]);
-  draw(56, 8, ["rrrrrrrr", "ffffffff", "fFfFffFf", "........", "........", "........", "........", "........"]);
+  const rim = (...rows) => (hat ? rows : ["........", "........", "........"]);
+  if (hat) draw(40, 0, ["rrrrrrrr", "rRrrrrrr", "rrrrrRrr", "rrrrrrrr", "rrrrRrrr", "rrrrrrrr", "rRrrrrrr", "rrrrrrrr"]);
+  draw(32, 8, [...rim("rrrrrrrr", "ffffffff", "FfFffFfF"), "...pp...", "..pPPp..", "..pqPp..", "..pPPp..", "...pp..."]);
+  draw(40, 8, rim("rrrrrrrr", "ffffffff", "FffFfFfF"));
+  draw(48, 8, [...rim("rrrrrrrr", "ffffffff", "FfFfFffF"), "...pp...", "..pPPp..", "..pPqp..", "..pPPp..", "...pp..."]);
+  draw(56, 8, rim("rrrrrrrr", "ffffffff", "fFfFffFf"));
 
   // Hoodie.
   draw(20, 16, fill("g", 8, 4)); draw(28, 16, fill("J", 8, 4));

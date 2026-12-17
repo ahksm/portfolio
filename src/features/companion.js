@@ -1,10 +1,11 @@
 // An allay that shows the visitor around. It carries the picture of the next section nobody has read yet and flies
 // ahead on the way there, through doors, down stairs and up the lift, with a trail of sparks over the ground. It keeps
 // a few blocks ahead of whoever follows and waits for whoever does not. Like the game's allay it goes by what is in the
-// visitor's hand: with the thing of a section taken from the hotbar it leads to that place, read or not.
+// visitor's hand: with the thing of a section taken from the hotbar it leads to that place, read or not. Asked in the
+// chat about a place, it leads there too (companion.follow).
 import * as THREE from "three";
 import { pick } from "../lang.js";
-import { COMMITS, FORGE, HOUSES, MINE, OWNER, TOWER, WARPS } from "../places.js";
+import { COMMITS, DROPPER, FORGE, HOUSES, MINE, OWNER, TOWER, WARPS } from "../places.js";
 import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
 import { settings } from "../settings.js";
@@ -27,6 +28,9 @@ const STOPS = [
   { id: "github", at: () => COMMITS.feet },
   { id: "contact", at: () => TOWER.feet }
 ];
+// Where it leads only if asked. Into the dropper's hall there is no way on foot, only the portal.
+const ASKED = WARPS.filter(({ section, secret }) => !section && !secret).map((warp) => ({ id: warp.id, warp, at: () => (warp.id === "dropper" ? DROPPER.gate.feet : warp.feet) }));
+const warpOf = ({ id, warp }) => warp ?? WARPS.find(({ section }) => section === id);
 
 export function companion(game) {
   const { mobs, entities, particles, player, camera, world, interact, reader } = game;
@@ -34,7 +38,7 @@ export function companion(game) {
   const allay = entities.add("allay", { feet: [player.pos.x + 1.4, player.pos.y + 1.3, player.pos.z - 2.4] });
   const { visitor } = mobs, { pos } = allay;
   const goal = pos.clone(), speed = new THREE.Vector3(), ahead = new THREE.Vector3(), eye = new THREE.Vector3(), v = new THREE.Vector3();
-  const title = (id) => pick(game.sections.find((s) => s.id === id).title);
+  const title = (one) => one.warp?.name ?? game.sections.find((s) => s.id === one.id).title;
   const AHEAD = 5; // blocks between the visitor and the allay on the way
   const way = createWay(world);
   let place = null, arrived = false, stayed = 0; // where the stop is, whether the visitor has been there, for how long
@@ -46,17 +50,17 @@ export function companion(game) {
   // it, has taken the cart or has flown past knows where it is, and nobody likes to be led round in circles.
   const unread = () => STOPS.filter(({ id }) => !progress.sections.includes(id));
   function choose() {
-    const next = STOPS.find(({ id }) => id === wanted) ?? unread().find(({ id }) => !progress.shown.includes(id)) ?? null;
+    const next = [...STOPS, ...ASKED].find(({ id }) => id === wanted) ?? unread().find(({ id }) => !progress.shown.includes(id)) ?? null;
     if (next === stop) return;
     stop = next; place = next?.at() ?? null; route = null; path = null; arrived = false; stayed = 0;
     thing?.remove();
     thing = null;
-    if (next) thing = allay.hold("", { item: `item/${WARPS.find(({ section }) => section === next.id).icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
+    if (next) thing = allay.hold("", { item: `item/${warpOf(next).icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
     tag?.redraw();
   }
   choose();
   // Takes a thing to lead by; null: back to the usual round.
-  function follow(id) {
+  function follow(id, held = true) {
     if (wanted === id && !(arrived && stop?.id === id)) return;
     wanted = id;
     if (id && stop?.id === id) stop = null; // it has been there already: once more
@@ -66,7 +70,7 @@ export function companion(game) {
     if (!away) {
       game.audio.play?.("allay_item_given", { at: pos.toArray(), volume: 0.6 });
       particles.burst("glitter", [pos.x, pos.y + 0.5, pos.z], { count: 6, spread: 0.3, color: [0.35, 0.85, 1] });
-      if (!said) { said = true; game.say(pick(NAME), pick(TEXT.held)); }
+      if (held && !said) { said = true; game.say(pick(NAME), pick(TEXT.held)); }
     }
   }
   let said = false, last = game.held?.();
@@ -75,8 +79,8 @@ export function companion(game) {
     last = item;
     taken = { id: item?.warp?.section ?? null, at: performance.now() };
   });
-  const shown = (id) => { if (!STOPS.some((one) => one.id === id)) return; mark("shown", id); if (stop?.id === id && !arrived) { arrived = true; stayed = 0; } };
-  game.on("travelled", (warp) => shown(warp?.section));
+  const shown = (id) => { if (STOPS.some((one) => one.id === id)) mark("shown", id); if (stop?.id === id && !arrived) { arrived = true; stayed = 0; } };
+  game.on("travelled", (warp) => { if (warp) shown(warp.section ?? warp.id); });
   game.on("riding", (on) => { if (on) shown("experience"); });
   game.on("read", (section) => { if (section === wanted) wanted = null; const before = stop; choose(); if (before !== stop) { dance = 3; rest = 3; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
 
@@ -88,17 +92,17 @@ export function companion(game) {
       particles.burst("note", [pos.x, pos.y + 0.9, pos.z], { color: new THREE.Color().setHSL(Math.random(), 1, 0.5).toArray() });
       if (!stop && unread().length) { progress.shown.length = 0; choose(); } // asked for it: once more round what is still unread
       if (!stop) { dance = 5; game.say(pick(NAME), pick(TEXT.done)); return; }
-      if (asked && performance.now() - asked < 8000) { asked = 0; game.say(pick(NAME), pick(TEXT.again)(title(stop.id))); game.travel?.to(WARPS.find(({ section }) => section === stop.id).id); return; }
+      if (asked && performance.now() - asked < 8000) { asked = 0; game.say(pick(NAME), pick(TEXT.again)(pick(title(stop)))); game.travel?.to(warpOf(stop).id); return; }
       asked = performance.now();
       rest = 0;
-      game.say(pick(NAME), pick(TEXT.next)(title(stop.id)));
+      game.say(pick(NAME), pick(TEXT.next)(pick(title(stop))));
       if (!told) { told = true; game.say(pick(NAME), pick(TEXT.off)); }
     }
   };
   let asked = 0, told = false;
   const reach = () => { remove = interact.addTarget(target); };
   reach();
-  const named = (lang) => (stop ? `${NAME[lang]} → ${game.sections.find((s) => s.id === stop.id).title[lang]}` : NAME[lang]);
+  const named = (lang) => (stop ? `${NAME[lang]} → ${title(stop)[lang]}` : NAME[lang]);
   tag = reader.addTag(allay.object, 1, { get en() { return named("en"); }, get ru() { return named("ru"); } }, { range: 12 });
 
   const free = ({ x, y, z }) => !world.solidAt(Math.round(x), Math.round(y), Math.round(z)) && !world.solidAt(Math.round(x), Math.round(y + 0.5), Math.round(z));
@@ -215,5 +219,7 @@ export function companion(game) {
     hum -= delta;
     if (hum < 0) { hum = 14 + Math.random() * 22; game.audio.play?.(thing ? "allay_ambient_with_item" : "allay_ambient_without_item", { at: pos.toArray(), volume: 0.5 }); }
   };
-  game.companion = Object.defineProperty(Object.assign(allay, { way, named: NAME, lead: () => { rest = 0; } }), "path", { get: () => path });
+  game.companion = Object.defineProperty(Object.assign(allay, { way, named: NAME, lead: () => { rest = 0; },
+    /** Leads to one of places.WARPS, whatever is in the hand. */
+    follow: (id) => { const warp = WARPS.find((one) => one.id === id && !one.secret); if (warp) follow(warp.section ?? id, false); } }), "path", { get: () => path });
 }

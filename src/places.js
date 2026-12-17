@@ -253,4 +253,9 @@ export const MEMORIES = {
   pillar: { from: [-20, 50, -29], to: [-20, 55, -29] } // dirt under one's own feet, to look around
 };
 // The tables of the best results by the mini-games: the middle of the board, where it faces (yaw: 0 south, 90 west).
-export const TABLES = {};
+export const TABLES = {
+  parkour: { at: [-25.49, 55.5, 16], yaw: 270, width: 3, height: 2 },
+  dropper: { at: [-4, 47, -37.51], yaw: 180, width: 5, height: 3 },
+  tntrun: { at: [27.49, 31, 1], yaw: 90, width: 7, height: 3 },
+  range: { at: [4, 53.5, -50.51], yaw: 180, width: 3, height: 2 }
+};

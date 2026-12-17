@@ -63,6 +63,8 @@ export function talk(game) {
         talk.push({ me: false, text: answer });
         gui.chat(`<${name}> `, ...parts(answer));
         who.mob?.answer?.();
+        const place = who.id === "allay" && answer.match(/\/tp ([a-z]+)/); // it does not only talk about a place, it flies there
+        if (place) game.companion.follow(place[1]);
         game.emit("talked", who.id);
       }).catch(() => { line.remove(); talk.pop(); failed(); }).finally(() => { if (waiting === line) waiting = null; });
       return true;

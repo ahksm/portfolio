@@ -421,6 +421,19 @@ button.cell { cursor: pointer; }
   .cell:hover::after { background-image: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_front.png); }
 }
 
+.chest.small { height: calc(var(--px) * 78); }
+.chest.small::after { height: calc(var(--px) * 7); background-position: 0 calc(var(--px) * -215); }
+/* On phones: higher up, the words come below; the middle row is empty, its halves belong to the rows above and below. */
+.touch .chest.small { top: max(calc(var(--cy) - var(--px) * 39 - 80px), 8px + var(--top)); }
+.touch .cell.pane { pointer-events: none; }
+.touch .chest.small:not(.upright) button.cell:not(.armed)::after { inset: calc(var(--px) * -1) calc(var(--px) * -1) calc(var(--px) * -10); }
+.touch .chest.small:not(.upright) button.cell.low:not(.armed)::after { inset: calc(var(--px) * -10) calc(var(--px) * -1) calc(var(--px) * -1); }
+.chest.upright { left: calc(var(--cx) - var(--px) * 61); width: calc(var(--px) * 122); }
+.chest.upright::before, .chest.upright::after { content: none; }
+.chest .part { position: absolute; left: calc(var(--px) * var(--left)); top: calc(var(--px) * var(--top)); width: calc(var(--px) * 61); height: calc(var(--px) * var(--height)); background: url(../assets/minecraft/textures/gui/container/generic_54.png) calc(var(--px) * var(--x) * -1) calc(var(--px) * var(--y) * -1) / calc(var(--px) * 256); }
+.chest-cross { position: absolute; z-index: 2; right: calc(var(--px) * -2); top: calc(var(--px) * -2); width: max(44px, var(--px) * 16); height: max(44px, var(--px) * 16); background: url(../assets/minecraft/textures/gui/sprites/widget/cross_button.png) calc(100% - var(--px) * 4) calc(var(--px) * 4) / calc(var(--px) * 14) no-repeat; }
+.chest-cross:active { background-image: url(../assets/minecraft/textures/gui/sprites/widget/cross_button_highlighted.png); }
+
 /* Server list */
 .server {
   position: relative;

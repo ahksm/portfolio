@@ -2,7 +2,7 @@
 // the places of the island, a click on one goes there. On phones the "..." cell of the hotbar
 // opens the same chest.
 import * as THREE from "three";
-import { pick } from "../lang.js";
+import { pick, t } from "../lang.js";
 import { SPAWN, WARPS } from "../places.js";
 import { tooltip } from "../tooltip.js";
 import { ITEMS } from "./things.js";
@@ -84,26 +84,35 @@ export function compass(game) {
 
   gui.addScreen("compass", ({ el, texture }) => {
     const cells = new Map(); // 0..26 the chest, 27..53 the inventory, 54..62 the hotbar
-    PORTFOLIO.forEach((id, i) => { const warp = WARPS.find((w) => w.id === id); cells.set(1 + i, { icon: warp.icon, lines: () => about(warp), run: () => go(id) }); });
-    const games = WARPS.filter((w) => w.game), columns = [0, 1, 2, 3, 5, 6, 7, 8];
-    games.slice(0, 8).forEach((warp, i) => cells.set(18 + columns[i], { icon: warp.icon, lines: () => about(warp), run: () => go(warp.id) }));
-    cells.set(22, { icon: "ender_pearl", lines: () => [{ text: pick(TEXT.random), colour: "pink" }, { text: pick(TEXT.randomText) }, { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }], run: () => go("random") });
-    for (let i = 0; i < 27; i += 1) if (!cells.has(i)) cells.set(i, { icon: "block/gray_stained_glass", pane: true });
+    // A finger needs large cells: without the bag, which is empty for most, and the hotbar, which is on the screen
+    // already. A phone held upright has room for six of them in a row.
+    const small = isTouch && !game.things?.pocket.length, upright = small && window.innerHeight > window.innerWidth, wide = upright ? 6 : 9;
+    const place = (warp) => ({ icon: warp.icon, lines: () => about(warp), run: () => go(warp.id) });
+    const random = { icon: "ender_pearl", lines: () => [{ text: pick(TEXT.random), colour: "pink" }, { text: pick(TEXT.randomText) }, { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }], run: () => go("random") };
+    const games = WARPS.filter((w) => w.game).map(place);
+    if (upright) [...WARPS.filter((w) => w.section).map(place), place(WARPS.find((w) => w.id === "spawn")), random, ...games].forEach((cell, i) => cells.set(i, cell));
+    else {
+      PORTFOLIO.forEach((id, i) => cells.set(1 + i, place(WARPS.find((w) => w.id === id))));
+      games.slice(0, 8).forEach((cell, i) => cells.set(18 + [0, 1, 2, 3, 5, 6, 7, 8][i], cell));
+      cells.set(22, random);
+    }
+    const size = upright ? 18 : 27; // of the chest
+    for (let i = 0; i < size; i += 1) if (!cells.has(i)) cells.set(i, { icon: "block/gray_stained_glass", pane: true });
     game.things?.pocket.forEach(({ id, count }, i) => cells.set(27 + i, { icon: ITEMS[id].icon, count, lines: () => [{ text: pick(ITEMS[id]), colour: "white" }, { text: pick(TEXT.carry) }] }));
     game.hotbar.forEach((thing, i) => {
-      if (!thing || thing.instant) return;
+      if (!thing || thing.instant || isTouch) return;
       const icon = typeof thing.icon === "function" ? thing.icon() : thing.icon;
       cells.set(54 + i, { icon, paint: thing.paint, lines: () => [{ text: thing.label(), colour: "white" }, ...(thing.card ? [{ text: thing.card().text }] : [])], run: () => { gui.close(); if (!isTouch) game.capturePointer(); game.selectSlot(i); } });
     });
 
-    const grid = el("div", { className: "chest" }, el("h2", { textContent: pick(TEXT.title) }), el("p", { textContent: pick(TEXT.inventory) }));
-    const show = (cell, node, event) => { if (cell.lines) tooltip.show(cell.lines(), event ? { x: event.clientX, y: event.clientY } : node); };
-    for (let i = 0; i < 63; i += 1) {
+    const grid = el("div", { className: `chest ${small ? "small" : ""} ${upright ? "upright" : ""}` }, el("h2", { textContent: pick(TEXT.title) }), small ? "" : el("p", { textContent: pick(TEXT.inventory) }));
+    const show = (cell, node, event) => { if (cell.lines) tooltip.show(cell.lines(), event ? { x: event.clientX, y: event.clientY } : node, small && grid); };
+    for (let i = 0; i < (small ? size : isTouch ? 54 : 63); i += 1) {
       const cell = cells.get(i), name = cell?.lines?.().slice(0, 2).map(({ text }) => text).join(". ") ?? "";
+      const row = Math.floor(i / wide), top = row < 3 ? 18 + row * 18 : row < 6 ? 86 + (row - 3) * 18 - 1 : 143; // as in the picture: 3 rows, the bag, the hotbar
       // Cells without a use are there for the eye only.
-      const node = el(cell?.run ? "button" : "span", { className: `cell ${cell?.pane ? "pane" : ""}`, ...(cell?.run ? { type: "button", ariaLabel: name } : {}) });
-      const row = Math.floor(i / 9), top = row < 3 ? 18 + row * 18 : row < 6 ? 86 + (row - 3) * 18 - 1 : 143; // as in the picture: 3 rows, the bag, the hotbar
-      node.style.setProperty("--x", 8 + (i % 9) * 18); node.style.setProperty("--y", top);
+      const node = el(cell?.run ? "button" : "span", { className: `cell ${cell?.pane ? "pane" : row === 2 ? "low" : ""}`, ...(cell?.run ? { type: "button", ariaLabel: name } : {}) });
+      node.style.setProperty("--x", 8 + (i % wide) * 18); node.style.setProperty("--y", top);
       if (cell) { const picture = el("i"); picture.style.backgroundImage = texture(cell.icon); cell.paint?.(picture); node.append(picture); if (cell.count > 1) node.append(el("b", { textContent: cell.count })); }
       node.onpointermove = (event) => { if (event.pointerType === "mouse" && cell) show(cell, node, event); };
       node.onpointerleave = (event) => { if (event.pointerType === "mouse") tooltip.hide(); };
@@ -132,6 +141,19 @@ export function compass(game) {
     };
     armed = null;
     grid.tabIndex = -1;
+    if (isTouch) {
+      // As large as the screen allows, with whole pixels.
+      const dots = window.devicePixelRatio || 1, scale = Math.min(3, (window.innerWidth - 8) / (upright ? 123 : 177), (window.innerHeight - 24) / (small ? 78 : 168));
+      grid.style.setProperty("--px", `${Math.floor(scale * dots) / dots}px`);
+      // The picture of the game has nine cells in a row; its two ends make a chest of six.
+      if (upright) for (const [left, top, height, x, y] of [[0, 0, 71, 0, 0], [61, 0, 71, 115, 0], [0, 71, 7, 0, 215], [61, 71, 7, 115, 215]]) {
+        const part = el("i", { className: "part" });
+        for (const [name, value] of Object.entries({ left, top, height, x, y })) part.style.setProperty(`--${name}`, value);
+        grid.prepend(part);
+      }
+      grid.append(el("button", { type: "button", className: "chest-cross", ariaLabel: t("gui.back"), onclick: () => { audio.ui("click"); gui.back(); } }));
+      grid.onclick = (event) => { if (!event.target.closest("button")) { tooltip.hide(); armed?.classList.remove("armed"); armed = null; } };
+    }
     // Beside the chest: back to the game, as with a thrown away thing.
     const back = el("button", { type: "button", className: "chest-back", ariaLabel: pick(TEXT.name), tabIndex: -1, onclick: () => gui.back() });
     return [back, grid];

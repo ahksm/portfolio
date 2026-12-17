@@ -648,6 +648,16 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       menu.querySelectorAll("button, input")[focused]?.focus({ preventScroll: true });
     }
   });
+  // A phone that is turned: what has been measured for the old width is laid out again.
+  let width = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (window.innerWidth === width) return;
+    width = window.innerWidth;
+    if (!SCREENS[screen]) { scrollLabels(title); return; }
+    const at = menu.querySelector(".scroll")?.scrollTop ?? 0;
+    show(screen);
+    const list = menu.querySelector(".scroll"); if (list) list.scrollTop = at;
+  });
   onSwitch("lang", () => award("language"));
   onSwitch("time", (time) => { refreshHotbar(); if (time === "night") award("night"); });
   onSwitch("snow", (snow) => { if (!snow) award("snow"); });

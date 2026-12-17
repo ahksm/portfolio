@@ -124,7 +124,7 @@ export async function signs(game) {
   }
   game.signs = { write };
 
-  const sized = (yaw, width, height) => (yaw % 180 ? [0.3, height, width] : [width, height, 0.3]);
+  const sized = (yaw, width, height) => (yaw % 90 ? [width * 0.7, height, width * 0.7] : yaw % 180 ? [0.3, height, width] : [width, height, 0.3]);
 
   // ---- Houses ----
   for (const { project: slug, sign } of HOUSES) {

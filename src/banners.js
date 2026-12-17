@@ -23,7 +23,8 @@ const BANNER_PATTERN = {
   ts: "stripe_top", bt: "triangle_bottom", tt: "triangle_top", bts: "triangles_bottom", tts: "triangles_top"
 };
 
-// banners: [{ at, facing, base (a dye), patterns: [{ p, c }], wall }] from assets/imported/world.json
+// banners: [{ at, facing, base (a dye), patterns: [{ p, c }], wall }] from assets/imported/world.json;
+// those of work/map have turn (degrees, the yaw of the game) instead of facing, and may have off and size.
 export async function buildBanners({ banners, world, textures }) {
   const YAW = { south: 0, north: Math.PI, east: Math.PI / 2, west: -Math.PI / 2 };
   const designs = new Map();
@@ -52,11 +53,13 @@ export async function buildBanners({ banners, world, textures }) {
     const pos = [], normal = [], uv = [], tex = [], shade = [], index = [];
     for (const b of list) {
       const [bx, by, bz] = b.at;
-      const s = Math.sin(YAW[b.facing]), k = Math.cos(YAW[b.facing]);
+      const { off = -0.354, size = 1 } = b, turn = b.turn === undefined ? YAW[b.facing] : (-b.turn * Math.PI) / 180;
+      const s = Math.sin(turn), k = Math.cos(turn);
       const [skyLevel, lampLevel] = world.lightAt(bx, by, bz);
       const strip = (points) => { // points: [x, y, out, u, v, sway]
         const v = pos.length / 3;
-        for (const [px, py, out, u, t, sway] of points) {
+        for (let [px, py, out, u, t, sway] of points) {
+          px *= size; py *= size; out += off; sway *= size;
           pos.push(bx + px * k + out * s, by + py, bz - px * s + out * k);
           normal.push(s, 0, k); uv.push(u, 1 - t / 42); tex.push(sway * 255, 1, 4, 0); shade.push(skyLevel * 255, lampLevel * 255, 255, 220);
         }
@@ -64,9 +67,9 @@ export async function buildBanners({ banners, world, textures }) {
       };
       strip(Array.from({ length: (ROWS + 1) * 2 }, (_, i) => {
         const t = (i >> 1) / ROWS;
-        return [i & 1 ? W / 2 : -W / 2, TOP - t * H, -0.354, i & 1, t * 40, t * t];
+        return [i & 1 ? W / 2 : -W / 2, TOP - t * H, 0, i & 1, t * 40, t * t];
       }));
-      const bar = [[-W / 2, TOP, -0.34, 0, 40, 0], [W / 2, TOP, -0.34, 1, 40, 0], [-W / 2, TOP - 1 / 12, -0.34, 0, 42, 0], [W / 2, TOP - 1 / 12, -0.34, 1, 42, 0]];
+      const bar = [[-W / 2, TOP, 0.014, 0, 40, 0], [W / 2, TOP, 0.014, 1, 40, 0], [-W / 2, TOP - 1 / 12, 0.014, 0, 42, 0], [W / 2, TOP - 1 / 12, 0.014, 1, 42, 0]];
       strip(bar);
     }
     const g = new THREE.BufferGeometry();

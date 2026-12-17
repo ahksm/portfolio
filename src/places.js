@@ -53,7 +53,7 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 // the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
-  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-16.49, 55.5, 4], width: 5, height: 2, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
+  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
   { project: "anilay", villager: { feet: [-4, 49.5, -33], yaw: 0 }, sign: { at: [-1, 55.5, -33.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-1, 49.5, -29], yaw: 180 } },
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-11, 54.5, -15.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },

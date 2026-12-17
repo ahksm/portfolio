@@ -40,13 +40,13 @@ const isPane = (n) => /glass_pane$/.test(n);
 const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/.test(n); // plants under water stand in it
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
   if (/^screen/.test(name)) return 8;
-  if (name === "bulb_star") return 14;
+  if (name === "bulb_star" || /^(chochin|andon)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs)
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;

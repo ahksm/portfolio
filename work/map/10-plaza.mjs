@@ -10,7 +10,7 @@ export default function plaza(map) {
     bench(map, [x, 50, z - 2], [x + 1, z - 2], "north");
   }
   bench(map, [-12, 50, -2], [-12, 0], "west"); bench(map, [-3, 50, 16], [-2, 16], "north", "dark_oak");
-  for (const [x, z, axis] of [[-13, -9, "x"], [9, -4, "z"], [-13, 7, "z"], [15, 12, "x"], [8, 13, "z"], [-4, 19, "x"], [13, 2, "z"], [-13, -17, "x"]]) if (!map.name(x, 50, z) && map.name(x, 49, z)) lamp(map, x, 50, z, axis);
+  for (const [x, z, axis] of [[-13, -9, "x"], [9, -4, "z"], [-13, 7, "z"], [15, 12, "x"], [8, 13, "z"], [-4, 19, "x"], [13, 2, "z"]]) if (!map.name(x, 50, z) && map.name(x, 49, z)) lamp(map, x, 50, z, axis);
 
   // The shutters of the eastern house stood out into the street, which is only three blocks wide there.
   map.fill([17, 51, 4], [17, 52, 8], (x, y, z) => (/trapdoor/.test(map.name(x, y, z) ?? "") ? null : undefined));

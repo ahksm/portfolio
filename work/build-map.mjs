@@ -120,6 +120,9 @@ export const map = {
     dynamic.set(id, { id, at, states: Object.fromEntries(Object.entries(states).map(([name, state]) => [name, state === null ? -1 : paletteIndex(state)])), initial });
   },
   define,
+  // A cloth of the game with patterns, [code, dye] as in src/banners.js, on a wall or across a corner (turn: degrees as the yaw of the game,
+  // 315 looks south-east). off: how far behind the middle of its place it hangs, size: 1 is the banner of the game.
+  banner(at, turn, base, patterns = [], { off, size } = {}) { banners.push({ at, turn, base, patterns: patterns.map(([p, c]) => ({ p, c })), wall: true, ...(off === undefined ? {} : { off }), ...(size ? { size } : {}) }); },
   // Blocks that only the code of the site uses (src/features/): the world knows them although they stand nowhere.
   need(...states) { for (const state of states) needed.set(state, paletteIndex(state)); },
   // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.
@@ -160,7 +163,7 @@ export const map = {
       for (const [k, p, marked] of landed) { layer.set(k, p); if (marked) marks.add(k); }
     }
     for (const d of dynamic.values()) d.at = where(...d.at, "") ?? d.at;
-    for (const b of banners) b.at = where(...b.at, "wall_banner") ?? b.at;
+    for (const b of banners) b.at = where(...b.at, "wall_banner") ?? b.at; // ours as well, whatever hangs there
   }
 };
 
@@ -257,7 +260,7 @@ for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_blo
 
 // The cloth on the walls, where there still is a wall.
 const behind = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] };
-const hanging = banners.filter(({ at: [x, y, z], facing: f, wall }) => wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
+const hanging = banners.filter(({ at: [x, y, z], facing: f, turn, wall }) => turn !== undefined || wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
 
 writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, banners: hanging }));
 writeFileSync("assets/imported/models.json", JSON.stringify(keep));

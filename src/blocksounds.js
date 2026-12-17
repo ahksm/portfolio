@@ -7,7 +7,7 @@ const SHAPES = "(_(block|stairs|slab|wall|fence|fence_gate|door|trapdoor|button|
 const RULES = [
   ["stone", "potted_\\w+|dead_\\w+_coral(_block|_fan|_wall_fan)?"],
   // not from the game: the things work/map/ adds to the island
-  ["glass", "icicle_\\w+|globe|bulbs?_\\w+|ball_\\w+|screen_\\w+"], ["wool", "(gift|present|rug|cushion)_\\w+|scratcher|deer|candy|cloth_\\w+"], ["wood", "head_\\w+"], ["decorated_pot", "cup|bowl"], ["grass", "wreath"], ["slime_block", "fish"], ["wood", "armor_stand(_bare)?|bed_\\w+|warning|notice_sign|lucky_block"], ["metal", "pickaxes|bell_frame"], ["wool", "party_cake"], ["stone", "wishing_well"],
+  ["glass", "icicle_\\w+|globe|bulbs?_\\w+|ball_\\w+|screen_\\w+"], ["wool", "(gift|present|rug|cushion)_\\w+|scratcher|deer|candy|cloth_\\w+"], ["wood", "head_\\w+"], ["decorated_pot", "cup|bowl"], ["grass", "wreath"], ["slime_block", "fish"], ["wood", "armor_stand(_bare)?|bed_\\w+|warning|notice_sign|lucky_block"], ["metal", "pickaxes|bell_frame"], ["wool", "party_cake"], ["stone", "wishing_well|toro_\\w+"], ["wool", "onsen_(noren_\\w+|towels|ropes)"], ["wood", "onsen_(shelf|buckets?|geta\\w*|umbrella)"], ["bamboo_wood", "onsen_shishi_\\w+"],
   // silence
   ["", "air|cave_air|void_air|water|lava|bubble_column(_up|_down)?|light|barrier|structure_void"],
   // wood and its relatives

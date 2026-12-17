@@ -127,7 +127,7 @@ export const PRESENTS = [
   { at: [16, 49, -43], yaw: 0 }, // in the igloo
   { at: [10, 52, -52], yaw: 90 }, // behind the snowballs
   { at: [20, 52, 20], yaw: 270 }, // in the hut
-  { at: [44, 50, 23], yaw: 180 }, // by the hole in the ice, on the south-eastern slope
+  { at: [39, 49, 16], yaw: 180 }, // behind the bathhouse of the hot spring, on the south-eastern slope
   { at: [10, 35, 3], yaw: 180 }, // at the station of the mine
   { at: [-5, 29, -5], yaw: 180 }, // on the balcony of commits
   { at: [12, 81, 35], yaw: 90 }, // on top of the tower
@@ -143,6 +143,9 @@ export const ANIMALS = [
   { kind: "parrot", feet: [12, 49.5, 19], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 }
 ];
+
+// The hot spring in the south-east, built by work/map/87-garden.mjs: the bamboo that tips over (one of map.dynamic()).
+export const ONSEN = { shishi: [43, 50, 25] };
 
 // Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at (lower half), ids: both halves,
 // states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].

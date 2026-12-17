@@ -25,7 +25,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4) }; // frozen outside, the usual blue in the mine
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8) }; // frozen outside, the usual blue in the mine, milky in the hot spring
 const WHITE = [1, 1, 1];
 // The green of Beta, for TextureLayers.dressed.
 const OLD_GREEN = {
@@ -41,13 +41,13 @@ const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/
 const isFluid = (n) => /^(lava|water|bubble_column.*)$/.test(n);
 const POOL = { tint: TINT.cave, emit: 0, liquid: "water", opaque: false }; // the water that a plant stands in
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^toro_|^onsen_|^bamboo$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 
 // How much light a block gives, 0..15, as in the game.
 function emission(name, props) {
   if (/^screen/.test(name)) return 8;
-  if (name === "bulb_star") return 14;
+  if (name === "bulb_star" || /^toro_/.test(name)) return 14;
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
@@ -302,7 +302,7 @@ function modelQuads({ elements, textures }, rx, ry, uvLock, lift) {
   const texture = (ref) => { let t = ref; for (let i = 0; i < 8 && t?.startsWith("#"); i += 1) t = textures[t.slice(1)]; return t?.replace("minecraft:", ""); };
   const quads = [];
   elements.forEach((element, order) => {
-    const { from, to, rotation: r } = element;
+    const { from, to } = element, turns = [element.rotation].flat().filter(Boolean); // own models may turn about two axes
     for (const name of FACE_NAMES) {
       const face = element.faces?.[name];
       const tex = face && texture(face.texture);
@@ -311,7 +311,7 @@ function modelQuads({ elements, textures }, rx, ry, uvLock, lift) {
       const uv = face.uv ?? [...PROJECT[own](...CORNERS[name][0].map((c, i) => (c ? to[i] : from[i]))), ...PROJECT[own](...CORNERS[name][2].map((c, i) => (c ? to[i] : from[i])))];
       const points = CORNERS[name].map((corner) => {
         let p = corner.map((c, i) => (c ? to[i] : from[i]) - 8);
-        if (r) {
+        for (const r of turns) {
           const o = r.origin.map((v) => v - 8);
           let q = rotate(p.map((v, i) => v - o[i]), r.axis, r.angle);
           if (r.rescale) { const k = 1 / Math.cos((r.angle * Math.PI) / 180); q = q.map((v, i) => ("xyz"[i] === r.axis ? v : v * k)); }
@@ -361,7 +361,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -405,10 +405,11 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isPlant(name)) { if (!canopy || noise(x, z, 3) > 0.35) cells[i] = 0; continue; }
         const column = (x - lo[0]) + (z - lo[2]) * sx;
         if (heights[column] < -999) heights[column] = y + 0.5;
-        if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open) cells[i] = ICE; break; }
+        if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open && !type.props?.warm) cells[i] = ICE; break; }
         if (isThin(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
-        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
+        // warm: swept, or so near to hot water that no snow stays on it (work/map/87-garden.mjs).
+        const bare = type.props?.warm || isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
         if (!bare && !cells[i + layerSize]) {
           const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
           const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;
@@ -433,8 +434,9 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     const { name } = type;
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
     type.emit = emission(name, type.props);
+    type.paper = /^toro_/.test(name) ? /froglight/ : null; // of a stone lantern only the window shines
     type.liquid = isWater(name) || type.props?.waterlogged === "true" ? "water" : type.fluid ? name : null;
-    type.tint = tintFor(name);
+    type.tint = type.props?.warm && isWater(name) ? TINT.warm : tintFor(name);
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
     type.quads = []; type.boxes = [];
     const tall = /_fence$|_wall$|_fence_gate$/.test(name);
@@ -598,7 +600,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       p[0] = corner[0] + x; p[1] = corner[1] + y; p[2] = corner[2] + z;
       sample(p, q, x, y, z);
       ao[k] = out[2] + (out[0] + out[1]) * 0.01;
-      b.vertex(p, q.normal, q.uv[k], info.layer + variant, variant ? 1 : info.frames, wave, type.emit, out, q.shade, q.tint ? type.tint : WHITE);
+      b.vertex(p, q.normal, q.uv[k], info.layer + variant, variant ? 1 : info.frames, wave, type.paper && !type.paper.test(q.tex) ? 0 : type.emit, out, q.shade, q.tint ? type.tint : WHITE);
     }
     b.quad(ao[0] + ao[2] < ao[1] + ao[3], index(x, y, z));
   };
@@ -635,7 +637,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const parts = geometries();
 
   // Where small fires burn and bubbles rise (src/effects.js).
-  const effects = { flames: [], bubbles: [], smoke: [] };
+  const effects = { flames: [], bubbles: [], smoke: [], steam: [] };
   for (let i = 0; i < cells.length; i += 1) {
     const type = at(i);
     if (!type) continue;
@@ -644,6 +646,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (flames) for (const [a, b, c, size] of flames) effects.flames.push([x + a, y + b, z + c, size, /soul/.test(name) ? 1 : 0]);
     if (/^bubble_column/.test(name)) effects.bubbles.push([x, y, z, /down$/.test(name) ? -1 : 1]);
     if (/campfire$/.test(name) && props?.lit !== "false") effects.smoke.push([x, y, z]);
+    if (name === "water" && props?.warm && !at(i + layerSize)) effects.steam.push([x, y, z]);
   }
 
   // Blocks that change have a mesh of their own for every state.

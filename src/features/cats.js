@@ -68,8 +68,11 @@ export function cats(game) {
   // Blocks around the café a cat would choose, found in the world itself; places.CATS.spots come first.
   const [cx, cy, cz] = CATS.feet;
   const spots = CATS.spots.map(({ feet, yaw }) => ({ feet, yaw, cat: null }));
-  for (let x = cx - 8; x <= cx + 8; x += 1) for (let z = cz - 8; z <= cz + 8; z += 1) for (let y = Math.round(cy) - 1; y <= cy + 4; y += 1) {
-    if (!COSY.test(world.nameAt(x, y, z) ?? "")) continue;
+  const plates = []; // the fish on the counter
+  for (let x = cx - 12; x <= cx + 4; x += 1) for (let z = cz - 3; z <= cz + 5; z += 1) for (let y = Math.round(cy); y <= cy + 3; y += 1) {
+    const name = world.nameAt(x, y, z) ?? "";
+    if (name === "fish") plates.push([x, y, z]);
+    if (!COSY.test(name)) continue;
     const feet = mobs.standAt(x, y + 1, z) ?? mobs.standAt(x, y, z);
     if (feet !== null && !spots.some((s) => Math.hypot(s.feet[0] - x, s.feet[1] - feet, s.feet[2] - z) < 1.1)) spots.push({ feet: [x, feet, z], yaw: between(0, 360), cat: null });
   }
@@ -303,19 +306,8 @@ export function cats(game) {
 
   // ---------- The fish ----------
 
-  const bowl = new THREE.Vector3(...CATS.bowl);
-  const solid = world.nameAt(...CATS.bowl);
-  const dish = entities.add("prop", { feet: [bowl.x, (solid ? mobs.standAt(bowl.x, bowl.y + 1, bowl.z) : mobs.standAt(bowl.x, bowl.y, bowl.z)) ?? bowl.y - 0.5, bowl.z], shadow: 0.35 });
-  entities.paint("bowl", 32, 16, (context) => {
-    context.fillStyle = "#8a4b32"; context.fillRect(0, 0, 32, 16);
-    context.fillStyle = "#a35c40"; for (let i = 0; i < 60; i += 1) context.fillRect((i * 13) % 32, (i * 7) % 16, 1, 1);
-    context.fillStyle = "#5d3021"; context.fillRect(8, 0, 8, 8);
-  });
-  for (const [x, z, w, d] of [[0, -4, 9, 1], [0, 4, 9, 1], [-4, 0, 1, 7], [4, 0, 1, 7]]) dish.hold("", { box: { skin: "bowl", size: [w, 3, d], uv: [0, 0], faces: [w, 3, d] }, at: [x, 22.5, z] });
-  dish.hold("", { box: { skin: "bowl", size: [8, 1, 8], uv: [0, 0], faces: [8, 1, 8] }, at: [0, 23.4, 0] });
-  for (const [x, y, z, turn] of [[-1, 21.7, 0, 0.4], [1.2, 21, 0.6, 2.1], [0, 20.4, -0.8, 3.6]]) dish.hold("", { item: "item/cod", at: [x, y, z], turn: [Math.PI / 2, 0, turn], size: 0.42 });
-  interact.addTarget({
-    object: dish.object, size: [0.75, 0.6, 0.75], offset: [0, 0.3, 0], reach: 5, label: () => pick(TEXT.bowl),
+  const fishing = {
+    label: () => pick(TEXT.bowl),
     use() {
       if (fish) { gui.chat(pick(TEXT.still)); return; }
       fish = entities.add("prop", { shadow: 0 });
@@ -323,7 +315,8 @@ export function cats(game) {
       game.audio.play?.("pickup");
       gui.chat(pick(TEXT.took));
     }
-  });
+  };
+  for (const at of [CATS.bowl, ...plates]) interact.addBlock(...at, fishing);
   function dropFish() { fish?.remove(); fish = null; }
   // The cod is held in the corner of the picture, like every item of the game.
   game.onFrame(() => {

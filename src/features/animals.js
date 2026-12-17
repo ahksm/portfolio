@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { between, oneOf } from "../mobs.js";
-import { ANIMALS, HOUSES, PORTAL, SPAWN, TREE } from "../places.js";
+import { ANIMALS, HOUSES, PORTAL } from "../places.js";
 import { light } from "../sky.js";
 
 // names: one after another for every animal of the kind; says: after a click.
@@ -19,12 +19,13 @@ const ABOUT = {
 };
 const SOUNDS = { fox: "fox_ambient", wolf: "wolf_ambient", parrot: "parrot_ambient", polar_bear: "polar_bear_ambient", polar_bear_baby: "polar_bear_ambient_baby", snow_golem: null, rabbit: "rabbit_ambient", creeper: null };
 const SKINS = { rabbit: ["rabbit/white", "rabbit/white_splotched", "rabbit/brown", "rabbit/salt"], parrot: ["parrot/red_blue", "parrot/blue", "parrot/green", "parrot/yellow_blue", "parrot/grey"], wolf: ["wolf/wolf_snowy", "wolf/wolf_ashen"] };
-// Who lives where if places.ANIMALS does not know the kind yet.
-const [hx, hy, hz] = HOUSES.find(({ project }) => project === "moodo").villager.feet;
+// Who lives where if places.ANIMALS does not know the kind yet: in front of one of the houses, so many blocks aside.
+const near = (project, x, z, roam = 4) => { const { feet } = HOUSES.find((h) => h.project === project).door; return { feet: [feet[0] + x, feet[1], feet[2] + z], roam }; };
 const MORE = [
-  { kind: "wolf", feet: [SPAWN.feet[0] + 4, SPAWN.feet[1], SPAWN.feet[2] + 2], roam: 5 },
-  { kind: "rabbit", feet: [TREE.at[0] - 6, TREE.at[1] - 0.5, TREE.at[2] + 6], roam: 5 }, { kind: "rabbit", feet: [TREE.at[0] - 5, TREE.at[1] - 0.5, TREE.at[2] + 7], roam: 5 }, { kind: "rabbit_baby", feet: [TREE.at[0] - 5, TREE.at[1] - 0.5, TREE.at[2] + 5], roam: 4 },
-  { kind: "parrot", feet: [hx - 2, hy, hz - 1], roam: 3 }, { kind: "parrot", feet: [hx - 3, hy, hz - 1], roam: 3 },
+  { kind: "wolf", ...near("ironlab", -3, 2, 5) }, { kind: "wolf_baby", ...near("ironlab", -2, 3, 4) },
+  { kind: "rabbit", ...near("montix", 4, 4) }, { kind: "rabbit", ...near("montix", 5, 5) }, { kind: "rabbit_baby", ...near("montix", 5, 4) },
+  { kind: "parrot", ...near("moodo", -4, 0, 3) }, { kind: "parrot", ...near("moodo", -5, 1, 3) },
+  { kind: "polar_bear", ...near("ayalito", -3, -5, 3) }, { kind: "polar_bear_baby", ...near("ayalito", -4, -4, 3) },
   { kind: "creeper", feet: PORTAL.feet, roam: 4 }
 ];
 

@@ -10,6 +10,9 @@ export const between = (a, b) => a + Math.random() * (b - a);
 export const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
 
 const AVOID = /^(water|lava|fire|soul_fire|campfire|soul_campfire|magma_block|cactus|cobweb|sweet_berry_bush|powder_snow|bubble_column.*)$/;
+// Things that stand around: nobody walks through a present or a flower pot.
+const CLUTTER = /^(gift|cup|fish|bowl|screen|board|potted_|flower_pot|decorated_pot|icicle|end_rod|.*(candle|lantern|_head|_skull|torch|_banner|_cake|^cake|_chain|coral|amethyst_cluster|dripstone)$)/;
+const FLAT = /(_carpet$|^cushion)/; // what one stands on although it is not solid
 const DROP = 3; // blocks a creature jumps down, as in the game
 
 export function createMobs(game) {
@@ -21,7 +24,7 @@ export function createMobs(game) {
   // Height of the feet in a cell, or null if nobody can stand there. tall: blocks of room above the feet cell.
   function standAt(x, y, z, tall = 1) {
     const name = world.nameAt(x, y, z);
-    if (name && AVOID.test(name)) return null;
+    if (name && (AVOID.test(name) || CLUTTER.test(name))) return null;
     let feet;
     if (world.solidAt(x, y, z)) {
       const boxes = world.boxesAt(x, y, z), top = boxes ? topOf(boxes) : 0.5;
@@ -33,6 +36,7 @@ export function createMobs(game) {
       if (top > 0.55 || top <= 0.05) return null; // a fence, or a slab whose feet cell is the one below
       feet = y - 1 + top;
       if (name === "snow") feet = Math.max(feet, y + topOf(world.outlineAt(x, y, z)) - 0.125); // the first layer of snow gives way
+      else if (name && FLAT.test(name)) feet = Math.max(feet, y + topOf(world.outlineAt(x, y, z)) - (/^cushion/.test(name) ? 0.06 : 0));
     }
     for (let h = 1; h <= tall; h += 1) if (world.solidAt(x, y + h, z)) return null;
     return feet;
@@ -164,7 +168,10 @@ export function createMobs(game) {
 
     // Sets off; false if there is no way. options: run (factor of the pace), near, free: leaves its circle.
     go(to, { run = 1, near = 0.6, free = false, limit } = {}) {
-      const { x, z } = this.home, inside = free ? null : (a, b) => Math.hypot(a - x, b - z) <= this.roam + 0.5;
+      const { x, z } = this.home, y = Math.round(this.base) + 1;
+      // A bear is wider than its cell: no walls beside it.
+      const room = (a, b) => this.body.type.box[0] < 1.2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => !world.solidAt(a + i, y, b + j));
+      const inside = (a, b) => (free || Math.hypot(a - x, b - z) <= this.roam + 0.5) && room(a, b);
       const path = findPath({ x: this.pos.x, y: this.base, z: this.pos.z }, to, { tall: this.tall, near, inside, limit });
       if (!path?.length) return false;
       this.path = path;

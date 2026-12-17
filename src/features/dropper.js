@@ -49,7 +49,7 @@ export function dropper(game) {
     if (level >= 0) LEVELS[level].rings.forEach(hang);
   }
 
-  const top = (run) => { run.warp([DROPPER.start[0], DROPPER.start[1], DROPPER.start[2]], 180); };
+  const top = (run) => run.warp(DROPPER.start, 180, 50); // looking down already: the shaft is what counts
   const def = game.games.add({
     id: "dropper", name: TEXT.name, award: "dropper", won: TEXT.won, backName: TEXT.back,
     begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); }, // no title: whoever has just jumped has to see the hole

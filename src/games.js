@@ -66,8 +66,12 @@ export function games(game) {
       win: (result) => finish(result), lose, leave: (reason) => leave(reason)
     };
     here();
-    const instant = (icon, label, use) => ({ icon, instant: true, label: () => pick(label), use });
-    const things = [...(def.items ?? []), def.back && instant("ender_pearl", def.backName ?? TEXT.back, () => def.back(run)), instant("clock_00", TEXT.again, () => again()), instant("barrier", TEXT.leave, () => leave())];
+    const things = [
+      ...(def.items ?? []),
+      def.back && { icon: "ender_pearl", instant: true, label: () => pick(def.backName ?? TEXT.back), use: () => def.back(run) },
+      { icon: "clock_00", instant: true, label: () => pick(TEXT.again), use: () => again() },
+      { icon: "barrier", instant: true, label: () => pick(TEXT.leave), use: () => leave() }
+    ];
     const slots = Array(9).fill(undefined), own = def.items?.length ?? 0;
     things.filter(Boolean).forEach((thing, i) => { slots[i < own ? i : (own ? 6 : 3) + i - own] = thing; });
     game.lendHotbar(slots, 0);

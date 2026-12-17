@@ -54,7 +54,7 @@ function emission(name, props) {
 
 function tintFor(name) {
   if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
-  if (/^bubble_column/.test(name)) return TINT.water;
+  if (isWater(name)) return TINT.water;
   if (name === "wreath") return TINT.spruce;
   if (name === "birch_leaves") return TINT.birch;
   if (name === "spruce_leaves") return TINT.spruce;

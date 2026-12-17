@@ -939,6 +939,7 @@ button.cell { cursor: pointer; }
 .chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(max(44px, var(--px) * 22) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
 .chat-leave { position: absolute; left: calc(var(--px) * 2); bottom: calc((max(44px, var(--px) * 22) - 40px) / 2); width: 40px; height: 40px; line-height: calc(40px - var(--px) * 6); }
 .low .chat-head { height: 0; padding: 0; border: 0; z-index: 2; }
+.low .chat-head h2 { display: none; }
 .low .chat-leave { left: auto; right: 2px; bottom: auto; top: calc(4px + var(--top)); opacity: 0.85; }
 .touch .open .chat-log { position: static; flex: 1; width: 100%; max-height: none; min-height: 0; padding: calc(var(--px) * 2) 0; touch-action: pan-y; }
 .touch .open .chat-log p { background: none; padding-bottom: calc(var(--px) * 1); }

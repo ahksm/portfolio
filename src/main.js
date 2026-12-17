@@ -592,7 +592,9 @@ function watchFrameRate(delta) {
 // ---------- Every frame ----------
 
 // The title screen's panorama: a slow flight around the island, starting on its sunny side.
-function titleCamera(time) {
+const CALM = window.matchMedia("(prefers-reduced-motion: reduce)"); // then it stands still
+function titleCamera(now) {
+  const time = CALM.matches ? 0 : now;
   const angle = 0.8 + time * 0.03, distance = camera.aspect < 1 ? 100 : 84;
   camera.position.set(Math.cos(angle) * distance, 78 + Math.sin(time * 0.1) * 3, Math.sin(angle) * distance);
   camera.lookAt(0, 60, 0);

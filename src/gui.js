@@ -3,6 +3,7 @@
 import { createChat, span } from "./chat.js";
 import { settings, setSetting, onChange } from "./settings.js";
 import { tooltip } from "./tooltip.js";
+import { onTap } from "./touch.js";
 import { t, pick, SPLASHES } from "./lang.js";
 import { PRESENTS } from "./places.js";
 import { ADVANCEMENTS, progress, earn, mark } from "./progress.js";
@@ -226,12 +227,17 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       return [
         heading(t("contact.title")),
         el("div", { className: "menu-links scroll" },
-          el("p", { className: "gray", textContent: t("contact.text") }),
+          el("p", { textContent: t("contact.text") }),
           ...[[`Telegram: @${telegram.split("/").at(-1)}`, telegram], [email.replace("mailto:", ""), email], [`GitHub: ${github.split("/").at(-1)}`, github], [t("contact.resume"), portfolio.resume]]
             .map(([label, href]) => button(label, () => openLink(href), { className: "wide" }))),
         footer(done())
       ];
     },
+
+    quit: () => [el("div", { className: "menu-ask" },
+      el("h2", { textContent: t("quit.ask") }),
+      el("p", { className: "address", textContent: t("quit.text") }),
+      el("div", { className: "menu-buttons" }, button(t("quit.stay"), () => { back(); pickSplash(); award("quit"); }, { className: "third" }), opens("contact", t("menu.offers"), "third")))],
 
     link: () => {
       const href = asked, address = href.startsWith(".") ? new URL(href, window.location.href).href : href.replace("mailto:", "");
@@ -336,7 +342,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       entry.onclick = (event) => {
         const again = chosen === project && event.detail === 0; // Enter on the selected entry
         choose();
-        if (again || event.target.className === "server-join") enter();
+        if (again || (event.target.className === "server-join" && event.pointerType !== "touch")) enter(); // a finger chooses first, it cannot see the arrow before
       };
       entry.onfocus = () => { if (entry.matches(":focus-visible")) choose(); };
       entry.ondblclick = (event) => { if (event.target.className !== "server-join") enter(); };
@@ -623,8 +629,11 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   // tapped(index) runs on touch screens, where there is no selected slot to use.
   function buildHotbar(items, tapped) {
     hotbarItems = items;
-    $("#hotbar").replaceChildren(...items.map((item, index) =>
-      el("button", { type: "button", className: `slot ${item?.className ?? ""}`, tabIndex: -1, onclick: () => tapped(index) }, el("span", { className: "item" }))));
+    $("#hotbar").replaceChildren(...items.map((item, index) => {
+      const slot = el("button", { type: "button", className: `slot ${item?.className ?? ""}`, tabIndex: -1 }, el("span", { className: "item" }));
+      onTap(slot, () => tapped(index));
+      return slot;
+    }));
     refreshHotbar();
   }
   function refreshHotbar(only) { // one slot or all of them
@@ -660,7 +669,13 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   $("#lang-button").onclick = () => { click(); setSetting("lang", settings.lang === "en" ? "ru" : "en"); };
   $("#resume-button").href = portfolio.resume;
   $("#resume-button").onclick = () => { click(); linkOpened(portfolio.resume); };
-  $("#quit-button").onclick = () => { click(); pickSplash(); award("quit"); };
+  $("#quit-button").onclick = () => { click(); open("quit"); };
+  for (const [node, key] of [[playButton, "title.play"], [title.querySelector('[data-screen="servers"]'), "title.servers"]]) {
+    const say = (text) => { $("#title-about").textContent = text; };
+    node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") say(t(key)); });
+    node.addEventListener("focus", () => { if (node.matches(":focus-visible")) say(t(key)); });
+    for (const type of ["pointerleave", "blur", "click"]) node.addEventListener(type, () => say(pick(portfolio.tagline)));
+  }
   for (const node of title.querySelectorAll("[data-screen]")) node.onclick = () => { click(); open(node.dataset.screen); };
 
   $("#hearts").replaceChildren(...Array.from({ length: 10 }, () => el("span", { className: "heart" })));

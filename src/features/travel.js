@@ -27,9 +27,14 @@ export function travel(game) {
       fade.classList.remove("show");
       busy = false;
       game.emit("travelled", warp);
-      then?.(warp);
+      if (then) then(warp); else arrive(warp);
     }, 160);
     return true;
+  }
+  // By the compass or a command: the name of the place, and for a section what to press there.
+  function arrive(warp) {
+    const slot = game.hotbar.findIndex((item) => item?.warp === warp);
+    if (slot >= 0) game.selectSlot(slot); else gui.title("", pick(warp.name), { in: 4, stay: 45, out: 12 });
   }
   game.travel = { to: go, isNear, warps: WARPS };
 
@@ -43,7 +48,7 @@ export function travel(game) {
 
   const hint = (name) => t(`travel.${name}${game.isTouch ? ".touch" : ""}`);
   game.warpItems = WARPS.filter((warp) => warp.section).map((warp) => ({
-    icon: warp.icon,
+    icon: warp.icon, warp,
     label: () => pick(warp.name),
     card: () => ({ text: pick(warp.text), hint: hint(isNear(warp) ? "read" : "go") }),
     use() {

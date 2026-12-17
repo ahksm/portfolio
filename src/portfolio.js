@@ -130,7 +130,7 @@ export const portfolio = {
   },
   about: {
     en: [
-      "Hi, I'm Abdurakhman (@akasymov), a full-stack engineer from Tashkent, Uzbekistan (UTC+5). I've been working as a developer for over four years.",
+      "Hi, I'm Abdurakhman Kasymov (@akasymov), a full-stack engineer from Tashkent, Uzbekistan (UTC+5). I've been working as a developer for over four years.",
       "",
       "Mostly I build systems for everyday work: warehouses, routes, bookings, money. First I figure out how people actually do the job, then I write the frontend and the backend.",
       "",
@@ -141,7 +141,7 @@ export const portfolio = {
       "Open to offers, jobs and projects alike. Message me."
     ],
     ru: [
-      "Привет, я Абдурахман (@akasymov), full-stack инженер из Ташкента, Узбекистан (UTC+5). Работаю разработчиком больше четырёх лет.",
+      "Привет, я Абдурахман Касымов (@akasymov), full-stack инженер из Ташкента, Узбекистан (UTC+5). Работаю разработчиком больше четырёх лет.",
       "",
       "Чаще всего делаю системы для обычной работы: склад, маршруты, запись клиентов, деньги. Сначала разбираюсь, как люди делают это сейчас, потом пишу веб и бэкенд.",
       "",

@@ -12,7 +12,7 @@ export const WARPS = [
   { id: "projects", section: "projects", icon: "item_frame", feet: [-9, 51.5, 4], yaw: 90, pitch: -4,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. One is still free.", ru: "Дома вокруг площади, по одному на проект. Один пока свободен." } },
   { id: "mine", section: "experience", icon: "minecart", feet: [11.6, 34.5, 1], yaw: 117, pitch: 24,
-    name: { en: "Experience", ru: "Опыт работы" }, text: { en: "A minecart goes past every place I have worked at.", ru: "Вагонетка едет мимо всех мест, где я работал." } },
+    name: { en: "Experience", ru: "Опыт работы" }, text: { en: "Get into the minecart: it goes past every place I have worked at.", ru: "Садитесь в вагонетку: она едет мимо всех мест, где я работал." } },
   { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [19, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "A hall with ores in the cave. Every ore is a skill.", ru: "Зал с рудами в пещере. Каждая руда — навык." } },
   { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 30], yaw: 180,

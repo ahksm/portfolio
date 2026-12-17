@@ -44,6 +44,7 @@ export function parkour(game) {
     begin(run) {
       run.save = run.at = run.falls = 0; // stops: the last plate, the furthest one touched
       player.autoJump = false;
+      if (onPlate()) game.face(START.yaw); // whoever has walked onto the plate sees where to jump
       gui.title(pick(TEXT.name), pick(game.isTouch ? TEXT.goTouch : TEXT.go), { in: 5, stay: 35, out: 10, color: "#ffff55" });
       audio.play("block.note_block.pling", { pitch: 1.4 });
     },

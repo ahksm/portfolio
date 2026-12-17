@@ -109,7 +109,7 @@ export async function collect(fetcher, { last = null, token = "" } = {}) {
     get(fetcher, `https://github.com/users/${USER}/contributions`).then(parseCalendar).catch(or(last?.calendar)),
     fetchRepos(fetcher, api).catch(or(last?.repos))
   ]);
-  const repos = found?.filter(({ name }) => !RETIRED.test(name)); // the last answer may be an old one
+  const repos = found?.filter(({ name }) => !RETIRED.test(name) && name !== USER); // the last answer may be an old one; the repository with the user's name is only the page about them
   const read = (repos ?? []).slice(0, REPOS_WITH_COMMITS).map((repo) => repo.name);
   const lists = await Promise.all(read.map((repo) => fetchCommits(fetcher, repo, api)
     .catch(or((last?.commits ?? []).filter((commit) => commit.repo === repo)))));

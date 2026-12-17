@@ -34,6 +34,7 @@ export function commits(game) {
       const at = [x0 + dx * week, y0 + 6 - day, z0 + dz * week];
       blocks.push({ at, to: stateOf(count) });
       const say = () => {
+        if (game.player.vehicle) return; // the cart rolls past it
         const date = new Date(first.getTime() + i * 864e5).toLocaleDateString(settings.lang === "ru" ? "ru-RU" : "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(" г.", "");
         const words = pick(TEXT.day);
         gui.actionBar(words[count ? new Intl.PluralRules(settings.lang).select(count) : "none"].replace("%d", date).replace("%n", count));

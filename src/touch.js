@@ -33,6 +33,20 @@ function drawButton(sign, state) {
   return `url("${canvas.toDataURL()}")`;
 }
 
+// What a tap does, also by a second finger: the browser makes a click of the first one only. The click stays for that
+// one, because only then an iPhone shows its keyboard.
+export function onTap(node, fn) {
+  let last = -1000;
+  node.addEventListener("pointerup", (event) => {
+    if (event.isPrimary || event.pointerType !== "touch") return;
+    const { left, right, top, bottom } = node.getBoundingClientRect(), { clientX: x, clientY: y } = event;
+    if (x < left - 8 || x > right + 8 || y < top - 8 || y > bottom + 8) return;
+    last = event.timeStamp;
+    fn(event);
+  });
+  node.addEventListener("click", (event) => { if (event.timeStamp - last > 700) fn(event); });
+}
+
 /**
  * root: an empty element over the whole screen. labels: { chat, pause } for screen readers.
  * on: { look(dx, dy), tap(x, y), jump(), pause(), chat() }.
@@ -97,7 +111,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
     face.style.setProperty("--pressed", drawButton(name, "down"));
     node.append(face);
     for (const type of ["pointerdown", "pointerup", "pointercancel", "pointerleave"]) node.addEventListener(type, () => node.classList.toggle("pressed", type === "pointerdown"));
-    node.addEventListener("click", fn);
+    onTap(node, fn);
     return node;
   }
 

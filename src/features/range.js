@@ -13,7 +13,7 @@ import { settings } from "../settings.js";
 
 const TEXT = {
   name: { en: "Snowball Range", ru: "Снежный тир" },
-  about: { en: "The target on the counter starts it", ru: "Начать — мишень на прилавке" },
+  about: { en: "Start: the target", ru: "Старт: мишень" },
   best: { en: "Best: %s", ru: "Рекорд: %s" },
   start: { en: "Start: 30 seconds", ru: "Начать: 30 секунд" },
   points: { en: { one: "point", other: "points" }, ru: { one: "очко", few: "очка", many: "очков", other: "очка" } },

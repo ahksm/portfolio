@@ -457,7 +457,8 @@ function github({ lang, portfolio, github: data, finger }, box) {
     const note = data === null ? words.loading : words.offline;
     return [{ links, draw: (p) => p.text(note, box.x + Math.floor((box.w - measure(note)) / 2), box.y + Math.floor(box.h / 2) - 4, GRAY) }];
   }
-  links.push({ label: `${words.open} ${data.repos[0].name}`, href: data.repos[0].url });
+  const newest = data.repos.find(({ name }) => name !== data.user);
+  if (newest) links.push({ label: `${words.open} ${newest.name}`, href: newest.url });
 
   const narrow = box.w < 300;
   const rowH = narrow ? 2 * LINE : LINE, air = finger ? finger - rowH : 3; // between two rows

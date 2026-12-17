@@ -63,10 +63,13 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
       tag.distance = tag.at.distanceTo(camera.position);
       tag.at.applyMatrix4(camera.matrixWorldInverse);
       const depth = -tag.at.z, k = focal / Math.max(depth, 0.01);
-      // Never wider than the screen (the name on an upright phone).
-      const shrink = Math.min(1, 1.9 * aspect / (tag.size[0] * k));
+      // Never wider than the screen, and on an upright phone never the largest thing on it.
+      const shrink = Math.min(1, (aspect < 1 ? 1.2 : 1.9) * aspect / (tag.size[0] * k));
       tag.sprite.scale.set(tag.size[0] * shrink, tag.size[1] * shrink, 1);
-      const x = tag.at.x * k / aspect, y = tag.at.y * k, w = tag.sprite.scale.x / 2 * k / aspect, h = tag.sprite.scale.y / 2 * k;
+      const middle = tag.at.x * k / aspect, y = tag.at.y * k, w = tag.sprite.scale.x / 2 * k / aspect, h = tag.sprite.scale.y / 2 * k;
+      // Over somebody at the edge it moves in, as long as it still touches them.
+      const x = Math.abs(middle) < 1 ? Math.max(Math.min(middle, 0.98 - w), w - 0.98) : middle;
+      tag.sprite.center.x = 0.5 - (x - middle) / (2 * w);
       tag.box = depth > 0.3 ? [x - w, x + w, y - h, y + h] : null;
     }
     const drawn = [];
@@ -146,6 +149,12 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
     mesh.material.needsUpdate = true;
     const unit = 2 * READING_DISTANCE * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * px / size.y;
     mesh.scale.set(panel.canvas.width / scale * unit, panel.canvas.height / scale * unit, 1);
+  }
+
+  // The panel has got another size: the same text stays open, though it may now be on another page.
+  function refit() {
+    if (open && panel?.key) { wanted = panel.key; page = 0; }
+    redraw();
   }
 
   function toggle(id, project) {
@@ -242,12 +251,12 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
   }
 
   onChange("lang", () => { if (artReady) for (const tag of tags) tag.draw(); redraw(); });
-  window.addEventListener("resize", () => requestAnimationFrame(redraw)); // after the renderer has its new size
+  window.addEventListener("resize", () => requestAnimationFrame(refit)); // after the renderer has its new size
 
   return {
     root, use, update, toggle, openProject, close, preload, addTag,
     turn: (step) => turnTo(page + step),
-    redraw,
+    refit,
     get open() { return open?.id ?? null; },
     get panel() { return panel; }
   };

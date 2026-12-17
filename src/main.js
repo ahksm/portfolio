@@ -646,7 +646,7 @@ function fitPixels() {
   const limit = Math.sqrt(QUALITY[quality].pixels / (w * h));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, limit) * pixelScale);
   renderer.setSize(w, h);
-  if (reader.open) reader.redraw(); // the panel fits the pixels of the picture
+  if (reader.open) reader.refit(); // the panel fits the pixels of the picture
 }
 window.addEventListener("resize", () => { fitCamera(); fitPixels(); });
 

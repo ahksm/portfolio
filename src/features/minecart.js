@@ -4,8 +4,10 @@
 // The visitor can look wherever they like. Whoever does not move the view is shown around: it
 // follows the rails and turns to the stage of every station.
 import * as THREE from "three";
+import { span } from "../chat.js";
 import { pick } from "../lang.js";
 import { MINE } from "../places.js";
+import { onTap } from "../touch.js";
 
 const TEXT = {
   cart: { en: "Minecart", ru: "Вагонетка" },
@@ -138,7 +140,7 @@ export function minecart(game) {
     gui.title(pick(company), [pick(role), pick(dates)].filter(Boolean).join(" · "), { in: 8, stay: 84, out: 16 });
     gui.actionBar("");
     audio.play("orb", { volume: 3 });
-    pick(bullets).slice(0, 2).forEach((line, i) => window.setTimeout(() => { if (riding) gui.chat(`• ${line}`); }, 700 + i * 900));
+    [span(pick(company), "yellow"), ...pick(bullets).slice(0, 2).map((line) => `• ${line}`)].forEach((line, i) => window.setTimeout(() => { if (riding) gui.chat(line); }, 300 + i * 700));
   }
   function leaveStation() {
     passed += 1;
@@ -244,7 +246,7 @@ export function minecart(game) {
   // On a phone: one button instead of the pad.
   const button = document.createElement("button");
   button.type = "button"; button.className = "button touch-exit";
-  button.addEventListener("click", () => leave());
+  onTap(button, () => leave());
   document.querySelector("#touch-ui").append(button);
   const label = () => { button.textContent = pick(TEXT.leaveTouch); };
   label();

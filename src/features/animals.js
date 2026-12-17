@@ -119,35 +119,52 @@ export function animals(game) {
     // ----- What only this kind does -----
     // Through the water or the air of a cave, from one free place to the next.
     drift(delta, far) {
-      const { pos, home, family } = this, swims = family === "axolotl";
+      const { pos, home, family } = this, swims = family === "axolotl", w = swims ? 0.35 : 0.3, tall = swims ? 0.4 : 0.7;
       const open = (x, y, z) => { const name = world.nameAt(Math.round(x), Math.round(y), Math.round(z)); return swims ? /^(water|seagrass|kelp)/.test(name ?? "") : !name || name === "air"; };
+      const fits = (x, y, z) => [[-w, -w], [w, -w], [-w, w], [w, w]].every(([i, j]) => open(x + i, y, z + j) && open(x + i, y + tall, z + j));
+      // Every quarter of a block and the end itself: between coarser steps a corner of the rock goes unnoticed.
+      const clear = (to) => {
+        const n = Math.ceil(to.distanceTo(pos) * 4) || 1;
+        for (let k = n; k >= 1; k -= 1) if (!fits(pos.x + (to.x - pos.x) * k / n, pos.y + (to.y - pos.y) * k / n, pos.z + (to.z - pos.z) * k / n)) return false;
+        return true;
+      };
       if (this.hanging) {
         this.speeding = 0;
-        if ((far < 3 || this.left < 0) && !visitor.away) { this.hanging = false; this.say("bat_takeoff"); }
-      } else if (!this.aim || this.left < 0) {
-        this.aim = null; this.left = between(2, 5);
+        if ((far < 3 || this.left < 0) && !visitor.away) { this.hanging = false; this.aim = null; this.left = -1; this.say("bat_takeoff"); }
+      }
+      if (!this.hanging && (!this.aim || this.left < 0)) {
+        this.aim = null; this.perch = false; this.left = between(4, 8);
         for (let i = 0; i < 8 && !this.aim; i += 1) {
           const a = Math.random() * 6.3, r = Math.random() * this.roam, to = v.set(home.x + Math.cos(a) * r, home.y + between(-1, 1) * (swims ? 1.5 : this.roam * 0.4), home.z + Math.sin(a) * r).clone();
-          let free = true;
-          for (let k = 0; k <= 1 && free; k += 0.08) free = open(pos.x + (to.x - pos.x) * k, pos.y + (to.y - pos.y) * k, pos.z + (to.z - pos.z) * k) && (swims || open(pos.x + (to.x - pos.x) * k, pos.y + (to.y - pos.y) * k + 0.7, pos.z + (to.z - pos.z) * k));
-          if (free) this.aim = to;
+          if (clear(to)) this.aim = to;
         }
+        // Nowhere to go from here: back to where it lives, as long as nobody sees the jump.
+        if (this.aim) this.stuck = 0;
+        else if ((this.stuck = (this.stuck ?? 0) + 1) > 3 && !this.body.seen) { pos.x = home.x; pos.z = home.z; this.base = home.y; this.stuck = 0; }
         if (swims && Math.random() < 0.35) { this.aim = null; this.left = between(1, 4); } // hovers for a while
       }
       if (this.aim && !this.hanging) {
         v.copy(this.aim).sub(pos);
-        const away = v.length(), fast = (swims ? 1 : 3) * Math.min(1, away * 2);
-        if (away < 0.25) {
-          // A bat that meets a ceiling may hang itself up.
-          if (!swims && Math.random() < 0.5 && far > 5) { for (let y = Math.round(pos.y); y < pos.y + 6; y += 1) if (world.solidAt(Math.round(pos.x), y + 1, Math.round(pos.z)) && !world.boxesAt(Math.round(pos.x), y + 1, Math.round(pos.z))) { this.base = y - 0.22; pos.x = Math.round(pos.x); pos.z = Math.round(pos.z); this.hanging = true; this.left = between(15, 50); break; } }
+        const away = v.length(), fast = (swims ? 1 : 3) * Math.min(1, Math.max(0.15, away * 2));
+        if (away < 0.12) {
           this.aim = null;
+          if (this.perch) { this.perch = false; pos.x = Math.round(pos.x); pos.z = Math.round(pos.z); this.hanging = true; this.left = between(15, 50); }
+          else if (!swims && Math.random() < 0.5 && far > 5) { // a ceiling above: up there, and upside down
+            const x = Math.round(pos.x), z = Math.round(pos.z);
+            for (let y = Math.round(pos.y); y < pos.y + 6 && open(x, y, z); y += 1) {
+              if (!world.solidAt(x, y + 1, z) || world.boxesAt(x, y + 1, z)) continue;
+              const to = v.set(x, y - 0.22, z).clone();
+              if (clear(to)) { this.aim = to; this.perch = true; this.left = 8; }
+              break;
+            }
+          }
         } else {
           v.setLength(Math.min(away, fast * delta));
           pos.x += v.x; pos.z += v.z; this.base += v.y;
           if (Math.hypot(v.x, v.z) > 1e-4) this.wantYaw = Math.atan2(-v.x, -v.z);
         }
       }
-      this.lift = this.hanging ? 0 : Math.sin(this.body.age * (swims ? 0.08 : 0.5)) * 0.06;
+      this.lift = this.hanging || this.perch ? 0 : Math.sin(this.body.age * (swims ? 0.08 : 0.5)) * 0.06;
       this.gaze = far < 6 && !this.aim ? visitor.eyes : null;
       if (swims && far < 5 && !this.aim) this.faceTo(visitor.pos);
       if (swims && this.body.seen && Math.random() < delta * 0.6) particles.burst("bubble", [pos.x, pos.y + 0.3, pos.z], { count: 1, spread: 0.2 });

@@ -1,6 +1,6 @@
 // The crust under the plaza was one block thick and full of gaps into the cavities of the hills. The gaps get a
 // ceiling; the real ways in and out stay open. Under all of it the cave gets a vault of its own.
-import { AROUND, key, rideCells, vaultOver } from "../cave.mjs";
+import { AROUND, domeAt, key, rideCells, vaultOver } from "../cave.mjs";
 import { old } from "../north.mjs";
 
 const THIN = /fence|_gate$|_wall$|_door$|trapdoor|torch|_pane$|bars$|^potted|flower_pot|carpet|lantern$|rail$|button|lever|candle|chain|rod$|head$|lichen|ladder|vine|cobweb|leaves$|grass$|tulip|poppy|dandelion|bluet|daisy|mushroom|fern|bush|allium|orchid|cornflower|water|^snow$|^bulb|icicle|sign/;
@@ -30,6 +30,12 @@ export default function ceiling(map) {
 // hides them now: it springs from the walls, rises to the middle and comes down again around what hangs in the cave.
 // What is above it is dark and closed on all sides.
 function vault(map) {
+  // The old rock over the station hung down to the roof of the platform, with the lamps of the old cave in it.
+  const ROCKS = /^(stone|andesite|granite|diorite|tuff|cobblestone|clay|dirt|gravel|.*terracotta|polished_(andesite|diorite)|(cracked_)?stone_bricks|.*_ore)$/, LAMPS = /_(log|wood|planks|fence|trapdoor|slab|stairs)$|^(glowstone|lantern|chain|light)$/;
+  for (let x = 9; x <= 20; x += 1) for (let z = -8; z <= 9; z += 1) for (let y = 35, top = domeAt(x, z) ?? 0; y <= 46; y += 1) {
+    const name = map.name(x, y, z) ?? "";
+    if ((y <= top && ROCKS.test(name) && !(y < 38 && z > 3)) || (LAMPS.test(name) && y > (x > 12 ? 38 : 41))) map.set(x, y, z, null);
+  }
   const { MINE } = old, seen = new Set(["0,10,-10"]), queue = [[0, 10, -10]];
   const soft = (name) => !name || (THIN.test(name) && !/^(water|sea_lantern)$/.test(name));
   for (const [x, y, z] of queue) for (const [a, b, c] of AROUND) {

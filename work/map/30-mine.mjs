@@ -127,14 +127,16 @@ function station(map) {
   map.fill([8, 34, -1], [15, 34, 4], (x, y, z) => (x === 9 && z < 2 ? undefined : x === 10 ? "polished_andesite" : floor(x, y, z)));
   map.fill([10, 35, -1], [15, 38, 4], null);
   map.fill([8, 35, -1], [8, 38, 4], null);
-  for (const [x, z] of [[8, -1], [15, -1], [8, 4], [15, 4], [12, 4]]) for (let y = 33; y > 20; y -= 1) { if (map.name(x, y, z)) break; map.set(x, y, z, y === 33 ? "stripped_spruce_log" : "spruce_fence"); }
-  // A roof with lanterns over the waiting cart.
-  for (const z of [-1, 4]) { map.fill([11, 35, z], [11, 37, z], "stripped_spruce_log"); map.fill([8, 38, z], [12, 38, z], "stripped_spruce_log[axis=x]"); }
-  map.fill([8, 39, -1], [12, 39, 4], (x, y, z) => `spruce_slab[type=${z === -1 || z === 4 ? "bottom" : "bottom"}]`);
-  map.fill([8, 38, 0], [8, 38, 3], "stripped_spruce_log[axis=z]");
+  for (const [x, z] of [[15, -1], [15, 4], [12, 4]]) for (let y = 33; y > 20; y -= 1) { if (map.name(x, y, z)) break; map.set(x, y, z, y === 33 ? "stripped_spruce_log" : "spruce_fence"); }
+  // A small roof over the waiting cart, its back against the rock of the shaft.
+  map.fill([8, 35, -1], [8, 38, 4], "stone");
+  for (const z of [-1, 4]) { map.set(11, 35, z, "polished_deepslate"); map.fill([11, 36, z], [11, 37, z], "dark_oak_log"); map.fill([9, 38, z], [12, 38, z], "stripped_dark_oak_log[axis=x]"); }
+  map.fill([9, 39, 0], [12, 39, 3], "dark_oak_planks");
+  for (const [z, y, side] of [[-2, 38, "south"], [-1, 39, "south"], [0, 40, "south"], [1, 41, "south"], [2, 41, "north"], [3, 40, "north"], [4, 39, "north"]]) map.fill([9, y, z], [13, y, z], `nether_brick_stairs[facing=${side}]`);
+  for (const [x, type] of [[8, "stone"], [12, "dark_oak_planks"]]) { map.fill([x, 39, 0], [x, 40, 3], (a, y, z) => (y === 40 && (z === 0 || z === 3) ? undefined : type)); }
+  map.fill([13, 39, 0], [13, 39, 3], "dark_oak_slab[type=top]");
   for (const z of [0, 3]) map.set(11, 38, z, "lantern[hanging=true]");
   map.set(9, 38, 2, "lantern[hanging=true]");
-  map.fill([8, 35, 0], [8, 35, 4], "spruce_fence");
   map.fill([10, 35, 4], [11, 35, 4], "spruce_fence"); map.fill([14, 35, 4], [15, 35, 4], "spruce_fence");
   // Luggage, a map of the line, a bench.
   map.set(15, 35, 3, "barrel[facing=up]"); map.set(15, 36, 3, "lantern"); map.set(14, 35, 3, "barrel[facing=west]");

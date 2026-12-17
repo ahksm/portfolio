@@ -126,7 +126,7 @@ function mantle(rock, slow) {
   for (let x = SX - 11; x <= SX + 11; x += 1) for (let z = SZ - 11; z <= SZ + 11; z += 1) {
     const dx = abs(x - SX), dz = abs(z - SZ), out = max(dx, dz, (dx + dz) / 1.4) - 6; // from the octagon outwards
     for (let y = low - 5; y <= 47; y += 1) {
-      const thick = 1.2 + slow(x, y, z) * 0.9;
+      const thick = max(1.15, 1.2 + slow(x, y, z) * 0.9); // nowhere thinner than a block: the pictures inside are red sandstone
       // Under its pool the pillar tapers off, like a stalactite as thick as a house.
       if (y >= low ? out > 0 && out <= thick : hypot(dx, dz) <= 7.4 * ((y - low + 6.5) / 6.5) ** 0.7 + slow(x, y, z) * 0.8) rock(x, y, z);
     }

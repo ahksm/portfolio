@@ -60,9 +60,18 @@ export function vaultOver(hollow) {
     h += (sin(x * 0.21 + 1) + sin(z * 0.17 + 2.2) + sin((x + z) * 0.12)) * 0.35;
     for (const [c, d, limit] of hangs) { const far = hypot(c - x, d - z); if (far < 9) h = min(h, limit + far * 0.55 - (far ? 0.2 : 0)); }
     for (const [c, y, d] of high) h = max(h, y + 4.4 - max(0, hypot(c - x, d - z) - 1.5) * 1.15);
+    h = max(h, domeAt(x, z) ?? 0);
     tops.set(`${x},${z}`, floor(h));
   }
   return (x, z) => tops.get(`${x},${z}`) ?? 35;
+}
+
+// Over the station and the square before the forge the rock is cut back: a dome that the sign over the arch fits under.
+// How high it is open over a place there, or null. It falls off to the north, where it meets the vault.
+export function domeAt(x, z) {
+  if (x < 9 || x > 20 || z < -8 || z > (x < 16 ? 4 : 6)) return null;
+  const side = min(x - 8, 24 - x, (x < 16 ? 5 : 7) - z) , out = max(0, -2 - z);
+  return floor(min(44.6, 40.2 + side * 1.5) - out * 0.9 + (sin(x * 0.7) + sin(z * 0.8 + 1)) * 0.35);
 }
 
 // ---- The pools ----

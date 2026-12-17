@@ -26,6 +26,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     sprintLatch: false, touchActive: false, yaw: 0, pitch: 0, between: 1,
     canFly: true, noclip: false, // the game modes, src/features/powers.js
     autoJump: true, air: 1, // mini-games: no jumps but one's own, and how well one steers in the air
+    airJump: null, // a mini-game's second jump: called for a press of jump in the air, true if it took it
     effects: { speed: 0, jump: 0, slowFalling: false }, // levels as in the game, 0 = none
     tick, update, place, setFlying, tapJump, mount, dismount, boost, stuck: () => stuck(), wantJump: false
   };
@@ -235,6 +236,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     if (player.vehicle) return;
     const airborne = !player.onGround && !player.flying && !player.inWater && !player.climbing;
     if (player.gliding) { if (player.touchActive && glided > 12) setGliding(false); return; } // fingers can fold the wings, as in Pocket Edition; otherwise the ground does
+    if (airborne && player.airJump?.()) return;
     if (airborne && player.hasElytra && player.vel.y < 0.1) { setGliding(true); lastJumpTap = 0; return; }
     if (!player.canFly) return;
     const now = performance.now();

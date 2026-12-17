@@ -110,7 +110,7 @@ export const ADVANCEMENTS = [
     title: { en: "Math.random()", ru: "Math.random()" },
     text: { en: "Break a lucky block. The result is not reproducible", ru: "Разбить лаки-блок. Результат не воспроизводится" } },
   { id: "range", parent: "lucky", x: 2, y: 5, frame: "goal", icon: "bow",
-    title: { en: "Cache Hit", ru: "Попадание в кэш" },
+    title: { en: 'target="_blank"', ru: 'target="_blank"' },
     text: { en: "Hit the targets of the snowball range. The miss rate is our secret", ru: "Пострелять по мишеням в снежном тире. Промахи останутся между нами" } },
   { id: "dropper", parent: "range", x: 3, y: 5, frame: "goal", icon: "water_bucket",
     title: { en: "DROP TABLE", ru: "DROP TABLE" },

@@ -203,7 +203,8 @@ const box = (from, to, side, top, front = side) => ({
 });
 const ENTITY_MODELS = {
   ender_chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top", "chest/front"),
-  purple_shulker_box: box([0, 0, 0], [16, 16, 16], "shulker/side", "shulker/top")
+  purple_shulker_box: box([0, 0, 0], [16, 16, 16], "shulker/side", "shulker/top"),
+  chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top") // src/features/presents.js draws it, this is what one bumps into
 };
 const FACING = { north: 0, east: 90, south: 180, west: 270 };
 
@@ -292,7 +293,8 @@ const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|da
  * data (assets/imported/world.json, written by work/build-map.mjs):
  *   center, bounds { lo, hi }, palette [{ name, props, parts }], blocks [[x, y, z, palette index]],
  *   festive [[x, y, z, palette index or -1 for air]]: the New Year decorations, laid over the blocks,
- *   dynamic [{ id, at: [x, y, z] from the centre, states: { name: palette index }, initial }]: blocks that change.
+ *   dynamic [{ id, at: [x, y, z] from the centre, states: { name: palette index }, initial }]: blocks that change,
+ *   needs { state: palette index }: blocks only the features use, toggles [[index, index]]: doors and what they turn into.
  */
 export async function createWorld({ data, baker, texturesBase, festive = true }) {
   const [ccx, ccy, ccz] = data.center;
@@ -512,7 +514,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       ao.push(out[2] + (out[0] + out[1]) * 0.01);
       b.vertex(p, q.normal, q.uv[k], info.layer + variant, variant ? 1 : info.frames, wave, type.emit, out, q.shade, q.tint ? type.tint : WHITE);
     }
-    b.quad(ao[0] + ao[2] < ao[1] + ao[3]);
+    b.quad(ao[0] + ao[2] < ao[1] + ao[3], index(x, y, z));
   };
 
   function draw(type, i, x, y, z) {
@@ -532,7 +534,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       }
     }
   }
-  const geometries = () => [...builders.values()].map((b) => ({ kind: b.kind, under: b.under, geometry: b.geometry(), centers: b.kind === "blend" ? b.centers() : null }));
+  const geometries = () => [...builders.values()].map((b) => ({ kind: b.kind, under: b.under, geometry: b.geometry(), cells: b.cell.slice(0, b.n / 4), centers: b.kind === "blend" ? b.centers() : null }));
 
   for (let y = lo[1] + 1; y < hi[1]; y += 1) {
     for (let z = lo[2] + 1; z < hi[2]; z += 1) {
@@ -629,8 +631,66 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
   for (const { id, state } of dynamic.values()) setState(id, state);
 
+  const twins = new Map((data.toggles ?? []).map(([a, b]) => [a + 1, b + 1]));
+
+  // ---- Any other block can change as well: mined, opened, broken ----
+  // What is baked into the big meshes is folded away for the block and its neighbours, and all of it is drawn
+  // again into a small mesh of its own, one for every part of the world.
+  const patches = new Map(); // key -> { cells, under }
+  const patched = new Set();
+  const stateOf = (what) => (what === null ? 0 : typeof what === "number" ? what : (data.needs?.[what] ?? -2) + 1);
+  function fold(cellsToFold) {
+    for (const { geometry, cells: owners } of parts) {
+      const { position } = geometry.attributes;
+      let from = Infinity, to = -1;
+      for (let q = 0; q < owners.length; q += 1) {
+        if (!cellsToFold.has(owners[q])) continue;
+        for (let v = 1; v < 4; v += 1) for (let k = 0; k < 3; k += 1) position.array[(q * 4 + v) * 3 + k] = position.array[q * 12 + k];
+        from = Math.min(from, q); to = q;
+      }
+      if (to < 0) continue;
+      position.addUpdateRange(from * 12, (to - from + 1) * 12);
+      position.needsUpdate = true;
+    }
+  }
+  /**
+   * list: [{ at: [x, y, z], to }], to: a state from data.needs ("deepslate_coal_ore"), a number from stateAt(), or null for air.
+   * Returns [{ key, parts }]: the meshes that take the place of those returned under the same key before.
+   */
+  function change(list) {
+    const fresh = new Set(), redraw = new Set();
+    for (const { at: [x, y, z], to } of list) {
+      const i = index(x, y, z), next = stateOf(to);
+      if (next < 0 || !inside(x, y, z)) { console.warn("no such block:", to); continue; }
+      cells[i] = next;
+      const type = at(i);
+      if (!type?.stopsLight) { // what was hidden in the rock gets the light of its neighbours
+        sky[i] = Math.max(sky[i], ...STEP.map((s) => sky[i + s] - 1)); lamp[i] = Math.max(lamp[i], type?.emit ?? 0, ...STEP.map((s) => lamp[i + s] - 1));
+      }
+      for (const step of [0, ...STEP]) {
+        const j = i + step;
+        if (step && !cells[j] && !patched.has(j)) continue;
+        const [a, b, c] = [j % sx, Math.floor(j / layerSize), Math.floor((j % layerSize) / sx)], key = `${a >> 4}|${b >> 4}|${c >> 4}|${under[j] === 1}`;
+        if (!patches.has(key)) patches.set(key, { cells: new Set() });
+        patches.get(key).cells.add(j);
+        redraw.add(key);
+        if (!patched.has(j)) { patched.add(j); fresh.add(j); }
+      }
+    }
+    fold(fresh);
+    return [...redraw].map((key) => {
+      builders = new Map();
+      for (const i of patches.get(key).cells) if (at(i)) draw(at(i), i, i % sx + lo[0], Math.floor(i / layerSize) + lo[1], Math.floor((i % layerSize) / sx) + lo[2]);
+      return { key, parts: geometries().map((part) => ({ ...part, under: key.endsWith("true") })) };
+    });
+  }
+
   return {
-    group: new THREE.Group(), texture: layers.texture(), parts, effects, dynamic, setState, lightAt,
+    group: new THREE.Group(), texture: layers.texture(), parts, effects, dynamic, setState, lightAt, change,
+    // What to give change() to bring a block back, and what a door or gate turns into (undefined: it does not move).
+    stateAt: (x, y, z) => cells[index(x, y, z)], twinOf: (x, y, z) => twins.get(cells[index(x, y, z)]),
+    propsAt: (x, y, z) => typeAt(x, y, z)?.props ?? {},
+    boxesOf: (state) => { const type = palette[stateOf(state) - 1]; return type?.solid ? type.boxes : []; },
     // The block at a place, e.g. "stone_bricks"; undefined for air.
     nameAt: (x, y, z) => typeAt(x, y, z)?.name,
     // Is this place below the plaza, and the openings between above and below.
@@ -686,6 +746,7 @@ class Builder {
     this.tex = bigger(this.tex, Uint16Array, 4);
     this.light = bigger(this.light, Uint8Array, 4);
     this.tint = bigger(this.tint, Uint8Array, 4);
+    this.cell = bigger(this.cell, Uint32Array, 0.25);
   }
 
   vertex(p, n, uv, layer, frames, wave, emit, light, shade, tint) {
@@ -699,9 +760,10 @@ class Builder {
     this.n += 1;
   }
 
-  // Split the quad along the brighter diagonal, or corner shading looks lopsided.
-  quad(flip) {
+  // Split the quad along the brighter diagonal, or corner shading looks lopsided. cell: the block it belongs to.
+  quad(flip, cell) {
     const i = this.n - 4;
+    this.cell[i / 4] = cell;
     if (flip) this.index.push(i + 1, i + 2, i + 3, i + 1, i + 3, i);
     else this.index.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }

@@ -648,6 +648,12 @@ a {
 .item-name.visible,
 .action-bar.visible { opacity: 1; transition-duration: 0s; }
 
+/* /title: the bottom of the big line is just above the middle of the screen, the small one below it. */
+.big-title { position: absolute; left: 0; right: 0; top: var(--cy); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0s linear; z-index: 44; }
+.big-title p { position: absolute; left: 0; right: 0; margin: 0; white-space: nowrap; font-size: calc(var(--px) * 8 * var(--k)); line-height: 1.25; text-shadow: calc(var(--px) * var(--k)) calc(var(--px) * var(--k)) 0 rgba(0, 0, 0, 0.75); }
+.big-title p:first-child { --k: var(--big, 4); bottom: 0; }
+.big-title p:last-child { --k: var(--small, 2); top: calc(var(--px) * 8); }
+
 /* What a slot of the hotbar is for: the game's item tooltip. */
 .item-card {
   position: absolute;
@@ -804,7 +810,7 @@ a {
 }
 
 /* Nothing lies over a panel while it is being read. */
-.reading :is(.chat, .action-bar, .item-name, .item-card, .stats, .toasts) { visibility: hidden; }
+.reading :is(.chat, .action-bar, .item-name, .item-card, .big-title, .stats, .toasts) { visibility: hidden; }
 
 /* ---------- The rest of the interface on touch screens ---------- */
 

@@ -143,6 +143,22 @@ for (const block of world.dynamic.values()) {
     world.group.add(state.group);
   }
 }
+// Puts other blocks into the world: [{ at: [x, y, z], to: a state of world.change }].
+const patches = new Map();
+function changeBlocks(list) {
+  for (const { key, parts } of world.change(list)) {
+    for (const mesh of patches.get(key) ?? []) {
+      mesh.removeFromParent(); mesh.geometry.dispose();
+      for (const group of [halves.above, halves.below]) { const i = group.indexOf(mesh); if (i >= 0) group.splice(i, 1); }
+      const i = glass.findIndex((pane) => pane.mesh === mesh); if (i >= 0) glass.splice(i, 1);
+    }
+    const meshes = parts.map(blockMesh);
+    patches.set(key, meshes);
+    if (meshes.length) world.group.add(...meshes);
+  }
+  halves.now = ""; // decide again what is drawn
+  renderer.shadowMap.needsUpdate = true;
+}
 scene.add(world.group);
 sky.setHeights(world.heights);
 sky.onShadowsNeeded(aimSun);
@@ -232,6 +248,7 @@ const game = {
   ticks: new Set(), frames: new Set(),
   onTick(fn) { game.ticks.add(fn); return () => game.ticks.delete(fn); }, // 20 times a second while the visitor plays
   onFrame(fn) { game.frames.add(fn); return () => game.frames.delete(fn); }, // fn(seconds since the last frame, seconds since the start)
+  // what features tell each other: snowball(at) where one has landed, bang(at) something loud, travelled(warp)
   // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered()
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
   emit, playing, respawn, face, showCard: () => showCard(),
@@ -246,6 +263,8 @@ const game = {
     block.states[name].group.visible = true;
     renderer.shadowMap.needsUpdate = true;
   },
+  changeBlocks,
+  now: () => Date.now(), // the clock of the world; checks set it to New Year's Eve
   capturePointer, releasePointer
 };
 for (const feature of features) await feature(game);
@@ -547,8 +566,8 @@ function point() {
   const onPanel = reader.update(delta, at);
   const found = at === null || reader.open ? null : interact.hit(at);
   const target = found?.target ?? null;
-  if (target !== pointedAt) { pointedAt = target; if (target?.label) gui.showItemName(target.label()); }
-  interact.showOutline(at === undefined ? found?.block : null);
+  if (target !== pointedAt) { pointedAt = target; if (target?.label) gui.showItemName(target.label()); target?.point?.(); }
+  interact.showOutline(at === undefined ? found?.block : null, target?.reach);
   crosshair.classList.toggle("interact", Boolean(onPanel || target) && at === undefined);
   canvas.style.cursor = (onPanel || target) && at ? "pointer" : "";
 }

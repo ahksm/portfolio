@@ -14,7 +14,8 @@ MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 OUT = Path(__file__).resolve().parent.parent / "assets/minecraft"
 KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", "textures/environment/",
         "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/",
-        "font/include/", "textures/particle/", "textures/entity/chest/ender.png", "textures/entity/shulker/shulker_purple.png",
+        "font/include/", "textures/particle/", "textures/entity/chest/ender.png", "textures/entity/chest/normal.png", "textures/entity/chest/christmas.png", "textures/entity/minecart.png",
+        "textures/entity/shulker/shulker_purple.png",
         # Creatures, for work/bundle-entities.mjs.
         "textures/misc/shadow.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
         "textures/entity/allay/", "textures/entity/bear/", "textures/entity/creeper/creeper.png", "textures/entity/snow_golem.png")

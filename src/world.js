@@ -25,7 +25,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9) };
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4) }; // frozen outside, the usual blue in the mine
 const WHITE = [1, 1, 1];
 // The green of Beta, for TextureLayers.dressed.
 const OLD_GREEN = {
@@ -38,7 +38,8 @@ const isGlass = (n) => /^glass$|_stained_glass$/.test(n);
 const isPane = (n) => /glass_pane$/.test(n);
 // Columns of bubbles are water that pushes up or pulls down.
 const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/.test(n); // plants under water stand in it
-const isFluid = (n) => n === "lava" || isWater(n);
+const isFluid = (n) => /^(lava|water|bubble_column.*)$/.test(n);
+const POOL = { tint: TINT.cave, emit: 0, liquid: "water", opaque: false }; // the water that a plant stands in
 // Snow falls past these onto what is below them.
 const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
@@ -427,12 +428,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   // ---- Block types: quads, collision, textures ----
   const layers = new TextureLayers(texturesBase);
   await entityTiles(layers, texturesBase);
-  const wanted = new Set(["block/water_still", "block/lava_still"]);
+  const wanted = new Set(["block/water_still", "block/water_flow", "block/lava_still"]);
   for (const type of palette) {
     const { name } = type;
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
     type.emit = emission(name, type.props);
-    type.liquid = isWater(name) ? "water" : type.fluid ? name : null;
+    type.liquid = isWater(name) || type.props?.waterlogged === "true" ? "water" : type.fluid ? name : null;
     type.tint = tintFor(name);
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
     type.quads = []; type.boxes = [];
@@ -607,7 +608,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     else if (type.pane) glassPane(type, i, x, y, z);
     else if (type.fluid) fluid(type, i, x, y, z);
     else {
-      if (type.liquid) fluid(type, i, x, y, z);
+      if (type.liquid) fluid(POOL, i, x, y, z);
       type.wave ??= type.leaves ? 1 : isPlant(type.name) ? 2 : type.name === "ice" ? 3 : 0;
       type.blinks ??= /^bulb/.test(type.name);
       // Every bulb blinks in its own rhythm, neighbours never together.
@@ -693,11 +694,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
 
   function fluid(type, i, x, y, z) {
     const top = at(i + layerSize)?.liquid === type.liquid ? 0.5 : 0.375;
-    const info = layers.info.get(`block/${type.liquid}_still`);
+    const still = layers.info.get(`block/${type.liquid}_still`), flow = type.props?.level === "8" ? layers.info.get("block/water_flow") : still; // a thin fall
+    const wet = type.liquid === "water" && type !== POOL && y < WINTER_FLOOR ? (type.inCave ??= { ...type, tint: TINT.cave }) : type;
     for (const f of GLASS_FACES) {
       const next = at(i + STEP[f.dir]);
       if ((next && next.liquid === type.liquid) || next?.opaque || (type.liquid === "water" && next?.name === "ice")) continue;
-      emit({ ...f, pos: f.pos.map(([a, b, c]) => [a, Math.min(b, top), c]), tint: type.liquid === "water" }, info, type, x, y, z);
+      emit({ ...f, pos: f.pos.map(([a, b, c]) => [a, Math.min(b, top), c]), tint: type.liquid === "water" }, f.dir > 1 ? flow : still, wet, x, y, z);
     }
   }
 

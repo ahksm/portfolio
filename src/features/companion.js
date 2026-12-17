@@ -81,7 +81,8 @@ export function companion(game) {
     return Boolean(behind);
   }
 
-  let side = 1, dodge = 0, check = 0, away = false;
+  // It begins on the left: from the spawn the two countdowns are on the right.
+  let side = -1, dodge = 0, check = 0, away = false;
   allay.think = (delta) => {
     const playing = Boolean(game.games?.running);
     if (playing !== away) { // no spectators: in a mini-game every block ahead counts

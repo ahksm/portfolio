@@ -9,7 +9,7 @@ export const SPAWN = { feet: [1, 52.55, 4], yaw: 180 };
 export const WARPS = [
   { id: "owner", section: "about", icon: "name_tag", feet: [4, 49.5, -8], yaw: 180,
     name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. akasymov stands beside it.", ru: "Ёлка на площади, рядом стоит сам akasymov." } },
-  { id: "projects", section: "projects", icon: "item_frame", feet: [-11, 49.5, 4], yaw: 90,
+  { id: "projects", section: "projects", icon: "item_frame", feet: [-13, 49.5, 4], yaw: 90,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. The seventh is waiting for yours.", ru: "Дома вокруг площади, по одному на проект. Седьмой ждёт ваш." } },
   { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 90,
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "The career mine: ride a minecart past every job.", ru: "Шахта карьеры: вагонетка едет мимо каждой работы." } },
@@ -54,12 +54,12 @@ export const BIRTHDAY = { at: [10, 59, -14.49], width: 7, height: 3, yaw: 0 };
 // the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
-  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-16.49, 55.5, 4], width: 5, height: 2, yaw: 270 }, door: { feet: [-12, 49.5, 4], yaw: 90 } },
+  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-16.49, 55.5, 4], width: 5, height: 2, yaw: 270 }, door: { feet: [-13, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
   { project: "anilay", villager: { feet: [-4, 49.5, -17], yaw: 0 }, sign: { at: [-1, 55.5, -17.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-5, 49.5, -14], yaw: 200 } },
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-11, 54.5, -15.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
   { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
-  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-11, 49.5, 14], yaw: 0 } },
+  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-11, 49.5, 16], yaw: 0 } },
   { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
 ];
 

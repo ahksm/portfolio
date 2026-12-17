@@ -18,7 +18,9 @@ export const isDripstone = (x, y, z) => DRIPSTONE.some(([a, b, r, low]) => y >= 
 export function rockAt(x, y, z, side) {
   if (isDripstone(x, y, z)) return "dripstone_block";
   const green = wave(x, y, z, 0.9);
-  if (green > { up: -2.4, side: 0.35, down: -0.35 }[side]) return "moss_block";
+  // The pillar around the shaft of the dropper stands in the middle of the garden: more moss on it, the lower the more.
+  const pillar = hypot(x - 1, z - 4) < 11 && y > 13 ? 0.35 + max(0, 34 - y) * 0.045 : 0;
+  if (green > { up: -2.4, side: 0.35, down: -0.35 }[side] - pillar) return "moss_block";
   return y + wave(x, y, z, 3) * 1.6 < 15 ? "deepslate" : "stone";
 }
 

@@ -66,7 +66,8 @@ export function createWay(world) {
         if (dy < 0 && (solid(tx, y + dy + 1, tz) || solid(tx, y + 1, tz) || (solid(tx, y, tz) && standAt(tx, y, tz) === null))) break; // a wall
         const b = node(tx, y + dy, tz);
         if (!b) continue;
-        if (b.feet - a.feet < 1.15 && a.feet - b.feet < FALL + 0.1) link(a, b, Math.hypot(dx, dz) * (name || b.name ? 1.8 : 1) + Math.abs(b.feet - a.feet) * 0.8);
+        const jump = b.feet - a.feet > 0.6 && !/_stairs$/.test(world.nameAt(tx, y + dy - 1, tz) ?? "") ? 2.5 : 0; // rather round by the steps than over a wall
+        if (b.feet - a.feet < 1.15 && a.feet - b.feet < FALL + 0.1) link(a, b, Math.hypot(dx, dz) * (name || b.name ? 1.8 : 1) + Math.abs(b.feet - a.feet) * 0.8 + jump);
         break;
       }
     }

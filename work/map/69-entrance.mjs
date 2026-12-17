@@ -120,4 +120,7 @@ export default function entrance(map) {
   map.set(22, FLOOR + 1, -6, "azalea"); map.set(24, FLOOR + 1, -6, "flowering_azalea");
   // A rail along the edge where the path to the station looks down into the cave.
   for (let x = 16; x <= 20; x += 1) if (!map.name(x, FLOOR, -5) && map.name(x, FLOOR, -4)) map.set(x, FLOOR + 1, -4, "dark_oak_fence");
+  for (const x of [16, 20]) if (/_fence$/.test(map.name(x, FLOOR + 1, -4) ?? "")) map.set(x, FLOOR + 2, -4, "lantern");
+  // Two torches of the old cave lost the rock they hung on when the dome was cut.
+  for (const [x, y, z] of [[14, 39, -1], [18, 39, -5]]) if (map.name(x, y, z) === "wall_torch") map.set(x, y, z, null);
 }

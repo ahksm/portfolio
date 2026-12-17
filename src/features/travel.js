@@ -2,7 +2,7 @@
 // portfolio. The first press says what is there, the second one takes the visitor to the
 // place, and once they are there the next one opens the section.
 import { pick, t } from "../lang.js";
-import { WARPS } from "../places.js";
+import { MINE, TOWER, WARPS } from "../places.js";
 
 const NEAR = 9; // blocks
 
@@ -30,6 +30,14 @@ export function travel(game) {
     return true;
   }
   game.travel = { to: go, isNear, warps: WARPS };
+
+  // Two advancements for getting somewhere: to the top of the tower, and through the hole in the plaza.
+  const [from, to] = MINE.hole;
+  game.onTick(() => {
+    const { x, y, z } = player.pos;
+    if (Math.abs(y - TOWER.feet[1]) < 2 && Math.hypot(x - TOWER.feet[0], z - TOWER.feet[2]) < 7) gui.award("tower");
+    if (!player.flying && y < from[1] - 1.5 && y > from[1] - 6 && x > from[0] - 0.5 && x < to[0] + 0.5 && z > from[2] - 0.5 && z < to[2] + 0.5) gui.award("hole");
+  });
 
   const hint = (name) => t(`travel.${name}${game.isTouch ? ".touch" : ""}`);
   game.warpItems = WARPS.filter((warp) => warp.section).map((warp) => ({

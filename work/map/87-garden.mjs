@@ -3,7 +3,7 @@
 // [warm=true] on a block: no snow stays on it; on water: it does not freeze and it steams (src/world.js).
 // What moves here is in src/features/onsen.js.
 import { ONSEN, PRESENTS } from "../../src/places.js";
-import { blend, chance } from "../map-lib.mjs";
+import { chance } from "../map-lib.mjs";
 
 const G = 49; // the ground of the garden
 // What the hill is made of and what grew on it; everything else belongs to a house.
@@ -118,6 +118,8 @@ const PLAN = {
   ]
 };
 const plan = (fn) => PLAN.rows.forEach((row, j) => [...row].forEach((c, i) => { if (!/[ .]/.test(c)) fn(c, PLAN.x + i, PLAN.z + j); }));
+// Is this the last column before the void?
+const around = (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => /[o. ]/.test(PLAN.rows[z + b - PLAN.z]?.[x + a - PLAN.x] ?? " ")));
 
 function terrace(map, { column, clear }) {
   // The fir that a storm of chance had put in the middle of the garden, and the one on the path.
@@ -135,7 +137,7 @@ function terrace(map, { column, clear }) {
     }
     const state = c === "d" ? (chance(x, 2, z, 322) < 0.2 ? "gravel" : paved(x, G, z)) : c === "p" ? paved(x, G, z) : c === "m" ? (chance(x, 3, z, 323) < 0.5 ? "moss_block" : "gravel") : null;
     column(x, z, G, state ? warm(state) : "grass_block", { deep: 4 });
-    if (!state) map.set(x, G - 1, z, "dirt");
+    if (!state && !around(x, z)) map.set(x, G - 1, z, "dirt"); // at the edge one sees the rock
   });
 }
 
@@ -155,17 +157,15 @@ function pool(map) {
 // ---- The bathhouse: dark posts, pale walls, open to the water ----
 function bathhouse(map, { clear, top }) {
   for (let x = 36; x <= 42; x += 1) for (let z = 17; z <= 25; z += 1) { clear(x, z, x === 36 ? 53 : 50, 58); if (x > 36 && x < 42) { map.set(x, G, z, rock(x, G, z)); if (!map.name(x, G - 1, z)) map.set(x, G - 1, z, rock(x, G - 1, z)); top.set(`${x},${z}`, G); } }
-  const wall = patches({ smooth_sandstone: 3, calcite: 2, white_terracotta: 1 }, 341);
+  const plaster = patches({ smooth_sandstone: 3, calcite: 2, white_terracotta: 1 }, 341);
   const post = "stripped_dark_oak_log", beam = (axis) => `stripped_dark_oak_log[axis=${axis}]`;
   for (const x of [37, 40]) for (const z of [18, 24]) { map.set(x, 50, z, "polished_andesite"); map.fill([x, 51, z], [x, 53, z], post); }
   // Floor, veranda, back and sides.
-  map.fill([38, 50, 19], [40, 50, 23], "birch_planks"); map.fill([41, 50, 19], [41, 50, 23], "spruce_slab[type=bottom]");
-  for (const z of [18, 24]) map.fill([41, 50, z], [41, 53, z], "dark_oak_fence");
-  map.fill([37, 50, 19], [37, 50, 23], "spruce_planks"); map.fill([37, 51, 19], [37, 51, 23], "spruce_planks"); map.fill([37, 52, 19], [37, 52, 23], wall); map.fill([37, 53, 19], [37, 53, 23], beam("z")); map.fill([40, 53, 19], [40, 53, 23], beam("z"));
-  for (const [z, out] of [[18, "north"], [24, "south"]]) {
-    map.fill([38, 50, z], [39, 50, z], "spruce_planks"); map.fill([38, 51, z], [39, 51, z], wall); map.fill([38, 52, z], [39, 52, z], "white_stained_glass_pane"); map.fill([38, 53, z], [39, 53, z], beam("x"));
-    for (const x of [38, 39]) map.set(x, 52, z + (out === "south" ? 1 : -1), `dark_oak_trapdoor[facing=${out},open=true,half=bottom]`);
-    map.set(39, 54, z, "spruce_planks"); // under the gable
+  map.fill([38, 50, 19], [40, 50, 23], "birch_planks"); map.fill([41, 50, 18], [41, 50, 24], "spruce_slab[type=bottom]");
+  map.fill([37, 50, 19], [37, 50, 23], "spruce_planks"); map.fill([37, 51, 19], [37, 51, 23], "spruce_planks"); map.fill([37, 52, 19], [37, 52, 23], plaster); map.fill([37, 53, 19], [37, 53, 23], beam("z")); map.fill([40, 53, 19], [40, 53, 23], beam("z"));
+  for (const z of [18, 24]) { // a window of paper under the gable, above the snow
+    map.fill([38, 50, z], [39, 51, z], "spruce_planks"); map.fill([38, 52, z], [39, 52, z], plaster); map.fill([38, 53, z], [39, 53, z], "white_stained_glass_pane");
+    map.set(39, 54, z, beam("x"));
   }
   // The roof: half a block a step, its corners lifted; where the snow has slid off one sees the shingles.
   const bare = (x, z) => (chance(x >> 1, 7, z >> 1, 343) < 0.3 ? ",warm=true" : "");
@@ -223,7 +223,6 @@ function things(map, { top }) {
   for (const [x, z, tall] of [[19, 14], [16, 26], [21, 28], [24, 32], [28, 32], [31, 31], [34, 28], [34, 31], [38, 31], [40, 27], [43, 29]]) toro(x, z, tall);
   map.set(47, G + 2, 24, "toro_low");
   // A low bamboo fence where the garden ends.
-  const around = (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => /[o. ]/.test(PLAN.rows[z + b - PLAN.z]?.[x + a - PLAN.x] ?? " ")));
   plan((c, x, z) => { if (/[sp]/.test(c) && z > 24 && x > 42 && around(x, z) && !map.name(x, G + 1, z)) { map.set(x, G, z, wall(x, G, z)); map.set(x, G + 1, z, "bamboo_fence"); } });
   map.set(46, 50, 27, "spruce_stairs[facing=west]"); map.set(46, 50, 26, "spruce_stairs[facing=west]");
   map.fill([45, 50, 27], [45, 52, 27], "bamboo_fence"); map.set(45, 53, 27, "onsen_umbrella");
@@ -233,6 +232,9 @@ function things(map, { top }) {
     if (y > 54) continue;
     for (let k = 1; k <= tall; k += 1) if (!map.name(x, y + k, z)) map.set(x, y + k, z, `bamboo[age=1,leaves=${k === tall || k === tall - 1 ? "large" : k === tall - 2 ? "small" : "none"}]`);
   }
+  // Petals of the cherry on the stones that are swept.
+  for (const [x, y, z, n, f] of [[22, 55, 30, 2, "north"], [24, 55, 31, 3, "east"], [27, 56, 30, 4, "south"], [28, 56, 31, 1, "west"], [30, 56, 30, 3, "north"], [32, 55, 29, 2, "east"], [33, 55, 30, 4, "west"], [34, 55, 29, 1, "south"]]) if (/stone|andesite/.test(map.name(x, y - 1, z) ?? "") && !map.name(x, y, z)) map.set(x, y, z, `pink_petals[flower_amount=${n},facing=${f}]`);
+  map.set(43, 50, 24, "onsen_bucket[facing=east]");
   const [x, y, z] = ONSEN.shishi;
   map.dynamic("shishi", [x, y, z], { up: "onsen_shishi_up[facing=east]", down: "onsen_shishi_down[facing=east]" });
 }
@@ -296,7 +298,7 @@ function models(map) {
   ] });
   // The bamboo that fills with water, tips over and knocks on a stone; the basin below it.
   const shishi = (angle) => ({
-    textures: { tube: "block/bamboo_block", end: "block/bamboo_block_top", wood: "block/stripped_bamboo_block", stone: "block/andesite", moss: "block/moss_block", water: "block/light_blue_concrete" },
+    textures: { tube: "block/bamboo_block", end: "block/bamboo_block_top", wood: "block/stripped_bamboo_block", stone: "block/andesite", moss: "block/moss_block", water: "block/packed_ice" },
     elements: [
       box([2, 0, 1], [14, 5, 3], "#stone"), box([2, 0, 13], [14, 5, 15], "#stone"), box([1, 0, 3], [3, 5, 13], "#stone"), box([13, 0, 3], [15, 5, 13], "#moss"), box([3, 0, 3], [13, 3.6, 13], "#water"),
       box([4.6, 4, 7], [5.6, 12, 8.4], "#wood"), box([10.4, 4, 7], [11.4, 12, 8.4], "#wood"), box([5.6, 9.4, 7.2], [10.4, 10.2, 8.2], "#wood"),
@@ -305,4 +307,3 @@ function models(map) {
   });
   map.define("onsen_shishi_up", shishi(-22)); map.define("onsen_shishi_down", shishi(24));
 }
-void blend;

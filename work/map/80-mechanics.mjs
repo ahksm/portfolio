@@ -13,6 +13,12 @@ export default function mechanics(map) {
   map.define("notice_sign", { textures: { wood: "block/spruce_planks" }, elements: [all([7.3, 0, 7.3], [8.7, 9.3, 8.7]), all([0, 9.3, 7.3], [16, 17.3, 8.7])] });
   for (const [x, y, z, facing] of NOTICES) map.set(x, y, z, `notice_sign[facing=${facing}]`);
 
+  // Whoever falls into the hole should reach the lake: a frame over the rails stood in the way.
+  map.fill([-12, 18, 14], [-10, 23, 14], (x, y, z) => (/^(spruce_(fence|planks|slab)|stripped_spruce_log)/.test(map.name(x, y, z) ?? "") && !(x === -11 && y < 20) ? null : undefined));
+  map.set(-10, 22, 15, null); // its torch
+  const [[hx, , hz], [gx, , gz]] = MINE.hole;
+  map.fill([hx, 5, hz], [gx, 48, gz], (x, y, z) => { const name = map.name(x, y, z); if (name) console.log(`  out of the way of the hole: ${name} at ${x}, ${y}, ${z}`); return name ? null : undefined; });
+
   // Ores of the forge and of the wall of commits, and what is left of a mined one.
   map.need("deepslate", "deepslate_coal_ore", "deepslate_iron_ore", "deepslate_gold_ore", "deepslate_emerald_ore", "deepslate_diamond_ore", "deepslate_redstone_ore", "bedrock");
   map.need("chest", "redstone_lamp[lit=true]", "redstone_lamp[lit=false]");

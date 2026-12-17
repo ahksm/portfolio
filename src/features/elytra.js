@@ -22,7 +22,7 @@ const FAR_ENOUGH = 60; // blocks, all flights together
 export function elytra(game) {
   const { player, camera, interact, audio, gui, world, particles, isTouch } = game;
   const [x, y, z] = TOWER.elytra, full = world.stateAt(x, y, z);
-  let opened = 0, flown = 0, total = 0, best = 0, falling = 0, told = false, advised = false, roll = 0, yaw = null;
+  let opened = 0, flown = 0, total = 0, best = 0, falling = 0, up = false, told = false, advised = false, roll = 0, yaw = null;
 
   interact.addTarget({
     at: [x, y + 0.45, z], size: [1, 1.9, 0.7], // the whole stand: between its bars there is air
@@ -46,6 +46,7 @@ export function elytra(game) {
   });
 
   game.onTick(() => {
+    if (!up && player.onGround && player.pos.y > TOWER.feet[1] - 0.6 && Math.hypot(player.pos.x - TOWER.feet[0], player.pos.z - TOWER.feet[2]) < 14) { up = true; gui.award("tower"); }
     if (player.gliding) {
       const step = player.pos.distanceTo(player.prevPos);
       flown += step; total += step;

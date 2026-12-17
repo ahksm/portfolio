@@ -25,10 +25,11 @@ import { presents } from "./presents.js";
 import { elytra } from "./elytra.js";
 import { blocks } from "./blocks.js";
 import { forge } from "./forge.js";
+import { hole } from "./hole.js";
 import { signs } from "./signs.js";
 import { commits } from "./commits.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, drops, presents, elytra, signs, blocks, forge, commits, things, compass, consoleCommands
+  companion, minecart, snowballs, fireworks, drops, presents, elytra, signs, blocks, forge, hole, commits, things, compass, consoleCommands
 ];

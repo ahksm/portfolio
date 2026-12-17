@@ -37,21 +37,8 @@ export function presents(game) {
   const { entities, particles, audio, interact, gui, player, world } = game;
   if (!entities) return;
   const wrapped = game.festive, MOST = PRESENTS.length;
-  // The game keeps the sheets of chests upside down, the creatures of the site have theirs the right way up.
-  const source = wrapped ? "entity/chest/christmas" : "entity/chest/normal", skin = `${source}:up`;
-  image(`${game.textures}/${source}.png`).then((sheet) => entities.paint(skin, 64, 64, (context) => {
-    const take = (x, y, w, h, tx, ty, flip = false) => {
-      context.save();
-      context.translate(tx, ty + (flip ? h : 0)); context.scale(1, flip ? -1 : 1);
-      context.drawImage(sheet, x, y, w, h, 0, 0, w, h);
-      context.restore();
-    };
-    for (const [u, v, w, h] of [[0, 0, 14, 5], [0, 19, 14, 10]]) { // the lid and what is below it
-      take(u + w * 2, v, w, w, u + w, v); take(u + w, v, w, w, u + w * 2, v);
-      take(u, v + w, w * 4, h, u, v + w, true);
-    }
-    take(0, 0, 6, 5, 0, 0); // the lock
-  })).then(() => { for (const { body } of chests) { body.skin = skin; body.visible = true; } });
+  const skin = chestSkin(game, wrapped ? "entity/chest/christmas" : "entity/chest/normal");
+  skin.then((name) => { for (const { body } of chests) { body.skin = name; body.visible = true; } });
 
   const free = PRESENTS.filter(({ at }) => !world.solidAt(...at));
   game.changeBlocks(free.map(({ at }) => ({ at, to: "chest" })));
@@ -114,4 +101,24 @@ export function presents(game) {
     }
   });
   game.presents = { chests, open, get found() { return progress.presents.length; }, most: MOST };
+}
+
+// The game keeps the sheets of chests upside down, the creatures of the site have theirs the right way up.
+// Paints such a sheet once more and promises the name of the skin.
+export async function chestSkin({ entities, textures }, source) {
+  const skin = `${source}:up`, sheet = await image(`${textures}/${source}.png`);
+  entities.paint(skin, 64, 64, (context) => {
+    const take = (x, y, w, h, tx, ty, flip = false) => {
+      context.save();
+      context.translate(tx, ty + (flip ? h : 0)); context.scale(1, flip ? -1 : 1);
+      context.drawImage(sheet, x, y, w, h, 0, 0, w, h);
+      context.restore();
+    };
+    for (const [u, v, w, h] of [[0, 0, 14, 5], [0, 19, 14, 10]]) { // the lid and what is below it
+      take(u + w * 2, v, w, w, u + w, v); take(u + w, v, w, w, u + w * 2, v);
+      take(u, v + w, w * 4, h, u, v + w, true);
+    }
+    take(0, 0, 6, 5, 0, 0); // the lock
+  });
+  return skin;
 }

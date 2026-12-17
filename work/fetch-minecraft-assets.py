@@ -14,7 +14,10 @@ MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 OUT = Path(__file__).resolve().parent.parent / "assets/minecraft"
 KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", "textures/environment/",
         "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/",
-        "font/include/", "textures/particle/flame.png", "textures/entity/chest/ender.png", "textures/entity/shulker/shulker_purple.png")
+        "font/include/", "textures/particle/", "textures/entity/chest/ender.png", "textures/entity/shulker/shulker_purple.png",
+        # Creatures, for work/bundle-entities.mjs.
+        "textures/misc/shadow.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
+        "textures/entity/allay/", "textures/entity/bear/", "textures/entity/creeper/creeper.png", "textures/entity/snow_golem.png")
 
 def get(url):
     with urllib.request.urlopen(url, timeout=300) as r:
@@ -39,13 +42,31 @@ with zipfile.ZipFile(io.BytesIO(jar)) as z:
 
 # The Java game has no touch controls: those come from Mojang's sample pack of the
 # Bedrock (Pocket) edition, pinned to one commit.
-BEDROCK = "https://raw.githubusercontent.com/Mojang/bedrock-samples/8f675ac1018d3c170a8cc1027421275c7867ad2b/resource_pack/textures/"
+PACK = "https://raw.githubusercontent.com/Mojang/bedrock-samples/8f675ac1018d3c170a8cc1027421275c7867ad2b/resource_pack/"
+BEDROCK = PACK + "textures/"
 TOUCH = {f"gui/controls/{name}{state}": f"gui/controls/{name}{state}" for state in ("", "_pressed") for name in (
     "up", "down", "left", "right", "up_left", "up_right", "jump", "sneak", "sneak_dpad", "flyingascend", "flyingdescend")}
 TOUCH["ui/pause_icon"] = "gui/controls/pause_icon"
 (OUT / "textures/gui/controls").mkdir(parents=True, exist_ok=True)
 for source, name in TOUCH.items():
     (OUT / f"textures/{name}.png").write_bytes(get(f"{BEDROCK}{source}.png"))
+    count += 1
+
+# The jar keeps the shapes of creatures in its code, so those come from the sample pack
+# as well, with the skins that differ from the jar's: foxes, rabbits and the young ones.
+# work/bundle-entities.mjs makes one picture and one small JSON of it.
+CATS = ("white", "tuxedo", "redtabby", "siamese", "britishshorthair", "calico", "persian", "ragdoll", "tabby", "jellie", "allblackcat")
+RABBITS = ("brown", "white", "black", "gold", "salt", "toast", "white_splotched")
+ENTITIES = [f"models/entity/{name}.geo.json" for name in ("allay", "cat", "baby_cat", "creeper", "fox", "baby_fox", "humanoid.custom",
+            "parrot", "polar_bear", "baby_polar_bear", "rabbit.v2", "baby_rabbit", "snow_golem", "villager_v2", "wolf", "baby_wolf")]
+ENTITIES += ["animations/rabbit.v2.animation.json"]
+ENTITIES += [f"textures/entity/{name}.png" for name in (
+    *(f"cat/{cat}_baby" for cat in CATS), *(f"rabbit/rabbit_{coat}{age}" for coat in RABBITS for age in ("", "_baby")),
+    "fox/fox", "fox/arctic_fox", "fox/fox_baby", "fox/fox_snow_baby", "fox/fox_snow_sleep_baby", "wolf/wolf_baby", "polar_bear/polar_bear_baby")]
+for name in ENTITIES:
+    target = OUT / "entities" / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(get(PACK + name))
     count += 1
 for kind in ("block", "item"):
     d = OUT / "textures" / kind

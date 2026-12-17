@@ -38,7 +38,7 @@ export function noise(x, y, z, s = 0) {
   return sum;
 }
 
-// The geode in the middle of the vault, right under the purple glass of the spawn: a shell that is broken open below.
+// The geode in the middle of the vault, right under the pavilion of the spawn: a shell that is broken open below.
 export const GEODE = { at: [0, 47, 1], r: 9 };
 export const geodeAt = (x, y, z) => hypot(x - GEODE.at[0], (y - GEODE.at[1]) * 1.18, z - GEODE.at[2]) + (noise(x / 3, y / 3, z / 3, 41) - 0.5) * 1.1;
 

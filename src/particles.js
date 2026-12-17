@@ -46,6 +46,7 @@ const KINDS = {
   sweep: { frames: series("sweep", 0, 7), life: () => 4, size: () => 1, drag: 1, speed: 0, count: 1 },
   petal: { frames: series("cherry", 0, 11), still: true, life: () => between(120, 200), size: () => between(0.05, 0.075), drag: 0.98, fall: 0.03, speed: 0.02, sway: 0.004, collide: true, count: 3, spread: 1 },
   firefly: { frames: ["particle/firefly"], life: () => between(40, 80), size: () => 0.1, drag: 0.96, speed: 0.02, glow: 1, fade: 0.5, count: 3, spread: 1 },
+  thrown: { frames: ["particle/flash"], life: () => 1e6, size: () => 0.25, drag: 1, speed: 0, count: 1 }, // an item in the air; whoever throws it moves it
   crumb: { life: () => 4 / between(0.1, 1) + 4, size: () => between(0.05, 0.1), drag: 0.98, fall: 1, speed: 0.08, rise: 0.1, collide: true, count: 12, spread: 0.3 } // a piece of an item or a block
 };
 
@@ -135,11 +136,13 @@ export function createParticles({ scene, camera, world, entities }) {
   // ---- Fireworks: the shapes of the game's firework stars ----
   const STAR = [[0, 1], [0.3455, 0.309], [0.9511, 0.309], [0.3795918367346939, -0.12653061224489795], [0.6122448979591837, -0.8040816326530612], [0, -0.35918367346938773]];
   const CREEPER = [[0, 0.2], [0.2, 0.2], [0.2, 0.6], [0.6, 0.6], [0.6, 0.2], [0.2, 0.2], [0.2, 0], [0.4, 0], [0.4, -0.6], [0.2, -0.6], [0.2, -0.4], [0, -0.4]];
-  // shape: "ball", "large", "star", "creeper" or "burst"; colors and fades: 0xrrggbb; trail and twinkle as in the game.
-  function firework(at, { shape = "ball", colors = [0xff4040, 0xffd040], fades, trail = false, twinkle = false, scale = 1 } = {}) {
+  // shape: "ball", "large", "star", "creeper" or "burst"; colors and fades: 0xrrggbb; trail and twinkle as in the game;
+  // dense: the share of the sparks that is drawn.
+  function firework(at, { shape = "ball", colors = [0xff4040, 0xffd040], fades, trail = false, twinkle = false, scale = 1, dense = 1 } = {}) {
     const [x, y, z] = point(at), pick = (list) => list[Math.floor(random() * list.length)];
     const shot = (vx, vy, vz) => {
-      const p = spawn(KINDS.spark, x, y, z, { velocity: [vx, vy, vz], speed: 0, color: pick(colors), fade: fades && pick(fades), trail, twinkle, glow: 2, size: 1.5 * scale });
+      if (dense < 1 && random() > dense) return;
+      const p = spawn(KINDS.spark, x, y, z, { velocity: [vx, vy, vz], speed: 0, color: pick(colors), fade: fades && pick(fades), trail, twinkle, glow: 2, size: (dense < 1 ? 1.8 : 1.5) * scale });
       if (p) p.vy = vy;
     };
     const ball = (speed, steps) => {

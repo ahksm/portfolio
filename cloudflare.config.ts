@@ -1,4 +1,4 @@
-import { bindings, defineConfig, triggers } from "cf/config";
+import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 // Static files plus a small Worker. `npm run build` writes both to .cloudflare/output/,
 // `npm run deploy` uploads them.
@@ -21,6 +21,7 @@ export default defineConfig({
       VISIT_LIMIT: bindings.rateLimit({ namespace: "7002", simple: { limit: 20, period: 60 } }),
       PLAYER_LIMIT: bindings.rateLimit({ namespace: "7003", simple: { limit: 40, period: 60 } }) // names and results
     },
+    exports: { OwnModel: exports.durableObject({ storage: "sqlite" }) }, // the line to a model of akasymov's own (worker/own.js)
     triggers: [triggers.scheduled({ schedule: "17 3 * * *" })] // old rows go
   }
 });

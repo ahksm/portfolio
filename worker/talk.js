@@ -1,14 +1,15 @@
 // POST /api/talk { who, lang, visit?, now?, messages: [{ me: true | false, text }] } -> { text, deeds: [[name, word?], ...], picture? }.
 // now: what is going on around the visitor, [time, weather, what the one asked is doing]; deeds: see worker/deeds.js.
-// A villager answers through Workers AI. Qwen speaks the better Russian but is often busy, so
-// after a few seconds Gemma is asked too and the first good answer wins. Whatever goes wrong is
-// answered with an error, and the page falls back to its own lines.
+// A villager answers through a model of akasymov's own (worker/own.js) if its computer is on the line, else through Workers AI:
+// Qwen speaks the better Russian but is often busy, so after a few seconds Gemma is asked too. The first good answer wins.
+// Whatever goes wrong is answered with an error, and the page falls back to its own lines.
 import { deedsIn, written } from "./deeds.js";
+import { own } from "./own.js";
 import { PEOPLE, instructions } from "./people.js";
 
-const QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26b-a4b-it";
-// Both models together stay below the free 10,000 neurons a day: a reply costs about 125 with Qwen and 27 with Gemma.
-const DAILY = { qwen: 40, all: 200, visit: 60 };
+const OWN = "own", QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26b-a4b-it";
+// Qwen and Gemma together stay below the free 10,000 neurons a day: a reply costs about 125 with Qwen and 27 with Gemma.
+const DAILY = { qwen: 40, cloud: 200, all: 1500, visit: 120 };
 const PATIENCE = 4500, LIMIT = 13000; // ms: before Gemma is asked as well; before the visitor hears nothing more
 const NOW = [
   { day: "it is day", sunset: "the sun is going down", night: "it is night" }, { clear: "clear sky", snow: "it snows", thunder: "a thunderstorm" },
@@ -41,31 +42,39 @@ export function tidy(text, who, question) {
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   if (/HOW TO ANSWER|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b|You play one character/i.test(line)) return ""; // its instructions
+  if (/^(the|this) (visitor|user)\b|\bI should\b/i.test(line)) return ""; // thinks aloud
   if (line.length > 320) { const end = Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark, 300))); line = end > 80 ? line.slice(0, end + 1) : `${line.slice(0, 300)}…`; }
   return line;
 }
 
-async function ask(env, model, { who, lang, messages, now }) {
-  const result = await env.AI.run(model, {
-    messages: [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `${now ? `(Right now ${now}.)\n` : ""}${messages.at(-1).content}` }],
-    max_completion_tokens: 220, temperature: 0.8, chat_template_kwargs: { enable_thinking: false }
-  });
-  const { text, deeds } = deedsIn(String(result?.choices?.[0]?.message?.content ?? result?.response ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), who);
-  const line = tidy(text, who, messages.at(-1).content) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
+const prompt = ({ who, lang, messages, now }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `${now ? `(Right now ${now}.)\n` : ""}${messages.at(-1).content}` }];
+
+async function ask(env, model, talk) {
+  let said;
+  if (model === OWN) said = await env.OWN(prompt(talk));
+  else {
+    const result = await env.AI.run(model, { messages: prompt(talk), max_completion_tokens: 220, temperature: 0.8, chat_template_kwargs: { enable_thinking: false } });
+    said = result?.choices?.[0]?.message?.content ?? result?.response;
+  }
+  const { text, deeds } = deedsIn(String(said ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), talk.who);
+  const line = tidy(text, talk.who, talk.messages.at(-1).content) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
   if (!line) throw new Error(`${model}: nothing usable`);
   return { line, deeds, model };
 }
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
-/** The first good answer of the two; qwen: false if its share of the day is used up. */
-export async function reply(env, talk, { qwen = true, patience = PATIENCE, limit = LIMIT } = {}) {
-  let hurry, answered = false;
-  const refused = new Promise((done) => { hurry = done; });
-  const first = qwen ? ask(env, QWEN, talk).then((said) => { answered = true; return said; }) : Promise.reject(new Error("the day's share of Qwen is used up"));
-  first.catch(() => hurry());
-  const second = Promise.race([wait(patience), refused]).then(() => { if (answered) throw new Error("not needed"); return ask(env, GEMMA, talk); });
-  return Promise.race([Promise.any([first, second]), wait(limit).then(() => { throw new Error("too slow"); })]);
+/** The first good answer. They are asked one after the other: the next one as soon as the one before has failed or takes too long. */
+export async function reply(env, talk, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
+  const models = [env.OWN && OWN, qwen && QWEN, gemma && GEMMA].filter(Boolean), answers = [];
+  let answered = false, turn = Promise.resolve();
+  for (const model of models) {
+    const before = turn;
+    const answer = before.then(() => { if (answered) throw new Error("not needed"); return ask(env, model, talk); }).then((said) => { answered = true; return said; });
+    answers.push(answer);
+    turn = Promise.race([before.then(() => wait(patience)), answer.catch(() => {})]);
+  }
+  return Promise.race([Promise.any(answers), wait(limit).then(() => { throw new Error("too slow"); })]);
 }
 
 export async function talk(request, env, ctx) {
@@ -78,19 +87,19 @@ export async function talk(request, env, ctx) {
   const visit = /^[\w-]{16,40}$/.test(body.visit) ? body.visit : null;
 
   const day = new Date().setUTCHours(0, 0, 0, 0); // the free share is counted by UTC days
-  const used = await env.DB?.prepare("SELECT COUNT(*) AS \"all\", SUM(model = 'qwen') AS qwen, SUM(visit = ?) AS visit FROM talks WHERE at >= ?").bind(visit, day).first()
+  const used = await env.DB?.prepare("SELECT COUNT(*) AS \"all\", SUM(model = 'qwen') AS qwen, SUM(model <> 'own') AS cloud, SUM(visit = ?) AS visit FROM talks WHERE at >= ?").bind(visit, day).first()
     .catch((error) => { console.warn("talk:", error.message); return null; });
   if (used?.all >= DAILY.all || used?.visit >= DAILY.visit) return sorry("enough for today", 429);
 
   const started = Date.now();
   let said;
-  try { said = await reply(env, asked, { qwen: !(used?.qwen >= DAILY.qwen) }); }
+  try { said = await reply({ AI: env.AI, OWN: own(env, ctx) }, asked, { qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) }); }
   catch (error) {
     console.warn("talk:", error.errors?.map((e) => e.message).join("; ") ?? error.message);
     return sorry("nobody answers", 503);
   }
   if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO talks (visit, at, who, question, answer, model, ms) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(visit, started, asked.who, asked.messages.at(-1).content, said.line + written(said.deeds), said.model === QWEN ? "qwen" : "gemma", Date.now() - started).run()
+    .bind(visit, started, asked.who, asked.messages.at(-1).content, said.line + written(said.deeds), { [OWN]: "own", [QWEN]: "qwen", [GEMMA]: "gemma" }[said.model], Date.now() - started).run()
     .catch((error) => console.warn("talk:", error.message)));
   return Response.json({ text: said.line, deeds: said.deeds }, { headers: { "Cache-Control": "no-store" } });
 }

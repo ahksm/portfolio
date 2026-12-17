@@ -2,6 +2,7 @@
 // for /api/... and for addresses that have no file.
 import { collect, complete } from "./github.js";
 import { name, score, scores, tidy } from "./players.js";
+import { OwnModel, line } from "./own.js";
 import { talk } from "./talk.js";
 import { forget, visit } from "./visits.js";
 
@@ -42,12 +43,14 @@ async function github(request, env, ctx) {
   return data ? answer(data) : Response.json({ error: "GitHub is unavailable" }, { status: 502, headers: { "Cache-Control": "no-store" } });
 }
 
+export { OwnModel };
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/github") {
       return request.method === "GET" ? github(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
+    if (pathname === "/api/own") return line(request, env, ctx);
     if (pathname === "/api/scores") {
       return request.method === "GET" ? scores(env) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }

@@ -482,7 +482,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         const t = at(j);
         if (j < 0 || under[j] || t?.stopsLight || t?.glass) continue;
         if (j >= lid && sky[j]) { // daylight comes in here: an opening
-          if (under[j] !== 2) mouths.push([j % sx + lo[0], Math.floor(j / layerSize) + lo[1], Math.floor((j % layerSize) / sx) + lo[2]]);
+          if (under[j] !== 2) mouths.push([j % sx + lo[0], Math.floor(j / layerSize) + lo[1], Math.floor((j % layerSize) / sx) + lo[2], sky[j]]);
           under[j] = 2; continue;
         }
         under[j] = 1; queue.push(j);

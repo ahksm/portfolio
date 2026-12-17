@@ -116,20 +116,19 @@ function blockMesh({ kind, geometry, centers, under }) {
   return mesh;
 }
 world.group.add(...world.parts.map(blockMesh));
-// Dark lids on the openings between the two halves, for when the half behind them is not drawn.
-const lids = new THREE.InstancedMesh(new THREE.BoxGeometry(0.99, 0.99, 0.99), new THREE.MeshBasicMaterial({ color: 0x05060a }), world.mouths.length);
-world.mouths.forEach(([x, y, z], i) => lids.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y - 0.2, z)));
+// Deep in the mine the surface is not drawn. Openings into dark cavities of the hills get black lids
+// for that time; through the ones under the open sky the sky itself is seen.
+const dark = world.mouths.filter(([, , , daylight]) => daylight < 12);
+const lids = new THREE.InstancedMesh(new THREE.BoxGeometry(0.99, 0.99, 0.99), new THREE.MeshBasicMaterial({ color: 0x05060a }), dark.length);
+dark.forEach(([x, y, z], i) => lids.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y - 0.2, z)));
 world.group.add(lids);
-// Only the half that can be seen is drawn; near an opening it is both.
 function showHalves() {
-  const { x, y, z } = camera.position, below = world.under(x, y, z) || y < 47;
-  const near = world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < (below ? 18 : 9));
-  if (halves.now === `${below}${near}`) return;
-  halves.now = `${below}${near}`;
-  const inside = world.under(x, y, z);
-  for (const mesh of halves.below) mesh.visible = below || near;
-  for (const mesh of halves.above) mesh.visible = !inside || near;
-  lids.visible = !near;
+  const { x, y, z } = camera.position;
+  const deep = world.under(x, y, z) && !world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 18);
+  if (halves.deep === deep) return;
+  halves.deep = deep;
+  for (const mesh of halves.above) mesh.visible = !deep;
+  lids.visible = deep;
   renderer.shadowMap.needsUpdate = true;
 }
 world.group.add(...await buildBanners({ banners, center: data.center, world, textures: TEXTURES }));

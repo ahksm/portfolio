@@ -30,8 +30,9 @@ import { birthday } from "./birthday.js";
 import { signs } from "./signs.js";
 import { commits } from "./commits.js";
 import { nostalgia } from "./nostalgia.js";
+import { herobrine } from "./herobrine.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, drops, presents, elytra, signs, blocks, forge, hole, birthday, commits, nostalgia, things, compass, consoleCommands
+  companion, minecart, snowballs, fireworks, drops, presents, elytra, signs, blocks, forge, hole, birthday, commits, nostalgia, herobrine, things, compass, consoleCommands
 ];

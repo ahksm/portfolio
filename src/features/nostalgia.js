@@ -68,7 +68,7 @@ export function nostalgia(game) {
     renderer.shadowMap.needsUpdate = true; // leaves have other holes
     look.of = old?.icon ?? null;
     gui.refreshHotbar();
-    document.body.classList.toggle("old", Boolean(old));
+    document.body.classList.toggle("beta", Boolean(old));
     const version = document.querySelector(".title-version");
     version.dataset.t = old ? "title.version.old" : "title.version";
     version.textContent = t(version.dataset.t);

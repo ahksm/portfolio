@@ -1044,21 +1044,22 @@ button.cell { cursor: pointer; }
 @keyframes portal { to { background-position-y: 100%; } }
 
 /* The dirt of every old loading screen, with the thin bar below the words. */
-.old-loading { position: fixed; inset: 0; z-index: 72; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--px) * 12); text-align: center; background: #202020 url(../assets/minecraft/textures/block/dirt.png) 0 0 / calc(var(--px) * 32); background-blend-mode: multiply; image-rendering: pixelated; }
+.old-loading { position: fixed; inset: 0; z-index: 72; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--px) * 12); text-align: center; background: #404040 url(../assets/minecraft/textures/block/dirt.png) 0 0 / calc(var(--px) * 32); background-blend-mode: multiply; image-rendering: pixelated; }
 .old-loading p { margin: 0; }
 .old-loading i { width: calc(var(--px) * 100); height: calc(var(--px) * 2); background: linear-gradient(#80ff80, #80ff80) 0 0 / 0 100% no-repeat #808080; animation: old-loading var(--time) linear forwards; }
 @keyframes old-loading { to { background-size: 100% 100%; } }
 
 .old-version { display: none; position: absolute; top: calc(var(--px) * 2 + var(--top)); left: calc(var(--px) * 2 + var(--left)); margin: 0; }
-.old .old-version { display: block; }
+.beta .old-version { display: block; }
 /* Beta 1.7.3 knew neither hunger nor experience; the hearts sat right on the hotbar. */
-.old :is(.hunger, .xp) { display: none; }
-.old .hearts { bottom: calc(var(--px) * 24); }
-.old .button:is(:active, :focus-visible) { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
-.old .menu { background: linear-gradient(rgba(16, 16, 16, 0.75), rgba(16, 16, 16, 0.82)); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.old:has(.title-screen:not([hidden])) .menu { background: url(../assets/minecraft/textures/old/menu_background.png) 0 0 / calc(var(--px) * 32); image-rendering: pixelated; }
+.beta :is(.hunger, .xp) { display: none; }
+@media (orientation: landscape) { .touch.beta .chat:not(.open) .chat-log { top: calc(var(--top) + 4px + var(--px) * 11); } }
+.beta .hearts { bottom: calc(var(--px) * 24); }
+.beta .button:is(:active, :focus-visible) { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
+.beta .menu { background: linear-gradient(rgba(16, 16, 16, 0.75), rgba(16, 16, 16, 0.82)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.beta:has(.title-screen:not([hidden])) .menu { background: url(../assets/minecraft/textures/old/menu_background.png) 0 0 / calc(var(--px) * 32); image-rendering: pixelated; }
 @media (hover: hover) {
-  .old .button:not(:disabled):hover { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
-  .old .slider:hover input::-webkit-slider-thumb { background-image: url(../assets/minecraft/textures/old/slider_handle_highlighted.png); }
-  .old .slider:hover input::-moz-range-thumb { background-image: url(../assets/minecraft/textures/old/slider_handle_highlighted.png); }
+  .beta .button:not(:disabled):hover { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
+  .beta .slider:hover input::-webkit-slider-thumb { background-image: url(../assets/minecraft/textures/old/slider_handle_highlighted.png); }
+  .beta .slider:hover input::-moz-range-thumb { background-image: url(../assets/minecraft/textures/old/slider_handle_highlighted.png); }
 }

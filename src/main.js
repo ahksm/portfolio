@@ -269,7 +269,7 @@ const game = {
   die() { dead = true; audio.play("hurt"); gui.chat(t("death.kill", t("chat.player"))); gui.open("death"); },
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
-  warp(feet, yaw) { player.place(...feet); if (yaw !== undefined) face(yaw); },
+  warp(feet, yaw, pitch = 0) { player.place(...feet); if (yaw !== undefined) face(yaw, pitch); },
   // Puts a changing block (data.dynamic) into one of its states.
   setBlock(id, name) {
     const before = world.dynamic.get(id)?.state, block = world.setState(id, name);

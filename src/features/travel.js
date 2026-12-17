@@ -20,7 +20,7 @@ export function travel(game) {
     game.close();
     fade.classList.add("show");
     window.setTimeout(() => {
-      game.warp(warp.feet, warp.yaw);
+      game.warp(warp.feet, warp.yaw, warp.pitch);
       audio.play("teleport");
       fade.classList.remove("show");
       busy = false;

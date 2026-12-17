@@ -270,8 +270,8 @@ function modelQuads({ elements, textures }, rx, ry, uvLock, lift) {
   return quads;
 }
 
-// Collision boxes of a model, in cell units around the centre.
-function modelBoxes(model, rx, ry, tall) {
+// Collision boxes of a model, in cell units around the centre. Also used by work/check-parkour.mjs.
+export function modelBoxes(model, rx, ry, tall) {
   return model.elements.map(({ from, to }) => {
     const a = rotate(rotate(from.map((v) => v - 8), "x", -rx), "y", -ry), b = rotate(rotate(to.map((v) => v - 8), "x", -rx), "y", -ry);
     const lo = a.map((v, i) => Math.min(v, b[i]) / PX), hi = a.map((v, i) => Math.max(v, b[i]) / PX);
@@ -288,7 +288,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):

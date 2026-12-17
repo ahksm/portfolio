@@ -2,12 +2,12 @@
 // y is the block's own height, so someone standing on block y has their feet at y + 0.5).
 // work/map/*.mjs build these places, src/features/*.js put life into them.
 // yaw: degrees as in the game, 0 = south (+z), 90 = west (-x), 180 = north (-z), 270 = east (+x).
-export const SPAWN = { feet: [1, 52.55, 4], yaw: 180 };
+export const SPAWN = { feet: [0.5, 52.55, 4], yaw: 180 }; // half a block beside the middle: from there both countdowns are in view
 
 // Everywhere a visitor can be in one click: the hotbar (entries with a `section`, in this order),
-// the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, section, game }.
+// the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, pitch (minus is up), section, game }.
 export const WARPS = [
-  { id: "owner", section: "about", icon: "name_tag", feet: [4, 49.5, -8], yaw: 180,
+  { id: "owner", section: "about", icon: "name_tag", feet: [7, 49.5, -5], yaw: 180, pitch: -8,
     name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. akasymov stands beside it.", ru: "Ёлка на площади, рядом стоит сам akasymov." } },
   { id: "projects", section: "projects", icon: "item_frame", feet: [-11, 49.5, 4], yaw: 90,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. The seventh is waiting for yours.", ru: "Дома вокруг площади, по одному на проект. Седьмой ждёт ваш." } },

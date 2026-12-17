@@ -272,7 +272,7 @@ const STRINGS = {
     "key.sneakTouch": "Кнопка в центре",
     "key.tap": "Тап по нему",
     "key.more": "Ячейка «...»",
-    "key.pagesTouch": "Стрелки на панели",
+    "key.pagesTouch": "Стрелки панели",
     "key.chatTouch": "Кнопка чата",
     "key.tapSlot": "Тап по слоту",
     "key.pause": "Кнопка паузы",

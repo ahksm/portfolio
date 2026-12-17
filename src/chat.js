@@ -46,6 +46,10 @@ export function createChat({ root, textWidth, touch, labels, click }) {
   function add(...parts) {
     const line = el("p", {}, ...parts), atEnd = log.scrollTop + log.clientHeight > log.scrollHeight - 4;
     if (!/^[<*]/.test(line.textContent)) line.className = "system";
+    const links = touch ? line.querySelectorAll(".chat-link") : [];
+    if (links.length) line.classList.add("tappable");
+    // A word is small for a finger: the whole line stands for the only link in it.
+    if (links.length === 1) line.onclick = (event) => { if (chat.open && event.target !== links[0]) links[0].click(); };
     log.append(line);
     if (log.children.length > KEPT) log.firstChild.remove();
     if (atEnd || !chat.open) log.scrollTop = log.scrollHeight;
@@ -91,6 +95,7 @@ export function createChat({ root, textWidth, touch, labels, click }) {
   }
   function escape() { if (list.hidden) close(); else { hideList(); allowed = false; } }
   leave.onclick = () => { click(); close(); };
+  sendButton.onmousedown = (event) => event.preventDefault(); // the keyboard of a phone stays for the next line
 
   // On a phone the chat fills what the keyboard leaves free.
   function place() {
@@ -156,7 +161,7 @@ export function createChat({ root, textWidth, touch, labels, click }) {
       const row = el("button", { type: "button", tabIndex: -1, textContent: text, id: `chat-suggestion-${i}` });
       row.setAttribute("role", "option");
       row.onmousemove = () => { if (chosen !== i) pickRow(i, false); };
-      row.onpointerdown = (event) => { if (event.pointerType === "mouse") event.preventDefault(); }; // the line keeps the focus
+      row.onmousedown = (event) => event.preventDefault(); // the line keeps the focus, a phone its keyboard
       row.onclick = () => { pickRow(i); apply(); chat.refocus(); if (touch) { input.value += input.value.endsWith(" ") ? "" : " "; put(input.value); } };
       return row;
     }));
@@ -232,6 +237,7 @@ export function createChat({ root, textWidth, touch, labels, click }) {
     const stay = text && chat.send(text) === "stay" && touch;
     put("");
     if (!stay) close();
+    else if (text.startsWith("/") || root.classList.contains("low")) input.blur(); // room to read: the keyboard goes
   };
   // The wheel and a click beside the line: the one scrolls what was said, the other changes nothing.
   root.addEventListener("wheel", (event) => {

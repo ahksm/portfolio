@@ -193,7 +193,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
   }
   fit();
   window.addEventListener("resize", fit);
-  for (const name of ["blur", "pagehide"]) window.addEventListener(name, () => { state.jump = state.down = false; rest(); });
+  for (const name of ["blur", "pagehide", "visibilitychange"]) window.addEventListener(name, () => { state.jump = state.down = false; rest(); }, true);
 
   function show(visible = true) { root.hidden = !visible; }
   // pages of the open panel, 0 = none. It draws its own arrows and cross.

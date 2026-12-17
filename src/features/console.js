@@ -25,7 +25,7 @@ const ANSWERS = [
   [/contact|telegram|e-?mail|phone|reach|контакт|телеграм|почт|связаться|написать/i, {
     en: ["Telegram, email and GitHub are behind /contact. Nobody checks this chat but the cats."],
     ru: ["Telegram, почта и GitHub — по команде /contact. Этот чат читают только кошки."] }],
-  [/resume|résumé|\bcv\b|резюме/i, { en: ["Type /resume and you get a PDF. Ctrl+F works there."], ru: ["Наберите /resume, откроется PDF. Поиск по нему работает."] }],
+  [/resume|résumé|\bcv\b|резюме/i, { en: ["Type /resume and you get a PDF. It is even searchable."], ru: ["Наберите /resume, откроется PDF. Поиск по нему работает."] }],
   [/project|portfolio|проект|портфолио|кейс/i, { en: ["There are houses around the plaza, one for every project. Or type /projects."], ru: ["Вокруг площади стоят дома, по одному на проект. Или просто /projects."] }],
   [/skill|stack|react|node|python|typescript|\bgo\b|стек|навык|умее(шь|те)|технолог/i, { en: ["The stack is in the forge, one ore per skill. The short way is /skills."], ru: ["Стек лежит в кузнице: одна руда — один навык. Коротко: /skills."] }],
   [/who are you|your name|about you|кто ты|кто вы|как (тебя|вас) зовут|о себе/i, {
@@ -39,7 +39,7 @@ const ANSWERS = [
   [/new year|christmas|с новым|новый год|рождеств|с наступающим/i, { en: ["Happy New Year! The tree is real, I placed every block myself."], ru: ["С наступающим! Ёлка настоящая, каждый блок ставил сам."] }],
   [/how are you|what'?s up|как (дела|ты|жизнь)|чё как/i, { en: ["All tests are green. And you?"], ru: ["Все тесты зелёные. А у вас?"] }],
   [/thank|спасибо|благодар|спс/i, { en: ["You are welcome. Take a snowball for the road."], ru: ["Не за что. Возьмите снежок на дорожку."] }],
-  [/cool|awesome|nice|great|love|wow|круто|класс|огонь|имба|вау|нрав|красив|топ\b/i, { en: ["Thank you! Press F5 to like and subscribe. Wait, do not press F5."], ru: ["Спасибо! Ставьте лайк клавишей F5. Хотя нет, F5 не жмите."] }],
+  [/cool|awesome|nice|great|love|wow|круто|класс|огонь|имба|вау|нрав|красив|топ\b/i, { en: ["Thank you! Like, subscribe and ring the bell. The bell is on the plaza, by the way."], ru: ["Спасибо! Ставьте лайк и звоните в колокол. Колокол, кстати, на площади."] }],
   [/bye|see you|good night|пока\b|до свидан|спокойной/i, { en: ["See you! The bed is in the next version."], ru: ["До встречи! Кровать будет в следующей версии."] }],
   [/^(:q!?|:wq!?)$/, { en: ["This is the chat. Vim is the other way."], ru: ["Это чат. Vim в другой стороне."] }],
   [/help|помощь|помоги|что (тут|здесь) делать|команд/i, { en: ["Type /help. The list is long, some of it is even useful."], ru: ["Наберите /help. Список длинный, кое-что даже полезно."] }],

@@ -63,9 +63,10 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 700);
 camera.rotation.order = "YXZ";
 // A tall phone screen would see a narrow slit, so the view opens up vertically there.
+let widened = 0; // degrees on top of it, for the rush of a fall
 function fitCamera() {
   camera.aspect = window.innerWidth / window.innerHeight;
-  camera.fov = Math.max(72, Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / camera.aspect))));
+  camera.fov = Math.max(72, Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / camera.aspect)))) + widened;
   camera.updateProjectionMatrix();
 }
 fitCamera();
@@ -300,6 +301,7 @@ const game = {
   blocks: createBlocks({ world, materials, group: world.group }),
   // A mesh of a feature that hangs in the world; on the surface it is hidden together with it.
   hang(mesh, y = mesh.position.y) { if (y > 47) { halves.above.push(mesh); halves.deep = undefined; } world.group.add(mesh); return mesh; },
+  widen(degrees) { widened = degrees; fitCamera(); },
   now: () => Date.now(), // the clock of the world; checks set it to New Year's Eve
   capturePointer, releasePointer
 };
@@ -597,6 +599,16 @@ function fitPixels() {
   if (reader.open) reader.redraw(); // the panel fits the pixels of the picture
 }
 window.addEventListener("resize", () => { fitCamera(); fitPixels(); });
+
+// A phone takes the graphics memory away from a page in the background. three.js sends everything again when it gives
+// it back; the shadows are drawn on demand only. If nothing comes back, the page starts anew.
+let blind = 0, blindTimer = 0;
+canvas.addEventListener("webglcontextlost", () => {
+  blind = 0;
+  clearInterval(blindTimer);
+  blindTimer = setInterval(() => { if (!document.hidden && (blind += 1) > 8) { clearInterval(blindTimer); window.location.reload(); } }, 1000);
+});
+canvas.addEventListener("webglcontextrestored", () => { clearInterval(blindTimer); renderer.shadowMap.needsUpdate = true; });
 
 // "Auto" starts from the kind of device and steps down while frames are slow.
 function watchFrameRate(delta) {

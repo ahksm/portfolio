@@ -15,21 +15,21 @@ const COLLAR = "#b02e26";
 
 // coat: the skin; where: "cafe" or a place on the island; says: what one hears while stroking it.
 const CAST = [
-  { id: "404", coat: "tabby", where: "cafe", name: { en: "404", ru: "404" }, says: null },
-  { id: "null", coat: "white", where: "tree", name: { en: "Null", ru: "Null" }, says: null },
-  { id: "commit", coat: "red", where: "owner", hat: true, name: { en: "Commit", ru: "Коммит" }, says: null },
-  { id: "prod", coat: "persian", where: "cafe", name: { en: "Prod", ru: "Прод" }, says: null },
-  { id: "cache", coat: "calico", where: "cafe", name: { en: "Cache", ru: "Кэш" }, says: null },
-  { id: "legacy", coat: "british_shorthair", where: "cafe", name: { en: "Legacy", ru: "Легаси" }, says: null },
-  { id: "conflict", coat: "siamese", where: "cafe", name: { en: "Merge Conflict", ru: "Мерж-конфликт" }, says: null },
-  { id: "dark", coat: "all_black", where: "houses", name: { en: "Dark Mode", ru: "Тёмная тема" }, says: null },
-  { id: "feature", coat: "ragdoll", where: "cafe", name: { en: "Enter", ru: "Enter" }, says: null },
-  { id: "jellie", coat: "jellie", where: "spawn", name: { en: "Jellie", ru: "Jellie" }, says: null },
-  { id: "friday", coat: "black", where: "cafe", name: { en: "Friday", ru: "Пятница" }, says: null },
-  { id: "todo", coat: "calico", kitten: true, where: "cafe", name: { en: "TODO", ru: "TODO" }, says: null },
-  { id: "hotfix", coat: "red", kitten: true, where: "cafe", name: { en: "Hotfix", ru: "Хотфикс" }, says: null },
-  { id: "undefined", coat: "black", kitten: true, where: "cafe", name: { en: "undefined", ru: "undefined" }, says: null },
-  { id: "patch", coat: "tabby", kitten: true, where: "cafe", name: { en: "v0.0.1", ru: "v0.0.1" }, says: null }
+  { id: "404", coat: "tabby", where: "cafe", name: { en: "Murzik", ru: "Мурзик" }, says: null },
+  { id: "null", coat: "white", where: "tree", name: { en: "Snowy", ru: "Снежок" }, says: null },
+  { id: "commit", coat: "red", where: "owner", hat: true, name: { en: "Ginger", ru: "Рыжик" }, says: null },
+  { id: "prod", coat: "persian", where: "cafe", name: { en: "Peach", ru: "Персик" }, says: null },
+  { id: "cache", coat: "calico", where: "cafe", name: { en: "Murka", ru: "Мурка" }, says: null },
+  { id: "legacy", coat: "british_shorthair", where: "cafe", name: { en: "Marquis", ru: "Маркиз" }, says: null },
+  { id: "conflict", coat: "siamese", where: "cafe", name: { en: "Sima", ru: "Сима" }, says: null },
+  { id: "dark", coat: "all_black", where: "houses", name: { en: "Coal", ru: "Уголёк" }, says: null },
+  { id: "feature", coat: "ragdoll", where: "cafe", name: { en: "Fluffy", ru: "Пушинка" }, says: null },
+  { id: "jellie", coat: "jellie", where: "spawn", name: { en: "Jellie", ru: "Джелли" }, says: null },
+  { id: "friday", coat: "black", where: "cafe", name: { en: "Midnight", ru: "Ночка" }, says: null },
+  { id: "todo", coat: "calico", kitten: true, where: "cafe", name: { en: "Button", ru: "Пуговка" }, says: null },
+  { id: "hotfix", coat: "red", kitten: true, where: "cafe", name: { en: "Muffin", ru: "Кекс" }, says: null },
+  { id: "undefined", coat: "black", kitten: true, where: "cafe", name: { en: "Inky", ru: "Клякса" }, says: null },
+  { id: "patch", coat: "tabby", kitten: true, where: "cafe", name: { en: "Dumpling", ru: "Пельмень" }, says: null }
 ];
 const TEXT = {
   bowl: { en: "A bowl of raw cod", ru: "Миска сырой трески" },

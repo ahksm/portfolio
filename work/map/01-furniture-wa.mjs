@@ -139,6 +139,11 @@ export default function furniture(map) {
   // ---- On walls: paper screens like the windows of the old houses, boards, lattice ----
   const lattice = (wood, z, d) => [[0, 0, 1, 16], [7.5, 0, 1, 16], [15, 0, 1, 16], [1, 0, 14, 0.9], [1, 8, 14, 0.8]].map(([x, y, w, h]) => box([x, y, z], [x + w, y + h, z + d], wood));
   for (const [name, wood] of [["shoji", "black"], ["shoji_lit", "dark"]]) make(`wa_${name}`, [box([0, 0, 0.2], [16, 16, 0.9], "paper"), ...lattice(wood, 0.9, 0.7)]);
+  // A whole block of paper window, for walls that run like a stair: a lattice on every side. A hair smaller than a block, so that light gets past.
+  make("wa_shoji_box", [box([0.2, 0, 0.2], [15.8, 16, 15.8], "paper", ["north", "south", "west", "east"]),
+    ...[[0, 0], [14.8, 0], [0, 14.8], [14.8, 14.8]].map(([x, z]) => box([x, 0, z], [x + 1.2, 16, z + 1.2], "black")),
+    ...[0, 7.6].flatMap((y) => [[1.2, 0, 14.8, 0.8], [1.2, 15.2, 14.8, 16], [0, 1.2, 0.8, 14.8], [15.2, 1.2, 16, 14.8]].map(([x0, z0, x1, z1]) => box([x0, y, z0], [x1, y + 0.9, z1], "black"))),
+    ...[[7.5, 0, 8.5, 0.6], [7.5, 15.4, 8.5, 16], [0, 7.5, 0.6, 8.5], [15.4, 7.5, 16, 8.5]].map(([x0, z0, x1, z1]) => box([x0, 0, z0], [x1, 16, z1], "black"))]);
   make("wa_window", [box([0, 0, 7.6], [16, 16, 8.4], "paper"), ...lattice("dark", 8.4, 0.8), ...lattice("dark", 6.8, 0.8)]);
   make("wa_panel", [box([0, 0, 0], [16, 14.6, 0.9], "spruce"), box([0, 14.6, 0], [16, 16, 2], "dark"), box([0, 0, 0], [16, 1.6, 1.6], "dark"), box([3.4, 1.6, 0.9], [4.6, 14.6, 1.5], "darklog"), box([11.4, 1.6, 0.9], [12.6, 14.6, 1.5], "darklog")]);
   make("wa_panel_light", [box([0, 0, 0], [16, 14.6, 0.9], "birch"), box([0, 14.6, 0], [16, 16, 2], "spruced"), box([0, 0, 0], [16, 1.6, 1.6], "spruced"), box([3.4, 1.6, 0.9], [4.6, 14.6, 1.5], "oak"), box([11.4, 1.6, 0.9], [12.6, 14.6, 1.5], "oak")]);

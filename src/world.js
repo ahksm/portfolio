@@ -78,6 +78,7 @@ function tintFor(name, props) {
   if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
   if (isWater(name)) return props?.warm ? TINT.warm : props?.river ? TINT.river : TINT.water;
   if (name === "wreath") return TINT.spruce;
+  if (/^(cherry|azalea|flowering_azalea)_leaves$/.test(name)) return WHITE; // their pictures have their own colours
   if (name === "birch_leaves") return TINT.birch;
   if (name === "spruce_leaves") return TINT.spruce;
   if (/_leaves$|vine|^lily_pad$/.test(name)) return TINT.foliage;
@@ -355,6 +356,61 @@ function modelQuads({ elements, textures }, rx, ry, uvLock, lift) {
   return quads;
 }
 
+// Parts of a model that lie in one plane, or almost, flicker against each other: the card cannot tell which is in front.
+// The upper one cuts its place out of the lower one; if both are equally high, the smaller one is the upper.
+// solid(quad): no holes in the picture; with holes it is lifted a hair instead.
+const NEAR_PLANE = 0.02, HAIR = 0.001;
+function untangle(quads, solid) {
+  const flat = new Map();
+  const out = [];
+  for (const [order, q] of quads.entries()) {
+    const axis = q.dir >> 1 === 0 ? 1 : q.dir >> 1 === 1 ? 2 : 0; // DIRS: y, z, x
+    const at = q.pos[0][axis];
+    if (!q.straight || q.pos.some((p) => Math.abs(p[axis] - at) > 1e-4)) { out.push(q); continue; }
+    const u = (axis + 1) % 3, v = (axis + 2) % 3, U = q.pos.map((p) => p[u]), V = q.pos.map((p) => p[v]);
+    const r = [Math.min(...U), Math.min(...V), Math.max(...U), Math.max(...V)];
+    if (!q.pos.every((p) => [r[0], r[2]].some((e) => Math.abs(p[u] - e) < 1e-4) && [r[1], r[3]].some((e) => Math.abs(p[v] - e) < 1e-4))) { out.push(q); continue; }
+    if (!flat.has(q.dir)) flat.set(q.dir, []);
+    flat.get(q.dir).push({ q, order, axis, u, v, r, high: at * Math.sign(q.normal[axis]), area: (r[2] - r[0]) * (r[3] - r[1]) });
+  }
+  for (const list of flat.values()) {
+    if (list.length === 1) { out.push(list[0].q); continue; }
+    list.sort((a, b) => (Math.abs(a.high - b.high) > 0.0005 ? b.high - a.high : a.area - b.area || b.order - a.order));
+    list.forEach((one, i) => {
+      let pieces = [one.r], lift = 0;
+      for (const up of list.slice(0, i)) {
+        if (up.high - one.high > NEAR_PLANE) continue;
+        const cut = [Math.max(up.r[0], one.r[0]), Math.max(up.r[1], one.r[1]), Math.min(up.r[2], one.r[2]), Math.min(up.r[3], one.r[3])];
+        if (cut[2] - cut[0] < HAIR || cut[3] - cut[1] < HAIR) continue;
+        if (!solid(up.q)) { if (up.high - one.high < 0.006) lift = Math.max(lift, 0.006 - (up.high - one.high)); continue; }
+        // A hair of the lower one stays under the edge, or the sky would glitter through the seam.
+        const [a, b, c, d] = cut.map((e, k) => (Math.abs(e - one.r[k]) < HAIR ? one.r[k] : e + (k < 2 ? HAIR : -HAIR)));
+        pieces = pieces.flatMap(([x0, y0, x1, y1]) => {
+          const x2 = Math.max(x0, a), x3 = Math.min(x1, c), y2 = Math.max(y0, b), y3 = Math.min(y1, d);
+          if (x3 <= x2 || y3 <= y2) return [[x0, y0, x1, y1]];
+          return [[x0, y0, x1, y2], [x0, y3, x1, y1], [x0, y2, x2, y3], [x3, y2, x1, y3]].filter(([m, n, o, p]) => o - m > 1e-5 && p - n > 1e-5);
+        });
+      }
+      const { q, r, u, v, axis } = one;
+      if (!lift && pieces.length === 1 && pieces[0] === r) { out.push(q); return; }
+      const [A, B, , D] = q.pos, ab = [B[u] - A[u], B[v] - A[v]], ad = [D[u] - A[u], D[v] - A[v]], det = ab[0] * ad[1] - ab[1] * ad[0];
+      for (const piece of pieces) {
+        const pos = q.pos.map((p) => {
+          const to = [...p];
+          to[u] = Math.abs(p[u] - r[0]) < 1e-4 ? piece[0] : piece[2]; to[v] = Math.abs(p[v] - r[1]) < 1e-4 ? piece[1] : piece[3];
+          to[axis] -= lift * Math.sign(q.normal[axis]);
+          return to;
+        });
+        out.push({ ...q, pos, uv: pos.map((p) => {
+          const x = p[u] - A[u], y = p[v] - A[v], s = (x * ad[1] - y * ad[0]) / det, t = (ab[0] * y - ab[1] * x) / det;
+          return [0, 1].map((k) => q.uv[0][k] + s * (q.uv[1][k] - q.uv[0][k]) + t * (q.uv[3][k] - q.uv[0][k]));
+        }) });
+      }
+    });
+  }
+  return out;
+}
+
 // Collision boxes of a model, in cell units around the centre. Also used by work/check-parkour.mjs.
 export function modelBoxes(model, rx, ry, tall) {
   return model.elements.map(({ from, to }) => {
@@ -509,7 +565,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         const bare = type.props?.warm || isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
         if (!bare && !cells[i + layerSize]) {
           const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
-          const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;
+          const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : name === "cherry_leaves" ? n > 0.5 : canopy ? n > 0.3 : true;
           if (keep) cells[i + layerSize] = slab ? SNOW_ON_SLAB : SNOW[!isCanopy(name) && n > 0.55 ? 1 : 0];
         }
         if (!isCanopy(name)) break;
@@ -557,6 +613,18 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q));
     }
   }
+  const full = new Map(); // quad's picture and its part of it -> no holes
+  const solid = ({ tex, uv }) => {
+    const us = uv.map((p) => p[0]), vs = uv.map((p) => p[1]), part = [Math.min(...us), Math.min(...vs), Math.max(...us), Math.max(...vs)], key = `${tex}|${part}`;
+    if (!full.has(key)) {
+      const info = layers.info.get(tex), tile = layers.tiles[info.layer];
+      let whole = info.alpha !== "blend";
+      for (let y = Math.max(0, Math.floor(part[1] * PX + 0.01)); whole && y < Math.min(PX, part[3] * PX - 0.01); y += 1) for (let x = Math.max(0, Math.floor(part[0] * PX + 0.01)); x < Math.min(PX, part[2] * PX - 0.01); x += 1) if (tile[(y * PX + x) * 4 + 3] < 128) { whole = false; break; }
+      full.set(key, whole);
+    }
+    return full.get(key);
+  };
+  for (const type of palette) if (type.quads.length > 1) type.quads = untangle(type.quads, solid);
   for (const type of palette) {
     if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(layers.tiles[layers.info.get(type.tex).layer]), "blend");
     const cube = type.boxes.some((b) => b.every((v, i) => Math.abs(v) === 0.5));

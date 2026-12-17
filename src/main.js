@@ -62,7 +62,7 @@ for (const failure of ["error", "unhandledrejection"]) {
 
 // ---- Picture ----
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 700);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 700);
 camera.rotation.order = "YXZ";
 // A tall phone screen would see a narrow slit, so the view opens up vertically there.
 let widened = 0; // degrees on top of it, for the rush of a fall

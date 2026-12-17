@@ -124,6 +124,8 @@ export const map = {
   // A cloth of the game with patterns, [code, dye] as in src/banners.js, on a wall or across a corner (turn: degrees as the yaw of the game,
   // 315 looks south-east). off: how far behind the middle of its place it hangs, size: 1 is the banner of the game.
   banner(at, turn, base, patterns = [], { off, size } = {}) { banners.push({ at, turn, base, patterns: patterns.map(([p, c]) => ({ p, c })), wall: true, ...(off === undefined ? {} : { off }), ...(size ? { size } : {}) }); },
+  // Takes down the cloths for which take(banner) is true and returns them.
+  unhang(take) { const down = banners.filter(take); for (const one of down) banners.splice(banners.indexOf(one), 1); return down; },
   // Blocks that only the code of the site uses (src/features/): the world knows them although they stand nowhere.
   need(...states) { for (const state of states) needed.set(state, paletteIndex(state)); },
   // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.

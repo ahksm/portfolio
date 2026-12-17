@@ -8,15 +8,15 @@ import { light } from "../sky.js";
 
 // names: one after another for every animal of the kind; says: after a click.
 const ABOUT = {
-  fox: { names: ["Firefox", "Foxy", "Mozilla"], says: null },
+  fox: { names: [{ en: "Alice", ru: "Алиса" }, { en: "Patrick", ru: "Патрик" }, { en: "Spark", ru: "Искра" }], says: null },
   wolf: { names: [{ en: "Sharik", ru: "Шарик" }, { en: "Tuzik", ru: "Тузик" }, { en: "Bobik", ru: "Бобик" }], says: null },
   rabbit: { names: [{ en: "Fluff", ru: "Пушок" }, { en: "Snowflake", ru: "Снежинка" }, { en: "Ears", ru: "Ушастик" }, { en: "Carrot", ru: "Морковка" }], says: null },
-  parrot: { names: ["Ctrl+C", "Ctrl+V", { en: "Kesha", ru: "Кеша" }], says: { en: ["Pieces of eight! Pieces of eight!", "Freedom for parrots!", "Polly wants a cracker!"], ru: ["Пиастры! Пиастры!", "Свободу попугаям!", "Вы не были на Таити?"] } },
+  parrot: { names: [{ en: "Kesha", ru: "Кеша" }, { en: "Gosha", ru: "Гоша" }], says: { en: ["Pieces of eight! Pieces of eight!", "Freedom for parrots!", "Polly wants a cracker!"], ru: ["Пиастры! Пиастры!", "Свободу попугаям!", "Вы не были на Таити?"] } },
   polar_bear: { names: [{ en: "Umka's mom", ru: "Мама Умки" }], says: null },
   polar_bear_baby: { names: [{ en: "Umka", ru: "Умка" }], says: null },
   snow_golem: { names: [{ en: "Bucket", ru: "Ведёркин" }, { en: "Drift", ru: "Сугроб" }, { en: "Frosty Nose", ru: "Морковкин" }], says: null },
   axolotl: { names: [{ en: "Lolek", ru: "Лёлек" }, { en: "Bolek", ru: "Болек" }, { en: "Smiley", ru: "Улыбка" }], says: null },
-  bat: { names: ["autoexec.bat", "build.bat"], says: null },
+  bat: { names: [{ en: "Fang", ru: "Клык" }, { en: "Sleepy", ru: "Соня" }], says: null },
   creeper: { names: [{ en: "Gary", ru: "Петрович" }], says: null }
 };
 const SOUNDS = { fox: "fox_ambient", wolf: "wolf_ambient", parrot: "parrot_ambient", polar_bear: "polar_bear_ambient", polar_bear_baby: "polar_bear_ambient_baby", snow_golem: null, rabbit: "rabbit_ambient", bat: "bat_ambient", axolotl: "axolotl_idle_water", creeper: null };

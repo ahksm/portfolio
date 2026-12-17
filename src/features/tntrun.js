@@ -284,7 +284,10 @@ export function tntrun(game) {
 
   // ---- The name over the gate ----
   let best = null;
-  const label = (y, text) => { const place = new THREE.Object3D(); place.position.set(TNTRUN.start[0] + 4.5, y, TNTRUN.start[2]); game.scene.add(place); return reader.addTag(place, 0, text, { range: 10 }); };
+  const names = new THREE.Group(); // not over the heads of those who run
+  game.scene.add(names);
+  game.onFrame(() => { names.visible = !game.games.running; });
+  const label = (y, text) => { const place = new THREE.Object3D(); place.position.set(TNTRUN.start[0] + 4.5, y, TNTRUN.start[2]); names.add(place); return reader.addTag(place, 0, text, { range: 10 }); };
   function tag() {
     best?.remove();
     const time = progress.best.tntrun, line = (lang) => (time === undefined ? TEXT.about[lang] : TEXT.best[lang].replace("%s", clock(time)));

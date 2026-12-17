@@ -210,10 +210,11 @@ export function range(game) {
   const board = game.world.stateAt(CX, CY, CZ), names = [];
   function clear(away) {
     game.changeBlocks([{ at: RANGE.counter, to: away ? null : board }]);
-    for (const { parent } of names) parent.visible = !away;
   }
+  // At the counter the name would fill the screen, over the result of the game too.
+  game.onFrame(() => { const far = !game.games.running && player.pos.z > CZ + 2.2; for (const { parent } of names) parent.visible = far; });
   let best = null;
-  const label = (y, text) => { const place = new THREE.Object3D(); place.position.set(CX, y, CZ); game.scene.add(place); names.push({ parent: place }); return reader.addTag(place, 0, text, { range: 9 }); };
+  const label = (y, text) => { const place = new THREE.Object3D(); place.position.set(RANGE.feet[0], y, CZ); game.scene.add(place); names.push({ parent: place }); return reader.addTag(place, 0, text, { range: 9 }); };
   function tag() {
     if (best) { best.remove(); names.pop(); }
     const record = progress.best.range, line = (lang) => (record === undefined ? TEXT.about[lang] : TEXT.best[lang].replace("%s", record));

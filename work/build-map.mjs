@@ -119,11 +119,11 @@ export const map = {
   },
   define,
   // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.
-  // facing: where someone looks who walks in. Returns what places.DOORS wants.
-  door(id, [x, y, z], kind, facing, hinge = "left") {
+  // It stands open at first, so that a house is never locked. facing: where someone looks who walks in. Returns what places.DOORS wants.
+  door(id, [x, y, z], kind, facing, hinge = "left", initial = "open") {
     const half = (name) => Object.fromEntries(["false", "true"].map((open) => [open === "true" ? "open" : "closed", `${kind}[facing=${facing},half=${name},hinge=${hinge},open=${open}]`]));
-    map.dynamic(id, [x, y, z], half("lower"));
-    map.dynamic(`${id}.top`, [x, y + 1, z], half("upper"));
+    map.dynamic(id, [x, y, z], half("lower"), initial);
+    map.dynamic(`${id}.top`, [x, y + 1, z], half("upper"), initial);
   },
   // Rails along a list of neighbouring [x, y, z]; every block's shape follows from the ones before and after it.
   rails(path, kind = () => "rail") {

@@ -283,7 +283,11 @@ const game = {
   die() { dead = true; audio.play("hurt"); gui.chat(t("death.kill", t("chat.player"))); gui.open("death"); },
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
-  warp(feet, yaw, pitch = 0) { player.place(...feet); if (yaw !== undefined) face(yaw, pitch); },
+  warp(feet, yaw, pitch = 0) {
+    player.place(...feet);
+    for (let up = 0.5; player.stuck() && up < 4; up += 0.5) player.place(feet[0], feet[1] + up, feet[2]); // never inside a block
+    if (yaw !== undefined) face(yaw, pitch);
+  },
   // Puts a changing block (data.dynamic) into one of its states.
   setBlock(id, name) {
     const before = world.dynamic.get(id)?.state, block = world.setState(id, name);
@@ -636,6 +640,7 @@ let delta = 0;
 function animate() {
   delta = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
+  watchFrameRate(delta); // before the picture: a canvas that changes its size is empty until something is drawn
   if (gui.atTitle) titleCamera(time); else player.update(delta);
   for (const fn of game.frames) fn(delta, time);
   game.blocks.update(delta);
@@ -659,7 +664,6 @@ function animate() {
     camera.layers.set(0);
     renderer.autoClear = true;
   }
-  watchFrameRate(delta);
   requestAnimationFrame(animate);
 }
 

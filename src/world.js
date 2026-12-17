@@ -404,7 +404,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isPlant(name)) { if (!canopy || noise(x, z, 3) > 0.35) cells[i] = 0; continue; }
         const column = (x - lo[0]) + (z - lo[2]) * sx;
         if (heights[column] < -999) heights[column] = y + 0.5;
-        if (isWater(name)) { if (!canopy && name === "water") cells[i] = ICE; break; }
+        if (isWater(name)) { if (!canopy && name === "water" && !type.props?.open) cells[i] = ICE; break; }
         if (isThin(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
         const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);

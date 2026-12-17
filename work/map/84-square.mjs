@@ -26,8 +26,7 @@ export default function square(map) {
   bench(map, [17, 50, -24], [19, -24], "north"); bench(map, [20, 50, -23], [20, -21], "east"); map.set(16, 50, -22, "stripped_spruce_log[axis=z]"); map.set(16, 50, -21, "stripped_spruce_log[axis=z]");
   for (const [x, y, z] of [...PRESENTS.map((p) => p.at), ...LUCKY]) if (between(x, y, z) || (z > SEAM && z <= FIRST && x >= -9 && x <= EAST)) { if (!map.name(x, y - 1, z)) throw new Error(`nothing under ${x}, ${y}, ${z}`); map.set(x, y, z, null); map.festive(x, y, z, null); }
 
-  // The wreath on the door of Anilay, and crumbs that the move left in the air.
-  map.festive(-1, 55, -33, "wreath[facing=south]");
+  // Crumbs that the move left in the air.
   for (const p of [[21, 54, -27], [21, 65, -33], [15, 59, -59], [15, 59, -58]]) map.set(...p, null);
   for (const p of [[-15, 65, -36], [20, 57, -37], [20, 58, -37], [20, 58, -36], [20, 58, -35], [20, 57, -34], [20, 57, -36], [20, 57, -35]]) if (/^bulb/.test(map.name(...p) ?? "")) map.set(...p, null); else map.festive(...p, null);
 }

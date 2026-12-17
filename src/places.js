@@ -26,7 +26,7 @@ export const WARPS = [
   { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Along the edge of the island and over the roofs to the tower. Against the clock.", ru: "По краю острова и крышам до башни. На время." } },
   { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
-    name: { en: "Dropper", ru: "Дроппер" }, text: { en: "A jump down a glass shaft. There is water at the bottom.", ru: "Прыжок в стеклянную шахту. Внизу вода." } },
+    name: { en: "Dropper", ru: "Дроппер" }, text: { en: "A jump down a shaft. There is water at the bottom.", ru: "Прыжок в шахту. Внизу вода." } },
   { id: "tntrun", game: true, icon: "tnt_minecart", feet: [13, 30.5, 1], yaw: 270,
     name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away under your feet. Keep moving.", ru: "Пол проваливается под ногами. Не стойте." } },
   { id: "range", game: true, icon: "snowball", feet: [4, 51.5, -52], yaw: 180,
@@ -126,7 +126,7 @@ export const PRESENTS = [
   { at: [16, 49, -43], yaw: 0 }, // in the igloo
   { at: [10, 52, -52], yaw: 90 }, // behind the snowballs
   { at: [20, 52, 20], yaw: 270 }, // in the hut
-  { at: [-11, 55, 43], yaw: 180 }, // in the corner of the temple
+  { at: [44, 50, 23], yaw: 180 }, // by the hole in the ice, on the south-eastern slope
   { at: [10, 35, 3], yaw: 180 }, // at the station of the mine
   { at: [-5, 29, -5], yaw: 180 }, // on the balcony of commits
   { at: [12, 81, 35], yaw: 90 }, // on top of the tower
@@ -176,7 +176,7 @@ export const TNTRUN = {
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks.
-export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 55, 6], [12, 35, 3], [-5, 81, 35]];
+export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 55, 6], [44, 54, -8], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],

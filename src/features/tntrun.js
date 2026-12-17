@@ -193,7 +193,7 @@ export function tntrun(game) {
   // ---- The game ----
   const def = game.games.add({
     id: "tntrun", name: TEXT.name, award: "tntrun", more: true, won: TEXT.won, lost: TEXT.lost, backName: TEXT.back,
-    items: [{ icon: "feather", instant: true, label: () => pick(TEXT.jump), use: () => { if (!leap()) gui.actionBar(pick(TEXT.noJumps), true); } }],
+    items: [{ icon: "feather", instant: true, label: () => pick(TEXT.jump), use: () => { if (!leap()) gui.actionBar(pick(TEXT.noJumps)); } }],
     begin(run) {
       Object.assign(run, { hold: true, count: COUNT, jumps: JUMPS, splash: 0 });
       missing.length && grow(Infinity);

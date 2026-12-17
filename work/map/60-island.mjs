@@ -11,6 +11,7 @@ export default function island(map) {
   // Room for the presents and the lucky blocks (the blocks themselves come from other files).
   const wrong = [];
   for (const [x, y, z] of [...PRESENTS.map((p) => p.at), ...LUCKY]) {
+    if (x > 40) continue; // what they stand on comes in 85-slopes.mjs
     if (!map.name(x, y - 1, z) || /carpet|grass$/.test(map.name(x, y - 1, z))) wrong.push(`${x}, ${y}, ${z}`);
     if (map.name(x, y, z)) console.log(`  ${map.name(x, y, z)} makes room at ${x}, ${y}, ${z}`);
     map.set(x, y, z, null);

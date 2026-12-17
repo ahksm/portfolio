@@ -5,7 +5,7 @@ import { between } from "../mobs.js";
 
 const TEXT = {
   berries: { en: "Glow berries", ru: "Светящиеся ягоды" },
-  eaten: { en: "Tasty. A little bright.", ru: "Вкусно. Немного ярко." }
+  eaten: { en: "Tasty.", ru: "Вкусно." }
 };
 const GROWS = 120000; // ms
 const NEAR = 14, HEIGHT = 18; // blocks around the visitor

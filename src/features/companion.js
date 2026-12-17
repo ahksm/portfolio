@@ -46,7 +46,7 @@ export function companion(game) {
   game.on("read", () => { const before = stop; choose(); if (before !== stop) { dance = 3; left = 3; mode = "beside"; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
 
   const target = {
-    object: allay.object, size: [0.5, 0.7, 0.5], offset: [0, 0.35, 0], reach: 5, label: () => pick(NAME),
+    object: allay.object, size: [0.5, 0.7, 0.5], offset: [0, 0.35, 0], reach: 5, label: () => "", // its name is over its head already
     // The first click says where it would go, the second one takes the visitor along.
     use() {
       game.audio.play?.("allay_item_given", { at: pos.toArray() });

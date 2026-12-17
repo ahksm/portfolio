@@ -155,6 +155,18 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   const footer = (...children) => el("div", { className: "menu-footer" }, ...children);
   const done = () => button(t("gui.done"), back, { className: "wide" });
 
+  // The music on and off in one tap; how loud it is stays in the options.
+  let volume = settings.music || 0.5;
+  function musicButton() {
+    const label = () => `${t("options.music")}: ${t(settings.music > 0 ? "options.on" : "options.off")}`;
+    const node = button(label(), () => {
+      if (settings.music > 0) volume = settings.music;
+      setSetting("music", settings.music > 0 ? 0 : volume);
+      node.textContent = label();
+    }, { className: "wide" });
+    return node;
+  }
+
   // A button that steps a setting through its values.
   function cycle(key, values, label) {
     const node = button(label(settings[key]), () => {
@@ -195,6 +207,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         resume("half"),
         opens("options", t("menu.options"), "half"),
         opens("contact", t("menu.offers"), "half"), // where the game has "Open to LAN"
+        musicButton(),
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
 
@@ -301,7 +314,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         el("span", { className: "server-address", textContent: status }),
         ping,
         el("span", { className: "server-motd role", textContent: pick(project.role) }),
-        el("span", { className: "server-motd", textContent: project.tags.join(", ") }));
+        el("span", { className: "server-motd", textContent: pick(project.tags).join(", ") }));
       if (live) entry.append(el("span", { className: "server-join" }));
       const choose = () => {
         chosen = project;

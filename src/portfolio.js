@@ -32,7 +32,7 @@ export const portfolio = {
       title: "Ayalito ERP",
       role: { en: "Product and ERP", ru: "Продукт и ERP" },
       live: "https://ayalito.com", // the company: the ERP itself is internal, its picture comes from work/build-ayalito-card.py
-      tags: ["ERP", "Vending fleet", "Inventory", "Routes", "QR", "Lot tracking", "Accounting"],
+      tags: { en: ["ERP", "Vending machines", "Warehouse", "Routes", "QR", "Lot tracking", "Accounting"], ru: ["ERP", "Автоматы", "Склад", "Маршруты", "QR", "Партии", "Бухгалтерия"] },
       blurb: {
         en: "An ERP for a network of coffee machines: what is left in every machine, the warehouse, routes, service and accounting in one system. I designed the whole refill process: what has run out, who goes where, what to pack at the warehouse, cartridges handed over by QR, lots, returns and repairs.",
         ru: "ERP для сети кофейных автоматов: остатки в автоматах, склад, маршруты, сервис и бухгалтерия в одной системе. Я спроектировал весь путь пополнения: что закончилось, кто и куда едет, что собрать на складе, передача картриджей по QR, партии, возвраты и ремонт."
@@ -90,7 +90,7 @@ export const portfolio = {
       "Frontend — Next.js, React, Vue.js, Tailwind, Three.js",
       "Backend — NestJS, Go / Fiber, Node.js, Laravel, REST APIs",
       "Data — PostgreSQL, Redis, Prisma, raw SQL",
-      "AI — Claude, GPT, speech, voice, vision, image and video generation",
+      "AI — Claude, GPT, speech, voice, image recognition, image and video generation",
       "Realtime — WebSockets, Redis pub/sub, LiveKit voice",
       "Infra — Docker, Hetzner, Nginx, Cloudflare R2, CI/CD",
       "Integrations — Telegram bots & Mini Apps, payments, OAuth"
@@ -100,7 +100,7 @@ export const portfolio = {
       "Фронтенд — Next.js, React, Vue.js, Tailwind, Three.js",
       "Бэкенд — NestJS, Go / Fiber, Node.js, Laravel, REST API",
       "Данные — PostgreSQL, Redis, Prisma, чистый SQL",
-      "ИИ — Claude, GPT, речь, озвучка, зрение, генерация картинок и видео",
+      "ИИ — Claude, GPT, речь, озвучка, распознавание и генерация картинок, видео",
       "Реалтайм — WebSockets, Redis pub/sub, голос на LiveKit",
       "Инфра — Docker, Hetzner, Nginx, Cloudflare R2, CI/CD",
       "Интеграции — Telegram-боты и Mini Apps, платежи, OAuth"
@@ -136,13 +136,13 @@ export const portfolio = {
       role: { en: "Product and ERP", ru: "Продукт и ERP" },
       bullets: {
         en: [
-          "I work out how the ERP for a network of coffee machines should run: what is in it and what rules it follows.",
+          "I design the ERP for a network of coffee machines: what sections it has, who does what and in what order.",
           "Laid out the whole refill and service process: stock in the machines, routes, warehouse packing, cartridges handed over by QR, lots, returns, repairs.",
           "Talk to the developers and to the people who run the machines. Together we decide what comes first.",
           "Working on connecting the ERP to the machines' own software and on automating the accounting."
         ],
         ru: [
-          "Придумываю, как должна работать ERP для сети кофейных автоматов: что в ней есть и по каким правилам всё идёт.",
+          "Придумываю ERP для сети кофейных автоматов: какие в ней разделы, кто что делает и что за чем идёт.",
           "Разложил по шагам всё пополнение и сервис: остатки в автоматах, маршруты, сборка на складе, передача картриджей по QR, партии, возвраты, ремонт.",
           "Общаюсь с разработчиками и с теми, кто обслуживает автоматы. Вместе решаем, что делать первым.",
           "Сейчас подключаю к ERP софт автоматов и автоматизирую бухгалтерию."
@@ -173,12 +173,12 @@ export const portfolio = {
       bullets: {
         en: [
           "Built web interfaces and connected them to the API.",
-          "Made the app faster to render and easier to use.",
+          "Made the pages render faster.",
           "Put together WordPress sites, themes and plugins for clients."
         ],
         ru: [
           "Делал интерфейсы веб-приложения и подключал их к API.",
-          "Ускорял отрисовку и делал приложение удобнее.",
+          "Ускорял отрисовку страниц.",
           "Собирал для клиентов сайты, темы и плагины на WordPress."
         ]
       }
@@ -191,13 +191,13 @@ export const portfolio = {
           "Built and maintained WordPress sites and wrote custom plugins for clients.",
           "Worked on the company's internal products.",
           "Backend in Laravel, interfaces in Vue.js and React.",
-          "Connected external services and APIs."
+          "Connected third-party APIs."
         ],
         ru: [
           "Делал и поддерживал сайты на WordPress, писал плагины под задачи клиентов.",
-          "Участвовал в разработке внутренних продуктов компании.",
+          "Работал и над внутренними продуктами компании.",
           "Бэкенд на Laravel, интерфейсы на Vue.js и React.",
-          "Подключал внешние сервисы и API."
+          "Подключал чужие API."
         ]
       }
     },
@@ -207,11 +207,11 @@ export const portfolio = {
       bullets: {
         en: [
           "Wrote backend code in PHP, with Mezzio and Laravel.",
-          "Helped ship features, fixed bugs, wrote documentation."
+          "Fixed bugs, finished off new features, wrote documentation."
         ],
         ru: [
           "Писал бэкенд на PHP: Mezzio и Laravel.",
-          "Помогал выпускать новые функции, чинил баги, писал документацию."
+          "Чинил баги, допиливал новые функции, писал документацию."
         ]
       }
     },

@@ -4,6 +4,7 @@
 // canvas has `scale` real pixels per GUI pixel, so everything stays on one grid.
 
 import { age } from "./age.js";
+import { pick } from "./lang.js";
 
 const LINE = 9; // line height of the game's font
 const WHITE = "#ffffff", GRAY = "#aaaaaa", GOLD = "#ffaa00", YELLOW = "#ffff55", AQUA = "#55ffff", TITLE = "#404040";
@@ -340,7 +341,7 @@ function projects({ lang, portfolio, imageOf, finger }, box) {
 
     // Upright panel: everything in one column, the screenshot as large as the text allows.
     if (box.h > box.w) {
-      const top = head(project, box.w), chips = tags(project.tags, box.w), text = textLines(project, 6);
+      const top = head(project, box.w), chips = tags(pick(project.tags), box.w), text = textLines(project, 6);
       const full = Math.floor(box.w / 1.5), room = box.h - top.h - chips.h - text.length * LINE - 17;
       const h = room >= full * 0.6 ? Math.min(full, room) : full, w = Math.floor(h * 1.5);
       return paginate([
@@ -354,7 +355,7 @@ function projects({ lang, portfolio, imageOf, finger }, box) {
     // Wide panel: the screenshot with its tags on the left, the story on the right.
     // Of all sizes of the screenshot, the largest that leaves room for both.
     for (let shotW = Math.floor(box.w * 0.6); shotW > box.w * (finger ? 0.27 : 0.4); shotW -= 6) {
-      const shotH = Math.floor(shotW / 1.5), chips = tags(project.tags, shotW), right = box.w - shotW - 10;
+      const shotH = Math.floor(shotW / 1.5), chips = tags(pick(project.tags), shotW), right = box.w - shotW - 10;
       const top = head(project, right), blurb = wrap(inLang(project.blurb, lang), right);
       if (shotH + 5 + chips.h > box.h || top.h + 4 + blurb.length * LINE > box.h) continue;
       return [page((p) => {
@@ -367,8 +368,8 @@ function projects({ lang, portfolio, imageOf, finger }, box) {
 
     // Small panel: first the screenshot, then the story.
     const w = Math.min(Math.floor(box.h * 1.5), Math.floor(box.w * 0.6)), h = Math.floor(w / 1.5), side = box.w - w - 8;
-    const top = head(project, side), chips = tags(project.tags, side), beside = top.h + 3 + chips.h <= box.h;
-    const below = tags(project.tags, box.w);
+    const top = head(project, side), chips = tags(pick(project.tags), side), beside = top.h + 3 + chips.h <= box.h;
+    const below = tags(pick(project.tags), box.w);
     const story = paginate([...(beside ? [] : [{ h: below.h, draw: (p, y) => below.draw(p, box.x, y) }]), ...textLines(project, 5)], box.h, 0);
     return [page((p) => {
       screenshot(p, project, box.x, box.y, w, h);

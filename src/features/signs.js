@@ -17,7 +17,7 @@ import { panelArt } from "../panels.js";
 const ABOUT = {
   sorevis: { en: "Bookings and clients", ru: "Запись и клиенты" },
   ayalito: { en: "ERP for coffee machines", ru: "ERP для кофейных автоматов" },
-  anilay: { en: "An anime community", ru: "Сообщество об аниме" },
+  anilay: { en: "An anime community", ru: "Про аниме" },
   montix: { en: "AI images and video", ru: "ИИ-картинки и видео" },
   ironlab: { en: "Website, CRM and bot", ru: "Сайт, CRM и бот" },
   kartext: { en: "On hold", ru: "На паузе" },
@@ -32,8 +32,9 @@ const TEXT = {
   happy: { en: "Happy New Year", ru: "С Новым годом" },
   soon: { en: "One minute left", ru: "Осталась минута" },
   midnight: { en: "Happy New Year", ru: "С Новым годом" },
-  turning: { en: "I turn %s the same second", ru: "В ту же секунду мне %s" },
-  turned: { en: "I am %s today", ru: "Мне сегодня %s" },
+  turning: { en: "and until akasymov turns %s", ru: "и до %s-летия akasymov" },
+  zone: { en: "Tashkent time, UTC+5", ru: "по Ташкенту, UTC+5" },
+  turned: { en: "akasymov is %s today", ru: "akasymov сегодня %s" },
   levelUp: { en: "Level %s", ru: "Уровень %s" },
   level: { en: "akasymov turned %s", ru: "akasymov исполнилось %s" },
   // By the hole in the plaza.
@@ -152,10 +153,10 @@ export async function signs(game) {
   let time = read(), owner = age(game.now());
   const lines = () => {
     if (time.celebrating) return [{ text: pick(TEXT.happy), size: 1.2 }, { text: String(time.year), size: 3, color: "#ffd24a" }, ...(owner.today ? [{ text: pick(TEXT.turned).replace("%s", owner.years), color: "#80ff20", gap: 1 }] : [])];
-    const first = { text: pick(TEXT.left).replace("%s", time.year), gap: 2 }, last = { text: pick(TEXT.turning).replace("%s", owner.years + 1), color: "#80ff20" };
+    const first = { text: pick(TEXT.left).replace("%s", time.year), gap: 2 }, last = { text: pick(TEXT.turning).replace("%s", owner.years + 1), color: "#80ff20", gap: 2 }, zone = { text: pick(TEXT.zone), color: "#9aa4b8" };
     if (time.left < 60) return [first, { text: String(time.left), size: 3, color: "#ff6a4a" }, last];
     const { days, clock } = split(time.left * 1000);
-    return [first, ...(days ? [{ text: `${days} ${many(TEXT.days, days)}`, size: 1.7, color: "#ffd24a" }] : []), { text: clock, size: days ? 1.7 : 2.4, color: days ? "#9fe0ff" : "#ffd24a", gap: 3 }, last];
+    return [first, ...(days ? [{ text: `${days} ${many(TEXT.days, days)}`, size: 1.7, color: "#ffd24a" }] : []), { text: clock, size: days ? 1.7 : 2.4, color: days ? "#9fe0ff" : "#ffd24a", gap: 3 }, last, zone];
   };
   const { at, back, width, height, yaw } = COUNTDOWN;
   const faces = [write({ at, width, height, yaw, pad: 0.25, lines }), write({ at: back, width, height, yaw: yaw + 180, pad: 0.25, lines })];

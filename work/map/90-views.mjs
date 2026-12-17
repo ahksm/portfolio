@@ -4,8 +4,14 @@ import { COUNTDOWN, SPAWN } from "../../src/places.js";
 const EYE = 1.62, SOFT = /_leaves$|^bulb|^ball_|^vine$|^icicle/;
 
 export default function views(map) {
+  // The crowns of the two trees beside the pavilion hid the clock from the whole south of the plaza: they are bushes now.
+  const low = ([x, y, z]) => y >= 53 && y <= 57 && z >= -6 && z <= -2 && ((x >= -8 && x <= -3) || (x >= 5 && x <= 12));
+  for (let x = -8; x <= 12; x += 1) for (let z = -6; z <= -2; z += 1) for (let y = 53; y <= 57; y += 1) {
+    const cut = () => { if (low([x, y, z]) && (SOFT.test(map.name(x, y, z) ?? "") || /^snow$/.test(map.name(x, y, z) ?? ""))) map.set(x, y, z, null); };
+    cut(); map.festive(cut);
+  }
   // The clock from the spawn, also a step to the side and from the foot of the stairs.
-  const eyes = [SPAWN.feet, [SPAWN.feet[0] - 1.5, SPAWN.feet[1], SPAWN.feet[2]], [SPAWN.feet[0] + 2.5, SPAWN.feet[1], SPAWN.feet[2]], [1, 51.5, -4]].map(([x, y, z]) => [x, y + EYE, z]);
+  const eyes = [SPAWN.feet, [SPAWN.feet[0] - 1.5, SPAWN.feet[1], SPAWN.feet[2]], [SPAWN.feet[0] + 2.5, SPAWN.feet[1], SPAWN.feet[2]], [1, 51.5, -4], [-9, 51.5, 4], [-13, 49.5, 4], [16, 49.5, 6]].map(([x, y, z]) => [x, y + EYE, z]);
   let cut = 0;
   for (const eye of eyes) cut += clear(map, eye, COUNTDOWN);
   console.log(`  ${cut} leaves and lights out of the way of the clock`);

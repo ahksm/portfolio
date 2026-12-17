@@ -61,15 +61,15 @@ const FINDS = [
 const TALKERS = [
   [/^crafting_table$/, { en: "Crafting Table", ru: "Верстак" }, "block.barrel.open", {
     en: ["Planks, sticks, a pickaxe. Same as always.", "Three by three. It was always enough."],
-    ru: ["Доски, палки, кирка. Как всегда.", "Три на три клетки. Всегда хватало."]
+    ru: ["Доски, палки, кирка.", "Три на три клетки. Всегда хватало."]
   }],
   [/^(furnace|blast_furnace|smoker)$/, { en: "Furnace", ru: "Печь" }, "block.furnace.fire_crackle", {
     en: ["Iron is melting.", "Hot. It smells of baked potatoes."],
-    ru: ["Плавится железо.", "Горячо. Пахнет печёной картошкой."]
+    ru: ["Плавится железо.", "Пахнет печёной картошкой."]
   }],
   [/^anvil$/, { en: "Anvil", ru: "Наковальня" }, "block.anvil.use", {
     en: ["Too Expensive!", "Heavy. Better not stand under it."],
-    ru: ["Слишком дорого!", "Тяжёлая. Под ней лучше не стоять."]
+    ru: ["Слишком дорого!", "Под ней лучше не стоять."]
   }],
   [/^enchanting_table$/, { en: "Enchanting Table", ru: "Стол зачарований" }, "block.enchantment_table.use", {
     en: ["Unbreaking I. Well, thanks.", "Needs fifteen bookshelves.", "Nobody can read these letters."],
@@ -85,7 +85,7 @@ const TALKERS = [
   }],
   [/^stonecutter$/, { en: "Stonecutter", ru: "Камнерез" }, "ui.stonecutter.take_result", {
     en: ["Cuts straight. Mind your fingers."],
-    ru: ["Режет ровно. Осторожно, пальцы."]
+    ru: ["Осторожно, пальцы."]
   }],
   [/^loom$/, { en: "Loom", ru: "Ткацкий станок" }, "ui.loom.take_result", {
     en: ["The banners of this house were made here."],
@@ -97,7 +97,7 @@ const TALKERS = [
   }],
   [/^cartography_table$/, { en: "Cartography Table", ru: "Стол картографа" }, "ui.cartography_table.take_result", {
     en: ["A map of the island. You are here."],
-    ru: ["Карта острова. Вы вот здесь."]
+    ru: ["Вы вот здесь."]
   }],
   [/^composter$/, { en: "Composter", ru: "Компостер" }, "block.composter.fill_success", {
     en: ["Leaves, seeds and last year's tree."],
@@ -105,11 +105,11 @@ const TALKERS = [
   }],
   [/^cauldron$/, { en: "Cauldron", ru: "Котёл" }, "block.anvil.hit", {
     en: ["Empty. The witch is out."],
-    ru: ["Пусто. Ведьма вышла."]
+    ru: ["Ведьма вышла."]
   }],
   [/^water_cauldron$/, { en: "Cauldron", ru: "Котёл" }, "item.bucket.fill", {
     en: ["Water. It will freeze by morning."],
-    ru: ["Вода. К утру замёрзнет."]
+    ru: ["К утру замёрзнет."]
   }],
   [/^observer$/, { en: "Observer", ru: "Наблюдатель" }, "block.lever.click", {
     en: ["It's looking at you."],
@@ -120,8 +120,8 @@ const TALKERS = [
     ru: ["Попробуйте попасть снежком."]
   }],
   [/^globe$/, { en: "Globe", ru: "Глобус" }, "item.book.page_turn", {
-    en: ["Tashkent is here.", "Round. That's rare around here."],
-    ru: ["Ташкент вот тут.", "Круглый. Тут это редкость."]
+    en: ["Tashkent is here.", "The only round thing around here."],
+    ru: ["Ташкент вот тут.", "Тут это единственное круглое."]
   }]
 ];
 const MOVES = /_(door|trapdoor|fence_gate)$/;

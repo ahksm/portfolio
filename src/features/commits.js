@@ -36,7 +36,7 @@ export function commits(game) {
       const say = () => {
         const date = new Date(first.getTime() + i * 864e5).toLocaleDateString(settings.lang === "ru" ? "ru-RU" : "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(" г.", "");
         const words = pick(TEXT.day);
-        gui.actionBar(words[count ? new Intl.PluralRules(settings.lang).select(count) : "none"].replace("%d", date).replace("%n", count), 40);
+        gui.actionBar(words[count ? new Intl.PluralRules(settings.lang).select(count) : "none"].replace("%d", date).replace("%n", count));
       };
       interact.addBlock(...at, {
         reach: 40, label: () => pick(TEXT.wall), point: say,

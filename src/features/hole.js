@@ -9,8 +9,8 @@ const FALLS = [
   [{ en: ["Here we go", "You know the way"], ru: ["Поехали", "Дорогу вы знаете"] }, { en: ["", "Look around, it is pretty down there"], ru: ["", "Осмотритесь, внизу красиво"] }]
 ];
 const TEXT = {
-  wet: { en: "A lake. Lucky.", ru: "Озеро. Повезло." },
-  hard: { en: "Missed the water. It happens.", ru: "Мимо воды. Бывает." },
+  wet: { en: "Good thing there's a lake here.", ru: "Хорошо, что тут озеро." },
+  hard: { en: "Missed the water.", ru: "Мимо воды." },
   up: { en: "The way back up is the tube with the bubbles", ru: "Наверх — по трубе с пузырьками" }
 };
 const LAKE = 4.5; // its surface

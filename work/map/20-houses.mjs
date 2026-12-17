@@ -17,7 +17,7 @@ function board(map, { at: [x, y, z], width, height, yaw }, face, rim) {
   const y0 = Math.round(y - (height - 1) / 2), half = (width - 1) / 2;
   for (let u = -half - (rim ? 1 : 0); u <= half + (rim ? 1 : 0); u += 1) for (let h = 0; h < height; h += 1) map.set(bx + along[0] * u, y0 + h, bz + along[1] * u, Math.abs(u) > half ? rim : face);
   // Lanterns on brackets above the board, in front of it.
-  for (const u of [-half, half]) {
+  for (const u of [-half - 1, half + 1]) { // beside the letters, not before them
     const a = bx + along[0] * u + dx, b = bz + along[1] * u + dz;
     if (!map.name(a, y0 + height, b) && !map.name(a, y0 + height - 1, b)) { map.set(a, y0 + height, b, "spruce_slab"); map.set(a, y0 + height - 1, b, "lantern[hanging=true]"); }
   }

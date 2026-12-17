@@ -22,7 +22,8 @@ const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a
 
 // The shaft of the dropper and the room one jumps from are open to the cave, but nothing may grow into them.
 const [[SX0, SY0, SZ0], [SX1, SY1, SZ1]] = DROPPER.shaft;
-const inShaft = ([x, y, z]) => (x >= SX0 && x <= SX1 && y >= SY0 - 4 && y <= SY1 && z >= SZ0 && z <= SZ1) || (x >= -7 && x <= 5 && y >= 43 && z >= SZ1 + 1 && z <= SZ1 + 9);
+const inShaft = ([x, y, z]) => (x >= SX0 && x <= SX1 && y >= SY0 - 4 && y <= SY1 && z >= SZ0 && z <= SZ1 && Math.abs(x - 1) + Math.abs(z - 4) <= 8) || // an octagon: its corners are cut
+   (x >= -7 && x <= 5 && y >= 43 && z >= SZ1 + 1 && z <= SZ1 + 9);
 
 export default function lush(map) {
   map.define("light", { textures: {}, elements: [] }); // see build-map.mjs: it becomes light without a block
@@ -51,7 +52,7 @@ export default function lush(map) {
   const coat = [];
   for (let x = -6; x <= 8; x += 1) for (let z = -4; z <= 12; z += 1) for (let y = 12; y <= 47; y += 1) {
     if (!air(x, y, z) || ride.has(key(x, y, z)) || kept(x, y, z)) continue;
-    const near = [...SIDES, [0, 1, 0]].some(([a, b, c]) => /^(red_sandstone|dark_oak_planks|glowstone|clay|polished_andesite|polished_deepslate)$/.test(map.name(x + a, y + b, z + c) ?? "") && Math.hypot(x + a - 1, z + c - 4) < 6.6);
+    const near = [...SIDES, [0, 1, 0]].some(([a, b, c]) => /^(red_sandstone|dark_oak_planks|glowstone|clay|polished_andesite|polished_deepslate|light_blue_concrete|blue_concrete|sea_lantern)$/.test(map.name(x + a, y + b, z + c) ?? "") && Math.max(Math.abs(x + a - 1), Math.abs(z + c - 4)) < 6.1);
     if (near) coat.push([x, y, z]);
   }
   // So do the stages of the jobs, behind and above: they are dug into rock.

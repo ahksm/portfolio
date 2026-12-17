@@ -17,17 +17,17 @@ const TEXT = {
   all: { en: "You have seen them all. From here on they repeat.", ru: "Вы видели всё. Дальше пойдут по второму кругу." },
 
   diamonds: { en: "It rains diamonds!", ru: "Алмазный дождь!" },
-  locked: { en: "They can't be picked up. Sorry.", ru: "Подобрать нельзя. Увы." },
+  locked: { en: "They can't be picked up.", ru: "Подобрать их нельзя." },
   chickens: { en: "Chickens!", ru: "Курицы!" },
   freed: { en: "The chickens went home.", ru: "Курицы разошлись по домам." },
   anvil: { en: "Look up!", ru: "Осторожно, сверху!" },
-  missed: { en: ["Missed.", "Half a block to the side. Lucky you."], ru: ["Мимо.", "На полблока в сторону. Повезло."] },
+  missed: { en: ["Missed.", "Half a block to the side."], ru: ["Мимо.", "На полблока в сторону."] },
   fireworks: { en: "Fireworks!", ru: "Салют!" },
   fireworksSay: { en: "Nothing caught fire. I think.", ru: "Вроде ничего не загорелось." },
   cat: { en: "A cat", ru: "Кот" },
-  catSay: { en: ["Just a cat. It was asleep in there.", "Another cat. This one was asleep too."], ru: ["Просто кот. Он там спал.", "Ещё кот. Тоже спал."] },
+  catSay: { en: ["There was a cat asleep in there.", "One more cat."], ru: ["Там спал кот.", "Ещё один кот."] },
   creeper: { en: "Ssss...", ru: "Ш-ш-ш..." },
-  party: { en: "Confetti. He had been practicing.", ru: "Конфетти. Он долго репетировал." },
+  party: { en: "He was only practicing.", ru: "Это он репетировал." },
   well: { en: "A wishing well", ru: "Колодец желаний" },
   wish: { en: "Throw in a coin", ru: "Бросить монетку" },
   wellSay: { en: "One coin, one wish.", ru: "Одна монетка — одно желание." },
@@ -45,13 +45,13 @@ const TEXT = {
   morning: { en: "Good morning", ru: "Доброе утро" },
   morningSay: { en: "The sun is up for a moment.", ru: "Солнце взошло, но ненадолго." },
   jump: { en: "Jump boost", ru: "Прыгучесть" },
-  jumpSay: { en: "Twenty seconds. Mind the ceiling.", ru: "Двадцать секунд. Берегите голову." },
+  jumpSay: { en: "Twenty seconds of high jumps.", ru: "Двадцать секунд прыгаем высоко." },
   coffee: { en: "Double espresso", ru: "Двойной эспрессо" },
   coffeeSay: { en: "Twenty seconds of running.", ru: "Двадцать секунд бегом." },
   parrots: { en: "Parrots!", ru: "Попугаи!" },
   parrotsSay: { en: "They will dance a little and leave.", ru: "Потанцуют и улетят." },
   tnt: { en: "Run!", ru: "Бегите!" },
-  cake: { en: "Just kidding. Cake.", ru: "Шутка. Это торт." },
+  cake: { en: "It's a cake.", ru: "Это торт." },
   eat: { en: "Cake", ru: "Торт" },
   eaten: { en: "Tasty.", ru: "Вкусно." },
   restart: { en: "Server restart in %s", ru: "Перезагрузка сервера через %s" },
@@ -333,7 +333,7 @@ export function lucky(game) {
   const offer = (one) => { one.release = interact.addBlock(...one.at, { label: () => pick(TEXT.label), use: () => hit(one) }); };
   function hit(one, name) {
     if (one.until) return;
-    if (game.games.running) { gui.actionBar(pick(TEXT.busy), true); return; }
+    if (game.games.running) { gui.actionBar(pick(TEXT.busy)); return; }
     const { at } = one, what = name ?? next();
     opened += 1;
     one.until = performance.now() + AWAY * 1000;

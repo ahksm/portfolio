@@ -19,7 +19,7 @@ const TEXT = {
   random: { en: "Random place", ru: "Случайное место" },
   randomText: { en: "Like /rtp on the old servers.", ru: "Как /rtp на старых серверах." },
   section: { en: "Portfolio", ru: "Портфолио" }, game: { en: "Mini-game", ru: "Мини-игра" }, start: { en: "Beginning", ru: "Начало" },
-  carry: { en: "Looks good. Does nothing.", ru: "Красивое. Больше ничего не делает." }
+  carry: { en: "Just looks good.", ru: "Просто красивое." }
 };
 // The chest: 9 x 3 cells. Portfolio in the first row with the spawn in the middle, games in the last one.
 const PORTFOLIO = ["owner", "projects", "mine", "spawn", "forge", "tower", "commits"];

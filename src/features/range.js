@@ -192,7 +192,7 @@ export function range(game) {
         gui.title(pick(TEXT.go), "", { in: 0, stay: 10, out: 6, color: "#55ff55" });
         return;
       }
-      if (run.ticks === run.golden) { gold.on = true; gold.x = -13; audio.play("bell", { volume: 0.5, pitch: 1.6 }); gui.actionBar(pick(TEXT.gold), true); }
+      if (run.ticks === run.golden) { gold.on = true; gold.x = -13; audio.play("bell", { volume: 0.5, pitch: 1.6 }); gui.actionBar(pick(TEXT.gold)); }
       const left = LASTS - run.ticks;
       if (left <= 100 && left % 20 === 0 && left) audio.note("hat", 12, undefined, 0.8);
       if (left > 0) return;

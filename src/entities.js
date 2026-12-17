@@ -185,7 +185,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
 
   const rigs = new Map();
   function rigOf(kind) {
-    if (!rigs.has(kind)) rigs.set(kind, buildRig(data.models[KINDS[kind].model ?? kind], KINDS[kind].rig ?? {}));
+    if (!rigs.has(kind)) rigs.set(kind, buildRig(data.models[KINDS[kind].model ?? kind] ?? [], KINDS[kind].rig ?? {}));
     return rigs.get(kind);
   }
 
@@ -244,7 +244,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
   const white = [1, 1, 1];
 
   class Entity {
-    constructor(kind, { skin, feet = [0, 0, 0], yaw = 0, size, shadow, glow, tint } = {}) {
+    constructor(kind, { skin, feet = [0, 0, 0], yaw = 0, size, shadow, glow, tint, range } = {}) {
       const type = KINDS[kind];
       this.kind = kind;
       this.type = type;
@@ -256,6 +256,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
       this.size = size ?? type.size ?? 1;
       this.shadow = shadow ?? type.shadow ?? 0.4;
       this.glow = glow ?? type.glow ?? 0;
+      this.range = range ?? FAR; // blocks; someone inside a house need not be seen from afar
       this.hurt = 0;
       this.tint = tint ?? white;
       this.look = { yaw: 0, pitch: 0 }; // of the head, from the body, radians
@@ -431,7 +432,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     for (const entity of all) {
       const { object } = entity;
       entity.distance = object.position.distanceTo(camera.position);
-      entity.near = entity.distance < FAR;
+      entity.near = entity.distance < entity.range;
       entity.seen = false;
       if (!entity.near) continue;
       entity.age += delta * 20;
@@ -454,7 +455,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
   }
 
   return {
-    /** kind: a key of KINDS in poses.js; options: { skin, feet: [x, y, z], yaw (degrees as in the game), size, shadow, glow, tint }. */
+    /** kind: a key of KINDS in poses.js; options: { skin, feet: [x, y, z], yaw (degrees as in the game), size, shadow, glow, tint, range (blocks) }. */
     add: (kind, options) => new Entity(kind, options),
     all, update, paint, picture, blockSkin, itemCubes, places, texture, groundTop, animations: data.animations,
     stats: () => ({ creatures: [...all].filter((e) => e.seen).length, boxes: solid.count + glassy.count, shadows: spots.count })

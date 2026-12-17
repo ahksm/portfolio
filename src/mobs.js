@@ -108,6 +108,8 @@ export function createMobs(game) {
     return path;
   }
 
+  const sound = (name, { x, y, z }, options) => game.audio.play?.(name, { at: [x, y, z], ...options });
+
   // ---------- A creature on its feet ----------
 
   const eye = new THREE.Vector3();
@@ -131,6 +133,16 @@ export function createMobs(game) {
       this.hopping = options.hopping ?? /^rabbit/.test(kind);
       this.hopRest = 0;
       this.tall = this.body.type.box[1] > 1 ? 1 : 0;
+      this.want = {}; // what it wants to be doing, see pose()
+    }
+    // What it does from now on, e.g. pose({ sit: 1 }); the body gets there softly.
+    pose(want) { this.want = want; }
+    say(name, options) { sound(name, this.pos, options); }
+    /** Makes it answer to clicks. label(), use(hit) as in interact.js; tag: a name over it, { en, ru }. */
+    touchable({ label, use, tag, range = 6, reach = 5, size }) {
+      const [w, h] = size ?? this.body.type.box, k = this.body.size;
+      this.untouch = game.interact.addTarget({ object: this.body.object, size: [w * k + 0.15, h * k + 0.1, w * k + 0.15], offset: [0, h * k / 2, 0], reach, label, use });
+      if (tag) this.tag = game.reader.addTag(this.body.object, h * k + 0.45, tag, { range });
     }
     get pos() { return this.body.pos; }
     get is() { return this.body.is; }
@@ -203,6 +215,8 @@ export function createMobs(game) {
         if (this.leg.way >= length - 1e-4) { this.leg = null; this.base = to.y; if (!this.path.length) this.path = null; }
       }
       pos.y = this.base + this.lift;
+      for (const key in this.want) if (!(key in this.is)) this.is[key] = 0;
+      for (const key in this.is) this.is[key] = approach(this.is[key], this.want[key] ?? 0, delta * (key === "swing" ? 99 : 4.5));
       this.speed = delta ? moved / delta : 0;
       // The game's swing of the legs: wider with the speed, along with the way.
       const ticks = delta * 20, want = Math.min(1, (delta ? moved / ticks : 0) * 4);
@@ -242,7 +256,7 @@ export function createMobs(game) {
       this.glanceLeft = between(1, 4);
       this.glance = Math.random() < 0.4 ? { yaw: 0, pitch: 0 } : { yaw: between(-0.9, 0.9), pitch: between(-0.25, 0.3) };
     }
-    remove() { this.body.remove(); }
+    remove() { this.untouch?.(); this.tag?.remove(); this.body.remove(); }
   }
 
   // ---------- The visitor, as the creatures see them ----------
@@ -261,5 +275,5 @@ export function createMobs(game) {
     visitor.calm = player.sneaking || fast <= 0; // nobody trusts someone who comes running
   });
 
-  return { Mob, standAt, floorNear, nearest, findPath, visitor, facing };
+  return { Mob, standAt, floorNear, nearest, findPath, visitor, facing, sound };
 }

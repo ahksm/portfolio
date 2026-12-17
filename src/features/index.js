@@ -4,5 +4,10 @@ import { life } from "./life.js";
 import { welcome } from "./welcome.js";
 import { footsteps } from "./footsteps.js";
 import { travel } from "./travel.js";
+import { villagers } from "./villagers.js";
+import { owner } from "./owner.js";
+import { cats } from "./cats.js";
+import { animals } from "./animals.js";
+import { companion } from "./companion.js";
 
-export const features = [life, welcome, footsteps, travel];
+export const features = [life, welcome, footsteps, travel, villagers, owner, cats, animals, companion];

@@ -2,12 +2,12 @@
 // y is the block's own height, so someone standing on block y has their feet at y + 0.5).
 // work/map/*.mjs build these places, src/features/*.js put life into them.
 // yaw: degrees as in the game, 0 = south (+z), 90 = west (-x), 180 = north (-z), 270 = east (+x).
-export const SPAWN = { feet: [1, 52.55, 4], yaw: 180 };
+export const SPAWN = { feet: [0.5, 52.55, 4], yaw: 180 }; // half a block beside the middle: from there both countdowns are in view
 
 // Everywhere a visitor can be in one click: the hotbar (entries with a `section`, in this order),
-// the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, section, game }.
+// the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, pitch (minus is up), section, game }.
 export const WARPS = [
-  { id: "owner", section: "about", icon: "name_tag", feet: [4, 49.5, -8], yaw: 180,
+  { id: "owner", section: "about", icon: "name_tag", feet: [7, 49.5, -5], yaw: 180, pitch: -8,
     name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. akasymov stands beside it.", ru: "Ёлка на площади, рядом стоит сам akasymov." } },
   { id: "projects", section: "projects", icon: "item_frame", feet: [-11, 49.5, 4], yaw: 90,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. The seventh is waiting for yours.", ru: "Дома вокруг площади, по одному на проект. Седьмой ждёт ваш." } },
@@ -152,11 +152,12 @@ export const CAMPFIRES = [[-10, 50, -12], [3, 50, 19], [-3, 53, 32], [-3, 53, 33
 
 // ---- Mini-games. They are built by work/map/70-games.mjs; their room is kept free by the files before it. ----
 // Parkour: checkpoints in order, start first, finish last (feet), and how far below them a fall counts.
+// The jumps between them are in course.js.
 export const PARKOUR = {
   checkpoints: [
-    { feet: [-22, 54.5, 17], yaw: 90 }, { feet: [-34, 57.5, 20], yaw: 90 }, { feet: [-42, 62.5, 8], yaw: 180 }, { feet: [-40, 67.5, -12], yaw: 270 },
-    { feet: [-29, 72.5, -9], yaw: 0 }, { feet: [-29, 72.5, 11], yaw: 0 }, { feet: [-18, 80.5, 26], yaw: 270 }, { feet: [-9, 80.5, 32], yaw: 270 }
-  ], fall: 6
+    { feet: [-25, 54.5, 17], yaw: 90 }, { feet: [-36, 57.5, 20], yaw: 160 }, { feet: [-43, 60.5, 8], yaw: 180 }, { feet: [-44, 65.5, -12], yaw: 270 },
+    { feet: [-29, 74.5, -13], yaw: 0 }, { feet: [-29, 76.5, 8], yaw: 300 }, { feet: [-20, 78.5, 13], yaw: 270 }, { feet: [-9, 80.5, 32], yaw: 270 }
+  ], fall: 3
 };
 // The dropper: where one jumps, the water to land in, the shaft that the levels may fill (both corners),
 // the bubble lift back to the start.

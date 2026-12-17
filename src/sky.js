@@ -58,6 +58,9 @@ varying vec2 vUv;
 varying vec4 vLight;
 varying vec3 vTint, vWorld, vNormal;
 flat varying float vLayer, vEmit, vGlass, vBlink;
+#ifdef USE_INSTANCING
+attribute vec2 aHere; // the light where this copy stands: sky, lamps (src/blocks.js)
+#endif
 #include <common>
 #include <shadowmap_pars_vertex>
 void main() {
@@ -68,6 +71,10 @@ void main() {
   vGlass = step(2.5, aTex.z) * step(aTex.z, 3.5);
   vBlink = aTex.z - 4.0; // strings of lights: 0..7, the rhythm of the bulb
   vec3 p = position;
+  #ifdef USE_INSTANCING
+  p = (instanceMatrix * vec4(p, 1.0)).xyz;
+  vLight.xy = aHere;
+  #endif
   #ifdef WAVES
   if (aTex.z > 0.5 && aTex.z < 2.5) {
     float top = aTex.z > 1.5 ? 1.0 - uv.y : 1.0; // plants are rooted, leaves sway as a whole

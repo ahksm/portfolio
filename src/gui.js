@@ -21,7 +21,7 @@ function el(tag, props = {}, ...children) {
 function scrollLabels(root) {
   for (const button of root.querySelectorAll(".button:not(.icon-button)")) {
     button.querySelector(".sliding")?.replaceWith(button.textContent);
-    const style = getComputedStyle(button), room = button.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), over = textWidth(button.textContent) * guiPixel() - room;
+    const over = (textWidth(button.textContent) - 1) * guiPixel() - button.clientWidth;
     if (button.children.length || over < 1) continue;
     const text = el("span", { className: "sliding", textContent: button.textContent });
     text.style.setProperty("--over", `${-over}px`);
@@ -349,6 +349,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const hide = () => { tip.forEach((node) => node.remove()); tip = []; };
     const hover = (a) => {
       hide();
+      if (!pan) start();
       const name = pick(a.title);
       const inner = Math.max(textWidth(name) + 29, 140);
       const lines = wrap(pick(a.text), inner);
@@ -404,7 +405,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     view.onpointerup = view.onpointercancel = () => { drag = null; };
     view.onwheel = (event) => { event.preventDefault(); hide(); move(pan.x - Math.sign(event.deltaX) * 16, pan.y - Math.sign(event.deltaY) * 16); };
     // Starts in the middle, as in the game; on a phone with the root at the left edge.
-    requestAnimationFrame(() => { const { w, h } = size(); if (pan) move(pan.x, pan.y); else move(right - w > 40 ? 0 : (w - right) / 2, (h - bottom) / 2); });
+    function start() { const { w, h } = size(); if (pan) move(pan.x, pan.y); else move(right - w > 40 ? 0 : (w - right) / 2, (h - bottom) / 2); }
+    requestAnimationFrame(start);
 
     return [heading(t("gui.advancements")), frameWindow, footer(done())];
   }

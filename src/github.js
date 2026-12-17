@@ -10,9 +10,13 @@ async function read(url, timeout) {
   return data;
 }
 
+// What the owner has taken off his list of projects does not come back through his commits.
+const RETIRED = /^moodo/i;
+const trim = (data) => ({ ...data, repos: data.repos.filter(({ name }) => !RETIRED.test(name)), commits: data.commits.filter(({ repo }) => !RETIRED.test(repo)) });
+
 // Resolves to { calendar: { total, start, counts }, commits, repos, fetched }.
 export function loadGithub() {
-  pending ??= read("./api/github", 12000).catch(() => read("./assets/github.json", 12000)).catch((error) => {
+  pending ??= read("./api/github", 12000).catch(() => read("./assets/github.json", 12000)).then(trim).catch((error) => {
     pending = null; // let the next caller try again
     throw error;
   });

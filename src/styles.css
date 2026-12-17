@@ -92,7 +92,6 @@ a {
   width: calc(var(--px) * 150);
   height: calc(var(--px) * 20);
   overflow: hidden;
-  padding: 0 calc(var(--px) * 1);
   border: calc(var(--px) * 3) solid transparent;
   border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) / 0 repeat;
   text-align: center;
@@ -915,8 +914,8 @@ button.cell { cursor: pointer; }
   .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
 }
 
-/* A menu has the screen for itself, as in Pocket Edition. */
-.in-menu .touch-ui { visibility: hidden; }
+/* A menu and the chat have the screen for themselves, as in Pocket Edition. */
+:is(.in-menu, .chatting) .touch-ui { visibility: hidden; }
 /* Nothing lies over a panel while it is being read. */
 .reading :is(.chat, .action-bar, .item-name, .item-card, .big-title, .stats, .toasts) { visibility: hidden; }
 

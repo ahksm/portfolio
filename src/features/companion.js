@@ -40,7 +40,7 @@ export function companion(game) {
     thing = null;
     if (!next) return;
     const { icon } = WARPS.find(({ section }) => section === next.id);
-    thing = allay.hold("", { item: `item/${icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36 });
+    thing = allay.hold("", { item: `item/${icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
   }
   choose();
   game.on("read", () => { const before = stop; choose(); if (before !== stop) { dance = 3; left = 3; mode = "beside"; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
@@ -55,10 +55,11 @@ export function companion(game) {
       if (asked && performance.now() - asked < 8000) { asked = 0; game.say(pick(NAME), pick(TEXT.again)(title(stop.id))); game.travel?.to(WARPS.find(({ section }) => section === stop.id).id); return; }
       asked = performance.now();
       game.say(pick(NAME), pick(TEXT.next)(title(stop.id)));
-      mode = "lead"; left = 40; path = null; search = 0;
+      lead(40);
     }
   };
   let asked = 0;
+  const lead = (time) => { mode = "lead"; left = time; path = null; search = 0; };
   const reach = () => { remove = interact.addTarget(target); };
   reach();
   reader.addTag(allay.object, 1, NAME, { range: 5 });
@@ -87,7 +88,7 @@ export function companion(game) {
 
     if (mode === "beside" && left < 0 && stop && !busy && !reader.open && visitor.calm) {
       const [x, y, z] = stop.at();
-      if (Math.hypot(player.pos.x - x, player.pos.y - y, player.pos.z - z) > 4) { mode = "lead"; left = 25; path = null; search = 0; } else left = 10;
+      if (Math.hypot(player.pos.x - x, player.pos.y - y, player.pos.z - z) > 4) lead(25); else left = 10;
     }
     if (mode === "lead" && (left < 0 || busy || reader.open || !stop || far > 14)) { mode = "beside"; left = 25 + Math.random() * 20; }
 
@@ -134,5 +135,5 @@ export function companion(game) {
     hum -= delta;
     if (hum < 0) { hum = 14 + Math.random() * 22; game.audio.play?.(thing ? "allay_ambient_with_item" : "allay_ambient_without_item", { at: pos.toArray(), volume: 0.5 }); }
   };
-  game.companion = allay;
+  game.companion = Object.assign(allay, { lead: () => lead(40) });
 }

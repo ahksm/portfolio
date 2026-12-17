@@ -235,6 +235,9 @@ join(festive);
 const used = new Map(), compact = [];
 const use = (p) => { if (p < 0) return -1; if (!used.has(p)) { used.set(p, compact.length); compact.push(palette[p]); } return used.get(p); };
 const rows = (cellMap) => [...cellMap].map(([k, p]) => { const [x, y, z] = k.split(",").map(Number); return [x + cx, y + cy, z + cz, use(p)]; });
+// Light without a lamp ("light" in work/map) is no block for the world.
+const glow = [];
+for (const [k, p] of [...cells]) if (palette[p].name === "light") { const [x, y, z] = k.split(",").map(Number); glow.push([x + cx, y + cy, z + cz, Number(palette[p].props?.level ?? 13)]); cells.delete(k); }
 const blocks = rows(cells), decorations = rows(festive);
 const changing = [...dynamic.values()].map((d) => ({ ...d, states: Object.fromEntries(Object.entries(d.states).map(([name, p]) => [name, use(p)])) }));
 const needs = Object.fromEntries([...needed].map(([state, p]) => [state, use(p)]));
@@ -256,7 +259,7 @@ for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_blo
 const behind = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] };
 const hanging = banners.filter(({ at: [x, y, z], facing: f, wall }) => wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
 
-writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, banners: hanging }));
+writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, banners: hanging }));
 writeFileSync("assets/imported/models.json", JSON.stringify(keep));
 console.log(`${hanging.length} of ${banners.length} banners`);
 console.log(`${blocks.length} blocks, ${compact.length} kinds, ${Object.keys(keep).length} models, from ${bounds.lo.map((v, i) => v - base.center[i])} to ${bounds.hi.map((v, i) => v - base.center[i])}`);

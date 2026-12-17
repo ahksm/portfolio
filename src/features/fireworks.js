@@ -18,8 +18,8 @@ const TEXT = {
   hint: { en: "Click to launch", ru: "Нажмите, чтобы запустить" },
   hintTouch: { en: "Tap the sky to launch", ru: "Коснитесь неба, чтобы запустить" },
   button: { en: "Big red button", ru: "Большая красная кнопка" },
-  look: { en: "Fireworks! The balcony has the best view", ru: "Салют! С балкона видно лучше всего" },
-  wait: { en: "The sky is busy, let it finish", ru: "Небо ещё занято, дайте досмотреть" }
+  look: { en: "Look up from the balcony", ru: "Смотрите с балкона" },
+  wait: { en: "Wait, it is not over yet", ru: "Подождите, салют ещё идёт" }
 };
 
 // Colours of the dyes in fireworks, the dull ones left out, in pairs that look well together.

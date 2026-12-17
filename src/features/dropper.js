@@ -16,8 +16,8 @@ const TEXT = {
   back: { en: "To the top", ru: "Наверх" },
   won: { en: "%s is through the dropper: %s!", ru: "%s проходит дроппер: %s!" },
   best: { en: "Best: %s", ru: "Рекорд: %s" },
-  about: { en: "3 levels, one splash each", ru: "3 уровня, и каждый — в воду" },
-  splat: { en: ["Ouch!", "Missed the hole!", "Little Bobby did it better"], ru: ["Ой!", "Мимо дырки!", "Малыш Бобби справлялся лучше"] }
+  about: { en: "3 levels, water at the bottom", ru: "3 уровня, внизу вода" },
+  splat: { en: ["Ouch!", "Missed!", "So close"], ru: ["Ой!", "Мимо!", "Почти"] }
 };
 
 const [[X0, Y0, Z0], [X1, , Z1]] = DROPPER.shaft, MIDDLE = [(X0 + X1) / 2, (Z0 + Z1) / 2];

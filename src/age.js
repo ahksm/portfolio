@@ -16,6 +16,12 @@ export function age(now = Date.now()) {
   return { years: year - YEAR, progress: (now - last) / (next - last), next, today: now - last < DAY, ...split(now - last) };
 }
 
+// The New Year tree stands from December 1 to January 14.
+export function festiveNow(now = Date.now()) {
+  const here = new Date(now + ZONE), month = here.getUTCMonth();
+  return month === 11 || (month === 0 && here.getUTCDate() <= 14);
+}
+
 // A stretch of time as { days, clock }.
 export function split(ms) {
   const seconds = Math.max(0, Math.floor(ms / 1000));

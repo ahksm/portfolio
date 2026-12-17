@@ -10,45 +10,45 @@ const TEXT = {
   auto: { en: "[auto-reply] ", ru: "[автоответ] " },
   whispers: { en: "%s whispers to you: ", ru: "%s шепчет вам: " },
   failed: { en: "An unexpected error occurred trying to execute that command", ru: "При выполнении команды произошла непредвиденная ошибка" },
-  quiet: { en: "Please do not spam. Mojang is watching", ru: "Пожалуйста, не спамьте. Mojang всё видит" }
+  quiet: { en: "Slow down, please", ru: "Помедленнее, пожалуйста" }
 };
 
 // What visitors say and what they hear. The first pattern that fits wins; then one of its lines by turns.
 const ANSWERS = [
-  [/^\/?(kill|убить|убью)$/i, { en: ["Nice aim. I am in creative mode."], ru: ["Метко. Но я в творческом режиме."] }],
+  [/^\/?(kill|убить|убью)$/i, { en: ["Nope. I am in creative."], ru: ["Не-а. Я в креативе."] }],
   [/hire|job|offer|vacanc|work with|freelanc|нанять|наня|оффер|ваканс|работ[аеуы]|сотрудни|заказ/i, {
-    en: ["Yes, I am open to offers. Type /hire and the real me will read it.", "Type /hire: Telegram is the fastest. The real me answers there, not a script."],
-    ru: ["Да, предложения рассматриваю. Наберите /hire, там прочитает уже живой я.", "Наберите /hire: быстрее всего в Telegram. Там отвечает живой человек, а не скрипт."] }],
+    en: ["Yes, go ahead. Type /hire, that one gets to me.", "Telegram works better: /hire. This is just a script."],
+    ru: ["Да, зовите. Наберите /hire, так дойдёт до меня.", "Лучше в Telegram: /hire. Тут отвечает скрипт."] }],
   [/price|cost|how much|rate|budget|сколько|цен[аыу]|стои(т|мость)|прайс|бюджет/i, {
-    en: ["It depends on the task, and this script is bad at maths. Describe it in Telegram: /hire", "Emeralds accepted, but let us talk first: /hire"],
-    ru: ["Зависит от задачи, а скрипт в математике слаб. Опишите её в Telegram: /hire", "Изумруды тоже беру, но сначала поговорим: /hire"] }],
+    en: ["Depends on the task. Tell me what you need: /hire"],
+    ru: ["Зависит от задачи. Напишите, что нужно: /hire"] }],
   [/contact|telegram|e-?mail|phone|reach|контакт|телеграм|почт|связаться|написать/i, {
-    en: ["Telegram, email and GitHub are behind /contact. Nobody checks this chat but the cats."],
-    ru: ["Telegram, почта и GitHub — по команде /contact. Этот чат читают только кошки."] }],
-  [/resume|résumé|\bcv\b|резюме/i, { en: ["Type /resume and you get a PDF. It is even searchable."], ru: ["Наберите /resume, откроется PDF. Поиск по нему работает."] }],
-  [/project|portfolio|проект|портфолио|кейс/i, { en: ["There are houses around the plaza, one for every project. Or type /projects."], ru: ["Вокруг площади стоят дома, по одному на проект. Или просто /projects."] }],
-  [/skill|stack|react|node|python|typescript|\bgo\b|стек|навык|умее(шь|те)|технолог/i, { en: ["The stack is in the forge, one ore per skill. The short way is /skills."], ru: ["Стек лежит в кузнице: одна руда — один навык. Коротко: /skills."] }],
+    en: ["Telegram, email, GitHub: /contact"],
+    ru: ["Telegram, почта, GitHub: /contact"] }],
+  [/resume|résumé|\bcv\b|резюме/i, { en: ["/resume opens the PDF."], ru: ["/resume откроет PDF."] }],
+  [/project|portfolio|проект|портфолио|кейс/i, { en: ["The houses around the plaza, one project in each. Or type /projects."], ru: ["Дома вокруг площади, в каждом по проекту. Или /projects."] }],
+  [/skill|stack|react|node|python|typescript|\bgo\b|стек|навык|умее(шь|те)|технолог/i, { en: ["It's all in the cave with the ores: /tp forge. Short version: /skills."], ru: ["Всё в пещере с рудами: /tp forge. Если коротко, то /skills."] }],
   [/who are you|your name|about you|кто ты|кто вы|как (тебя|вас) зовут|о себе/i, {
-    en: ["A scripted copy of Abdurakhman Kasymov, full-stack engineer from Tashkent. The original is at /about.", "The local boss. He does not bite and drops no loot. More at /about"],
-    ru: ["Я скриптовая копия Абдурахмана Касымова, full-stack инженера из Ташкента. Оригинал — в /about.", "Местный босс. Не кусается, лута не роняет. Подробнее: /about"] }],
-  [/bot\b|real|script|human|chatgpt|\bai\b|бот\b|живой|настоящ|скрипт|нейросет|ии\b/i, { en: ["A script with a pickaxe. About twenty phrases, all of them honest. The human is at /hire."], ru: ["Скрипт с киркой. Фраз двадцать, зато все честные. Человек — в /hire."] }],
-  [/herobrine|херобрин/i, { en: ["Herobrine? Removed. Do not look behind you, by the way."], ru: ["Херобрин? Удалён. Кстати, не оборачивайтесь."] }],
-  [/cat|kitten|кош|кот[а-я]*\b|котик/i, { en: ["The café is past the plaza: /tp cats. Bring fish."], ru: ["Котокафе за площадью: /tp cats. Рыба приветствуется."] }],
-  [/creeper|крипер/i, { en: ["Aw man."], ru: ["Aw man. Хотя этот мирный."] }],
-  [/game|parkour|fun|bored|игр|паркур|скучно|поиграть/i, { en: ["Parkour, dropper, TNT run, lucky blocks: all in the compass in the last slot."], ru: ["Паркур, дроппер, TNT Run, лаки-блоки: всё есть в компасе, он в последнем слоте."] }],
-  [/new year|christmas|с новым|новый год|рождеств|с наступающим/i, { en: ["Happy New Year! The tree is real, I placed every block myself."], ru: ["С наступающим! Ёлка настоящая, каждый блок ставил сам."] }],
-  [/how are you|what'?s up|как (дела|ты|жизнь)|чё как/i, { en: ["All tests are green. And you?"], ru: ["Все тесты зелёные. А у вас?"] }],
-  [/thank|спасибо|благодар|спс/i, { en: ["You are welcome. Take a snowball for the road."], ru: ["Не за что. Возьмите снежок на дорожку."] }],
-  [/cool|awesome|nice|great|love|wow|круто|класс|огонь|имба|вау|нрав|красив|топ\b/i, { en: ["Thank you! Like, subscribe and ring the bell. The bell is on the plaza, by the way."], ru: ["Спасибо! Ставьте лайк и звоните в колокол. Колокол, кстати, на площади."] }],
-  [/bye|see you|good night|пока\b|до свидан|спокойной/i, { en: ["See you! The bed is in the next version."], ru: ["До встречи! Кровать будет в следующей версии."] }],
-  [/^(:q!?|:wq!?)$/, { en: ["This is the chat. Vim is the other way."], ru: ["Это чат. Vim в другой стороне."] }],
-  [/help|помощь|помоги|что (тут|здесь) делать|команд/i, { en: ["Type /help. The list is long, some of it is even useful."], ru: ["Наберите /help. Список длинный, кое-что даже полезно."] }],
+    en: ["Abdurakhman, full-stack engineer from Tashkent. His script, to be exact. More: /about"],
+    ru: ["Абдурахман, full-stack инженер из Ташкента. Точнее, его скрипт. Подробнее: /about"] }],
+  [/bot\b|real|script|human|chatgpt|\bai\b|бот\b|живой|настоящ|скрипт|нейросет|ии\b/i, { en: ["Just a script. The real me is in Telegram: /hire"], ru: ["Просто скрипт. Настоящий я в Telegram: /hire"] }],
+  [/herobrine|херобрин/i, { en: ["He was removed. I think."], ru: ["Его удалили. Вроде бы."] }],
+  [/cat|kitten|кош|кот[а-я]*\b|котик/i, { en: ["The cat café: /tp cats. There is a bowl of fish inside."], ru: ["Котокафе: /tp cats. Там миска с рыбой."] }],
+  [/creeper|крипер/i, { en: ["Aw man."], ru: ["Тут один живёт. Добрый."] }],
+  [/game|parkour|fun|bored|игр|паркур|скучно|поиграть/i, { en: ["Parkour, dropper, TNT run, snowball range, lucky blocks. All in the compass, last slot."], ru: ["Паркур, дроппер, TNT Run, тир, лаки-блоки. Всё в компасе, последний слот."] }],
+  [/new year|christmas|с новым|новый год|рождеств|с наступающим/i, { en: ["Happy New Year! The fireworks are on top of the tower."], ru: ["С наступающим! Салют — на вершине башни."] }],
+  [/how are you|what'?s up|как (дела|ты|жизнь)|чё как/i, { en: ["Good, it's snowing. You?"], ru: ["Нормально, снег идёт. А у вас?"] }],
+  [/thank|спасибо|благодар|спс/i, { en: ["You're welcome. Come back sometime."], ru: ["Не за что. Заходите ещё."] }],
+  [/cool|awesome|nice|great|love|wow|круто|класс|огонь|имба|вау|нрав|красив|топ\b/i, { en: ["Thanks! Good to hear."], ru: ["Спасибо! Приятно."] }],
+  [/bye|see you|good night|пока\b|до свидан|спокойной/i, { en: ["Bye! Mind the hole."], ru: ["Пока! Осторожно, там дыра."] }],
+  [/^(:q!?|:wq!?)$/, { en: ["Didn't work."], ru: ["Не сработало."] }],
+  [/help|помощь|помоги|что (тут|здесь) делать|команд/i, { en: ["/help has the whole list."], ru: ["Весь список — в /help."] }],
   [/\b(hi|hello|hey|yo|salom|assalom)\b|привет|здрав|здоров|хай\b|добр(ый|ое) |салом|салам|ку\b/i, {
-    en: ["Hi! I am a script, but a friendly one. Ask me about projects, or type /help.", "Hello! Nice of you to drop by. /help knows everything I do not."],
-    ru: ["Привет! Я скрипт, но дружелюбный. Спросите про проекты или наберите /help.", "Здравствуйте! Хорошо, что зашли. Чего не знаю я, знает /help."] }],
+    en: ["Hi! Ask about a project, or type /help."],
+    ru: ["Привет! Спросите про проекты или наберите /help."] }],
   [/./, {
-    en: ["Deep. My script has no branch for that. Try /help", "Noted. The real me reads Telegram, though: /hire", "404: answer not found. But there is /help"],
-    ru: ["Глубоко. Такой ветки в моём скрипте нет. Загляните в /help", "Записал. Но живой я читает Telegram: /hire", "404: ответ не найден. Зато есть /help"] }]
+    en: ["Didn't get that. Try /help", "The script has no answer for that. Message me instead: /hire"],
+    ru: ["Не понял. Попробуйте /help", "На это у скрипта ответа нет. Лучше напишите мне: /hire"] }]
 ];
 
 export function consoleCommands(game) {

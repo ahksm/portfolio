@@ -4,14 +4,14 @@ import { MINE } from "../places.js";
 
 // One pair for a fall: what one reads at once and what one reads half way down. Those who jump again get the next one.
 const FALLS = [
-  [{ en: ["404", "Floor not found"], ru: ["404", "Пол не найден"] }, { en: ["", "There was a sign, by the way"], ru: ["", "А табличка, между прочим, висела"] }],
-  [{ en: ["404", "Floor still not found"], ru: ["404", "Пол всё ещё не найден"] }, { en: ["", "The bug reproduces every time"], ru: ["", "Баг воспроизводится стабильно"] }],
-  [{ en: ["Recursion", "You are falling because you are falling"], ru: ["Рекурсия", "Вы падаете, потому что падаете"] }, { en: ["", "Stack overflow in 3, 2, 1"], ru: ["", "До переполнения стека 3, 2, 1"] }]
+  [{ en: ["Oops", "No floor here"], ru: ["Упс", "Пола тут нет"] }, { en: ["", "There was a sign, by the way"], ru: ["", "Табличка, кстати, висела"] }],
+  [{ en: ["You again", "Still no floor"], ru: ["Снова вы", "Пола так и нет"] }, { en: ["", "The water is soft, though"], ru: ["", "Зато вода внизу мягкая"] }],
+  [{ en: ["Here we go", "You know the way"], ru: ["Поехали", "Дорогу вы знаете"] }, { en: ["", "Look around, it is pretty down there"], ru: ["", "Осмотритесь, внизу красиво"] }]
 ];
 const TEXT = {
-  wet: { en: "Floor found. It is wet.", ru: "Пол найден. Он мокрый." },
-  hard: { en: "Floor found. With the knees.", ru: "Пол найден. Коленями." },
-  up: { en: "The bubbles in the glass tube carry you back to the plaza", ru: "Обратно на площадь поднимут пузырьки в стеклянной трубе" }
+  wet: { en: "A lake. Lucky.", ru: "Озеро. Повезло." },
+  hard: { en: "Missed the water. It happens.", ru: "Мимо воды. Бывает." },
+  up: { en: "The way back up is the tube with the bubbles", ru: "Наверх — по трубе с пузырьками" }
 };
 const LAKE = 4.5; // its surface
 

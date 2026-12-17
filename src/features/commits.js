@@ -13,7 +13,7 @@ const TEXT = {
   wall: { en: "Commits on GitHub", ru: "Коммиты на GitHub" },
   day: {
     en: { none: "%d: a day off", one: "%d: %n contribution", other: "%d: %n contributions" },
-    ru: { none: "%d: выходной", one: "%d: %n контрибуция", few: "%d: %n контрибуции", many: "%d: %n контрибуций", other: "%d: %n контрибуций" }
+    ru: { none: "%d: выходной", one: "%d: %n коммит", few: "%d: %n коммита", many: "%d: %n коммитов", other: "%d: %n коммитов" }
   }
 };
 const stateOf = (count) => { const ore = ORES.findLast(([from]) => count >= from)[1].split("/")[1]; return ore === "stone" ? "deepslate" : `deepslate_${ore}`; };
@@ -34,7 +34,7 @@ export function commits(game) {
       const at = [x0 + dx * week, y0 + 6 - day, z0 + dz * week];
       blocks.push({ at, to: stateOf(count) });
       const say = () => {
-        const date = new Date(first.getTime() + i * 864e5).toLocaleDateString(settings.lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(" г.", "");
+        const date = new Date(first.getTime() + i * 864e5).toLocaleDateString(settings.lang === "ru" ? "ru-RU" : "en-US", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(" г.", "");
         const words = pick(TEXT.day);
         gui.actionBar(words[count ? new Intl.PluralRules(settings.lang).select(count) : "none"].replace("%d", date).replace("%n", count), 40);
       };

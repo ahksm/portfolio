@@ -12,116 +12,116 @@ const NAMES = {
   contacts: { en: "Read: Contact", ru: "Подробнее: Контакты" }, job: { en: "Read: %s", ru: "Подробнее: %s" }
 };
 const TEXT = {
-  boards: { en: "The boards are off. The project is still on pause.", ru: "Доски сняты. Проект всё равно на паузе." },
+  boards: { en: "The boards are off. The project is still on hold.", ru: "Доски сняты. Проект пока на паузе." },
   closer: { en: "Come closer to the fire", ru: "Подойдите к огню поближе" },
-  sat: { en: "You sit down by the fire. Walk on whenever you like.", ru: "Вы сели у костра. Чтобы встать, просто идите." },
+  sat: { en: "You sit down by the fire. To get up, just walk.", ru: "Вы сели у костра. Чтобы встать, просто идите." },
   fire: {
-    en: ["Warm. The deadlines are melting.", "This fire has a better uptime than most servers.", "The only healthy kind of burnout.", "Marshmallows would be nice. Or at least green tests.", "Nobody here asks for a status update."],
-    ru: ["Тепло. Дедлайны тают.", "Аптайм у этого костра лучше, чем у многих серверов.", "Единственное полезное выгорание.", "Сюда бы маршмеллоу. Или хотя бы зелёные тесты.", "Здесь никто не спросит, какой статус по задаче."]
+    en: ["Warm.", "The snow on your boots has melted.", "The wood crackles.", "Marshmallows would be nice.", "Don't feel like getting up."],
+    ru: ["Тепло.", "Снег на сапогах растаял.", "Дрова потрескивают.", "Сюда бы маршмеллоу.", "Вставать не хочется."]
   },
-  potato: { en: "The potatoes are done. Help yourself.", ru: "Картошка испеклась. Угощайтесь." },
-  light: { en: ["Dark theme is on", "Light theme is on. My eyes!"], ru: ["Тёмная тема включена", "Светлая тема включена. Мои глаза!"] },
-  broken: { en: "The lamp blinked and died. The project is on pause, so is the electricity.", ru: "Лампа мигнула и погасла. Проект на паузе, электричество тоже." },
-  ringer: { en: "Villager on call", ru: "Дежурный житель" },
+  potato: { en: "The potatoes are done. Take one while it is hot.", ru: "Картошка испеклась. Берите, пока горячая." },
+  light: { en: ["Lights off", "Lights on"], ru: ["Свет выключен", "Свет включён"] },
+  broken: { en: "The lamp blinked and went out for good.", ru: "Лампа мигнула и перегорела." },
+  ringer: { en: "Sleepy villager", ru: "Сонный житель" },
   ring: {
-    en: ["Hrmm! Who is on call? The one who rang, by tradition.", "Hrmm. Production is fine. That was a drill.", "Once more and I raise the incident to P1.", "Hrmm! P1 it is. Everybody to the tree!"],
-    ru: ["Хрм! Кто сегодня дежурит? По традиции тот, кто звонил.", "Хрм. Прод в порядке. Считаем, что учения.", "Ещё раз, и завожу инцидент P1.", "Хрм! Ну всё, P1. Общий сбор у ёлки!"]
+    en: ["Hrmm! Who is ringing?", "Hrmm. Nothing has happened? Are you sure?", "Once more and I am getting up.", "Hrmm! Fine, we are up. Everybody to the tree!"],
+    ru: ["Хрм! Кто звонит?", "Хрм. Точно ничего не случилось?", "Ещё раз, и я встаю.", "Хрм! Всё, встали. Идём к ёлке!"]
   },
   // The first line is the game's own.
   day: {
-    en: ["You can sleep only at night or during thunderstorms", "Too early for bed: somebody still has to review that pull request.", "Deadlines do not sleep in the daytime. Come back at night."],
-    ru: ["Спать можно только ночью или во время грозы", "Рано спать: пул-реквест ещё никто не посмотрел.", "Дедлайны днём не спят. Возвращайтесь ночью."]
+    en: ["You can sleep only at night or during thunderstorms", "It's still light outside.", "Too early. Come back when it gets dark."],
+    ru: ["Спать можно только ночью или во время грозы", "На улице ещё светло.", "Рано. Приходите, как стемнеет."]
   },
-  sleep: { en: "Sleeping through the night. The tests run by themselves.", ru: "Вы спите. Тесты тем временем бегут сами." },
-  morning: { en: "Good morning! Nothing has fallen over during the night. Suspicious.", ru: "Доброе утро! За ночь ничего не упало. Подозрительно." },
+  sleep: { en: "Good night.", ru: "Спокойной ночи." },
+  morning: { en: "Good morning! Nobody has exploded.", ru: "Доброе утро! Никто не взорвался." },
   inside: { en: "In the barrel: %s", ru: "В бочке: %s" },
   empty: {
-    en: ["Empty. Like the backlog, in somebody's dreams.", "Nothing but a TODO from 2019.", "Empty. The estimate said there would be fish.", "Dust and two npm packages."],
-    ru: ["Пусто. Прямо как бэклог, но только в мечтах.", "Внутри один TODO из 2019 года.", "Пусто. А по оценке тут должна быть рыба.", "Пыль и два npm-пакета."]
+    en: ["Empty.", "Cobwebs and one seed.", "Empty, but it smells of apples.", "Somebody has been here before you."],
+    ru: ["Пусто.", "Паутина и одно семечко.", "Пусто, но пахнет яблоками.", "Тут уже кто-то порылся."]
   },
   cake: {
-    en: ["One slice. The rest goes to production.", "Two slices. Still within the scope.", "Three. Scope creep.", "Four. The cake is at 43 %.", "Five. Somebody should stop this deploy.", "One slice left. Nobody dares to merge it.", "The cake is a lie now."],
-    ru: ["Один кусочек. Остальное уедет в прод.", "Два кусочка. Пока в рамках оценки.", "Три. Скоуп пополз.", "Четыре. Торта осталось 43 %.", "Пять. Остановите кто-нибудь этот деплой.", "Остался один кусок. Мержить его никто не решается.", "Теперь торт — это ложь."]
+    en: ["Tasty.", "Second slice.", "Third. Nobody is counting.", "Fourth. All right, somebody is counting.", "Fifth. The owner of the cake is looking this way.", "One slice left. A bit awkward.", "The cake is gone."],
+    ru: ["Вкусный.", "Второй кусок.", "Третий. Никто не считает.", "Четвёртый. Ладно, кто-то считает.", "Пятый. Хозяин торта смотрит в вашу сторону.", "Остался один кусок. Неудобно как-то.", "Торта больше нет."]
   },
   coffee: {
-    en: ["Espresso. Speed II for twenty seconds.", "Americano. The machine has written it off the stock at once.", "Flat white. Your commits per minute are rising."],
-    ru: ["Эспрессо. Скорость II на двадцать секунд.", "Американо. Автомат уже списал его с остатков.", "Флэт уайт. Коммитов в минуту стало больше."]
+    en: ["Espresso. Speed II for twenty seconds.", "Americano. Twenty more seconds of running.", "Flat white. The milk is straight from the bucket."],
+    ru: ["Эспрессо. Скорость II на двадцать секунд.", "Американо. Ещё двадцать секунд бегом.", "Флэт уайт. Молоко прямо из ведра."]
   }
 };
 // Finds in the barrels.
 const FINDS = [
-  { item: "item/cookie", en: "a cookie. The third-party kind", ru: "печенье. Принять все?" },
-  { item: "item/emerald", en: "an emerald. Petty cash", ru: "изумруд. Заначка жителя" },
-  { item: "item/baked_potato", en: "a baked potato. It hosts itself", ru: "печёная картошка. На ней и хостимся" },
-  { item: "item/name_tag", en: "a name tag: final_v2_really_final", ru: "бирка «финал_2_точно_финал»" },
-  { item: "item/sweet_berries", en: "sweet berries. The fox has been looking for them", ru: "сладкие ягоды. Их искала лиса" },
-  { item: "item/golden_apple", en: "a golden apple. Somebody's bonus", ru: "золотое яблоко. Чья-то премия" }
+  { item: "item/cookie", en: "a cookie", ru: "печенье" },
+  { item: "item/emerald", en: "an emerald. A villager pretends not to notice", ru: "изумруд. Житель делает вид, что не заметил" },
+  { item: "item/baked_potato", en: "a baked potato, still warm", ru: "печёная картошка, ещё тёплая" },
+  { item: "item/name_tag", en: "a name tag without a name", ru: "бирка без имени" },
+  { item: "item/sweet_berries", en: "sweet berries. The fox is not going to like it", ru: "сладкие ягоды. Лиса обидится" },
+  { item: "item/golden_apple", en: "a golden apple. Who keeps that in a barrel?", ru: "золотое яблоко. Кто хранит такое в бочке?" }
 ];
 // Blocks that only talk: [names, label, sound, lines]. A press brings the next line.
 const TALKERS = [
   [/^crafting_table$/, { en: "Crafting Table", ru: "Верстак" }, "block.barrel.open", {
-    en: ["Three by three. The monolith does not fit.", "Recipe for a full-stack engineer: coffee, coffee, coffee, one stick.", "No recipe for free time was found."],
-    ru: ["Три на три. Монолит сюда не влезет.", "Рецепт фулстека: кофе, кофе, ещё кофе и палка.", "Рецепт свободного времени не найден."]
+    en: ["Planks, sticks, a pickaxe. Same as always.", "Three by three. It was always enough."],
+    ru: ["Доски, палки, кирка. Как всегда.", "Три на три клетки. Всегда хватало."]
   }],
   [/^(furnace|blast_furnace|smoker)$/, { en: "Furnace", ru: "Печь" }, "block.furnace.fire_crackle", {
-    en: ["A release is being smelted. Two sprints left.", "It burns. A perfectly normal Monday.", "Out of coal. Throwing in old documentation."],
-    ru: ["Плавится релиз. Осталось два спринта.", "Горит. Обычный понедельник.", "Уголь кончился, топим старой документацией."]
+    en: ["Iron is melting.", "Hot. It smells of baked potatoes."],
+    ru: ["Плавится железо.", "Горячо. Пахнет печёной картошкой."]
   }],
   [/^anvil$/, { en: "Anvil", ru: "Наковальня" }, "block.anvil.use", {
-    en: ["Too Expensive! Repairing the legacy code costs 40 levels.", "Renaming a variable: 1 level. Finding the name: 39.", "Two branches combined. The conflicts are yours."],
-    ru: ["Слишком дорого! Починить легаси стоит 40 уровней.", "Переименовать переменную: 1 уровень. Придумать имя: 39.", "Две ветки соединены. Конфликты оставьте себе."]
+    en: ["Too Expensive!", "Heavy. Better not stand under it."],
+    ru: ["Слишком дорого!", "Тяжёлая. Под ней лучше не стоять."]
   }],
   [/^enchanting_table$/, { en: "Enchanting Table", ru: "Стол зачарований" }, "block.enchantment_table.use", {
-    en: ["Enchanted: Readability V.", "Unbreaking III. Now it survives a deploy on Friday.", "Luck II. The flaky test passes on the second run.", "Curse of Vanishing. Goodbye, unsaved changes."],
-    ru: ["Наложено: Читаемость V.", "Прочность III. Теперь переживёт и деплой в пятницу.", "Удача II. Нестабильный тест пройдёт со второго раза.", "Проклятие утраты. Прощайте, несохранённые изменения."]
+    en: ["Unbreaking I. Well, thanks.", "Needs fifteen bookshelves.", "Nobody can read these letters."],
+    ru: ["Прочность I. Ну спасибо.", "Нужно пятнадцать книжных полок.", "Эти буквы никто не умеет читать."]
   }],
   [/^ender_chest$/, { en: "Ender Chest", ru: "Эндер-сундук" }, "block.ender_chest.open", {
-    en: ["The same as in all the others. That is replication.", "Cloud storage, version 1.3."],
-    ru: ["Внутри то же, что и в остальных. Репликация!", "Облачное хранилище, версия 1.3."]
+    en: ["The same things as in all the others.", "People put their best stuff in here and forget about it."],
+    ru: ["Внутри то же, что и в остальных.", "Сюда кладут самое ценное и забывают."]
   }],
   [/^grindstone$/, { en: "Grindstone", ru: "Точильный камень" }, "block.grindstone.use", {
-    en: ["All enchantments removed. The bugs stayed.", "Skills are sharpened here. The ores are next door."],
-    ru: ["Чары сняты. Баги остались.", "Здесь точат навыки. Руда рядом."]
+    en: ["The enchantment is gone, a little experience is back.", "Sparks fly."],
+    ru: ["Чары сняты, немного опыта вернулось.", "Летят искры."]
   }],
   [/^stonecutter$/, { en: "Stonecutter", ru: "Камнерез" }, "ui.stonecutter.take_result", {
-    en: ["Cuts the scope into neat little slabs.", "One epic in, eight tickets out."],
-    ru: ["Аккуратно режет скоуп на плиты.", "Кладёте один эпик, получаете восемь задач."]
+    en: ["Cuts straight. Mind your fingers."],
+    ru: ["Режет ровно. Осторожно, пальцы."]
   }],
   [/^loom$/, { en: "Loom", ru: "Ткацкий станок" }, "ui.loom.take_result", {
-    en: ["Weaves the frontend to the backend.", "The pattern is called Observer."],
-    ru: ["Ткёт фронтенд к бэкенду.", "Узор называется «Наблюдатель»."]
+    en: ["The banners of this house were made here."],
+    ru: ["Здесь ткали флаги для этого дома."]
   }],
   [/^smithing_table$/, { en: "Smithing Table", ru: "Стол кузнеца" }, "block.smithing_table.use", {
-    en: ["Junior + experience + patience = middle. Netherite is optional.", "The upgrade went through. Nobody read the changelog."],
-    ru: ["Джун + опыт + терпение = мидл. Незерит по желанию.", "Обновление прошло. Список изменений никто не читал."]
+    en: ["Diamond armor, yes. Netherite, no."],
+    ru: ["Алмазная броня есть. Незерита нет."]
   }],
   [/^cartography_table$/, { en: "Cartography Table", ru: "Стол картографа" }, "ui.cartography_table.take_result", {
-    en: ["The roadmap. Beyond the third quarter there be dragons."],
-    ru: ["Дорожная карта. За третьим кварталом водятся драконы."]
+    en: ["A map of the island. You are here."],
+    ru: ["Карта острова. Вы вот здесь."]
   }],
   [/^composter$/, { en: "Composter", ru: "Компостер" }, "block.composter.fill_success", {
-    en: ["Old TODOs go in. New ones grow out of them.", "Dead code makes the best soil."],
-    ru: ["Сюда складывают старые TODO. Из них растут новые.", "Мёртвый код — отличное удобрение."]
+    en: ["Leaves, seeds and last year's tree."],
+    ru: ["Листья, семена и прошлогодняя ёлка."]
   }],
   [/^cauldron$/, { en: "Cauldron", ru: "Котёл" }, "block.anvil.hit", {
-    en: ["Empty. The witch works remotely.", "Nothing is brewing here. Officially."],
-    ru: ["Пусто. Ведьма на удалёнке.", "Здесь ничего не варится. Официально."]
+    en: ["Empty. The witch is out."],
+    ru: ["Пусто. Ведьма вышла."]
   }],
   [/^water_cauldron$/, { en: "Cauldron", ru: "Котёл" }, "item.bucket.fill", {
-    en: ["Water. For putting out production.", "One sip of the data lake."],
-    ru: ["Вода. Тушить прод.", "Глоток из озера данных."]
+    en: ["Water. It will freeze by morning."],
+    ru: ["Вода. К утру замёрзнет."]
   }],
   [/^observer$/, { en: "Observer", ru: "Наблюдатель" }, "block.lever.click", {
-    en: ["Watches you work. Reports changes only.", "Monitoring is up. It has seen that."],
-    ru: ["Смотрит, как вы работаете. Сообщает только об изменениях.", "Мониторинг включён. Он всё видел."]
+    en: ["It's looking at you."],
+    ru: ["Смотрит на вас."]
   }],
   [/^target$/, { en: "Target", ru: "Мишень" }, "entity.arrow.hit_player", {
-    en: ["The goal of the quarter. Try a snowball."],
-    ru: ["Цель на квартал. Попробуйте снежком."]
+    en: ["Try it with a snowball."],
+    ru: ["Попробуйте попасть снежком."]
   }],
   [/^globe$/, { en: "Globe", ru: "Глобус" }, "item.book.page_turn", {
-    en: ["Tashkent is here. UTC+5, the Wi-Fi works.", "The world is cubic. Do not listen to anybody."],
-    ru: ["Ташкент вот тут. UTC+5, вайфай есть.", "Мир кубический. Никого не слушайте."]
+    en: ["Tashkent is here.", "Round. That's rare around here."],
+    ru: ["Ташкент вот тут.", "Круглый. Тут это редкость."]
   }]
 ];
 const MOVES = /_(door|trapdoor|fence_gate)$/;

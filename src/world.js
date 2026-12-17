@@ -48,7 +48,6 @@ function emission(name, props) {
   if (name === "bulb_star") return 14;
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
-  if (name === "light") return 11;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
   if (/candle/.test(name)) return props?.lit === "true" ? 3 * Number(props.candles ?? 1) : 0;
   if (/^(waxed_)?copper_bulb$/.test(name)) return props?.lit === "true" ? 15 : 0;
@@ -57,7 +56,7 @@ function emission(name, props) {
   if (/^redstone_(wall_)?torch$/.test(name)) return 7;
   if (/^soul_(wall_)?(torch|lantern|campfire|fire)$/.test(name)) return 10;
   if (/torch$|fire$|^end_rod$/.test(name)) return 14;
-  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, magma_block: 3 }[name] ?? 0;
+  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, lucky_block: 5, magma_block: 3 }[name] ?? 0;
 }
 
 function tintFor(name) {
@@ -255,6 +254,19 @@ async function entityTiles(layers, texturesBase) {
   compose("chest/side", ender, chestSide(0));
   compose("shulker/top", shulker, [[16, 0, 16, 16, 0, 0]]);
   compose("shulker/side", shulker, [[0, 44, 16, 8, 0, 8], [0, 16, 16, 12, 0, 0]]);
+  layers.add("lucky/side", [luckyTile()], "solid");
+}
+
+// The lucky block is not of the game: yellow, a light and a dark edge, a rivet in every corner and the question.
+const QUESTION = [".WWWW.", "WW..WW", "WW..WW", "....WW", "...WW.", "..WW..", "..WW..", "......", "..WW..", "..WW.."];
+function luckyTile() {
+  const t = new Uint8ClampedArray(PX * PX * 4), white = (x, y) => QUESTION[y - 3]?.[x - 5] === "W";
+  for (let y = 0; y < PX; y += 1) for (let x = 0; x < PX; x += 1) {
+    const corner = (x === 2 || x === 13) && (y === 2 || y === 13), grain = ((x * 7 + y * 13 + x * y * 5) % 5) * 3 - 6;
+    const colour = white(x, y) ? [255, 255, 250] : white(x - 1, y - 1) || corner ? [166, 98, 10] : y === 15 || x === 15 ? [176, 108, 14] : !y || !x ? [255, 226, 120] : [246 + grain, 190 + grain, 40 + grain];
+    t.set([...colour, 255], (y * PX + x) * 4);
+  }
+  return t;
 }
 const box = (from, to, side, top, front = side) => ({
   elements: [{ from, to, faces: { up: { texture: top }, down: { texture: top }, north: { texture: front }, south: { texture: side }, west: { texture: side }, east: { texture: side } } }],
@@ -347,13 +359,14 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^light$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
  *   center, bounds { lo, hi }, palette [{ name, props, parts }], blocks [[x, y, z, palette index]],
  *   festive [[x, y, z, palette index or -1 for air]]: the New Year decorations, laid over the blocks,
  *   dynamic [{ id, at: [x, y, z] from the centre, states: { name: palette index }, initial }]: blocks that change,
+ *   glow [[x, y, z, level]]: light in the open without a lamp,
  *   needs { state: palette index }: blocks only the features use, toggles [[index, index]]: doors and what they turn into.
  */
 export async function createWorld({ data, baker, texturesBase, festive = true }) {
@@ -430,6 +443,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       type.boxes.push(...modelBoxes(model, x, y, tall));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name), part.lift ?? 0));
     }
+    if (/^cave_vines/.test(name)) type.boxes = [[-0.4375, -0.5, -0.4375, 0.4375, 0.5, 0.4375]]; // two crossed planes are hard to point at
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
   await layers.load(wanted);
@@ -452,6 +466,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && !PASSABLE.test(type.name);
   }
   const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
+
+  const glow = new Map((data.glow ?? []).map(([x, y, z, level]) => [index(x - ccx, y - ccy, z - ccz), level])); // cell -> level
 
   // ---- Light: the game's flood fill, 15 levels, separately for sky and lamps ----
   const dimming = new Uint8Array(palette.length + 1); // what a step into this block costs; 16: no light gets in
@@ -493,6 +509,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   });
   const lamp = flood((put) => {
     for (let i = 0; i < cells.length; i += 1) { const e = at(i)?.emit; if (e) put(i, e); }
+    for (const [i, level] of glow) if (!at(i)?.stopsLight) put(i, level);
   });
   const lightAt = (x, y, z) => {
     const [a, b, c] = [Math.round(x), Math.round(y), Math.round(z)];
@@ -703,7 +720,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
   for (const { id, state } of dynamic.values()) setState(id, state);
 
-  const twins = new Map((data.toggles ?? []).map(([a, b]) => [a + 1, b + 1]));
+  const twins = new Map((data.toggles ?? []).flatMap(([a, b]) => [[b + 1, a + 1], [a + 1, b + 1]])); // both ways, though the map may know only one of the two
 
   // ---- Any other block can change as well: mined, opened, broken ----
   // What is baked into the big meshes is folded away for the block and its neighbours, and all of it is drawn
@@ -755,7 +772,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     const levels = Array.from({ length: 16 }, () => []), slabs = [], inBox = new Uint8Array(cells.length);
     for (let y = a[1] - 1; y <= b[1] + 1; y += 1) for (let z = a[2] - 1; z <= b[2] + 1; z += 1) for (let x = a[0] - 1, i = index(x, y, z); x <= b[0] + 1; x += 1, i += 1) {
       const type = at(i);
-      if (within(x, y, z)) { inBox[i] = 1; lamp[i] = type?.emit ?? 0; if (type?.stopsLight && !type.opaque) slabs.push(i); }
+      if (within(x, y, z)) { inBox[i] = 1; lamp[i] = Math.max(type?.emit ?? 0, type?.stopsLight ? 0 : glow.get(i) ?? 0); if (type?.stopsLight && !type.opaque) slabs.push(i); }
       const level = type?.stopsLight ? type.emit : lamp[i];
       if (level) levels[level].push(i);
     }

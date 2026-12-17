@@ -38,7 +38,7 @@ PACKS = {
               "block.bubble_column.(upwards_ambient|upwards_inside|whirlpool_ambient|whirlpool_inside|bubble_pop)#3", "ambient.underwater.(enter|exit)", "entity.fishing_bobber.*"],
     "underwater": ["ambient.underwater.loop", "entity.player.hurt_drown"],
     "wind": ["block.dry_grass.ambient#1+3+8+10"],
-    "cave": ["ambient.cave#9"],
+    "cave": ["ambient.cave#9", "block.pointed_dripstone.drip_water", "block.cave_vines.pick_berries"],
     "cart": ["entity.minecart.(riding|inside)"],
     "elytra": ["item.elytra.flying"],
     "fireworks": ["entity.firework_rocket.*"],

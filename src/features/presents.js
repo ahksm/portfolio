@@ -14,23 +14,23 @@ const TEXT = {
   chests: { en: "Chests: %n of %m", ru: "Сундуки: %n из %m" },
   more: { en: "The others are hidden around the island", ru: "Остальные спрятаны по всему острову" },
   all: { en: "All twelve found!", ru: "Все двенадцать найдены!" },
-  reward: { en: "Your snowballs are festive now", ru: "Ваши снежки теперь праздничные" },
-  chat: { en: "All presents found! From now on your snowballs burst into hearts. Try one on akasymov.", ru: "Все подарки найдены! Теперь ваши снежки взрываются сердечками. Проверьте на akasymov." }
+  reward: { en: "Your snowballs are festive now", ru: "Снежки теперь праздничные" },
+  chat: { en: "All presents found! Your snowballs burst into hearts now.", ru: "Все подарки найдены! Теперь снежки рассыпаются сердечками." }
 };
 // In the order of places.PRESENTS, each goes with its hiding place. What is said about the owner stands in src/portfolio.js.
 const INSIDE = [
-  { item: "item/clock_00", en: "akasymov is from Tashkent, UTC+5. When Monday starts in London, in Tashkent it has been in production for five hours.", ru: "akasymov из Ташкента, это UTC+5. Когда в Лондоне начинается понедельник, в Ташкенте он уже пять часов как в проде." },
-  { item: "item/name_tag", en: "Sorevis used to be called Orin. The name has changed, the API is still one for everything: web, Telegram, iOS and Android.", ru: "Раньше Sorevis назывался Orin. Имя сменилось, а API по-прежнему один на всех: веб, Telegram, iOS и Android." },
-  { item: "item/cocoa_beans", en: "The ERP of the coffee machines knows what is left in every one of them. Only the one who writes it runs out of coffee.", ru: "ERP кофейных автоматов видит остатки в каждом из них. Кофе внезапно кончается только у того, кто её пишет." },
-  { item: "item/writable_book", en: "The chat of Anilay was written from scratch: a WebSocket hub and Redis pub/sub. It survives a deploy in mid-sentence.", ru: "Чат в Anilay написан с нуля: WebSocket-хаб и Redis pub/sub. Переживает деплой прямо посреди фразы." },
-  { item: "item/snowball", en: "A cold backup of snow. In case summer gets merged without a review.", ru: "Холодный бэкап снега. На случай, если лето смержат без ревью." },
-  { item: "item/painting", en: "akasymov built the whole frontend of Montix, all 19 pages. The pile of snowballs was built by the snow golems.", ru: "Весь фронтенд Montix, все 19 страниц, сделал akasymov. А эту гору снежков налепили снеговики." },
-  { item: "item/wooden_shovel", en: "A beginner builds a house of dirt. A senior engineer builds a house of dirt with CI/CD.", ru: "Новичок строит дом из земли. Опытный инженер строит дом из земли, но с CI/CD." },
-  { item: "item/book", en: "akasymov speaks Uzbek, Russian and English. And TypeScript, Python, Go, PHP and SQL with those who do not listen.", ru: "akasymov говорит по-узбекски, по-русски и по-английски. А с теми, кто не слушается, — на TypeScript, Python, Go, PHP и SQL." },
-  { item: "block/rail", en: "Over four years of experience. By minecart it is about a minute and a half.", ru: "Больше четырёх лет опыта. На вагонетке это около полутора минут." },
-  { item: "item/iron_pickaxe", en: "The commit \"fix\" fixes a bug. The commit \"fix 2\" fixes the commit \"fix\". \"final\" is not the end either.", ru: "Коммит «fix» чинит баг. Коммит «fix 2» чинит коммит «fix». Коммит «final» — это тоже ещё не конец." },
-  { item: "item/spyglass", en: "Nothing is above you but clouds. akasymov is open to new offers: the contacts are on the lectern in this very room.", ru: "Выше только облака. akasymov открыт к новым предложениям: контакты на кафедре в этой же комнате." },
-  { item: "item/redstone", en: "There is no Herobrine here. He was removed in the last sprint. Probably.", ru: "Херобрина здесь нет. Его удалили ещё в прошлом спринте. Наверное." }
+  { item: "item/clock_00", en: "The clock on the plaza runs on Tashkent time, UTC+5. So do I.", ru: "Часы на площади идут по Ташкенту, UTC+5. Я тоже." },
+  { item: "item/name_tag", en: "Sorevis used to be called Orin. You may still come across the old name.", ru: "Sorevis раньше назывался Orin. Старое имя кое-где ещё попадается." },
+  { item: "item/cocoa_beans", en: "The Ayalito ERP knows how much coffee is left in every machine.", ru: "ERP в Ayalito знает, сколько кофе осталось в каждом автомате." },
+  { item: "item/writable_book", en: "I wrote the Anilay chat from scratch, in Go.", ru: "Чат в Anilay я написал с нуля, на Go." },
+  { item: "item/snowball", en: "Spare snow. Use before summer.", ru: "Снег про запас. До лета не хранить." },
+  { item: "item/painting", en: "The whole frontend of Montix is mine. Nineteen pages.", ru: "В Montix весь фронтенд мой. Девятнадцать страниц." },
+  { item: "item/wooden_shovel", en: "Everybody's first house was made of dirt.", ru: "Первый дом у всех был из земли." },
+  { item: "item/book", en: "I speak Uzbek, Russian and English.", ru: "Говорю по-узбекски, по-русски и по-английски." },
+  { item: "block/rail", en: "Over four years of work. By minecart it takes a minute and a half.", ru: "Работаю больше четырёх лет. На вагонетке это полторы минуты." },
+  { item: "item/iron_pickaxe", en: "Plain stone in this wall is a day off.", ru: "Камень без руды в этой стене — мой выходной." },
+  { item: "item/spyglass", en: "Nothing above you but clouds. My contacts are on the lectern over there.", ru: "Выше только облака. Мои контакты вон там, на кафедре." },
+  { item: "item/redstone", en: "Nobody is here.", ru: "Здесь никого нет." }
 ];
 
 export function presents(game) {

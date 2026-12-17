@@ -76,7 +76,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
 | `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
 | `src/particles.js` | the game's particles, fireworks included |
-| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js` |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/blocksounds.js` | which sound every block has |
@@ -112,6 +112,16 @@ A feature is a function that gets `game` (see `src/main.js`) and adds its part. 
 `game.particles.burst(...)`, `game.audio.play(...)`, `game.gui.title(...)`, `game.gui.award("id")`,
 `game.interact.addTarget(...)`, `game.travel.to("cats")`. Texts stay in the file of the feature as `{ en, ru }`.
 
+## Mini-games
+
+`src/games.js` holds what they share: the scoreboard, the clock, the hotbar of a game, the title at the end, the
+best result. A game describes itself with `game.games.add({ id, name, begin, tick, end, rows, leash, ... })` and calls
+`run.win(result)` or `run.lose(text, result)`. The five so far are in `src/features/`: `parkour.js` (its course is
+`src/course.js`), `dropper.js` (`src/dropper-levels.js`), `tntrun.js`, `range.js`, and `lucky.js`, where a new surprise is
+one more function in `SURPRISES`. Blocks that come and go are put by `src/blocks.js`; a state that stands nowhere on
+the map has to be asked for with `map.need("sand")` in `work/map/70-games.mjs` or `86-lucky.mjs`. After a change of
+the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: they play both through without a browser.
+
 ## Commands
 
 T or Enter opens the chat, `/` opens it with a slash; on phones there is a button at the top. `/help` lists
@@ -127,6 +137,13 @@ game.commands.add({
 
 Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of arguments are in
 `src/command-parser.js`. Whatever is typed or comes from GitHub is put on the page as text, never as HTML.
+
+## The old look
+
+Behind the portal the world wears the textures of Beta 1.7.3. `npm run fetch-assets` takes them from Mojang: the pack
+"Programmer Art", and the wool of the old client, which the pack no longer has. `work/bundle-old.mjs` packs them into
+`textures/old/` and `models/old.json`; the page loads them when somebody walks through. Nothing is rebuilt: `dress()` in
+`src/world.js` and `src/entities.js` swaps the pixels.
 
 ## Sounds and music
 

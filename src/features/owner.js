@@ -5,36 +5,36 @@ import { OWNER } from "../places.js";
 
 const SAYS = {
   en: [
-    "Hi! Walked here? Most people just teleport.",
-    "This island has no analytics. I count footprints in the snow.",
-    "Full-stack means I also shovel the snow.",
-    "Tashkent, UTC+5. If I stand still, it is night there.",
-    "Open to offers. Emeralds are fine too.",
-    "The creeper on my hoodie is a unit test. It has never failed quietly."
+    "Hi! I'm Abdurakhman. Look around, you can touch anything.",
+    "Start with the houses. Each one has a project of mine inside.",
+    "Tashkent never gets this much snow, so I made some.",
+    "There's a hole in the plaza over there. You've been warned.",
+    "If it's about work, my contacts are on top of the tower.",
+    "The orange cat is Commit. She goes wherever I go."
   ],
   ru: [
-    "Привет! Пешком дошли? Обычно все телепортируются.",
-    "Аналитики на острове нет. Считаю следы на снегу.",
-    "Full-stack — это когда и снег чистишь тоже сам.",
-    "Ташкент, UTC+5. Если стою столбом, значит, там ночь.",
-    "Открыт к предложениям. Изумруды тоже беру.",
-    "Крипер на худи — это юнит-тест. Молча он ещё ни разу не падал."
+    "Привет! Я Абдурахман. Осматривайтесь, трогать можно всё.",
+    "Начните с домов. В каждом — мой проект.",
+    "В Ташкенте столько снега не бывает, вот и сделал свой.",
+    "Вон там на площади дыра. Я предупредил.",
+    "Если по работе, контакты на вершине башни.",
+    "Рыжую кошку зовут Коммит. Куда я, туда и она."
   ]
 };
 
 // What he says on the first of January.
 const PARTY = {
   en: [
-    "It is my birthday today! The cake is right here, help yourself.",
-    "Level %s! The experience bar starts from zero today.",
-    "Born on January 1. The whole planet launches fireworks and I pretend they are for me.",
-    "I have made a wish. It is in the backlog, high priority."
+    "It's my birthday today. The cake is right here, help yourself.",
+    "I'm %s now. No difference so far.",
+    "Born on January 1, so the fireworks come for free.",
+    "I made a wish. Not telling."
   ],
   ru: [
-    "А у меня сегодня день рождения! Торт вот он, угощайтесь.",
-    "Уровень %s! Полоска опыта с сегодняшнего дня снова пустая.",
-    "Родился 1 января. Вся планета запускает салюты, а я делаю вид, что это в мою честь.",
-    "Желание загадал. Оно в бэклоге, приоритет высокий."
+    "У меня сегодня день рождения. Торт рядом, угощайтесь.",
+    "Мне теперь %s. Пока без изменений.",
+    "Родился первого января, так что салют каждый год бесплатный.",
+    "Желание уже загадал. Не скажу."
   ]
 };
 

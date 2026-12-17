@@ -10,16 +10,16 @@ import { ITEMS } from "./things.js";
 const TEXT = {
   name: { en: "Compass", ru: "Компас" },
   more: { en: "Inventory", ru: "Инвентарь" },
-  card: { en: "Every place of the island in one chest: projects, career, cats and mini-games.", ru: "Все места острова в одном сундуке: проекты, карьера, кошки и мини-игры." },
+  card: { en: "Every place on the island: projects, the mine, cats, mini-games.", ru: "Все места острова: проекты, шахта, кошки, мини-игры." },
   hint: { en: "Press again to open", ru: "Нажмите ещё раз, чтобы открыть" },
-  title: { en: "Where to?", ru: "Куда отправимся?" },
+  title: { en: "Where to?", ru: "Куда идём?" },
   inventory: { en: "Inventory", ru: "Инвентарь" },
   go: { en: "Click to teleport", ru: "Нажмите, чтобы телепортироваться" },
   goTouch: { en: "Tap again to teleport", ru: "Коснитесь ещё раз, чтобы телепортироваться" },
   random: { en: "Random place", ru: "Случайное место" },
-  randomText: { en: "/rtp, like on real servers. Lava is not included.", ru: "/rtp, как на настоящих серверах. Лава в комплект не входит." },
+  randomText: { en: "Like /rtp on the old servers.", ru: "Как /rtp на старых серверах." },
   section: { en: "Portfolio", ru: "Портфолио" }, game: { en: "Mini-game", ru: "Мини-игра" }, start: { en: "Beginning", ru: "Начало" },
-  carry: { en: "It came from /give. Looks good, does nothing.", ru: "Выдано через /give. Красивое, но бесполезное." }
+  carry: { en: "Looks good. Does nothing.", ru: "Красивое. Больше ничего не делает." }
 };
 // The chest: 9 x 3 cells. Portfolio in the first row with the spawn in the middle, games in the last one.
 const PORTFOLIO = ["owner", "projects", "mine", "spawn", "forge", "tower", "commits"];

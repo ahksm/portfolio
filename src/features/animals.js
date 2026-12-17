@@ -8,16 +8,16 @@ import { light } from "../sky.js";
 
 // names: one after another for every animal of the kind; says: after a click.
 const ABOUT = {
-  fox: { names: ["Firefox", "Foxy Proxy", "git fetch"], says: { en: ["Took your session cookie. And ate it.", "Jumps into the snow head first, like we do into new frameworks.", "Runs on one thread. Very fast thread."], ru: ["Утащила вашу куку. И съела.", "Ныряет в снег с головой, как мы в новый фреймворк.", "Работает в один поток. Зато какой быстрый."] } },
-  wolf: { names: ["sudo", "Watchdog", "Daemon"], says: { en: ["Good boy. Permission granted.", "Watches the process. Restarts you if you hang.", "Barks at every deprecated method."], ru: ["Хороший мальчик. Доступ разрешён.", "Следит за процессом. Зависнете — перезапустит.", "Лает на каждый deprecated-метод."] } },
-  rabbit: { names: ["RabbitMQ", "Queue", "Retry", "Dead Letter"], says: { en: ["Message received. Message acknowledged.", "There was one rabbit in the queue. Now there are four.", "Will hop again in 2, 4, 8 seconds."], ru: ["Сообщение получено. Сообщение подтверждено.", "В очереди был один кролик. Теперь четыре.", "Повторит прыжок через 2, 4, 8 секунд."] } },
-  parrot: { names: ["Ctrl+C", "Ctrl+V", "Stack Overflow"], says: { en: ["\"Works on my machine! Works on my machine!\"", "\"Have you tried turning it off? Krraa!\"", "\"Marked as duplicate! Marked as duplicate!\""], ru: ["«У меня работает! У меня работает!»", "«А выключить и включить пробовали? Кр-ра!»", "«Вопрос закрыт как дубликат! Дубликат!»"] } },
-  polar_bear: { names: ["Cold Start"], says: { en: ["Wakes up slowly. After that, very scalable.", "You have just stroked a polar bear. Bold release strategy."], ru: ["Просыпается долго. Зато потом отлично масштабируется.", "Вы только что погладили белого медведя. Смелая стратегия релиза."] } },
-  polar_bear_baby: { names: ["Warm Cache"], says: { en: ["Warm and very small."], ru: ["Тёплый и совсем маленький."] } },
-  snow_golem: { names: ["Code Freeze", "Winter Intern", "Snowflake"], says: { en: ["Pumpkin off. The face has been there all along.", "Pumpkin back on. Version rolled back."], ru: ["Тыкву сняли. А лицо там было всегда.", "Тыкву вернули. Откатились на прошлую версию."] } },
-  axolotl: { names: ["Axios", "Promise", "Async"], says: { en: ["200 OK. Grows back after any timeout.", "Not a library. Answers requests all the same.", "Lives in the lake. No cold water leaks so far."], ru: ["200 OK. Отрастает после любого таймаута.", "Не библиотека, но на запросы отвечает.", "Живёт в озере. Утечек памяти не замечено."] } },
-  bat: { names: ["autoexec.bat", "build.bat"], says: { en: ["Runs by itself. Nobody remembers why.", "Finds bugs by echo. Literally."], ru: ["Запускается сам. Зачем, уже никто не помнит.", "Находит баги по эху. Буквально."] } },
-  creeper: { names: ["rm -rf"], says: { en: ["Tsss... Relax, it is a dry run.", "Aw man."], ru: ["Тссс... Спокойно, это пробный запуск.", "Aw man."] } }
+  fox: { names: ["Firefox", "Foxy", "Mozilla"], says: { en: ["Stole a cookie and won't give it back.", "Dives into the snow after mice. There are no mice.", "Lets you pet her and thinks about chicken."], ru: ["Стащила печенье и не отдаёт.", "Ныряет в снег за мышами. Мышей тут нет.", "Погладить себя даёт, а думает о курице."] } },
+  wolf: { names: [{ en: "Sharik", ru: "Шарик" }, { en: "Tuzik", ru: "Тузик" }, { en: "Bobik", ru: "Бобик" }], says: { en: ["Good boy.", "Brought you a stick. There was no stick.", "Wags his tail."], ru: ["Хороший пёс.", "Принёс палку. Палки не было.", "Виляет хвостом."] } },
+  rabbit: { names: [{ en: "Fluff", ru: "Пушок" }, { en: "Snowflake", ru: "Снежинка" }, { en: "Ears", ru: "Ушастик" }, { en: "Carrot", ru: "Морковка" }], says: { en: ["Trembles, but stays.", "There were two. You looked away and there are four.", "No carrot? Bye, then."], ru: ["Дрожит, но не убегает.", "Было два. Отвернулись — стало четыре.", "Морковки нет? Тогда пока."] } },
+  parrot: { names: ["Ctrl+C", "Ctrl+V", { en: "Kesha", ru: "Кеша" }], says: { en: ["\"Pieces of eight! Pieces of eight!\"", "\"Freedom for parrots!\"", "\"Say it again! Say it again!\""], ru: ["«Пиастры! Пиастры!»", "«Свободу попугаям!»", "«Повтори! Повтори!»"] } },
+  polar_bear: { names: [{ en: "Umka's mom", ru: "Мама Умки" }], says: { en: ["She liked it. Lucky you.", "Looks at you like she's memorizing your face."], ru: ["Ей понравилось. Повезло вам.", "Смотрит так, будто запоминает."] } },
+  polar_bear_baby: { names: [{ en: "Umka", ru: "Умка" }], says: { en: ["Warm. Mom is watching."], ru: ["Тёплый. Мама смотрит."] } },
+  snow_golem: { names: [{ en: "Bucket", ru: "Ведёркин" }, { en: "Drift", ru: "Сугроб" }, { en: "Frosty Nose", ru: "Морковкин" }], says: { en: ["Pumpkin off. There is a face under it.", "Pumpkin back on. That is better."], ru: ["Тыкву сняли. Под ней лицо.", "Тыкву вернули. Так спокойнее."] } },
+  axolotl: { names: [{ en: "Lolek", ru: "Лёлек" }, { en: "Bolek", ru: "Болек" }, { en: "Smiley", ru: "Улыбка" }], says: { en: ["Smiles. Always smiles.", "Slippery and happy.", "Waves its gills."], ru: ["Улыбается. Всегда улыбается.", "Весь скользкий и довольный.", "Машет жабрами."] } },
+  bat: { names: ["autoexec.bat", "build.bat"], says: { en: ["Hangs there and pretends to sleep.", "A squeak. That was probably a hello."], ru: ["Висит и делает вид, что спит.", "Пискнула. Наверное, поздоровалась."] } },
+  creeper: { names: [{ en: "Gary", ru: "Петрович" }], says: { en: ["Tsss... Relax, this one doesn't explode.", "He has always wanted to be petted."], ru: ["Тссс... Не бойтесь, этот не взрывается.", "Давно хотел, чтобы его погладили."] } }
 };
 const SOUNDS = { fox: "fox_ambient", wolf: "wolf_ambient", parrot: "parrot_ambient", polar_bear: "polar_bear_ambient", polar_bear_baby: "polar_bear_ambient_baby", snow_golem: null, rabbit: "rabbit_ambient", bat: "bat_ambient", axolotl: "axolotl_idle_water", creeper: null };
 const SKINS = { rabbit: ["rabbit/white", "rabbit/white_splotched", "rabbit/brown", "rabbit/salt"], parrot: ["parrot/red_blue", "parrot/blue", "parrot/green", "parrot/yellow_blue", "parrot/grey"], wolf: ["wolf/wolf_snowy", "wolf/wolf_ashen"], axolotl: ["axolotl/lucy", "axolotl/cyan", "axolotl/blue"] };
@@ -51,8 +51,8 @@ export function animals(game) {
       this.about = ABOUT[kind] ?? ABOUT[family];
       this.doing = "idle"; this.left = between(1, 8); this.voice = between(5, 40); this.said = n; this.wary = 0; this.love = 0;
       const name = this.about.names[n % this.about.names.length];
-      this.touchable({ label: () => name, tag: name, range: 8, shy: true, use: () => this.click() });
-      this.name = name;
+      this.touchable({ label: () => pick(name), tag: name, range: 8, shy: true, use: () => this.click() });
+      this.called = name;
       this.start?.();
       this.body.think = (delta) => { this.live(delta); this.step(delta); };
     }
@@ -77,7 +77,7 @@ export function animals(game) {
         particles.burst("heart", [pos.x, pos.y + this.body.type.box[1] * 0.8, pos.z], { count: 6, spread: [0.45, 0.35, 0.45] });
         this.say({ wolf: "wolf_pant", fox: "fox_sniff", parrot: "parrot_ambient", rabbit: "rabbit_ambient" }[family] ?? SOUNDS[this.kind]);
       }
-      game.say(this.name, line);
+      game.say(pick(this.called), line);
       gui.award("pet");
       this.love = 7; this.wary = -10;
       if (!/creeper|bat|axolotl/.test(family)) { this.stop(); this.do(family === "parrot" ? "dance" : family === "rabbit" ? "alert" : "sit", 6); }
@@ -212,7 +212,7 @@ export function animals(game) {
           this.say("firework_blast", { volume: 0.5 });
           particles.burst("poof", [this.pos.x, this.pos.y + 1, this.pos.z], { count: 18, spread: 0.5 });
           particles.firework([this.pos.x, this.pos.y + 1.4, this.pos.z], { shape: "creeper", colors: [0x3cb043, 0x7bd35a], fades: [0xffffff], scale: 0.45 });
-          game.say(this.name, pick(this.about.says)[1]);
+          game.say(pick(this.called), pick(this.about.says)[1]);
         }
       } else { this.body.size += (1 - this.body.size) * Math.min(1, delta * 8); this.body.glow *= 0.9; }
     }

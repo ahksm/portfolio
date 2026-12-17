@@ -9,12 +9,12 @@ import { FORGE } from "../places.js";
 const TEXT = {
   name: { en: "What I write in", ru: "На чём пишу" },
   dig: { en: "Every ore can be mined", ru: "Любую руду можно добыть" },
-  years: { en: ["4+", "years in", "production"], ru: ["4+", "года", "в проде"] },
+  years: { en: ["4+", "years of", "experience"], ru: ["4+", "года", "опыта"] },
   hold: { en: "Hold to mine", ru: "Удерживайте кнопку, чтобы добыть" },
   holdTouch: { en: "Keep your finger on the ore to mine it", ru: "Держите палец на руде, чтобы добыть" },
   got: { en: "Mined: %s", ru: "Добыто: %s" },
   count: { en: "Skills mined: %n of %m", ru: "Навыков добыто: %n из %m" },
-  all: { en: "The full stack!", ru: "Фулл-стак собран!" },
+  all: { en: "A full stack!", ru: "Полный стак!" },
   allText: { en: "All eight groups of skills", ru: "Все восемь групп навыков" }
 };
 // What falls out of an ore.

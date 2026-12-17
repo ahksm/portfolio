@@ -8,35 +8,35 @@ export const SPAWN = { feet: [0.5, 52.55, 4], yaw: 180 }; // half a block beside
 // the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, pitch (minus is up), section, game }.
 export const WARPS = [
   { id: "owner", section: "about", icon: "name_tag", feet: [1, 49.5, -10.4], yaw: 205, pitch: -6,
-    name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. akasymov stands beside it.", ru: "Ёлка на площади, рядом стоит сам akasymov." } },
+    name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. I am standing next to it.", ru: "Ёлка на площади. Я стою рядом." } },
   { id: "projects", section: "projects", icon: "item_frame", feet: [-9, 51.5, 4], yaw: 90, pitch: -4,
-    name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. The seventh is waiting for yours.", ru: "Дома вокруг площади, по одному на проект. Седьмой ждёт ваш." } },
-  { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 90,
-    name: { en: "Experience", ru: "Опыт работы" }, text: { en: "The career mine: ride a minecart past every job.", ru: "Шахта карьеры: вагонетка едет мимо каждой работы." } },
+    name: { en: "Projects", ru: "Проекты" }, text: { en: "Houses around the plaza, one for every project. One is still free.", ru: "Дома вокруг площади, по одному на проект. Один пока свободен." } },
+  { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 104,
+    name: { en: "Experience", ru: "Опыт работы" }, text: { en: "A minecart goes past every place I have worked at.", ru: "Вагонетка едет мимо всех мест, где я работал." } },
   { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [19, 34.5, 4], yaw: 270,
-    name: { en: "Skills", ru: "Навыки" }, text: { en: "The forge cave. Every ore is a skill.", ru: "Кузница в пещере. Каждая руда — навык." } },
+    name: { en: "Skills", ru: "Навыки" }, text: { en: "A hall with ores in the cave. Every ore is a skill.", ru: "Зал с рудами в пещере. Каждая руда — навык." } },
   { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 30], yaw: 180,
-    name: { en: "Contact", ru: "Контакты" }, text: { en: "The top of the tower: contacts, fireworks and elytra.", ru: "Вершина башни: контакты, салют и элитры." } },
+    name: { en: "Contact", ru: "Контакты" }, text: { en: "The top of the tower. Fireworks and elytra are up there too.", ru: "Вершина башни. Там же салют и элитры." } },
   { id: "commits", section: "github", icon: "diamond", feet: [2, 28.5, -6], yaw: 180,
-    name: { en: "Commits", ru: "Коммиты" }, text: { en: "A wall of ore deep below: one block for every day on GitHub.", ru: "Стена из руды глубоко внизу: каждый день на GitHub — один блок." } },
+    name: { en: "Commits", ru: "Коммиты" }, text: { en: "A wall of ore: one block for every day on GitHub.", ru: "Стена из руды: каждый день на GitHub — один блок." } },
   { id: "spawn", icon: "campfire", feet: SPAWN.feet, yaw: SPAWN.yaw,
-    name: { en: "Spawn", ru: "Спавн" }, text: { en: "Where everything begins.", ru: "Здесь всё начинается." } },
+    name: { en: "Spawn", ru: "Спавн" }, text: { en: "This is where you came in.", ru: "Здесь вы появились." } },
   { id: "cats", game: true, icon: "cod", feet: [1, 52.5, 30], yaw: 0,
-    name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "A warm house full of cats. They like fish.", ru: "Тёплый дом, полный кошек. Рыбу любят все." } },
+    name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "A warm house, cats and a bowl of fish.", ru: "Тёплый дом, кошки и миска с рыбой." } },
   { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
-    name: { en: "Parkour", ru: "Паркур" }, text: { en: "Over the edge of the island and the roofs, up to the tower.", ru: "По краю острова и крышам до самой башни. На время." } },
+    name: { en: "Parkour", ru: "Паркур" }, text: { en: "Along the edge of the island and over the roofs to the tower. Against the clock.", ru: "По краю острова и крышам до башни. На время." } },
   { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
-    name: { en: "Dropper", ru: "Дроппер" }, text: { en: "A jump down the glass shaft. Aim for the water.", ru: "Прыжок в стеклянную шахту. Цельтесь в воду." } },
+    name: { en: "Dropper", ru: "Дроппер" }, text: { en: "A jump down a glass shaft. There is water at the bottom.", ru: "Прыжок в стеклянную шахту. Внизу вода." } },
   { id: "tntrun", game: true, icon: "tnt_minecart", feet: [13, 30.5, 1], yaw: 270,
-    name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away behind you. Do not stop.", ru: "Пол проваливается под ногами. Главное — не стоять." } },
+    name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away under your feet. Keep moving.", ru: "Пол проваливается под ногами. Не стойте." } },
   { id: "range", game: true, icon: "snowball", feet: [4, 51.5, -52], yaw: 180,
-    name: { en: "Snowball Range", ru: "Снежный тир" }, text: { en: "Targets fly over the void. Thirty seconds, go.", ru: "Мишени летают над пустотой. Тридцать секунд, поехали." } },
+    name: { en: "Snowball Range", ru: "Снежный тир" }, text: { en: "Targets fly over the void. Thirty seconds.", ru: "Мишени летают над пустотой. Тридцать секунд." } },
   { id: "lucky", game: true, icon: "gold_nugget", feet: [11, 49.5, 11], yaw: 25,
-    name: { en: "Lucky Blocks", ru: "Лаки-блоки" }, text: { en: "Ten of them on the island. Good luck.", ru: "На острове их десять. Ну, удачи." } },
+    name: { en: "Lucky Blocks", ru: "Лаки-блоки" }, text: { en: "Ten of them around the island.", ru: "Десять штук по всему острову." } },
   { id: "portal", game: true, icon: "flint_and_steel", feet: [20, 51.5, 25], yaw: 270,
-    name: { en: "Portal to Childhood", ru: "Портал в детство" }, text: { en: "A dirt hut, a portal and the textures of 2011.", ru: "Домик из земли, портал и текстуры 2011 года." } },
+    name: { en: "Portal to 2011", ru: "Портал в 2011-й" }, text: { en: "A dirt hut, a portal and the old textures.", ru: "Домик из земли, портал и старые текстуры." } },
   { id: "shrine", game: true, secret: true, icon: "redstone", feet: [-5, 28.5, 33], yaw: 0,
-    name: { en: "???", ru: "???" }, text: { en: "There is nothing here. Removed.", ru: "Здесь ничего нет. Удалено в обновлении." } }
+    name: { en: "???", ru: "???" }, text: { en: "There is nothing here.", ru: "Здесь ничего нет." } }
 ];
 
 // The owner of the portfolio, who greets visitors. feet, yaw.
@@ -135,7 +135,7 @@ export const PRESENTS = [
 
 // Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
 export const ANIMALS = [
-  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [16, 48.5, -36], yaw: 90, roam: 4 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
+  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [-12, 49.5, -28], yaw: 90, roam: 3 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
   { kind: "snow_golem", feet: [-5, 49.5, -14], yaw: 330, roam: 3 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -36], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
@@ -170,11 +170,11 @@ export const DROPPER = { start: [1, 45.5, 11], water: [1, 20, 4], shaft: [[-4, 2
 // TNT run: floors of sand that fall away under the feet. Corners of the floors, top floor first; the last fall ends in water.
 export const TNTRUN = {
   start: [13, 30.5, 1],
-  floors: [{ from: [15, 29, -5], to: [27, 29, 7] }, { from: [15, 25, -5], to: [27, 25, 7] }, { from: [15, 21, -5], to: [27, 21, 7] }],
+  floors: [{ from: [15, 29, -5], to: [27, 29, 7] }, { from: [15, 24, -5], to: [27, 24, 7] }, { from: [15, 19, -5], to: [27, 19, 7] }],
   exit: { feet: [12, 34.5, 1], yaw: 90 }
 };
-// The shooting range for snowballs: where one stands, where the targets move ([from, to]).
-export const RANGE = { feet: [4, 51.5, -52], yaw: 180, targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
+// The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
+export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks.
 export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 55, 6], [12, 35, 3], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
@@ -190,15 +190,15 @@ export const CATS = {
 export const PORTAL = { from: [23, 52, 25], to: [23, 54, 26], feet: [21, 51.5, 25], yaw: 90 };
 // The shrine of old horror stories: the block to light.
 export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
-// Small things everybody who played remembers (src/features/memories.js); built by work/map/80-nostalgia.mjs.
+// Small things everybody who played remembers (src/features/memories.js); built by work/map/86-nostalgia.mjs.
 // A block as [x, y, z]; signs as in NOTICES: the block and the side one reads them from; feet and roam as in ANIMALS.
 export const MEMORIES = {
-  hole: { top: [10, 48, -17], bottom: [10, 43, -17], sign: [10, 49, -18, "south"] }, // never dig straight down
-  generator: { water: [22, 34, 9], cobble: [23, 34, 9], lava: [24, 34, 9] },
-  field: { from: [6, 50, -19], to: [8, 50, -17], hoe: [9.1, 49.5, -17.6] }, // wheat around one block of water
+  hole: { top: [9, 49, -33], bottom: [9, 44, -33], sign: [9, 50, -34, "south"] }, // never dig straight down
+  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
+  field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [9, 49.5, -14], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-14, 50.5, -26], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },
-  booth: { door: [20, 49, -24], feet: [21, 48.5, -24], yaw: 90 }, // somebody is in there
+  sheep: { feet: [6, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },
+  booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },
   tree: [28, 50, -34], // the log that hangs in the air

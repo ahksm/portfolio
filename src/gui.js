@@ -268,9 +268,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         projects: `${progress.projects.length} / ${projects.length}`,
         advancements: `${Object.keys(progress.advancements).length} / ${ADVANCEMENTS.length}`,
         presents: `${progress.presents.length} / ${PRESENTS.length}`,
-        days: progress.days.length,
-        bugs: t("stat.bugs.value"),
-        coffee: t("stat.coffee.value")
+        days: progress.days.length
       };
       return [
         heading(t("gui.stats")),

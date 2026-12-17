@@ -14,13 +14,13 @@ const TEXT = {
   first: { en: "Please stand clear of the closing doors. Next station: %s", ru: "Осторожно, двери закрываются. Следующая станция — «%s»" },
   next: { en: "Next station: %s", ru: "Следующая станция — «%s»" },
   last: { en: "Next stop: the surface", ru: "Следующая станция — поверхность" },
-  end: { en: "Terminus", ru: "Конечная" },
-  endText: { en: "Please leave the carriage", ru: "Просьба освободить вагоны" },
+  end: { en: "Last Stop", ru: "Конечная" },
+  endText: { en: "Please leave the train", ru: "Просьба освободить вагоны" },
   bye: {
-    en: "That was the whole line so far. The next station could be your company.",
-    ru: "Пока это вся ветка. Следующей станцией может стать ваша компания."
+    en: "No rails beyond this point yet.",
+    ru: "Дальше рельсы пока не проложены."
   },
-  speaker: { en: "Mine Radio", ru: "Машинист" }
+  speaker: { en: "Driver", ru: "Машинист" }
 };
 
 // Blocks per second, and per second squared.

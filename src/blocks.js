@@ -6,6 +6,7 @@
 //   game.blocks.fall(x, y, z)          takes it out of the way and lets it drop, as sand does
 //   game.blocks.at(x, y, z)            its state, undefined if there is none
 //   game.blocks.clear(test)            all of them, or those test(x, y, z) is true for
+//   game.blocks.float(state, [x, y, z])  one that moves through the air and is not solid: .move(x, y, z), .remove()
 // A block of the world itself is changed with game.changeBlocks().
 import * as THREE from "three";
 
@@ -82,6 +83,15 @@ export function createBlocks({ world, materials, group }) {
       add(kindOf(state), spot);
       falling.push(spot);
       return true;
+    },
+    float(state, [x, y, z]) {
+      const spot = { at: [x, y, z], light: world.lightAt(x, y, z), state };
+      add(kindOf(state), spot);
+      return {
+        at: spot.at,
+        move(a, b, c) { spot.at[0] = a; spot.at[1] = b; spot.at[2] = c; if (spot.index >= 0) write(kindOf(state), spot.index); },
+        remove() { if (spot.index >= 0) { take(kindOf(state), spot); spot.index = -1; } }
+      };
     },
     at: (x, y, z) => cells.get(key(x, y, z))?.state,
     clear(test = () => true) {

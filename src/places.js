@@ -126,7 +126,7 @@ export const PRESENTS = [
 
 // Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
 export const ANIMALS = [
-  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [8, 49.5, -26], yaw: 90, roam: 4 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
+  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [12, 48.5, -18], yaw: 90, roam: 4 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
   { kind: "snow_golem", feet: [8, 49.5, -13], yaw: 30, roam: 3 }, { kind: "snow_golem", feet: [6, 51.5, -37], yaw: 180, roam: 2 },
   { kind: "rabbit", feet: [12, 48.5, -22], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -20], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },

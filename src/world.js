@@ -4,7 +4,7 @@
 import * as THREE from "three";
 
 const PX = 16;
-const CHUNK = 34;
+const CHUNK = 26;
 const DIRS = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
 const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6];
 const FACE_NAMES = ["down", "up", "north", "south", "west", "east"];
@@ -282,6 +282,8 @@ function modelBoxes(model, rx, ry, tall) {
 
 // Below this height the sky is never near: water that falls into the mine stays water.
 const WINTER_FLOOR = 40;
+// Above this height only places without a ray of daylight belong to the hollow of the island.
+const ROOF = 49;
 
 // Decoration the player walks through.
 const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
@@ -466,16 +468,42 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     out[0] = s / w / 15; out[1] = l / w / 15; out[2] = ao;
   };
 
+  // ---- What lies under the plaza: the mine, the caves, the shafts ----
+  // Everything that faces them gets meshes of its own, so that only the half of the island one is in has to be drawn.
+  const under = new Uint8Array(cells.length), mouths = [];
+  {
+    const queue = [index(0, 10, -10)], lid = index(lo[0], ROOF, lo[2]);
+    under[queue[0]] = 1;
+    while (queue.length) {
+      const i = queue.pop();
+      if (i % sx === 0 || i % sx === sx - 1) { console.warn("the mine is open to the sky somewhere"); under.fill(0); mouths.length = 0; break; }
+      for (const step of STEP) {
+        const j = i + step;
+        const t = at(j);
+        if (j < 0 || under[j] || t?.stopsLight || t?.glass) continue;
+        if (j >= lid && sky[j]) { // daylight comes in here: an opening
+          if (under[j] !== 2) mouths.push([j % sx + lo[0], Math.floor(j / layerSize) + lo[1], Math.floor((j % layerSize) / sx) + lo[2]]);
+          under[j] = 2; continue;
+        }
+        under[j] = 1; queue.push(j);
+      }
+    }
+  }
+  const isUnder = (q, type, i) => {
+    if (type.opaque) return under[i + STEP[q.dir]] === 1;
+    return under[i] === 1 || STEP.some((step) => under[i + step] === 1);
+  };
+
   // ---- Meshing ----
   let builders = new Map();
   let whole = false; // all into one mesh per kind
-  const builder = (kind, x, y, z) => {
-    const key = whole ? kind : kind === "blend" ? kind : `${kind}|${Math.floor((x - lo[0]) / CHUNK)}|${Math.floor((y - lo[1]) / CHUNK)}|${Math.floor((z - lo[2]) / CHUNK)}`;
-    if (!builders.has(key)) builders.set(key, Object.assign(new Builder(), { kind }));
+  const builder = (kind, below, x, y, z) => {
+    const key = whole ? kind : kind === "blend" ? `${kind}${below}` : `${kind}${below}|${Math.floor((x - lo[0]) / CHUNK)}|${Math.floor((y - lo[1]) / CHUNK)}|${Math.floor((z - lo[2]) / CHUNK)}`;
+    if (!builders.has(key)) builders.set(key, Object.assign(new Builder(), { kind, under: !whole && below }));
     return builders.get(key);
   };
   const emit = (q, info, type, x, y, z, wave = 0, variant = 0) => {
-    const b = builder(info.alpha, x, y, z);
+    const b = builder(info.alpha, isUnder(q, type, index(x, y, z)), x, y, z);
     const ao = [];
     b.grow();
     for (let k = 0; k < 4; k += 1) {
@@ -504,7 +532,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       }
     }
   }
-  const geometries = () => [...builders.values()].map((b) => ({ kind: b.kind, geometry: b.geometry(), centers: b.kind === "blend" ? b.centers() : null }));
+  const geometries = () => [...builders.values()].map((b) => ({ kind: b.kind, under: b.under, geometry: b.geometry(), centers: b.kind === "blend" ? b.centers() : null }));
 
   for (let y = lo[1] + 1; y < hi[1]; y += 1) {
     for (let z = lo[2] + 1; z < hi[2]; z += 1) {
@@ -537,7 +565,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       builders = new Map();
       const type = p < 0 ? null : palette[p];
       if (type) draw(type, i, x, y, z);
-      options[name] = { type, parts: geometries() };
+      options[name] = { type, parts: geometries().map((part) => ({ ...part, under: under[i] === 1 })) };
     }
     dynamic.set(id, { id, at: [x, y, z], states: options, state: initial });
   }
@@ -605,6 +633,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     group: new THREE.Group(), texture: layers.texture(), parts, effects, dynamic, setState, lightAt,
     // The block at a place, e.g. "stone_bricks"; undefined for air.
     nameAt: (x, y, z) => typeAt(x, y, z)?.name,
+    // Is this place below the plaza, and the openings between above and below.
+    under: (x, y, z) => { const c = [x, y, z].map(Math.round); return inside(...c) && under[index(...c)] === 1; }, mouths,
     solidAt: (x, y, z) => Boolean(typeAt(x, y, z)?.solid),
     // Collision boxes of a block that is not a full cube.
     boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },

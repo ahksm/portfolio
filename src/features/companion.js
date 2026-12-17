@@ -119,7 +119,7 @@ export function companion(game) {
       if (!arrived) { arrived = true; dance = 2.5; }
     } else if (arrived && (!path || path.length > 9)) { arrived = false; if (path) { seen.add(stop.id); choose(); rest = 2; } }
 
-    if (leading) {
+    if (leading && path) {
       // How far along the way it is itself, so that it turns the corners instead of flying through them.
       let mine = 0, least = Infinity;
       for (let i = 0; i < path.length && i < 14; i += 1) { const d = Math.hypot(path[i].x - pos.x, path[i].y + 1.4 - pos.y, path[i].z - pos.z); if (d < least) { least = d; mine = i; } }

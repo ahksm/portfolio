@@ -5,6 +5,7 @@ import { span } from "../chat.js";
 import { pick } from "../lang.js";
 import { settings } from "../settings.js";
 import { OWNER } from "../places.js";
+import { plain } from "./plain.js";
 
 const TEXT = {
   notice: { en: "The villagers are played by an AI, so they can get things wrong. akasymov can read these chats.", ru: "За жителей отвечает ИИ, он может ошибаться. Переписку видит akasymov." },
@@ -45,7 +46,7 @@ export function talk(game) {
     /** failed(): called if nobody can answer after all. */
     ask(text, failed) {
       const who = nearest();
-      if (!who || !navigator.onLine) return false;
+      if (!who) return false;
       if (!said.has(who.id)) said.set(who.id, []);
       const talk = said.get(who.id);
       talk.push({ me: true, text });
@@ -55,10 +56,7 @@ export function talk(game) {
       const line = gui.chat(`<${name}> `, span("...", "gray typing"));
       waiting = line;
       who.mob?.listen?.();
-      fetch("/api/talk", {
-        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(PATIENCE),
-        body: JSON.stringify({ who: who.id, lang: settings.lang, visit: game.talk.visit, now: game.deeds?.now(who.mob), messages: talk.slice(-KEPT) })
-      }).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`talk: ${answer.status}`)))).then(({ text: answer, deeds = [] }) => {
+      function answered({ text: answer, deeds = [] }) {
         line.remove();
         // What it has done stays in the talk, so that the next answer knows of it.
         talk.push({ me: false, text: answer + deeds.map((deed) => ` [${deed.join(" ")}]`).join("") });
@@ -68,7 +66,15 @@ export function talk(game) {
         if (place) game.companion.follow(place[1]);
         game.deeds?.run(who.mob, deeds);
         game.emit("talked", who.id);
-      }).catch(() => { line.remove(); talk.pop(); failed(); }).finally(() => { if (waiting === line) waiting = null; });
+      }
+      fetch("/api/talk", {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(PATIENCE),
+        body: JSON.stringify({ who: who.id, lang: settings.lang, visit: game.talk.visit, now: game.deeds?.now(who.mob), messages: talk.slice(-KEPT) })
+      }).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`talk: ${answer.status}`)))).then(answered).catch(() => {
+        const answer = plain(who.id, text); // the AI is away: by the words alone
+        if (answer) { answered(answer); return; }
+        line.remove(); talk.pop(); failed();
+      }).finally(() => { if (waiting === line) waiting = null; });
       return true;
     }
   };

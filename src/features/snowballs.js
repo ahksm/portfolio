@@ -130,7 +130,7 @@ export function snowballs(game) {
   let hat = null;
   function knockOff(body, ball) {
     audio.play("snow_golem_shear", { at: body.pos });
-    particles.burst("block:pumpkin", [body.pos.x, body.pos.y + 1.7, body.pos.z], { count: 10, spread: 0.25 });
+    particles.burst("block:pumpkin_side", [body.pos.x, body.pos.y + 1.7, body.pos.z], { count: 10, spread: 0.25 });
     if (hat) return;
     const prop = entities.add("prop", { feet: [body.pos.x, body.pos.y + 1.4, body.pos.z], shadow: 0.35, range: 40 });
     prop.hold("", { box: { skin: "pumpkin", size: [10, 10, 10], uv: [0, 0], faces: [16, 16, 16] }, at: [0, 19, 0], size: 1 });

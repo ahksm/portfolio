@@ -20,7 +20,7 @@ const M = {
   invalidPosition: { en: "Invalid position for teleport", ru: "Неверная позиция для перемещения" },
   noPlace: { en: "There is no place called '%s'. Try /help tp", ru: "Места «%s» на острове нет. Загляните в /help tp" },
   located: { en: "The nearest %s is at %s (%s blocks away)", ru: "Ближайшее место «%s» находится по координатам %s (в %s блоках отсюда)" },
-  present: { en: "present", ru: "подарок" },
+  locatedPresent: { en: "The nearest present is at %s (%s blocks away)", ru: "Ближайший подарок ждёт по координатам %s (в %s блоках отсюда)" },
   noPresents: { en: "All presents are open. Santa has closed the ticket", ru: "Все подарки уже открыты. Дед Мороз закрыл задачу" },
   clickTeleport: { en: "Click to teleport", ru: "Нажмите для телепортации" },
   clickCopy: { en: "Click to Copy to Clipboard", ru: "Нажмите, чтобы скопировать в буфер обмена" },
@@ -53,6 +53,10 @@ const M = {
     debug_stick: { en: "console.log, but made of wood", ru: "console.log, только деревянный" }
   },
   summoned: { en: "Summoned new %s", ru: "Сущность «%s» создана" },
+  creatures: {
+    villager: { en: "Villager", ru: "Житель" }, allay: { en: "Allay", ru: "Тихоня" }, creeper: { en: "Creeper", ru: "Крипер" },
+    lightning_bolt: { en: "Lightning Bolt", ru: "Молния" }, firework_rocket: { en: "Firework Rocket", ru: "Фейерверк" }
+  },
   enough: { en: "Ten new creatures are enough, the fans are getting loud. /kill @e sends them home", ru: "Десяти новых существ хватит, кулеры уже шумят. /kill @e отправит их по домам" },
   cannotSummon: { en: "Unable to summon entity", ru: "Не удалось создать сущность" },
   herobrine: { en: "Herobrine has been removed. Since 2010, in every release. Suspicious, right?", ru: "Херобрин удалён. С 2010 года, в каждом обновлении. Подозрительно, да?" },
@@ -64,24 +68,24 @@ const M = {
   opYou: { en: "Nothing changed. Operator rights come with an offer", ru: "Ничего не изменилось. Права оператора выдаются вместе с оффером" },
   seed: { en: "Seed: %s", ru: "Ключ генератора: %s" },
   seedNote: { en: "The seed is not found, but the island somehow is", ru: "Ключ не найден, а остров почему-то есть" },
-  effect: { en: "Applied effect %s to %s", ru: "Применён эффект «%s» к %s" },
+  effect: { en: "Applied effect %s to %s", ru: "Эффект «%s» действует на игрока %s" },
   effects: {
     speed: { en: "Speed", ru: "Скорость" }, jump_boost: { en: "Jump Boost", ru: "Прыгучесть" }, slow_falling: { en: "Slow Falling", ru: "Плавное падение" },
     night_vision: { en: "Night Vision", ru: "Ночное зрение" }, glowing: { en: "Glowing", ru: "Свечение" }
   },
-  effectGone: { en: "Removed every effect from %s", ru: "Убраны все эффекты с %s" },
+  effectGone: { en: "Removed every effect from %s", ru: "Все эффекты игрока %s сняты" },
   effectNone: { en: "Target has no effects to remove", ru: "У цели нет эффектов, которые можно убрать" },
   particle: { en: "Displaying particle %s", ru: "Отображена частица «%s»" },
   sound: { en: "Played sound %s to %s", ru: "Воспроизведён звук «%s» игроку %s" },
   noSound: { en: "There is no sound '%s'", ru: "Звука «%s» нет" },
   musicOn: { en: "Now Playing: music. Volume is in the options", ru: "Музыка играет. Громкость — в настройках" },
   musicOff: { en: "Stopped all 'music' sounds", ru: "Отключены все звуки от источника «музыка»" },
-  advancements: { en: "%s has the following %s advancement(s):", ru: "%s имеет достижения (%s):" },
+  advancements: { en: "%s has the following %s advancement(s):", ru: "Достижения игрока %s (%s):" },
   advancementsLeft: { en: "%s more to go. The tree is on the L key", ru: "Осталось ещё %s. Дерево открывается на L" },
   advancementsLeftTouch: { en: "%s more to go. The tree is in the pause menu", ru: "Осталось ещё %s. Дерево — в меню паузы" },
   grant: { en: "Nice try. Advancements here are earned by hand, like stars on GitHub", ru: "Хорошая попытка. Достижения тут зарабатывают руками, как звёзды на GitHub" },
   revoke: { en: "What has been earned stays earned. This is not a performance review", ru: "Что заработано, то заработано. Это не перформанс-ревью" },
-  xp: { en: "%s has %s experience levels", ru: "%s имеет %s уровней опыта" },
+  xp: { en: "%s has %s experience levels", ru: "Уровень опыта игрока %s: %s" },
   xpAdd: { en: "Experience cannot be added with a command. Try reading the sections, or working for a few years", ru: "Опыт командой не выдаётся. Читайте разделы или поработайте лет пять" },
   difficulty: { en: "The difficulty has been set to %s", ru: "Установлена сложность игры: %s" },
   difficultyIs: { en: "The difficulty is %s", ru: "Сложность игры: %s" },
@@ -115,7 +119,7 @@ const M = {
   said: { en: "[%s] %s", ru: "[%s] %s" },
   emote: { en: "* %s %s", ru: "* %s %s" },
   whisper: { en: "You whisper to %s: %s", ru: "Вы прошептали %s: %s" },
-  helpHeader: { en: "--- Showing help page %s of %s (/help <page>) ---", ru: "--- Показана страница справки %s из %s (/help <страница>) ---" },
+  helpHeader: { en: "--- Showing help page %s of %s (/help <page>) ---", ru: "--- Справка, страница %s из %s (/help <страница>) ---" },
   helpFooter: { en: "Tip: Use the <tab> key while typing a command to auto-complete it", ru: "Подсказка: клавиша <Tab> дописывает команду за вас" },
   helpFooterTouch: { en: "Tip: tap a command to put it into the line", ru: "Подсказка: коснитесь команды, и она окажется в строке" },
   helpFailed: { en: "Unknown command or insufficient permissions", ru: "Неизвестная команда или недостаточно полномочий" },
@@ -160,15 +164,15 @@ export function commandTable(game, { say, fail, piece, offer, reply }) {
     ...(game.villagers ?? []).map((v) => [v.project, pick(v.title), v.pos.toArray()])
   ];
   function locate(id) {
-    let name, feet;
+    let name, feet, message = "located";
     if (id === "presents") {
       const left = PRESENTS.filter((_, i) => !progress.presents.includes(i)).map(({ at: [x, y, z] }) => [x, y + 0.5, z]);
       if (!left.length) { fail(...fill(M.noPresents)); return undefined; }
       const far = ([x, y, z]) => Math.hypot(x - player.pos.x, y - player.pos.y, z - player.pos.z);
-      [name, feet] = [pick(M.present), left.reduce((a, b) => (far(b) < far(a) ? b : a))];
+      [message, feet] = ["locatedPresent", left.reduce((a, b) => (far(b) < far(a) ? b : a))];
     } else [, name, feet] = SPOTS().find(([key]) => key === id);
     const [x, y, z] = shown({ x: feet[0], y: feet[1], z: feet[2] });
-    tell("located", name, where([x, y, z]), Math.round(Math.hypot(feet[0] - player.pos.x, feet[2] - player.pos.z)));
+    tell(message, ...(name ? [name] : []), where([x, y, z]), Math.round(Math.hypot(feet[0] - player.pos.x, feet[2] - player.pos.z)));
     return "stay";
   }
 
@@ -199,10 +203,10 @@ export function commandTable(game, { say, fail, piece, offer, reply }) {
       const mob = game.things.summon(kind, [x, y, z]);
       if (mob === "full") { fail(...fill(M.enough)); return; }
       if (!mob) { fail(...fill(M.cannotSummon)); return; }
-      tell("summoned", mob.name ?? kind);
+      tell("summoned", mob.name ?? pick(M.creatures[kind] ?? kind));
       return;
     }
-    tell("summoned", kind);
+    tell("summoned", pick(M.creatures[kind]));
   }
   function ahead(far) { const { x, y, z } = player.pos, a = player.touchActive ? player.yaw : Math.atan2(-look().x, -look().z); return [x - Math.sin(a) * far, y, z - Math.cos(a) * far]; }
   const look = () => game.camera.getWorldDirection(game.camera.position.clone());

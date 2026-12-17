@@ -6,59 +6,72 @@ import { progress, saveProgress, visitToday } from "../progress.js";
 
 export function welcome(game) {
   const { gui, player, camera } = game;
-  game.on("entered", greet);
 
-  function greet() {
-    const guest = t("chat.player");
+  // ---------- The first minute ----------
+
+  // The view comes first, then one thing at a time: an advancement, a hint, the next advancement.
+  // The program waits while something else is on the screen, and hints that are not needed are left out.
+  const done = { moved: 0, turned: 0, talked: false, chest: false, view: new THREE.Quaternion() }; // since the visitor has come in
+  const HINTS = {
+    look: { toast: "mouse", followed: () => done.turned > 1.2 },
+    move: { toast: "keys", followed: () => done.moved > 5 },
+    follow: { toast: "allay", followed: () => done.moved > 20 || done.talked },
+    talk: { toast: "emerald", followed: () => done.talked },
+    compass: { toast: "compass", followed: () => done.chest }
+  };
+  const FIRST = [3, "hello", 2, "vibecoder", "look", "root", "move", "lgtm", "follow", "talk", "compass", 15, "github"];
+  const LATER = [2.5, "return", 12, "github"];
+  let program = [], pause = 0, shown = null, age = 0; // shown: the hint on the screen and for how long
+
+  game.on("entered", () => {
     const joined = document.createElement("span");
     joined.className = "yellow";
-    joined.textContent = t("chat.joined", guest);
+    joined.textContent = t("chat.joined", t("chat.player"));
     gui.chat(joined);
-    if (!progress.advancements.root) gui.chat(t(game.isTouch ? "chat.welcome.touch" : "chat.welcome"));
-    ["vibecoder", "root", "lgtm"].forEach((id, i) => window.setTimeout(() => gui.award(id), 1500 + i * 1200));
-    if (visitToday()) window.setTimeout(() => gui.award("return"), 1500);
-    // What the owner has been pushing lately. Texts from GitHub, so only as text.
-    if (!player.touchActive) window.setTimeout(async () => {
-      for (const { repo, message } of (await latestCommits(2)).reverse()) {
-        const tag = document.createElement("span");
-        tag.className = "green";
-        tag.textContent = `[GitHub: ${repo}] `;
-        gui.chat(tag, message.length > 60 ? `${message.slice(0, 59)}…` : message);
-      }
-    }, 8000);
     lastInput = performance.now();
-    if (!progress.tutorialDone) window.setTimeout(showTutorialStep, 600);
-  }
-
-  // Each hint stays until it has been followed, or for half a minute.
-  const tutorial = { step: 0, shown: false, time: 0, moved: 0, turned: 0, talked: false, chest: false, view: new THREE.Quaternion() };
-  const TUTORIAL = [
-    { id: "look", toast: "mouse", done: () => tutorial.turned > 0.8 },
-    { id: "move", toast: "keys", done: () => tutorial.moved > 4 },
-    { id: "follow", toast: "allay", done: () => tutorial.moved > 12 || tutorial.talked },
-    { id: "talk", toast: "emerald", done: () => tutorial.talked },
-    { id: "compass", toast: "compass", done: () => tutorial.chest }
-  ];
-
-  function showTutorialStep() {
-    const step = TUTORIAL[tutorial.step];
-    if (gui.screen || tutorial.shown || progress.tutorialDone || game.games?.running) return;
-    if (!step) {
-      progress.tutorialDone = true;
-      saveProgress();
-      return;
-    }
-    Object.assign(tutorial, { shown: true, time: 0, moved: 0, turned: 0, talked: false, chest: false });
-    const text = (key) => (game.isTouch && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
-    gui.tutorial(step.toast, text(`tutorial.${step.id}`), text(`tutorial.${step.id}.text`));
-  }
-
-  // Whoever plays is not taught anything; the hint comes back afterwards.
-  game.on("game", (_, what) => {
-    if (what === "start") { if (tutorial.shown) { gui.tutorial(null); tutorial.shown = false; } } else window.setTimeout(showTutorialStep, 6000);
+    program = progress.tutorialDone ? [...LATER] : [...FIRST];
+    pause = 0;
+    if (shown) { gui.tutorial(null); shown = null; }
+    Object.assign(done, { moved: 0, turned: 0 });
+    done.view.copy(camera.quaternion);
+    visitToday();
   });
 
-  for (const event of ["read", "touched"]) game.on(event, () => { tutorial.talked = true; });
+  function next() {
+    const act = program.shift();
+    if (typeof act === "number") pause = act;
+    else if (act === "hello") gui.chat(t(game.isTouch ? "chat.welcome.touch" : "chat.welcome"));
+    else if (act === "return") { if (progress.days.length > 1) gui.award("return"); } else if (act === "github") tellCommit();
+    else if (!HINTS[act]) gui.award(act, { quiet: true });
+    else if (!HINTS[act].followed()) {
+      const text = (key) => (game.isTouch && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
+      gui.tutorial(HINTS[act].toast, text(`tutorial.${act}`), text(`tutorial.${act}.text`));
+      shown = act; age = 0;
+    }
+    if (act === "compass") { progress.tutorialDone = true; saveProgress(); }
+  }
+  function stage(delta) {
+    if (game.games?.running) { // whoever plays is not taught anything; the hint comes back afterwards
+      if (shown) { gui.tutorial(null); program.unshift(shown); shown = null; }
+      pause = Math.max(pause, 6);
+    } else if (shown) {
+      age += delta;
+      // A hint stays until it has been followed, or for half a minute.
+      if (age > 30 || (age > 1.5 && HINTS[shown].followed())) { gui.tutorial(null); shown = null; pause = 1.2; }
+    } else if (pause > 0) pause -= delta;
+    else if (program.length && !gui.toasts && !gui.box.open && !player.vehicle) { next(); pause = Math.max(pause, 0.8); }
+  }
+
+  // What the owner has been pushing lately. The text comes from GitHub, so only as text. Not on
+  // phones: there is no room to spare.
+  async function tellCommit() {
+    const [commit] = game.isTouch ? [] : await latestCommits(1);
+    if (!commit || gui.atTitle) return;
+    const { repo, message } = commit;
+    gui.chat(gui.box.piece(`[GitHub: ${repo}]`, { className: "green", title: "/git log", run: () => gui.box.offer("/git log") }), ` ${message.length > 60 ? `${message.slice(0, 59)}…` : message}`);
+  }
+
+  for (const event of ["read", "touched"]) game.on(event, () => { done.talked = true; });
 
   let lastInput = 0;
   for (const type of ["keydown", "pointerdown", "mousemove", "touchmove", "wheel"]) {
@@ -68,26 +81,18 @@ export function welcome(game) {
   let unsaved = 0;
   game.onFrame((delta) => {
     gui.setReading(Boolean(game.reader.open));
-    if (gui.screen === "compass") tutorial.chest = true;
+    if (gui.screen === "compass") done.chest = true;
     if (!game.playing()) return;
     const step = Math.hypot(player.pos.x - walked.x, player.pos.z - walked.z);
     walked.copy(player.pos);
     progress.stats.time += delta;
-    if (step < 2) { progress.stats.distance += step; tutorial.moved += step; } // more than that was a teleport
-    tutorial.turned += camera.quaternion.angleTo(tutorial.view);
-    tutorial.view.copy(camera.quaternion);
+    if (step < 2) { progress.stats.distance += step; done.moved += step; } // more than that was a teleport
+    done.turned += camera.quaternion.angleTo(done.view);
+    done.view.copy(camera.quaternion);
     if (player.flying) gui.award("fly");
     if (performance.now() - lastInput > 60000 && !player.vehicle) gui.award("idle");
     unsaved += delta;
     if (unsaved > 20) { unsaved = 0; saveProgress(); }
-
-    if (!tutorial.shown) return;
-    tutorial.time += delta;
-    if (tutorial.time > 30 || (tutorial.time > 1.5 && TUTORIAL[tutorial.step].done())) {
-      gui.tutorial(null);
-      tutorial.shown = false;
-      tutorial.step += 1;
-      window.setTimeout(showTutorialStep, 1200);
-    }
+    if (!game.reader.open) stage(delta);
   });
 }

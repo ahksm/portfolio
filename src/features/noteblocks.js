@@ -1,4 +1,4 @@
-// Note blocks, two songs arranged for them, and the jukebox with the music of the site on discs.
+// Note blocks, three songs arranged for them, and the jukebox with the music of the site on discs.
 //
 //   game.songs.play("jingle", at, onNote)   plays a song from a place in the world, returns stop()
 //   game.songs.stop()
@@ -55,6 +55,19 @@ function band(song, chords, { from, bar, volume = 0.5, guitar = true }) {
   return from + bars.length * bar;
 }
 
+// The melody of "Good Morning to All" by Mildred and Patty Hill, 1893. Three quarters in a bar, five ticks each.
+function birthday() {
+  const song = [], Q = 5, tune = "D4:.6 D4:.4 | E4 D4 G4 | F#4:2 D4:.6 D4:.4 | E4 D4 A4 | G4:2 D4:.6 D4:.4 | D5 B4 G4 | F#4 E4 C5:.6 C5:.4 | B4 G4 A4 | G4:3";
+  const ticks = line(song, "harp", tune, { length: Q });
+  line(song, "bell", tune, { length: Q, up: 24, volume: 0.3 });
+  "G D7 D7 G G C G G".split(" ").forEach((name, bar) => {
+    const [root, , rest] = CHORDS[name], start = Q + bar * 3 * Q;
+    line(song, "bass", root, { from: start, volume: 0.6 });
+    for (const beat of [1, 2]) for (const note of (bar === 6 && beat === 2 ? CHORDS.D7[2] : rest).split(" ")) line(song, "guitar", note, { from: start + beat * Q, volume: 0.3 });
+  });
+  return { song, ticks };
+}
+
 // "Jingle Bells" by James Lord Pierpont, 1857. A quarter is four ticks.
 function jingle() {
   const song = [], Q = 4;
@@ -92,7 +105,8 @@ function yolochka() {
 
 const SONGS = [
   { id: "jingle", title: { en: "Jingle Bells", ru: "Jingle Bells" }, write: jingle },
-  { id: "yolochka", title: { en: "The Little Fir Tree", ru: "В лесу родилась ёлочка" }, write: yolochka }
+  { id: "yolochka", title: { en: "The Little Fir Tree", ru: "В лесу родилась ёлочка" }, write: yolochka },
+  { id: "birthday", title: { en: "Happy Birthday", ru: "С днём рождения" }, write: birthday }
 ].map(({ write, ...about }) => {
   const { song, ticks } = write();
   return { ...about, ticks, notes: song.sort((a, b) => a.tick - b.tick) };

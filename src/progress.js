@@ -29,6 +29,7 @@ export const ADVANCEMENTS = [
     title: { en: "How Do I Exit Vim?", ru: "Как выйти из Vim?" },
     text: { en: "Press Quit Game. Nothing happened, as expected", ru: "Нажать «Выйти из игры». Ничего не произошло, всё по плану" } },
 
+  // The id is from the time of the lanterns; it stays because visitors have it saved.
   { id: "lantern", parent: "root", x: 1, y: 1, frame: "task", icon: "written_book",
     title: { en: "Read the Docs", ru: "Читайте документацию" },
     text: { en: "Open your first board. So somebody does read them", ru: "Открыть первую табличку. Значит, её всё-таки читают" } },
@@ -69,7 +70,7 @@ export const ADVANCEMENTS = [
     text: { en: "Ride the mine past every job. Seat belts were out of scope", ru: "Проехать в шахте мимо всех мест работы. Ремни в скоуп не вошли" } },
   { id: "mine", parent: "ride", x: 2, y: 3, frame: "task", icon: "iron_pickaxe",
     title: { en: "Data Mining", ru: "Дата-майнинг" },
-    text: { en: "Dig a skill out of the ore in the forge", ru: "Выкопать навык из руды в кузнице" } },
+    text: { en: "Dig all eight skills out of the ores in the forge", ru: "Выкопать в кузнице все восемь навыков" } },
   { id: "hole", parent: "mine", x: 3, y: 3, frame: "task", icon: "iron_shovel",
     title: { en: "Memory Leak", ru: "Утечка памяти" },
     text: { en: "Fall into the hole in the plaza. There was a sign, by the way", ru: "Провалиться в дыру на площади. Табличка, между прочим, висела" } },

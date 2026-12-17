@@ -66,8 +66,9 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     const jump = keys.has("Space") || touch.jump;
     const sneak = touch.sneak || keys.has("ShiftLeft") || keys.has("ShiftRight");
     const sprint = forward > 0 && !sneak && (player.sprintLatch || touch.sprint || keys.has("ControlLeft") || keys.has("ControlRight"));
-    camera.getWorldDirection(look);
-    const flat = Math.hypot(look.x, look.z) || 1, fx = look.x / flat, fz = look.z / flat;
+    // Forward is a quarter turn from the camera's right: that holds even when one looks straight down.
+    look.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    const flat = Math.hypot(look.x, look.z) || 1, fx = look.z / flat, fz = -look.x / flat;
     let x = fx * forward - fz * strafe, z = fz * forward + fx * strafe;
     const length = Math.hypot(x, z);
     if (length > 1e-5) { x /= length; z /= length; }
@@ -76,13 +77,15 @@ export function createPlayer({ camera, keys, touch, world, on }) {
 
   const nameAt = (x, y, z) => world.nameAt(Math.round(x), Math.round(y), Math.round(z)) ?? "";
 
-  // The block that carries the feet: the one under the middle, or the one whose edge one stands on.
+  // The block that carries the feet: of all those under them the one whose middle is nearest, as in the game.
   function support({ x, y, z }) {
-    for (const [dx, dz] of [[0, 0], [HALF, 0], [-HALF, 0], [0, HALF], [0, -HALF], [HALF, HALF], [-HALF, HALF], [HALF, -HALF], [-HALF, -HALF]]) {
-      const cell = [Math.round(x + dx * 0.99), Math.round(y - 0.51), Math.round(z + dz * 0.99)];
-      if (world.solidAt(...cell)) return world.nameAt(...cell);
+    let found = "", nearest = Infinity;
+    const h = Math.round(y - 0.51), wide = HALF * 0.99;
+    for (let cx = Math.round(x - wide); cx <= Math.round(x + wide); cx += 1) for (let cz = Math.round(z - wide); cz <= Math.round(z + wide); cz += 1) {
+      const far = (cx - x) ** 2 + (cz - z) ** 2;
+      if (far < nearest && world.solidAt(cx, h, cz)) { nearest = far; found = world.nameAt(cx, h, cz); }
     }
-    return "";
+    return found;
   }
 
   function tick() {

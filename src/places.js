@@ -23,7 +23,7 @@ export const WARPS = [
     name: { en: "Spawn", ru: "Спавн" }, text: { en: "Where everything begins.", ru: "Здесь всё начинается." } },
   { id: "cats", game: true, icon: "cod", feet: [1, 52.5, 30], yaw: 0,
     name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "A warm house full of cats. They like fish.", ru: "Тёплый дом, полный кошек. Рыбу любят все." } },
-  { id: "parkour", game: true, icon: "feather", feet: [-20, 54.5, 17], yaw: 90,
+  { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Over the edge of the island and the roofs, up to the tower.", ru: "По краю острова и крышам до самой башни. На время." } },
   { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
     name: { en: "Dropper", ru: "Дроппер" }, text: { en: "A jump down the glass shaft. Aim for the water.", ru: "Прыжок в стеклянную шахту. Цельтесь в воду." } },
@@ -157,9 +157,9 @@ export const CAMPFIRES = [[-10, 50, -12], [3, 50, 19], [-3, 53, 32], [-3, 53, 33
 // The jumps between them are in course.js.
 export const PARKOUR = {
   checkpoints: [
-    { feet: [-25, 54.5, 17], yaw: 90 }, { feet: [-36, 57.5, 20], yaw: 160 }, { feet: [-43, 60.5, 8], yaw: 180 }, { feet: [-44, 65.5, -12], yaw: 270 },
+    { feet: [-25, 54.5, 17], yaw: 25 }, { feet: [-36, 57.5, 20], yaw: 160 }, { feet: [-43, 60.5, 8], yaw: 180 }, { feet: [-44, 65.5, -12], yaw: 270 },
     { feet: [-29, 74.5, -13], yaw: 0 }, { feet: [-29, 76.5, 8], yaw: 300 }, { feet: [-20, 78.5, 13], yaw: 270 }, { feet: [-9, 80.5, 32], yaw: 270 }
-  ], fall: 3
+  ], fall: 2
 };
 // The dropper: where one jumps, the water to land in, the shaft that the levels may fill (both corners),
 // the bubble lift back to the start.

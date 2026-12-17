@@ -1,6 +1,7 @@
 // The mini-games: the parkour over the roofs (src/course.js) and the blocks that the games put up and take away.
 import { PAINT } from "../../src/dropper-levels.js";
 import { FINISH, SECTIONS, START, STOPS, platform } from "../../src/course.js";
+import { DROPPER } from "../../src/places.js";
 
 const box = (from, to, texture, more = {}) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture, ...more }])) });
 
@@ -8,6 +9,18 @@ export default function games(map) {
   models(map);
   parkour(map);
   map.need(...Object.values(PAINT)); // the pictures in the dropper
+  pool(map);
+}
+
+// The bottom of the dropper: over red sandstone in the light of glowstone water looks like mud. One has to see from
+// the top what to aim at, so the pool is lined with blue and lit by sea lanterns.
+function pool(map) {
+  const [[x0, y0, z0], [x1, , z1]] = DROPPER.shaft, floor = y0 - 3, water = (x, z) => map.name(x, floor + 1, z) === "water";
+  for (let x = x0 - 1; x <= x1 + 1; x += 1) for (let z = z0 - 1; z <= z1 + 1; z += 1) {
+    const dx = Math.abs(x - (x0 + x1) / 2), dz = Math.abs(z - (z0 + z1) / 2);
+    if (water(x, z)) map.set(x, floor, z, dx % 3 === 0 && dz % 3 === 0 ? "sea_lantern" : "light_blue_concrete");
+    else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => water(x + a, z + b)) && map.name(x, floor + 1, z) === "red_sandstone") map.set(x, floor + 1, z, "light_blue_concrete");
+  }
 }
 
 // Steps of the parkour that the game has no block for. Models face south.
@@ -51,7 +64,9 @@ function parkour(map) {
   };
   const near = (from, to) => from.cells.flatMap((a) => to.cells.map((b) => [Math.hypot(a[0] - b[0], a[2] - b[2]), a, b])).sort((a, b) => a[0] - b[0])[0];
   STOPS.forEach((to, i) => {
-    for (const [x, y, z] of to.cells) if (!to.start && !to.finish) for (let dx = -1; dx <= 1; dx += 1) for (let dz = -1; dz <= 1; dz += 1) for (let h = 1; h <= 4; h += 1) open(x + dx, y + h, z + dz);
+    // Beside and right under a step there is nothing to land on by mistake, around the slime least of all.
+    const r = to.block === "slime_block" ? 2 : 1;
+    for (const [x, y, z] of to.cells) if (!to.start && !to.finish) for (let dx = -r; dx <= r; dx += 1) for (let dz = -r; dz <= r; dz += 1) for (let h = -1; h <= 4; h += 1) open(x + dx, y + h, z + dz);
     if (!i || to.finish) return;
     const [far, a, b] = near(STOPS[i - 1], to), low = Math.min(a[1], b[1]), high = Math.max(a[1], b[1]);
     for (let k = 0; k <= far * 2; k += 1) {
@@ -63,6 +78,11 @@ function parkour(map) {
 
   const [px, py, pz] = START.plate;
   map.set(px, py, pz, "light_weighted_pressure_plate");
+  // From the landing behind the green gate three steps lead up to the plate, so nobody has to jump before the start.
+  for (let z = pz - 2; z <= pz; z += 1) {
+    for (const x of [px + 1, px + 2]) map.set(x, py - 2, z, "polished_andesite");
+    map.set(px + 1, py - 1, z, "polished_andesite_stairs[facing=west,half=bottom,shape=straight]");
+  }
   for (const { steps } of SECTIONS) for (const { cells, block, ladder } of steps) {
     for (const cell of cells) map.set(...cell, block);
     if (ladder) {

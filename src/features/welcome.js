@@ -51,7 +51,10 @@ export function welcome(game) {
     if (act === "compass") { progress.tutorialDone = true; saveProgress(); }
   }
   function stage(delta) {
-    if (shown) {
+    if (game.games?.running) { // whoever plays is not taught anything; the hint comes back afterwards
+      if (shown) { gui.tutorial(null); program.unshift(shown); shown = null; }
+      pause = Math.max(pause, 6);
+    } else if (shown) {
       age += delta;
       // A hint stays until it has been followed, or for half a minute.
       if (age > 30 || (age > 1.5 && HINTS[shown].followed())) { gui.tutorial(null); shown = null; pause = 1.2; }

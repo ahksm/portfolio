@@ -3,7 +3,7 @@
 //
 // sections: { name, checkpoint: the middle of the platform at its end (feet a half above), yaw: the way on from there,
 // floor: what the platform is made of, more: other cells that belong to it, steps }. A step is [x, y, z, block] or { cells: [[x, y, z], ...], block, ladder: the lowest and highest rung }.
-export const START = { plate: [-25, 55, 17], yaw: 90 };
+export const START = { plate: [-25, 55, 17], yaw: 25 };
 export const FINISH = { plate: [-9, 81, 32], floor: [[-10, 80, 30], [-7, 80, 33]] };
 
 const line = ([x0, y0, z0], [x1, y1, z1]) => {
@@ -14,7 +14,7 @@ const line = ([x0, y0, z0], [x1, y1, z1]) => {
 
 export const SECTIONS = [
   { name: { en: "Christmas Street", ru: "Новогодняя улица" }, checkpoint: [-36, 57, 20], yaw: 160, floor: "spruce_planks", steps: [
-    [-27, 55, 19, "spruce_planks"], [-29, 55, 20, "stripped_spruce_log[axis=x]"], [-31, 56, 19, "spruce_log[axis=x]"], [-33, 56, 19, "spruce_fence"]
+    [-27, 55, 19, "spruce_planks"], [-29, 55, 20, "stripped_spruce_log[axis=x]"], [-31, 56, 19, "spruce_log[axis=x]"], { cells: [[-33, 56, 19], [-34, 56, 19]], block: "spruce_fence" }
   ] },
   { name: { en: "Santa Dropped These", ru: "Дед Мороз обронил" }, checkpoint: [-43, 60, 8], yaw: 180, floor: "snow_block", steps: [
     [-37, 58, 17, "present_red"], [-39, 58, 15, "present_green"], [-41, 59, 14, "present_gold"], [-42, 60, 11, "rug_red"]

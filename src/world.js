@@ -56,7 +56,7 @@ function emission(name, props) {
   if (/^redstone_(wall_)?torch$/.test(name)) return 7;
   if (/^soul_(wall_)?(torch|lantern|campfire|fire)$/.test(name)) return 10;
   if (/torch$|fire$|^end_rod$/.test(name)) return 14;
-  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, magma_block: 3 }[name] ?? 0;
+  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, lucky_block: 5, magma_block: 3 }[name] ?? 0;
 }
 
 function tintFor(name) {
@@ -235,6 +235,19 @@ async function entityTiles(layers, texturesBase) {
   compose("chest/side", ender, chestSide(0));
   compose("shulker/top", shulker, [[16, 0, 16, 16, 0, 0]]);
   compose("shulker/side", shulker, [[0, 44, 16, 8, 0, 8], [0, 16, 16, 12, 0, 0]]);
+  layers.add("lucky/side", [luckyTile()], "solid");
+}
+
+// The lucky block is not of the game: yellow, a light and a dark edge, a rivet in every corner and the question.
+const QUESTION = [".WWWW.", "WW..WW", "WW..WW", "....WW", "...WW.", "..WW..", "..WW..", "......", "..WW..", "..WW.."];
+function luckyTile() {
+  const t = new Uint8ClampedArray(PX * PX * 4), white = (x, y) => QUESTION[y - 3]?.[x - 5] === "W";
+  for (let y = 0; y < PX; y += 1) for (let x = 0; x < PX; x += 1) {
+    const corner = (x === 2 || x === 13) && (y === 2 || y === 13), grain = ((x * 7 + y * 13 + x * y * 5) % 5) * 3 - 6;
+    const colour = white(x, y) ? [255, 255, 250] : white(x - 1, y - 1) || corner ? [166, 98, 10] : y === 15 || x === 15 ? [176, 108, 14] : !y || !x ? [255, 226, 120] : [246 + grain, 190 + grain, 40 + grain];
+    t.set([...colour, 255], (y * PX + x) * 4);
+  }
+  return t;
 }
 const box = (from, to, side, top, front = side) => ({
   elements: [{ from, to, faces: { up: { texture: top }, down: { texture: top }, north: { texture: front }, south: { texture: side }, west: { texture: side }, east: { texture: side } } }],

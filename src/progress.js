@@ -169,6 +169,7 @@ export const progress = {
   days: saved.days ?? [],
   presents: saved.presents ?? [], // numbers of the opened ones
   memories: saved.memories ?? [], // keys of places.MEMORIES
+  lucky: saved.lucky ?? [], // what has come out of the lucky blocks so far
   tutorialDone: saved.tutorialDone ?? false,
   best: saved.best ?? {}, // mini-game -> the best result (src/games.js)
   stats: { time: 0, distance: 0, jumps: 0, falls: 0, links: 0, ...saved.stats }

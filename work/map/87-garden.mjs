@@ -22,7 +22,7 @@ const patches = (weights, salt) => {
 const rock = patches({ cobblestone: 3, mossy_cobblestone: 2, andesite: 3, stone: 2, tuff: 1 }, 301);
 const wall = patches({ cobblestone: 5, mossy_cobblestone: 2, andesite: 2, stone: 1 }, 302);
 const paved = patches({ polished_andesite: 3, stone: 2, smooth_stone: 2, andesite: 1 }, 303);
-const step = patches({ cobblestone_stairs: 3, andesite_stairs: 3, mossy_cobblestone_stairs: 1, stone_stairs: 2 }, 305);
+const step = patches({ stone_brick_stairs: 5, mossy_stone_brick_stairs: 2, andesite_stairs: 1 }, 305);
 const wet = patches({ andesite: 3, tuff: 2, mossy_cobblestone: 2, stone: 2, moss_block: 1 }, 307);
 
 export default function garden(map) {
@@ -90,6 +90,8 @@ function path(map, { column }) {
   stairs(31, 31, 29, 30, 55, "west"); flat(32, 35, 29, 30, 54);
   stairs(36, 36, 29, 30, 54, "west"); stairs(37, 37, 29, 30, 53, "west");
   flat(38, 38, 28, 30, 52);
+  // The bed between the steps and the bathhouse goes down with them.
+  for (let x = 37; x <= 41; x += 1) for (const z of [26, 27]) column(x, z, 90 - x - (z === 26 && x < 41 ? 1 : 0), z === 26 && chance(x, 8, z, 318) < 0.5 ? "moss_block" : "grass_block");
   stairs(39, 39, 28, 29, 52, "west"); stairs(40, 40, 28, 29, 51, "west"); stairs(41, 41, 28, 29, 50, "west");
 }
 
@@ -218,7 +220,7 @@ function pine(map) {
 function things(map, { top }) {
   const floor = (x, z) => { let y = 58; while (y > 40 && (!map.name(x, y, z) || /leaves|grass$|snow/.test(map.name(x, y, z)))) y -= 1; return y; };
   const toro = (x, z, tall = 1) => { const y = floor(x, z); map.fill([x, y + 1, z], [x, y + tall, z], "andesite_wall"); map.set(x, y + tall + 1, z, "toro_head"); };
-  for (const [x, z, tall] of [[19, 14], [16, 26], [21, 28], [24, 32], [28, 32], [31, 31], [34, 28], [34, 31], [38, 31], [39, 27], [43, 29]]) toro(x, z, tall);
+  for (const [x, z, tall] of [[19, 14], [16, 26], [21, 28], [24, 32], [28, 32], [31, 31], [34, 28], [34, 31], [38, 31], [40, 27], [43, 29]]) toro(x, z, tall);
   map.set(47, G + 2, 24, "toro_low");
   // A low bamboo fence where the garden ends.
   const around = (x, z) => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => /[o. ]/.test(PLAN.rows[z + b - PLAN.z]?.[x + a - PLAN.x] ?? " ")));
@@ -226,7 +228,7 @@ function things(map, { top }) {
   map.set(46, 50, 27, "spruce_stairs[facing=west]"); map.set(46, 50, 26, "spruce_stairs[facing=west]");
   map.fill([45, 50, 27], [45, 52, 27], "bamboo_fence"); map.set(45, 53, 27, "onsen_umbrella");
   // Bamboo between the bathhouse and the steps.
-  for (const [x, z, tall] of [[37, 26, 6], [38, 26, 5], [40, 26, 6], [37, 27, 7], [41, 26, 5], [40, 27, 4]]) {
+  for (const [x, z, tall] of [[37, 26, 6], [38, 26, 5], [36, 26, 5], [37, 27, 7], [39, 26, 4], [36, 27, 6]]) {
     const y = floor(x, z);
     if (y > 54) continue;
     for (let k = 1; k <= tall; k += 1) if (!map.name(x, y + k, z)) map.set(x, y + k, z, `bamboo[age=1,leaves=${k === tall || k === tall - 1 ? "large" : k === tall - 2 ? "small" : "none"}]`);

@@ -7,14 +7,16 @@ const NEAR = 18; // blocks; further away nobody hears the bamboo
 
 export function onsen(game) {
   const { player, particles, audio, world } = game, at = ONSEN.shishi;
+  const bamboo = world.dynamic.get("shishi");
   let wait = 60, down = false, soaked = 0;
+  // Like game.setBlock(), but without drawing the shadows of the whole island again.
+  const tip = (on) => { down = on; for (const [name, { group }] of Object.entries(bamboo.states)) group.visible = name === (on ? "down" : "up"); };
 
   game.onTick(() => {
     const { pos } = player;
-    if (Math.hypot(pos.x - at[0], pos.y - at[1], pos.z - at[2]) > NEAR) { if (down) game.setBlock("shishi", "up"); down = false; soaked = 0; return; }
+    if (Math.hypot(pos.x - at[0], pos.y - at[1], pos.z - at[2]) > NEAR) { if (down) tip(false); soaked = 0; return; }
     if ((wait -= 1) < 0) {
-      down = !down;
-      game.setBlock("shishi", down ? "down" : "up");
+      tip(!down);
       if (down) particles?.burst("splash", [at[0] - 0.6, at[1] - 0.1, at[2]], { count: 5, spread: 0.1, speed: 0.04 });
       else audio.play("block.bamboo_wood.hit", { at, volume: 0.9, pitch: between(0.75, 0.85) }); // it falls back on the stone
       wait = down ? 14 : between(150, 260);

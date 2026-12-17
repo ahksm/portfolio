@@ -79,7 +79,7 @@ export function compass(game) {
   }
   const about = (warp) => [
     { text: pick(warp.name), colour: warp.section ? "aqua" : warp.game ? "yellow" : "green" }, { text: pick(warp.text) },
-    { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }, { text: pick(warp.section ? TEXT.section : warp.game ? TEXT.game : TEXT.start), colour: "blue" }
+    { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }, ...(warp.section || warp.game || warp.id === "spawn" ? [{ text: pick(warp.section ? TEXT.section : warp.game ? TEXT.game : TEXT.start), colour: "blue" }] : [])
   ];
 
   gui.addScreen("compass", ({ el, texture }) => {
@@ -89,11 +89,12 @@ export function compass(game) {
     const small = isTouch && !game.things?.pocket.length, upright = small && window.innerHeight > window.innerWidth, wide = upright ? 6 : 9;
     const place = (warp) => ({ icon: warp.icon, lines: () => about(warp), run: () => go(warp.id) });
     const random = { icon: "ender_pearl", lines: () => [{ text: pick(TEXT.random), colour: "pink" }, { text: pick(TEXT.randomText) }, { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }], run: () => go("random") };
-    const games = WARPS.filter((w) => w.game).map(place);
-    if (upright) [...WARPS.filter((w) => w.section).map(place), place(WARPS.find((w) => w.id === "spawn")), random, ...games].forEach((cell, i) => cells.set(i, cell));
+    const games = WARPS.filter((w) => w.game).map(place), quiet = WARPS.filter((w) => !w.section && !w.game && !w.secret && w.id !== "spawn").map(place); // places that are just nice
+    if (upright) [...WARPS.filter((w) => w.section).map(place), place(WARPS.find((w) => w.id === "spawn")), ...quiet, random, ...games].forEach((cell, i) => cells.set(i, cell));
     else {
       PORTFOLIO.forEach((id, i) => cells.set(1 + i, place(WARPS.find((w) => w.id === id))));
       games.slice(0, 8).forEach((cell, i) => cells.set(18 + [0, 1, 2, 3, 5, 6, 7, 8][i], cell));
+      quiet.forEach((cell, i) => cells.set(13 + i, cell));
       cells.set(22, random);
     }
     const size = upright ? 18 : 27; // of the chest

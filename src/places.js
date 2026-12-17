@@ -23,6 +23,8 @@ export const WARPS = [
     name: { en: "Spawn", ru: "Спавн" }, text: { en: "This is where you came in.", ru: "Здесь вы появились." } },
   { id: "cats", game: true, icon: "cod", feet: [1, 52.5, 30], yaw: 0,
     name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "A warm house, cats and a bowl of fish.", ru: "Тёплый дом, кошки и миска с рыбой." } },
+  { id: "garden", icon: "bamboo", feet: [38, 52.5, 29], yaw: 232, pitch: 14,
+    name: { en: "Hot spring", ru: "Горячий источник" }, text: { en: "A winter garden with warm water at the edge of the island.", ru: "Зимний сад с тёплой водой на краю острова." } },
   { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Along the edge of the island and over the roofs to the tower. Against the clock.", ru: "По краю острова и крышам до башни. На время." } },
   { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
@@ -141,7 +143,10 @@ export const ANIMALS = [
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [13, 48.5, -36], yaw: 120, roam: 4 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
   { kind: "parrot", feet: [12, 49.5, 19], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
-  { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 }
+  { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 },
+  // In the hot spring and beside it. still: stays where it is, here in the water; name: instead of the next one of its kind.
+  { kind: "fox", feet: [46.2, 48.86, 20.6], yaw: 100, still: true, name: { en: "Yuki", ru: "Юки" } }, { kind: "fox_baby", feet: [45.3, 48.98, 19.5], yaw: 70, still: true, name: { en: "Kon", ru: "Кон" } },
+  { kind: "rabbit", feet: [44, 49.5, 27], yaw: 200, roam: 2.5 }
 ];
 
 // The hot spring in the south-east, built by work/map/87-garden.mjs: the bamboo that tips over (one of map.dynamic()).

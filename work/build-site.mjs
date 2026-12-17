@@ -48,7 +48,7 @@ if (!existsSync(`${from}/models/block-bundle.json`) || !existsSync(`${from}/soun
 }
 // Ship only the textures the site asks for, not the whole game.
 const source = walk("src").filter((file) => file.endsWith(".js")).map((file) => readFileSync(`src/${file}`, "utf8")).join("\n");
-const refs = new Set(["block/dirt", "block/water_still", "environment/sun", "environment/moon_phases", "font/ascii", "entity/banner_base"]);
+const refs = new Set(["block/dirt", "block/water_still", "block/water_flow", "environment/sun", "environment/moon_phases", "font/ascii", "entity/banner_base"]);
 const modelNames = new Set();
 for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imported/models.json")]) {
   for (const [name, model] of Object.entries(models)) {

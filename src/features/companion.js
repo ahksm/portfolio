@@ -94,7 +94,7 @@ export function companion(game) {
   }
 
   // It begins on the left: from the spawn the two countdowns are on the right.
-  let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, arrived = false, trail = 0;
+  let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, arrived = false, trail = 0, lost = 0, hidden = false;
   allay.think = (delta) => {
     const playing = Boolean(game.games?.running);
     if (playing !== away) { // no spectators: in a mini-game every block ahead counts
@@ -126,6 +126,14 @@ export function companion(game) {
       if (sight-- < 0) { // not in every frame
         sight = 8;
         for (aim = Math.min(AHEAD, path.length - 1); aim > 2 && !seenFrom(path[aim].x, path[aim].y + 1.5, path[aim].z); aim -= 1);
+        hidden = !seenFrom(pos.x, pos.y + 0.3, pos.z);
+      }
+      // Caught behind a beam or above the roof of a tunnel: a guide nobody sees leads nowhere, so it is back on the way.
+      lost = hidden ? lost + delta : 0;
+      if (lost > 1) {
+        const back = path[Math.min(aim, path.length - 1)];
+        pos.set(back.x, back.y + 1.2, back.z); goal.copy(pos); speed.set(0, 0, 0); lost = 0; hidden = false;
+        particles.burst("poof", pos, { count: 6, spread: 0.2, size: 0.6 });
       }
       aim = Math.min(aim, path.length - 1);
       const step = path[least > 5 ? aim : Math.max(0, Math.min(aim, mine + (aim > mine ? 2 : -2)))];
@@ -156,7 +164,7 @@ export function companion(game) {
     if (!Number.isFinite(speed.x)) speed.set(0, 0, 0);
     ahead.copy(pos).addScaledVector(speed, delta);
     if (free(ahead) || !free(pos)) pos.copy(ahead);
-    else { pos.y += 2 * delta; speed.multiplyScalar(0.7); }
+    else { if (free({ x: pos.x, y: pos.y + 2 * delta, z: pos.z })) pos.y += 2 * delta; speed.multiplyScalar(0.7); } // up and over, but not into the rock
 
     // In a narrow place it may brush past the eyes; nobody wants a screen full of blue.
     allay.object.visible = eye.copy(pos).setY(pos.y + 0.35).distanceTo(camera.position) > (allay.object.visible ? 1.1 : 1.3);

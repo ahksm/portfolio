@@ -46,11 +46,12 @@ export function animals(game) {
     constructor(where) {
       const { kind } = where, family = kind.replace(/_baby$/, ""), n = count[family] = (count[family] ?? -1) + 1;
       const skin = SKINS[family]?.[n % SKINS[family].length];
-      super(kind, { feet: where.feet, yaw: where.yaw ?? between(0, 360), roam: where.roam ?? 4, fixed: family === "bat" || family === "axolotl", skin: where.skin ?? (skin && kind === "rabbit_baby" ? `${skin}_baby` : /_baby$/.test(kind) ? undefined : skin), range: 50 });
+      super(kind, { feet: where.feet, yaw: where.yaw ?? between(0, 360), roam: where.roam ?? 4, fixed: where.still || family === "bat" || family === "axolotl", skin: where.skin ?? (skin && kind === "rabbit_baby" ? `${skin}_baby` : /_baby$/.test(kind) ? undefined : skin), range: 50 });
       this.family = family;
       this.about = ABOUT[kind] ?? ABOUT[family];
       this.doing = "idle"; this.left = between(1, 8); this.voice = between(5, 40); this.said = n; this.wary = 0; this.love = 0;
-      const name = this.about.names[n % this.about.names.length];
+      const name = where.name ?? this.about.names[n % this.about.names.length];
+      this.still = where.still; // sits where it is and goes nowhere
       this.touchable({ label: () => pick(name), tag: name, range: 8, shy: true, use: () => this.click() });
       this.called = name;
       this.start?.();
@@ -89,6 +90,7 @@ export function animals(game) {
       this.left -= delta; this.voice -= delta; this.wary += delta; this.love -= delta;
       if (this.voice < 0) { this.voice = between(18, 60); if (far < 16 && SOUNDS[this.kind] && this.doing !== "sleep") this.say(SOUNDS[this.kind], { volume: 0.7 }); }
       if (family === "bat" || family === "axolotl") { this.drift(delta, far); return; }
+      if (this.still) { this.idle(delta); this.gaze = far < 9 ? visitor.eyes : null; this.pose({ sit: 1, happy: this.love > 0 ? 1 : 0 }); return; }
       const asleep = this.doing === "sleep";
       this.gaze = !asleep && far < 8 && this.doing !== "pounce" ? visitor.eyes : null;
       this.idle(delta);
@@ -225,5 +227,5 @@ export function animals(game) {
   game.addAnimal = (where) => { const a = new Animal(where); if (a.lost) { a.remove(); return null; } zoo.push(a); return a; };
   game.creature = (name) => zoo.find((a) => a.name === name || a.kind === name) ?? oneOf(zoo);
   // Something loud: everybody who can, runs. game.emit("bang", { x, y, z }).
-  game.on("bang", (where) => { for (const a of zoo) if (/fox|rabbit|wolf/.test(a.family) && a.distanceTo(where) < 10 && a.flee(where)) a.doing = "flee"; });
+  game.on("bang", (where) => { for (const a of zoo) if (/fox|rabbit|wolf/.test(a.family) && !a.still && a.distanceTo(where) < 10 && a.flee(where)) a.doing = "flee"; });
 }

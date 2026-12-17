@@ -163,12 +163,16 @@ function gates(map) {
 
 // The gatehouse in the north-east is the old way down to the forge and the mine.
 function mineEntrance(map) {
-  map.set(21, 50, -12, "barrel[facing=up]"); map.set(21, 51, -12, "lantern"); map.set(21, 50, -17, "barrel[facing=west]");
-  for (const z of [-13, -14, -15]) if (!map.name(22, 50, z)) map.set(22, 50, z, z === -14 ? "rail[shape=east_west]" : null);
-  map.set(20, 50, -14, "rail[shape=east_west]"); map.set(21, 50, -14, "rail[shape=east_west]");
-  for (const z of [-16, -12]) { map.fill([20, 50, z], [20, 52, z], "stripped_spruce_log"); }
-  map.fill([20, 53, -16], [20, 53, -12], "stripped_spruce_log[axis=z]"); map.set(20, 52, -15, "lantern[hanging=true]"); map.set(20, 52, -13, "lantern[hanging=true]");
-  map.set(19, 53, -14, "pickaxes[facing=west]");
+  // Two posts and a double beam before the arch of sandstone, in line with it; the rails come out beside the steps.
+  map.fill([20, 50, -16], [23, 52, -13], null);
+  for (const z of [-17, -13]) { map.set(21, 50, z, "cobblestone"); map.fill([21, 51, z], [21, 53, z], "dark_oak_log"); }
+  map.fill([21, 54, -18], [21, 54, -12], "dark_oak_log[axis=z]");
+  map.set(21, 53, -16, "dark_oak_stairs[facing=north,half=top]"); map.set(21, 53, -14, "dark_oak_stairs[facing=south,half=top]");
+  map.fill([20, 55, -17], [20, 55, -12], "dark_oak_slab"); map.fill([21, 55, -18], [21, 55, -12], "dark_oak_planks"); map.fill([22, 55, -18], [22, 55, -12], "dark_oak_slab");
+  map.set(21, 53, -15, "lantern[hanging=true]"); for (const z of [-18, -12]) map.set(21, 53, z, "lantern[hanging=true]");
+  map.set(20, 54, -15, "pickaxes[facing=west]");
+  for (let x = 20; x <= 24; x += 1) map.set(x, 50, -16, "rail[shape=east_west]");
+  map.set(22, 50, -12, "barrel[facing=up]"); map.set(22, 50, -17, "barrel[facing=north]");
 }
 
 // Out in the snow, away from the streets: boulders, mushrooms, small firs.

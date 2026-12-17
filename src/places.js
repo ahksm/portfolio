@@ -23,6 +23,8 @@ export const WARPS = [
     name: { en: "Spawn", ru: "Спавн" }, text: { en: "This is where you spawned.", ru: "Здесь вы появились." } },
   { id: "cats", game: true, icon: "cod", feet: [1, 52.5, 30], yaw: 0,
     name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "Cats live here. Give one a fish from the bowl and it will follow you.", ru: "Тут живут кошки. Дайте одной рыбу из миски, и она пойдёт за вами." } },
+  { id: "garden", icon: "bamboo", feet: [38, 52.5, 29], yaw: 232, pitch: 14,
+    name: { en: "Hot Spring", ru: "Горячий источник" }, text: { en: "Warm water at the edge of the island, with foxes sitting in it.", ru: "Тёплая вода на краю острова, в ней сидят лисы." } },
   { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Forty jumps along the edge of the island and over the roofs to the tower, against the clock.", ru: "Сорок прыжков по краю острова и крышам до самой башни, на время." } },
   { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
@@ -109,6 +111,7 @@ export const MINE = {
     { job: 1, rail: at(-4, 4), set: [[-7, 5, 6], [-1, 5, 11]], open: "north", sign: { at: [-4, 10.5, 5.49], width: 7, height: 2, yaw: 180 } },
     { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 10.5, 2.51], width: 7, height: 2, yaw: 0 } }
   ],
+  entrance: { feet: [19, 49.5, -15], yaw: 270 }, // before the gate in the north-east, the way down on foot
   exit: { feet: [5, 49.5, 17], yaw: 90 },
   lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
   hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza
@@ -132,7 +135,7 @@ export const PRESENTS = [
   { at: [16, 49, -43], yaw: 0 }, // in the igloo
   { at: [10, 52, -52], yaw: 90 }, // behind the snowballs
   { at: [20, 52, 20], yaw: 270 }, // in the hut
-  { at: [44, 50, 23], yaw: 180 }, // by the hole in the ice, on the south-eastern slope
+  { at: [39, 49, 16], yaw: 180 }, // behind the bathhouse of the hot spring, on the south-eastern slope
   { at: [10, 35, 3], yaw: 180 }, // at the station of the mine
   { at: [-5, 29, -5], yaw: 180 }, // on the balcony of commits
   { at: [12, 81, 35], yaw: 90 }, // on top of the tower
@@ -146,8 +149,14 @@ export const ANIMALS = [
   { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [17, 48.5, -36], yaw: 120, roam: 3 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
   { kind: "wolf", feet: [-12, 49.5, -14], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
   { kind: "parrot", feet: [8, 49.5, 14], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
-  { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 }
+  { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 },
+  // In the hot spring and beside it. still: stays where it is, here in the water; name: instead of the next one of its kind.
+  { kind: "fox", feet: [46.2, 48.86, 20.6], yaw: 100, still: true, name: { en: "Yuki", ru: "Юки" } }, { kind: "fox_baby", feet: [45.3, 48.98, 19.5], yaw: 70, still: true, name: { en: "Kon", ru: "Кон" } },
+  { kind: "rabbit", feet: [44, 49.5, 27], yaw: 200, roam: 2.5 }
 ];
+
+// The hot spring in the south-east, built by work/map/87-garden.mjs: the bamboo that tips over (one of map.dynamic()).
+export const ONSEN = { shishi: [43, 50, 25] };
 
 // Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at (lower half), ids: both halves,
 // states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].

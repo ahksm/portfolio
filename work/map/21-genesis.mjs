@@ -342,14 +342,14 @@ function savanna(map) {
   const wave = (x, z) => Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 1.1 - x * 0.4);
   rings(0, 7, (x, z) => {
     const c = at(x, z), key = `${x - CX},${z - CZ}`, deep = GROUND - 1;
-    if (/[Ww]/.test(c)) { map.set(x, deep - 1, z, "clay"); map.set(x, deep, z, "water[open=true,warm=true]"); if (c === "w") map.fill([x, GROUND, z], [x, GROUND + 2, z], "water[level=8,warm=true]"); return; }
+    if (/[Ww]/.test(c)) { map.set(x, deep - 1, z, "clay"); map.set(x, deep, z, "water[open=true,river=true]"); if (c === "w") map.fill([x, GROUND, z], [x, GROUND + 2, z], "water[level=8,river=true]"); return; }
     map.set(x, deep, z, /[rR]/.test(c) ? rock(x, deep, z) : "dirt");
     if (c === "R") {
       const n = HILL[key] ?? 2;
       for (let y = GROUND; y < GROUND + n; y += 1) map.set(x, y, z, rock(x, y, z));
       const h = 3 + Math.floor(chance(x, 5, z, 232) * 9), dry = chance(x, 6, z, 233);
       if (key !== "2,-4") ground(x, GROUND + n, z, n > 2 && dry < 0.55 ? "grass" : "rock", h, n > 2 && dry < 0.2 ? "bush" : dry < 0.4 && n > 2 ? "tuft" : "");
-      else map.set(x, GROUND + n - 1, z, "water[open=true,warm=true]");
+      else map.set(x, GROUND + n - 1, z, "water[open=true,river=true]");
       return;
     }
     if (c === "c") { ground(x, GROUND, z, "dry", 6, key === "5,-1" ? "bones" : ""); if (x - CX > 3) { map.set(x, GROUND + 2, z, rock(x, 1, z)); map.set(x, GROUND + 3, z, x - CX > 4 ? rock(x, 2, z) : "savanna_rock_6"); } return; }

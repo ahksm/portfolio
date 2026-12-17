@@ -35,9 +35,7 @@ export default function mine(map) {
   for (const k of hollow) {
     const [x, y, z] = k.split(",").map(Number);
     if (y > LAKE || y < 1) continue;
-    const shore = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !hollow.has(`${x + dx},${y},${z + dz}`));
-    const far = [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => !hollow.has(`${x + dx},${y},${z + dz}`));
-    map.set(x, y, z, y === LAKE && (shore ? chance(x, y, z) < 0.8 : far && chance(x, y, z) < 0.35) ? "packed_ice" : "water");
+    map.set(x, y, z, "water");
   }
   // Light under the water, in patches like lily pads of glowstone.
   for (const [x, z, r, light] of [[-9, -8, 2.5, "sea_lantern"], [2, 14, 2.2, "sea_lantern"], [8, -6, 2.2, "sea_lantern"], [-12, 12, 1.6, "ochre_froglight"], [9, 9, 2, "verdant_froglight"], [-2, 1, 2.6, "pearlescent_froglight"], [-13, 3, 1.5, "sea_lantern"]]) {
@@ -103,14 +101,11 @@ export default function mine(map) {
 
   arena(map);
   dropper(map);
-  grow(map, hollow, clear);
   void isAir; void put;
 }
 
-// The rock itself: the walls are full of ore, crystals and moss.
+// The rock itself is plain here; 67-lush.mjs lays moss and dripstone over it.
 function rock(map, hollow) {
-  const low = blend({ deepslate: 8, cobbled_deepslate: 2, tuff: 3, polished_deepslate: 0.4, deepslate_coal_ore: 0.25, deepslate_iron_ore: 0.2, deepslate_gold_ore: 0.12, deepslate_diamond_ore: 0.08, deepslate_redstone_ore: 0.1, deepslate_lapis_ore: 0.08 });
-  const high = blend({ stone: 8, andesite: 3, tuff: 2, cobblestone: 1, coal_ore: 0.3, iron_ore: 0.25, gold_ore: 0.1, copper_ore: 0.25, emerald_ore: 0.05 });
   const seen = new Set();
   for (const k of hollow) {
     const [x, y, z] = k.split(",").map(Number);
@@ -120,46 +115,11 @@ function rock(map, hollow) {
       seen.add(t.join());
       if (t[1] > 45 || !/^(stone|andesite|cyan_terracotta|polished_andesite|clay|cracked_stone_bricks|stone_bricks|granite|dirt|cobblestone)$/.test(name)) continue;
       if (inShaft(t) || (t[0] > 10 && t[1] > 32 && t[2] > -12 && t[2] < 19 && t[0] < 40)) continue; // the glass shaft and the forge keep their walls
-      map.set(...t, t[1] + chance(...t, 5) * 8 - 4 < 24 ? low(...t) : high(...t));
+      map.set(...t, t[1] < 16 ? "deepslate" : "stone");
     }
   }
 }
 const inShaft = ([x, , z]) => x >= -8 && x <= 10 && z >= -5 && z <= 13;
-
-// What grows and hangs in the dark.
-function grow(map, hollow, clear) {
-  const FACE = [["north", 0, 0, -1], ["south", 0, 0, 1], ["west", -1, 0, 0], ["east", 1, 0, 0], ["down", 0, -1, 0], ["up", 0, 1, 0]];
-  const stone = (n) => /^(deepslate|cobbled_deepslate|tuff|stone|andesite|cobblestone|.*_ore|packed_ice|polished_deepslate|calcite|amethyst_block)$/.test(n ?? "");
-  // Three pockets of amethyst.
-  const geodes = [[-20, 16, -8, 5], [23, 13, 14, 5], [8, 24, 28, 4.5], [-6, 26, 32, 3.6], [24, 24, -16, 4.5]];
-  for (const k of hollow) {
-    const [x, y, z] = k.split(",").map(Number);
-    if (map.name(x, y, z) || !clear(x, y, z) || !clear(x, y - 1, z) || y > 47) continue;
-    const touching = FACE.filter(([, dx, dy, dz]) => stone(map.name(x + dx, y + dy, z + dz)));
-    if (!touching.length) continue;
-    const r = chance(x, y, z, 11), geode = geodes.find(([a, b, c, d]) => Math.hypot(x - a, y - b, z - c) < d);
-    const patch = Math.sin(x * 0.31 + y * 0.17) + Math.sin(z * 0.27 - y * 0.23) + Math.sin((x + z) * 0.13); // -3..3
-    const [side, dx, dy, dz] = touching[Math.floor(chance(x, y, z, 12) * touching.length)];
-    const opposite = { north: "south", south: "north", west: "east", east: "west", up: "down", down: "up" }[side];
-    if (geode) {
-      for (const [, a, b, c] of touching) map.set(x + a, y + b, z + c, chance(x + a, y + b, z + c, 4) < 0.7 ? "amethyst_block" : "calcite");
-      if (r < 0.45) map.set(x, y, z, `${r < 0.28 ? "amethyst_cluster" : "large_amethyst_bud"}[facing=${opposite}]`);
-    } else if (patch > 1.1 && r < 0.32) map.set(x, y, z, `glow_lichen[${side}=true]`);
-    else if (side === "up" && r < 0.05) { // icicles of stone, some of them two or three long
-      const long = r < 0.012 ? 3 : r < 0.028 ? 2 : 1;
-      if ([1, 2, 3].every((h) => h >= long || (!map.name(x, y - h, z) && clear(x, y - h, z)))) ["tip", "frustum", "base"].slice(0, long).reverse().forEach((thickness, i) => map.set(x, y - i, z, `pointed_dripstone[thickness=${thickness},vertical_direction=down]`));
-    } else if (side === "down" && r < 0.03 && y > LAKE + 1) map.set(x, y, z, r < 0.012 ? "pointed_dripstone[thickness=tip,vertical_direction=up]" : r < 0.02 ? "brown_mushroom" : "red_mushroom");
-  }
-  // A few lanterns on long chains under the plaza.
-  for (const [x, z, long] of [[-16, -5, 7], [-18, 14, 9], [-3, -11, 8], [-15, 24, 8], [2, 22, 10], [14, -17, 9], [28, 22, 8], [34, -8, 6], [-24, 3, 5], [12, 33, 6], [30, 12, 5], [20, -24, 9], [-12, -24, 7]]) {
-    let y = 47;
-    while (y > 30 && !hollow.has(`${x},${y},${z}`)) y -= 1;
-    if (y <= 30 || map.name(x, y, z)) continue;
-    for (let h = 0; h < long; h += 1) if (!map.name(x, y - h, z)) map.set(x, y - h, z, "iron_chain");
-    map.set(x, y - long, z, "shroomlight");
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) map.set(x + a, y - long, z + b, `spruce_trapdoor[facing=${a > 0 ? "east" : a < 0 ? "west" : b > 0 ? "south" : "north"},open=true]`);
-  }
-}
 
 // The platform where the cave opens into the hollow.
 function station(map) {
@@ -167,14 +127,16 @@ function station(map) {
   map.fill([8, 34, -1], [15, 34, 4], (x, y, z) => (x === 9 && z < 2 ? undefined : x === 10 ? "polished_andesite" : floor(x, y, z)));
   map.fill([10, 35, -1], [15, 38, 4], null);
   map.fill([8, 35, -1], [8, 38, 4], null);
-  for (const [x, z] of [[8, -1], [15, -1], [8, 4], [15, 4], [12, 4]]) for (let y = 33; y > 20; y -= 1) { if (map.name(x, y, z)) break; map.set(x, y, z, y === 33 ? "stripped_spruce_log" : "spruce_fence"); }
-  // A roof with lanterns over the waiting cart.
-  for (const z of [-1, 4]) { map.fill([11, 35, z], [11, 37, z], "stripped_spruce_log"); map.fill([8, 38, z], [12, 38, z], "stripped_spruce_log[axis=x]"); }
-  map.fill([8, 39, -1], [12, 39, 4], (x, y, z) => `spruce_slab[type=${z === -1 || z === 4 ? "bottom" : "bottom"}]`);
-  map.fill([8, 38, 0], [8, 38, 3], "stripped_spruce_log[axis=z]");
+  for (const [x, z] of [[15, -1], [15, 4], [12, 4]]) for (let y = 33; y > 20; y -= 1) { if (map.name(x, y, z)) break; map.set(x, y, z, y === 33 ? "stripped_spruce_log" : "spruce_fence"); }
+  // A small roof over the waiting cart, its back against the rock of the shaft.
+  map.fill([8, 35, -1], [8, 38, 4], "stone");
+  for (const z of [-1, 4]) { map.set(11, 35, z, "polished_deepslate"); map.fill([11, 36, z], [11, 37, z], "dark_oak_log"); map.fill([9, 38, z], [12, 38, z], "stripped_dark_oak_log[axis=x]"); }
+  map.fill([9, 39, 0], [12, 39, 3], "dark_oak_planks");
+  for (const [z, y, side] of [[-2, 38, "south"], [-1, 39, "south"], [0, 40, "south"], [1, 41, "south"], [2, 41, "north"], [3, 40, "north"], [4, 39, "north"]]) map.fill([9, y, z], [13, y, z], `nether_brick_stairs[facing=${side}]`);
+  for (const [x, type] of [[8, "stone"], [12, "dark_oak_planks"]]) { map.fill([x, 39, 0], [x, 40, 3], (a, y, z) => (y === 40 && (z === 0 || z === 3) ? undefined : type)); }
+  map.fill([13, 39, 0], [13, 39, 3], "dark_oak_slab[type=top]");
   for (const z of [0, 3]) map.set(11, 38, z, "lantern[hanging=true]");
   map.set(9, 38, 2, "lantern[hanging=true]");
-  map.fill([8, 35, 0], [8, 35, 4], "spruce_fence");
   map.fill([10, 35, 4], [11, 35, 4], "spruce_fence"); map.fill([14, 35, 4], [15, 35, 4], "spruce_fence");
   // Luggage, a map of the line, a bench.
   map.set(15, 35, 3, "barrel[facing=up]"); map.set(15, 36, 3, "lantern"); map.set(14, 35, 3, "barrel[facing=west]");

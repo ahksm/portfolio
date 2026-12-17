@@ -38,31 +38,53 @@ const matches = (when, props) => {
   return Object.entries(when).every(([key, value]) => String(value).split("|").includes(String(props[key] ?? "false")));
 };
 
-// Blocks the game draws as entities or not at all have no blockstate model of their own.
+// What a property is when a map file does not say: the same as a freshly placed block.
+const DEFAULTS = {
+  shape: "straight", half: "bottom", facing: "north", open: "false", powered: "false", hinge: "left", type: "bottom", axis: "y",
+  hanging: "false", candles: "1", part: "foot", face: "floor", attachment: "floor", in_wall: "false", up: "true", has_book: "false",
+  signal_fire: "false", vertical_direction: "up", thickness: "tip", level: "0", age: "0", lit: "false", extended: "false", enabled: "true", triggered: "false", crafting: "false"
+};
+const ownDefaults = (name) => (/campfire$|^redstone_torch$|^redstone_wall_torch$/.test(name) ? { ...DEFAULTS, lit: "true" } : /rail$/.test(name) ? { ...DEFAULTS, shape: "north_south" } : /_door$/.test(name) ? { ...DEFAULTS, half: "lower" } : DEFAULTS);
+
+// Things the game has no block model for (signs, strings of lights, wreaths): models written by the map files.
+// define("wreath", { textures, elements }) makes "wreath" a block; its model faces south and is turned with [facing=...].
+const own = new Map();
+export function define(name, model) { models[`custom/${name}`] = model; own.set(name, `custom/${name}`); }
+const TURN = { south: 0, west: 90, north: 180, east: 270 };
+
 export function paletteIndex(state) {
   if (known.has(state)) return known.get(state);
-  const [name, props] = parse(state);
+  const [name, given] = parse(state);
+  const add = (props, parts) => {
+    palette.push({ name, props: Object.keys(props).length ? props : null, parts });
+    known.set(state, palette.length - 1);
+    return palette.length - 1;
+  };
+  if (own.has(name)) return add(given, [{ model: own.get(name), x: 0, y: TURN[given.facing ?? "south"] }]);
+  if (/^bubble_column_(up|down)$/.test(name)) return add({}, [{ model: "block/water", x: 0, y: 0 }]);
   const file = `${MC}/blockstates/${name}.json`;
   if (!existsSync(file)) throw new Error(`no such block: ${name}`);
-  const { variants, multipart } = read(file);
-  let picked = [];
-  if (multipart) picked = multipart.filter((part) => !part.when || matches(part.when, props)).map((part) => part.apply);
+  const { variants, multipart } = read(file), defaults = ownDefaults(name);
+  let picked = [], props = given;
+  if (multipart) picked = multipart.filter((part) => !part.when || matches(part.when, { ...defaults, ...given })).map((part) => part.apply);
   else {
-    // Properties that were left out take the first variant that fits.
-    const found = Object.entries(variants).find(([key]) => key.split(",").filter(Boolean).every((pair) => { const [k, v] = pair.split("="); return props[k] === undefined || props[k] === v; }));
-    if (!found) throw new Error(`no variant for ${state}`);
-    picked = [found[1]];
+    let best = -1;
+    for (const [key, apply] of Object.entries(variants)) {
+      const pairs = key.split(",").filter(Boolean).map((pair) => pair.split("="));
+      if (!pairs.every(([k, v]) => given[k] === undefined || given[k] === v)) continue;
+      const score = pairs.filter(([k, v]) => defaults[k] === v).length;
+      if (score > best) { best = score; picked = [apply]; props = { ...given, ...Object.fromEntries(pairs) }; }
+    }
+    if (!picked.length) throw new Error(`no variant for ${state}`);
   }
-  const parts = picked.map((apply) => (Array.isArray(apply) ? apply[0] : apply)).map(({ model, x = 0, y = 0 }) => { addModel(model); return { model: strip(model), x, y }; });
-  palette.push({ name, props: Object.keys(props).length ? props : null, parts });
-  known.set(state, palette.length - 1);
-  return palette.length - 1;
+  return add(props, picked.map((apply) => (Array.isArray(apply) ? apply[0] : apply)).map(({ model, x = 0, y = 0 }) => { addModel(model); return { model: strip(model), x, y }; }));
 }
 
 const key = (x, y, z) => `${x},${y},${z}`;
 const cells = new Map(base.blocks.map(([x, y, z, p]) => [key(x - cx, y - cy, z - cz), p]));
 const festive = new Map();
 const dynamic = new Map();
+const touched = { base: new Set(), festive: new Set() }; // cells the map files have set
 let decorating = false;
 
 // What the files in work/map/ get. A block is a string such as "spruce_log[axis=x]", null is air.
@@ -76,9 +98,9 @@ export const map = {
   set(x, y, z, state) {
     if (![x, y, z].every(Number.isInteger)) throw new Error(`not whole: ${x}, ${y}, ${z}`);
     const p = state === null ? -1 : paletteIndex(state), k = key(x, y, z);
-    if (decorating) festive.set(k, p);
-    else if (p < 0) cells.delete(k);
-    else cells.set(k, p);
+    if (decorating) { festive.set(k, p); touched.festive.add(k); return; }
+    touched.base.add(k);
+    if (p < 0) cells.delete(k); else { cells.set(k, p); festive.delete(k); } // what is built later pushes decorations out
   },
   // Every block of a box, both corners included. state may be a function of (x, y, z); undefined leaves the block.
   fill([x0, y0, z0], [x1, y1, z1], state) {
@@ -87,13 +109,37 @@ export const map = {
       if (value !== undefined) map.set(x, y, z, value);
     }
   },
-  // What is set inside is a New Year decoration: it is there only in December and January.
-  festive(build) { decorating = true; try { build(); } finally { decorating = false; } },
+  // A New Year decoration, there only in December and January: one block, or everything that a function sets.
+  festive(build, ...rest) { decorating = true; try { if (typeof build === "function") build(); else map.set(build, ...rest); } finally { decorating = false; } },
   // A block that changes in the game: game.setBlock(id, state). states: { closed: "oak_door[...]", open: ... }, null is air.
   dynamic(id, at, states, initial = Object.keys(states)[0]) {
     if (dynamic.has(id)) throw new Error(`two changing blocks are called ${id}`);
     cells.delete(key(...at));
     dynamic.set(id, { id, at, states: Object.fromEntries(Object.entries(states).map(([name, state]) => [name, state === null ? -1 : paletteIndex(state)])), initial });
+  },
+  define,
+  // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.
+  // It stands open at first, so that a house is never locked. facing: where someone looks who walks in. Returns what places.DOORS wants.
+  door(id, [x, y, z], kind, facing, hinge = "left", initial = "open") {
+    const half = (name) => Object.fromEntries(["false", "true"].map((open) => [open === "true" ? "open" : "closed", `${kind}[facing=${facing},half=${name},hinge=${hinge},open=${open}]`]));
+    map.dynamic(id, [x, y, z], half("lower"), initial);
+    map.dynamic(`${id}.top`, [x, y + 1, z], half("upper"), initial);
+  },
+  // Rails along a list of neighbouring [x, y, z]; every block's shape follows from the ones before and after it.
+  rails(path, kind = () => "rail") {
+    path.forEach(([x, y, z], i) => {
+      const before = path[i - 1], after = path[i + 1], sides = [before, after].filter(Boolean).map(([a, b, c]) => {
+        if (Math.abs(a - x) + Math.abs(c - z) !== 1 || Math.abs(b - y) > 1) throw new Error(`the rails break at ${x}, ${y}, ${z}`);
+        return { side: a > x ? "east" : a < x ? "west" : c > z ? "south" : "north", up: b > y };
+      });
+      const straight = sides.length < 2 || /^(east,west|west,east|north,south|south,north)$/.test(sides.map((s) => s.side).join());
+      const high = sides.find((s) => s.up);
+      if (!straight && high) throw new Error(`a curve cannot climb at ${x}, ${y}, ${z}`);
+      const ns = sides.find((s) => /th$/.test(s.side))?.side, ew = sides.find((s) => /st$/.test(s.side))?.side;
+      const shape = high ? `ascending_${high.side}` : straight ? (ns ? "north_south" : "east_west") : `${ns}_${ew}`;
+      const name = straight ? kind(i) : "rail";
+      map.set(x, y, z, `${name}[shape=${shape}${name === "rail" ? "" : ",powered=true"}]`);
+    });
   },
   each(fn) { for (const [k, p] of cells) fn(...k.split(",").map(Number), palette[p]); }
 };
@@ -103,6 +149,67 @@ for (const file of readdirSync("work/map").filter((name) => name.endsWith(".mjs"
   await (await import(new URL(`./map/${file}`, import.meta.url))).default(map);
   console.log(`${file}: ${cells.size - before >= 0 ? "+" : ""}${cells.size - before} blocks, ${festive.size} decorations, ${dynamic.size} changing`);
 }
+
+// ---- Fences, walls, bars, panes and stairs join their neighbours by themselves, as in the game ----
+const SIDES = { north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
+const OPPOSITE = { north: "south", south: "north", west: "east", east: "west" };
+const LEFT = { north: "west", west: "south", south: "east", east: "north" };
+const full = new Map(); // palette index -> is it a whole cube
+function isFull(p) {
+  if (full.has(p)) return full.get(p);
+  const { name, parts } = palette[p];
+  let cube = false;
+  for (const { model } of parts) for (let m = model; m; m = models[m]?.parent && strip(models[m].parent)) if (models[m]?.elements) {
+    cube ||= models[m].elements.some(({ from, to }) => from.every((v) => v <= 0) && to.every((v) => v >= 16)); break;
+  }
+  cube &&= !/_leaves$|^barrier$|shulker_box$|^(carved_)?pumpkin$|^melon$/.test(name);
+  full.set(p, cube);
+  return cube;
+}
+function join(layer) {
+  const at = (x, y, z) => { const k = key(x, y, z), d = dynamicAt.get(k); if (d !== undefined) return d; return layer === festive && festive.has(k) ? festive.get(k) : cells.get(k) ?? -1; };
+  const kinds = {
+    fence: (n, wood) => /_fence$/.test(n) && /nether/.test(n) === wood,
+    bars: (n) => /_bars$|glass_pane$/.test(n)
+  };
+  const todo = new Set();
+  for (const k of layer === festive ? touched.festive : touched.base) {
+    const [x, y, z] = k.split(",").map(Number);
+    todo.add(k);
+    for (const [dx, dy, dz] of [...Object.values(SIDES), [0, -1, 0]]) todo.add(key(x + dx, y + dy, z + dz));
+  }
+  for (const k of todo) {
+    if (!layer.has(k) || layer.get(k) < 0) continue;
+    const p = layer.get(k), { name, props } = palette[p], [x, y, z] = k.split(",").map(Number);
+    const next = {};
+    const side = (s) => { const q = at(x + SIDES[s][0], y, z + SIDES[s][2]); return q < 0 ? null : { p: q, ...palette[q] }; };
+    const solidSide = (n, s) => isFull(n.p) || (/_stairs$/.test(n.name) && n.props.facing === OPPOSITE[s] && /straight|inner/.test(n.props.shape)) || (/_slab$/.test(n.name) && n.props.type === "double");
+    if (/_fence$/.test(name)) {
+      for (const s of Object.keys(SIDES)) { const n = side(s); next[s] = String(Boolean(n && (kinds.fence(n.name, /nether/.test(name)) || (/_fence_gate$/.test(n.name) && [LEFT[s], OPPOSITE[LEFT[s]]].includes(n.props?.facing)) || solidSide(n, s)))); }
+    } else if (/_bars$/.test(name)) {
+      for (const s of Object.keys(SIDES)) { const n = side(s); next[s] = String(Boolean(n && (kinds.bars(n.name) || /_wall$/.test(n.name) || solidSide(n, s)))); }
+    } else if (/_wall$/.test(name)) {
+      const above = at(x, y + 1, z), over = above >= 0 ? palette[above] : null;
+      for (const s of Object.keys(SIDES)) {
+        const n = side(s), joined = n && (/_wall$/.test(n.name) || kinds.bars(n.name) || (/_fence_gate$/.test(n.name) && [LEFT[s], OPPOSITE[LEFT[s]]].includes(n.props?.facing)) || solidSide(n, s));
+        next[s] = !joined ? "none" : over && (isFull(above) || (/_wall$/.test(over.name) && /_wall$/.test(n.name))) ? "tall" : "low";
+      }
+      const line = (a, b) => next[a] !== "none" && next[b] !== "none" && next[LEFT[a]] === "none" && next[LEFT[b]] === "none";
+      next.up = String(!((line("north", "south") || line("east", "west")) && (!over || !/_wall$|torch|lantern|_fence$|head|skull|candle|chain|banner/.test(over.name))));
+    } else if (/_stairs$/.test(name)) {
+      const { facing, half } = props, look = (s) => { const n = side(s); return n && /_stairs$/.test(n.name) && n.props.half === half ? n.props.facing : null; };
+      const free = (s) => look(s) !== facing, across = (s) => s && s !== facing && s !== OPPOSITE[facing];
+      const front = look(facing), back = look(OPPOSITE[facing]);
+      next.shape = across(front) && free(OPPOSITE[front]) ? (front === LEFT[facing] ? "outer_left" : "outer_right") : across(back) && free(back) ? (back === LEFT[facing] ? "inner_left" : "inner_right") : "straight";
+    } else continue;
+    const merged = { ...props, ...next };
+    if (Object.entries(merged).every(([a, v]) => props?.[a] === v)) continue;
+    layer.set(k, paletteIndex(`${name}[${Object.entries(merged).map((pair) => pair.join("=")).join()}]`));
+  }
+}
+const dynamicAt = new Map([...dynamic.values()].map((d) => [key(...d.at), d.states[d.initial]]));
+join(cells);
+join(festive);
 
 // Leave out palette entries and models that are not used any more.
 const used = new Map(), compact = [];

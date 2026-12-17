@@ -5,6 +5,7 @@ import { PointerLockControls } from "../node_modules/three/examples/jsm/controls
 import { AudioEngine } from "./audio.js";
 import { buildBanners } from "./banners.js";
 import { createModelBaker } from "./blockmodels.js";
+import { createEffects } from "./effects.js";
 import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
 import { createInteraction } from "./interact.js";
@@ -102,18 +103,40 @@ loading.tick();
 
 const depth = cutoutDepthMaterial(world.texture);
 const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
-let glass = null; // the see-through mesh, sorted again as the player moves
-function blockMesh({ kind, geometry, centers }) {
+const glass = []; // see-through meshes, sorted again as the player moves
+const halves = { above: [], below: [] }; // meshes of the surface and of the mine under it
+function blockMesh({ kind, geometry, centers, under }) {
   const mesh = new THREE.Mesh(geometry, materials[kind]);
   mesh.receiveShadow = true;
   mesh.castShadow = kind !== "blend";
   if (kind === "cutout") mesh.customDepthMaterial = depth;
   if (kind === "blend") mesh.renderOrder = 1;
-  if (kind === "blend" && !glass) glass = { mesh, centers, eye: new THREE.Vector3(1e9, 0, 0) };
+  if (kind === "blend") glass.push({ mesh, centers, eye: new THREE.Vector3(1e9, 0, 0) });
+  halves[under ? "below" : "above"].push(mesh);
   return mesh;
 }
 world.group.add(...world.parts.map(blockMesh));
+// Deep in the mine the surface is not drawn. Openings into dark cavities of the hills get black lids
+// for that time; through the ones under the open sky the sky itself is seen.
+const dark = world.mouths.filter(([, , , daylight]) => daylight < 12);
+const lids = new THREE.InstancedMesh(new THREE.BoxGeometry(0.99, 0.99, 0.99), new THREE.MeshBasicMaterial({ color: 0x05060a }), dark.length);
+dark.forEach(([x, y, z], i) => lids.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y - 0.2, z)));
+world.group.add(lids);
+// The mine cannot be seen at the start: it is sent to the graphics card after the first picture, a few meshes per frame.
+const later = halves.below.slice();
+for (const mesh of later) mesh.visible = false;
+function showHalves() {
+  if (later.length && renderer.info.render.frame > 2) { for (const mesh of later.splice(0, 4)) mesh.visible = true; renderer.shadowMap.needsUpdate = true; }
+  const { x, y, z } = camera.position;
+  const deep = world.under(x, y, z) && !world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 18);
+  if (halves.deep === deep) return;
+  halves.deep = deep;
+  for (const mesh of halves.above) mesh.visible = !deep;
+  lids.visible = deep;
+  renderer.shadowMap.needsUpdate = true;
+}
 world.group.add(...await buildBanners({ banners, center: data.center, world, textures: TEXTURES }));
+world.group.add(await createEffects({ effects: world.effects, texturesBase: TEXTURES, image }));
 // Blocks that change: one group per state, only the current one is shown.
 for (const block of world.dynamic.values()) {
   for (const [name, state] of Object.entries(block.states)) {
@@ -542,10 +565,11 @@ function animate() {
   for (const fn of game.frames) fn(delta, time);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
-  sky.update(delta);
-  if (glass && glass.eye.distanceToSquared(camera.position) > 1) {
-    glass.eye.copy(camera.position);
-    sortFarToNear(glass.mesh.geometry, glass.centers, glass.eye);
+  sky.update(delta, world.lightAt(camera.position.x, camera.position.y, camera.position.z)[0]);
+  showHalves();
+  for (const pane of glass) if (pane.mesh.visible && pane.eye.distanceToSquared(camera.position) > 1) {
+    pane.eye.copy(camera.position);
+    sortFarToNear(pane.mesh.geometry, pane.centers, pane.eye);
   }
   renderer.info.reset();
   const { samples, rays } = QUALITY[quality];

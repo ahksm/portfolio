@@ -198,7 +198,7 @@ const reader = createReader({
     onPages: (count) => touch.setReading(count), // 0 = closed
     onPage(id, project) { emit("read", id, project); gui.pageRead(id, project); },
     openLink: gui.openLink,
-    click: (volume, pitch) => audio.ui("click", { volume, pitch })
+    click: (volume, pitch) => audio.ui(pitch > 1 ? "page" : "click") // turning a page is higher than a press
   }
 });
 scene.add(reader.root);
@@ -267,6 +267,7 @@ function screenChanged(name) {
   if (name === "title" && !playerView) { // not when a menu goes back to the title screen
     playerView = camera.quaternion.clone();
     reader.close();
+    audio.startMusic("title");
   }
   if (menuOpen) releasePointer();
 }
@@ -566,6 +567,8 @@ function animate() {
 }
 
 ready = true;
+audio.music.festive = festive;
+audio.startMusic("title"); // heard from the first click on
 gui.worldReady();
 loading.finish();
 // For inspection and automated checks.

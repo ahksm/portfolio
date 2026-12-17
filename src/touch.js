@@ -160,16 +160,7 @@ export function createTouch(root, on) {
   sound.append(icon("notes"));
   top.append(pause, sound);
 
-  // ---- While a panel is open ----
-  const reading = document.createElement("div");
-  reading.className = "touch-reading";
-  reading.append(
-    press(button("previous", "Previous page", "gui/controls/left", "gui/controls/left_pressed"), () => on.page(-1)),
-    press(button("next", "Next page", "gui/controls/right", "gui/controls/right_pressed"), () => on.page(1)),
-    press(button("close", "Close", "gui/sprites/widget/cross_button", "gui/sprites/widget/cross_button_highlighted"), () => on.close())
-  );
-
-  root.replaceChildren(look, pad, right, top, reading);
+  root.replaceChildren(look, pad, right, top);
   rest();
 
   // Buttons are 22 sprite pixels wide: about a seventh of the short side of the screen,

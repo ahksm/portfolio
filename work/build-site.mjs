@@ -30,7 +30,7 @@ for (const name of ["favicon.svg", "icon-192.png", "icon-512.png", "og.jpg"]) cp
 for (const name of ["robots.txt", "manifest.webmanifest"]) cpSync(name, `${out}/${name}`);
 const folders = readdirSync("assets").filter((name) => statSync(`assets/${name}`).isDirectory());
 for (const dir of folders.filter((name) => name !== "minecraft" && name !== "portfolio")) {
-  cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true });
+  cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true, filter: (name) => !name.endsWith("world.base.json") });
 }
 // Pictures of the projects: whatever the format of the source, the site gets a WebP.
 for (const name of walk("assets/portfolio").filter((file) => !file.endsWith(".txt"))) {

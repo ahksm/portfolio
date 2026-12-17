@@ -264,7 +264,16 @@ function modelBoxes(model, rx, ry, tall) {
 
 // ---------- The world ----------
 
-export async function createWorld({ data, baker, texturesBase, collides, lamps = [] }) {
+// Decoration the player walks through.
+const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column)/;
+
+/**
+ * data (assets/imported/world.json, written by work/build-map.mjs):
+ *   center, bounds { lo, hi }, palette [{ name, props, parts }], blocks [[x, y, z, palette index]],
+ *   festive [[x, y, z, palette index or -1 for air]]: the New Year decorations, laid over the blocks,
+ *   dynamic [{ id, at: [x, y, z] from the centre, states: { name: palette index }, initial }]: blocks that change.
+ */
+export async function createWorld({ data, baker, texturesBase, festive = true }) {
   const [ccx, ccy, ccz] = data.center;
   const pad = 2;
   const lo = data.bounds.lo.map((v, i) => v - data.center[i] - pad), hi = data.bounds.hi.map((v, i) => v - data.center[i] + pad);
@@ -278,6 +287,7 @@ export async function createWorld({ data, baker, texturesBase, collides, lamps =
   const palette = data.palette.map(({ name, props, parts }) => ({ name, props, parts }));
   const cells = new Uint16Array(sx * sy * sz);
   for (const [x, y, z, p] of data.blocks) cells[index(x - ccx, y - ccy, z - ccz)] = p + 1;
+  if (festive) for (const [x, y, z, p] of data.festive ?? []) cells[index(x - ccx, y - ccy, z - ccz)] = p + 1;
   const addType = (name, model, lift = 0) => palette.push({ name, props: null, parts: [{ model, x: 0, y: 0, lift }] });
 
   // ---- Winter ----
@@ -346,7 +356,7 @@ export async function createWorld({ data, baker, texturesBase, collides, lamps =
     type.opaque = type.cube && !type.glass && type.quads.every((q) => /overlay/.test(q.tex) || layers.info.get(q.tex).alpha === "solid");
     type.shadesCorners = type.cube && !type.glass && type.name !== "ice";
     type.stopsLight = type.opaque || /_slab$|_stairs$/.test(type.name);
-    type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && collides(type.name);
+    type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && !PASSABLE.test(type.name);
   }
   const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
 
@@ -389,7 +399,6 @@ export async function createWorld({ data, baker, texturesBase, collides, lamps =
   });
   const lamp = flood((put) => {
     for (let i = 0; i < cells.length; i += 1) { const e = at(i)?.emit; if (e) put(i, e); }
-    for (const [x, y, z] of lamps) if (inside(x, y, z)) put(index(x, y, z), 14);
   });
   const lightAt = (x, y, z) => {
     const [a, b, c] = [Math.round(x), Math.round(y), Math.round(z)];
@@ -428,9 +437,10 @@ export async function createWorld({ data, baker, texturesBase, collides, lamps =
   };
 
   // ---- Meshing ----
-  const builders = new Map();
+  let builders = new Map();
+  let whole = false; // all into one mesh per kind
   const builder = (kind, x, y, z) => {
-    const key = kind === "blend" ? kind : `${kind}|${Math.floor((x - lo[0]) / CHUNK)}|${Math.floor((y - lo[1]) / CHUNK)}|${Math.floor((z - lo[2]) / CHUNK)}`;
+    const key = whole ? kind : kind === "blend" ? kind : `${kind}|${Math.floor((x - lo[0]) / CHUNK)}|${Math.floor((y - lo[1]) / CHUNK)}|${Math.floor((z - lo[2]) / CHUNK)}`;
     if (!builders.has(key)) builders.set(key, Object.assign(new Builder(), { kind }));
     return builders.get(key);
   };
@@ -447,26 +457,45 @@ export async function createWorld({ data, baker, texturesBase, collides, lamps =
     b.quad(ao[0] + ao[2] < ao[1] + ao[3]);
   };
 
+  function draw(type, i, x, y, z) {
+    if (type.glass) glassBlock(type, i, x, y, z);
+    else if (type.pane) glassPane(type, i, x, y, z);
+    else if (type.fluid) fluid(type, i, x, y, z);
+    else {
+      const wave = type.name.endsWith("_leaves") ? 1 : isPlant(type.name) ? 2 : type.name === "ice" ? 3 : 0;
+      for (const q of type.quads) {
+        if (q.cull >= 0) {
+          const next = at(i + STEP[q.cull]);
+          if (next?.opaque || (type.name === "ice" && next?.name === "ice") || (type.name === "snow" && next === type)) continue;
+        }
+        emit(q, layers.info.get(q.tex), type, x, y, z, wave);
+      }
+    }
+  }
+  const geometries = () => [...builders.values()].map((b) => ({ kind: b.kind, geometry: b.geometry(), centers: b.kind === "blend" ? b.centers() : null }));
+
   for (let y = lo[1] + 1; y < hi[1]; y += 1) {
     for (let z = lo[2] + 1; z < hi[2]; z += 1) {
       for (let x = lo[0] + 1; x < hi[0]; x += 1) {
         const i = index(x, y, z), type = at(i);
-        if (!type) continue;
-        if (type.glass) glassBlock(type, i, x, y, z);
-        else if (type.pane) glassPane(type, i, x, y, z);
-        else if (type.fluid) fluid(type, i, x, y, z);
-        else {
-          const wave = type.name.endsWith("_leaves") ? 1 : isPlant(type.name) ? 2 : type.name === "ice" ? 3 : 0;
-          for (const q of type.quads) {
-            if (q.cull >= 0) {
-              const next = at(i + STEP[q.cull]);
-              if (next?.opaque || (type.name === "ice" && next?.name === "ice") || (type.name === "snow" && next === type)) continue;
-            }
-            emit(q, layers.info.get(q.tex), type, x, y, z, wave);
-          }
-        }
+        if (type) draw(type, i, x, y, z);
       }
     }
+  }
+  const parts = geometries();
+
+  // Blocks that change have a mesh of their own for every state.
+  whole = true;
+  const dynamic = new Map();
+  for (const { id, at: [x, y, z], states, initial } of data.dynamic ?? []) {
+    const i = index(x, y, z), options = {};
+    for (const [name, p] of Object.entries(states)) {
+      builders = new Map();
+      const type = p < 0 ? null : palette[p];
+      if (type) draw(type, i, x, y, z);
+      options[name] = { type, parts: geometries() };
+    }
+    dynamic.set(id, { id, at: [x, y, z], states: options, state: initial });
   }
 
   function connects(i) { const t = at(i); return Boolean(t?.glass || t?.pane); }
@@ -511,23 +540,32 @@ export async function createWorld({ data, baker, texturesBase, collides, lamps =
     }
   }
 
-  const solids = new Set(), shapes = new Map();
-  for (let i = 0; i < cells.length; i += 1) {
-    const type = at(i);
-    if (!type?.solid) continue;
-    const key = `${(i % sx) + lo[0]},${Math.floor(i / layerSize) + lo[1]},${Math.floor((i % layerSize) / sx) + lo[2]}`;
-    solids.add(key);
-    if (!type.cube) shapes.set(key, type.boxes);
+  // The map as the player's body and eyes meet it; changing blocks lie over the fixed ones.
+  const overlay = new Map(); // cell -> type or null
+  const typeAt = (x, y, z) => {
+    if (!inside(x, y, z)) return null;
+    const i = index(x, y, z), changed = overlay.get(i);
+    return changed === undefined ? at(i) : changed;
+  };
+  // Puts a changing block into one of its states; the caller shows the mesh.
+  function setState(id, name) {
+    const block = dynamic.get(id), state = block?.states[name];
+    if (!state) return null;
+    block.state = name;
+    overlay.set(index(...block.at), state.type);
+    return block;
   }
-
-  // The block at a place, e.g. "stone_bricks"; undefined for air.
-  const nameAt = (x, y, z) => (inside(x, y, z) ? at(index(x, y, z))?.name : undefined);
+  for (const { id, state } of dynamic.values()) setState(id, state);
 
   return {
-    group: new THREE.Group(), nameAt,
-    texture: layers.texture(),
-    parts: [...builders.values()].map((b) => ({ kind: b.kind, geometry: b.geometry(), centers: b.kind === "blend" ? b.centers() : null })),
-    solids, shapes, lightAt,
+    group: new THREE.Group(), texture: layers.texture(), parts, dynamic, setState, lightAt,
+    // The block at a place, e.g. "stone_bricks"; undefined for air.
+    nameAt: (x, y, z) => typeAt(x, y, z)?.name,
+    solidAt: (x, y, z) => Boolean(typeAt(x, y, z)?.solid),
+    // Collision boxes of a block that is not a full cube.
+    boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },
+    // What the crosshair can point at: everything but air and water.
+    outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid ? type.boxes : null; },
     heights: { data: heights, width: sx, depth: sz, x: lo[0], z: lo[2] },
     bounds: { lo, hi }
   };

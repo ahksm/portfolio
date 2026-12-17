@@ -1,223 +1,65 @@
+// Starts the game and ties its parts together. What happens in the world lives in
+// src/features/: each file there exports a function that gets the `game` object below.
 import * as THREE from "three";
 import { PointerLockControls } from "../node_modules/three/examples/jsm/controls/PointerLockControls.js";
 import { AudioEngine } from "./audio.js";
+import { buildBanners } from "./banners.js";
 import { createModelBaker } from "./blockmodels.js";
-import { createWorld, sortFarToNear, image } from "./world.js";
-import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
-import { createPostFx } from "./postfx.js";
-import { onChange, setSetting, settings } from "./settings.js";
-import { portfolio } from "./portfolio.js";
-import { latestCommits } from "./github.js";
+import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
-import { pick, t } from "./lang.js";
-import { progress, saveProgress, visitToday } from "./progress.js";
-import { createLanterns } from "./lanterns.js";
-
+import { createInteraction } from "./interact.js";
+import { t } from "./lang.js";
+import { createLoadingScreen } from "./loading.js";
+import { EYE_HEIGHT, createPlayer } from "./player.js";
+import { SPAWN } from "./places.js";
+import { portfolio } from "./portfolio.js";
+import { createPostFx } from "./postfx.js";
+import { progress } from "./progress.js";
+import { createReader } from "./reader.js";
+import { onChange, setSetting, settings } from "./settings.js";
+import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
 import { createTouch } from "./touch.js";
-
+import { createWorld, image, sortFarToNear } from "./world.js";
 
 const canvas = document.querySelector("#world");
-const crosshairEl = document.querySelector("#crosshair");
+const crosshair = document.querySelector("#crosshair");
+const TEXTURES = "./assets/minecraft/textures";
+const IS_TOUCH = window.matchMedia("(pointer: coarse)").matches; // not for laptops that have a touch screen as well
+document.body.classList.toggle("touch", IS_TOUCH);
 
-const WORLD_LIMIT = 12;
-const PLAYER_EYE_HEIGHT = 1.62;
-const PLAYER_HALF = 0.3; // half player width (0.6 wide, like Minecraft)
-const PLAYER_HEIGHT = 1.8;
-const MAX_BUILD_HEIGHT = 7;
-const REACH = 6;
-const LANTERN_REACH = 7.5; // lanterns light up and open from here
-const FULL_CUBE = [[-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]];
-
-const MC_ASSETS = "./assets/minecraft";
-const BLOCK_TEXTURE_BASE = `${MC_ASSETS}/textures/block`;
-// Representative block-face texture used as each hotbar slot icon.
-const blockIconTexture = {
-  grass: "grass_block_side.png",
-  dirt: "dirt.png",
-  stone: "stone.png",
-  cobblestone: "cobblestone.png",
-  stone_bricks: "stone_bricks.png",
-  oak_planks: "oak_planks.png",
-  wood: "oak_log.png",
-  glass: "glass.png",
-  quartz: "quartz_block_side.png",
-  sandstone: "sandstone.png",
-  glow: "glowstone.png",
-  sea_lantern: "sea_lantern.png",
-  redstone: "redstone_block.png",
-  leaves: "oak_leaves.png"
-};
-
-// ---- Portfolio content (edit this to make the site yours) ----
-// Biome tint colors as normalized RGB (Minecraft applies these to tintindex faces).
-const rgb = (hex) => [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
-// Brighter tint so the grayscale grass top renders to the same green as the
-// baked fringe on grass_block_side (≈ #6c8e3f), so top and sides match.
-const GRASS_TINT = rgb(0xbcf76d);
-const FOLIAGE_TINT = rgb(0x77ab2f);
-
-// Maps each in-game block type to its real Minecraft model (or a synthetic cube
-// for fluids/portal) plus render options baked by src/blockmodels.js.
-const BLOCK_MODELS = {
-  grass: { model: "block/grass_block", tint: GRASS_TINT, firstElementOnly: true },
-  dirt: { model: "block/dirt" },
-  stone: { model: "block/stone" },
-  cobblestone: { model: "block/cobblestone" },
-  mossy_cobblestone: { model: "block/mossy_cobblestone" },
-  stone_bricks: { model: "block/stone_bricks" },
-  mossy_stone_bricks: { model: "block/mossy_stone_bricks" },
-  cracked_stone_bricks: { model: "block/cracked_stone_bricks" },
-  smooth_stone: { model: "block/smooth_stone" },
-  sand: { model: "block/sand" },
-  sandstone: { model: "block/sandstone" },
-  gravel: { model: "block/gravel" },
-  bricks: { model: "block/bricks" },
-  plank: { model: "block/oak_planks" },
-  oak_planks: { model: "block/oak_planks" },
-  spruce_planks: { model: "block/spruce_planks" },
-  wood: { model: "block/oak_log" },
-  oak_log: { model: "block/oak_log" },
-  spruce_log: { model: "block/spruce_log" },
-  leaves: { model: "block/oak_leaves", tint: FOLIAGE_TINT, cutout: true },
-  glass: { model: "block/glass", cutout: true },
-  white_glass: { model: "block/white_stained_glass", transparent: true, opacity: 0.62 },
-  lblue_glass: { model: "block/light_blue_stained_glass", transparent: true, opacity: 0.62 },
-  blue_glass: { model: "block/blue_stained_glass", transparent: true, opacity: 0.62 },
-  quartz: { model: "block/quartz_block" },
-  bookshelf: { model: "block/bookshelf" },
-  crafting_table: { model: "block/crafting_table" },
-  lectern_block: { model: "block/lectern" },
-  bedrock: { model: "block/bedrock" },
-  glow: { model: "block/glowstone", emissive: true },
-  glowstone: { model: "block/glowstone", emissive: true },
-  sea_lantern: { model: "block/sea_lantern", emissive: true },
-  shroomlight: { model: "block/shroomlight", emissive: true },
-  lampOff: { model: "block/redstone_lamp" },
-  lampOn: { model: "block/redstone_lamp", emissive: true },
-  iron_block: { model: "block/iron_block" },
-  gold_block: { model: "block/gold_block" },
-  diamond_block: { model: "block/diamond_block" },
-  emerald_block: { model: "block/emerald_block" },
-  lapis_block: { model: "block/lapis_block" },
-  redstone: { model: "block/redstone_block" },
-  redstone_block: { model: "block/redstone_block" },
-  circuit: { model: "block/redstone_block" },
-  piston: { model: "block/piston", fallbackTexture: "block/piston_side" },
-  lever: { model: "block/lever", fallbackTexture: "block/lever" },
-  netherrack: { model: "block/netherrack" },
-  nether_bricks: { model: "block/nether_bricks" },
-  soul_sand: { model: "block/soul_sand" },
-  soul_soil: { model: "block/soul_soil" },
-  magma: { model: "block/magma_block", emissive: true, fallbackTexture: "block/magma" },
-  obsidian: { model: "block/obsidian" },
-  crying_obsidian: { model: "block/crying_obsidian", emissive: true },
-  nether_portal: { model: "block/nether_portal_ns", transparent: true, opacity: 0.8, emissive: true, fallbackTexture: "block/nether_portal" },
-  water: { cube: "block/water_still", tint: rgb(0x3f76e4), transparent: true, opacity: 0.78 },
-
-  // ---- Japanese-style palette (sky-islands rebuild) ----
-  dark_oak_planks: { model: "block/dark_oak_planks" },
-  dark_oak_log: { model: "block/dark_oak_log" },
-  cherry_planks: { model: "block/cherry_planks" },
-  cherry_log: { model: "block/cherry_log" },
-  cherry_leaves: { model: "block/cherry_leaves", cutout: true }, // already pink, no biome tint
-  bamboo_planks: { model: "block/bamboo_planks" },
-  red_concrete: { model: "block/red_concrete" }, // vermillion torii / shrine accents
-  red_terracotta: { model: "block/red_terracotta" },
-  white_concrete: { model: "block/white_concrete" }, // shoji / plaster walls
-  white_terracotta: { model: "block/white_terracotta" },
-  deepslate_tiles: { model: "block/deepslate_tiles" }, // dark roof tiles
-  polished_andesite: { model: "block/polished_andesite" },
-  andesite: { model: "block/andesite" },
-  lantern: { model: "block/lantern", emissive: true, cutout: true, fallbackTexture: "block/lantern" },
-  // Stairs (baked facing east/bottom; oriented at placement via rotY/flipX).
-  oak_stairs: { model: "block/oak_stairs" },
-  spruce_stairs: { model: "block/spruce_stairs" },
-  dark_oak_stairs: { model: "block/dark_oak_stairs" },
-  stone_brick_stairs: { model: "block/stone_brick_stairs" },
-  deepslate_tile_stairs: { model: "block/deepslate_tile_stairs" },
-  cobblestone_stairs: { model: "block/cobblestone_stairs" },
-  // Slabs (bottom half; flipX for top half).
-  oak_slab: { model: "block/oak_slab" },
-  spruce_slab: { model: "block/spruce_slab" },
-  stone_brick_slab: { model: "block/stone_brick_slab" },
-  smooth_stone_slab: { model: "block/smooth_stone_slab" },
-  deepslate_tile_slab: { model: "block/deepslate_tile_slab" }
-};
-
-let blockModels = {};
-
-// Imported real Minecraft world (from work/import-world.mjs). When present, the
-// overworld renders this build (instanced) instead of the procedural islands.
-let importedWorld = null;        // { bounds, center, palette, blocks }
-let importedBanners = null;      // [ {x,y,z,wall,facing,rotation,base,patterns} ]
-let world = null;                 // merged meshes, collision and light (world.js)
-let sky = null;                   // sky, clouds, snowfall (sky.js)
-let glass = null;                 // the see-through mesh, re-sorted as the player moves
-const worldMaterials = [];
-const QUALITY = {
-  fancy: { shadow: 4096, samples: 4, rays: true, pixels: 3.8e6 },
-  fast: { shadow: 2048, samples: 0, rays: true, pixels: 1.5e6 },
-  off: { pixels: 3.8e6 }
-};
-let quality = "fancy";
-let pixelScale = 1;
-const frames = { time: 0, count: 0, warm: false };
-const rayColor = new THREE.Color();
-const importedSolids = new Set();// centered "x,y,z" keys for collision
-const importedShape = new Map(); // centered key -> collision boxes [x0,y0,z0,x1,y1,z1] of partial blocks
-const importedObjects = [];      // instanced meshes + banner meshes (cleared on dimension swap)
-let importedSpawn = null;        // THREE.Vector3 eye position
-
-// The lantern ring, its panels and the fox-fire (lanterns.js).
-let spirits = null;
-let hologramSection = null; // id of the open panel
-let hologramTarget = 0;     // 1 while a panel is open
-const stepped = { distance: 0, x: 0, z: 0 };
-// Section definitions (declared up here so buildImportedWorld can use them at init).
-const LANTERN_SECTIONS = [
-  { id: "about", title: { en: "About Me", ru: "Обо мне" }, kanji: "私", color: 0xffc24d, icon: "apple" },
-  { id: "projects", title: { en: "Projects", ru: "Проекты" }, kanji: "作", color: 0xff7a45, icon: "writable_book" },
-  { id: "experience", title: { en: "Experience", ru: "Опыт работы" }, kanji: "歴", color: 0xc792ff, icon: "clock_00" },
-  { id: "skills", title: { en: "Skills", ru: "Навыки" }, kanji: "技", color: 0x59c7ff, icon: "diamond_pickaxe" },
-  { id: "contact", title: { en: "Contact", ru: "Контакты" }, kanji: "縁", color: 0x8be05a, icon: "paper" },
-  { id: "github", title: { en: "Commits", ru: "Коммиты" }, kanji: "録", color: 0x4de3c8, icon: "diamond" }
-];
-
-// ---- i18n: settings.lang decides (lang.js has the interface texts) ----
-const L = pick;
-
-// Sky-island layout. Each section sits on its own floating island reached by a
-// bridge from the central hub; a lectern there opens that section's book.
+// The sections of the portfolio that can be opened and read.
 const SECTIONS = [
-  { id: "projects", title: "Projects", center: [0, -30], dir: "N", theme: "projects" },
-  { id: "skills", title: "Skills", center: [30, 0], dir: "E", theme: "skills" },
-  { id: "about", title: "About Me", center: [0, 30], dir: "S", theme: "about" },
-  { id: "contact", title: "Contact", center: [-30, 0], dir: "W", theme: "contact" }
+  { id: "about", title: { en: "About Me", ru: "Обо мне" } },
+  { id: "projects", title: { en: "Projects", ru: "Проекты" } },
+  { id: "experience", title: { en: "Experience", ru: "Опыт работы" } },
+  { id: "skills", title: { en: "Skills", ru: "Навыки" } },
+  { id: "contact", title: { en: "Contact", ru: "Контакты" } },
+  { id: "github", title: { en: "Commits", ru: "Коммиты" } }
 ];
 
-const SPAWN = new THREE.Vector3(0, 2.2, 5);
-const VOID_Y = -22;
-const SKY_COLOR = 0x8bbcf0;
-const VOID_COLOR = 0x0b1430;
+// The New Year decorations stay up from December to the Old New Year in the middle of January.
+const params = new URLSearchParams(window.location.search);
+const festive = params.has("festive") ? params.get("festive") !== "0" : (([m, d]) => m === 11 || (m === 0 && d <= 14))([new Date().getMonth(), new Date().getDate()]);
 
 // ---- Menus. They come before the renderer, so that they work even where the world cannot. ----
-const keys = new Set(); // codes of the keys held down
-let sprintLatch = false; // double-tap W, so that Ctrl is not needed (Ctrl+W closes the tab)
-let modalOpen = true; // a menu or the title screen is open
-const loadingScreen = createLoadingScreen();
-// Watchdog: never let the loading screen hang forever (finish() is idempotent).
-window.setTimeout(() => loadingScreen.finish(), 15000);
-
+const loading = createLoadingScreen();
+// Never let the loading screen hang forever (finish() may be called twice).
+window.setTimeout(() => loading.finish(), 15000);
 const audio = new AudioEngine();
 const audioReady = audio.load();
-const gui = createGui({ portfolio, sections: LANTERN_SECTIONS.map(({ id }) => id), play, showProject, screenChanged, sound: guiSound });
+let ready = false; // the world is there; before that only the menus work
+let menuOpen = true; // a menu or the title screen is open
+let playerView = null; // where the player looks, kept while the title screen has the camera
+const keys = new Set(); // codes of the keys held down
+const gui = createGui({ portfolio, sections: SECTIONS.map(({ id }) => id), play, showProject, screenChanged, sound: (name) => audio.ui(name) });
 for (const failure of ["error", "unhandledrejection"]) {
-  window.addEventListener(failure, () => { if (!window.__voxel) { gui.worldFailed(); loadingScreen.finish(); } });
+  window.addEventListener(failure, () => { if (!window.__voxel) { gui.worldFailed(); loading.finish(); } });
 }
 
+// ---- Picture ----
 const scene = new THREE.Scene();
-
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.05, 700);
+camera.rotation.order = "YXZ";
 // A tall phone screen would see a narrow slit, so the view opens up vertically there.
 function fitCamera() {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -225,1198 +67,65 @@ function fitCamera() {
   camera.updateProjectionMatrix();
 }
 fitCamera();
-camera.position.copy(SPAWN);
-
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = false; // the world stands still: redraw shadows only when the sun moves
+renderer.shadowMap.autoUpdate = false; // the blocks stand still: redraw shadows only when the sun or a block moves
 renderer.info.autoReset = false;
-
+const postFx = createPostFx(renderer);
 const controls = new PointerLockControls(camera, renderer.domElement);
-scene.add(controls.getObject());
-
-// For the few ordinary meshes (lanterns); blocks have their own shader (sky.js).
+scene.add(camera);
+// For ordinary meshes; blocks have their own shader (sky.js).
 const hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, Math.PI);
 const sun = new THREE.DirectionalLight(0xffffff, Math.PI);
 scene.add(hemiLight, sun, sun.target);
 
-// Day/night state.
-let isNight = false;
-let skyLevel = 15; // current sky light level (0-15), set per dimension/time
-const litCache = new Map(); // (type|level) -> tinted material array
-let cloudMaterial = null; // tinted by day/night
-let cloudLayer = null; // hidden at night
-
-// Light a block EMITS (0-15). Drives the flood-fill in computeLighting().
-const BLOCK_LIGHT = {
-  glow: 15, glowstone: 15, sea_lantern: 15, shroomlight: 15, lampOn: 15,
-  lantern: 15, magma: 5, crying_obsidian: 7, redstone_block: 4, diamond_block: 0
+const QUALITY = {
+  fancy: { shadow: 4096, samples: 4, rays: true, pixels: 3.8e6 },
+  fast: { shadow: 2048, samples: 0, rays: true, pixels: 1.5e6 }
 };
-const LIGHT_DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+let quality = "fancy", pixelScale = 1;
+const frames = { time: 0, count: 0, warm: false };
 
-// The baked stairs model is "facing east" (tall step on +X, slope to -X).
-// `outward` = the direction the slope/low side faces (the eave overhang dir).
-const STAIR_OUT = { W: 0, E: Math.PI, N: -Math.PI / 2, S: Math.PI / 2 };
-// The direction a section building's front door faces (toward the hub).
-const HUB_FACING = { N: "S", S: "N", E: "W", W: "E" };
-
-// Banner dye colours, indexed by the value stored in 1.12 banner NBT
-// (0=black ... 15=white). RGB from Minecraft's dye table.
-const BANNER_DYE = [
-  "#1d1d21", "#b02e26", "#5e7c16", "#835432", "#3c44aa", "#8932b8", "#169c9c", "#9d9d97",
-  "#474f52", "#f38baa", "#80c71f", "#fed83d", "#3ab3da", "#c74ebd", "#f9801d", "#f9fffe"
-];
-// 1.12 banner pattern codes -> modern texture file names (textures/entity/banner/*).
-const BANNER_PATTERN = {
-  b: "base", bo: "border", bri: "bricks", mc: "circle", cre: "creeper", cr: "cross",
-  cbo: "curly_border", ld: "diagonal_left", rd: "diagonal_right", lud: "diagonal_up_left",
-  rud: "diagonal_up_right", flo: "flower", gra: "gradient", gru: "gradient_up",
-  hh: "half_horizontal", hhb: "half_horizontal_bottom", vh: "half_vertical", vhr: "half_vertical_right",
-  moj: "mojang", mr: "rhombus", sku: "skull", ss: "small_stripes",
-  bl: "square_bottom_left", br: "square_bottom_right", tl: "square_top_left", tr: "square_top_right",
-  sc: "straight_cross", bs: "stripe_bottom", cs: "stripe_center", dls: "stripe_downleft",
-  drs: "stripe_downright", ls: "stripe_left", ms: "stripe_middle", rs: "stripe_right",
-  ts: "stripe_top", bt: "triangle_bottom", tt: "triangle_top", bts: "triangles_bottom", tts: "triangles_top"
-};
-const bannerTexCache = new Map(); // design key -> THREE.CanvasTexture
-
-// Decoration the player walks through.
-const IMPORT_NONCOLLIDE = /(_carpet$|torch$|wall_torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot)/;
-
-// Brightness for each light level 0..15 (Minecraft-like falloff).
-const LIGHT_CURVE = [];
-for (let l = 0; l <= 15; l += 1) {
-  LIGHT_CURVE[l] = Math.max(0.08, Math.pow(0.86, 15 - l));
-}
-
-const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
-const blockMap = new Map();
-const raycastTargets = [];
-// Non-block meshes (signs, lecterns, portal, clouds) so a dimension swap can clear them.
-const decorations = [];
-// Things the player can activate with E / right-click: { pos, range, prompt, mesh, activate }.
-const interactables = [];
-const animators = []; // per-frame callbacks for animated props (portal, books).
-let currentDimension = "overworld";
-let lastForwardTap = 0;
-const IS_TOUCH = window.matchMedia("(pointer: coarse)").matches; // not for laptops that have a touch screen as well
-document.body.classList.toggle("touch", IS_TOUCH);
-let touchActive = false;
-let touchYaw = 0;
-let touchPitch = 0;
-const touch = createTouch(document.querySelector("#touch-ui"), {
-  look(dx, dy) {
-    touchYaw -= dx * 0.005;
-    touchPitch = Math.max(-1.5, Math.min(1.5, touchPitch - dy * 0.005));
-  },
-  tap: tapWorld,
-  jump: () => tapJump(),
-  pause: () => gui.open("pause"),
-  sound: () => toggleSound(),
-  page: (step) => pageHologram(step),
-  close: () => closeHologram()
-});
-const portalBlocks = new Set();
-// Decorative props (lecterns) that aren't blocks but should still block movement.
-const solidProps = new Set();
-const vault = { open: false, cells: [], exit: null };
-let portalCooldown = 0;
-let traveling = false;
-const clock = new THREE.Clock();
-const raycaster = new THREE.Raycaster();
-const centerPoint = new THREE.Vector2(0, 0);
-let selectedIndex = 0;
-// Minecraft-style character controller state (positions are the player's feet).
-const player = {
-  pos: new THREE.Vector3(SPAWN.x, SPAWN.y - PLAYER_EYE_HEIGHT, SPAWN.z),
-  prevPos: new THREE.Vector3(SPAWN.x, SPAWN.y - PLAYER_EYE_HEIGHT, SPAWN.z),
-  vel: new THREE.Vector3(),
-  onGround: false,
-  flying: false // double-tap jump, as in creative mode
-};
-let wantJump = false;
-let lastJumpTap = 0;
-let physAccum = 0;
-const cameraScratch = new THREE.Vector3();
-let externalTextureCount = 0;
-
-// Labels + hotbar icon tint for blocks the player can hold. Collision is no
-// longer driven by this map (see NON_SOLID) so new block types don't need entries.
-const blockDefs = {
-  grass: { label: "Grass", icon: "#5fae39" },
-  dirt: { label: "Dirt", icon: "#81522d" },
-  stone: { label: "Stone", icon: "#8f928c" },
-  cobblestone: { label: "Cobblestone", icon: "#828282" },
-  stone_bricks: { label: "Stone Bricks", icon: "#7c7c7c" },
-  oak_planks: { label: "Oak Planks", icon: "#b18045" },
-  wood: { label: "Oak Log", icon: "#9b6532" },
-  glass: { label: "Glass", icon: "#9fdfff" },
-  quartz: { label: "Quartz", icon: "#ececdf" },
-  sandstone: { label: "Sandstone", icon: "#d9cc92" },
-  glow: { label: "Glowstone", icon: "#fff08a" },
-  sea_lantern: { label: "Sea Lantern", icon: "#bfe6df" },
-  redstone: { label: "Redstone", icon: "#d82121" },
-  bedrock: { label: "Bedrock", icon: "#333333" },
-  leaves: { label: "Leaves", icon: "#3d8f32" }
-};
-
-// Blocks the player passes through (no collision). The nether portal must be
-// here so walking into it can trigger the dimension change.
-const NON_SOLID = new Set(["nether_portal", "lever", "water", "lantern", "cherry_leaves"]);
-
-// Maps each block type to its Minecraft sound material for dig/place audio.
-const blockSoundMaterial = {
-  grass: "grass",
-  leaves: "grass",
-  dirt: "gravel",
-  sand: "gravel",
-  gravel: "gravel",
-  soul_sand: "gravel",
-  soul_soil: "gravel",
-  stone: "stone",
-  cobblestone: "stone",
-  mossy_cobblestone: "stone",
-  stone_bricks: "stone",
-  mossy_stone_bricks: "stone",
-  cracked_stone_bricks: "stone",
-  smooth_stone: "stone",
-  sandstone: "stone",
-  bricks: "stone",
-  quartz: "stone",
-  bedrock: "stone",
-  glow: "stone",
-  glowstone: "stone",
-  sea_lantern: "stone",
-  netherrack: "stone",
-  nether_bricks: "stone",
-  magma: "stone",
-  obsidian: "stone",
-  crying_obsidian: "stone",
-  redstone: "stone",
-  redstone_block: "stone",
-  circuit: "stone",
-  piston: "stone",
-  iron_block: "stone",
-  gold_block: "stone",
-  diamond_block: "stone",
-  emerald_block: "stone",
-  lapis_block: "stone",
-  lampOff: "stone",
-  lampOn: "stone",
-  shroomlight: "wood",
-  wood: "wood",
-  oak_log: "wood",
-  spruce_log: "wood",
-  plank: "wood",
-  oak_planks: "wood",
-  spruce_planks: "wood",
-  bookshelf: "wood",
-  crafting_table: "wood",
-  lectern_block: "wood",
-  glass: "glass",
-  white_glass: "glass",
-  lblue_glass: "glass",
-  blue_glass: "glass"
-};
-
-// The build palette shown in the 9-slot hotbar.
-const hotbarBlocks = ["grass", "cobblestone", "stone_bricks", "oak_planks", "wood", "glass", "quartz", "glow", "redstone"];
-
+// ---- The world ----
+const read = (name) => fetch(`./assets/imported/${name}.json`).then((r) => { if (!r.ok) throw new Error(`no ${name}: ${r.status}`); return r.json(); });
+loading.setTotal(5);
+const [data, banners, models] = await Promise.all(["world", "banners", "models"].map((name) => read(name).finally(() => loading.tick())));
 const baker = createModelBaker(THREE);
-await loadImportedAssets(baker).catch((e) => { importedWorld = null; console.warn("[voxel] no imported world:", e); });
-blockModels = await bakeAllBlocks(baker);
-const postFx = createPostFx(renderer);
+baker.ingest(models);
+const [world, sky] = await Promise.all([
+  createWorld({ data, baker, texturesBase: TEXTURES, festive }),
+  createSky({ scene, sun, hemiLight, texturesBase: TEXTURES, image })
+]);
 await audioReady;
-loadingScreen.tick();
+loading.tick();
 
-const selectionBox = createSelectionBox();
-scene.add(selectionBox);
-
-loadDimension("overworld");
-onChange("shaders", (mode) => { pixelScale = 1; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
-onChange("snow", (on) => { if (sky) sky.snow.visible = on; });
-onChange("time", () => { applyOverworldSky(); if (!importedWorld) computeLighting(); });
-
-gui.worldReady();
-loadingScreen.finish();
-
-// Dev hook for inspection / automated QA.
-window.__voxel = { scene, camera, controls, blockMap, interactables, portalBlocks, loadDimension, player, physicsTick, keys, gui, HOTBAR, useSlot, teleportToSection, teleportToVault, checkPortal, currentDimension: () => currentDimension,
-  setDay: (day = true) => { setSetting("time", day ? "day" : "night"); applyOverworldSky(true); },
-  stats: () => ({ quality, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio: renderer.getPixelRatio() }),
-  importedInfo: () => ({ solids: importedSolids.size, shapes: importedShape.size, spawn: importedSpawn }),
-  openHologram: (id) => openHologram(id),
-  lanternPositions: () => spirits.lanterns.map(({ group, section }) => [...group.position.toArray(), section.id]),
-  spirits: () => spirits, useAt,
-  isSolidAt };
-
-// ---------- Entering and leaving the world ----------
-
-let playerView = camera.quaternion.clone(); // where the player looks, kept while the title screen has the camera
-
-// "Singleplayer" on the title screen and "Back to Game" in the menus.
-function play() {
-  const fromTitle = gui.atTitle;
-  gui.close();
-  audio.unlock();
-  if (fromTitle) {
-    camera.quaternion.copy(playerView);
-    playerView = null;
-    camera.position.set(player.pos.x, player.pos.y + PLAYER_EYE_HEIGHT, player.pos.z);
-    audio.startPlaylist("game");
-    if (IS_TOUCH) enterTouchMode();
-    spirits?.preload();
-    greet();
-  }
-  if (!IS_TOUCH && !panelOpen()) capturePointer();
-}
-
-// gui.js calls this whenever a menu or the title screen opens, and with null when the game goes on.
-function screenChanged(name) {
-  if (name === "title" && !playerView) { // not when a menu goes back to the title screen
-    playerView = camera.quaternion.clone();
-    closeHologram();
-  }
-  modalOpen = name !== null;
-  if (!modalOpen) return;
-  releasePointer();
-}
-
-function releaseKeys() {
-  keys.clear();
-  sprintLatch = false;
-}
-
-// After Esc the browser refuses the pointer for more than a second, and a lock that
-// starts while Esc is still down is undone at once.
-let lockAfter = 0;
-let lockTimer = 0;
-function capturePointer() {
-  clearTimeout(lockTimer);
-  lockTimer = setTimeout(() => {
-    if (!gui.screen && !panelOpen() && !controls.isLocked) canvas.requestPointerLock()?.catch?.(() => {});
-  }, lockAfter - performance.now());
-}
-let released = false; // the pointer was given back by us, not by the visitor's Esc
-function releasePointer() {
-  releaseKeys();
-  if (!document.pointerLockElement) return;
-  released = true;
-  document.exitPointerLock();
-}
-document.addEventListener("pointerlockerror", () => { if (!gui.screen) gui.actionBar(t("bar.resume"), true); });
-controls.addEventListener("lock", () => { if (gui.screen) releasePointer(); else gui.actionBar(""); });
-controls.addEventListener("unlock", () => {
-  releaseKeys();
-  if (released) { released = false; return; }
-  lockAfter = performance.now() + 1350;
-  if (panelOpen() && document.hasFocus()) { // Esc closes the panel first, as it does with any screen of the game
-    closeHologram();
-    gui.actionBar(t("bar.resume"), true);
-  } else {
-    gui.open("pause");
-  }
-});
-canvas.addEventListener("mousedown", handleMouseDown);
-document.addEventListener("contextmenu", (event) => { if (!event.target.closest("a")) event.preventDefault(); });
-window.addEventListener("blur", releaseKeys);
-
-// ---------- What the keys and the hotbar do ----------
-
-const soundOn = () => Boolean(settings.music || settings.sound);
-let volumes = { music: 0.5, sound: 0.8 }; // what "sound on" goes back to
-function toggleSound() {
-  audio.unlock();
-  if (soundOn()) volumes = { music: settings.music, sound: settings.sound };
-  const next = soundOn() ? { music: 0, sound: 0 } : volumes;
-  setSetting("music", next.music);
-  setSetting("sound", next.sound);
-}
-for (const key of ["music", "sound"]) onChange(key, () => { touch.setMuted(!soundOn()); gui.refreshHotbar(); });
-function toggleDay() {
-  if (currentDimension === "overworld") setSetting("time", settings.time === "night" ? "day" : "night");
-}
-function toggleLanguage() {
-  setSetting("lang", settings.lang === "en" ? "ru" : "en");
-}
-
-const opens = (section) => ({ label: () => t(`item.${section}`), use: () => openHologram(section) });
-const HOTBAR = [
-  { icon: "name_tag", ...opens("about") },
-  { icon: "item_frame", ...opens("projects") },
-  { icon: "experience_bottle", ...opens("experience") },
-  { icon: "diamond_pickaxe", ...opens("skills") },
-  { icon: "writable_book", ...opens("contact") },
-  { icon: "command_block_minecart", ...opens("github") },
-  { icon: "music_disc_13", label: () => t(soundOn() ? "item.sound.on" : "item.sound.off"), use: toggleSound, toggle: true },
-  { icon: () => (settings.time === "night" ? "item/clock_32" : "item/clock_00"), label: () => t(`item.time.${settings.time}`), use: toggleDay, toggle: true },
-  { icon: "globe_banner_pattern", label: () => t("item.language"), use: toggleLanguage, toggle: true }
-];
-gui.buildHotbar(HOTBAR, (index) => { selectSlot(index); useSlot(index); });
-selectSlot(0);
-gui.showItemName("");
-
-function selectSlot(index) {
-  selectedIndex = index;
-  gui.selectSlot(index);
-  gui.showItemName(HOTBAR[index].label());
-}
-function useSlot(index) {
-  if (gui.screen) return;
-  const item = HOTBAR[index];
-  item.use();
-  tutorial.usedSlot = true;
-  if (item.toggle) { guiSound("click"); gui.showItemName(item.label()); }
-}
-
-function panelOpen() { return Boolean(hologramSection) && hologramTarget > 0; }
-
-let lockedClick = false; // the mouse button went down while the pointer was locked
-let freeCursor = null; // where the cursor is while the pointer is not locked
-const screenPoint = (x, y) => new THREE.Vector2((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2);
-canvas.addEventListener("pointermove", (event) => {
-  freeCursor = event.pointerType === "mouse" ? screenPoint(event.clientX, event.clientY) : null;
-});
-canvas.addEventListener("click", (event) => {
-  if (gui.screen || touchActive || lockedClick || useAt(event.clientX, event.clientY)) return;
-  if (panelOpen()) closeHologram(); // a click beside the panel
-  else capturePointer();
-});
-
-// The wheel turns the pages of an open panel, otherwise it moves along the hotbar.
-let wheelSum = 0; // trackpads send many small steps
-window.addEventListener("wheel", (event) => {
-  if (gui.screen) return;
-  wheelSum += event.deltaY * (event.deltaMode ? 40 : 1);
-  if (Math.abs(wheelSum) < 50) return;
-  const step = Math.sign(wheelSum);
-  wheelSum = 0;
-  if (panelOpen()) pageHologram(step);
-  else if (controls.isLocked) selectSlot((selectedIndex + step + HOTBAR.length) % HOTBAR.length);
-}, { passive: true });
-
-const MENU_KEYS = { KeyL: "advancements", KeyH: "controls" };
-window.addEventListener("keydown", (event) => {
-  const { code } = event;
-  if (gui.screen) {
-    // Esc goes back one screen, and so does the key that has opened it.
-    if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen)) {
-      event.preventDefault();
-      lockAfter = Math.max(lockAfter, performance.now() + 300);
-      gui.back();
-    }
-    return;
-  }
-  syncModifiers(event);
-  const command = event.ctrlKey || event.metaKey || event.altKey;
-  // Browser shortcuts near W, A, S and D must not fire while Ctrl is held to sprint.
-  // Ctrl+W, T and N belong to the browser; that is why W twice sprints as well.
-  if (controls.isLocked && (!command || /^Key[SDFGPUJ]$/.test(code)) && !/^F\d/.test(code)) event.preventDefault();
-  if (event.metaKey) return; // with Cmd held, a Mac never reports the key going up
-  keys.add(code);
-  if (event.repeat) return;
-
-  if (code === "Escape") {
-    lockAfter = Math.max(lockAfter, performance.now() + 300);
-    if (panelOpen()) closeHologram(); else gui.open("pause");
-  } else if (code === "KeyE" && panelOpen()) {
-    closeHologram();
-  } else if (panelOpen() && (code === "ArrowRight" || code === "ArrowLeft")) {
-    pageHologram(code === "ArrowRight" ? 1 : -1);
-  } else if (code === "KeyW") {
-    const now = performance.now();
-    if (now - lastForwardTap < 280) sprintLatch = true;
-    lastForwardTap = now;
-  } else if (code === "Space") {
-    wantJump = controls.isLocked;
-  } else if (command) {
-    // not a shortcut of ours
-  } else if (/^Digit[1-9]$/.test(code)) {
-    const index = Number(code.at(-1)) - 1;
-    if (index === selectedIndex) useSlot(index); else selectSlot(index);
-  } else if (MENU_KEYS[code]) {
-    gui.open(MENU_KEYS[code]);
-  } else if (code === "KeyM") {
-    toggleSound();
-    gui.showItemName(t(soundOn() ? "item.sound.on" : "item.sound.off"));
-  } else if (code === "KeyT") {
-    toggleDay();
-  }
-});
-
-window.addEventListener("keyup", (event) => {
-  keys.delete(event.code);
-  syncModifiers(event);
-  if (event.key === "Meta") releaseKeys();
-  if (event.code === "KeyW") sprintLatch = false; // release ends the sprint, like Minecraft
-});
-
-// The browser can swallow the release of Ctrl or Shift, so trust the flags of every event.
-function syncModifiers(event) {
-  if (!event.ctrlKey) { keys.delete("ControlLeft"); keys.delete("ControlRight"); }
-  if (!event.shiftKey) { keys.delete("ShiftLeft"); keys.delete("ShiftRight"); }
-}
-
-// ---------- Touch controls (touch.js) ----------
-function enterTouchMode() {
-  touchActive = true;
-  const e = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
-  touchYaw = e.y; touchPitch = e.x;
-  camera.rotation.order = "YXZ";
-  touch.show();
-  // Hides the browser's bars on Android; iPhones do not allow it.
-  document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
-}
-
-// A finger is wider than a lantern, so the rays around the touched point count as well.
-function tapWorld(x, y) {
-  if (hologramSection) { if (!useAt(x, y)) closeHologram(); return; }
-  for (const [dx, dy] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) {
-    if (useAt(x + dx, y + dy)) return;
-    const item = getInteractableHit(screenPoint(x + dx, y + dy), 14);
-    if (item) { item.activate(); return; }
-  }
-}
-
-window.addEventListener("resize", () => {
-  fitCamera();
-  fitPixels();
-});
-
-animate();
-
-// The red start-up screen: a bar that fills while the world loads, then a fade to the title.
-function createLoadingScreen() {
-  const el = document.querySelector("#loading-screen");
-  const fill = document.querySelector("#loading-bar-fill");
-  const state = { loaded: 0, total: 1, done: false };
-
-  function render() {
-    const percent = Math.round(Math.max(0, Math.min(1, state.loaded / state.total)) * 100);
-    fill.style.width = `${percent}%`;
-    el.setAttribute("aria-valuenow", percent);
-  }
-
-  return {
-    setTotal(total) {
-      state.total = Math.max(1, total);
-      render();
-    },
-    tick() {
-      state.loaded += 1;
-      render();
-    },
-    finish() {
-      if (state.done) return;
-      state.done = true;
-      state.loaded = state.total;
-      render();
-      window.setTimeout(() => {
-        document.querySelector("#loading-bar").classList.add("done");
-        el.classList.add("hidden");
-        window.setTimeout(() => { el.hidden = true; }, 800);
-      }, 300);
-    }
-  };
-}
-
-// Bakes every block type's real Minecraft model into { geometry, materials }.
-async function bakeAllBlocks(baker) {
-  // The imported world brings its own blocks and needs only the lantern from here.
-  const entries = Object.entries(BLOCK_MODELS).filter(([name]) => !importedWorld || name === "lantern");
-  loadingScreen.setTotal(entries.length + 1);
-  const out = {};
-  await Promise.all(
-    entries.map(async ([type, def]) => {
-      try {
-        out[type] = def.cube ? baker.bakeCube(def.cube, def) : await baker.bake(def.model, def);
-      } catch {
-        out[type] = baker.bakeCube("block/stone", {});
-      }
-      loadingScreen.tick();
-    })
-  );
-  return out;
-}
-
-// (legacy cube-material builder, no longer called — kept for reference)
-async function createMaterials() {
-  const textureFiles = await loadTextureManifest();
-  // Each texture: logical name -> [filename, fallback color used only if missing].
-  const TEXTURE_FILES = {
-  grass_top: ["grass_block_top.png", "#5b8f3a"],
-  grass_side: ["grass_block_side.png", "#76502e"],
-  dirt: ["dirt.png", "#76502e"],
-  stone: ["stone.png", "#8d9089"],
-  cobblestone: ["cobblestone.png", "#828282"],
-  mossy_cobblestone: ["mossy_cobblestone.png", "#6f7a5d"],
-  stone_bricks: ["stone_bricks.png", "#7c7c7c"],
-  mossy_stone_bricks: ["mossy_stone_bricks.png", "#6c7560"],
-  cracked_stone_bricks: ["cracked_stone_bricks.png", "#767676"],
-  smooth_stone: ["smooth_stone.png", "#9a9a9a"],
-  sand: ["sand.png", "#dbcf9a"],
-  sandstone: ["sandstone.png", "#d9cc92"],
-  sandstone_top: ["sandstone_top.png", "#e0d39c"],
-  sandstone_bottom: ["sandstone_bottom.png", "#cabd82"],
-  gravel: ["gravel.png", "#7f7975"],
-  bricks: ["bricks.png", "#97584a"],
-  oak_planks: ["oak_planks.png", "#a6743a"],
-  spruce_planks: ["spruce_planks.png", "#6b4f31"],
-  oak_log: ["oak_log.png", "#87552b"],
-  oak_log_top: ["oak_log_top.png", "#a9762f"],
-  spruce_log: ["spruce_log.png", "#42301d"],
-  spruce_log_top: ["spruce_log_top.png", "#6b4f31"],
-  oak_leaves: ["oak_leaves.png", "#4a7a32"],
-  glass: ["glass.png", "#bfe9f5"],
-  white_glass: ["white_stained_glass.png", "#e8e8e8"],
-  lblue_glass: ["light_blue_stained_glass.png", "#7fb3e0"],
-  blue_glass: ["blue_stained_glass.png", "#3a52c0"],
-  quartz_side: ["quartz_block_side.png", "#ececdf"],
-  quartz_top: ["quartz_block_top.png", "#f0f0e6"],
-  bookshelf: ["bookshelf.png", "#9a7142"],
-  crafting_top: ["crafting_table_top.png", "#7a5230"],
-  crafting_side: ["crafting_table_side.png", "#8a6034"],
-  crafting_front: ["crafting_table_front.png", "#8a6034"],
-  lectern_top: ["lectern_top.png", "#8a6a3a"],
-  lectern_sides: ["lectern_sides.png", "#7a5a2f"],
-  lectern_base: ["lectern_base.png", "#6f5128"],
-  lectern_front: ["lectern_front.png", "#7a5a2f"],
-  bedrock: ["bedrock.png", "#2d2d2f"],
-  glowstone: ["glowstone.png", "#f0db72"],
-  sea_lantern: ["sea_lantern.png", "#bfe6df"],
-  shroomlight: ["shroomlight.png", "#ff9d4a"],
-  redstone_lamp: ["redstone_lamp.png", "#604825"],
-  redstone_lamp_on: ["redstone_lamp_on.png", "#ffc85a"],
-  water: ["water_still.png", "#3a63c8"],
-  iron_block: ["iron_block.png", "#d8d8d8"],
-  gold_block: ["gold_block.png", "#f4cf45"],
-  diamond_block: ["diamond_block.png", "#6fe4dd"],
-  emerald_block: ["emerald_block.png", "#3fd06b"],
-  lapis_block: ["lapis_block.png", "#27409a"],
-  redstone_block: ["redstone_block.png", "#a4221d"],
-  piston_side: ["piston_side.png", "#9a8a6a"],
-  piston_top: ["piston_top.png", "#c9b48a"],
-  lever: ["lever.png", "#8a8a8a"],
-  netherrack: ["netherrack.png", "#6e2727"],
-  nether_bricks: ["nether_bricks.png", "#33191c"],
-  soul_sand: ["soul_sand.png", "#46342a"],
-  soul_soil: ["soul_soil.png", "#4a382c"],
-  magma: ["magma.png", "#8a3415"],
-  obsidian: ["obsidian.png", "#160d24"],
-  crying_obsidian: ["crying_obsidian.png", "#2a1146"],
-  nether_portal: ["nether_portal.png", "#9a40e0"]
-  };
-
-  const names = Object.keys(TEXTURE_FILES);
-  // Total loading steps: every texture plus the font and audio passes.
-  loadingScreen.setTotal(names.length + 1);
-
-  const T = {};
-  await Promise.all(
-    names.map(async (name) => {
-      const [filename, fallback] = TEXTURE_FILES[name];
-      T[name] = await loadBlockTexture(textureFiles, filename, fallback);
-      loadingScreen.tick();
-    })
-  );
-
-  const mat = (texture, options = {}) =>
-    new THREE.MeshLambertMaterial({
-      map: texture,
-      color: new THREE.Color(options.color ?? 0xffffff),
-      transparent: Boolean(options.transparent),
-      opacity: options.opacity ?? 1,
-      emissive: new THREE.Color(options.emissive ?? 0x000000),
-      emissiveIntensity: options.emissiveIntensity ?? 0
-    });
-
-  // Face arrays follow THREE.BoxGeometry order: [+x, -x, top, bottom, +z, -z].
-  const box = (top, side, bottom = side) => [side, side, top, bottom, side, side];
-  const col = (side, end) => [side, side, end, end, side, side];
-
-  // Minecraft ships grass tops and leaves as grayscale masks tinted by the
-  // biome colormap at runtime. Re-create the classic plains tint here.
-  const GRASS_TINT = 0x91bd59;
-  const FOLIAGE_TINT = 0x77ab2f;
-
-  return {
-    // Overworld terrain / structure.
-    grass: box(mat(T.grass_top, { color: GRASS_TINT }), mat(T.grass_side), mat(T.dirt)),
-    dirt: mat(T.dirt),
-    stone: mat(T.stone),
-    cobblestone: mat(T.cobblestone),
-    mossy_cobblestone: mat(T.mossy_cobblestone),
-    stone_bricks: mat(T.stone_bricks),
-    mossy_stone_bricks: mat(T.mossy_stone_bricks),
-    cracked_stone_bricks: mat(T.cracked_stone_bricks),
-    smooth_stone: mat(T.smooth_stone),
-    sand: mat(T.sand),
-    sandstone: box(mat(T.sandstone_top), mat(T.sandstone), mat(T.sandstone_bottom)),
-    gravel: mat(T.gravel),
-    bricks: mat(T.bricks),
-    plank: mat(T.oak_planks),
-    oak_planks: mat(T.oak_planks),
-    spruce_planks: mat(T.spruce_planks),
-    wood: col(mat(T.oak_log), mat(T.oak_log_top)),
-    oak_log: col(mat(T.oak_log), mat(T.oak_log_top)),
-    spruce_log: col(mat(T.spruce_log), mat(T.spruce_log_top)),
-    leaves: mat(T.oak_leaves, { color: FOLIAGE_TINT, transparent: true }),
-    glass: mat(T.glass, { transparent: true, opacity: 0.6 }),
-    white_glass: mat(T.white_glass, { transparent: true, opacity: 0.5 }),
-    lblue_glass: mat(T.lblue_glass, { transparent: true, opacity: 0.5 }),
-    blue_glass: mat(T.blue_glass, { transparent: true, opacity: 0.55 }),
-    quartz: box(mat(T.quartz_top), mat(T.quartz_side)),
-    bookshelf: col(mat(T.bookshelf), mat(T.oak_planks)),
-    crafting_table: [mat(T.crafting_side), mat(T.crafting_side), mat(T.crafting_top), mat(T.oak_planks), mat(T.crafting_front), mat(T.crafting_side)],
-    lectern_block: [mat(T.lectern_sides), mat(T.lectern_sides), mat(T.lectern_top), mat(T.lectern_base), mat(T.lectern_front), mat(T.lectern_sides)],
-    bedrock: mat(T.bedrock),
-
-    // Light sources.
-    glow: mat(T.glowstone, { emissive: 0xffdc5a, emissiveIntensity: 1.2 }),
-    glowstone: mat(T.glowstone, { emissive: 0xffdc5a, emissiveIntensity: 1.2 }),
-    sea_lantern: mat(T.sea_lantern, { emissive: 0x8fd6d0, emissiveIntensity: 0.85 }),
-    shroomlight: mat(T.shroomlight, { emissive: 0xff8a2a, emissiveIntensity: 1.0 }),
-    lampOff: mat(T.redstone_lamp),
-    lampOn: mat(T.redstone_lamp_on, { emissive: 0xffb133, emissiveIntensity: 1.7 }),
-
-    // Water (animation strip -> first frame), tinted.
-    water: mat(T.water, { transparent: true, opacity: 0.74, color: 0x4a78ff }),
-
-    // Treasure / metals.
-    iron_block: mat(T.iron_block),
-    gold_block: mat(T.gold_block, { emissive: 0x6a5200, emissiveIntensity: 0.16 }),
-    diamond_block: mat(T.diamond_block, { emissive: 0x1d6f73, emissiveIntensity: 0.14 }),
-    emerald_block: mat(T.emerald_block, { emissive: 0x0f6b2f, emissiveIntensity: 0.14 }),
-    lapis_block: mat(T.lapis_block),
-
-    // Redstone gear.
-    redstone: [mat(T.redstone_block), mat(T.redstone_block), mat(T.redstone_block, { emissive: 0xaa0808, emissiveIntensity: 0.5 }), mat(T.redstone_block), mat(T.redstone_block), mat(T.redstone_block)],
-    redstone_block: mat(T.redstone_block, { emissive: 0xaa0808, emissiveIntensity: 0.35 }),
-    circuit: [mat(T.redstone_block), mat(T.redstone_block), mat(T.redstone_block, { emissive: 0x7b1010, emissiveIntensity: 0.25 }), mat(T.bedrock), mat(T.redstone_block), mat(T.redstone_block)],
-    piston: [mat(T.piston_side), mat(T.piston_side), mat(T.piston_top), mat(T.piston_side), mat(T.piston_side), mat(T.piston_side)],
-
-    // Nether.
-    netherrack: mat(T.netherrack),
-    nether_bricks: mat(T.nether_bricks),
-    soul_sand: mat(T.soul_sand),
-    soul_soil: mat(T.soul_soil),
-    magma: mat(T.magma, { emissive: 0xd23a0a, emissiveIntensity: 0.6 }),
-    obsidian: mat(T.obsidian),
-    crying_obsidian: mat(T.crying_obsidian, { emissive: 0x6a2bbf, emissiveIntensity: 0.45 }),
-    nether_portal: mat(T.nether_portal, { transparent: true, opacity: 0.82, emissive: 0xa020f0, emissiveIntensity: 0.95 })
-  };
-}
-
-async function loadTextureManifest() {
-  try {
-    const response = await fetch(`${BLOCK_TEXTURE_BASE}/manifest.json`, { cache: "no-cache" });
-    if (!response.ok) {
-      return new Set();
-    }
-
-    const manifest = await response.json();
-    return new Set(Array.isArray(manifest.files) ? manifest.files : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function applyPixelFilters(texture) {
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestMipmapNearestFilter;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-async function loadBlockTexture(textureFiles, filename, fallbackColor) {
-  if (!textureFiles.has(filename)) {
-    return solidTexture(fallbackColor);
-  }
-
-  try {
-    const response = await fetch(`${BLOCK_TEXTURE_BASE}/${filename}`);
-    if (!response.ok) {
-      return solidTexture(fallbackColor);
-    }
-
-    const blob = await response.blob();
-    const probe = await createImageBitmap(blob);
-
-    // Animated textures (water, lava, nether portal…) are tall vertical strips
-    // of frames; render just the first frame to a square canvas.
-    if (probe.height > probe.width) {
-      const size = probe.width;
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(probe, 0, 0, size, size, 0, 0, size, size);
-      probe.close();
-      externalTextureCount += 1;
-      return applyPixelFilters(new THREE.CanvasTexture(canvas));
-    }
-
-    probe.close();
-    // WebGL can't flipY an ImageBitmap, so pre-flip it and disable flipY,
-    // otherwise textures (e.g. the grass side) render upside down.
-    const bitmap = await createImageBitmap(blob, { imageOrientation: "flipY" });
-    const texture = new THREE.Texture(bitmap);
-    texture.flipY = false;
-    texture.needsUpdate = true;
-    externalTextureCount += 1;
-    return applyPixelFilters(texture);
-  } catch {
-    return solidTexture(fallbackColor);
-  }
-}
-
-function solidTexture(color) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 16;
-  canvas.height = 16;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = color || "#888888";
-  ctx.fillRect(0, 0, 16, 16);
-  // Faint checker so untextured fallbacks still read as blocks.
-  ctx.fillStyle = "rgba(0,0,0,0.08)";
-  for (let y = 0; y < 16; y += 2) {
-    for (let x = (y % 4 === 0 ? 0 : 2); x < 16; x += 4) {
-      ctx.fillRect(x, y, 2, 2);
-    }
-  }
-  return applyPixelFilters(new THREE.CanvasTexture(canvas));
-}
-
-function addBlock(x, y, z, type, options = {}) {
-  const key = blockKey(x, y, z);
-  const existing = blockMap.get(key);
-  if (existing) {
-    scene.remove(existing.mesh);
-    removeRaycastTarget(existing.mesh);
-    blockMap.delete(key);
-  }
-
-  const render = blockModels[type] || blockModels.stone;
-  const mesh = new THREE.Mesh(render.geometry, render.materials);
-  mesh.position.set(x, y, z);
-  // Orient partial blocks (stairs/slabs/logs): rotY = yaw in radians, flipX = upside-down.
-  // Geometry is centred on the cell, so rotating about the mesh origin keeps it in the cell.
-  if (options.flipX) {
-    mesh.rotation.x = Math.PI;
-  }
-  if (options.rotY) {
-    mesh.rotation.y = options.rotY;
-  }
-  mesh.userData = {
-    key,
-    type,
-    locked: Boolean(options.locked),
-    placed: Boolean(options.placed)
-  };
-  scene.add(mesh);
-  blockMap.set(key, { type, mesh, locked: mesh.userData.locked, placed: mesh.userData.placed });
-  raycastTargets.push(mesh);
+const depth = cutoutDepthMaterial(world.texture);
+const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
+let glass = null; // the see-through mesh, sorted again as the player moves
+function blockMesh({ kind, geometry, centers }) {
+  const mesh = new THREE.Mesh(geometry, materials[kind]);
+  mesh.receiveShadow = true;
+  mesh.castShadow = kind !== "blend";
+  if (kind === "cutout") mesh.customDepthMaterial = depth;
+  if (kind === "blend") mesh.renderOrder = 1;
+  if (kind === "blend" && !glass) glass = { mesh, centers, eye: new THREE.Vector3(1e9, 0, 0) };
   return mesh;
 }
-
-function removeBlock(x, y, z) {
-  const key = blockKey(x, y, z);
-  const block = blockMap.get(key);
-  if (!block || block.locked) {
-    return false;
-  }
-
-  scene.remove(block.mesh);
-  removeRaycastTarget(block.mesh);
-  blockMap.delete(key);
-  return true;
-}
-
-function removeRaycastTarget(mesh) {
-  const index = raycastTargets.indexOf(mesh);
-  if (index >= 0) {
-    raycastTargets.splice(index, 1);
+world.group.add(...world.parts.map(blockMesh));
+world.group.add(...await buildBanners({ banners, center: data.center, world, textures: TEXTURES }));
+// Blocks that change: one group per state, only the current one is shown.
+for (const block of world.dynamic.values()) {
+  for (const [name, state] of Object.entries(block.states)) {
+    state.group = new THREE.Group();
+    state.group.add(...state.parts.map(blockMesh));
+    state.group.visible = name === block.state;
+    world.group.add(state.group);
   }
 }
-
-function blockKey(x, y, z) {
-  return `${x},${y},${z}`;
-}
-
-function samePosition(vector, x, y, z) {
-  return vector.x === x && vector.y === y && vector.z === z;
-}
-
-// ---------- Dimensions ----------
-
-function clearWorld() {
-  for (const { mesh } of blockMap.values()) {
-    scene.remove(mesh);
-  }
-  blockMap.clear();
-  raycastTargets.length = 0;
-  for (const obj of decorations) {
-    scene.remove(obj);
-  }
-  decorations.length = 0;
-  interactables.length = 0;
-  animators.length = 0;
-  portalBlocks.clear();
-  solidProps.clear();
-  litCache.clear();
-  for (const obj of importedObjects) {
-    scene.remove(obj);
-  }
-  importedObjects.length = 0;
-  importedSolids.clear();
-  importedShape.clear();
-  closeHologram();
-  vault.open = false;
-  vault.cells = [];
-  vault.exit = null;
-}
-
-function loadDimension(name) {
-  currentDimension = name;
-  clearWorld();
-
-  if (name === "nether") {
-    buildNether();
-    skyLevel = 4; // dim ambient "sky" in the nether
-    computeLighting();
-  } else if (importedWorld) {
-    buildImportedWorld();
-    applyOverworldSky(true);
-  } else {
-    buildOverworld();
-    applyOverworldSky();
-    computeLighting();
-  }
-
-  respawn();
-}
-
-function applyOverworldSky(instantly = false) {
-  isNight = settings.time === "night";
-  skyLevel = isNight ? 4 : 15;
-  sky?.setNight(isNight, instantly);
-}
-
-// Lighting is now baked per-block (computeLighting); point lights are unused.
-function addPointLight() {}
-
-// A material array for a block type at a given light level (cached, tinted).
-function litMatArray(type, level) {
-  const key = `${type}|${level}`;
-  if (litCache.has(key)) {
-    return litCache.get(key);
-  }
-  const base = blockModels[type] || blockModels.stone;
-  const brightness = LIGHT_CURVE[level];
-  const arr = base.materials.map((material) => {
-    const clone = material.clone();
-    clone.color = new THREE.Color(brightness, brightness, brightness);
-    return clone;
-  });
-  litCache.set(key, arr);
-  return arr;
-}
-
-// Minecraft-style lighting: flood-fill block light from emitters through air,
-// plus sky light into open columns, then tint every block by the light reaching it.
-function computeLighting() {
-  const keys = [...blockMap.keys()];
-  if (keys.length === 0) {
-    return;
-  }
-  let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-  const coords = new Map();
-  for (const key of keys) {
-    const [x, y, z] = key.split(",").map(Number);
-    coords.set(key, [x, y, z]);
-    if (x < minX) minX = x; if (x > maxX) maxX = x;
-    if (y < minY) minY = y; if (y > maxY) maxY = y;
-    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
-  }
-
-  const solid = (x, y, z) => {
-    const b = blockMap.get(`${x},${y},${z}`);
-    return Boolean(b) && !NON_SOLID.has(b.type);
-  };
-
-  const airLight = new Map();
-  const queue = [];
-  const seed = (x, y, z, level) => {
-    const k = `${x},${y},${z}`;
-    if ((airLight.get(k) || 0) < level) {
-      airLight.set(k, level);
-      queue.push([x, y, z, level]);
-    }
-  };
-
-  // Seed block light from emitters into their air neighbours.
-  for (const key of keys) {
-    const level = BLOCK_LIGHT[blockMap.get(key).type];
-    if (!level) {
-      continue;
-    }
-    const [x, y, z] = coords.get(key);
-    for (const [dx, dy, dz] of LIGHT_DIRS) {
-      if (!solid(x + dx, y + dy, z + dz)) {
-        seed(x + dx, y + dy, z + dz, level - 1);
-      }
-    }
-  }
-
-  // Seed sky light into every open column (air above the surface).
-  for (let x = minX - 1; x <= maxX + 1; x += 1) {
-    for (let z = minZ - 1; z <= maxZ + 1; z += 1) {
-      for (let y = maxY + 1; y >= minY - 1; y -= 1) {
-        if (solid(x, y, z)) {
-          break;
-        }
-        seed(x, y, z, skyLevel);
-      }
-    }
-  }
-
-  // Flood fill (BFS): light spreads through air, dropping 1 per block.
-  let head = 0;
-  while (head < queue.length) {
-    const [x, y, z, level] = queue[head];
-    head += 1;
-    if (level <= 1) {
-      continue;
-    }
-    for (const [dx, dy, dz] of LIGHT_DIRS) {
-      if (!solid(x + dx, y + dy, z + dz)) {
-        seed(x + dx, y + dy, z + dz, level - 1);
-      }
-    }
-  }
-
-  // Tint each block by the brightest light touching any of its faces.
-  for (const key of keys) {
-    const block = blockMap.get(key);
-    const [x, y, z] = coords.get(key);
-    let level = BLOCK_LIGHT[block.type] || 0;
-    for (const [dx, dy, dz] of LIGHT_DIRS) {
-      const al = airLight.get(`${x + dx},${y + dy},${z + dz}`) || 0;
-      if (al > level) {
-        level = al;
-      }
-    }
-    block.mesh.material = litMatArray(block.type, level);
-  }
-}
-
-// A soft round sprite (radial gradient) used for the sun/moon.
-function respawn() {
-  const eye = currentDimension === "nether"
-    ? new THREE.Vector3(0, 2.2, 5)
-    : (importedWorld && importedSpawn ? importedSpawn : SPAWN);
-  player.pos.set(eye.x, eye.y - PLAYER_EYE_HEIGHT, eye.z);
-  player.prevPos.copy(player.pos);
-  player.vel.set(0, 0, 0);
-  player.onGround = false;
-  setFlying(false);
-  wantJump = false;
-  physAccum = 0;
-  controls.getObject().position.copy(eye);
-}
-
-// Instantly move the player so their eyes are at (x, y, z).
-function teleportEye(x, y, z) {
-  player.pos.set(x, y - PLAYER_EYE_HEIGHT, z);
-  player.prevPos.copy(player.pos);
-  player.vel.set(0, 0, 0);
-  player.onGround = false;
-  physAccum = 0;
-  controls.getObject().position.set(x, y, z);
-  audio.sfx("portal_travel", { volume: 0.45, rateMin: 1.05, rateMax: 1.15 });
-}
-
-function teleportHome() {
-  if (currentDimension !== "overworld") {
-    loadDimension("overworld");
-  }
-  const s = importedWorld && importedSpawn ? importedSpawn : SPAWN;
-  teleportEye(s.x, s.y, s.z);
-  showToast(t("bar.spawn"));
-}
-
-function teleportToSection(id) {
-  if (currentDimension !== "overworld") {
-    loadDimension("overworld");
-  }
-  // In the imported world, return to the spawn (the lantern ring) and open the
-  // matching Spirit Lantern hologram.
-  if (importedWorld) {
-    teleportHome();
-    openHologram(id === "projects" ? "projects" : id);
-    return;
-  }
-  const section = SECTIONS.find((s) => s.id === id);
-  if (!section) {
-    return;
-  }
-  const [cx, cz] = section.center;
-  let ex = cx;
-  let ez = cz;
-  if (section.dir === "N") ez = cz + 5;
-  else if (section.dir === "S") ez = cz - 5;
-  else if (section.dir === "E") ex = cx - 5;
-  else ex = cx + 5;
-  teleportEye(ex, 2.12, ez);
-  showToast(`${section.title}.`);
-}
-
-function teleportToVault() {
-  if (currentDimension !== "overworld") {
-    loadDimension("overworld");
-  }
-  if (importedWorld) { // no vault in the imported world
-    teleportHome();
-    return;
-  }
-  teleportEye(0, -2.88, 1.6);
-  showToast("The secret vault.");
-}
-
-// Fade to black, swap dimension at the peak, fade back in.
-function travelTo(name) {
-  if (traveling) {
-    return;
-  }
-  traveling = true;
-  portalCooldown = 2.5;
-  audio.sfx("portal_travel", { volume: 0.7, rateMin: 0.96, rateMax: 1.04 });
-  const fade = document.querySelector("#fade");
-  if (fade) {
-    fade.classList.add("show");
-  }
-  window.setTimeout(() => {
-    loadDimension(name === "nether" ? "nether" : "overworld");
-    showToast(name === "nether" ? "Welcome to the Nether." : "Back in the overworld.");
-    if (fade) {
-      fade.classList.remove("show");
-    }
-    window.setTimeout(() => {
-      traveling = false;
-    }, 400);
-  }, 420);
-}
-
-// ---------- Building blocks ----------
-
-// A rounded floating island: grass cap at topY, tapering body that fades to a point.
-function buildIsland(cx, cz, radius, palette = {}) {
-  const top = palette.top || "grass";
-  const body = palette.body || "dirt";
-  const base = palette.base || "stone";
-  const topY = palette.topY ?? 0;
-  for (let dx = -radius - 1; dx <= radius + 1; dx += 1) {
-    for (let dz = -radius - 1; dz <= radius + 1; dz += 1) {
-      const d = Math.hypot(dx, dz);
-      if (d > radius + 0.35) {
-        continue;
-      }
-      addBlock(cx + dx, topY, cz + dz, top, { locked: true });
-      const depth = Math.max(1, Math.round(radius - d) + 1);
-      for (let k = 1; k <= depth; k += 1) {
-        addBlock(cx + dx, topY - k, cz + dz, k >= depth ? base : body, { locked: true });
-      }
-    }
-  }
-}
-
-// A 3-wide walkway with glass railings and lantern posts, axis-aligned.
-function buildBridge(ax, az, bx, bz, type = "dark_oak_planks") {
-  const dx = Math.sign(bx - ax);
-  const dz = Math.sign(bz - az);
-  const steps = Math.max(Math.abs(bx - ax), Math.abs(bz - az));
-  for (let i = 0; i <= steps; i += 1) {
-    const x = ax + dx * i;
-    const z = az + dz * i;
-    const post = i % 4 === 0;
-    // 3-wide dark-timber deck with low log railings; lanterns on the posts.
-    if (dz !== 0) {
-      for (let o = -1; o <= 1; o += 1) {
-        addBlock(x + o, 0, z, type, { locked: true });
-      }
-      if (post) {
-        addBlock(x - 1, 1, z, "dark_oak_log", { locked: true });
-        addBlock(x + 1, 1, z, "dark_oak_log", { locked: true });
-        addBlock(x - 1, 2, z, "lantern", { locked: true });
-        addBlock(x + 1, 2, z, "lantern", { locked: true });
-      }
-    } else {
-      for (let o = -1; o <= 1; o += 1) {
-        addBlock(x, 0, z + o, type, { locked: true });
-      }
-      if (post) {
-        addBlock(x, 1, z - 1, "dark_oak_log", { locked: true });
-        addBlock(x, 1, z + 1, "dark_oak_log", { locked: true });
-        addBlock(x, 2, z - 1, "lantern", { locked: true });
-        addBlock(x, 2, z + 1, "lantern", { locked: true });
-      }
-    }
-  }
-}
-
-// ---------- Imported real Minecraft world ----------
-
-// Loads the world files and builds its meshes once. No-op if the files are absent.
-async function loadImportedAssets(baker) {
-  const [w, b, m] = await Promise.all(["world", "banners", "models"].map((name) =>
-    fetch(`./assets/imported/${name}.json`).then((r) => (r.ok ? r.json() : null))));
-  if (!w?.blocks?.length) return; // keep the procedural portfolio
-  baker.ingest(m || {});
-  importedWorld = w;
-  importedBanners = b || [];
-  importedSpawn = findSpawn(w);
-  const lamps = LANTERN_SECTIONS.map((_, i) => lanternSpot(i).round().toArray());
-  const textures = `${MC_ASSETS}/textures`;
-  [world, sky] = await Promise.all([
-    createWorld({ data: w, baker, texturesBase: textures, lamps, collides: (name) => !IMPORT_NONCOLLIDE.test(name) }),
-    createSky({ scene, sun, hemiLight, texturesBase: textures, image })
-  ]);
-  const depth = cutoutDepthMaterial(world.texture);
-  const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
-  worldMaterials.push(...Object.values(materials));
-  for (const part of world.parts) {
-    const mesh = new THREE.Mesh(part.geometry, materials[part.kind]);
-    mesh.receiveShadow = true;
-    mesh.castShadow = part.kind !== "blend";
-    if (part.kind === "cutout") mesh.customDepthMaterial = depth;
-    if (part.kind === "blend") { glass = { mesh, centers: part.centers, eye: new THREE.Vector3(1e9, 0, 0) }; mesh.renderOrder = 1; }
-    world.group.add(mesh);
-  }
-  world.group.add(...await buildBanners());
-  sky.setHeights(world.heights);
-  sky.onShadowsNeeded(aimSun);
-}
-
-// Spawn in the middle of the central building, on the top glass disc of its well.
-function findSpawn(w) {
-  const floor = w.blocks.filter(([, , , p]) => w.palette[p].name === "purple_stained_glass");
-  const top = Math.max(...floor.map(([, y]) => y));
-  const disc = floor.filter(([, y]) => y === top);
-  const middle = (axis) => Math.round(disc.reduce((sum, b) => sum + b[axis] - w.center[axis], 0) / disc.length);
-  return new THREE.Vector3(middle(0), top - w.center[1] + 0.5 + PLAYER_EYE_HEIGHT + 0.05, middle(2));
-}
-
-function buildImportedWorld() {
-  importedSolids.clear();
-  importedShape.clear();
-  for (const key of world.solids) importedSolids.add(key);
-  for (const [key, boxes] of world.shapes) importedShape.set(key, boxes);
-  scene.add(world.group);
-  importedObjects.push(world.group);
-  buildSpiritLanterns(importedSpawn);
-}
+scene.add(world.group);
+sky.setHeights(world.heights);
+sky.onShadowsNeeded(aimSun);
 
 // Fits the sun's shadow camera around the whole world and redraws the shadows.
 function aimSun() {
@@ -1437,93 +146,341 @@ function aimSun() {
   renderer.shadowMap.needsUpdate = true;
 }
 
-// Banners: the game's 20x40 cloth under a wooden bar, hanging flat on the wall.
-// One mesh per design; the cloth sways in the shader.
-async function buildBanners() {
-  const YAW = { south: 0, north: Math.PI, east: Math.PI / 2, west: -Math.PI / 2 };
-  const designs = new Map();
-  for (const banner of importedBanners) {
-    if (!banner.wall) continue;
-    const key = JSON.stringify([banner.base, banner.patterns]);
-    if (!designs.has(key)) designs.set(key, []);
-    designs.get(key).push(banner);
+// ---- The player ----
+const touch = createTouch(document.querySelector("#touch-ui"), {
+  look(dx, dy) {
+    player.yaw -= dx * 0.005;
+    player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - dy * 0.005));
+  },
+  tap: tapWorld,
+  jump: () => player.tapJump(),
+  pause: () => gui.open("pause"),
+  chat: () => game.openChat?.("")
+});
+const player = createPlayer({
+  camera, keys, touch, world,
+  on: {
+    active: () => playing(),
+    tick: () => { for (const fn of game.ticks) fn(); },
+    jumped() { progress.stats.jumps += 1; if (progress.stats.jumps >= 50) gui.award("jumps"); },
+    fell() {
+      respawn();
+      progress.stats.falls += 1;
+      gui.chat(t("chat.void", t("chat.player")));
+      gui.award("void");
+    },
+    flying(on) { touch.setFlying(on); },
+    landed: (height, block) => emit("landed", height, block),
+    splash: (speed) => emit("splash", speed),
+    gliding: (on) => emit("gliding", on),
+    dismounted: (vehicle) => emit("dismounted", vehicle)
   }
-  const base = await image(`${MC_ASSETS}/textures/entity/banner_base.png`);
-  const W = 5 / 6, TOP = 0.354, H = 5 / 3, ROWS = 8;
-  return Promise.all([...designs.values()].map(async (list) => {
-    const { base: dye, patterns = [] } = list[0];
-    const c = document.createElement("canvas"); c.width = 20; c.height = 42; // cloth, then the bar
-    const x = c.getContext("2d");
-    x.drawImage(tintRegion(base, 1, 1, 20, 40, BANNER_DYE[dye]), 0, 0);
-    for (const { p, c: ink } of patterns) {
-      const pattern = await image(`${MC_ASSETS}/textures/entity/banner/${BANNER_PATTERN[p]}.png`).catch(() => null);
-      if (pattern) x.drawImage(tintRegion(pattern, 1, 1, 20, 40, BANNER_DYE[ink]), 0, 0);
-    }
-    x.drawImage(base, 2, 44, 20, 2, 0, 40, 20, 2);
-    const map = new THREE.CanvasTexture(c);
-    map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestFilter; map.generateMipmaps = false;
-    map.colorSpace = THREE.SRGBColorSpace;
+});
+const playing = () => (controls.isLocked || player.touchActive) && !menuOpen;
+function respawn() { player.place(...SPAWN.feet); }
+// Yaw as in the game: 0 = south, 90 = west, 180 = north.
+function face(yaw, pitch = 0) {
+  player.yaw = THREE.MathUtils.degToRad(180 - yaw);
+  player.pitch = THREE.MathUtils.degToRad(-pitch);
+  camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
+}
+respawn();
+face(SPAWN.yaw);
 
-    const pos = [], normal = [], uv = [], tex = [], shade = [], index = [];
-    for (const b of list) {
-      const [bx, by, bz] = [b.x - importedWorld.center[0], b.y - importedWorld.center[1], b.z - importedWorld.center[2]];
-      const s = Math.sin(YAW[b.facing]), k = Math.cos(YAW[b.facing]);
-      const [skyLevel, lampLevel] = world.lightAt(bx, by, bz);
-      const strip = (points) => { // points: [x, y, out, u, v, sway]
-        const v = pos.length / 3;
-        for (const [px, py, out, u, t, sway] of points) {
-          pos.push(bx + px * k + out * s, by + py, bz - px * s + out * k);
-          normal.push(s, 0, k); uv.push(u, 1 - t / 42); tex.push(sway * 255, 1, 4, 0); shade.push(skyLevel * 255, lampLevel * 255, 255, 220);
-        }
-        for (let i = 0; i + 3 < points.length; i += 2) index.push(v + i, v + i + 2, v + i + 3, v + i, v + i + 3, v + i + 1);
-      };
-      strip(Array.from({ length: (ROWS + 1) * 2 }, (_, i) => {
-        const t = (i >> 1) / ROWS;
-        return [i & 1 ? W / 2 : -W / 2, TOP - t * H, -0.354, i & 1, t * 40, t * t];
-      }));
-      const bar = [[-W / 2, TOP, -0.34, 0, 40, 0], [W / 2, TOP, -0.34, 1, 40, 0], [-W / 2, TOP - 1 / 12, -0.34, 0, 42, 0], [W / 2, TOP - 1 / 12, -0.34, 1, 42, 0]];
-      strip(bar);
-    }
-    const g = new THREE.BufferGeometry();
-    const set = (name, array, size, normalized) => g.setAttribute(name, new THREE.BufferAttribute(array, size, normalized));
-    set("position", new Float32Array(pos), 3); set("normal", new Float32Array(normal), 3); set("uv", new Float32Array(uv), 2);
-    set("aTex", new Uint16Array(tex), 4); set("aLight", new Uint8Array(shade), 4, true);
-    set("aTint", new Uint8Array((pos.length / 3) * 4).fill(255), 4, true);
-    g.setIndex(index);
-    const mesh = new THREE.Mesh(g, blockMaterial({ map, kind: "solid", single: true }));
-    worldMaterials.push(mesh.material);
-    mesh.receiveShadow = mesh.castShadow = true;
-    return mesh;
-  }));
+// ---- Panels, things that can be used, and the features ----
+const reader = createReader({
+  camera, renderer, sections: SECTIONS, touch: IS_TOUCH,
+  hooks: {
+    // As with every screen of the game, reading frees the cursor and closing takes it back.
+    onToggle(id) { if (id) releasePointer(); else if (!player.touchActive && !gui.screen) capturePointer(); },
+    onPages: (count) => touch.setReading(count), // 0 = closed
+    onPage(id, project) { emit("read", id, project); gui.pageRead(id, project); },
+    openLink: gui.openLink,
+    click: (volume, pitch) => audio.ui("click", { volume, pitch })
+  }
+});
+scene.add(reader.root);
+const interact = createInteraction({ camera, world, touch: IS_TOUCH });
+scene.add(interact.outline);
+
+const listeners = new Map();
+function emit(name, ...args) { for (const fn of listeners.get(name) ?? []) fn(...args); }
+
+const game = {
+  scene, camera, renderer, world, sky, sun, materials, audio, gui, touch, player, reader, interact, keys, festive, portfolio,
+  isTouch: IS_TOUCH, sections: SECTIONS, textures: TEXTURES,
+  ticks: new Set(), frames: new Set(),
+  onTick(fn) { game.ticks.add(fn); return () => game.ticks.delete(fn); }, // 20 times a second while the visitor plays
+  onFrame(fn) { game.frames.add(fn); return () => game.frames.delete(fn); }, // fn(seconds since the last frame, seconds since the start)
+  // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered()
+  on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
+  emit, playing, respawn, face,
+  open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
+  close: () => reader.close(),
+  warp(feet, yaw) { player.place(...feet); if (yaw !== undefined) face(yaw); },
+  // Puts a changing block (data.dynamic) into one of its states.
+  setBlock(id, name) {
+    const before = world.dynamic.get(id)?.state, block = world.setState(id, name);
+    if (!block || before === name) return;
+    block.states[before].group.visible = false;
+    block.states[name].group.visible = true;
+    renderer.shadowMap.needsUpdate = true;
+  },
+  capturePointer, releasePointer
+};
+for (const feature of features) await feature(game);
+
+onChange("shaders", (mode) => { pixelScale = 1; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
+onChange("snow", (on) => { sky.snow.visible = on; });
+let started = false;
+onChange("time", (time) => { sky.setNight(time === "night", !started); started = true; });
+loading.tick();
+
+// ---------- Entering and leaving the world ----------
+
+playerView = camera.quaternion.clone();
+
+// "Singleplayer" on the title screen and "Back to Game" in the menus.
+function play() {
+  if (!ready) return;
+  const fromTitle = gui.atTitle;
+  gui.close();
+  audio.unlock();
+  if (fromTitle) {
+    camera.quaternion.copy(playerView);
+    playerView = null;
+    camera.position.set(player.pos.x, player.pos.y + EYE_HEIGHT, player.pos.z);
+    audio.startMusic("game");
+    if (IS_TOUCH) enterTouchMode();
+    reader.preload();
+    emit("entered");
+  }
+  if (!IS_TOUCH && !reader.open) capturePointer();
 }
 
-function tintRegion(img, sx, sy, sw, sh, hex) {
-  const c = document.createElement("canvas"); c.width = sw; c.height = sh;
-  const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
-  x.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-  x.globalCompositeOperation = "multiply"; x.fillStyle = hex; x.fillRect(0, 0, sw, sh);
-  x.globalCompositeOperation = "destination-in"; x.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-  return c;
+// gui.js calls this whenever a menu or the title screen opens, and with null when the game goes on.
+function screenChanged(name) {
+  menuOpen = name !== null;
+  if (!ready) return;
+  if (name === "title" && !playerView) { // not when a menu goes back to the title screen
+    playerView = camera.quaternion.clone();
+    reader.close();
+  }
+  if (menuOpen) releasePointer();
+}
+
+function releaseKeys() {
+  keys.clear();
+  player.sprintLatch = false;
+}
+
+// After Esc the browser refuses the pointer for more than a second, and a lock that
+// starts while Esc is still down is undone at once.
+let lockAfter = 0, lockTimer = 0;
+function capturePointer() {
+  clearTimeout(lockTimer);
+  lockTimer = setTimeout(() => {
+    if (!gui.screen && !reader.open && !controls.isLocked) canvas.requestPointerLock()?.catch?.(() => {});
+  }, lockAfter - performance.now());
+}
+let released = false; // the pointer was given back by us, not by the visitor's Esc
+function releasePointer() {
+  releaseKeys();
+  if (!document.pointerLockElement) return;
+  released = true;
+  document.exitPointerLock();
+}
+document.addEventListener("pointerlockerror", () => { if (!gui.screen) gui.actionBar(t("bar.resume"), true); });
+controls.addEventListener("lock", () => { if (gui.screen) releasePointer(); else gui.actionBar(""); });
+controls.addEventListener("unlock", () => {
+  releaseKeys();
+  if (released) { released = false; return; }
+  lockAfter = performance.now() + 1350;
+  if (reader.open && document.hasFocus()) { // Esc closes the panel first, as it does with any screen of the game
+    reader.close();
+    gui.actionBar(t("bar.resume"), true);
+  } else {
+    gui.open("pause");
+  }
+});
+window.addEventListener("blur", releaseKeys);
+document.addEventListener("contextmenu", (event) => { if (!event.target.closest("a, input")) event.preventDefault(); });
+
+// ---------- Hotbar ----------
+
+const opens = (section) => ({ label: () => t(`item.${section}`), use: () => game.open(section) });
+const HOTBAR = [
+  { icon: "name_tag", ...opens("about") },
+  { icon: "item_frame", ...opens("projects") },
+  { icon: "experience_bottle", ...opens("experience") },
+  { icon: "diamond_pickaxe", ...opens("skills") },
+  { icon: "writable_book", ...opens("contact") },
+  { icon: "command_block_minecart", ...opens("github") },
+  ...(game.items ?? []) // things the features put into the visitor's hands: { icon, label(), use(), hold }
+];
+let selected = 0;
+gui.buildHotbar(HOTBAR, (index) => { selectSlot(index); if (!HOTBAR[index].hold) useSlot(index); });
+selectSlot(0);
+gui.showItemName("");
+game.hotbar = HOTBAR;
+game.held = () => HOTBAR[selected];
+
+function selectSlot(index) {
+  selected = index;
+  gui.selectSlot(index);
+  gui.showItemName(HOTBAR[index].label());
+  emit("slot", HOTBAR[index]);
+}
+function useSlot(index) {
+  if (gui.screen) return;
+  HOTBAR[index].use();
+  emit("used", HOTBAR[index]);
+}
+
+// ---------- Mouse ----------
+
+const screenPoint = (x, y) => new THREE.Vector2((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2);
+let lockedClick = false; // the mouse button went down while the pointer was locked
+let freeCursor = null; // where the cursor is while the pointer is not locked
+canvas.addEventListener("pointermove", (event) => {
+  freeCursor = event.pointerType === "mouse" ? screenPoint(event.clientX, event.clientY) : null;
+});
+canvas.addEventListener("mousedown", (event) => {
+  lockedClick = controls.isLocked || player.touchActive;
+  if (!lockedClick || menuOpen) return;
+  // What is under the crosshair comes first, for either button; then the right one uses the held item.
+  if (useAt()) return;
+  if (event.button === 2 || HOTBAR[selected].hold) useSlot(selected);
+});
+canvas.addEventListener("click", (event) => {
+  if (gui.screen || player.touchActive || lockedClick || useAt(screenPoint(event.clientX, event.clientY))) return;
+  if (reader.open) reader.close(); // a click beside the panel
+  else capturePointer();
+});
+
+// Uses what is at a place on the screen, the crosshair by default. Returns whether there was something.
+function useAt(at) {
+  if (reader.use(at)) return true;
+  if (reader.open) return false;
+  const found = interact.hit(at);
+  if (!found.target) return false;
+  found.target.use(found);
+  return true;
+}
+
+// The wheel turns the pages of an open panel, otherwise it moves along the hotbar.
+let wheelSum = 0; // trackpads send many small steps
+window.addEventListener("wheel", (event) => {
+  if (gui.screen) return;
+  wheelSum += event.deltaY * (event.deltaMode ? 40 : 1);
+  if (Math.abs(wheelSum) < 50) return;
+  const step = Math.sign(wheelSum);
+  wheelSum = 0;
+  if (reader.open) reader.turn(step);
+  else if (controls.isLocked) selectSlot((selected + step + HOTBAR.length) % HOTBAR.length);
+}, { passive: true });
+
+// ---------- Keys ----------
+
+const MENU_KEYS = { KeyL: "advancements", KeyH: "controls" };
+let lastForwardTap = 0;
+window.addEventListener("keydown", (event) => {
+  const { code } = event;
+  if (event.target.closest?.("input, textarea") && code !== "Escape") return; // typing into the chat
+  if (gui.screen) {
+    // Esc goes back one screen, and so does the key that has opened it.
+    if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen)) {
+      event.preventDefault();
+      lockAfter = Math.max(lockAfter, performance.now() + 300);
+      gui.back();
+    }
+    return;
+  }
+  syncModifiers(event);
+  const command = event.ctrlKey || event.metaKey || event.altKey;
+  // Browser shortcuts near W, A, S and D must not fire while Ctrl is held to sprint.
+  // Ctrl+W, T and N belong to the browser; that is why W twice sprints as well.
+  if (controls.isLocked && (!command || /^Key[SDFGPUJ]$/.test(code)) && !/^F\d/.test(code)) event.preventDefault();
+  if (event.metaKey) return; // with Cmd held, a Mac never reports the key going up
+  keys.add(code);
+  if (event.repeat) return;
+
+  if (code === "Escape") {
+    lockAfter = Math.max(lockAfter, performance.now() + 300);
+    if (reader.open) reader.close(); else gui.open("pause");
+  } else if (code === "KeyE" && reader.open) {
+    reader.close();
+  } else if (reader.open && (code === "ArrowRight" || code === "ArrowLeft")) {
+    reader.turn(code === "ArrowRight" ? 1 : -1);
+  } else if (code === "KeyW") {
+    const now = performance.now();
+    if (now - lastForwardTap < 280) player.sprintLatch = true;
+    lastForwardTap = now;
+  } else if (code === "Space") {
+    if (playing()) { player.wantJump = true; player.tapJump(); }
+  } else if (command) {
+    // not a shortcut of ours
+  } else if (/^Digit[1-9]$/.test(code)) {
+    const index = Number(code.at(-1)) - 1;
+    if (index < HOTBAR.length) { if (index === selected) useSlot(index); else selectSlot(index); }
+  } else if (MENU_KEYS[code]) {
+    gui.open(MENU_KEYS[code]);
+  } else if (code === "KeyM") {
+    gui.showItemName(t(audio.toggleMuted() ? "item.sound.off" : "item.sound.on"));
+  } else {
+    emit("key", code, event);
+  }
+});
+window.addEventListener("keyup", (event) => {
+  keys.delete(event.code);
+  syncModifiers(event);
+  if (event.key === "Meta") releaseKeys();
+  if (event.code === "KeyW") player.sprintLatch = false; // release ends the sprint, as in the game
+});
+// The browser can swallow the release of Ctrl or Shift, so trust the flags of every event.
+function syncModifiers(event) {
+  if (!event.ctrlKey) { keys.delete("ControlLeft"); keys.delete("ControlRight"); }
+  if (!event.shiftKey) { keys.delete("ShiftLeft"); keys.delete("ShiftRight"); }
+}
+
+// ---------- Touch ----------
+
+function enterTouchMode() {
+  player.touchActive = true;
+  const e = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
+  player.yaw = e.y; player.pitch = e.x;
+  touch.show();
+  // Hides the browser's bars on Android; iPhones do not allow it.
+  document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+}
+// A finger is wider than a thing far away, so the rays around the touched point count as well.
+function tapWorld(x, y) {
+  if (reader.open) { if (!useAt(screenPoint(x, y))) reader.close(); return; }
+  for (const [dx, dy] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) if (useAt(screenPoint(x + dx, y + dy))) return;
+  if (HOTBAR[selected].hold) useSlot(selected); // a tap on nothing throws the snowball in the hand
+}
+
+// "Details" in the server list: the project's page in the world.
+function showProject(index) {
+  if (!ready) return;
+  if (gui.atTitle || gui.screen) play();
+  reader.close();
+  game.open("projects", portfolio.projects[index].slug);
 }
 
 // ---------- Picture quality ----------
 
 function setQuality(name) {
   quality = name;
-  const q = QUALITY[name], fancy = name !== "off";
-  sun.castShadow = renderer.shadowMap.enabled = fancy;
-  sun.intensity = fancy ? Math.PI : 0;
-  if (fancy && sun.shadow.mapSize.x !== q.shadow) {
-    sun.shadow.mapSize.set(q.shadow, q.shadow);
+  const { shadow } = QUALITY[name];
+  sun.castShadow = renderer.shadowMap.enabled = true;
+  if (sun.shadow.mapSize.x !== shadow) {
+    sun.shadow.mapSize.set(shadow, shadow);
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
   }
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
-  for (const material of [...worldMaterials, sky?.dome.material].filter(Boolean)) {
-    if (fancy) { delete material.defines.VANILLA; material.defines.WAVES = ""; } else { material.defines.VANILLA = ""; delete material.defines.WAVES; }
-  }
-  scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
   renderer.shadowMap.needsUpdate = true;
   fitPixels();
 }
@@ -1533,6 +490,8 @@ function fitPixels() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, limit) * pixelScale);
   renderer.setSize(w, h);
 }
+window.addEventListener("resize", () => { fitCamera(); fitPixels(); });
+
 // "Auto" starts from the kind of device and steps down while frames are slow.
 function watchFrameRate(delta) {
   if (settings.shaders !== "auto" || document.hidden) return;
@@ -1547,1359 +506,69 @@ function watchFrameRate(delta) {
   else if (pixelScale > 0.5) { pixelScale = 0.5; fitPixels(); }
 }
 
-function drawFrame(delta) {
-  sky?.update(delta);
+// ---------- Every frame ----------
+
+// The title screen's panorama: a slow flight around the island, starting on its sunny side.
+function titleCamera(time) {
+  const angle = 0.8 + time * 0.03, distance = camera.aspect < 1 ? 100 : 84;
+  camera.position.set(Math.cos(angle) * distance, 78 + Math.sin(time * 0.1) * 3, Math.sin(angle) * distance);
+  camera.lookAt(0, 60, 0);
+}
+
+let pointedAt = null;
+function point() {
+  // Where the visitor points: the crosshair, the free cursor, or nowhere while a menu is open.
+  const at = gui.screen || player.touchActive ? null : controls.isLocked ? undefined : freeCursor;
+  const onPanel = reader.update(delta, at);
+  const found = at === null || reader.open ? null : interact.hit(at);
+  const target = found?.target ?? null;
+  if (target !== pointedAt) { pointedAt = target; if (target?.label) gui.showItemName(target.label()); }
+  interact.showOutline(at === undefined ? found?.block : null);
+  crosshair.classList.toggle("interact", Boolean(onPanel || target) && at === undefined);
+  canvas.style.cursor = (onPanel || target) && at ? "pointer" : "";
+}
+
+const clock = new THREE.Clock();
+const rayColor = new THREE.Color();
+let delta = 0;
+function animate() {
+  delta = Math.min(clock.getDelta(), 0.05);
+  const time = clock.elapsedTime;
+  if (gui.atTitle) titleCamera(time); else player.update(delta);
+  for (const fn of game.frames) fn(delta, time);
+  reader.root.visible = !gui.atTitle; // name tags are drawn over everything
+  point();
+  sky.update(delta);
   if (glass && glass.eye.distanceToSquared(camera.position) > 1) {
     glass.eye.copy(camera.position);
     sortFarToNear(glass.mesh.geometry, glass.centers, glass.eye);
   }
   renderer.info.reset();
-  if (quality === "off" || !sky) {
-    renderer.setRenderTarget(null);
+  const { samples, rays } = QUALITY[quality];
+  postFx(scene, camera, { samples, rays, sunDir: light.uSunDir.value, rayColor: rayColor.copy(light.uSunColor.value).multiplyScalar(0.3) });
+  // Layer 1 (panels and name tags) goes on top, untouched by light, fog and tone curve.
+  if (!gui.atTitle) {
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    camera.layers.set(1);
     renderer.render(scene, camera);
-  } else {
-    const { samples, rays } = QUALITY[quality];
-    postFx(scene, camera, { samples, rays, sunDir: light.uSunDir.value, rayColor: rayColor.copy(light.uSunColor.value).multiplyScalar(0.3) });
+    camera.layers.set(0);
+    renderer.autoClear = true;
   }
-  // Layer 1 (open panels) goes on top, untouched by light, fog and tone curve.
-  renderer.autoClear = false;
-  renderer.clearDepth();
-  camera.layers.set(1);
-  renderer.render(scene, camera);
-  camera.layers.set(0);
-  renderer.autoClear = true;
   watchFrameRate(delta);
-}
-
-// ---------- Lanterns, panels, fox-fire (lanterns.js) ----------
-
-// Places on a ring around the spawn, clockwise; the first two stand on both sides of the name.
-function lanternSpot(i) {
-  const a = (i / LANTERN_SECTIONS.length - 1 / 3) * Math.PI * 2;
-  return new THREE.Vector3(importedSpawn.x + Math.cos(a) * 4.8, importedSpawn.y - 0.35, importedSpawn.z + Math.sin(a) * 4.8);
-}
-
-function buildSpiritLanterns() {
-  spirits ??= createLanterns({
-    camera, renderer, sections: LANTERN_SECTIONS, spot: lanternSpot, model: blockModels.lantern, touch: IS_TOUCH,
-    plaqueSpot: importedSpawn.clone().add(new THREE.Vector3(0, 1.3, -4.4)),
-    hooks: {
-      onToggle(id) {
-        hologramSection = id; hologramTarget = id ? 1 : 0;
-        // As with every screen of the game, reading frees the cursor and closing takes it back.
-        if (id) releasePointer(); else if (!touchActive && !gui.screen) capturePointer();
-      },
-      onPages: (count) => touch.setReading(count), // 0 = closed
-      onPage(id, projectSlug) { tutorial.read = true; gui.pageRead(id, projectSlug); },
-      openLink: gui.openLink,
-      onHover(section) { if (section) gui.showItemName(L(section.title)); },
-      click: (volume, pitch) => audio.sfx("click", { volume, rateMin: pitch * 0.95, rateMax: pitch * 1.05 })
-    }
-  });
-  scene.add(spirits.root);
-  importedObjects.push(spirits.root);
-}
-
-function openHologram(id) {
-  spirits?.toggle(id);
-}
-function pageHologram(dir) { spirits?.turn(dir); }
-function closeHologram() { spirits?.close(); }
-
-// Uses the lantern or the place on a panel at these window coordinates (a tap, or a
-// click with a free cursor), or under the crosshair. Returns whether there was one.
-function useAt(clientX, clientY) {
-  return spirits?.use(clientX === undefined ? undefined : screenPoint(clientX, clientY)) ?? false;
-}
-
-// "Details" in the server list: the project's page in the world.
-function showProject(index) {
-  if (gui.atTitle || gui.screen) play();
-  if (panelOpen()) closeHologram();
-  spirits?.toggle("projects", portfolio.projects[index].slug);
-}
-
-// Quiet footsteps, one for every two blocks walked on the ground.
-function updateFootsteps() {
-  const { pos, onGround } = player;
-  const moved = Math.hypot(pos.x - stepped.x, pos.z - stepped.z);
-  stepped.x = pos.x; stepped.z = pos.z;
-  if (!onGround || moved > 2) return; // in the air, or teleported
-  stepped.distance += moved;
-  if (stepped.distance < 2) return;
-  stepped.distance = 0;
-  const [x, y, z] = [Math.round(pos.x), Math.round(pos.y - 0.2), Math.round(pos.z)];
-  const name = world?.nameAt(x, y, z) ?? world?.nameAt(x, y - 1, z) ?? "";
-  if (name.includes("glass") || name === "") audio.step("stone");
-  else audio.step(/snow|sand|gravel|dirt|clay|soul/.test(name) ? "gravel" : /grass|leaves|carpet|wool|moss|hay/.test(name) ? "grass"
-    : /planks|log|wood|fence|bookshelf|oak|spruce|birch|jungle|acacia|cherry/.test(name) ? "wood" : "stone");
-}
-
-function updateSpirit(delta) {
-  updateFootsteps();
-  if (!spirits) return;
-  spirits.root.visible = true;
-  const at = gui.screen || touchActive ? null : controls.isLocked ? undefined : freeCursor; // null = points at nothing
-  const clickable = spirits.update(clock.elapsedTime, delta, at);
-  crosshairEl?.classList.toggle("interact", clickable && at === undefined);
-  canvas.style.cursor = clickable && at ? "pointer" : "";
-}
-
-function buildTree(x, z, height = 3) {
-  for (let h = 1; h <= height; h += 1) {
-    addBlock(x, h, z, "wood", { locked: true });
-  }
-  for (let dx = -1; dx <= 1; dx += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) {
-      addBlock(x + dx, height + 1, z + dz, "leaves", { locked: true });
-    }
-  }
-  addBlock(x, height + 2, z, "leaves", { locked: true });
-  addBlock(x + 1, height + 1, z + 1, "leaves", { locked: true });
-}
-
-// ---------- Japanese-style architecture helpers ----------
-
-function stair(x, y, z, type, outward, flip = false) {
-  addBlock(x, y, z, type, { locked: true, rotY: STAIR_OUT[outward], flipX: flip });
-}
-
-// A pink cherry-blossom tree (cherry_log trunk + untinted pink cherry_leaves).
-function buildCherryTree(x, z, height = 4) {
-  for (let h = 1; h <= height; h += 1) {
-    addBlock(x, h, z, "cherry_log", { locked: true });
-  }
-  const top = height;
-  const leaf = (dx, dy, dz) => addBlock(x + dx, top + dy, z + dz, "cherry_leaves", { locked: true });
-  // broad lower ring
-  for (let dx = -2; dx <= 2; dx += 1) {
-    for (let dz = -2; dz <= 2; dz += 1) {
-      if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue; // clip corners -> rounded
-      leaf(dx, 0, dz);
-    }
-  }
-  // upper cap
-  for (let dx = -1; dx <= 1; dx += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) {
-      leaf(dx, 1, dz);
-    }
-  }
-  leaf(0, 2, 0);
-  // a few drooping clusters
-  leaf(2, -1, 0); leaf(-2, -1, 0); leaf(0, -1, 2); leaf(0, -1, -2);
-}
-
-// A vermillion torii gate. axis "x" => beam runs along X (walk through along Z).
-function buildTorii(cx, cz, axis, height = 4) {
-  const along = axis === "x"; // beam along X
-  const post = (o) => {
-    const px = along ? cx + o : cx;
-    const pz = along ? cz : cz + o;
-    for (let h = 1; h <= height; h += 1) addBlock(px, h, pz, "red_concrete", { locked: true });
-  };
-  post(-2); post(2);
-  const beam = (o, y, type) => {
-    const bx = along ? cx + o : cx;
-    const bz = along ? cz : cz + o;
-    addBlock(bx, y, bz, type, { locked: true });
-  };
-  // nuki (lower tie beam) between the pillars
-  for (let o = -2; o <= 2; o += 1) beam(o, height - 1, "dark_oak_log");
-  // shimaki + kasagi (the two top beams), overhanging the pillars by one
-  for (let o = -3; o <= 3; o += 1) beam(o, height + 1, "red_concrete");
-  for (let o = -3; o <= 3; o += 1) beam(o, height + 2, "deepslate_tiles");
-  // gold gakuzuka plaque under the centre of the top beam
-  beam(0, height, "gold_block");
-  // upturned ends (stairs) on the dark kasagi for the classic flared silhouette
-  if (along) {
-    stair(cx - 3, height + 3, cz, "deepslate_tile_stairs", "W");
-    stair(cx + 3, height + 3, cz, "deepslate_tile_stairs", "E");
-  } else {
-    stair(cx, height + 3, cz - 3, "deepslate_tile_stairs", "N");
-    stair(cx, height + 3, cz + 3, "deepslate_tile_stairs", "S");
-  }
-}
-
-// A stone lantern (tōrō): pedestal, post, glowing fire box, flared little roof.
-function buildStoneLantern(x, z) {
-  addBlock(x, 1, z, "polished_andesite", { locked: true });
-  addBlock(x, 2, z, "andesite", { locked: true });
-  addBlock(x, 3, z, "sea_lantern", { locked: true }); // fire box (emits light)
-  // tiny flared roof
-  stair(x + 1, 4, z, "deepslate_tile_stairs", "E");
-  stair(x - 1, 4, z, "deepslate_tile_stairs", "W");
-  stair(x, 4, z + 1, "deepslate_tile_stairs", "S");
-  stair(x, 4, z - 1, "deepslate_tile_stairs", "N");
-  addBlock(x, 4, z, "deepslate_tiles", { locked: true });
-  addBlock(x, 5, z, "deepslate_tile_slab", { locked: true }); // finial
-}
-
-// A stepped, flared hip roof centred on (cx,cz). Bottom ring at radius `half`
-// (overhangs the walls); steps inward & up to a ridge cap. Stairs face outward
-// so the eaves slope down and out like a pagoda roof.
-function hipRoof(cx, cz, half, baseY, tileType, stairType) {
-  let h = half;
-  let y = baseY;
-  while (h >= 1) {
-    for (let dx = -h; dx <= h; dx += 1) {
-      for (let dz = -h; dz <= h; dz += 1) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== h) continue; // edge ring only
-        const cornerX = Math.abs(dx) === h;
-        const cornerZ = Math.abs(dz) === h;
-        if (cornerX && cornerZ) {
-          addBlock(cx + dx, y, cz + dz, tileType, { locked: true }); // corner block
-        } else if (cornerX) {
-          stair(cx + dx, y, cz + dz, stairType, dx > 0 ? "E" : "W");
-        } else {
-          stair(cx + dx, y, cz + dz, stairType, dz > 0 ? "S" : "N");
-        }
-      }
-    }
-    h -= 1;
-    y += 1;
-  }
-  addBlock(cx, y, cz, tileType, { locked: true }); // ridge cap
-}
-
-// Hollow square walls with corner posts, a paper-screen window band, and a
-// doorway on `openDir` (one of N/S/E/W) cut through the lower two rows.
-function buildWalls(cx, cz, half, y0, y1, wallType, postType, openDir) {
-  for (let y = y0; y <= y1; y += 1) {
-    for (let dx = -half; dx <= half; dx += 1) {
-      for (let dz = -half; dz <= half; dz += 1) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== half) continue; // wall ring only
-        // doorway: centre of the front wall, lower two rows
-        const door = openDir
-          && y <= y0 + 1
-          && ((openDir === "S" && dz === half && dx === 0)
-            || (openDir === "N" && dz === -half && dx === 0)
-            || (openDir === "E" && dx === half && dz === 0)
-            || (openDir === "W" && dx === -half && dz === 0));
-        if (door) continue;
-        const corner = Math.abs(dx) === half && Math.abs(dz) === half;
-        let type = corner ? postType : wallType;
-        // shoji window band: middle row, non-corner -> translucent white screen
-        if (!corner && y > y0 && y < y1 && (dx === 0 || dz === 0)) {
-          type = "white_glass";
-        }
-        addBlock(cx + dx, y, cz + dz, type, { locked: true });
-      }
-    }
-  }
-}
-
-// A single-storey shrine hall: raised stone base, plaster walls w/ shoji
-// windows + dark timber posts, and a flared hip roof. Door faces `front`.
-function buildHall(bx, bz, front, accent = "white_concrete") {
-  for (let dx = -3; dx <= 3; dx += 1) {
-    for (let dz = -3; dz <= 3; dz += 1) {
-      const edge = Math.abs(dx) === 3 || Math.abs(dz) === 3;
-      addBlock(bx + dx, 1, bz + dz, edge ? "stone_bricks" : "smooth_stone", { locked: true });
-    }
-  }
-  buildWalls(bx, bz, 2, 2, 4, accent, "dark_oak_log", front);
-  hipRoof(bx, bz, 3, 5, "deepslate_tiles", "deepslate_tile_stairs");
-}
-
-// A two-tier pagoda tower with stacked flared roofs and a golden finial.
-function buildPagoda(bx, bz, front) {
-  for (let dx = -2; dx <= 2; dx += 1) {
-    for (let dz = -2; dz <= 2; dz += 1) {
-      const edge = Math.abs(dx) === 2 || Math.abs(dz) === 2;
-      addBlock(bx + dx, 1, bz + dz, edge ? "stone_bricks" : "polished_andesite", { locked: true });
-    }
-  }
-  buildWalls(bx, bz, 2, 2, 4, "white_concrete", "dark_oak_log", front); // lower storey
-  hipRoof(bx, bz, 3, 5, "deepslate_tiles", "deepslate_tile_stairs"); // first roof
-  buildWalls(bx, bz, 1, 7, 8, "cherry_planks", "dark_oak_log"); // upper storey
-  hipRoof(bx, bz, 2, 9, "deepslate_tiles", "deepslate_tile_stairs"); // crown roof
-  addBlock(bx, 11, bz, "gold_block", { locked: true });
-  addBlock(bx, 12, bz, "lantern", { locked: true }); // glowing sōrin finial
-}
-
-// ---------- Overworld ----------
-
-function buildOverworld() {
-  buildIsland(0, 0, 7, { top: "grass", body: "dirt", base: "stone" });
-  buildHubCenter();
-  buildVault();
-  buildNetherPortal();
-
-  for (const section of SECTIONS) {
-    const [cx, cz] = section.center;
-    buildIsland(cx, cz, 6, { top: "grass", body: "dirt", base: "stone" });
-    if (section.dir === "N") buildBridge(0, -8, 0, -24);
-    if (section.dir === "S") buildBridge(0, 8, 0, 24);
-    if (section.dir === "E") buildBridge(8, 0, 24, 0);
-    if (section.dir === "W") buildBridge(-8, 0, -24, 0);
-    decorateSection(section);
-  }
-
-  buildClouds();
-}
-
-// Unit vector pointing from the hub toward a section island (also = away dir).
-function awayVec(section) {
-  if (section.dir === "N") return [0, -1];
-  if (section.dir === "S") return [0, 1];
-  if (section.dir === "E") return [1, 0];
-  return [-1, 0]; // W
-}
-
-function buildHubCenter() {
-  // Central shrine marker: dark-timber pillar topped by a glowing beacon.
-  addBlock(0, 1, 0, "polished_andesite", { locked: true });
-  addBlock(0, 2, 0, "dark_oak_log", { locked: true });
-  addBlock(0, 3, 0, "sea_lantern", { locked: true });
-
-  // A grand torii gate framing the spawn point (player spawns just south of it).
-  buildTorii(0, 5, "x", 5);
-
-  // Cherry blossoms in the four corners of the plaza.
-  buildCherryTree(-5, -5, 4);
-  buildCherryTree(5, 5, 4);
-  buildCherryTree(-5, 5, 3);
-  buildCherryTree(5, -5, 3);
-
-  // Stone lanterns flanking each bridge mouth.
-  for (const [lx, lz] of [[-2, -6], [2, -6], [-2, 6], [2, 6], [-6, -2], [-6, 2], [6, -2], [6, 2]]) {
-    buildStoneLantern(lx, lz);
-  }
-
-  addSign(portfolio.owner, new THREE.Vector3(0, 5.1, 0), 4.4, "#ffffff");
-  addSign(portfolio.role, new THREE.Vector3(0, 4.4, 0), 3.2, "#ffd9a0");
-}
-
-function decorateSection(section) {
-  const [cx, cz] = section.center;
-  const [ax, az] = awayVec(section);
-  const front = HUB_FACING[section.dir];
-  const spot = lecternSpot(section);
-
-  // Main building, set back from the hub so the lectern sits in its forecourt.
-  const bx = cx + ax * 2;
-  const bz = cz + az * 2;
-  if (section.theme === "projects") {
-    buildPagoda(bx, bz, front);
-  } else if (section.theme === "skills") {
-    buildHall(bx, bz, front, "white_concrete");
-  } else if (section.theme === "about") {
-    buildHall(bx, bz, front, "cherry_planks");
-  } else {
-    buildHall(bx, bz, front, "bamboo_planks");
-  }
-
-  // Entrance torii where the bridge meets the island + flanking stone lanterns.
-  const ex = cx - ax * 6;
-  const ez = cz - az * 6;
-  buildTorii(ex, ez, ax !== 0 ? "z" : "x", 4);
-  if (ax !== 0) {
-    buildStoneLantern(ex, ez - 2);
-    buildStoneLantern(ex, ez + 2);
-  } else {
-    buildStoneLantern(ex - 2, ez);
-    buildStoneLantern(ex + 2, ez);
-  }
-
-  // Cherry blossoms framing the forecourt (perpendicular to the approach).
-  const px = az; // perpendicular axis
-  const pz = ax;
-  buildCherryTree(cx + px * 4 + ax, cz + pz * 4 + az, 3);
-  buildCherryTree(cx - px * 4 + ax, cz - pz * 4 + az, 3);
-
-  // Theme accents in the forecourt: a small rock/ore garden for skills, etc.
-  if (section.theme === "skills") {
-    const ores = ["diamond_block", "emerald_block", "lapis_block", "gold_block", "iron_block", "redstone_block"];
-    [[-3, 0], [3, 0], [0, -3], [-3, 3], [3, 3]].forEach(([ox, oz], i) => {
-      addBlock(cx + ox, 1, cz + oz, ores[i % ores.length], { locked: true });
-    });
-  }
-
-  placeLectern(spot.x, spot.z, spot.face, section);
-  // Title banner floating in the forecourt, facing the hub (between lectern & bridge).
-  addSign(section.title, new THREE.Vector3(cx - ax * 4.5, 3.4, cz - az * 4.5), 3.0, "#ffd9a0");
-}
-
-// Where a section's lectern sits (just inside the island, facing the hub).
-function lecternSpot(section) {
-  const [cx, cz] = section.center;
-  if (section.dir === "N") return { x: cx, z: cz + 3, face: 0 };
-  if (section.dir === "S") return { x: cx, z: cz - 3, face: Math.PI };
-  if (section.dir === "E") return { x: cx - 3, z: cz, face: -Math.PI / 2 };
-  return { x: cx + 3, z: cz, face: Math.PI / 2 };
-}
-
-// Places the real Minecraft lectern with an open book resting on its slanted
-// top, makes the block solid, and wires it to open the section's book GUI.
-function placeLectern(x, z, face, section) {
-  const group = new THREE.Group();
-  const render = blockModels.lectern_block;
-  group.add(new THREE.Mesh(render.geometry, render.materials));
-
-  const book = createLecternBook();
-  book.position.set(0, 0.6, 0.02);
-  book.rotation.x = -0.42; // lie flat on the lectern's slanted reading surface
-  group.add(book);
-
-  group.position.set(x, 1, z);
-  group.rotation.y = face;
-  scene.add(group);
-  decorations.push(group);
-  solidProps.add(blockKey(x, 1, z)); // make the lectern a solid obstacle
-
-  registerInteractable({
-    pos: new THREE.Vector3(x, 1, z),
-    range: 3,
-    mesh: group,
-    prompt: `read the ${section.title} book`,
-    activate: () => openHologram(section.id)
-  });
-}
-
-// Loads a single block/item texture for a standalone mesh (nearest-filtered).
-function loadPixelTexture(path) {
-  const texture = new THREE.TextureLoader().load(`${MC_ASSETS}/textures/${path}.png`);
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-// A lever as a static cobblestone base + a handle that pivots (flips) on use.
-// The real Minecraft lever block model (cobblestone base + wooden handle).
-function createLeverMesh() {
-  const render = blockModels.lever;
-  return new THREE.Mesh(render.geometry, render.materials);
-}
-
-// Maps a PlaneGeometry's UVs to a rectangle of the 64x32 book atlas (top-left
-// origin in atlas pixels; texture is flipY so atlas row 0 -> v=1).
-function setAtlasUV(geo, ax, ay, aw, ah) {
-  const u0 = ax / 64;
-  const u1 = (ax + aw) / 64;
-  const v0 = 1 - (ay + ah) / 32;
-  const v1 = 1 - ay / 32;
-  const uv = geo.attributes.uv;
-  uv.setXY(0, u0, v1); // top-left vertex
-  uv.setXY(1, u1, v1); // top-right
-  uv.setXY(2, u0, v0); // bottom-left
-  uv.setXY(3, u1, v0); // bottom-right
-  uv.needsUpdate = true;
-}
-
-// Crops the 64x32 book atlas to a region (sampled on every face of a box).
-function croppedBookTex(ax, ay, aw, ah) {
-  const tex = loadPixelTexture("entity/enchanting_table_book");
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.offset.set(ax / 64, 1 - (ay + ah) / 32);
-  tex.repeat.set(aw / 64, ah / 32);
-  return tex;
-}
-
-// A 3D open book (real volume): two leather covers + a stacked page block per
-// side, hinged into a V, textured from the enchanting_table_book atlas.
-function createLecternBook() {
-  const s = 0.07; // world units per texture pixel (fills the lectern top)
-  const coverMat = new THREE.MeshLambertMaterial({ map: croppedBookTex(0, 0, 6, 10) });
-  const pageMat = new THREE.MeshLambertMaterial({ map: croppedBookTex(0, 10, 5, 8) });
-  const spineMat = new THREE.MeshLambertMaterial({ map: croppedBookTex(12, 0, 2, 10) });
-  const coverT = 0.04;
-  const pageT = 0.06;
-
-  const half = (dir) => {
-    const g = new THREE.Group();
-    const cover = new THREE.Mesh(new THREE.BoxGeometry(6 * s, coverT, 10 * s), coverMat);
-    cover.position.set(dir * 3 * s, 0, 0);
-    const pages = new THREE.Mesh(new THREE.BoxGeometry(5 * s, pageT, 8.4 * s), pageMat);
-    pages.position.set(dir * 2.8 * s, (coverT + pageT) / 2, 0);
-    g.add(cover, pages);
-    g.rotation.z = -dir * 0.16; // open into a shallow V (hinged at the spine)
-    return g;
-  };
-
-  const group = new THREE.Group();
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(2 * s, coverT + 0.01, 10 * s), spineMat);
-  group.add(half(1), half(-1), spine);
-  return group;
-}
-
-// ---------- Nether portal (overworld) ----------
-
-// A standing nether portal whose interior is walkable straight in from ground
-// level: obsidian threshold at y0, 2x3 portal interior at y1..3, frame around.
-function buildPortal(px, pz, label) {
-  for (let dx = -1; dx <= 2; dx += 1) {
-    addBlock(px + dx, 0, pz, "obsidian", { locked: true }); // threshold (flush with ground)
-    addBlock(px + dx, 4, pz, "obsidian", { locked: true }); // lintel
-  }
-  for (let dy = 1; dy <= 3; dy += 1) {
-    addBlock(px - 1, dy, pz, "obsidian", { locked: true });
-    addBlock(px + 2, dy, pz, "obsidian", { locked: true });
-  }
-  // The portal is 6 individual thin 2D panes (one per interior cell), centered.
-  const portalTex = blockModels.nether_portal?.materials?.[0]?.map || null;
-  const panes = [];
-  for (let dx = 0; dx <= 1; dx += 1) {
-    for (let dy = 1; dy <= 3; dy += 1) {
-      const pane = new THREE.Mesh(
-        new THREE.PlaneGeometry(1, 1),
-        new THREE.MeshBasicMaterial({
-          map: portalTex,
-          color: portalTex ? 0xffffff : 0xa45cff,
-          transparent: true,
-          opacity: 0.82,
-          side: THREE.DoubleSide,
-          depthWrite: false
-        })
-      );
-      pane.position.set(px + dx, dy, pz);
-      scene.add(pane);
-      decorations.push(pane);
-      panes.push(pane);
-      portalBlocks.add(blockKey(px + dx, dy, pz));
-    }
-  }
-  animators.push((t) => {
-    const o = 0.66 + Math.sin(t * 3) * 0.16;
-    for (const pane of panes) {
-      pane.material.opacity = o;
-    }
-  });
-}
-
-function buildNetherPortal() {
-  buildPortal(-4, -5, "Nether Portal");
-}
-
-// ---------- Secret vault + redstone door (overworld) ----------
-
-function buildVault() {
-  // A sealed treasure room inside the hub body (7x7 footprint, 3 tall). Reached
-  // by the lever (the "redstone door") or the navbar Vault item.
-  const floorY = -5;
-  const ceilY = -1;
-  for (let x = -3; x <= 3; x += 1) {
-    for (let z = -3; z <= 3; z += 1) {
-      addBlock(x, floorY, z, "stone_bricks", { locked: true });
-      addBlock(x, ceilY, z, "stone_bricks", { locked: true });
-      const wall = Math.abs(x) === 3 || Math.abs(z) === 3;
-      for (let y = floorY + 1; y <= ceilY - 1; y += 1) {
-        const existing = blockMap.get(blockKey(x, y, z));
-        if (existing) {
-          scene.remove(existing.mesh);
-          removeRaycastTarget(existing.mesh);
-          blockMap.delete(blockKey(x, y, z));
-        }
-        if (wall) {
-          addBlock(x, y, z, x % 2 === 0 && y === -3 ? "glow" : "stone_bricks", { locked: true });
-        }
-      }
-    }
-  }
-
-  // Ceiling lights.
-  for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0]]) {
-    addBlock(x, ceilY, z, "sea_lantern", { locked: true });
-  }
-
-  // Treasure displayed along the back wall (z = -2), centre kept clear.
-  const treasure = ["gold_block", "diamond_block", "emerald_block", "lapis_block", "iron_block"];
-  treasure.forEach((type, index) => {
-    const x = index - 2; // -2..2
-    addBlock(x, -4, -2, type, { locked: true });
-    addBlock(x, -3, -2, type, { locked: true });
-  });
-  addBlock(0, -2, -2, "diamond_block", { locked: true });
-  addPointLight(0, -3, 0, 0xbfe6ff, 1.0, 12); // light up the vault room
-
-  // Carve a 1-wide shaft from the surface down into the vault, covered by an
-  // iron hatch (the "redstone door") that the lever slides open.
-  const hx = 2;
-  const hz = 2;
-  for (const cy of [0, -1]) {
-    const existing = blockMap.get(blockKey(hx, cy, hz));
-    if (existing) {
-      scene.remove(existing.mesh);
-      removeRaycastTarget(existing.mesh);
-      blockMap.delete(blockKey(hx, cy, hz));
-    }
-  }
-  const hatch = new THREE.Mesh(blockModels.iron_block.geometry, blockModels.iron_block.materials);
-  hatch.position.set(hx, 0, hz);
-  scene.add(hatch);
-  decorations.push(hatch);
-  vault.hatch = hatch;
-  vault.hatchKey = blockKey(hx, 0, hz);
-  solidProps.add(vault.hatchKey); // closed hatch is solid/walkable
-
-  // The lever on a cobblestone pedestal beside the hatch.
-  addBlock(3, 1, 2, "cobblestone", { locked: true });
-  const lever = createLeverMesh();
-  lever.position.set(3, 2, 2); // baked model's base rests on the pedestal top (y=1.5)
-  scene.add(lever);
-  decorations.push(lever);
-  vault.lever = lever;
-  registerInteractable({
-    pos: new THREE.Vector3(3, 2, 2),
-    range: 3,
-    mesh: lever,
-    prompt: "pull the lever",
-    activate: () => toggleHatch()
-  });
-
-  // Climb-out interactable inside the vault.
-  registerInteractable({
-    pos: new THREE.Vector3(2, -4.5, 2),
-    range: 3.5,
-    mesh: null,
-    prompt: "leave the vault",
-    activate: () => teleportHome()
-  });
-}
-
-// Slides the iron hatch open (player drops in) or shut, with sound.
-function toggleHatch() {
-  vault.open = !vault.open;
-  // Flip the lever like Minecraft: rotate the model 180° about Y. The base is
-  // symmetric so only the handle appears to switch sides.
-  if (vault.lever) {
-    vault.lever.rotation.y += Math.PI;
-  }
-  audio.sfx("lever", { volume: 1.0, rateMin: 0.95, rateMax: 1.05 });
-  if (vault.open) {
-    window.setTimeout(() => audio.sfx("piston_out", { volume: 0.6 }), 120);
-    solidProps.delete(vault.hatchKey); // open -> passable, drop in
-    vault.hatch.visible = true;
-    tweenMeshY(vault.hatch, 0, -0.96, 0.5, () => {
-      vault.hatch.visible = false;
-    });
-    showToast("The hatch grinds open — drop into the vault!");
-  } else {
-    audio.sfx("piston_in", { volume: 0.7 });
-    vault.hatch.visible = true;
-    solidProps.add(vault.hatchKey);
-    tweenMeshY(vault.hatch, vault.hatch.position.y, 0, 0.5);
-    showToast("The hatch seals shut.");
-  }
-}
-
-// Tweens a mesh's Y over `dur` seconds via the per-frame animators list.
-function tweenMeshY(mesh, fromY, toY, dur, onDone) {
-  let start = null;
-  const fn = (t) => {
-    if (start === null) {
-      start = t;
-    }
-    const e = Math.min(1, (t - start) / dur);
-    mesh.position.y = fromY + (toY - fromY) * e;
-    if (e >= 1 && !fn.done) {
-      fn.done = true;
-      if (onDone) {
-        onDone();
-      }
-    }
-  };
-  animators.push(fn);
-}
-
-// ---------- Nether dimension ----------
-
-function buildNether() {
-  buildIsland(0, 0, 8, { top: "netherrack", body: "netherrack", base: "nether_bricks" });
-  // Soul-sand patch and magma glow.
-  for (let dx = -2; dx <= 2; dx += 1) {
-    for (let dz = 3; dz <= 6; dz += 1) {
-      addBlock(dx, 0, dz, (dx + dz) % 2 === 0 ? "soul_sand" : "soul_soil", { locked: true });
-    }
-  }
-  addBlock(0, 0, -4, "magma", { locked: true });
-  addBlock(1, 0, -4, "magma", { locked: true });
-  addBlock(-1, 0, -4, "magma", { locked: true });
-
-  // A nether-brick ruin with a glowstone-lit reward on top.
-  for (let h = 1; h <= 4; h += 1) {
-    addBlock(-5, h, -2, "nether_bricks", { locked: true });
-    addBlock(5, h, -2, "nether_bricks", { locked: true });
-  }
-  addBlock(-5, 5, -2, "shroomlight", { locked: true });
-  addBlock(5, 5, -2, "shroomlight", { locked: true });
-  addBlock(0, 1, -3, "nether_bricks", { locked: true });
-  addBlock(0, 2, -3, "glowstone", { locked: true });
-  addBlock(0, 3, -3, "diamond_block", { locked: true });
-  addSign("You found the hidden cache!", new THREE.Vector3(0, 4.4, -3), 4.6, "#7ff0ff");
-
-  // Return portal (interior 0..1 in x, walkable from ground at z=7).
-  buildPortal(0, 7, "Return Portal");
-  buildTorchGlow();
-}
-
-function buildTorchGlow() {
-  // Scattered glowstone studs so the nether island reads as lit.
-  for (const [x, z] of [[-6, 4], [6, 4], [-3, -6], [4, -6]]) {
-    addBlock(x, 0, z, "glowstone", { locked: true });
-  }
-}
-
-// Minecraft's flat cloud layer using the real clouds.png, slowly drifting.
-function buildClouds() {
-  const tex = loadPixelTexture("environment/clouds");
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(1.6, 1.6); // very few big puffs with wide blue gaps
-  // A thin slab (not a flat plane) gives the clouds volume; alphaTest cuts the
-  // gaps so the sky shows between puffs. fog:true fades the far edges into the
-  // sky so there's no hard horizon crop.
-  cloudMaterial = new THREE.MeshLambertMaterial({ map: tex, color: 0xf4f8ff, transparent: true, alphaTest: 0.7, side: THREE.DoubleSide, fog: true });
-  cloudLayer = new THREE.Mesh(new THREE.BoxGeometry(900, 4, 900), cloudMaterial);
-  cloudLayer.position.set(0, 58, 0);
-  scene.add(cloudLayer);
-  decorations.push(cloudLayer);
-  animators.push((t) => {
-    tex.offset.x = (t * 0.003) % 1;
-  });
-}
-
-// Signs are intentionally disabled to keep the world uncluttered; navigation is
-// handled by the navbar. Kept as a no-op so callers don't need changing.
-function addSign() {
-  return null;
-}
-
-function registerInteractable(obj) {
-  const index = interactables.length;
-  interactables.push(obj);
-  if (obj.mesh) {
-    obj.mesh.userData.interactIndex = index;
-  }
-  return index;
-}
-
-function getInteractableHit(point = centerPoint, reach = LANTERN_REACH) {
-  raycaster.setFromCamera(point, camera);
-  const meshes = interactables.map((item) => item.mesh).filter(Boolean);
-  const hits = raycaster.intersectObjects(meshes, true);
-  const hit = hits.find((entry) => entry.distance <= reach);
-  if (!hit) {
-    return null;
-  }
-  let node = hit.object;
-  while (node) {
-    if (node.userData && typeof node.userData.interactIndex === "number") {
-      return interactables[node.userData.interactIndex];
-    }
-    node = node.parent;
-  }
-  return null;
-}
-
-function buildProjectPortals() {
-  for (const project of portfolio.projects) {
-    project.active = false;
-    project.lamps = [];
-    project.portalParts = [];
-    projectById.set(project.id, project);
-
-    const { x, y, z } = project.origin;
-    for (let dx = -1; dx <= 1; dx += 1) {
-      addBlock(x + dx, y, z, "stone", { locked: true, projectId: project.id });
-    }
-
-    addBlock(x - 1, y + 1, z, "bedrock", { locked: true, projectId: project.id });
-    addBlock(x + 1, y + 1, z, "bedrock", { locked: true, projectId: project.id });
-    addBlock(x - 1, y + 2, z, "bedrock", { locked: true, projectId: project.id });
-    addBlock(x + 1, y + 2, z, "bedrock", { locked: true, projectId: project.id });
-    addBlock(x - 1, y + 3, z, "bedrock", { locked: true, projectId: project.id });
-    addBlock(x, y + 3, z, "bedrock", { locked: true, projectId: project.id });
-    addBlock(x + 1, y + 3, z, "bedrock", { locked: true, projectId: project.id });
-
-    const lamp = addBlock(x, y + 2, z, "lampOff", { locked: true, projectId: project.id });
-    project.lamps.push(lamp);
-
-    const beam = createPortalBeam(project);
-    beam.position.set(x, y + 1.65, z + 0.02);
-    beam.visible = false;
-    scene.add(beam);
-    project.beam = beam;
-
-    addBlock(project.slot.x, project.slot.y, project.slot.z, "circuit", { locked: true, projectId: project.id });
-    addBlock(project.slot.x, project.slot.y - 1, project.slot.z, "glow", { locked: true, projectId: project.id });
-
-    addRedstoneTrail(project.slot, new THREE.Vector3(x, y, z));
-    addTextSprite(project.short, new THREE.Vector3(x, y + 4.05, z), 2.15, "#fff7b5");
-  }
-}
-
-function createPortalBeam(project) {
-  const geometry = new THREE.BoxGeometry(1.55, 2.65, 0.12);
-  const material = new THREE.MeshBasicMaterial({
-    color: project.color,
-    transparent: true,
-    opacity: 0.58,
-    depthWrite: false
-  });
-  const beam = new THREE.Mesh(geometry, material);
-  beam.userData.projectId = project.id;
-  return beam;
-}
-
-function addRedstoneTrail(from, to) {
-  const stepX = Math.sign(to.x - from.x);
-  const stepZ = Math.sign(to.z - from.z);
-  let x = from.x;
-  let z = from.z;
-
-  while (x !== to.x) {
-    x += stepX;
-    if (!blockMap.has(blockKey(x, 1, z))) {
-      addBlock(x, 1, z, "redstone", { locked: true });
-    }
-  }
-
-  while (z !== to.z) {
-    z += stepZ;
-    if (!blockMap.has(blockKey(x, 1, z))) {
-      addBlock(x, 1, z, "redstone", { locked: true });
-    }
-  }
-}
-
-function buildWelcomeSign() {
-  const signGroup = new THREE.Group();
-  signGroup.position.set(-4.5, 1.55, 9.2);
-  signGroup.rotation.y = Math.PI / 5;
-
-  const board = new THREE.Mesh(
-    new THREE.BoxGeometry(3.5, 1.2, 0.18),
-    materials.plank
-  );
-  board.castShadow = true;
-  signGroup.add(board);
-
-  const post = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 1.5, 0.24),
-    materials.wood
-  );
-  post.position.y = -1.05;
-  post.castShadow = true;
-  signGroup.add(post);
-
-  scene.add(signGroup);
-  addTextSprite(`${portfolio.owner} - ${portfolio.role}`, new THREE.Vector3(-4.5, 1.73, 8.98), 3.1, "#fff7b5", Math.PI / 5);
-}
-
-function addTextSprite(text, position, width, color = "#ffffff", rotationY = 0) {
-  const textCanvas = document.createElement("canvas");
-  textCanvas.width = 512;
-  textCanvas.height = 128;
-  const context = textCanvas.getContext("2d");
-  context.imageSmoothingEnabled = false;
-  context.fillStyle = "rgba(24, 16, 9, 0.82)";
-  context.fillRect(0, 0, textCanvas.width, textCanvas.height);
-  context.strokeStyle = "#6a4a24";
-  context.lineWidth = 10;
-  context.strokeRect(5, 5, textCanvas.width - 10, textCanvas.height - 10);
-
-  context.fillStyle = color;
-  context.font = "32px Minecraft, monospace";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(text, textCanvas.width / 2, textCanvas.height / 2, textCanvas.width - 32);
-
-  const texture = new THREE.CanvasTexture(textCanvas);
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.colorSpace = THREE.SRGBColorSpace;
-
-  const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
-  const sprite = new THREE.Sprite(material);
-  sprite.position.copy(position);
-  sprite.scale.set(width, width / 4, 1);
-  sprite.material.rotation = rotationY;
-  scene.add(sprite);
-  return sprite;
-}
-
-function createSelectionBox() {
-  const edges = new THREE.EdgesGeometry(cubeGeometry);
-  const material = new THREE.LineBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.9
-  });
-  const lines = new THREE.LineSegments(edges, material);
-  lines.scale.setScalar(1.015);
-  lines.visible = false;
-  return lines;
-}
-
-// ---------- Greeting, tutorial hints and statistics ----------
-
-// What happens when the visitor enters the world.
-function greet() {
-  const guest = t("chat.player");
-  const joined = document.createElement("span");
-  joined.className = "yellow";
-  joined.textContent = t("chat.joined", guest);
-  gui.chat(joined);
-  if (!progress.advancements.root) gui.chat(t("chat.welcome"));
-  ["vibecoder", "root", "lgtm"].forEach((id, i) => window.setTimeout(() => gui.award(id), 1500 + i * 1200));
-  if (visitToday()) window.setTimeout(() => gui.award("return"), 1500);
-  // What the owner has been pushing lately. Texts from GitHub, so only as text.
-  if (!touchActive) window.setTimeout(async () => {
-    for (const { repo, message } of (await latestCommits(2)).reverse()) {
-      const tag = document.createElement("span");
-      tag.className = "green";
-      tag.textContent = `[GitHub: ${repo}] `;
-      gui.chat(tag, message.length > 60 ? `${message.slice(0, 59)}…` : message);
-    }
-  }, 8000);
-  lastInput = performance.now();
-  if (!progress.tutorialDone) window.setTimeout(showTutorialStep, 600);
-}
-
-// Each hint stays until it has been followed, or for half a minute.
-const tutorial = { step: 0, shown: false, time: 0, moved: 0, turned: 0, usedSlot: false, read: false, view: new THREE.Quaternion() };
-const TUTORIAL = [
-  { id: "move", toast: "keys", done: () => tutorial.moved > 4 },
-  { id: "look", toast: "mouse", done: () => tutorial.turned > 0.8 },
-  { id: "lantern", toast: "lantern", done: () => tutorial.read },
-  { id: "slots", toast: "map", done: () => tutorial.usedSlot },
-  { id: "fly", toast: "wings", done: () => player.flying }
-];
-
-function showTutorialStep() {
-  const step = TUTORIAL[tutorial.step];
-  if (gui.screen || tutorial.shown || progress.tutorialDone) return;
-  if (!step) {
-    progress.tutorialDone = true;
-    saveProgress();
-    return;
-  }
-  Object.assign(tutorial, { shown: true, time: 0, moved: 0, turned: 0, usedSlot: false, read: false });
-  const text = (key) => (IS_TOUCH && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
-  gui.tutorial(step.toast, text(`tutorial.${step.id}`), text(`tutorial.${step.id}.text`));
-}
-
-let lastInput = 0;
-for (const type of ["keydown", "pointerdown", "mousemove", "touchmove", "wheel"]) {
-  window.addEventListener(type, () => { lastInput = performance.now(); }, { passive: true });
-}
-const walked = new THREE.Vector3();
-let unsaved = 0;
-function updateTutorial(delta) {
-  gui.setReading(panelOpen());
-  if (modalOpen || !(controls.isLocked || touchActive)) return;
-  const step = Math.hypot(player.pos.x - walked.x, player.pos.z - walked.z);
-  walked.copy(player.pos);
-  progress.stats.time += delta;
-  if (step < 2) { progress.stats.distance += step; tutorial.moved += step; } // more than that was a teleport
-  tutorial.turned += camera.quaternion.angleTo(tutorial.view);
-  tutorial.view.copy(camera.quaternion);
-  if (player.flying) gui.award("fly");
-  if (performance.now() - lastInput > 60000) gui.award("idle");
-  unsaved += delta;
-  if (unsaved > 20) { unsaved = 0; saveProgress(); }
-
-  if (!tutorial.shown) return;
-  tutorial.time += delta;
-  if (tutorial.time > 30 || (tutorial.time > 1.5 && TUTORIAL[tutorial.step].done())) {
-    gui.tutorial(null);
-    tutorial.shown = false;
-    tutorial.step += 1;
-    window.setTimeout(showTutorialStep, 1200);
-  }
-}
-
-// The interface's sounds, made from the two clicks there are.
-function guiSound(name) {
-  if (name === "click") { audio.sfx("click", { volume: 0.5 }); return; }
-  const notes = name === "challenge" ? [1, 1.26, 1.5, 2] : [1.3, 1.75];
-  notes.forEach((rate, i) => window.setTimeout(() => audio.sfx("click", { volume: 0.4, rateMin: rate, rateMax: rate }), i * 90));
-}
-
-function handleMouseDown(event) {
-  lockedClick = controls.isLocked || touchActive;
-  if (!lockedClick || modalOpen) {
-    return;
-  }
-  // A panel or a lantern under the crosshair takes priority (either button).
-  if (useAt()) return;
-  const item = getInteractableHit();
-  if (item) { item.activate(); return; }
-  // Otherwise the right button uses the held item.
-  if (event.button === 2) useSlot(selectedIndex);
-}
-
-function getTarget() {
-  raycaster.setFromCamera(centerPoint, camera);
-  const intersections = raycaster.intersectObjects(raycastTargets, false);
-  return intersections.find((hit) => hit.distance <= REACH);
-}
-
-function mineBlock() {
-  const hit = getTarget();
-  if (!hit) {
-    return;
-  }
-
-  const { x, y, z } = hit.object.position;
-  const block = blockMap.get(blockKey(x, y, z));
-  const material = blockSoundMaterial[block?.type] ?? "stone";
-  if (!removeBlock(x, y, z)) {
-    showToast("That block is part of the world structure.");
-  } else {
-    audio.blockSound(material, "break");
-  }
-}
-
-function placeBlock() {
-  const hit = getTarget();
-  if (!hit) {
-    return;
-  }
-
-  const target = hit.object;
-  const selectedType = hotbarBlocks[selectedIndex];
-  const normal = hit.face.normal.clone().transformDirection(target.matrixWorld).round();
-  const placePosition = target.position.clone().add(normal);
-  placePosition.set(Math.round(placePosition.x), Math.round(placePosition.y), Math.round(placePosition.z));
-
-  if (!canPlaceAt(placePosition)) {
-    showToast("Can't build there.");
-    return;
-  }
-
-  addBlock(placePosition.x, placePosition.y, placePosition.z, selectedType, { placed: true });
-  audio.blockSound(blockSoundMaterial[selectedType] ?? "stone", "place");
-}
-
-function canPlaceAt(position) {
-  if (position.y <= VOID_Y + 1 || position.y > 40) {
-    return false;
-  }
-
-  if (blockMap.has(blockKey(position.x, position.y, position.z))) {
-    return false;
-  }
-
-  const playerPosition = controls.getObject().position;
-  const playerBlock = new THREE.Vector3(
-    Math.round(playerPosition.x),
-    Math.round(playerPosition.y - PLAYER_EYE_HEIGHT + 0.5),
-    Math.round(playerPosition.z)
-  );
-  return !samePosition(playerBlock, position.x, position.y, position.z);
-}
-
-const TICK = 1 / 20; // Minecraft runs physics at 20 ticks per second.
-const MAX_TICKS_PER_FRAME = 5;
-
-function updateMovement(delta) {
-  if (!(controls.isLocked || touchActive) || modalOpen) {
-    return;
-  }
-  if (touchActive) {
-    camera.rotation.set(touchPitch, touchYaw, 0, "YXZ"); // drag-look orientation
-  }
-
-  // Step the simulation on a fixed Minecraft tick, independent of framerate.
-  physAccum += delta;
-  let ticks = 0;
-  while (physAccum >= TICK && ticks < MAX_TICKS_PER_FRAME) {
-    physicsTick();
-    physAccum -= TICK;
-    ticks += 1;
-  }
-
-  // Interpolate the camera between the last two ticks so 20 TPS physics renders
-  // smoothly at the display's framerate (Minecraft does the same with partial ticks).
-  const alpha = Math.min(1, physAccum / TICK);
-  cameraScratch.lerpVectors(player.prevPos, player.pos, alpha);
-  controls.getObject().position.set(cameraScratch.x, cameraScratch.y + PLAYER_EYE_HEIGHT, cameraScratch.z);
-
-  if (player.pos.y < VOID_Y) {
-    respawn();
-    progress.stats.falls += 1;
-    gui.chat(t("chat.void", t("chat.player")));
-    gui.award("void");
-    audio.sfx("portal_travel", { volume: 0.5 });
-    return;
-  }
-
-  checkPortal(delta);
-}
-
-// One Minecraft physics tick, using the game's documented movement constants:
-// gravity 0.08, vertical drag 0.98, jump impulse 0.42, ground slipperiness 0.6.
-function physicsTick() {
-  player.prevPos.copy(player.pos); // remember tick-start position for render interpolation
-  const vel = player.vel;
-  const onGround = player.onGround;
-
-  let forwardInput = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
-  let strafeInput = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
-  if (touchActive) { forwardInput += touch.y; strafeInput += touch.x; }
-  const sprint = forwardInput > 0 && (sprintLatch || touch.sprint || keys.has("ControlLeft") || keys.has("ControlRight"));
-  const sneak = touch.sneak || keys.has("ShiftLeft") || keys.has("ShiftRight");
-
-  // Movement basis from where the camera looks (flattened to the ground plane).
-  const look = new THREE.Vector3();
-  camera.getWorldDirection(look);
-  look.y = 0;
-  if (look.lengthSq() < 1e-6) {
-    look.set(0, 0, -1);
-  }
-  look.normalize();
-  const rightX = -look.z;
-  const rightZ = look.x;
-
-  let dirX = look.x * forwardInput + rightX * strafeInput;
-  let dirZ = look.z * forwardInput + rightZ * strafeInput;
-  const len = Math.hypot(dirX, dirZ);
-  if (len > 1e-5) {
-    dirX /= len;
-    dirZ /= len;
-  }
-
-  // Minecraft friction + acceleration model.
-  const friction = onGround ? 0.91 * 0.6 : 0.91;
-  const speedMult = sneak ? 0.3 : sprint ? 1.3 : 1.0;
-  const accel = onGround
-    ? 0.1 * speedMult * (0.16277136 / (friction * friction * friction))
-    : 0.02 * speedMult;
-
-  if (player.flying) {
-    const speed = sprint ? 1.1 : 0.55;
-    const up = Number(keys.has("Space") || touch.jump) - Number(sneak || touch.down);
-    vel.set(vel.x * 0.75 + dirX * speed * 0.25, vel.y * 0.6 + up * 0.38 * 0.4, vel.z * 0.75 + dirZ * speed * 0.25);
-    wantJump = false;
-    player.onGround = false;
-    if (sweepAxis("y", vel.y)) { if (vel.y < 0) setFlying(false); vel.y = 0; }
-    for (const axis of ["x", "z"]) if (sweepAxis(axis, vel[axis])) vel[axis] = 0;
-    return;
-  }
-
-  // Keep jumping while the key is held, as the game does.
-  if ((wantJump || keys.has("Space") || touch.jump) && onGround) {
-    vel.y = 0.42;
-    progress.stats.jumps += 1;
-    if (progress.stats.jumps >= 50) gui.award("jumps");
-    if (sprint && len > 1e-5) {
-      vel.x += dirX * 0.2;
-      vel.z += dirZ * 0.2;
-    }
-  }
-  wantJump = false;
-
-  vel.x += dirX * accel;
-  vel.z += dirZ * accel;
-
-  // Per-axis collision with a 0.6-block step-up.
-  const wasOnGround = onGround;
-  player.onGround = false;
-  if (sweepAxis("y", vel.y)) {
-    if (vel.y < 0) {
-      player.onGround = true;
-    }
-    vel.y = 0;
-  }
-  // Sneaking keeps you from walking off the edge of a block.
-  const stick = sneak && wasOnGround;
-  moveHorizontal("x", vel.x, stick);
-  moveHorizontal("z", vel.z, stick);
-
-  // Fingers have enough to do: jump up single blocks by itself, as Pocket Edition does.
-  if (touchActive && player.onGround && len > 1e-5 && !sneak && ledgeAhead(dirX, dirZ)) wantJump = true;
-
-  // Gravity + drag applied for the next tick.
-  vel.y = (vel.y - 0.08) * 0.98;
-  vel.x *= friction;
-  vel.z *= friction;
-  if (Math.abs(vel.x) < 1e-4) vel.x = 0;
-  if (Math.abs(vel.z) < 1e-4) vel.z = 0;
-}
-
-// Two quick jump presses switch flying on and off.
-function tapJump() {
-  const now = performance.now();
-  if (now - lastJumpTap < 300) { setFlying(!player.flying); player.vel.y = 0; lastJumpTap = 0; } else lastJumpTap = now;
-}
-function setFlying(flying) {
-  player.flying = flying;
-  touch.setFlying(flying);
-}
-window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !event.repeat && controls.isLocked && !modalOpen) tapJump();
-});
-
-function ledgeAhead(dirX, dirZ) {
-  const x = player.pos.x + dirX * 0.4, z = player.pos.z + dirZ * 0.4;
-  const blocked = (up) => collidesAABB(x - PLAYER_HALF, player.pos.y + up, z - PLAYER_HALF, x + PLAYER_HALF, player.pos.y + up + PLAYER_HEIGHT, z + PLAYER_HALF);
-  return blocked(0.62) && !blocked(1.05);
-}
-
-function playerCollides() {
-  const p = player.pos;
-  return collidesAABB(
-    p.x - PLAYER_HALF, p.y, p.z - PLAYER_HALF,
-    p.x + PLAYER_HALF, p.y + PLAYER_HEIGHT, p.z + PLAYER_HALF
-  );
-}
-
-// Moves the player along one horizontal axis; `stick` (sneaking) cancels the
-// move if it would leave the player with no ground beneath their feet.
-function moveHorizontal(axis, amount, stick) {
-  const prev = player.pos[axis];
-  if (sweepAxis(axis, amount) && !stepUp(axis, amount)) {
-    player.vel[axis] = 0;
-  }
-  if (stick && !hasGroundBelow()) {
-    player.pos[axis] = prev;
-    player.vel[axis] = 0;
-  }
-}
-
-function hasGroundBelow() {
-  const p = player.pos;
-  return collidesAABB(
-    p.x - PLAYER_HALF, p.y - 0.2, p.z - PLAYER_HALF,
-    p.x + PLAYER_HALF, p.y - 0.02, p.z + PLAYER_HALF
-  );
-}
-
-// True if any solid block overlaps the given box. Blocks are unit cubes centred on
-// integers; partial blocks bring their own boxes, and fences reach into the cell above.
-function collidesAABB(minX, minY, minZ, maxX, maxY, maxZ) {
-  for (let cx = Math.round(minX); cx <= Math.round(maxX); cx += 1) {
-    for (let cy = Math.round(minY) - 1; cy <= Math.round(maxY); cy += 1) {
-      for (let cz = Math.round(minZ); cz <= Math.round(maxZ); cz += 1) {
-        if (!isSolidAt(cx, cy, cz)) continue;
-        for (const [x0, y0, z0, x1, y1, z1] of importedShape.get(`${cx},${cy},${cz}`) ?? FULL_CUBE) {
-          if (minX < cx + x1 && maxX > cx + x0 && minY < cy + y1 && maxY > cy + y0 && minZ < cz + z1 && maxZ > cz + z0) return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-// Sub-steps a move along one axis, stopping just before a block. Returns true if blocked.
-function sweepAxis(axis, amount) {
-  if (amount === 0) {
-    return false;
-  }
-  const sign = Math.sign(amount);
-  let remaining = Math.abs(amount);
-  while (remaining > 1e-4) {
-    const move = Math.min(0.1, remaining) * sign;
-    player.pos[axis] += move;
-    if (playerCollides()) {
-      player.pos[axis] -= move;
-      // Close the remaining gap, or the player hovers up to a tenth of a block away.
-      for (let part = move / 2; Math.abs(part) > 5e-4; part /= 2) {
-        player.pos[axis] += part;
-        if (playerCollides()) player.pos[axis] -= part;
-      }
-      return true;
-    }
-    remaining -= Math.abs(move);
-  }
-  return false;
-}
-
-// Lets the player walk up ledges up to 0.6 blocks tall.
-function stepUp(axis, amount) {
-  if (!player.onGround) {
-    return false;
-  }
-  const savedY = player.pos.y;
-  player.pos.y += 0.6;
-  if (playerCollides() || sweepAxis(axis, amount)) {
-    player.pos.y = savedY;
-    return false;
-  }
-  return true;
-}
-
-// Trigger a dimension change when the player stands inside portal blocks.
-function checkPortal(delta) {
-  if (portalCooldown > 0) {
-    portalCooldown -= delta;
-    return;
-  }
-  if (traveling || portalBlocks.size === 0) {
-    return;
-  }
-  const bx = Math.round(player.pos.x);
-  const bz = Math.round(player.pos.z);
-  const feet = Math.round(player.pos.y + 0.5);
-  if (portalBlocks.has(blockKey(bx, feet, bz)) || portalBlocks.has(blockKey(bx, feet + 1, bz))) {
-    travelTo(currentDimension === "overworld" ? "nether" : "overworld");
-  }
-}
-
-function isSolidAt(x, y, z) {
-  const key = blockKey(x, y, z);
-  if (solidProps.has(key)) {
-    return true;
-  }
-  if (importedSolids.has(key)) {
-    return true;
-  }
-  const block = blockMap.get(key);
-  return Boolean(block) && !NON_SOLID.has(block.type);
-}
-
-function updateSelection() {
-  if (!(controls.isLocked || touchActive) || modalOpen) {
-    selectionBox.visible = false;
-    return;
-  }
-
-  const hit = getTarget();
-  if (!hit) {
-    selectionBox.visible = false;
-    return;
-  }
-
-  selectionBox.position.copy(hit.object.position);
-  selectionBox.visible = true;
-}
-
-function updateAnimations(delta) {
-  const t = performance.now() * 0.001;
-  for (const fn of animators) {
-    fn(t, delta);
-  }
-  // Gently pulse the portal's opacity for a bit of life.
-  const portal = blockModels.nether_portal;
-  if (portal && portal.materials[0]) {
-    portal.materials[0].opacity = 0.66 + Math.sin(t * 3) * 0.16;
-  }
-}
-
-// A short message above the hotbar.
-function showToast(message) {
-  gui.actionBar(message);
-}
-
-// The title screen's panorama: a slow flight around the island, starting on its sunny side.
-function updateTitleCamera(time) {
-  if (spirits) spirits.root.visible = false; // its name tags are drawn over everything
-  const angle = 0.8 + time * 0.03;
-  const distance = camera.aspect < 1 ? 100 : 84;
-  camera.position.set(Math.cos(angle) * distance, 78 + Math.sin(time * 0.1) * 3, Math.sin(angle) * distance);
-  camera.lookAt(0, 60, 0);
-}
-
-function animate() {
-  const delta = Math.min(clock.getDelta(), 0.05);
-  updateMovement(delta);
-  updateSelection();
-  updateAnimations(delta);
-  updateTutorial(delta);
-  if (gui.atTitle) updateTitleCamera(clock.elapsedTime); else updateSpirit(delta);
-  drawFrame(delta);
   requestAnimationFrame(animate);
 }
+
+ready = true;
+gui.worldReady();
+loading.finish();
+// For inspection and automated checks.
+window.__voxel = {
+  game, scene, camera, controls, player, keys, gui, world, reader, interact, HOTBAR, useSlot,
+  physicsTick: player.tick,
+  setDay: (day = true) => setSetting("time", day ? "day" : "night"),
+  stats: () => ({ quality, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio: renderer.getPixelRatio() }),
+  importedInfo: () => ({ spawn: new THREE.Vector3(SPAWN.feet[0], SPAWN.feet[1] + EYE_HEIGHT, SPAWN.feet[2]) }),
+  openHologram: (id) => reader.toggle(id), closeHologram: () => reader.close()
+};
+animate();

@@ -104,13 +104,18 @@ export class AudioEngine {
     source.start();
   }
 
-  // The dig or place sound of a block's material. action is "break" or "place".
-  blockSound(material, action) {
-    if (action === "break" && material === "glass") {
-      this.sfx("break_glass", { volume: 0.9, rateMin: 0.9, rateMax: 1.05 });
-      return;
-    }
-    this.sfx(this.manifest.sfx[`dig_${material}`] ? `dig_${material}` : "dig_stone", { volume: 0.85 });
+  // The sound of a block by its name. action: "step", "fall", "dig" or "place".
+  blockSound(name, action) {
+    const material = /snow|sand(?!stone)|gravel|dirt|clay|soul/.test(name) ? "gravel" : /grass|leaves|carpet|wool|moss|hay/.test(name) ? "grass"
+      : /planks|log|wood|fence|bookshelf|oak|spruce|birch|jungle|acacia|cherry/.test(name) ? "wood" : "stone";
+    if (action === "step") this.step(material); else this.sfx(`dig_${material}`, { volume: 0.5 });
+  }
+
+  // The interface: "click", "toast", "challenge", "advancement".
+  ui(name, { volume = 0.5, pitch = 1 } = {}) {
+    if (name === "click") { this.sfx("click", { volume, rateMin: pitch * 0.95, rateMax: pitch * 1.05 }); return; }
+    const notes = name === "challenge" ? [1, 1.26, 1.5, 2] : [1.3, 1.75];
+    notes.forEach((rate, i) => window.setTimeout(() => this.sfx("click", { volume: 0.4, rateMin: rate, rateMax: rate }), i * 90));
   }
 
   // A footstep: quiet, and never twice at the same pitch.
@@ -121,7 +126,7 @@ export class AudioEngine {
 
   // ----- Music -----
 
-  startPlaylist(kind) {
+  startMusic(kind) {
     if (!this.ready || !this.manifest.music[kind]?.length) return;
     this.currentKind = kind;
     this.queue = [];

@@ -221,6 +221,8 @@ export function animals(game) {
   const zoo = places.map((where) => new Animal(where)).filter((a) => { if (a.lost) a.remove(); return !a.lost; });
   game.animals = zoo;
   game.rabbits = zoo.filter((a) => a.family === "rabbit");
+  // One more: { kind, feet, yaw, roam }. null if there is nothing to stand on.
+  game.addAnimal = (where) => { const a = new Animal(where); if (a.lost) { a.remove(); return null; } zoo.push(a); return a; };
   game.creature = (name) => zoo.find((a) => a.name === name || a.kind === name) ?? oneOf(zoo);
   // Something loud: everybody who can, runs. game.emit("bang", { x, y, z }).
   game.on("bang", (where) => { for (const a of zoo) if (/fox|rabbit|wolf/.test(a.family) && a.distanceTo(where) < 10 && a.flee(where)) a.doing = "flee"; });

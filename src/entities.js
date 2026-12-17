@@ -67,7 +67,7 @@ void main() {
   vec3 ambient = (mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) + uFlash) * pow(sky, 1.7);
   ambient *= 0.82 + 0.18 * abs(n.z) + 0.1 * max(n.y, 0.0);
   vec3 lamps = uLampColor * (pow(lamp, 3.2) + 0.1 * lamp) * (0.86 + 0.14 * n.y);
-  vec3 c = albedo * (uSunColor * direct + ambient + lamps + vec3(0.02, 0.022, 0.028));
+  vec3 c = albedo * (uSunColor * direct + ambient + lamps + vec3(0.02, 0.022, 0.028) + 0.75 * uVision);
   c = mix(c, albedo * mix(1.5, 1.05, uNight), vLight.z); // glows by itself
   c = mix(c, vec3(0.7, 0.05, 0.03) * (0.3 + dot(c, vec3(0.4))), vLight.w); // hurt
   #ifdef BLEND

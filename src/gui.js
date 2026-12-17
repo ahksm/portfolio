@@ -1,6 +1,8 @@
 // The game interface in HTML: title screen, menus, HUD, toasts and chat. It knows
 // nothing about the 3D world; main.js passes in what the buttons should do.
+import { createChat, span } from "./chat.js";
 import { settings, setSetting, onChange } from "./settings.js";
+import { tooltip } from "./tooltip.js";
 import { t, pick, SPLASHES } from "./lang.js";
 import { ADVANCEMENTS, progress, earn, mark } from "./progress.js";
 
@@ -61,11 +63,21 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   let screen = "title"; // "title", a key of SCREENS, or null while playing
   const trail = []; // the screens behind this one
   let atTitle = true;
+  let leaving = null; // what a screen of somebody else's wants to know when it goes
+  const box = createChat({
+    root: $("#chat"), textWidth, touch: document.body.classList.contains("touch"), click,
+    labels: () => ({ title: t("chat.title"), close: t("gui.back"), send: t("chat.send"), edit: t("chat.edit") })
+  });
 
   // ---------- Screens ----------
 
   function show(name) {
+    leaving?.(); leaving = null;
     screen = name;
+    tooltip.hide();
+    if (name) box.close(false);
+    // Whoever walks through a menu with the Tab key stays in it.
+    $("#hud").inert = $("#chat").inert = name !== null;
     $("#card").classList.remove("visible");
     title.hidden = name !== "title";
     menu.hidden = !SCREENS[name];
@@ -102,7 +114,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     trail.length = 0;
     atTitle = true;
     $("#hud").hidden = true;
-    $("#chat").replaceChildren();
+    box.clear();
     pickSplash();
     show("title");
   }
@@ -111,8 +123,12 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     return el("button", { type: "button", className: `button ${className}`, textContent: label, ...props, onclick: (event) => { click(); onclick(event); } });
   }
   const opens = (name, label, className) => button(label, () => open(name), { className });
+  // Links as the game opens them: first it shows the address and asks.
+  let asked = "";
+  function askLink(href) { asked = href; open("link"); }
   const resume = (className) => button(t("menu.resume"), () => openLink(portfolio.resume), { className });
   const heading = (text) => el("h2", { className: "menu-title", textContent: text });
+  const listBox = (props, ...rows) => el("div", { className: "menu-list" }, el("div", { className: "scroll", ...props }, ...rows));
   const footer = (...children) => el("div", { className: "menu-footer" }, ...children);
   const done = () => button(t("gui.done"), back, { className: "wide" });
 
@@ -147,9 +163,40 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         opens("servers", t("menu.projects"), "half"),
         resume("half"),
         opens("options", t("menu.options"), "half"),
-        opens("controls", t("options.controls"), "half"),
+        opens("contact", t("menu.offers"), "half"), // where the game has "Open to LAN"
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
+
+    // The contacts in the shape of the game's "Server Links".
+    contact: () => {
+      const { telegram, email, github } = portfolio.links;
+      return [
+        heading(t("contact.title")),
+        el("div", { className: "menu-links scroll" },
+          el("p", { className: "gray", textContent: t("contact.text") }),
+          ...[[`Telegram: @${telegram.split("/").at(-1)}`, telegram], [email.replace("mailto:", ""), email], [`GitHub: ${github.split("/").at(-1)}`, github], [t("contact.resume"), portfolio.resume]]
+            .map(([label, href]) => button(label, () => openLink(href), { className: "wide" }))),
+        footer(done())
+      ];
+    },
+
+    link: () => {
+      const href = asked, address = href.startsWith(".") ? new URL(href, window.location.href).href : href.replace("mailto:", "");
+      const copy = button(t("link.copy"), () => { navigator.clipboard?.writeText(address).then(() => { copy.textContent = t("link.copied"); }, () => {}); }, { className: "third" });
+      return [el("div", { className: "menu-ask" },
+        el("h2", { textContent: t("link.ask") }),
+        el("p", { className: "address", textContent: address }),
+        el("p", { className: "warning", textContent: t("link.warning") }),
+        el("div", { className: "menu-buttons" }, button(t("link.open"), () => { back(); openLink(href); }, { className: "third" }), copy, button(t("gui.cancel"), back, { className: "third" })))];
+    },
+
+    // After /kill. The big letters everybody has seen too often.
+    death: () => [el("div", { className: "menu-death" },
+      el("h2", { textContent: t("death.title") }),
+      el("p", { textContent: t("death.kill", t("chat.player")) }),
+      el("p", {}, `${t("death.score")}: `, span(String(Object.keys(progress.advancements).length), "yellow")),
+      button(t("death.respawn"), play, { className: "wide" }),
+      button(t("death.title_screen"), toTitle, { className: "wide" }))],
 
     options: () => [
       heading(t("options.title")),
@@ -173,11 +220,11 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const rows = touch
         ? [head("movement"), key("walk", t("key.dpad")), key("sprint", t("key.dpad2")), key("look", t("key.drag")), key("jump", t("key.jump")), key("fly", t("key.jump2")), key("sneak", t("key.sneakTouch")),
           head("gameplay"), key("open", t("key.tap")), key("use", t("key.tapSlot")), key("pages", t("key.arrows")),
-          head("interface"), key("sound", t("key.note")), row("", t("menu.game"), keyCap(t("key.pause")))]
+          head("interface"), key("travel", t("key.more")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
         : [head("movement"), key("walk", "W, A, S, D"), key("sprint", t("key.sprint")), key("look", t("key.mouse")), key("jump", t("key.space")), key("fly", t("key.fly")), key("sneak", t("key.sneak")),
           head("gameplay"), key("open", t("key.left")), key("slots", t("key.slots")), key("use", t("key.right")), key("pages", t("key.pages")),
-          head("interface"), key("sound", "M"), key("time", "T"), row("", t("gui.advancements"), keyCap("L")), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
-      return [heading(t(touch ? "controls.titleTouch" : "controls.title")), el("div", { className: "menu-list scroll" }, ...rows), footer(done())];
+          head("interface"), key("travel", "E"), key("chat", "T"), key("command", "/"), row("", t("gui.advancements"), keyCap("L")), key("sound", "M"), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
+      return [heading(t(touch ? "controls.titleTouch" : "controls.title")), listBox({}, ...rows), footer(done())];
     },
 
     stats: () => {
@@ -195,7 +242,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       };
       return [
         heading(t("gui.stats")),
-        el("div", { className: "menu-list scroll" }, ...Object.entries(values).map(([key, value]) => row("stat", t(`stat.${key}`), el("span", { textContent: value })))),
+        listBox({}, ...Object.entries(values).map(([key, value]) => row("stat", t(`stat.${key}`), el("span", { textContent: value })))),
         footer(done())
       ];
     },
@@ -212,7 +259,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const details = () => showProject(projects.indexOf(chosen));
     const joinButton = button(t("servers.join"), join, { disabled: true });
     const detailsButton = button(t("servers.details"), details, { disabled: true, className: "half" });
-    const list = el("div", { className: "menu-list scroll", role: "listbox", ariaLabel: t("menu.projects") });
+    const whole = listBox({ role: "listbox", ariaLabel: t("menu.projects") }), list = whole.firstChild;
 
     for (const project of projects) {
       const { live, paused, slug, was } = project;
@@ -247,11 +294,13 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       setTimeout(() => ping.classList.remove("pinging"), 500 + Math.random() * 900);
       list.append(entry);
     }
-    return [heading(t("servers.title")), list, footer(joinButton, detailsButton, button(t("gui.back"), back, { className: "half" }))];
+    return [heading(t("servers.title")), whole, footer(joinButton, detailsButton, button(t("gui.back"), back, { className: "half" }))];
   }
 
   // ---------- Advancements ----------
 
+  // Like the game's: a window into a larger picture that can be dragged in every direction.
+  let pan = null; // where it was left, in GUI pixels
   function advancementTree() {
     const tree = el("div", { className: "adv-tree" });
     const view = el("div", { className: "adv-view" }, tree);
@@ -259,13 +308,23 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       el("div", { className: "adv-tab" }, itemIcon("filled_map")), view, el("div", { className: "adv-frame" }),
       el("h2", { textContent: t("gui.advancements") }));
     const at = (a) => ({ x: a.x * 28 + 5, y: a.y * 27 + 2 });
+    const right = Math.max(...ADVANCEMENTS.map((a) => at(a).x)) + 32, bottom = Math.max(...ADVANCEMENTS.map((a) => at(a).y)) + 28;
     const rects = (color, grow) => ADVANCEMENTS.filter((a) => a.parent).map((a) => {
       const from = at(ADVANCEMENTS.find((p) => p.id === a.parent)), to = at(a);
       const bend = from.x + 30, y1 = from.y + 13, y2 = to.y + 13;
       const rect = (x, y, w, h) => `<rect x="${x - grow}" y="${y - grow}" width="${w + 2 * grow}" height="${h + 2 * grow}" fill="${color}"/>`;
       return rect(from.x + 15, y1, bend - from.x - 15, 1) + rect(bend, Math.min(y1, y2), 1, Math.abs(y1 - y2) + 1) + rect(bend, y2, to.x + 15 - bend, 1);
     }).join("");
-    tree.innerHTML = `<svg viewBox="0 0 234 113">${rects("#000", 1)}${rects("#fff", 0)}</svg>`;
+    tree.innerHTML = `<svg viewBox="0 0 ${right} ${bottom}">${rects("#000", 1)}${rects("#fff", 0)}</svg>`; // numbers only
+    tree.style.width = px(right); tree.style.height = px(bottom);
+
+    const size = () => ({ w: view.clientWidth / guiPixel(), h: view.clientHeight / guiPixel() });
+    function move(x, y) {
+      const { w, h } = size(), hold = (value, room, whole) => (whole <= room ? (room - whole) / 2 : Math.max(room - whole, Math.min(0, value)));
+      pan = { x: hold(x, w, right), y: hold(y, h, bottom) };
+      tree.style.transform = `translate(${px(Math.round(pan.x))}, ${px(Math.round(pan.y))})`;
+      view.style.backgroundPosition = `${px(Math.round(pan.x) % 16)} ${px(Math.round(pan.y) % 16)}`;
+    }
 
     const frame = (a, tag = "span", props) =>
       el(tag, { className: `adv-node ${progress.advancements[a.id] ? "done" : ""}`, dataset: { frame: a.frame }, ...props }, itemIcon(a.icon));
@@ -280,25 +339,28 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const width = Math.max(inner, ...lines.map(textWidth)) + 8;
       const height = 32 + lines.length * 9;
       const scale = guiPixel();
-      // Places relative to the window. Its tree starts at 9, 18.
+      // With the keyboard one comes to nodes that are out of sight.
+      const { w, h } = size(), place = at(a);
+      move(Math.min(Math.max(pan.x, -place.x), w - place.x - 30), Math.min(Math.max(pan.y, -place.y), h - place.y - 26));
+      // Places relative to the window. Its view starts at 9, 18.
       const windowWidth = frameWindow.clientWidth / scale;
       const margin = (window.innerWidth / scale - windowWidth) / 2 - 2; // room beside the window
-      let x = at(a).x + 9 - view.scrollLeft / scale;
-      const y = at(a).y + 18;
+      let x = place.x + 9 + Math.round(pan.x);
+      const y = place.y + 18 + Math.round(pan.y);
       const left = x + width > windowWidth + margin && x + 32 - width >= -margin;
       const over = left ? 0 : x + width - windowWidth - margin;
-      if (over > 0) { view.scrollLeft += over * scale; x = at(a).x + 9 - view.scrollLeft / scale; } // a narrow phone: move the tree instead
+      if (over > 0) { move(pan.x - over, pan.y); x = Math.min(x, windowWidth + margin - width); } // a narrow phone: move the tree instead
       const above = y + height > 138;
-      const box = el("div", { className: "adv-box" });
+      const titleBox = el("div", { className: "adv-box" });
       const bar = el("div", { className: "adv-box bar" });
       const label = el("p", { textContent: name });
       const text = el("p", { className: `adv-text ${a.frame === "challenge" ? "purple" : "green"}`, textContent: lines.join("\n") });
-      Object.assign(box.style, { top: above ? px(26 - height) : 0, height: px(height), width: "100%" });
+      Object.assign(titleBox.style, { top: above ? px(26 - height) : 0, height: px(height), width: "100%" });
       Object.assign(label.style, { top: px(8), left: px(left ? 5 : 32) });
       Object.assign(text.style, { top: px(above ? 32 - height : 25), left: px(5) });
       const node = frame(a);
       node.style.left = px(left ? width - 29 : 3);
-      const tipNode = el("div", { className: `adv-tip ${progress.advancements[a.id] ? "done" : ""}` }, box, bar, node, label, text);
+      const tipNode = el("div", { className: `adv-tip ${progress.advancements[a.id] ? "done" : ""}` }, titleBox, bar, node, label, text);
       Object.assign(tipNode.style, { left: px(left ? x - width + 32 : x), top: px(y), width: px(width) });
       tip = [el("div", { className: "adv-shade" }), tipNode];
       frameWindow.append(...tip);
@@ -307,13 +369,26 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const { x, y } = at(a);
       const node = frame(a, "button", { type: "button", ariaLabel: `${pick(a.title)}. ${pick(a.text)}` });
       Object.assign(node.style, { left: px(x + 3), top: px(y) });
-      node.onpointerenter = (event) => { if (event.pointerType === "mouse") hover(a); };
-      node.onfocus = node.onclick = () => hover(a);
+      node.onpointerenter = (event) => { if (event.pointerType === "mouse" && !drag) hover(a); };
+      node.onfocus = () => { if (node.matches(":focus-visible")) hover(a); };
+      node.onclick = () => { if (!dragged) hover(a); };
       node.onpointerleave = (event) => { if (event.pointerType === "mouse") hide(); };
       tree.append(node);
     }
-    view.onpointerdown = (event) => { if (!event.target.closest("button")) hide(); };
-    view.ontouchmove = hide;
+
+    let drag = null, dragged = false;
+    view.onpointerdown = (event) => { drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: pan }; dragged = false; if (!event.target.closest("button")) hide(); };
+    view.onpointermove = (event) => {
+      if (drag?.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y, scale = guiPixel();
+      if (!dragged && Math.hypot(dx, dy) < 6) return;
+      if (!dragged) { dragged = true; view.setPointerCapture(drag.id); hide(); }
+      move(drag.from.x + dx / scale, drag.from.y + dy / scale);
+    };
+    view.onpointerup = view.onpointercancel = () => { drag = null; };
+    view.onwheel = (event) => { event.preventDefault(); hide(); move(pan.x - Math.sign(event.deltaX) * 16, pan.y - Math.sign(event.deltaY) * 16); };
+    // Starts in the middle, as in the game; on a phone with the root at the left edge.
+    requestAnimationFrame(() => { const { w, h } = size(); if (pan) move(pan.x, pan.y); else move(right - w > 40 ? 0 : (w - right) / 2, (h - bottom) / 2); });
 
     return [heading(t("gui.advancements")), frameWindow, footer(done())];
   }
@@ -379,7 +454,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(`toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
     if (!atTitle && !isTouch()) { // a phone has no room to say it twice
       const [before, after] = t(`chat.${a.frame}`, t("chat.player")).split("%s");
-      chat(before, el("span", { className: a.frame === "challenge" ? "purple" : "green", textContent: `[${pick(a.title)}]` }), after);
+      box.add(before, box.piece(`[${pick(a.title)}]`, { className: a.frame === "challenge" ? "purple" : "green", title: pick(a.text), run() {} }), after);
     }
     updateXp();
   }
@@ -420,14 +495,6 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   }
 
   // ---------- HUD ----------
-
-  function chat(...parts) {
-    const line = el("p", { onanimationend: () => line.remove() }, ...parts);
-    const log = $("#chat");
-    log.append(line);
-    const room = isTouch() ? 4 : 8;
-    while (log.children.length > room) log.firstChild.remove();
-  }
 
   function flash(node, time) {
     let timer = 0;
@@ -480,19 +547,20 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   }
 
   let hotbarItems = [];
-  // items: [{ icon: item texture or a function that returns it, label() -> name, use() }]
+  // items: [{ icon: item texture or a function that returns it, label() -> name, use() }], undefined for an empty slot
   // tapped(index) runs on touch screens, where there is no selected slot to use.
   function buildHotbar(items, tapped) {
     hotbarItems = items;
     $("#hotbar").replaceChildren(...items.map((item, index) =>
-      el("button", { type: "button", className: "slot", tabIndex: -1, onclick: () => tapped(index) }, el("span", { className: "item" }))));
+      el("button", { type: "button", className: `slot ${item?.className ?? ""}`, tabIndex: -1, onclick: () => tapped(index) }, el("span", { className: "item" }))));
     refreshHotbar();
   }
-  function refreshHotbar() {
+  function refreshHotbar(only) { // one slot or all of them
     [...$("#hotbar").children].forEach((slot, index) => {
-      slot.ariaLabel = hotbarItems[index].label();
-      const { icon } = hotbarItems[index];
-      slot.firstChild.style.backgroundImage = texture(typeof icon === "function" ? icon() : icon);
+      if (only !== undefined && only !== index) return;
+      const item = hotbarItems[index], icon = typeof item?.icon === "function" ? item.icon() : item?.icon;
+      slot.ariaLabel = item?.label() ?? "";
+      slot.firstChild.style.backgroundImage = icon ? texture(icon) : "";
     });
   }
   function selectSlot(index) {
@@ -549,7 +617,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   return {
     get screen() { return screen; },
     get atTitle() { return atTitle; },
-    open, back, close, award, pageRead, openLink, linkOpened, setReading, chat, tutorial, showItemName, actionBar, title: bigTitle,
+    open, back, close, toTitle, award, pageRead, openLink, askLink, linkOpened, setReading, tutorial, box, chat: box.add,
+    // A screen of a feature: build() returns its elements, left() runs when it goes.
+    addScreen(name, build, left) { SCREENS[name] = () => { if (left) leaving = left; return build({ button, el, texture }); }; },
+    showItemName, actionBar, title: bigTitle,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get cardShown() { return cardNode.classList.contains("visible"); },
     worldReady() { worldState("menu.singleplayer"); },

@@ -49,6 +49,7 @@ BEDROCK = PACK + "textures/"
 TOUCH = {f"gui/controls/{name}{state}": f"gui/controls/{name}{state}" for state in ("", "_pressed") for name in (
     "up", "down", "left", "right", "up_left", "up_right", "jump", "sneak", "sneak_dpad", "flyingascend", "flyingdescend")}
 TOUCH["ui/chat_send"] = "gui/controls/chat_send"
+TOUCH["ui/elipses"] = "gui/controls/elipses"
 (OUT / "textures/gui/controls").mkdir(parents=True, exist_ok=True)
 for source, name in TOUCH.items():
     (OUT / f"textures/{name}.png").write_bytes(get(f"{BEDROCK}{source}.png"))

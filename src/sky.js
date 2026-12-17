@@ -14,7 +14,8 @@ export const light = {
   uFog: { value: 0.0035 },
   uWind: { value: 1 },
   uFlash: { value: new THREE.Color(0, 0, 0) }, // a firework lights up the island for a moment (src/features/fireworks.js)
-  uCave: { value: 0 } // 1 deep underground, where the distance is dark instead of bright
+  uCave: { value: 0 }, // 1 deep underground, where the distance is dark instead of bright
+  uVision: { value: 0 } // 1 with the night vision of the game
 };
 
 const DAY = {
@@ -27,23 +28,25 @@ const NIGHT = {
   uSunColor: color(0xa9c4ff, 0.62), uSkyLight: color(0x6f8fc4, 0.5), uGroundLight: color(0x4a5d85, 0.34), uLampColor: color(0xffbd80, 1.75),
   uZenith: color(0x0a1230, 1), uHorizon: color(0x2b4268, 1), uGlow: color(0x7fa6e8, 0.25), fog: 0.0042
 };
+// The sky under thunderclouds, by day and by night.
+const STORM = [new THREE.Color(0x59616c), new THREE.Color(0x0a0d14)];
 const COLORS = ["uSunColor", "uSkyLight", "uGroundLight", "uLampColor", "uZenith", "uHorizon", "uGlow"];
 
 // The sky colour in a direction; also used for fog and reflections.
 export const SKY_GLSL = /* glsl */`
 uniform vec3 uSunDir, uSunColor, uSkyLight, uGroundLight, uLampColor, uZenith, uHorizon, uGlow, uFlash;
-uniform float uTime, uNight, uFog, uCave;
+uniform float uTime, uNight, uFog, uCave, uVision;
 vec3 skyColor(vec3 d) {
   float h = max(d.y, 0.0);
   vec3 c = mix(uHorizon, uZenith, 1.0 - pow(1.0 - h, 3.0));
   c = mix(c, uHorizon * vec3(0.82, 0.88, 0.96), smoothstep(0.0, -0.5, d.y));
   float s = max(dot(d, uSunDir), 0.0);
-  return c + uGlow * (pow(s, 8.0) * 0.22 + pow(s, 64.0) * 0.35);
+  return c + uGlow * (pow(s, 8.0) * 0.22 + pow(s, 64.0) * 0.35) + uFlash * 0.1;
 }
 vec3 applyFog(vec3 c, vec3 toPoint) {
   float dist = length(toPoint);
   float f = 1.0 - exp(-pow(dist * uFog, 1.35));
-  return mix(c, mix(skyColor(toPoint / max(dist, 1e-3)), vec3(0.008, 0.011, 0.02), uCave), f);
+  return mix(c, mix(skyColor(toPoint / max(dist, 1e-3)), mix(vec3(0.008, 0.011, 0.02), vec3(0.16, 0.18, 0.22), uVision), uCave), f);
 }`;
 
 // ---------- Blocks ----------
@@ -143,7 +146,7 @@ void main() {
   ambient *= 0.82 + 0.18 * abs(n.z) + 0.1 * max(n.y, 0.0); // the game darkens east and west sides
   float flicker = 1.0 + 0.03 * sin(uTime * 9.0 + vWorld.x) * sin(uTime * 6.3 + vWorld.z);
   vec3 lamps = uLampColor * (pow(lamp, 3.2) + 0.1 * lamp) * flicker;
-  vec3 c = albedo * (uSunColor * direct + (ambient + lamps + vec3(0.02, 0.022, 0.028)) * mix(0.25, 1.0, ao));
+  vec3 c = albedo * (uSunColor * direct + (ambient + lamps + vec3(0.02, 0.022, 0.028) + 0.75 * uVision) * mix(0.25, 1.0, ao));
   // Light sources glow by the brightness of their own texels.
   c = mix(c, albedo * (0.5 + 3.4 * dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(1.25, 1.0, 0.8), step(0.4, vEmit));
   #ifndef SINGLE_MAP
@@ -358,26 +361,45 @@ export async function createSky({ scene, sun, hemiLight, texturesBase, image }) 
   const snow = snowfall(snowMap);
   scene.add(dome, ...layers, snow);
 
-  let blend = 0, target = 0, shadowsFor = null, onShadows = () => {};
-  const aim = (night) => {
-    if (shadowsFor === night) return;
-    shadowsFor = night;
-    light.uSunDir.value.copy((night ? NIGHT : DAY).dir);
+  let blend = 0, target = 0, onShadows = () => {};
+  let clock = null; // ticks of the day, 0..24000 as in the game; null: simply day or night
+  let storm = 0; // 0..1, thunderclouds
+  const ORANGE = new THREE.Color(0xf08a4b), aimed = new THREE.Vector3(), dir = new THREE.Vector3(), grey = new THREE.Color();
+  const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // Shadows are drawn again only once the sun has moved by more than a degree.
+  const aim = (to) => {
+    light.uSunDir.value.copy(to);
+    if (aimed.dot(to) > 0.99985) return;
+    aimed.copy(to);
     onShadows();
   };
   const apply = () => {
-    const k = blend * blend * (3 - 2 * blend);
+    // k: how much night; power: of the sun or the moon; dusk: how orange the horizon is.
+    let k = blend * blend * (3 - 2 * blend), power = Math.abs(1 - 2 * k), dusk = 1 - power;
+    dir.copy((k >= 0.5 ? NIGHT : DAY).dir);
+    if (clock !== null) {
+      // The angle of the game's sun: it rises in the east and hurries a little at noon.
+      const part = (clock / 24000 + 0.75) % 1, angle = (part + (0.5 - Math.cos(part * Math.PI) / 2 - part) / 3) * Math.PI * 2, height = Math.cos(angle);
+      k = 1 - smooth(-0.2, 0.14, height);
+      const side = k >= 0.5 ? -1 : 1;
+      dir.set(-Math.sin(angle) * side, Math.max(0.06, height * side), 0.36).normalize();
+      power = smooth(0.02, 0.3, Math.abs(height + 0.03)); dusk = 1 - smooth(0, 0.42, Math.abs(height));
+    }
     for (const name of COLORS) light[name].value.lerpColors(DAY[name], NIGHT[name], k);
     // Dusk: the old light fades out, the new one fades in from its own side.
-    light.uSunColor.value.copy(k < 0.5 ? DAY.uSunColor : NIGHT.uSunColor).multiplyScalar(Math.abs(1 - 2 * k));
-    const dusk = 1 - Math.abs(1 - 2 * k);
-    light.uHorizon.value.lerp(new THREE.Color(0xf08a4b), dusk * 0.55);
+    light.uSunColor.value.copy(k < 0.5 ? DAY.uSunColor : NIGHT.uSunColor).multiplyScalar(power * (1 - storm * 0.88));
+    light.uHorizon.value.lerp(ORANGE, dusk * 0.55);
     light.uNight.value = k;
-    light.uFog.value = DAY.fog + (NIGHT.fog - DAY.fog) * k;
+    light.uFog.value = DAY.fog + (NIGHT.fog - DAY.fog) * k + storm * 0.0035;
+    if (storm) {
+      grey.lerpColors(STORM[0], STORM[1], k);
+      light.uHorizon.value.lerp(grey, storm * 0.85); light.uZenith.value.lerp(grey, storm * 0.92);
+      light.uSkyLight.value.multiplyScalar(1 - storm * 0.5); light.uGroundLight.value.multiplyScalar(1 - storm * 0.4); light.uGlow.value.multiplyScalar(1 - storm);
+    }
     sun.color.copy(light.uSunColor.value);
     hemiLight.color.copy(light.uSkyLight.value);
     hemiLight.groundColor.copy(light.uGroundLight.value);
-    aim(k >= 0.5);
+    aim(dir);
   };
   return {
     dome, clouds: layers, snow,
@@ -387,7 +409,10 @@ export async function createSky({ scene, sun, hemiLight, texturesBase, image }) 
       snow.material.uniforms.uHeights.value = t;
       snow.material.uniforms.uArea.value.set(x, z, width, depth);
     },
-    setNight(night, instantly) { target = night ? 1 : 0; if (instantly) blend = target; apply(); },
+    setNight(night, instantly) { target = night ? 1 : 0; if (instantly || clock !== null) blend = target; clock = null; apply(); },
+    // Puts the sun where it stands at a time of the game's day: 0 sunrise, 6000 noon, 12000 sunset, 18000 midnight.
+    setClock(ticks) { clock = ((ticks % 24000) + 24000) % 24000; apply(); },
+    setStorm(amount) { storm = amount; apply(); },
     onShadowsNeeded(fn) { onShadows = fn; },
     // openness: how much sky the eye gets, 0..1
     update(delta, openness = 1) {

@@ -14,7 +14,7 @@ export function welcome(game) {
     joined.className = "yellow";
     joined.textContent = t("chat.joined", guest);
     gui.chat(joined);
-    if (!progress.advancements.root) gui.chat(t("chat.welcome"));
+    if (!progress.advancements.root) gui.chat(t(game.isTouch ? "chat.welcome.touch" : "chat.welcome"));
     ["vibecoder", "root", "lgtm"].forEach((id, i) => window.setTimeout(() => gui.award(id), 1500 + i * 1200));
     if (visitToday()) window.setTimeout(() => gui.award("return"), 1500);
     // What the owner has been pushing lately. Texts from GitHub, so only as text.
@@ -31,13 +31,13 @@ export function welcome(game) {
   }
 
   // Each hint stays until it has been followed, or for half a minute.
-  const tutorial = { step: 0, shown: false, time: 0, moved: 0, turned: 0, usedSlot: false, read: false, view: new THREE.Quaternion() };
+  const tutorial = { step: 0, shown: false, time: 0, moved: 0, turned: 0, talked: false, chest: false, view: new THREE.Quaternion() };
   const TUTORIAL = [
-    { id: "move", toast: "keys", done: () => tutorial.moved > 4 },
     { id: "look", toast: "mouse", done: () => tutorial.turned > 0.8 },
-    { id: "lantern", toast: "lantern", done: () => tutorial.read },
-    { id: "slots", toast: "map", done: () => tutorial.usedSlot },
-    { id: "fly", toast: "wings", done: () => player.flying }
+    { id: "move", toast: "keys", done: () => tutorial.moved > 4 },
+    { id: "follow", toast: "allay", done: () => tutorial.moved > 12 || tutorial.talked },
+    { id: "talk", toast: "emerald", done: () => tutorial.talked },
+    { id: "compass", toast: "compass", done: () => tutorial.chest }
   ];
 
   function showTutorialStep() {
@@ -48,13 +48,12 @@ export function welcome(game) {
       saveProgress();
       return;
     }
-    Object.assign(tutorial, { shown: true, time: 0, moved: 0, turned: 0, usedSlot: false, read: false });
+    Object.assign(tutorial, { shown: true, time: 0, moved: 0, turned: 0, talked: false, chest: false });
     const text = (key) => (game.isTouch && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
     gui.tutorial(step.toast, text(`tutorial.${step.id}`), text(`tutorial.${step.id}.text`));
   }
 
-  game.on("read", () => { tutorial.read = true; });
-  game.on("used", () => { tutorial.usedSlot = true; });
+  for (const event of ["read", "touched"]) game.on(event, () => { tutorial.talked = true; });
 
   let lastInput = 0;
   for (const type of ["keydown", "pointerdown", "mousemove", "touchmove", "wheel"]) {
@@ -64,6 +63,7 @@ export function welcome(game) {
   let unsaved = 0;
   game.onFrame((delta) => {
     gui.setReading(Boolean(game.reader.open));
+    if (gui.screen === "compass") tutorial.chest = true;
     if (!game.playing()) return;
     const step = Math.hypot(player.pos.x - walked.x, player.pos.z - walked.z);
     walked.copy(player.pos);

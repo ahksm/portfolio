@@ -15,7 +15,9 @@ export function footsteps(game) {
   const ground = () => [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]].map(([x, z]) => nameAt(x, -0.2, z)).find(Boolean) ?? nameAt(0, -0.7, 0);
 
   function step() {
-    const on = nameAt(0, 0.1, 0) ?? "", below = ground();
+    const below = ground();
+    let on = nameAt(0, 0.1, 0) ?? "";
+    if (/slab|stairs/.test(on)) on = nameAt(0, 0.7, 0) ?? on; // the snow on a slab belongs to the cell above it
     if (INSTEAD.test(on)) { audio.blockSound(on, "step"); return; }
     if (TOGETHER.test(on)) audio.blockSound(on, "step");
     if (!below) return;

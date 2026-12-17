@@ -98,7 +98,7 @@ export function ambience(game) {
   const quiet = () => { for (const name of Object.keys(loops)) { loops[name].voice.stop(0.4); delete loops[name]; } };
 
   let searching = null, ticks = 0, glided = 0;
-  game.on("entered", () => { searching ??= search(); audio.preload(...SOON); });
+  game.on("entered", () => { searching ??= search(); if (!navigator.connection?.saveData) audio.preload(...SOON); });
   game.onFrame((delta) => {
     if (game.gui.atTitle) { quiet(); return; }
     if (searching && searching.next().done) searching = false;

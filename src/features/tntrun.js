@@ -250,8 +250,9 @@ export function tntrun(game) {
       if (!left) { audio.play("levelup", { volume: 0.6 }); gui.title(pick(TEXT.last), pick(TEXT.on), { in: 2, stay: 24, out: 8, color: "#ffaa00" }); }
     }
     if (player.onGround) doom(under(pos.x, pos.y, pos.z, 0.295));
-    // In the water, or saved on the platform or a beam: that is cheating.
-    if ((pos.y < LOW.y - 1 && (player.inWater || player.onGround)) || (player.onGround && pos.y > TOP.y + 0.9)) {
+    // In the water, over the edge, or saved on the platform or a beam, which is cheating.
+    const beside = pos.y < LOW.y && (Math.abs(pos.x - MIDDLE[0]) > 7.2 || Math.abs(pos.z - MIDDLE[1]) > 7.2);
+    if (beside || (pos.y < LOW.y - 1 && (player.inWater || player.onGround)) || (player.onGround && pos.y > TOP.y + 0.9)) {
       run.hold = true; run.splash = 14;
       if (!player.inWater) audio.play("oof");
       gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": alive() }), "yellow"));

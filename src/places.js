@@ -130,6 +130,17 @@ export const stationOf = (portfolio, { job, project }) => {
 // The signs that warn of the hole: block and the side one reads them from.
 export const NOTICES = [[-12, 50, 12, "north"], [-12, 50, 14, "west"]];
 
+// The straight way down from the plaza to the station (work/map/88-descent.mjs): the sign over its gate.
+export const DESCENT = { feet: [2, 49.5, -9], sign: { at: [3.49, 54, -9], width: 5, height: 1, yaw: 90 } };
+// Signposts: boards of one row for every direction; arrow: where it is for whoever reads it. Whoever clicks a row is led there.
+export const GUIDES = [
+  { at: [-5, 52, -9.49], yaw: 0, width: 5, rows: [["right", "mine", { en: "Mine, skills", ru: "Шахта, навыки" }], ["right", "tntrun", { en: "TNT Run, commits", ru: "TNT Run, коммиты" }], ["up", "range", { en: "Snowball range", ru: "Снежный тир" }], ["down", "cats", { en: "Cats, tower", ru: "Коты, башня" }], ["left", "parkour", { en: "Parkour", ru: "Паркур" }]] },
+  { at: [16, 39.5, 0.49], yaw: 180, width: 5, rows: [["right", "mine", { en: "Cart: experience", ru: "Вагонетка: опыт" }], ["left", "forge", { en: "Skills", ru: "Навыки" }], ["right", "tntrun", { en: "TNT Run", ru: "TNT Run" }], ["right", "commits", { en: "Commits", ru: "Коммиты" }]] },
+  { at: [12.5, 37, -4.49], yaw: 0, width: 4, rows: [["down", "commits", { en: "Commits", ru: "Коммиты" }]] },
+  { at: [12.5, 38, 7.49], yaw: 180, width: 4, rows: [["down", "tntrun", { en: "TNT Run", ru: "TNT Run" }]] },
+  { at: [-5, 53, 18.51], yaw: 180, width: 5, rows: [["right", "dropper", { en: "Dropper", ru: "Дроппер" }], ["up", "cats", { en: "Cats, tower", ru: "Коты, башня" }], ["left", "garden", { en: "Hot spring", ru: "Источник" }]] }
+];
+
 // The wall of commits: lower left corner of 53 x 7 blocks (weeks x days), right: the direction of time.
 export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [22, 28.5, -13.2], yaw: 190 };
 

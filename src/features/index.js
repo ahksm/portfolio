@@ -34,6 +34,7 @@ import { forge } from "./forge.js";
 import { lush } from "./lush.js";
 import { genesis } from "./genesis.js";
 import { onsen } from "./onsen.js";
+import { guides } from "./guides.js";
 import { hole } from "./hole.js";
 import { birthday } from "./birthday.js";
 import { signs } from "./signs.js";
@@ -50,5 +51,5 @@ import { memories } from "./memories.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, blocks, stage, smari, forge, lush, onsen, genesis, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, lucky, nostalgia, herobrine, memories, things, deeds, compass, talk, consoleCommands, visits
+  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, guides, blocks, stage, smari, forge, lush, onsen, genesis, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, lucky, nostalgia, herobrine, memories, things, deeds, compass, talk, consoleCommands, visits
 ];

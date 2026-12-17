@@ -15,7 +15,7 @@ export default function plaza(map) {
   for (const [x, y, kind] of [[-2, 50, "pine"], [-1, 50, "red"], [-2, 51, "red"], [-1, 51, "indigo"]]) map.set(x, y, 21, `ny_keg_${kind}[facing=north]`);
   map.festive(-2, 52, 21, "ny_kagami[facing=north]");
   // A snowman and the small snow houses with candles that were built with him.
-  stand(map, 9, 50, -7, "ny_snowman[facing=north]"); glimmer(map, 11, 50, -7, "ny_kamakura[facing=north]"); glimmer(map, 10, 50, -6, "ny_kamakura[facing=north]");
+  stand(map, 14, 50, -8, "ny_snowman[facing=north]"); glimmer(map, 17, 50, -7, "ny_kamakura[facing=north]"); glimmer(map, 16, 50, -6, "ny_kamakura[facing=north]");
   for (const [x, z] of [[-9, -7], [8, 13], [-8, 13], [12, -4]]) lampPost(map, x, 50, z);
 
 }

@@ -89,17 +89,21 @@ a {
 
 /* ---------- Widgets ---------- */
 
+/* How high buttons and sliders are: as in the game, but never too low for a finger. */
+body { --h: calc(var(--px) * 20); }
+.touch { --h: max(var(--px) * 20, 44px); }
+
 .button {
   position: relative;
   display: block;
   flex: none;
   width: calc(var(--px) * 150);
-  height: calc(var(--px) * 20);
+  height: var(--h);
   overflow: hidden;
   border: calc(var(--px) * 3) solid transparent;
   border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) / 0 repeat;
   text-align: center;
-  line-height: calc(var(--px) * 14);
+  line-height: calc(var(--h) - var(--px) * 6);
   white-space: nowrap;
   outline: none;
 }
@@ -127,13 +131,13 @@ a {
 .sliding { display: inline-block; float: left; animation: sliding 3s ease-in-out infinite alternate; }
 @keyframes sliding { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--over)); } }
 
-.icon-button { width: calc(var(--px) * 20); }
-.icon-button .icon { position: absolute; inset: calc(var(--px) * -0.5) auto auto calc(var(--px) * -0.5); }
+.icon-button { width: var(--h); }
+.icon-button .icon { position: absolute; inset: calc((var(--h) - var(--px) * 21) / 2) auto auto calc((var(--h) - var(--px) * 21) / 2); }
 
 .slider {
   position: relative;
   width: calc(var(--px) * 150);
-  height: calc(var(--px) * 20);
+  height: var(--h);
 }
 
 .slider input {
@@ -156,7 +160,7 @@ a {
 .slider input::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: calc(var(--px) * 8);
-  height: calc(var(--px) * 20);
+  height: var(--h);
   margin: calc(var(--px) * -1);
   border: 0;
   border-radius: 0;
@@ -165,7 +169,7 @@ a {
 
 .slider input::-moz-range-thumb {
   width: calc(var(--px) * 8);
-  height: calc(var(--px) * 20);
+  height: var(--h);
   border: 0;
   border-radius: 0;
   background: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle.png) 0 0 / 100% 100%;
@@ -178,7 +182,7 @@ a {
   position: absolute;
   inset: 0;
   text-align: center;
-  line-height: calc(var(--px) * 19);
+  line-height: calc(var(--h) - var(--px));
   pointer-events: none;
 }
 
@@ -198,7 +202,7 @@ a {
 
 .icon-language { background-image: url(../assets/minecraft/textures/gui/sprites/icon/language.png); }
 .icon-invite { background-image: url(../assets/minecraft/textures/gui/sprites/icon/invite.png); }
-.icon-button .icon-invite { inset: 0; margin: 0; width: calc(var(--px) * 14); height: calc(var(--px) * 14); }
+.icon-button .icon-invite { inset: calc((var(--h) - var(--px) * 20) / 2) auto auto calc((var(--h) - var(--px) * 20) / 2); width: calc(var(--px) * 14); height: calc(var(--px) * 14); }
 
 .scroll {
   overflow: hidden auto;
@@ -271,8 +275,8 @@ a {
 }
 
 /* In the game the language button hangs to the left of the last row. */
-.title-buttons .icon-button { position: absolute; left: calc(var(--px) * -24); bottom: 0; }
-.title-buttons #contact-button { left: auto; right: calc(var(--px) * -24); }
+.title-buttons .icon-button { position: absolute; left: calc(var(--h) * -1 - var(--px) * 4); bottom: 0; }
+.title-buttons #contact-button { left: auto; right: calc(var(--h) * -1 - var(--px) * 4); }
 #contact-button .name { position: absolute; opacity: 0; } /* only upright phones have room for the word */
 .no-script { position: fixed; z-index: 20; top: 50%; left: 0; right: 0; text-align: center; }
 .no-script a { margin: 0 calc(var(--px, 2px) * 4); text-decoration: underline; }
@@ -297,6 +301,7 @@ a {
 
 .title-version { left: calc(var(--px) * 2 + var(--left)); }
 .title-credits { right: calc(var(--px) * 2 + var(--right)); }
+.touch .title-credits::after { content: ""; position: absolute; inset: calc(var(--px) * 9 - 44px) calc(var(--px) * -2) 0; }
 .title-credits:is(:hover, :focus-visible) { text-decoration: underline; outline: none; }
 
 /* ---------- Menus ---------- */
@@ -489,7 +494,7 @@ button.cell { cursor: pointer; }
 }
 
 .row h3 { margin: auto; font: inherit; }
-.row .key { flex: none; width: calc(var(--px) * 110); cursor: default; }
+.row .key { --h: calc(var(--px) * 20); flex: none; width: calc(var(--px) * 110); cursor: default; }
 .row.stat { height: calc(var(--px) * 14); width: min(var(--px) * 280, 100% - var(--px) * 12); }
 .row.stat:nth-child(even) { color: #bababa; text-shadow: var(--px) var(--px) 0 #2e2e2e; }
 
@@ -556,6 +561,7 @@ button.cell { cursor: pointer; }
   outline: none;
   cursor: default;
 }
+.adv-node::after { content: ""; position: absolute; inset: calc(var(--px) * -0.5); } /* where the next one begins */
 
 .adv-node[data-frame="task"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/task_frame_unobtained.png); }
 .adv-node[data-frame="goal"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/goal_frame_unobtained.png); }
@@ -962,7 +968,7 @@ button.cell { cursor: pointer; }
 /* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. */
 .touch .chat.open { display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); }
 .chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(max(44px, var(--px) * 22) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
-.chat-leave { position: absolute; left: calc(var(--px) * 2); bottom: calc((max(44px, var(--px) * 22) - 40px) / 2); width: 40px; height: 40px; line-height: calc(40px - var(--px) * 6); }
+.chat-leave { position: absolute; left: 0; bottom: calc((max(44px, var(--px) * 22) - 44px) / 2); width: 44px; height: 44px; line-height: calc(44px - var(--px) * 6); }
 .low .chat-head { height: 0; padding: 0; border: 0; z-index: 2; }
 .low .chat-head h2 { display: none; }
 .low .chat-leave { left: auto; right: 2px; bottom: auto; top: calc(4px + var(--top)); opacity: 0.85; }
@@ -1006,10 +1012,12 @@ button.cell { cursor: pointer; }
   .big-title { top: 42%; } /* the small line must not touch what is over the hotbar */
   .title-logo { top: calc(var(--px) * 4); }
   .splash { top: 62%; }
-  .title-buttons { top: calc(var(--px) * 64); }
-  .title-about { top: calc(var(--px) * 159); }
-  .pause-menu { margin-top: calc((var(--cy) * 2 - var(--px) * 166) * 0.25 + var(--px) * 42); }
-  .pause-menu h2 { top: calc(var(--px) * 30); }
+  .title-buttons { top: calc(var(--px) * 62); }
+  .title-about { top: calc(var(--px) * 75 + var(--h) * 4 + 1px); }
+  .touch .title-buttons { top: calc(var(--px) * 58); row-gap: calc(var(--px) * 3); }
+  .touch .title-about { top: calc(var(--px) * 68 + var(--h) * 4); }
+  .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
+  .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
   .menu-title { height: calc(var(--px) * 20); line-height: calc(var(--px) * 19); }
   .menu-footer { min-height: calc(var(--px) * 25); }
   .menu[data-screen="advancements"] .menu-title,
@@ -1029,7 +1037,7 @@ button.cell { cursor: pointer; }
   .title-buttons #lang-button ~ .half { flex: 1; width: auto; }
   #contact-button .name { position: static; opacity: 1; }
   #contact-button .icon { display: none; }
-  .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 22); display: grid; place-items: center; }
+  .title-about, .touch .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 22); display: grid; place-items: center; }
   .title-version { bottom: calc(var(--px) * 10 + var(--bottom)); }
   .splash { top: 108%; left: 72%; transform: rotate(-12deg) scale(calc(1.15 * var(--fit, 1))); animation-name: splash-small; }
 

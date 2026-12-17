@@ -3,7 +3,7 @@
 //
 // sections: { name, checkpoint: the middle of the platform at its end (feet a half above), yaw: the way on from there,
 // floor: what the platform is made of, more: other cells that belong to it, steps }. A step is [x, y, z, block] or { cells: [[x, y, z], ...], block, ladder: the lowest and highest rung }.
-export const START = { plate: [-25, 55, 17], yaw: 90 };
+export const START = { plate: [-25, 55, 17], yaw: 25 };
 export const FINISH = { plate: [-9, 81, 32], floor: [[-10, 80, 30], [-7, 80, 33]] };
 
 const line = ([x0, y0, z0], [x1, y1, z1]) => {

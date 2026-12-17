@@ -19,6 +19,18 @@ const halfOf = ([x, y, z]) => { const type = cells.get(key(x, y, z)); return typ
 const look = (dx, dz, off = 0) => { camera.rotation.set(0, Math.atan2(-dx, -dz) + off, 0, "YXZ"); camera.updateMatrixWorld(); };
 const hold = (code, on) => { if (on) keys.add(code); else keys.delete(code); };
 const standsOn = (stop) => player.onGround && stop.cells.some(([x, y, z]) => Math.abs(pos.x - x) < 0.82 && Math.abs(pos.z - z) < 0.82 && Math.abs(pos.y - topOf([x, y, z])) < 0.02);
+const course = new Set(STOPS.flatMap(({ cells: own }) => own.map((cell) => key(...cell))));
+// On something that is not the course, as src/features/parkour.js sees it: that is a fall.
+function strayed() {
+  let other = false;
+  for (const dx of [0, 0.29, -0.29]) for (const dz of [0, 0.29, -0.29]) {
+    const id = key(Math.round(pos.x + dx), Math.round(pos.y - 0.51), Math.round(pos.z + dz));
+    if (!cells.get(id)?.solid) continue;
+    if (course.has(id)) return false;
+    other = true;
+  }
+  return other;
+}
 const isSlime = (stop) => stop.block === "slime_block";
 
 // The cells between which one jumps, the one that is nearer to where one comes from.
@@ -56,7 +68,7 @@ function attempt(from, to, { sprint, letGo, back, press }, off, before) {
     hold("Space", !before && tick === press);
     if ((before || tick >= press) && ++air >= letGo && !to.ladder) { hold("KeyW", false); hold("KeyS", back && vel.x * dx + vel.z * dz > 0.02); }
     player.tick();
-    if (pos.y < low) return false;
+    if (pos.y < low || (player.onGround && strayed())) return false;
     if (isSlime(to) && pos.y - topOf(b) < 0.05 && Math.abs(pos.x - b[0]) < 0.7 && Math.abs(pos.z - b[2]) < 0.7) return true;
     if ((before || tick > press) && standsOn(to)) return stop(to);
   }

@@ -51,7 +51,9 @@ function parkour(map) {
   };
   const near = (from, to) => from.cells.flatMap((a) => to.cells.map((b) => [Math.hypot(a[0] - b[0], a[2] - b[2]), a, b])).sort((a, b) => a[0] - b[0])[0];
   STOPS.forEach((to, i) => {
-    for (const [x, y, z] of to.cells) if (!to.start && !to.finish) for (let dx = -1; dx <= 1; dx += 1) for (let dz = -1; dz <= 1; dz += 1) for (let h = 1; h <= 4; h += 1) open(x + dx, y + h, z + dz);
+    // Beside and right under a step there is nothing to land on by mistake, around the slime least of all.
+    const r = to.block === "slime_block" ? 2 : 1;
+    for (const [x, y, z] of to.cells) if (!to.start && !to.finish) for (let dx = -r; dx <= r; dx += 1) for (let dz = -r; dz <= r; dz += 1) for (let h = -1; h <= 4; h += 1) open(x + dx, y + h, z + dz);
     if (!i || to.finish) return;
     const [far, a, b] = near(STOPS[i - 1], to), low = Math.min(a[1], b[1]), high = Math.max(a[1], b[1]);
     for (let k = 0; k <= far * 2; k += 1) {
@@ -63,6 +65,11 @@ function parkour(map) {
 
   const [px, py, pz] = START.plate;
   map.set(px, py, pz, "light_weighted_pressure_plate");
+  // From the landing behind the green gate three steps lead up to the plate, so nobody has to jump before the start.
+  for (let z = pz - 2; z <= pz; z += 1) {
+    for (const x of [px + 1, px + 2]) map.set(x, py - 2, z, "polished_andesite");
+    map.set(px + 1, py - 1, z, "polished_andesite_stairs[facing=west,half=bottom,shape=straight]");
+  }
   for (const { steps } of SECTIONS) for (const { cells, block, ladder } of steps) {
     for (const cell of cells) map.set(...cell, block);
     if (ladder) {

@@ -86,7 +86,8 @@ for (const ref of refs) {
 {
   const TILE = 16, ROW = 32, tiles = [], list = {};
   for (const ref of [...refs].filter((name) => name.startsWith("block/") && existsSync(`${from}/textures/${name}.png`)).sort()) {
-    const { data, info } = await sharp(`${from}/textures/${ref}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(`${from}/textures/${ref}.png`).toColourspace("srgb").ensureAlpha().raw({ depth: "uchar" }).toBuffer({ resolveWithObject: true });
+    if (info.channels !== 4) throw new Error(`build: ${ref}.png has ${info.channels} channels`);
     if (info.width !== TILE || info.height % TILE) continue;
     list[ref] = [tiles.length, info.height / TILE];
     for (let y = 0; y < info.height; y += TILE) tiles.push(data.subarray(y * TILE * 4, (y + TILE) * TILE * 4));
@@ -95,7 +96,8 @@ for (const ref of refs) {
   tiles.forEach((data, i) => {
     for (let y = 0; y < TILE; y += 1) data.copy(sheet, ((Math.floor(i / ROW) * TILE + y) * width + (i % ROW) * TILE) * 4, y * TILE * 4, (y + 1) * TILE * 4);
   });
-  await sharp(sheet, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, effort: 10 }).toFile(`${to}/textures/blocks.png`);
+  await sharp(sheet, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, palette: false }).toFile(`${to}/textures/blocks.png`); // no `effort`: that means 256 colours
+  if (!(await sharp(`${to}/textures/blocks.png`).ensureAlpha().raw().toBuffer()).equals(sheet)) throw new Error("build: blocks.png has lost colours");
   writeFileSync(`${to}/textures/blocks.json`, JSON.stringify(list));
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);

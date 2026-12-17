@@ -84,11 +84,12 @@ function ayalito(map, { sign }) {
   const code = ["#####", "#.#.#", "##.##", ".#.#.", "###.#"];
   code.forEach((row, i) => [...row].forEach((c, u) => map.set(26 + u, 59 - i, 19, c === "#" ? "black_concrete" : "white_concrete")));
   void store;
-  // A table with the routes in the eastern wing: machines are dots, the way between them is red.
-  map.fill([38, 53, 3], [43, 53, 8], (x, y, z) => ((x + z) % 2 ? "green_wool" : "lime_wool"));
-  for (const [x, z] of [[38, 4], [39, 4], [40, 4], [40, 5], [40, 6], [41, 6], [42, 6], [42, 5], [42, 4], [43, 4]]) map.set(x, 53, z, "red_wool");
-  for (const [x, z] of [[38, 4], [40, 6], [43, 4], [42, 8]]) map.set(x, 54, z, "dispenser[facing=west]");
-  map.set(39, 54, 7, "lantern"); map.set(42, 54, 3, "cup");
+  // A map of the routes on the floor of the eastern wing: machines stand on it, the way between them is red.
+  map.fill([37, 53, 6], [42, 53, 10], (x, y, z) => ((x + z) % 2 ? "green_wool" : "lime_wool"));
+  for (const [x, z] of [[38, 6], [38, 7], [38, 8], [39, 8], [40, 8], [41, 8], [42, 8], [42, 9], [40, 9], [40, 10]]) map.set(x, 53, z, "red_wool");
+  map.fill([37, 54, 6], [40, 56, 10], (x, y, z) => (/barrel|lantern|dispenser/.test(map.name(x, y, z) ?? "") ? null : undefined));
+  map.set(38, 54, 6, "dispenser[facing=south]"); map.set(42, 54, 9, "dispenser[facing=west]"); map.set(40, 54, 10, "dispenser[facing=north]");
+  map.set(37, 54, 10, "lantern"); map.set(41, 55, 7, "cup");
   lampPair(map, [17, 50, 4], [17, 50, 8], "z");
 }
 const lampPair = (map, a, b, axis) => { for (const p of [a, b]) if (!map.name(...p) && !map.name(p[0], p[1] + 1, p[2])) lamp(map, ...p, axis); };

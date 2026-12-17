@@ -15,13 +15,13 @@ export const WARPS = [
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "The career mine: ride a minecart past every job.", ru: "Шахта карьеры: вагонетка едет мимо каждой работы." } },
   { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [26, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "The forge cave. Every ore is a skill.", ru: "Кузница в пещере. Каждая руда — навык." } },
-  { id: "tower", section: "contact", icon: "writable_book", feet: [3, 80.5, 29], yaw: 180,
+  { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 30], yaw: 180,
     name: { en: "Contact", ru: "Контакты" }, text: { en: "The top of the tower: contacts, fireworks and elytra.", ru: "Вершина башни: контакты, салют и элитры." } },
   { id: "commits", section: "github", icon: "diamond", feet: [2, 28.5, -6], yaw: 180,
     name: { en: "Commits", ru: "Коммиты" }, text: { en: "A wall of ore deep below: one block for every day on GitHub.", ru: "Стена из руды глубоко внизу: каждый день на GitHub — один блок." } },
   { id: "spawn", icon: "campfire", feet: SPAWN.feet, yaw: SPAWN.yaw,
     name: { en: "Spawn", ru: "Спавн" }, text: { en: "Where everything begins.", ru: "Здесь всё начинается." } },
-  { id: "cats", game: true, icon: "cod", feet: [3, 52.5, 29], yaw: 0,
+  { id: "cats", game: true, icon: "cod", feet: [1, 52.5, 30], yaw: 0,
     name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "A warm house full of cats. They like fish.", ru: "Тёплый дом, полный кошек. Рыбу любят все." } },
   { id: "parkour", game: true, icon: "feather", feet: [-20, 54.5, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Over the edge of the island and the roofs, up to the tower.", ru: "По краю острова и крышам до самой башни. На время." } },
@@ -53,11 +53,11 @@ export const COUNTDOWN = { at: [10, 55, -14.49], width: 7, height: 3, yaw: 0 };
 export const HOUSES = [
   { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-16.49, 55.5, 4], width: 5, height: 2, yaw: 270 }, door: { feet: [-12, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
-  { project: "anilay", villager: { feet: [-4, 49.5, -17], yaw: 0 }, sign: { at: [-1, 55.5, -18.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-5, 49.5, -14], yaw: 200 } },
+  { project: "anilay", villager: { feet: [-4, 49.5, -17], yaw: 0 }, sign: { at: [-1, 55.5, -17.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-5, 49.5, -14], yaw: 200 } },
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-11, 54.5, -15.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
-  { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52.5, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
-  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-10.5, 53.5, 16.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-11, 49.5, 14], yaw: 0 } },
-  { project: "moodo", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54.5, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
+  { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
+  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-11, 49.5, 14], yaw: 0 } },
+  { project: "moodo", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
 ];
 
 // The forge under the eastern house. ores: one block to mine for every skill group, in the order of portfolio.skills.
@@ -106,7 +106,7 @@ export const MINE = {
 export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [2, 28.5, -6], yaw: 180 };
 
 // The tower: the top platform, the elytra, the launch button and where rockets start.
-export const TOWER = { feet: [3, 80.5, 29], yaw: 180, elytra: [0, 81, 28], button: [6, 82, 28], lectern: [3, 81, 34], jump: [3, 80.5, 22], rockets: [[-6, 92, 22], [13, 92, 22], [3, 102, 32]] };
+export const TOWER = { feet: [4, 80.5, 30], yaw: 180, elytra: [0, 81, 28], button: [6, 82, 28], lectern: [2, 81, 28], jump: [4, 80.5, 22], rockets: [[-6, 92, 22], [14, 92, 22], [4, 102, 32]] };
 
 // Twelve hidden presents: at = block of the chest, yaw = where its lock points.
 export const PRESENTS = [];
@@ -146,7 +146,14 @@ export const RANGE = { feet: [4, 51.5, -36], yaw: 180, targets: [[[-10, 53, -48]
 // Lucky blocks: places of the blocks.
 export const LUCKY = [];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
-export const CATS = { feet: [3, 52.5, 32], yaw: 0, spots: [], bowl: [3, 53, 33] };
+export const CATS = {
+  feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
+  spots: [
+    { feet: [-1, 52.75, 35], yaw: 180 }, { feet: [-3, 52.75, 35], yaw: 230 }, { feet: [-3, 52.75, 30], yaw: 300 }, { feet: [0, 53.1, 35], yaw: 90 },
+    { feet: [5, 52.75, 35], yaw: 180 }, { feet: [3, 52.75, 35], yaw: 180 }, { feet: [7, 52.75, 29], yaw: 0 }, { feet: [11, 52.75, 32], yaw: 90 },
+    { feet: [11, 54.5, 30], yaw: 90 }, { feet: [11, 56.5, 33], yaw: 90 }, { feet: [10, 56.5, 35], yaw: 180 }, { feet: [10, 54.56, 30], yaw: 60 }, { feet: [8, 55.56, 32], yaw: 0 }
+  ]
+};
 // The portal to childhood (old textures): corners of the opening, and where one comes out.
 export const PORTAL = { from: [23, 52, 25], to: [23, 54, 26], feet: [21, 51.5, 25], yaw: 90 };
 // The shrine of old horror stories: the block to light.

@@ -224,10 +224,8 @@ function face(yaw, pitch = 0) {
   player.pitch = THREE.MathUtils.degToRad(-pitch);
   camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
 }
-// An upright phone shows less to the sides: a little to the right there, then the tree and both countdowns are in view.
-const faceSpawn = () => face(SPAWN.yaw + (window.innerWidth < window.innerHeight ? 9 : 0));
 respawn();
-faceSpawn();
+face(SPAWN.yaw);
 
 // ---- Panels, things that can be used, and the features ----
 const reader = createReader({
@@ -340,7 +338,7 @@ let dead = false;
 function screenChanged(name) {
   menuOpen = name !== null;
   if (!ready) return;
-  if (!name && dead) { dead = false; respawn(); faceSpawn(); }
+  if (!name && dead) { dead = false; respawn(); face(SPAWN.yaw); }
   if (name === "title" && !playerView) { // not when a menu goes back to the title screen
     playerView = camera.quaternion.clone();
     reader.close();

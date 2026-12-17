@@ -1001,6 +1001,7 @@ button.cell { cursor: pointer; }
   .touch :is(.item-name, .action-bar) { bottom: calc(var(--over-pad) + var(--px) * 4); }
   /* From the top: buttons, a toast, the scoreboard with the chat at its left, the big letters, the time over the pad. */
   .touch .sidebar { top: calc(var(--top) + 60px + var(--px) * 34); transform: none; }
+  .touch .old-version { width: calc(var(--cx) - 66px); white-space: normal; } /* beside the buttons */
   .touch .big-title { top: 43%; }
   .touch:has(.sidebar.visible) .chat:not(.open) .chat-log { width: calc(100vw - var(--px) * 92); }
   .touch .toasts { top: calc(var(--top) + 60px); }

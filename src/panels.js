@@ -36,7 +36,7 @@ const SKILL_ICONS = ["item/enchanted_book", "item/painting", "block/furnace_fron
 const JOB_ICONS = ["item/brewing_stand", "item/ender_eye", "item/brush", "item/painting", "item/emerald", "item/wooden_pickaxe", "item/book"];
 const HOLD_ICON = "item/clock_00";
 // One block per day: the more contributions, the rarer the ore.
-const ORES = [[0, "block/stone"], [1, "block/coal_ore"], [3, "block/iron_ore"], [6, "block/gold_ore"], [10, "block/diamond_ore"]];
+export const ORES = [[0, "block/stone"], [1, "block/coal_ore"], [3, "block/iron_ore"], [6, "block/gold_ore"], [10, "block/emerald_ore"], [20, "block/diamond_ore"]];
 const FRAME = "gui/sprites/advancements/task_frame_unobtained", FRAME_LIT = "gui/sprites/advancements/task_frame_obtained";
 const WINDOW = "gui/advancements/window", SLOT = "gui/sprites/container/slot";
 const BUTTON = "gui/sprites/widget/button", BUTTON_LIT = "gui/sprites/widget/button_highlighted";

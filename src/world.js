@@ -491,6 +491,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       }
     }
   }
+  // Air does not get into stairs and slabs, but the wall behind them can be seen past them.
+  for (let pass = 0; pass < 3; pass += 1) {
+    const beside = [];
+    for (let i = layerSize; i < cells.length - layerSize; i += 1) if (cells[i] && !under[i] && !at(i).opaque && STEP.some((step) => under[i + step] === 1)) beside.push(i);
+    for (const i of beside) under[i] = 1;
+  }
   const isUnder = (q, type, i) => {
     if (type.opaque) return under[i + STEP[q.dir]] === 1;
     return under[i] === 1 || STEP.some((step) => under[i + step] === 1);
@@ -636,7 +642,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   // ---- Any other block can change as well: mined, opened, broken ----
   // What is baked into the big meshes is folded away for the block and its neighbours, and all of it is drawn
   // again into a small mesh of its own, one for every part of the world.
-  const patches = new Map(); // key -> { cells, under }
+  const patches = new Map(); // key -> { cells }
   const patched = new Set();
   const stateOf = (what) => (what === null ? 0 : typeof what === "number" ? what : (data.needs?.[what] ?? -2) + 1);
   function fold(cellsToFold) {
@@ -666,11 +672,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       const type = at(i);
       if (!type?.stopsLight) { // what was hidden in the rock gets the light of its neighbours
         sky[i] = Math.max(sky[i], ...STEP.map((s) => sky[i + s] - 1)); lamp[i] = Math.max(lamp[i], type?.emit ?? 0, ...STEP.map((s) => lamp[i + s] - 1));
+        if (!under[i] && STEP.some((s) => under[i + s] === 1)) under[i] = 1;
       }
       for (const step of [0, ...STEP]) {
         const j = i + step;
         if (step && !cells[j] && !patched.has(j)) continue;
-        const [a, b, c] = [j % sx, Math.floor(j / layerSize), Math.floor((j % layerSize) / sx)], key = `${a >> 4}|${b >> 4}|${c >> 4}|${under[j] === 1}`;
+        const [a, b, c] = [j % sx, Math.floor(j / layerSize), Math.floor((j % layerSize) / sx)], key = `${a >> 4}|${b >> 4}|${c >> 4}`;
         if (!patches.has(key)) patches.set(key, { cells: new Set() });
         patches.get(key).cells.add(j);
         redraw.add(key);
@@ -678,10 +685,11 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       }
     }
     fold(fresh);
+    whole = false; // faces towards the mine and towards the surface apart
     return [...redraw].map((key) => {
       builders = new Map();
       for (const i of patches.get(key).cells) if (at(i)) draw(at(i), i, i % sx + lo[0], Math.floor(i / layerSize) + lo[1], Math.floor((i % layerSize) / sx) + lo[2]);
-      return { key, parts: geometries().map((part) => ({ ...part, under: key.endsWith("true") })) };
+      return { key, parts: geometries() };
     });
   }
 

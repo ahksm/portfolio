@@ -21,7 +21,7 @@ export function travel(game) {
     fade.classList.add("show");
     window.setTimeout(() => {
       game.warp(warp.feet, warp.yaw);
-      if (audio.play) audio.play("teleport"); else audio.sfx("portal_travel", { volume: 0.45 });
+      audio.play("teleport");
       fade.classList.remove("show");
       busy = false;
       game.emit("travelled", warp);

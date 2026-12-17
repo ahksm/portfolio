@@ -23,8 +23,8 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     onGround: false, flying: false, gliding: false, inWater: false, climbing: false,
     hasElytra: false, sneaking: false, sprinting: false,
     vehicle: null, // { seat: Vector3 (where the feet are), prevSeat, tick(input) }
-    sprintLatch: false, touchActive: false, yaw: 0, pitch: 0,
-    tick, update, place, setFlying, tapJump, mount, dismount, boost, wantJump: false
+    sprintLatch: false, touchActive: false, yaw: 0, pitch: 0, between: 1,
+    tick, update, place, setFlying, tapJump, mount, dismount, boost, stuck: () => stuck(), wantJump: false
   };
   let lastJumpTap = 0, time = 0, hitWall = false, fallFrom = null;
   const look = new THREE.Vector3(), lerped = new THREE.Vector3();
@@ -51,7 +51,8 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     for (let i = 0; time >= TICK && i < MAX_TICKS_PER_FRAME; i += 1) { on.tick?.(); tick(); time -= TICK; }
     if (time > TICK) time = 0; // the tab was asleep
     // Between two ticks the camera glides, as in the game.
-    lerped.lerpVectors(player.prevPos, player.pos, Math.min(1, time / TICK));
+    player.between = Math.min(1, time / TICK); // how far this picture is from the last tick to the next
+    lerped.lerpVectors(player.prevPos, player.pos, player.between);
     camera.position.set(lerped.x, lerped.y + EYE_HEIGHT - (player.sneaking && !player.flying ? 0.12 : 0), lerped.z);
     if (player.pos.y < VOID_Y) on.fell();
   }

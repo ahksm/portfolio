@@ -43,11 +43,11 @@ for (const name of walk("assets/portfolio").filter((file) => !file.endsWith(".tx
 
 const from = "assets/minecraft";
 const to = `${out}/assets/minecraft`;
-if (!existsSync(`${from}/models/block-bundle.json`)) {
+if (!existsSync(`${from}/models/block-bundle.json`) || !existsSync(`${from}/sounds/sounds.json`)) {
   throw new Error(`${from} is empty: run "npm run fetch-assets" first`);
 }
 // Ship only the textures the site asks for, not the whole game.
-const source = readdirSync("src").filter((file) => file.endsWith(".js")).map((file) => readFileSync(`src/${file}`, "utf8")).join("\n");
+const source = walk("src").filter((file) => file.endsWith(".js")).map((file) => readFileSync(`src/${file}`, "utf8")).join("\n");
 const refs = new Set(["block/dirt", "block/water_still", "environment/sun", "environment/moon_phases", "font/ascii", "entity/banner_base"]);
 const modelNames = new Set();
 for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imported/models.json")]) {
@@ -66,6 +66,13 @@ for (const [, icon] of source.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\
 for (const [, icon] of source.matchAll(/\["(?:about|projects|experience|skills|contact|github)", "(\w+)"\]/g)) refs.add(`item/${icon}`);
 // Any quoted texture path in the code, such as "gui/sprites/widget/button".
 for (const [, path] of source.matchAll(/["'`]((?:block|item|gui|entity|environment|particle|font|misc)\/[\w/]+)["'`]/g)) refs.add(path);
+// Pictures in a row, written as `particle/big_smoke_${i}`.
+for (const [, dir, start] of source.matchAll(/`((?:block|item|gui|entity|environment|particle|font|misc)(?:\/\w+)*)\/(\w+_)\$\{/g)) {
+  if (!existsSync(`${from}/textures/${dir}`)) continue;
+  for (const file of readdirSync(`${from}/textures/${dir}`)) if (file.startsWith(start) && /^\d+\.png$/.test(file.slice(start.length))) refs.add(`${dir}/${file.slice(0, -4)}`);
+}
+// Pieces of blocks and items that particles.burst() throws around: "block:gold_block", "item:cod".
+for (const [, kind, name] of source.matchAll(/["'`](block|item):(\w+)["'`]/g)) refs.add(`${kind}/${name}`);
 for (const [, path] of [source, css, ...Object.values(pages)].join("\n").matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
 for (const file of readdirSync(`${from}/textures/entity/banner`)) refs.add(`entity/banner/${file.replace(/\.png$/, "")}`);
 
@@ -76,7 +83,9 @@ for (const ref of refs) {
   else if (!modelNames.has(ref)) absent.push(ref);
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
+cpSync(`${from}/models/entities.json`, `${to}/models/entities.json`);
 cpSync(`${from}/font/minecraft.woff2`, `${to}/font/minecraft.woff2`);
+cpSync(`${from}/sounds`, `${to}/sounds`, { recursive: true });
 console.log(`textures: ${refs.size - absent.length} from ${from}${absent.length ? `, not found: ${absent.join(", ")}` : ""}`);
 
 // ---- Addresses that change with the content, so browsers may keep the files for a year ----
@@ -92,9 +101,6 @@ const base = `/a/${digest.digest("hex").slice(0, 10)}`;
 mkdirSync(`${out}${base}`, { recursive: true });
 for (const dir of versioned) renameSync(`${out}/assets/${dir}`, `${out}${base}/${dir}`);
 const address = (text) => text.replaceAll("./assets/portfolio/resume.pdf", "/resume.pdf").replace(new RegExp(`(?:\\.{1,2})?/assets/(${versioned.join("|")})\\b`, "g"), `${base}/$1`);
-
-const manifest = `${out}${base}/sounds/audio-manifest.json`;
-writeFileSync(manifest, address(readFileSync(manifest, "utf8")));
 
 const replaceOnce = (text, find, replacement) => {
   if (text.split(find).length !== 2) throw new Error(`build: expected exactly one ${find} in index.html`);

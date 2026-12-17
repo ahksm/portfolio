@@ -51,7 +51,7 @@ function onSwitch(key, fn) {
 /**
  * sections: ids of the portfolio sections. play(): enter the world or go back to it.
  * showProject(index): show a project in the world. screenChanged(name): null while playing.
- * sound(name): "click", "toast" or "challenge".
+ * sound(name): "click", "toast", "toast_out" or "challenge".
  */
 export function createGui({ portfolio, sections, play, showProject, screenChanged, sound }) {
   const { projects } = portfolio;
@@ -345,7 +345,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       $("#toasts").append(toast.node);
       void toast.node.offsetWidth; // start the slide from outside the screen
       toast.node.classList.add("in");
-      sound(toast.sound);
+      sound("toast");
+      if (toast.sound !== "toast") sound(toast.sound);
       if (toast.time) setTimeout(() => hideToast(toast), toast.time);
     }
   }
@@ -360,6 +361,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   function hideToast(toast) {
     if (waiting.includes(toast)) waiting.splice(waiting.indexOf(toast), 1);
     toast.node.classList.add("out");
+    sound("toast_out");
     setTimeout(() => {
       toast.node.remove();
       if (shown.includes(toast)) shown[shown.indexOf(toast)] = undefined;
@@ -441,15 +443,33 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   // What a slot of the hotbar is for, in the game's tooltip above it.
   const cardNode = $("#card");
   let cardTimer = 0;
-  function card(name, text, hint) {
+  function card(name, text, hint, time = 5000) {
     showItemName("");
     cardNode.replaceChildren(el("p", { className: "name", textContent: name }), el("p", { textContent: text }), el("p", { className: "hint", textContent: hint }));
     cardNode.classList.add("visible");
     clearTimeout(cardTimer);
-    cardTimer = setTimeout(hideCard, 5000);
+    cardTimer = setTimeout(hideCard, time);
   }
   function hideCard() { clearTimeout(cardTimer); cardNode.classList.remove("visible"); }
   const actionBar = flash($("#toast"), 2000);
+
+  // The big letters of the game's /title. Times in ticks: how long it comes, stays and goes. color: of the title.
+  const [titleText, subtitleText] = $("#big-title").children;
+  let titleTimers = [];
+  function bigTitle(text, subtitle = "", { in: rise = 10, stay = 70, out = 20, color = "" } = {}) {
+    titleTimers.forEach(clearTimeout);
+    const node = $("#big-title"), room = window.innerWidth / guiPixel() - 12;
+    titleText.textContent = text; subtitleText.textContent = subtitle;
+    titleText.style.color = color;
+    // Four and two times the size of other text, less where the screen is too narrow.
+    const size = Math.max(1, Math.min(4, room / Math.max(1, textWidth(text)))), small = Math.max(1, Math.min(2, size, room / Math.max(1, textWidth(subtitle))));
+    node.style.setProperty("--big", size.toFixed(3)); node.style.setProperty("--small", small.toFixed(3));
+    const show = (opacity, ticks) => { node.style.transitionDuration = `${ticks * 50}ms`; node.style.opacity = opacity; };
+    show(0, 0);
+    void node.offsetWidth; // start from nothing
+    show(text || subtitle ? 1 : 0, rise);
+    titleTimers = [setTimeout(() => show(0, out), (rise + stay) * 50)];
+  }
 
   function updateXp() {
     const level = sections.filter((id) => progress.sections.includes(id)).length;
@@ -529,7 +549,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   return {
     get screen() { return screen; },
     get atTitle() { return atTitle; },
-    open, back, close, award, pageRead, openLink, linkOpened, setReading, chat, tutorial, showItemName, actionBar,
+    open, back, close, award, pageRead, openLink, linkOpened, setReading, chat, tutorial, showItemName, actionBar, title: bigTitle,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get cardShown() { return cardNode.classList.contains("visible"); },
     worldReady() { worldState("menu.singleplayer"); },

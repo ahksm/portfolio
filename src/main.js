@@ -146,6 +146,22 @@ for (const block of world.dynamic.values()) {
     world.group.add(state.group);
   }
 }
+// Puts other blocks into the world: [{ at: [x, y, z], to: a state of world.change }].
+const patches = new Map();
+function changeBlocks(list) {
+  for (const { key, parts } of world.change(list)) {
+    for (const mesh of patches.get(key) ?? []) {
+      mesh.removeFromParent(); mesh.geometry.dispose();
+      for (const group of [halves.above, halves.below]) { const i = group.indexOf(mesh); if (i >= 0) group.splice(i, 1); }
+      const i = glass.findIndex((pane) => pane.mesh === mesh); if (i >= 0) glass.splice(i, 1);
+    }
+    const meshes = parts.map(blockMesh);
+    patches.set(key, meshes);
+    if (meshes.length) world.group.add(...meshes);
+  }
+  halves.deep = undefined; // decide again what is drawn
+  renderer.shadowMap.needsUpdate = true;
+}
 scene.add(world.group);
 sky.setHeights(world.heights);
 sky.onShadowsNeeded(aimSun);
@@ -219,7 +235,7 @@ const reader = createReader({
     onPages: (count) => touch.setReading(count), // 0 = closed
     onPage(id, project) { emit("read", id, project); gui.pageRead(id, project); },
     openLink: gui.openLink,
-    click: (volume, pitch) => audio.ui("click", { volume, pitch })
+    click: (volume, pitch) => audio.ui(pitch > 1 ? "page" : "click") // turning a page is higher than a press
   }
 });
 scene.add(reader.root);
@@ -235,6 +251,7 @@ const game = {
   ticks: new Set(), frames: new Set(),
   onTick(fn) { game.ticks.add(fn); return () => game.ticks.delete(fn); }, // 20 times a second while the visitor plays
   onFrame(fn) { game.frames.add(fn); return () => game.frames.delete(fn); }, // fn(seconds since the last frame, seconds since the start)
+  // what features tell each other: snowball(at) where one has landed, bang(at) something loud, travelled(warp)
   // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered()
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
   emit, playing, respawn, face, showCard: () => showCard(),
@@ -249,6 +266,10 @@ const game = {
     block.states[name].group.visible = true;
     renderer.shadowMap.needsUpdate = true;
   },
+  changeBlocks,
+  // A mesh of a feature that hangs in the world; on the surface it is hidden together with it.
+  hang(mesh, y = mesh.position.y) { if (y > 47) { halves.above.push(mesh); halves.deep = undefined; } world.group.add(mesh); return mesh; },
+  now: () => Date.now(), // the clock of the world; checks set it to New Year's Eve
   capturePointer, releasePointer
 };
 for (const feature of features) await feature(game);
@@ -288,6 +309,7 @@ function screenChanged(name) {
   if (name === "title" && !playerView) { // not when a menu goes back to the title screen
     playerView = camera.quaternion.clone();
     reader.close();
+    audio.startMusic("title");
   }
   if (menuOpen) releasePointer();
 }
@@ -333,7 +355,8 @@ document.addEventListener("contextmenu", (event) => { if (!event.target.closest(
 
 // { icon, label(), use(), hold } and, for what needs explaining, card() -> { text, hint }.
 // The first press on a slot shows its card, the next one uses it. Things with `hold` stay in
-// the hand and work with the mouse button or a tap on the world.
+// the hand and work with the mouse button or a tap on the world: use(at) gets the place on the screen that was
+// tapped; first(target) says what they are meant for rather than for a click: a snowball goes into a face.
 const HOTBAR = [...game.warpItems, ...(game.items ?? [])].slice(0, 9);
 let selected = 0;
 gui.buildHotbar(HOTBAR, pressSlot);
@@ -357,9 +380,9 @@ function pressSlot(index) {
   if (index !== selected || (item.card && !gui.cardShown)) selectSlot(index);
   else if (!item.hold) useSlot(index);
 }
-function useSlot(index) {
+function useSlot(index, at) {
   if (gui.screen) return;
-  HOTBAR[index].use();
+  HOTBAR[index].use(at);
   emit("used", HOTBAR[index]);
 }
 
@@ -391,6 +414,7 @@ function useAt(at) {
   if (reader.open) return false;
   const found = interact.hit(at);
   if (!found.target) return false;
+  if (HOTBAR[selected].hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
   found.target.use(found);
   return true;
 }
@@ -484,7 +508,7 @@ function enterTouchMode() {
 function tapWorld(x, y) {
   if (reader.open) { if (!useAt(screenPoint(x, y))) reader.close(); return; }
   for (const [dx, dy] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) if (useAt(screenPoint(x + dx, y + dy))) return;
-  if (HOTBAR[selected].hold) useSlot(selected); // a tap on nothing throws the snowball in the hand
+  if (HOTBAR[selected].hold) useSlot(selected, screenPoint(x, y)); // a tap on nothing throws the snowball in the hand
 }
 
 // "Details" in the server list: the project's page in the world.
@@ -549,8 +573,8 @@ function point() {
   const onPanel = reader.update(delta, at);
   const found = at === null || reader.open ? null : interact.hit(at);
   const target = found?.target ?? null;
-  if (target !== pointedAt) { pointedAt = target; if (target?.label) gui.showItemName(target.label()); }
-  interact.showOutline(at === undefined ? found?.block : null);
+  if (target !== pointedAt) { pointedAt = target; if (target?.label) gui.showItemName(target.label()); target?.point?.(); }
+  interact.showOutline(at === undefined ? found?.block : null, target?.reach);
   crosshair.classList.toggle("interact", Boolean(onPanel || target) && at === undefined);
   canvas.style.cursor = (onPanel || target) && at ? "pointer" : "";
 }
@@ -588,6 +612,8 @@ function animate() {
 }
 
 ready = true;
+audio.music.festive = festive;
+audio.startMusic("title"); // heard from the first click on
 gui.worldReady();
 loading.finish();
 // For inspection and automated checks.

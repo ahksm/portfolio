@@ -3,3 +3,4 @@ work/qa/
 assets/minecraft/
 dist/
 .cloudflare/
+__pycache__/

@@ -648,6 +648,12 @@ a {
 .item-name.visible,
 .action-bar.visible { opacity: 1; transition-duration: 0s; }
 
+/* /title: the bottom of the big line is just above the middle of the screen, the small one below it. */
+.big-title { position: absolute; left: 0; right: 0; top: var(--cy); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0s linear; z-index: 44; }
+.big-title p { position: absolute; left: 0; right: 0; margin: 0; white-space: nowrap; font-size: calc(var(--px) * 8 * var(--k)); line-height: 1.25; text-shadow: calc(var(--px) * var(--k)) calc(var(--px) * var(--k)) 0 rgba(0, 0, 0, 0.75); }
+.big-title p:first-child { --k: var(--big, 4); bottom: 0; }
+.big-title p:last-child { --k: var(--small, 2); top: calc(var(--px) * 8); padding: 0 calc(var(--px) * 8); white-space: normal; text-wrap: balance; }
+
 /* What a slot of the hotbar is for: the game's item tooltip. */
 .item-card {
   position: absolute;
@@ -789,6 +795,8 @@ a {
 .touch-button .notes { position: relative; width: 24px; height: 24px; background-size: 24px 192px; image-rendering: pixelated; }
 .touch-button.off .notes { opacity: 0.55; }
 .touch-button.off .notes::after { content: ""; position: absolute; left: -3px; right: -3px; top: 11px; height: 3px; background: #ff5555; transform: rotate(-45deg); }
+.touch-ui.riding .touch-pad, .touch-ui.riding .touch-right, .touch-ui:not(.riding) .touch-exit, .touch-ui.reading .touch-exit { display: none; }
+.touch-exit { position: absolute; left: 50%; bottom: calc(var(--px) * 72 + env(safe-area-inset-bottom)); width: calc(var(--px) * 130); min-height: 44px; transform: translateX(-50%); pointer-events: auto; touch-action: manipulation; }
 .touch-reading { display: none; }
 .touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
 .touch-ui.reading .touch-reading { display: block; }
@@ -804,7 +812,7 @@ a {
 }
 
 /* Nothing lies over a panel while it is being read. */
-.reading :is(.chat, .action-bar, .item-name, .item-card, .stats, .toasts) { visibility: hidden; }
+.reading :is(.chat, .action-bar, .item-name, .item-card, .big-title, .stats, .toasts) { visibility: hidden; }
 
 /* ---------- The rest of the interface on touch screens ---------- */
 
@@ -893,3 +901,7 @@ a {
 /* The panel takes the pointer and draws its own arrows and cross. */
 .reading .crosshair,
 .touch-ui.reading .touch-reading { display: none; }
+
+/* A snowball in the face: the frozen rim of the game, melting away. */
+.frost { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: url("../assets/minecraft/textures/misc/powder_snow_outline.png") center / 100% 100%; image-rendering: pixelated; }
+.frost.melting { transition: opacity 2.2s ease-in 0.3s; }

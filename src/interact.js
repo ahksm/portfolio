@@ -15,6 +15,7 @@ export function createInteraction({ camera, world, touch }) {
   const outline = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
   outline.visible = false;
   let outlined = "";
+  let farthest = 8; // how far anything can be used from
 
   /**
    * A creature or a thing with a box around it that moves with `object`.
@@ -24,10 +25,13 @@ export function createInteraction({ camera, world, touch }) {
   function addTarget(target) {
     const full = { size: [1, 1, 1], offset: [0, 0, 0], reach: REACH, ...target };
     targets.add(full);
+    farthest = Math.max(farthest, full.reach);
     return () => targets.delete(full);
   }
-  // A block that can be used: { label(), use(hit), reach }. Returns a function that removes it.
+  // A block that can be used: { label(), use(hit), reach, point() }. Returns a function that removes it.
+  // point() is called when the crosshair reaches it, for what should be said in another place than label().
   function addBlock(x, y, z, options) {
+    farthest = Math.max(farthest, options.reach ?? 0);
     usable.set(key(x, y, z), { reach: REACH, ...options });
     return () => usable.delete(key(x, y, z));
   }
@@ -67,8 +71,10 @@ export function createInteraction({ camera, world, touch }) {
   function hit(screen = { x: 0, y: 0 }) {
     ray.setFromCamera(screen, camera);
     const far = touch ? TOUCH_REACH : REACH;
-    const block = blockAlong(ray.ray.origin, ray.ray.direction, Math.max(far, 8));
-    const wall = block ? block.distance + 0.05 : Infinity;
+    const block = blockAlong(ray.ray.origin, ray.ray.direction, Math.max(far, farthest));
+    // A creature can be touched through a flower or a tuft of grass in front of it, not through what has a use of its own.
+    const thin = block && !world.solidAt(block.x, block.y, block.z) && !usable.has(key(block.x, block.y, block.z));
+    const wall = block ? block.distance + (thin ? 1.2 : 0.05) : Infinity;
     let best = null;
     for (const target of targets) {
       if (target.object && !visible(target.object)) continue;
@@ -86,8 +92,8 @@ export function createInteraction({ camera, world, touch }) {
   function visible(object) { for (let o = object; o; o = o.parent) if (!o.visible) return false; return true; }
 
   // Draws the outline around a block that `hit` has found, or hides it.
-  function showOutline(block) {
-    if (!block || block.distance > REACH) { outline.visible = false; return; }
+  function showOutline(block, reach = REACH) {
+    if (!block || block.distance > Math.max(reach, REACH)) { outline.visible = false; return; }
     const name = `${key(block.x, block.y, block.z)} ${block.name}`;
     if (name !== outlined) {
       outlined = name;

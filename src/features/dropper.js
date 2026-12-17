@@ -52,8 +52,8 @@ export function dropper(game) {
   const top = (run) => { run.warp([DROPPER.start[0], DROPPER.start[1], DROPPER.start[2]], 180); };
   const def = game.games.add({
     id: "dropper", name: TEXT.name, award: "dropper", won: TEXT.won, backName: TEXT.back,
-    begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); announce(run); },
-    enter(run) { run.hold = true; top(run); },
+    begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); }, // no title: whoever has just jumped has to see the hole
+    enter(run) { run.hold = true; top(run); announce(run); },
     back: top,
     rows: (run) => [[pick(TEXT.level), `${run.level + 1}/${LEVELS.length}`], [pick(TEXT.falls), run.falls]],
     tick,
@@ -61,7 +61,7 @@ export function dropper(game) {
     end() { player.air = 1; show(0); tag(); }
   });
   function announce(run) {
-    gui.title(`${pick(TEXT.level)} ${run.level + 1}`, run.level ? pick(LEVELS[run.level].name) : pick(TEXT.aim), { in: 3, stay: 26, out: 10, color: "#ffff55" });
+    gui.title(`${pick(TEXT.level)} ${run.level + 1}`, run.level ? pick(LEVELS[run.level].name) : pick(TEXT.aim), { in: 2, stay: 18, out: 6, color: "#ffff55" });
   }
 
   function tick(run) {

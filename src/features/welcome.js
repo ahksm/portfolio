@@ -42,7 +42,7 @@ export function welcome(game) {
 
   function showTutorialStep() {
     const step = TUTORIAL[tutorial.step];
-    if (gui.screen || tutorial.shown || progress.tutorialDone) return;
+    if (gui.screen || tutorial.shown || progress.tutorialDone || game.games?.running) return;
     if (!step) {
       progress.tutorialDone = true;
       saveProgress();
@@ -52,6 +52,11 @@ export function welcome(game) {
     const text = (key) => (game.isTouch && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
     gui.tutorial(step.toast, text(`tutorial.${step.id}`), text(`tutorial.${step.id}.text`));
   }
+
+  // Whoever plays is not taught anything; the hint comes back afterwards.
+  game.on("game", (_, what) => {
+    if (what === "start") { if (tutorial.shown) { gui.tutorial(null); tutorial.shown = false; } } else window.setTimeout(showTutorialStep, 6000);
+  });
 
   for (const event of ["read", "touched"]) game.on(event, () => { tutorial.talked = true; });
 

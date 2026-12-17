@@ -81,9 +81,18 @@ export function companion(game) {
     return Boolean(behind);
   }
 
-  let side = 1, dodge = 0, check = 0;
+  let side = 1, dodge = 0, check = 0, away = false;
   allay.think = (delta) => {
-    const far = pos.distanceTo(player.pos), playing = game.games?.running, busy = player.vehicle || player.gliding || player.flying || playing;
+    const playing = Boolean(game.games?.running);
+    if (playing !== away) { // no spectators: in a mini-game every block ahead counts
+      away = playing;
+      if (!away) pos.copy(beside(side));
+      particles.burst("poof", pos, { count: 8, spread: 0.2, size: 0.6 });
+      goal.copy(pos); speed.set(0, 0, 0); mode = "beside";
+      allay.object.visible = !away;
+    }
+    if (away) return;
+    const far = pos.distanceTo(player.pos), busy = player.vehicle || player.gliding || player.flying;
     left -= delta; search -= delta; check -= delta; dance -= delta; dodge -= delta;
 
     if (mode === "beside" && left < 0 && stop && !busy && !reader.open && visitor.calm) {
@@ -104,8 +113,7 @@ export function companion(game) {
       if (Math.hypot(player.pos.x - x, player.pos.y - y, player.pos.z - z) < 3.5) { mode = "beside"; left = 20; dance = 2.5; } // here it is
     } else {
       const place = beside(side);
-      if (playing) place.set(player.pos.x + Math.sin(player.yaw) * 2.6, player.pos.y + 1.9, player.pos.z + Math.cos(player.yaw) * 2.6); // out of sight: every block ahead counts now
-      else if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no room: behind the visitor
+      if (!free(place)) { const other = beside(-side); if (free(other)) side = -side; else place.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no room: behind the visitor
       // It stays where it is while the visitor stands and looks around.
       if (goal.distanceTo(place) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(place);
     }

@@ -25,6 +25,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     vehicle: null, // { seat: Vector3 (where the feet are), prevSeat, tick(input) }
     sprintLatch: false, touchActive: false, yaw: 0, pitch: 0, between: 1,
     canFly: true, noclip: false, // the game modes, src/features/powers.js
+    autoJump: true, air: 1, // mini-games: no jumps but one's own, and how well one steers in the air
     effects: { speed: 0, jump: 0, slowFalling: false }, // levels as in the game, 0 = none
     tick, update, place, setFlying, tapJump, mount, dismount, boost, stuck: () => stuck(), wantJump: false
   };
@@ -75,6 +76,17 @@ export function createPlayer({ camera, keys, touch, world, on }) {
 
   const nameAt = (x, y, z) => world.nameAt(Math.round(x), Math.round(y), Math.round(z)) ?? "";
 
+  // The block that carries the feet: of all those under them the one whose middle is nearest, as in the game.
+  function support({ x, y, z }) {
+    let found = "", nearest = Infinity;
+    const h = Math.round(y - 0.51), wide = HALF * 0.99;
+    for (let cx = Math.round(x - wide); cx <= Math.round(x + wide); cx += 1) for (let cz = Math.round(z - wide); cz <= Math.round(z + wide); cz += 1) {
+      const far = (cx - x) ** 2 + (cz - z) ** 2;
+      if (far < nearest && world.solidAt(cx, h, cz)) { nearest = far; found = world.nameAt(cx, h, cz); }
+    }
+    return found;
+  }
+
   function tick() {
     const { pos, vel } = player;
     player.prevPos.copy(pos);
@@ -110,11 +122,11 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     if (wet) { swim(go, body, head); return; }
 
     const ground = player.onGround;
-    const under = ground ? nameAt(pos.x, pos.y - 0.51, pos.z) : "";
+    const under = ground ? support(pos) : "";
     const slip = ground ? SLIPPERY[under] ?? 0.6 : 1;
     const friction = 0.91 * slip;
     const pace = (go.sneak ? 0.3 : go.sprint ? 1.3 : 1) * (1 + 0.2 * player.effects.speed);
-    const accel = ground ? 0.1 * pace * (0.21600002 / (slip * slip * slip)) : 0.02 * (go.sprint ? 1.3 : go.sneak ? 0.3 : 1);
+    const accel = ground ? 0.1 * pace * (0.21600002 / (slip * slip * slip)) : 0.02 * (go.sprint ? 1.3 : go.sneak ? 0.3 : 1) * player.air;
 
     // Keeps jumping while the key is held, as the game does.
     if ((player.wantJump || go.jump) && ground) {
@@ -138,7 +150,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     if (Math.abs(vel.z) < 1e-4) vel.z = 0;
 
     // Fingers have enough to do: single blocks are jumped by themselves, as in Pocket Edition.
-    if (player.touchActive && player.onGround && go.moving && !go.sneak && ledgeAhead(go.x, go.z)) player.wantJump = true;
+    if (player.touchActive && player.autoJump && player.onGround && go.moving && !go.sneak && ledgeAhead(go.x, go.z)) player.wantJump = true;
   }
 
   // Moves by the velocity, one axis after the other, with a step-up of 0.6 blocks.
@@ -149,7 +161,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     if (sweep("y", vel.y)) {
       if (vel.y < 0) {
         player.onGround = true;
-        const under = nameAt(pos.x, pos.y - 0.51, pos.z);
+        const under = support(pos);
         const height = fallFrom === null ? 0 : fallFrom - pos.y;
         if (height > 0.9) on.landed?.(height, under);
         if (under === "slime_block" && falling < -0.2 && !go.sneak) { vel.y = -falling * 0.95; player.onGround = false; hitWall = false; walk(go, wasOnGround); vel.y += 0.08; return; }

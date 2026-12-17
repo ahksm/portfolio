@@ -63,6 +63,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   let screen = "title"; // "title", a key of SCREENS, or null while playing
   const trail = []; // the screens behind this one
   let atTitle = true;
+  let extras = () => []; // more buttons for the pause menu: [[label, run], ...]
   let leaving = null; // what a screen of somebody else's wants to know when it goes
   const box = createChat({
     root: $("#chat"), textWidth, touch: document.body.classList.contains("touch"), click,
@@ -158,6 +159,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       el("div", { className: "pause-menu" },
         el("h2", { textContent: t("menu.game") }),
         button(t("menu.returnToGame"), play, { className: "wide" }),
+        ...extras().map(([label, run]) => button(label, () => { play(); run(); }, { className: "wide" })),
         opens("advancements", t("gui.advancements"), "half"),
         opens("stats", t("gui.stats"), "half"),
         opens("servers", t("menu.projects"), "half"),
@@ -540,6 +542,20 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     titleTimers = [setTimeout(() => show(0, out), (rise + stay) * 50)];
   }
 
+  // The scoreboard at the right side as servers have it: white names, yellow numbers, the address below.
+  // rows: [[name, value], ...], an empty row is a gap; null puts it away.
+  const side = $("#sidebar");
+  function sidebar(heading, rows = []) {
+    side.classList.toggle("visible", Boolean(heading));
+    if (!heading) return;
+    if (side.dataset.shape !== `${heading}|${rows.map(([name]) => name).join("|")}`) {
+      side.dataset.shape = `${heading}|${rows.map(([name]) => name).join("|")}`;
+      side.replaceChildren(el("h2", { textContent: heading }), ...[[], ...rows, []].map(([name = ""]) => el("p", {}, el("span", { textContent: name }), el("b", {}))), el("p", { className: "address", textContent: "akasymov.com" }));
+    }
+    const values = side.querySelectorAll("b");
+    rows.forEach(([, value = ""], i) => { const node = values[i + 1]; if (node.textContent !== String(value)) node.textContent = value; });
+  }
+
   function updateXp() {
     const level = sections.filter((id) => progress.sections.includes(id)).length;
     const seen = projects.filter(({ slug }) => progress.projects.includes(slug)).length;
@@ -622,7 +638,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     open, back, close, toTitle, award, pageRead, openLink, askLink, linkOpened, setReading, tutorial, box, chat: box.add,
     // A screen of a feature: build() returns its elements, left() runs when it goes.
     addScreen(name, build, left) { SCREENS[name] = () => { if (left) leaving = left; return build({ button, el, texture }); }; },
-    showItemName, actionBar, title: bigTitle,
+    pauseButtons(fn) { extras = fn; },
+    showItemName, actionBar, title: bigTitle, sidebar,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get cardShown() { return cardNode.classList.contains("visible"); },
     worldReady() { worldState("menu.singleplayer"); },

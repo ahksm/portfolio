@@ -34,7 +34,7 @@ const isPane = (n) => /glass_pane$/.test(n);
 const isWater = (n) => n === "water" || /^bubble_column/.test(n);
 const isFluid = (n) => n === "lava" || isWater(n);
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$/.test(n);
 const isCanopy = (n) => /_leaves$|^pink_wool$|_stained_glass$/.test(n);
 
 // How much light a block gives, 0..15, as in the game.
@@ -270,11 +270,12 @@ function modelQuads({ elements, textures }, rx, ry, uvLock, lift) {
   return quads;
 }
 
-// Collision boxes of a model, in cell units around the centre.
-function modelBoxes(model, rx, ry, tall) {
+// Collision boxes of a model, in cell units around the centre. Also used by work/check-parkour.mjs.
+export function modelBoxes(model, rx, ry, tall) {
   return model.elements.map(({ from, to }) => {
     const a = rotate(rotate(from.map((v) => v - 8), "x", -rx), "y", -ry), b = rotate(rotate(to.map((v) => v - 8), "x", -rx), "y", -ry);
-    const lo = a.map((v, i) => Math.min(v, b[i]) / PX), hi = a.map((v, i) => Math.max(v, b[i]) / PX);
+    const whole = (v) => Math.round(v * 1e4) / 1e4 / PX; // turning leaves crumbs behind the comma
+    const lo = a.map((v, i) => whole(Math.min(v, b[i]))), hi = a.map((v, i) => whole(Math.max(v, b[i])));
     if (tall) { lo[1] = -0.5; hi[1] = 1; } // fences and walls cannot be jumped
     return [...lo, ...hi];
   });
@@ -288,7 +289,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^bush$|hanging_roots|spore_blossom|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -334,7 +335,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
         if (isWater(name)) { if (!canopy && name === "water") cells[i] = ICE; break; }
         if (isThin(name)) continue;
         const slab = /_slab$/.test(name) && type.props?.type === "bottom";
-        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$/.test(name);
+        const bare = isFluid(name) || emission(name, type.props) || /_stairs$|ice$|^snow|^magma_block$|^dirt_path$|^slime_block$/.test(name);
         if (!bare && !cells[i + layerSize]) {
           const n = noise(x, z, 5), fine = noise(x + 91, z + 17, 1.7);
           const keep = /glass$/.test(name) ? fine > 0.55 : name === "pink_wool" ? fine > 0.3 : canopy ? n > 0.3 : true;
@@ -625,7 +626,10 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
 
   // The map as the player's body and eyes meet it; changing blocks lie over the fixed ones.
   const overlay = new Map(); // cell -> type or null
+  const loose = new Map(); // blocks of the games, inside the world and out over the void (src/blocks.js): spot -> type
+  const spot = (x, y, z) => (x + 512) + (y + 512) * 1024 + (z + 512) * 1048576;
   const typeAt = (x, y, z) => {
+    if (loose.size) { const put = loose.get(spot(x, y, z)); if (put) return put; }
     if (!inside(x, y, z)) return null;
     const i = index(x, y, z), changed = overlay.get(i);
     return changed === undefined ? at(i) : changed;
@@ -662,6 +666,27 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       position.needsUpdate = true;
     }
   }
+  // One block by itself around the origin, in full light: [{ kind, geometry }]. The light comes with every copy of it.
+  function shape(state) {
+    const type = palette[stateOf(state) - 1], made = new Map(), full = [1, 0, 1];
+    if (!type) { console.warn("no such block:", state); return []; }
+    const faces = type.glass || type.pane ? GLASS_FACES.map((f) => (type.pane ? { ...f, pos: f.pos.map(([a, b, c]) => [a / 8, b, c / 8]) } : f)) : type.quads;
+    for (const q of faces) {
+      const info = type.ctm ?? layers.info.get(q.tex), tile = type.ctm ? 15 : 0; // glass with a frame on every side
+      if (!made.has(info.alpha)) made.set(info.alpha, new Builder());
+      const b = made.get(info.alpha);
+      b.grow();
+      for (let k = 0; k < 4; k += 1) b.vertex(q.pos[k], q.normal, q.uv[k], info.layer + tile, tile ? 1 : info.frames, type.ctm ? 3 : 0, type.emit, full, q.shade, q.tint ? type.tint : WHITE);
+      b.quad(false, 0);
+    }
+    return [...made].map(([kind, b]) => ({ kind, geometry: b.geometry() }));
+  }
+  // Puts a block of the games into the way of the player, or takes it out (null). Draws nothing.
+  function putLoose(x, y, z, state) {
+    const type = state === null ? null : palette[stateOf(state) - 1];
+    if (type) loose.set(spot(x, y, z), type); else loose.delete(spot(x, y, z));
+    return type;
+  }
   /**
    * list: [{ at: [x, y, z], to }], to: a state from data.needs ("deepslate_coal_ore"), a number from stateAt(), or null for air.
    * Returns [{ key, parts }]: the meshes that take the place of those returned under the same key before.
@@ -697,7 +722,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
 
   return {
-    group: new THREE.Group(), texture: layers.texture(), parts, effects, dynamic, setState, lightAt, change,
+    group: new THREE.Group(), texture: layers.texture(), parts, effects, dynamic, setState, lightAt, change, shape, putLoose,
     // What to give change() to bring a block back, and what a door or gate turns into (undefined: it does not move).
     stateAt: (x, y, z) => cells[index(x, y, z)], twinOf: (x, y, z) => twins.get(cells[index(x, y, z)]),
     propsAt: (x, y, z) => typeAt(x, y, z)?.props ?? {},

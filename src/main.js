@@ -5,6 +5,7 @@ import { PointerLockControls } from "../node_modules/three/examples/jsm/controls
 import { AudioEngine } from "./audio.js";
 import { buildBanners } from "./banners.js";
 import { createModelBaker } from "./blockmodels.js";
+import { createBlocks } from "./blocks.js";
 import { createEffects } from "./effects.js";
 import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
@@ -252,24 +253,37 @@ const game = {
   onTick(fn) { game.ticks.add(fn); return () => game.ticks.delete(fn); }, // 20 times a second while the visitor plays
   onFrame(fn) { game.frames.add(fn); return () => game.frames.delete(fn); }, // fn(seconds since the last frame, seconds since the start)
   // what features tell each other: snowball(at) where one has landed, bang(at) something loud, travelled(warp)
-  // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered()
+  // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered(), left() to the title screen
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
   // touched(target): a creature, a thing or a block has been used; entered(), used(item), slot(item), gamemode(mode), key(code, event): a key nothing else has taken
   emit, playing, respawn, face, showCard: () => showCard(), selectSlot: (index) => selectSlot(index),
   // Puts a thing into the first free slot; false if there is none.
   addToHotbar(item) {
-    const slot = HOTBAR.findIndex((other, i) => !other && i < 8);
+    const bar = ownThings?.items ?? HOTBAR, slot = bar.findIndex((other, i) => !other && i < 8);
     if (slot < 0) return false;
-    HOTBAR[slot] = item;
+    bar[slot] = item;
     gui.buildHotbar(HOTBAR, pressSlot);
     gui.selectSlot(selected);
     return true;
+  },
+  // A mini-game brings its own nine slots, as on any server; null gives the visitor's things back.
+  lendHotbar(items, slot = 0) {
+    if (!items && !ownThings) return;
+    ownThings ??= { items: HOTBAR.slice(), selected };
+    const next = items ?? ownThings.items;
+    for (let i = 0; i < HOTBAR.length; i += 1) HOTBAR[i] = next[i];
+    selected = items ? slot : ownThings.selected;
+    if (!items) ownThings = null;
+    gui.hideCard();
+    gui.buildHotbar(HOTBAR, pressSlot);
+    gui.selectSlot(selected);
+    emit("slot", HOTBAR[selected]);
   },
   // /kill: the screen everybody knows, then the spawn.
   die() { dead = true; audio.play("hurt"); gui.chat(t("death.kill", t("chat.player"))); gui.open("death"); },
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
-  warp(feet, yaw) { player.place(...feet); if (yaw !== undefined) face(yaw); },
+  warp(feet, yaw, pitch = 0) { player.place(...feet); if (yaw !== undefined) face(yaw, pitch); },
   // Puts a changing block (data.dynamic) into one of its states.
   setBlock(id, name) {
     const before = world.dynamic.get(id)?.state, block = world.setState(id, name);
@@ -279,6 +293,7 @@ const game = {
     renderer.shadowMap.needsUpdate = true;
   },
   changeBlocks,
+  blocks: createBlocks({ world, materials, group: world.group }),
   // A mesh of a feature that hangs in the world; on the surface it is hidden together with it.
   hang(mesh, y = mesh.position.y) { if (y > 47) { halves.above.push(mesh); halves.deep = undefined; } world.group.add(mesh); return mesh; },
   now: () => Date.now(), // the clock of the world; checks set it to New Year's Eve
@@ -324,6 +339,7 @@ function screenChanged(name) {
     playerView = camera.quaternion.clone();
     reader.close();
     audio.startMusic("title");
+    emit("left");
   }
   if (menuOpen) releasePointer();
 }
@@ -377,6 +393,7 @@ document.addEventListener("contextmenu", (event) => { if (!event.target.closest(
 // compass in the last one.
 const HOTBAR = Array.from({ length: 9 }, (_, i) => (i === 8 ? game.compass : [...game.warpItems, ...(game.items ?? [])][i]));
 let selected = 0;
+let ownThings = null; // the visitor's hotbar while a mini-game has lent another one
 gui.buildHotbar(HOTBAR, pressSlot);
 gui.selectSlot(0);
 game.hotbar = HOTBAR;
@@ -619,6 +636,7 @@ function animate() {
   const time = clock.elapsedTime;
   if (gui.atTitle) titleCamera(time); else player.update(delta);
   for (const fn of game.frames) fn(delta, time);
+  game.blocks.update(delta);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
   sky.update(delta, world.lightAt(camera.position.x, camera.position.y, camera.position.z)[0]);

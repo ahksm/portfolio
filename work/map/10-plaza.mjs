@@ -40,7 +40,7 @@ export default function plaza(map) {
   roofs(map);
   // Over the streets: warm lanterns all year, coloured lights for the holiday.
   for (const [x, y, z, axis] of [[-13, 58, -3, "x"], [-13, 58, 9, "x"], [15, 58, -1, "x"], [15, 58, 9, "x"], [-3, 58, -15, "z"], [5, 58, 18, "z"]]) string(map, [x, y, z], axis, { lights: "lanterns", sag: 2.2 });
-  for (const [x, y, z, axis] of [[-13, 59, 0, "x"], [-13, 60, 6, "x"], [-13, 59, 12, "x"], [15, 59, -4, "x"], [15, 60, 3, "x"], [15, 59, 12, "x"], [-5, 60, -14, "z"], [7, 60, -14, "z"], [-4, 60, 18, "z"], [1, 60, 18, "z"]]) string(map, [x, y, z], axis, { sag: 3 });
+  for (const [x, y, z, axis] of [[-13, 59, 0, "x"], [-13, 60, 6, "x"], [-13, 59, 12, "x"], [15, 59, -4, "x"], [15, 60, 3, "x"], [15, 59, 12, "x"], [-5, 60, -14, "z"], [-4, 60, 18, "z"], [1, 60, 18, "z"]]) string(map, [x, y, z], axis, { sag: 3 });
 }
 
 function tree(map) {
@@ -101,6 +101,9 @@ function countdown(map) {
   const [x0, low, zf] = COUNTDOWN.at, z = Math.round(zf - 0.5), half = (COUNTDOWN.width - 1) / 2, h = (COUNTDOWN.height - 1) / 2;
   const top = BIRTHDAY.at[1] + (BIRTHDAY.height - 1) / 2;
   map.fill([x0 - half - 1, 50, z - 1], [x0 + half + 1, top + 2, z + 1], (a, b, c) => (/leaves|log|wood/.test(map.name(a, b, c) ?? "") ? null : undefined));
+  // The old street lamp in front of them moves to their right.
+  for (let y = 50; y <= 54; y += 1) for (let x = 10; x <= 12; x += 1) for (let c = -13; c <= -11; c += 1) if (/anvil|cobblestone_wall|oak_trapdoor|glowstone/.test(map.name(x, y, c) ?? "")) map.set(x, y, c, null);
+  lamp(map, x0 + half + 3, 50, z, "z");
   for (const s of [-1, 1]) map.fill([x0 + s * (half + 1), 50, z], [x0 + s * (half + 1), top + 1, z], "stripped_dark_oak_log");
   map.fill([x0 - half, low - h - 1, z], [x0 + half, low - h - 1, z], "dark_oak_slab[type=top]");
   map.fill([x0 - half, low - h, z], [x0 + half, top, z], "black_concrete");

@@ -84,6 +84,7 @@ const key = (x, y, z) => `${x},${y},${z}`;
 const cells = new Map(base.blocks.map(([x, y, z, p]) => [key(x - cx, y - cy, z - cz), p]));
 const festive = new Map();
 const dynamic = new Map();
+const needed = new Map(); // state -> palette index
 const touched = { base: new Set(), festive: new Set() }; // cells the map files have set
 let decorating = false;
 
@@ -118,6 +119,8 @@ export const map = {
     dynamic.set(id, { id, at, states: Object.fromEntries(Object.entries(states).map(([name, state]) => [name, state === null ? -1 : paletteIndex(state)])), initial });
   },
   define,
+  // Blocks that only the code of the site uses (src/features/): the world knows them although they stand nowhere.
+  need(...states) { for (const state of states) needed.set(state, paletteIndex(state)); },
   // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.
   // It stands open at first, so that a house is never locked. facing: where someone looks who walks in. Returns what places.DOORS wants.
   door(id, [x, y, z], kind, facing, hinge = "left", initial = "open") {
@@ -217,12 +220,21 @@ const use = (p) => { if (p < 0) return -1; if (!used.has(p)) { used.set(p, compa
 const rows = (cellMap) => [...cellMap].map(([k, p]) => { const [x, y, z] = k.split(",").map(Number); return [x + cx, y + cy, z + cz, use(p)]; });
 const blocks = rows(cells), decorations = rows(festive);
 const changing = [...dynamic.values()].map((d) => ({ ...d, states: Object.fromEntries(Object.entries(d.states).map(([name, p]) => [name, use(p)])) }));
+const needs = Object.fromEntries([...needed].map(([state, p]) => [state, use(p)]));
+// Every door, trapdoor and gate that a hand can move, and what it turns into.
+const toggles = [];
+for (const entry of [...compact]) {
+  if (!entry.props?.open || !/_(door|trapdoor|fence_gate)$/.test(entry.name) || /^iron/.test(entry.name)) continue;
+  const props = { ...entry.props, open: entry.props.open === "true" ? "false" : "true" };
+  const twin = compact.findIndex((e) => e.name === entry.name && e.props && Object.keys({ ...props, ...e.props }).every((k) => e.props[k] === props[k]));
+  toggles.push([compact.indexOf(entry), twin >= 0 ? twin : use(paletteIndex(`${entry.name}[${Object.entries(props).map((pair) => pair.join("=")).join()}]`))]);
+}
 const all = [...blocks, ...decorations, ...changing.map(({ at: [x, y, z] }) => [x + cx, y + cy, z + cz])];
 const bounds = { lo: [0, 1, 2].map((i) => all.reduce((m, b) => Math.min(m, b[i]), Infinity)), hi: [0, 1, 2].map((i) => all.reduce((m, b) => Math.max(m, b[i]), -Infinity)) };
 const keep = {}, want = (name) => { const k = strip(name); if (keep[k] || !models[k]) return; keep[k] = models[k]; if (models[k].parent) want(models[k].parent); };
 for (const { parts } of compact) for (const { model } of parts) want(model);
 for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_block_snow", "block/ice"]) { addModel(name); want(name); } // src/world.js
 
-writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing }));
+writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles }));
 writeFileSync("assets/imported/models.json", JSON.stringify(keep));
 console.log(`${blocks.length} blocks, ${compact.length} kinds, ${Object.keys(keep).length} models, from ${bounds.lo.map((v, i) => v - base.center[i])} to ${bounds.hi.map((v, i) => v - base.center[i])}`);

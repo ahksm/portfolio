@@ -96,6 +96,7 @@ export const progress = {
   sections: saved.sections ?? [],
   projects: saved.projects ?? [],
   days: saved.days ?? [],
+  presents: saved.presents ?? [], // numbers of the opened ones
   tutorialDone: saved.tutorialDone ?? false,
   stats: { time: 0, distance: 0, jumps: 0, falls: 0, links: 0, ...saved.stats }
 };

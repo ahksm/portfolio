@@ -72,7 +72,7 @@ export function welcome(game) {
     tutorial.turned += camera.quaternion.angleTo(tutorial.view);
     tutorial.view.copy(camera.quaternion);
     if (player.flying) gui.award("fly");
-    if (performance.now() - lastInput > 60000) gui.award("idle");
+    if (performance.now() - lastInput > 60000 && !player.vehicle) gui.award("idle");
     unsaved += delta;
     if (unsaved > 20) { unsaved = 0; saveProgress(); }
 

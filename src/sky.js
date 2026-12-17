@@ -13,6 +13,7 @@ export const light = {
   uNight: { value: 0 },
   uFog: { value: 0.0035 },
   uWind: { value: 1 },
+  uFlash: { value: new THREE.Color(0, 0, 0) }, // a firework lights up the island for a moment (src/features/fireworks.js)
   uCave: { value: 0 } // 1 deep underground, where the distance is dark instead of bright
 };
 
@@ -30,7 +31,7 @@ const COLORS = ["uSunColor", "uSkyLight", "uGroundLight", "uLampColor", "uZenith
 
 // The sky colour in a direction; also used for fog and reflections.
 export const SKY_GLSL = /* glsl */`
-uniform vec3 uSunDir, uSunColor, uSkyLight, uGroundLight, uLampColor, uZenith, uHorizon, uGlow;
+uniform vec3 uSunDir, uSunColor, uSkyLight, uGroundLight, uLampColor, uZenith, uHorizon, uGlow, uFlash;
 uniform float uTime, uNight, uFog, uCave;
 vec3 skyColor(vec3 d) {
   float h = max(d.y, 0.0);
@@ -138,7 +139,7 @@ void main() {
   #endif
   direct *= getShadowMask() * smoothstep(0.15, 0.5, sky) * mix(0.6, 1.0, ao);
   float open = pow(sky, 1.7);
-  vec3 ambient = mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) * open;
+  vec3 ambient = (mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) + uFlash) * open;
   ambient *= 0.82 + 0.18 * abs(n.z) + 0.1 * max(n.y, 0.0); // the game darkens east and west sides
   float flicker = 1.0 + 0.03 * sin(uTime * 9.0 + vWorld.x) * sin(uTime * 6.3 + vWorld.z);
   vec3 lamps = uLampColor * (pow(lamp, 3.2) + 0.1 * lamp) * flicker;

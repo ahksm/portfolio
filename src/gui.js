@@ -453,6 +453,24 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   function hideCard() { clearTimeout(cardTimer); cardNode.classList.remove("visible"); }
   const actionBar = flash($("#toast"), 2000);
 
+  // The big letters of the game's /title. Times in ticks: how long it comes, stays and goes. color: of the title.
+  const [titleText, subtitleText] = $("#big-title").children;
+  let titleTimers = [];
+  function bigTitle(text, subtitle = "", { in: rise = 10, stay = 70, out = 20, color = "" } = {}) {
+    titleTimers.forEach(clearTimeout);
+    const node = $("#big-title"), room = window.innerWidth / guiPixel() - 12;
+    titleText.textContent = text; subtitleText.textContent = subtitle;
+    titleText.style.color = color;
+    // Four and two times the size of other text, less where the screen is too narrow.
+    const size = Math.max(1, Math.min(4, room / Math.max(1, textWidth(text)))), small = Math.max(1, Math.min(2, size, room / Math.max(1, textWidth(subtitle))));
+    node.style.setProperty("--big", size.toFixed(3)); node.style.setProperty("--small", small.toFixed(3));
+    const show = (opacity, ticks) => { node.style.transitionDuration = `${ticks * 50}ms`; node.style.opacity = opacity; };
+    show(0, 0);
+    void node.offsetWidth; // start from nothing
+    show(text || subtitle ? 1 : 0, rise);
+    titleTimers = [setTimeout(() => show(0, out), (rise + stay) * 50)];
+  }
+
   function updateXp() {
     const level = sections.filter((id) => progress.sections.includes(id)).length;
     const seen = projects.filter(({ slug }) => progress.projects.includes(slug)).length;
@@ -531,7 +549,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   return {
     get screen() { return screen; },
     get atTitle() { return atTitle; },
-    open, back, close, award, pageRead, openLink, linkOpened, setReading, chat, tutorial, showItemName, actionBar,
+    open, back, close, award, pageRead, openLink, linkOpened, setReading, chat, tutorial, showItemName, actionBar, title: bigTitle,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get cardShown() { return cardNode.classList.contains("visible"); },
     worldReady() { worldState("menu.singleplayer"); },

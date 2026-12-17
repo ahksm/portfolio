@@ -22,7 +22,7 @@ const PAD = [
  * The returned object holds what the fingers are doing: x, y (-1..1), jump, sneak, down, sprint.
  */
 export function createTouch(root, on) {
-  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, show, setReading, setFlying, setMuted };
+  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, show, setReading, setFlying, setMuted, setRiding };
   const loaded = []; // keeps the pressed sprites in memory, so the first press does not flicker
 
   function sprite(name) {
@@ -184,6 +184,12 @@ export function createTouch(root, on) {
   function setFlying(flying) {
     root.classList.toggle("flying", flying);
     if (flying && state.sneak) { state.sneak = false; rest(); }
+  }
+  // In a vehicle there is nothing to walk with: only looking around, and a button of the vehicle's own.
+  function setRiding(riding) {
+    root.classList.toggle("riding", riding);
+    state.sneak = state.jump = state.down = false;
+    rest();
   }
   function setMuted(muted) { sound.classList.toggle("off", muted); }
   return state;

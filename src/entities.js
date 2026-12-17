@@ -64,7 +64,7 @@ void main() {
   vec3 albedo = tex.rgb * vTint.rgb, n = normalize(vNormal), toPoint = vWorld - cameraPosition;
   float sky = vLight.x, lamp = vLight.y;
   float direct = max(dot(n, uSunDir), 0.0) * getShadowMask() * smoothstep(0.15, 0.5, sky);
-  vec3 ambient = mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) * pow(sky, 1.7);
+  vec3 ambient = (mix(uGroundLight, uSkyLight, n.y * 0.5 + 0.5) + uFlash) * pow(sky, 1.7);
   ambient *= 0.82 + 0.18 * abs(n.z) + 0.1 * max(n.y, 0.0);
   vec3 lamps = uLampColor * (pow(lamp, 3.2) + 0.1 * lamp) * (0.86 + 0.14 * n.y);
   vec3 c = albedo * (uSunColor * direct + ambient + lamps + vec3(0.02, 0.022, 0.028));
@@ -185,7 +185,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
 
   const rigs = new Map();
   function rigOf(kind) {
-    if (!rigs.has(kind)) rigs.set(kind, buildRig(data.models[KINDS[kind].model ?? kind] ?? [], KINDS[kind].rig ?? {}));
+    if (!rigs.has(kind)) rigs.set(kind, buildRig(KINDS[kind].bones ?? data.models[KINDS[kind].model ?? kind] ?? [], KINDS[kind].rig ?? {}));
     return rigs.get(kind);
   }
 

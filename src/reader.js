@@ -128,6 +128,7 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
   // Draws the current page. The panel gets the size at which one pixel of its canvas
   // is a whole number of screen pixels when the player looks straight at it.
   let wanted; // slug of the project to open at
+  let drawnAt = 0; // second of the last drawing
   function redraw() {
     if (!open || !artReady) return;
     renderer.getDrawingBufferSize(size);
@@ -137,6 +138,7 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
     while (wanted && panel.project !== wanted && ++page < panel.pages);
     wanted = undefined;
     page = panel.page;
+    drawnAt = Math.floor(Date.now() / 1000);
     hooks.onPages(panel.pages);
     mesh.material.map?.dispose();
     mesh.material.map = canvasTexture(panel.canvas);
@@ -224,6 +226,7 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
       if (open && mesh.material.opacity > 0.98) mesh.material.opacity = 1;
       if (!open && mesh.material.opacity < 0.03) mesh.visible = false;
     }
+    if (open && panel?.ticking && Math.floor(Date.now() / 1000) !== drawnAt) redraw();
     const point = at ? panelHit(at) : null;
     const rect = point ? rectAt(point) : null;
     if (open && !touch && panel?.hover(rect)) mesh.material.map.needsUpdate = true;

@@ -216,7 +216,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
     for (const project of projects) {
       const { live, paused, slug, was } = project;
-      const status = live ? live.replace(/^https?:\/\/|\/$/g, "") : t(`servers.${paused ? "paused" : slug === "ayalito" ? "internal" : "archive"}`);
+      const status = live ? live.replace(/^https?:\/\/|\/$/g, "") : t(paused ? "servers.paused" : "servers.archive");
       const ping = el("span", { className: `server-ping pinging ${live ? "" : "unreachable"}` });
       const entry = el("button", { type: "button", className: "server", role: "option", ariaSelected: "false" },
         el("img", { className: "server-icon", src: `./assets/gui/icons/${slug}.webp`, alt: "" }),

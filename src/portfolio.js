@@ -1,6 +1,7 @@
 // Who the owner is and what they built. Facts follow the owner's résumé.
 export const portfolio = {
   owner: { en: "Abdurakhman Kasymov", ru: "Абдурахман Касымов" },
+  born: "2005-01-01",
   role: { en: "Full-Stack Engineer", ru: "Full-Stack инженер" },
   focus: { en: "ERP & B2B SaaS product development", ru: "Разработка ERP и B2B SaaS" },
   tagline: {
@@ -30,7 +31,7 @@ export const portfolio = {
       slug: "ayalito",
       title: "Ayalito ERP",
       role: { en: "ERP product & operations lead", ru: "Руководитель продукта ERP и операций" },
-      // Internal system without a public address; its picture comes from work/build-ayalito-card.py.
+      live: "https://ayalito.com", // the company: the ERP itself is internal, its picture comes from work/build-ayalito-card.py
       tags: ["ERP", "Vending fleet", "Inventory", "Routes", "QR", "Lot tracking", "Accounting"],
       blurb: {
         en: "An ERP for a coffee-vending fleet. It connects machine data with stock, routes, replenishment, service and accounting. I designed the whole replenishment flow: stock updates from the machines, route planning, warehouse picking, cartridge handoffs confirmed by QR, lot tracing, returns and maintenance calls.",
@@ -86,6 +87,7 @@ export const portfolio = {
       slug: "moodo",
       title: "Moodo",
       role: { en: "Full-stack developer", ru: "Full-stack разработчик" },
+      live: "https://moodo.uz",
       tags: ["Marketplace", "Next.js", "Multi-vendor", "Catalog & filters", "Mobile web"],
       blurb: {
         en: "A flowers-and-gifts marketplace for Tashkent: bouquets from verified florists with one-hour delivery. A storefront with catalog filters and one-click checkout, seller onboarding, and a site that works equally well on a phone.",
@@ -177,7 +179,7 @@ export const portfolio = {
       }
     },
     {
-      company: "Codico", dates: { en: "Jul 2025 — Feb 2026", ru: "Июль 2025 — февраль 2026" },
+      company: "Codico", live: "https://codico.io", dates: { en: "Jul 2025 — Feb 2026", ru: "Июль 2025 — февраль 2026" },
       role: { en: "Frontend Developer", ru: "Фронтенд-разработчик" },
       bullets: {
         en: [
@@ -193,7 +195,7 @@ export const portfolio = {
       }
     },
     {
-      company: "Web Themes Development", dates: { en: "Oct 2023 — Apr 2025", ru: "Октябрь 2023 — апрель 2025" },
+      company: "Web Themes Development", live: ["https://stylemix.net", "https://stylemixthemes.com"], dates: { en: "Oct 2023 — Apr 2025", ru: "Октябрь 2023 — апрель 2025" },
       role: { en: "Full-Stack Developer", ru: "Full-stack разработчик" },
       bullets: {
         en: [

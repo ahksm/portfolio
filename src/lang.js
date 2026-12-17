@@ -28,7 +28,6 @@ const STRINGS = {
     "servers.join": "Join Server",
     "servers.details": "Details",
     "servers.paused": "On hold",
-    "servers.internal": "Internal system",
     "servers.archive": "Archive",
     "servers.was": "formerly %s",
 
@@ -178,7 +177,6 @@ const STRINGS = {
     "servers.join": "Подключиться",
     "servers.details": "Подробнее",
     "servers.paused": "На паузе",
-    "servers.internal": "Внутренняя система",
     "servers.archive": "Архив",
     "servers.was": "ранее %s",
 

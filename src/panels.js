@@ -3,6 +3,8 @@
 // All positions are in GUI pixels: one pixel of the game's font and sprites. The
 // canvas has `scale` real pixels per GUI pixel, so everything stays on one grid.
 
+import { age } from "./age.js";
+
 const LINE = 9; // line height of the game's font
 const WHITE = "#ffffff", GRAY = "#aaaaaa", GOLD = "#ffaa00", YELLOW = "#ffff55", AQUA = "#55ffff", TITLE = "#404040";
 
@@ -14,6 +16,8 @@ const WORDS = {
     latest: "Latest commits", repos: "Public repositories", profile: "GitHub profile", pushed: "updated", day: "a day",
     total: (n) => `${plural("en", n, { one: "contribution", other: "contributions" })} in the last year`,
     weeks: (n) => `the last ${n} weeks`,
+    born: (date) => `Born on ${date}`, birthday: "It's my birthday today!",
+    age: ({ years, days, clock }) => `${plural("en", years, { one: "year", other: "years" })}, ${plural("en", days, { one: "day", other: "days" })} and ${clock}`,
     onDay: (date, n) => `${date}: ${n ? plural("en", n, { one: "contribution", other: "contributions" }) : "no contributions"}`
   },
   ru: {
@@ -22,6 +26,8 @@ const WORDS = {
     latest: "Последние коммиты", repos: "Открытые репозитории", profile: "Профиль GitHub", pushed: "обновлён", day: "в день",
     total: (n) => `${plural("ru", n, { one: "контрибуция", few: "контрибуции", other: "контрибуций" })} за год`,
     weeks: (n) => `последние ${plural("ru", n, { few: "недели", other: "недель" })}`,
+    born: (date) => `Родился ${date}`, birthday: "Сегодня у меня день рождения!",
+    age: ({ years, days, clock }) => `${plural("ru", years, { one: "год", few: "года", other: "лет" })}, ${plural("ru", days, { one: "день", few: "дня", other: "дней" })} и ${clock}`,
     onDay: (date, n) => `${date}: ${n ? plural("ru", n, { one: "контрибуция", few: "контрибуции", other: "контрибуций" }) : "без контрибуций"}`
   }
 };
@@ -34,6 +40,7 @@ const BACKGROUNDS = {
 const ABOUT_ICONS = ["item/name_tag", "item/diamond_pickaxe", "item/nether_star", "item/writable_book", "item/emerald"];
 const SKILL_ICONS = ["item/enchanted_book", "item/painting", "block/furnace_front_on", "block/bookshelf", "item/ender_eye", "item/redstone", "item/iron_pickaxe", "item/lead"];
 const JOB_ICONS = ["item/brewing_stand", "item/ender_eye", "item/brush", "item/painting", "item/emerald", "item/wooden_pickaxe", "item/book"];
+const CAKE = "item/cake", XP = "gui/sprites/hud/experience_bar_background", XP_FULL = "gui/sprites/hud/experience_bar_progress", GREEN = "#80ff20";
 const HOLD_ICON = "item/clock_00";
 // One block per day: the more contributions, the rarer the ore.
 const ORES = [[0, "block/stone"], [1, "block/coal_ore"], [3, "block/iron_ore"], [6, "block/gold_ore"], [10, "block/diamond_ore"]];
@@ -55,7 +62,7 @@ const load = (name) => new Promise((resolve, reject) => {
 // The sprites and the game's font; draw panels only after it has resolved.
 export const panelArt = Promise.all([
   ...new Set([
-    WINDOW, SLOT, FRAME, FRAME_LIT, BUTTON, BUTTON_LIT, BACK, BACK_LIT, NEXT, NEXT_LIT, CROSS, CROSS_LIT,
+    WINDOW, SLOT, CAKE, XP, XP_FULL, FRAME, FRAME_LIT, BUTTON, BUTTON_LIT, BACK, BACK_LIT, NEXT, NEXT_LIT, CROSS, CROSS_LIT,
     ...Object.values(BACKGROUNDS), ...ABOUT_ICONS, ...SKILL_ICONS, ...JOB_ICONS, HOLD_ICON, ...ORES.map(([, block]) => block)
   ])
 ].map(load).concat(
@@ -200,7 +207,34 @@ function about({ lang, portfolio }, box) {
       p.lines(lines, box.x + 26, y + Math.max(0, Math.floor((18 - lines.length * LINE) / 2)) + 1);
     } };
   });
-  return paginate(blocks, box.h, 6).map((draw) => ({ height: draw.height, draw: (p) => draw(p, box.y) }));
+  blocks.splice(1, 0, birth(lang, portfolio.born, box));
+  return paginate(blocks, box.h, 6).map((draw) => ({ height: draw.height, ticking: true, draw: (p) => draw(p, box.y) }));
+}
+
+// The date of birth and the age, which grows every second: a level with its experience bar.
+function birth(lang, born, box) {
+  const words = WORDS[lang], x = box.x + 26, width = box.w - 26;
+  const now = age();
+  const date = new Date(`${born}T00:00:00Z`).toLocaleDateString(lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/\s*г\.$/, "");
+  const lines = wrap(words.born(date), width);
+  const counter = wrap(now.today ? words.birthday : words.age(now), width);
+  const from = String(now.years), to = String(now.years + 1);
+  const left = measure(from) + 4, bar = Math.min(182, width - left - measure(to) - 4);
+  const text = (lines.length + counter.length) * LINE;
+  return { h: text + 11, draw(p, y) {
+    p.icon(CAKE, box.x, y + Math.floor((text + 11 - 18) / 2));
+    p.lines(lines, x, y + 1, WHITE);
+    p.lines(counter, x, y + 1 + lines.length * LINE, YELLOW);
+    const top = y + text + 2;
+    p.text(from, x, top, GREEN);
+    p.text(to, x + left + bar + 4, top, GRAY);
+    const full = Math.round(bar * now.progress);
+    p.slices(XP, [0, 4, 178, 182], [0, 5], [x + left, x + left + 4, x + left + bar - 4, x + left + bar], [top + 1, top + 6]);
+    p.ctx.save();
+    p.ctx.beginPath(); p.ctx.rect(x + left, top + 1, full, 5); p.ctx.clip();
+    p.slices(XP_FULL, [0, 4, 178, 182], [0, 5], [x + left, x + left + 4, x + left + bar - 4, x + left + bar], [top + 1, top + 6]);
+    p.ctx.restore();
+  } };
 }
 
 function skills({ lang, portfolio }, box) {
@@ -241,8 +275,8 @@ function contact({ lang, portfolio }, box) {
 
   const live = portfolio.projects.filter((project) => project.live && !project.paused).map((project) => ({ label: host(project.live), href: project.live }));
   const cell = Math.max(...live.map(({ label }) => measure(label))) + 16;
-  const columns = Math.min(live.length, Math.floor((box.w + 4) / (cell + 4)));
-  const rows = Math.ceil(live.length / columns);
+  const rows = Math.ceil(live.length / Math.floor((box.w + 4) / (cell + 4)));
+  const columns = Math.ceil(live.length / rows);
   blocks.push({ h: 12 + rows * 24 - 4, gap: 8, draw(p, y) {
     const left = center(columns * (cell + 4) - 4);
     p.text(words.live, left, y, GRAY);
@@ -362,7 +396,7 @@ function experience({ lang, portfolio, go }, box) {
   const starts = [];
   const pages = [];
   jobs.forEach((job, index) => {
-    const links = job.live ? [{ label: `${words.open} ${host(job.live)}`, href: job.live }] : [];
+    const links = [job.live ?? []].flat().map((href, i, all) => ({ label: all.length > 1 ? host(href) : `${words.open} ${host(href)}`, href }));
     const company = inLang(job.company, lang);
     const name = measure(company) * 2 <= w ? [company] : wrap(company, w), size = name.length === 1 && measure(company) * 2 <= w ? 2 : 1;
     const lines = [
@@ -536,7 +570,8 @@ export function namePlaque(portfolio, lang) {
 
 // Draws one page. section: an entry of LANTERN_SECTIONS. env: { lang, portfolio,
 // github, imageOf(project), go(page), close() }; github is null while it loads and
-// false when it failed. Returns { canvas, rects, pages, page, project, hover(rect | null) }.
+// false when it failed. Returns { canvas, rects, pages, page, project, hover(rect | null),
+// ticking (it shows the time and wants to be drawn anew every second) }.
 export function drawPanel(section, page, env, { w, h, scale }) {
   const words = WORDS[env.lang];
   const boxFor = (footer) => ({ x: 16, y: 24, w: w - 32, h: h - 39 - footer });
@@ -557,7 +592,7 @@ export function drawPanel(section, page, env, { w, h, scale }) {
   }
   const p = new Painter(w, h, scale);
   page = Math.min(page, pages.length - 1);
-  const { title, project, links = [], draw } = pages[page];
+  const { title, project, links = [], ticking = false, draw } = pages[page];
 
   // Background tiles, darkened so that the text stands out; then the content; then
   // the window over both, as the game draws its advancement screen.
@@ -620,5 +655,5 @@ export function drawPanel(section, page, env, { w, h, scale }) {
     hovered = rect;
     return true;
   };
-  return { canvas: p.canvas, rects: p.rects, pages: pages.length, page, project, hover, scale, inner };
+  return { canvas: p.canvas, rects: p.rects, pages: pages.length, page, project, ticking, hover, scale, inner };
 }

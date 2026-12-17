@@ -5,80 +5,156 @@
 export const SPAWN = { feet: [1, 52.55, 4], yaw: 180 };
 
 // Everywhere a visitor can be in one click: the hotbar (entries with a `section`, in this order),
-// the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, section }.
+// the compass and /tp. { id, name, text (what is there, one line), icon (item texture), feet, yaw, section, game }.
 export const WARPS = [
   { id: "owner", section: "about", icon: "name_tag", feet: [4, 49.5, -8], yaw: 180,
     name: { en: "About Me", ru: "Обо мне" }, text: { en: "The New Year tree on the plaza. akasymov stands beside it.", ru: "Ёлка на площади, рядом стоит сам akasymov." } },
-  { id: "projects", section: "projects", icon: "item_frame", feet: [-11, 49.5, 0], yaw: 90,
+  { id: "projects", section: "projects", icon: "item_frame", feet: [-11, 49.5, 4], yaw: 90,
     name: { en: "Projects", ru: "Проекты" }, text: { en: "Seven houses around the plaza, one for every project.", ru: "Семь домов вокруг площади, по одному на проект." } },
-  { id: "mine", section: "experience", icon: "minecart", feet: [10, 35.5, 2], yaw: 90,
+  { id: "mine", section: "experience", icon: "minecart", feet: [12, 34.5, 1], yaw: 90,
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "The career mine: ride a minecart past every job.", ru: "Шахта карьеры: вагонетка едет мимо каждой работы." } },
-  { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [24, 35.5, 5], yaw: 90,
+  { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [26, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "The forge cave. Every ore is a skill.", ru: "Кузница в пещере. Каждая руда — навык." } },
-  { id: "tower", section: "contact", icon: "writable_book", feet: [1, 80.5, 33], yaw: 180,
+  { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 30], yaw: 180,
     name: { en: "Contact", ru: "Контакты" }, text: { en: "The top of the tower: contacts, fireworks and elytra.", ru: "Вершина башни: контакты, салют и элитры." } },
-  { id: "commits", section: "github", icon: "diamond", feet: [0, 18.5, -8], yaw: 180,
+  { id: "commits", section: "github", icon: "diamond", feet: [2, 28.5, -6], yaw: 180,
     name: { en: "Commits", ru: "Коммиты" }, text: { en: "A wall of ore deep below: one block for every day on GitHub.", ru: "Стена из руды глубоко внизу: каждый день на GitHub — один блок." } },
   { id: "spawn", icon: "campfire", feet: SPAWN.feet, yaw: SPAWN.yaw,
-    name: { en: "Spawn", ru: "Спавн" }, text: { en: "Where everything begins.", ru: "Здесь всё начинается." } }
+    name: { en: "Spawn", ru: "Спавн" }, text: { en: "Where everything begins.", ru: "Здесь всё начинается." } },
+  { id: "cats", game: true, icon: "cod", feet: [1, 52.5, 30], yaw: 0,
+    name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "A warm house full of cats. They like fish.", ru: "Тёплый дом, полный кошек. Рыбу любят все." } },
+  { id: "parkour", game: true, icon: "feather", feet: [-20, 54.5, 17], yaw: 90,
+    name: { en: "Parkour", ru: "Паркур" }, text: { en: "Over the edge of the island and the roofs, up to the tower.", ru: "По краю острова и крышам до самой башни. На время." } },
+  { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, 12], yaw: 180,
+    name: { en: "Dropper", ru: "Дроппер" }, text: { en: "A jump down the glass shaft. Aim for the water.", ru: "Прыжок в стеклянную шахту. Цельтесь в воду." } },
+  { id: "tntrun", game: true, icon: "tnt_minecart", feet: [13, 30.5, 1], yaw: 270,
+    name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away behind you. Do not stop.", ru: "Пол проваливается под ногами. Главное — не стоять." } },
+  { id: "range", game: true, icon: "snowball", feet: [4, 51.5, -36], yaw: 180,
+    name: { en: "Snowball Range", ru: "Снежный тир" }, text: { en: "Targets fly over the void. Thirty seconds, go.", ru: "Мишени летают над пустотой. Тридцать секунд, поехали." } },
+  { id: "lucky", game: true, icon: "gold_nugget", feet: [10, 49.5, 12], yaw: 270,
+    name: { en: "Lucky Blocks", ru: "Лаки-блоки" }, text: { en: "Ten of them on the island. Good luck.", ru: "На острове их десять. Ну, удачи." } },
+  { id: "portal", game: true, icon: "flint_and_steel", feet: [20, 51.5, 25], yaw: 270,
+    name: { en: "Portal to Childhood", ru: "Портал в детство" }, text: { en: "A dirt hut, a portal and the textures of 2011.", ru: "Домик из земли, портал и текстуры 2011 года." } },
+  { id: "shrine", game: true, secret: true, icon: "redstone_torch", feet: [-6, 28.5, 33], yaw: 0,
+    name: { en: "???", ru: "???" }, text: { en: "There is nothing here. Removed.", ru: "Здесь ничего нет. Удалено в обновлении." } }
 ];
 
 // The owner of the portfolio, who greets visitors. feet, yaw.
 export const OWNER = { feet: [4, 49.5, -11], yaw: 0 };
 
 // The New Year tree: foot of the trunk and the star on top.
-export const TREE = { at: [1, 50, -14], star: [1, 68, -14] };
+export const TREE = { at: [1, 50, -13], star: [1, 65, -13] };
 
 // A blank wall for the countdown to New Year: centre of the face, size in blocks, yaw it faces.
-export const COUNTDOWN = { at: [1, 56, -19], width: 9, height: 3, yaw: 0 };
+export const COUNTDOWN = { at: [10, 55, -14.49], width: 7, height: 3, yaw: 0 };
 
-// One house for every project of src/portfolio.js: where the villager stands, where the sign hangs
-// (middle of the text, yaw it faces), where a visitor arrives.
+// One house for every project of src/portfolio.js: where the villager stands, the blank board for
+// the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.
 export const HOUSES = [
-  { project: "sorevis", villager: { feet: [-14, 49.5, 0], yaw: 270 }, sign: { at: [-14, 53, 2], yaw: 270 }, door: { feet: [-11, 49.5, 0], yaw: 90 } }
+  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-16.49, 55.5, 4], width: 5, height: 2, yaw: 270 }, door: { feet: [-12, 49.5, 4], yaw: 90 } },
+  { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [16.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
+  { project: "anilay", villager: { feet: [-4, 49.5, -17], yaw: 0 }, sign: { at: [-1, 55.5, -17.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-5, 49.5, -14], yaw: 200 } },
+  { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-11, 54.5, -15.49], width: 5, height: 2, yaw: 0 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
+  { project: "ironlab", villager: { feet: [19, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
+  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-11, 49.5, 14], yaw: 0 } },
+  { project: "moodo", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 54, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } }
 ];
 
 // The forge under the eastern house. ores: one block to mine for every skill group, in the order of portfolio.skills.
-export const FORGE = { feet: [24, 35.5, 5], yaw: 90, ores: [] };
+export const FORGE = { feet: [26, 34.5, 4], yaw: 270, ores: [] };
 
 // The career mine in the hollow of the island. path: the rails in travel order ([x, y, z] of each rail block);
-// stations: { job: index in portfolio.experience, rail: index in path, sign: { at, yaw } }, oldest job first;
-// board: where the cart waits; exit: where the visitor gets out at the end.
-export const MINE = { board: { feet: [10, 35.5, 2], yaw: 90 }, path: [], stations: [], exit: { feet: [1, 49.5, 20], yaw: 180 } };
+// stations: { job: index in portfolio.experience, rail: index in path where the cart slows down, set: the little
+// stage beside the rails (both corners of its floor), open: the side that faces the rails, sign: { at, width, height, yaw } },
+// oldest job first; board: where the cart waits; exit: where the visitor gets out at the end.
+// The rails run straight from corner to corner and climb or fall evenly in between.
+function track(corners) {
+  const rails = [corners[0]];
+  corners.slice(1).forEach(([x, y, z], i) => {
+    const [a, b, c] = corners[i], n = Math.abs(x - a) + Math.abs(z - c);
+    for (let k = 1; k <= n; k += 1) rails.push([a + ((x - a) * k) / n, b + Math.round(((y - b) * k) / n), c + ((z - c) * k) / n]);
+  });
+  return rails;
+}
+const RAILS = track([
+  [9, 35, 1], [9, 35, -1], [9, 24, -12], [9, 24, -13], // down through the shelf of the cave: the first drop
+  [2, 24, -13], [2, 24, -11], [-2, 24, -11], [-2, 24, -13], [-10, 22, -13], [-13, 22, -13], // along the wall of commits
+  [-13, 22, -2], [-13, 18, 2], [-13, 19, 4], [-13, 19, 12], [-11, 19, 12], [-11, 19, 17], // the western wall
+  [-9, 18, 17], [-1, 18, 17], [-1, 18, 15], [1, 18, 15], [1, 18, 17], [3, 17, 17], [12, 17, 17], [12, 17, 15], [12, 11, 9], [12, 11, 6], [10, 11, 6], [10, 11, 2], [12, 11, 2], [12, 11, 1], [12, 8, -2], [12, 8, -9], // south and down again
+  [-8, 6, -9], [-11, 6, -9], [-11, 6, 4], [13, 6, 4], [15, 8, 4], [17, 8, 4], // across the lake, under the glass shaft
+  [17, 8, 5], [17, 13, 10], [18, 13, 10], [23, 18, 10], [23, 18, 11], [23, 25, 18], [22, 25, 18], [17, 30, 18], [17, 30, 19], [17, 28, 21], [17, 28, 24], [17, 33, 29], [17, 33, 30], // up in a spiral, one more drop
+  [16, 33, 30], [8, 41, 30], [7, 42, 30], [7, 42, 29], [7, 50, 21], [7, 50, 16] // and out on the plaza
+]);
+const at = (x, z) => RAILS.findIndex((r) => r[0] === x && r[2] === z);
+export const MINE = {
+  board: { feet: [11, 34.5, 1], yaw: 90 }, path: RAILS,
+  stations: [
+    { job: 6, rail: at(-13, -6), set: [[-21, 21, -9], [-15, 21, -3]], open: "east", sign: { at: [-14.49, 26.5, -6], width: 7, height: 2, yaw: 270 } },
+    { job: 5, rail: at(-13, 8), set: [[-21, 18, 5], [-15, 18, 11]], open: "east", sign: { at: [-14.49, 23.5, 8], width: 7, height: 2, yaw: 270 } },
+    { job: 4, rail: at(-5, 17), set: [[-8, 17, 19], [-2, 17, 24]], open: "north", sign: { at: [-5, 22.5, 18.49], width: 7, height: 2, yaw: 180 } },
+    { job: 3, rail: at(5, 17), set: [[2, 16, 19], [8, 16, 24]], open: "north", sign: { at: [5, 21.5, 18.49], width: 7, height: 2, yaw: 180 } },
+    { job: 2, rail: at(0, -9), set: [[-3, 6, -16], [3, 6, -11]], open: "south", sign: { at: [0, 11.5, -10.49], width: 7, height: 2, yaw: 0 } },
+    { job: 1, rail: at(-4, 4), set: [[-7, 5, 6], [-1, 5, 11]], open: "north", sign: { at: [-4, 10.5, 5.49], width: 7, height: 2, yaw: 180 } },
+    { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 10.5, 2.51], width: 7, height: 2, yaw: 0 } }
+  ],
+  exit: { feet: [5, 49.5, 17], yaw: 90 },
+  lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
+  hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza
+};
 
 // The wall of commits: lower left corner of 53 x 7 blocks (weeks x days), right: the direction of time.
-export const COMMITS = { at: [-26, 20, -20], right: [1, 0, 0], feet: [0, 18.5, -8], yaw: 180 };
+export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [2, 28.5, -6], yaw: 180 };
 
 // The tower: the top platform, the elytra, the launch button and where rockets start.
-export const TOWER = { feet: [1, 80.5, 33], yaw: 180, elytra: [1, 80, 30], button: [3, 81, 30], rockets: [[1, 100, 33]] };
+export const TOWER = { feet: [4, 80.5, 30], yaw: 180, elytra: [0, 81, 28], button: [6, 82, 28], lectern: [2, 81, 28], jump: [4, 80.5, 22], rockets: [[-6, 92, 22], [14, 92, 22], [4, 102, 32]] };
 
 // Twelve hidden presents: at = block of the chest, yaw = where its lock points.
 export const PRESENTS = [];
 
 // Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
-export const ANIMALS = [{ kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }];
+export const ANIMALS = [
+  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 },
+  { kind: "snow_golem", feet: [9, 49.5, -10], yaw: 30, roam: 3 }
+];
 
-// Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at, sound }, bell, jukebox, campfires,
-// noteblocks in playing order: [{ at, note }].
+// Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at (lower half), ids: both halves,
+// states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].
 export const DOORS = [];
 export const BELL = null;
 export const JUKEBOX = null;
 export const NOTEBLOCKS = [];
 
-// ---- Mini-games ----
+// ---- Mini-games. They are built by work/map/70-games.mjs; their room is kept free by the files before it. ----
 // Parkour: checkpoints in order, start first, finish last (feet), and how far below them a fall counts.
-export const PARKOUR = { checkpoints: [], fall: 4 };
-// The dropper: where one jumps, the water to land in, the levels from top to bottom.
-export const DROPPER = { start: [0, 52.5, 0], water: [1, 19, 4] };
-// TNT run: floors of sand that fall away under the feet. Corners of the floors, top floor first.
-export const TNTRUN = { start: [0, 30.5, 0], floors: [], exit: { feet: [0, 49.5, 0], yaw: 0 } };
+export const PARKOUR = {
+  checkpoints: [
+    { feet: [-22, 54.5, 17], yaw: 90 }, { feet: [-34, 57.5, 20], yaw: 90 }, { feet: [-42, 62.5, 8], yaw: 180 }, { feet: [-40, 67.5, -12], yaw: 270 },
+    { feet: [-29, 72.5, -9], yaw: 0 }, { feet: [-29, 72.5, 11], yaw: 0 }, { feet: [-18, 80.5, 26], yaw: 270 }, { feet: [-9, 80.5, 32], yaw: 270 }
+  ], fall: 6
+};
+// The dropper: where one jumps, the water to land in, the shaft that the levels may fill (both corners),
+// the bubble lift back to the start.
+export const DROPPER = { start: [1, 45.5, 11], water: [1, 20, 4], shaft: [[-4, 21, -1], [6, 48, 9]], lift: [-2, 19, 10] };
+// TNT run: floors of sand that fall away under the feet. Corners of the floors, top floor first; the last fall ends in water.
+export const TNTRUN = {
+  start: [13, 30.5, 1],
+  floors: [{ from: [15, 29, -5], to: [27, 29, 7] }, { from: [15, 25, -5], to: [27, 25, 7] }, { from: [15, 21, -5], to: [27, 21, 7] }],
+  exit: { feet: [12, 34.5, 1], yaw: 90 }
+};
 // The shooting range for snowballs: where one stands, where the targets move ([from, to]).
-export const RANGE = { feet: [0, 49.5, 0], yaw: 0, targets: [] };
+export const RANGE = { feet: [4, 51.5, -36], yaw: 180, targets: [[[-10, 53, -48], [8, 53, -48]], [[8, 56, -52], [-10, 56, -52]], [[-8, 59, -56], [6, 59, -56]]] };
 // Lucky blocks: places of the blocks.
 export const LUCKY = [];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
-export const CATS = { feet: [0, 49.5, 0], yaw: 0, spots: [], bowl: null };
+export const CATS = {
+  feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
+  spots: [
+    { feet: [-1, 52.75, 35], yaw: 180 }, { feet: [-3, 52.75, 35], yaw: 230 }, { feet: [-3, 52.75, 30], yaw: 300 }, { feet: [0, 53.1, 35], yaw: 90 },
+    { feet: [5, 52.75, 35], yaw: 180 }, { feet: [3, 52.75, 35], yaw: 180 }, { feet: [7, 52.75, 29], yaw: 0 }, { feet: [11, 52.75, 32], yaw: 90 },
+    { feet: [11, 54.5, 30], yaw: 90 }, { feet: [11, 56.5, 33], yaw: 90 }, { feet: [10, 56.5, 35], yaw: 180 }, { feet: [10, 54.56, 30], yaw: 60 }, { feet: [8, 55.56, 32], yaw: 0 }
+  ]
+};
 // The portal to childhood (old textures): corners of the opening, and where one comes out.
-export const PORTAL = { from: [0, 50, 0], to: [1, 52, 0], feet: [0, 49.5, 2], yaw: 0 };
+export const PORTAL = { from: [23, 52, 25], to: [23, 54, 26], feet: [21, 51.5, 25], yaw: 90 };
 // The shrine of old horror stories: the block to light.
-export const SHRINE = { at: [0, 20, 0], feet: [0, 18.5, 4], yaw: 180 };
+export const SHRINE = { at: [-6, 30, 36], feet: [-6, 28.5, 33], yaw: 0 };

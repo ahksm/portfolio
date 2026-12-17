@@ -12,7 +12,8 @@ export const light = {
   uZenith: v3(), uHorizon: v3(), uGlow: v3(),
   uNight: { value: 0 },
   uFog: { value: 0.0035 },
-  uWind: { value: 1 }
+  uWind: { value: 1 },
+  uCave: { value: 0 } // 1 deep underground, where the distance is dark instead of bright
 };
 
 const DAY = {
@@ -30,7 +31,7 @@ const COLORS = ["uSunColor", "uSkyLight", "uGroundLight", "uLampColor", "uZenith
 // The sky colour in a direction; also used for fog and reflections.
 export const SKY_GLSL = /* glsl */`
 uniform vec3 uSunDir, uSunColor, uSkyLight, uGroundLight, uLampColor, uZenith, uHorizon, uGlow;
-uniform float uTime, uNight, uFog;
+uniform float uTime, uNight, uFog, uCave;
 vec3 skyColor(vec3 d) {
   float h = max(d.y, 0.0);
   vec3 c = mix(uHorizon, uZenith, 1.0 - pow(1.0 - h, 3.0));
@@ -41,7 +42,7 @@ vec3 skyColor(vec3 d) {
 vec3 applyFog(vec3 c, vec3 toPoint) {
   float dist = length(toPoint);
   float f = 1.0 - exp(-pow(dist * uFog, 1.35));
-  return mix(c, skyColor(toPoint / max(dist, 1e-3)), f);
+  return mix(c, mix(skyColor(toPoint / max(dist, 1e-3)), vec3(0.008, 0.011, 0.02), uCave), f);
 }`;
 
 // ---------- Blocks ----------
@@ -52,14 +53,16 @@ uniform float uTime, uWind;
 varying vec2 vUv;
 varying vec4 vLight;
 varying vec3 vTint, vWorld, vNormal;
-flat varying float vLayer, vEmit, vGlass;
+flat varying float vLayer, vEmit, vGlass, vBlink;
 #include <common>
 #include <shadowmap_pars_vertex>
 void main() {
   vUv = uv; vLight = aLight; vTint = aTint.rgb; vNormal = normal;
-  vLayer = aTex.x + mod(floor(uTime * 10.0), aTex.y);
+  float frames = mod(aTex.y, 256.0), ticks = max(1.0, floor(aTex.y / 256.0)); // how long a frame lasts, 20 ticks a second
+  vLayer = aTex.x + floor(mod(floor(uTime * 20.0 / ticks) + 0.5, frames)); // + 0.5: without it 3 mod 3 can be 3
   vEmit = aTex.w / 15.0;
-  vGlass = step(2.5, aTex.z);
+  vGlass = step(2.5, aTex.z) * step(aTex.z, 3.5);
+  vBlink = aTex.z - 4.0; // strings of lights: 0..7, the rhythm of the bulb
   vec3 p = position;
   #ifdef WAVES
   if (aTex.z > 0.5 && aTex.z < 2.5) {
@@ -91,7 +94,7 @@ uniform sampler2DArray uMap;
 varying vec2 vUv;
 varying vec4 vLight;
 varying vec3 vTint, vWorld, vNormal;
-flat varying float vLayer, vEmit, vGlass;
+flat varying float vLayer, vEmit, vGlass, vBlink;
 #include <common>
 #include <packing>
 #include <lights_pars_begin>
@@ -142,6 +145,13 @@ void main() {
   vec3 c = albedo * (uSunColor * direct + (ambient + lamps + vec3(0.02, 0.022, 0.028)) * mix(0.25, 1.0, ao));
   // Light sources glow by the brightness of their own texels.
   c = mix(c, albedo * (0.5 + 3.4 * dot(albedo, vec3(0.3, 0.5, 0.2))) * vec3(1.25, 1.0, 0.8), step(0.4, vEmit));
+  #ifndef SINGLE_MAP
+  if (vBlink > -0.5) { // three programmes, one after the other: by turns, all together, a slow wave
+    float beat = uTime * 1.1, show = mod(floor(uTime / 14.0), 3.0);
+    float on = show < 0.5 ? step(1.0, mod(vBlink + floor(beat), 2.0)) : show < 1.5 ? 1.0 : smoothstep(-0.35, 0.35, sin(uTime * 2.2 - vBlink * 0.785));
+    c = albedo * mix(0.42, mix(3.4, 5.5, uNight), on);
+  }
+  #endif
   float alpha = tex.a;
   if (vGlass > 0.5) {
     vec3 view = normalize(toPoint), r = reflect(view, n);
@@ -378,8 +388,10 @@ export async function createSky({ scene, sun, hemiLight, texturesBase, image }) 
     },
     setNight(night, instantly) { target = night ? 1 : 0; if (instantly) blend = target; apply(); },
     onShadowsNeeded(fn) { onShadows = fn; },
-    update(delta) {
+    // openness: how much sky the eye gets, 0..1
+    update(delta, openness = 1) {
       light.uTime.value += delta;
+      light.uCave.value += (1 - Math.min(1, openness * 2.5) - light.uCave.value) * Math.min(1, delta * 2.5);
       if (blend === target) return;
       blend = target > blend ? Math.min(target, blend + delta / 2.4) : Math.max(target, blend - delta / 2.4);
       apply();

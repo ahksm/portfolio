@@ -417,6 +417,16 @@ function batPose(p, e) {
   if (hang) { e.joints.all.at(0, -8.5 * hang, 0).turn(0, 0, PI * hang); p.Head.ry = e.look.yaw * hang; }
 }
 
+// The shape of the game's minecart (it keeps it in its code), 20 long, 16 wide; here it rolls along z.
+const MINECART = [
+  { name: "cart", pivot: [0, 0, 0], rotation: [0, 90, 0] },
+  { name: "bottom", parent: "cart", pivot: [0, 2, 0], rotation: [90, 0, 0], cubes: [{ origin: [-10, -6, -1], size: [20, 16, 2], uv: [0, 10] }] },
+  { name: "front", parent: "cart", pivot: [-9, 2, 0], rotation: [0, 270, 0], cubes: [{ origin: [-17, 3, -1], size: [16, 8, 2], uv: [0, 0] }] },
+  { name: "back", parent: "cart", pivot: [9, 2, 0], rotation: [0, 90, 0], cubes: [{ origin: [1, 3, -1], size: [16, 8, 2], uv: [0, 0] }] },
+  { name: "left", parent: "cart", pivot: [0, 2, -7], rotation: [0, 180, 0], cubes: [{ origin: [-8, 3, -8], size: [16, 8, 2], uv: [0, 0] }] },
+  { name: "right", parent: "cart", pivot: [0, 2, 7], cubes: [{ origin: [-8, 3, 6], size: [16, 8, 2], uv: [0, 0] }] }
+];
+
 export const KINDS = {
   cat: { skin: "cat/tabby", size: 0.8, shadow: 0.5, eyes: 0.35, reach: 1.1, rig: CAT_RIG, pose: catPose, box: [0.75, 0.7], pace: 1.5 },
   kitten: { skin: "cat/tabby_baby", shadow: 0.25, eyes: 0.25, reach: 0.8, rig: KITTEN_RIG, pose: kittenPose, box: [0.55, 0.55], pace: 1.6 },
@@ -436,5 +446,6 @@ export const KINDS = {
   creeper: { skin: "creeper/creeper", shadow: 0.5, eyes: 1.4, reach: 1.5, rig: CREEPER_RIG, pose: creeperPose, box: [0.7, 1.7], pace: 1.6 },
   axolotl: { skin: "axolotl/lucy", size: 0.9, shadow: 0, eyes: 0.2, reach: 1, pose: axolotlPose, box: [0.9, 0.5], pace: 1 },
   bat: { skin: "bat/bat", shadow: 0.2, eyes: 0.4, reach: 0.9, rig: { loose: [] }, pose: batPose, box: [0.6, 0.7], pace: 3 },
+  minecart: { skin: "entity/minecart", shadow: 0.7, eyes: 0.6, reach: 1.5, bones: MINECART, pose: (p, e) => p.all.turn(-(e.tilt ?? 0), 0, e.sway ?? 0), box: [1.2, 0.8], pace: 0 }, // src/features/minecart.js
   prop: { skin: "cat/tabby", shadow: 0.15, eyes: 0.2, reach: 0.6, box: [0.5, 0.5], pace: 0 } // nothing but what hold() gives it: an item on the ground
 };

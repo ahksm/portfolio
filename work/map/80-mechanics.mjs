@@ -1,9 +1,12 @@
 // What src/features/ needs from the map: levers for the lamps, and blocks that stand nowhere yet.
-import { TOWER } from "../../src/places.js";
+import { MINE, TOWER } from "../../src/places.js";
 
 export default function mechanics(map) {
   // A lever by the door of every house with lamps: coffee machines, the stage of the club, the closed shop.
   for (const near of [[24, 52, 8], [2, 54, -29], [-9, 52, 19]]) lever(map, near);
+
+  // Rails lie on something; where the line comes up on the plaza two of them did not.
+  for (const [x, y, z] of MINE.path) if (!map.name(x, y - 1, z)) { map.set(x, y - 1, z, "spruce_planks"); console.log(`  a board under the rail at ${x}, ${y}, ${z}`); }
 
   // Ores of the forge and of the wall of commits, and what is left of a mined one.
   map.need("deepslate", "deepslate_coal_ore", "deepslate_iron_ore", "deepslate_gold_ore", "deepslate_emerald_ore", "deepslate_diamond_ore", "deepslate_redstone_ore", "bedrock");

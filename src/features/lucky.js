@@ -137,10 +137,11 @@ export function lucky(game) {
     },
     anvil([x, y, z], tell) {
       title(TEXT.anvil);
-      // Beside the visitor, never on top of them.
+      // Beside the visitor, never on top of them, and where they see it if there is room.
+      const ahead = game.camera.getWorldDirection(game.camera.position.clone()), view = Math.atan2(ahead.z, ahead.x);
       let spot = null;
-      for (let i = 0; i < 16 && !spot; i += 1) {
-        const a = (i / 16) * 6.3, found = mobs.floorNear(pos.x + Math.cos(a) * 1.9, pos.y, pos.z + Math.sin(a) * 1.9, 1, 1);
+      for (const turn of [0.5, -0.5, 0.9, -0.9, 0, 1.4, -1.4, 2, -2, 2.6, 3.1]) for (const far of [2.4, 1.8]) {
+        const found = spot ? null : mobs.floorNear(pos.x + Math.cos(view + turn) * far, pos.y, pos.z + Math.sin(view + turn) * far, 1, 1);
         if (found && Math.hypot(found[0] - pos.x, found[2] - pos.z) > 1.2 && !(found[0] === x && found[2] === z)) spot = found;
       }
       if (!spot) spot = [x, y - 0.5, z];

@@ -148,6 +148,19 @@ const pieces = await voxel(async () => {
 });
 report(Object.values(pieces).every((peak) => peak > 0.01 && peak < 1), "every piece of music plays", round(pieces));
 
+const slider = await voxel(async () => {
+  const { setSetting, settings } = await import(new URL("./src/settings.js", location.href)).catch(() => ({}));
+  if (!setSetting) return null; // the built site has no modules of its own
+  const { audio } = __voxel.game, before = settings.music, result = {};
+  audio.music.start("title"); audio.music.start("mine");
+  for (let i = 0; i < 300 && !(audio.music.element.currentTime > 4 && audio.music.playing); i += 1) await pause(50);
+  result.normal = await listenTo(audio.musicGain, 1500);
+  setSetting("music", 0); await pause(700); result["at 0 %"] = await listenTo(audio.musicGain); result.paused = String(audio.music.element.paused);
+  setSetting("music", before); await pause(700); result.again = await listenTo(audio.musicGain, 1500);
+  return result;
+});
+if (slider) report(slider.normal > 0.005 && slider["at 0 %"] < 0.0005 && slider.paused === "true" && slider.again > 0.005, "the volume of the music works", round(slider));
+
 const songs = await voxel(async () => {
   const { audio, songs } = __voxel.game, result = {};
   for (const { id, notes } of songs.list) {

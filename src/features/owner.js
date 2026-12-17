@@ -5,12 +5,12 @@ import { OWNER } from "../places.js";
 
 const SAYS = {
   en: [
-    "Hi! I am Abdurakhman. Look around, you can touch everything.",
-    "Start with the houses. There is a project of mine in each.",
+    "Hi! I'm Abdurakhman. Look around, you can touch anything.",
+    "Start with the houses. Each one has a project of mine inside.",
     "Tashkent never gets this much snow, so I made some.",
-    "There is a hole in the plaza over there. I did warn you.",
-    "If it is about work, my contacts are on top of the tower.",
-    "The red cat is called Commit. She goes where I go."
+    "There's a hole in the plaza over there. You've been warned.",
+    "If it's about work, my contacts are on top of the tower.",
+    "The orange cat is Commit. She goes wherever I go."
   ],
   ru: [
     "Привет! Я Абдурахман. Осматривайтесь, трогать можно всё.",
@@ -25,10 +25,10 @@ const SAYS = {
 // What he says on the first of January.
 const PARTY = {
   en: [
-    "It is my birthday today. The cake is right here, help yourself.",
-    "I am %s now. No difference so far.",
+    "It's my birthday today. The cake is right here, help yourself.",
+    "I'm %s now. No difference so far.",
     "Born on January 1, so the fireworks come for free.",
-    "I have made a wish. Not telling."
+    "I made a wish. Not telling."
   ],
   ru: [
     "У меня сегодня день рождения. Торт рядом, угощайтесь.",

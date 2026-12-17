@@ -17,8 +17,8 @@ const TEXT = {
 const ANSWERS = [
   [/^\/?(kill|убить|убью)$/i, { en: ["Nope. I am in creative."], ru: ["Не-а. Я в креативе."] }],
   [/hire|job|offer|vacanc|work with|freelanc|нанять|наня|оффер|ваканс|работ[аеуы]|сотрудни|заказ/i, {
-    en: ["Yes, I am open to offers. Type /hire, that one reaches me.", "Better in Telegram: /hire. Here you are talking to a script."],
-    ru: ["Да, к предложениям открыт. Наберите /hire, оттуда дойдёт до меня.", "Лучше в Telegram: /hire. Тут отвечает скрипт."] }],
+    en: ["Yes, go ahead. Type /hire, that one gets to me.", "Telegram works better: /hire. This is just a script."],
+    ru: ["Да, зовите. Наберите /hire, так дойдёт до меня.", "Лучше в Telegram: /hire. Тут отвечает скрипт."] }],
   [/price|cost|how much|rate|budget|сколько|цен[аыу]|стои(т|мость)|прайс|бюджет/i, {
     en: ["Depends on the task. Tell me what you need: /hire"],
     ru: ["Зависит от задачи. Напишите, что нужно: /hire"] }],
@@ -27,7 +27,7 @@ const ANSWERS = [
     ru: ["Telegram, почта, GitHub: /contact"] }],
   [/resume|résumé|\bcv\b|резюме/i, { en: ["/resume opens the PDF."], ru: ["/resume откроет PDF."] }],
   [/project|portfolio|проект|портфолио|кейс/i, { en: ["The houses around the plaza, one project in each. Or type /projects."], ru: ["Дома вокруг площади, в каждом по проекту. Или /projects."] }],
-  [/skill|stack|react|node|python|typescript|\bgo\b|стек|навык|умее(шь|те)|технолог/i, { en: ["It is all in the cave with the ores: /tp forge. The short way is /skills."], ru: ["Всё в пещере с рудами: /tp forge. Если коротко, то /skills."] }],
+  [/skill|stack|react|node|python|typescript|\bgo\b|стек|навык|умее(шь|те)|технолог/i, { en: ["It's all in the cave with the ores: /tp forge. Short version: /skills."], ru: ["Всё в пещере с рудами: /tp forge. Если коротко, то /skills."] }],
   [/who are you|your name|about you|кто ты|кто вы|как (тебя|вас) зовут|о себе/i, {
     en: ["Abdurakhman, full-stack engineer from Tashkent. His script, to be exact. More: /about"],
     ru: ["Абдурахман, full-stack инженер из Ташкента. Точнее, его скрипт. Подробнее: /about"] }],
@@ -37,17 +37,17 @@ const ANSWERS = [
   [/creeper|крипер/i, { en: ["Aw man."], ru: ["Тут один живёт. Добрый."] }],
   [/game|parkour|fun|bored|игр|паркур|скучно|поиграть/i, { en: ["Parkour, dropper, TNT run, snowball range, lucky blocks. All in the compass, last slot."], ru: ["Паркур, дроппер, TNT Run, тир, лаки-блоки. Всё в компасе, последний слот."] }],
   [/new year|christmas|с новым|новый год|рождеств|с наступающим/i, { en: ["Happy New Year! The fireworks are on top of the tower."], ru: ["С наступающим! Салют — на вершине башни."] }],
-  [/how are you|what'?s up|как (дела|ты|жизнь)|чё как/i, { en: ["Fine, it is snowing. And you?"], ru: ["Нормально, снег идёт. А у вас?"] }],
-  [/thank|спасибо|благодар|спс/i, { en: ["You are welcome. Come back some time."], ru: ["Не за что. Заходите ещё."] }],
+  [/how are you|what'?s up|как (дела|ты|жизнь)|чё как/i, { en: ["Good, it's snowing. You?"], ru: ["Нормально, снег идёт. А у вас?"] }],
+  [/thank|спасибо|благодар|спс/i, { en: ["You're welcome. Come back sometime."], ru: ["Не за что. Заходите ещё."] }],
   [/cool|awesome|nice|great|love|wow|круто|класс|огонь|имба|вау|нрав|красив|топ\b/i, { en: ["Thanks! Good to hear."], ru: ["Спасибо! Приятно."] }],
   [/bye|see you|good night|пока\b|до свидан|спокойной/i, { en: ["Bye! Mind the hole."], ru: ["Пока! Осторожно, там дыра."] }],
-  [/^(:q!?|:wq!?)$/, { en: ["This is not Vim, it just closes."], ru: ["Это не Vim, тут можно просто закрыть."] }],
+  [/^(:q!?|:wq!?)$/, { en: ["Didn't work."], ru: ["Не сработало."] }],
   [/help|помощь|помоги|что (тут|здесь) делать|команд/i, { en: ["/help has the whole list."], ru: ["Весь список — в /help."] }],
   [/\b(hi|hello|hey|yo|salom|assalom)\b|привет|здрав|здоров|хай\b|добр(ый|ое) |салом|салам|ку\b/i, {
     en: ["Hi! Ask about a project, or type /help."],
     ru: ["Привет! Спросите про проекты или наберите /help."] }],
   [/./, {
-    en: ["Did not get that. Try /help", "The script has no answer for that. Better write to me: /hire"],
+    en: ["Didn't get that. Try /help", "The script has no answer for that. Message me instead: /hire"],
     ru: ["Не понял. Попробуйте /help", "На это у скрипта ответа нет. Лучше напишите мне: /hire"] }]
 ];
 

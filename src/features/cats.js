@@ -17,15 +17,15 @@ const COLLAR = "#b02e26";
 const CAST = [
   { id: "404", coat: "tabby", where: "cafe", name: { en: "404", ru: "404" }, says: { en: "Cat not found. Oh, there it is.", ru: "Кот не найден. А, вот он." } },
   { id: "null", coat: "white", where: "tree", name: { en: "Null", ru: "Null" }, says: { en: "White on white snow. Hard to see.", ru: "Белая на белом снегу. Почти не видно." } },
-  { id: "commit", coat: "red", where: "owner", hat: true, name: { en: "Commit", ru: "Коммит" }, says: { en: "Message: \"meow\".", ru: "Сообщение: «мяу»." } },
+  { id: "commit", coat: "red", where: "owner", hat: true, name: { en: "Commit", ru: "Коммит" }, says: { en: "The hat keeps her ears warm.", ru: "Шапка, чтобы уши не мёрзли." } },
   { id: "prod", coat: "persian", where: "cafe", name: { en: "Prod", ru: "Прод" }, says: { en: "Nobody touches Prod on a Friday. All right, once.", ru: "По пятницам Прод не трогаем. Ладно, один раз можно." } },
   { id: "cache", coat: "calico", where: "cafe", name: { en: "Cache", ru: "Кэш" }, says: { en: "Remembers everybody who had a fish.", ru: "Помнит всех, у кого была рыба." } },
-  { id: "legacy", coat: "british_shorthair", where: "cafe", name: { en: "Legacy", ru: "Легаси" }, says: { en: "Nobody knows how old he is. Nobody moves him.", ru: "Никто не знает, сколько ему лет. Не трогаем." } },
+  { id: "legacy", coat: "british_shorthair", where: "cafe", name: { en: "Legacy", ru: "Легаси" }, says: { en: "Very old. Nobody touches him.", ru: "Очень старый. Где положили, там и спит." } },
   { id: "conflict", coat: "siamese", where: "cafe", name: { en: "Merge Conflict", ru: "Мерж-конфликт" }, says: { en: "Wants to go out and to stay in.", ru: "Хочет и выйти, и остаться." } },
   { id: "dark", coat: "all_black", where: "houses", name: { en: "Dark Mode", ru: "Тёмная тема" }, says: { en: "Try to find this one at night.", ru: "Попробуйте найти её ночью." } },
-  { id: "feature", coat: "ragdoll", where: "cafe", name: { en: "Enter", ru: "Enter" }, says: { en: "Sleeps on the keyboard. Hence the name.", ru: "Спит на клавиатуре. Отсюда и имя." } },
+  { id: "feature", coat: "ragdoll", where: "cafe", name: { en: "Enter", ru: "Enter" }, says: { en: "Sleeps on the keyboard.", ru: "Спит на клавиатуре." } },
   { id: "jellie", coat: "jellie", where: "spawn", name: { en: "Jellie", ru: "Jellie" }, says: { en: "The players voted her into the game.", ru: "В игру её выбрали голосованием." } },
-  { id: "friday", coat: "black", where: "cafe", name: { en: "Friday", ru: "Пятница" }, says: { en: "Wears a tuxedo. Breaks vases.", ru: "Ходит в смокинге. Роняет вазы." } },
+  { id: "friday", coat: "black", where: "cafe", name: { en: "Friday", ru: "Пятница" }, says: { en: "Everybody waits for her.", ru: "Её все ждут." } },
   { id: "todo", coat: "calico", kitten: true, where: "cafe", name: { en: "TODO", ru: "TODO" }, says: { en: "Will grow up later.", ru: "Вырастет потом." } },
   { id: "hotfix", coat: "red", kitten: true, where: "cafe", name: { en: "Hotfix", ru: "Хотфикс" }, says: { en: "Small and fast. Has already broken something.", ru: "Маленький и быстрый. Уже что-то уронил." } },
   { id: "undefined", coat: "black", kitten: true, where: "cafe", name: { en: "undefined", ru: "undefined" }, says: { en: "A kitten, probably.", ru: "Вроде бы котёнок." } },
@@ -33,21 +33,21 @@ const CAST = [
 ];
 const TEXT = {
   bowl: { en: "A bowl of raw cod", ru: "Миска сырой трески" },
-  took: { en: "You have a raw cod. The cats know already.", ru: "У вас сырая треска. Кошки уже в курсе." },
+  took: { en: "You have some raw cod. The cats already know.", ru: "У вас сырая треска. Кошки уже в курсе." },
   still: { en: "One is enough. Offer it to a cat.", ru: "Одной хватит. Отдайте её кошке." },
   friend: { en: (n) => `${n} stays with you now.`, ru: (n) => `${n} теперь с вами.` },
   sit: { en: (n) => `${n} sits and waits.`, ru: (n) => `${n} сидит и ждёт.` },
   up: { en: (n) => `${n} comes along.`, ru: (n) => `${n} идёт с вами.` },
-  fed: { en: (n) => `${n}: no more fish. Any more fish?`, ru: (n) => `${n}: рыбы больше нет. А ещё есть?` },
+  fed: { en: (n) => `${n}: got any more fish?`, ru: (n) => `${n}: а ещё рыба есть?` },
   back: { en: (n) => `${n} is waiting for you.`, ru: (n) => `${n} вас ждёт.` }
 };
 // What a cat brings in the game, and what it thinks about that.
 const GIFTS = [
   { item: "item/string", text: { en: "A string. From your sweater.", ru: "Нитка. Из вашего свитера." } },
-  { item: "item/feather", text: { en: "A feather. The parrot is fine, we checked.", ru: "Перо. С попугаем всё в порядке, мы проверили." } },
+  { item: "item/feather", text: { en: "A feather. The parrot is fine.", ru: "Перо. Попугай цел." } },
   { item: "item/rabbit_foot", text: { en: "A rabbit's foot. For luck.", ru: "Кроличья лапка. На удачу." } },
   { item: "item/phantom_membrane", text: { en: "A phantom membrane. Time to get some sleep.", ru: "Мембрана фантома. Пора бы поспать." } },
-  { item: "item/chicken", text: { en: "Raw chicken. Do not ask.", ru: "Сырая курица. Лучше не спрашивать." } },
+  { item: "item/chicken", text: { en: "Raw chicken. Who knows where from.", ru: "Сырая курица. Откуда, непонятно." } },
   { item: "item/rotten_flesh", text: { en: "Rotten flesh. Given with love.", ru: "Гнилая плоть. От чистого сердца." } }
 ];
 // Where they like to lie, best first. The warm ones are the game's own favourites.

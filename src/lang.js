@@ -20,9 +20,9 @@ const STRINGS = {
     "menu.returnToGame": "Back to Game",
     "menu.projects": "Projects",
     "menu.returnToMenu": "Save and Quit to Title",
-    "menu.offers": "Open to Offers",
+    "menu.offers": "Message Me",
     "contact.title": "Server Links",
-    "contact.text": "Open to offers. Write wherever it suits you.",
+    "contact.text": "For work or just to say hi. Message me wherever you like.",
     "contact.resume": "Résumé (PDF)",
     "link.ask": "Are you sure you want to open the following website?",
     "link.warning": "Never open links from people that you don't trust!",
@@ -142,8 +142,8 @@ const STRINGS = {
     "chat.title": "Chat",
     "chat.send": "Send",
     "chat.edit": "Message",
-    "chat.welcome": "<akasymov> Hi! Every house here is a project of mine. Go into any of them. The chat is on T.",
-    "chat.welcome.touch": "<akasymov> Hi! Every house here is a project of mine. Go into any of them.",
+    "chat.welcome": "<akasymov> Hi! Every house here is one of my projects, go into any of them. Press T to chat.",
+    "chat.welcome.touch": "<akasymov> Hi! Every house here is one of my projects, go into any of them.",
     "chat.void": "%s fell out of the world",
     "chat.task": "%s has made the advancement %s",
     "chat.goal": "%s has reached the goal %s",
@@ -186,9 +186,9 @@ const STRINGS = {
     "menu.returnToGame": "Вернуться к игре",
     "menu.projects": "Проекты",
     "menu.returnToMenu": "Сохранить и выйти",
-    "menu.offers": "Открыт к предложениям",
+    "menu.offers": "Написать мне",
     "contact.title": "Ссылки сервера",
-    "contact.text": "Открыт к предложениям. Пишите, где удобнее.",
+    "contact.text": "По работе или просто так. Пишите, где удобнее.",
     "contact.resume": "Резюме (PDF)",
     "link.ask": "Вы действительно хотите перейти по ссылке?",
     "link.warning": "Не переходите по ссылкам от людей, которым не доверяете!",
@@ -351,21 +351,21 @@ export function pick(value) {
 // Title screen splashes. Short ones look best: long lines are scaled down.
 export const SPLASHES = {
   en: [
-    "Made in Tashkent!", "Vibecoded!", "Also try Minecraft!", "Now with snow!",
+    "Made in Tashkent!", "The snowman never melts!", "Also try Minecraft!", "Now with snow!",
     "Fifteen cats!", "Mind the hole!", "Removed Herobrine!", "Never dig straight down!",
-    "Diamonds at Y 12!", "Who took my diamonds?", "Like in 2011!", "A friendly creeper inside!",
-    "No pay to win!", "The admin is online!", "Five more minutes, Mum!", "Open to offers!",
-    "Twelve presents!", "90,000 blocks!", "Do not touch the chest!", "UTC+5!",
-    "No griefers!", "The floor is lava!", "One more night!", "Coffee first!",
-    "Stroke the fox!", "Pigs do not steer!", "Doors are made of wood!"
+    "Diamonds at Y 12!", "Who took my diamonds?", "Just like 2011!", "A friendly creeper inside!",
+    "No pay to win!", "The admin is online!", "Five more minutes, Mom!", "DMs are open!",
+    "Twelve presents!", "90,000 blocks!", "Don't touch the chest!", "UTC+5!",
+    "No griefers!", "The floor is lava!", "Got torches?", "Coffee for an emerald!",
+    "Pet the fox!", "The pig knows the way!", "Doors are made of wood!"
   ],
   ru: [
-    "Сделано в Ташкенте!", "Навайбкожено!", "В Minecraft тоже сыграйте!", "Теперь со снегом!",
+    "Сделано в Ташкенте!", "Снеговик не тает!", "В Minecraft тоже сыграйте!", "Теперь со снегом!",
     "Пятнадцать кошек!", "Осторожно, дыра!", "Херобрин удалён!", "Не копай под себя!",
     "Алмазы на 12-й высоте!", "Кто взял мои алмазы?", "Как в 2011-м!", "Крипер тут добрый!",
-    "Без доната!", "Админ в сети!", "Мам, ещё пять минут!", "Открыт к предложениям!",
+    "Без доната!", "Админ в сети!", "Мам, ещё пять минут!", "Пишите в личку!",
     "Двенадцать подарков!", "90 000 блоков!", "Сундук не трогать!", "UTC+5!",
-    "Грифферам вход закрыт!", "Пол — это лава!", "Ещё одна ночь!", "Сначала кофе!",
+    "Гриферам вход закрыт!", "Пол — это лава!", "Факелы взяли?", "Кофе за изумруд!",
     "Погладьте лису!", "Свинья сама знает куда!", "Ведро воды всегда с собой!"
   ]
 };

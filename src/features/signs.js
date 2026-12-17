@@ -15,7 +15,7 @@ import { panelArt } from "../panels.js";
 
 // One line about every project under its name, from its own description.
 const ABOUT = {
-  sorevis: { en: "B2B SaaS for services", ru: "B2B SaaS для мастеров" },
+  sorevis: { en: "Bookings and clients", ru: "Запись и клиенты" },
   ayalito: { en: "ERP for coffee machines", ru: "ERP для кофейных автоматов" },
   anilay: { en: "An anime community", ru: "Сообщество об аниме" },
   montix: { en: "AI images and video", ru: "ИИ-картинки и видео" },
@@ -39,7 +39,7 @@ const TEXT = {
   // By the hole in the plaza.
   holes: [
     { en: ["CAUTION", "hole in", "the floor"], ru: ["ОСТОРОЖНО", "дыра", "в полу"] },
-    { en: ["Do not jump.", "Seriously.", "OK, fine."], ru: ["Не прыгать!", "Серьёзно.", "Ну ладно."] }
+    { en: ["Don't jump.", "I mean it.", "OK, fine."], ru: ["Не прыгать!", "Кому сказал.", "Ну ладно."] }
   ],
   hole: { en: "A hole", ru: "Дыра" }
 };

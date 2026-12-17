@@ -12,7 +12,7 @@ const plural = (lang, n, forms) => `${n} ${forms[new Intl.PluralRules(lang).sele
 const WORDS = {
   en: {
     loading: "Loading…", offline: "GitHub is not answering right now.", hold: "On hold", was: "formerly", flip: "Scroll or ← → to turn the page",
-    open: "Open", intro: "Open to offers. Write wherever it suits you.", live: "Live work:", resume: "Résumé (PDF)",
+    open: "Open", intro: "For work or just to say hi. Message me wherever you like.", live: "Live projects:", resume: "Résumé (PDF)",
     latest: "Latest commits", repos: "Public repositories", profile: "GitHub profile", pushed: "updated", day: "a day",
     total: (n) => `${plural("en", n, { one: "contribution", other: "contributions" })} in the last year`,
     weeks: (n) => `the last ${n} weeks`,
@@ -22,13 +22,13 @@ const WORDS = {
   },
   ru: {
     loading: "Загрузка…", offline: "GitHub сейчас не отвечает.", hold: "На паузе", was: "ранее", flip: "Листать: колесо или ← →",
-    open: "Открыть", intro: "Открыт к предложениям. Пишите, где удобнее.", live: "Живые проекты:", resume: "Резюме (PDF)",
+    open: "Открыть", intro: "По работе или просто так. Пишите, где удобнее.", live: "Живые проекты:", resume: "Резюме (PDF)",
     latest: "Последние коммиты", repos: "Открытые репозитории", profile: "Профиль GitHub", pushed: "обновлён", day: "в день",
-    total: (n) => `${plural("ru", n, { one: "контрибуция", few: "контрибуции", other: "контрибуций" })} за год`,
+    total: (n) => `${plural("ru", n, { one: "коммит", few: "коммита", other: "коммитов" })} за год`,
     weeks: (n) => `последние ${plural("ru", n, { few: "недели", other: "недель" })}`,
     born: (date) => `Родился ${date}`, birthday: "Сегодня у меня день рождения!",
     age: ({ years, days, clock }) => `${plural("ru", years, { one: "год", few: "года", other: "лет" })}, ${plural("ru", days, { one: "день", few: "дня", other: "дней" })} и ${clock}`,
-    onDay: (date, n) => `${date}: ${n ? plural("ru", n, { one: "контрибуция", few: "контрибуции", other: "контрибуций" }) : "без контрибуций"}`
+    onDay: (date, n) => `${date}: ${n ? plural("ru", n, { one: "коммит", few: "коммита", other: "коммитов" }) : "без коммитов"}`
   }
 };
 

@@ -10,21 +10,21 @@ const PEOPLE = {
   sorevis: {
     skin: "villager/shepherd", name: { en: "Sorevis barber", ru: "Мастер Sorevis" },
     says: {
-      en: ["Hrmm. A haircut? Book in Telegram, in the app or on the site.", "At night the assistant answers the clients. I sleep.", "The sign used to say Orin."],
-      ru: ["Хрм. Подстричься? Записаться можно в Telegram, в приложении или на сайте.", "Ночью клиентам отвечает ассистент. А я сплю.", "Раньше на вывеске было написано Orin."]
+      en: ["Hrmm. A haircut? Let me check the bookings.", "At night the assistant answers the clients. I sleep.", "Hold still. Mind the ear."],
+      ru: ["Хрм. Подстричься? Сейчас посмотрю запись.", "Ночью клиентам отвечает ассистент. А я сплю.", "Сидите ровно, а то ухо."]
     }
   },
   ayalito: {
     skin: "villager/butcher", name: { en: "Ayalito barista", ru: "Бариста Ayalito" },
     says: {
-      en: ["One coffee, one emerald.", "I hand out cartridges by QR code. No code, no cartridge.", "Machine number three is running low. A car is on its way."],
+      en: ["One coffee, one emerald.", "I hand out cartridges by QR code. No code, no cartridge.", "Machine three is running low on coffee. The van is on its way."],
       ru: ["Один кофе — один изумруд.", "Картриджи выдаю по QR. Нет кода — нет картриджа.", "В третьем автомате кончается кофе. Машина уже едет."]
     }
   },
   anilay: {
     skin: "villager/librarian", name: { en: "Anilay keeper", ru: "Хранитель Anilay" },
     says: {
-      en: ["Shh, the episode is on.", "You can talk about it in the chat. No spoilers.", "You get coins for being active. I do not change them for emeralds."],
+      en: ["Shh, the episode is on.", "You can talk about it in the chat. No spoilers.", "You get coins for being active. No, I don't trade them for emeralds."],
       ru: ["Тише, серия идёт.", "Обсудить можно в чате. Только без спойлеров.", "За активность дают монеты. На изумруды не меняю."]
     }
   },
@@ -38,7 +38,7 @@ const PEOPLE = {
   ironlab: {
     skin: "villager/armorer", name: { en: "IronLab smith", ru: "Кузнец IronLab" },
     says: {
-      en: ["A site, a CRM, a bot. What shall we make?", "Need a call? I will send you the link to Zoom.", "No password needed. Come in."],
+      en: ["A site, a CRM, a bot. What are we forging?", "Need a call? I will send you the link to Zoom.", "No password needed. Come in."],
       ru: ["Сайт, CRM, бот. Что куём?", "Нужен созвон? Ссылку на Zoom пришлю.", "Пароль не нужен, заходите."]
     }
   },
@@ -50,14 +50,14 @@ const PEOPLE = {
     }
   },
   yours: {
-    skin: "villager/farmer", title: { en: "Your project", ru: "Ваш проект" }, name: { en: "Estate agent", ru: "Риелтор" },
+    skin: "villager/farmer", title: { en: "Your project", ru: "Ваш проект" }, name: { en: "Realtor", ru: "Риелтор" },
     says: {
-      en: ["The house is free. Quiet neighbours, except for the cats.", "The windows face the plaza. The snow gets cleared.", "If you need it for a project, write to akasymov."],
+      en: ["The house is available. Quiet neighbors, except for the cats.", "The windows face the plaza. The snow gets cleared.", "If you need it for a project, write to akasymov."],
       ru: ["Дом свободен. Соседи тихие, если не считать кошек.", "Окна на площадь, снег чистим.", "Если нужен под проект, пишите akasymov."]
     }
   }
 };
-const PAUSED = { en: "on pause", ru: "на паузе" };
+const PAUSED = { en: "on hold", ru: "на паузе" };
 
 export function villagers(game) {
   const { mobs, particles, portfolio } = game;

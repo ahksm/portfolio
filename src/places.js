@@ -34,7 +34,7 @@ export const WARPS = [
   { id: "lucky", game: true, icon: "gold_nugget", feet: [11, 49.5, 11], yaw: 25,
     name: { en: "Lucky Blocks", ru: "Лаки-блоки" }, text: { en: "Ten of them around the island.", ru: "Десять штук по всему острову." } },
   { id: "portal", game: true, icon: "flint_and_steel", feet: [20, 51.5, 25], yaw: 270,
-    name: { en: "Portal to Childhood", ru: "Портал в детство" }, text: { en: "A dirt hut, a portal and the textures of 2011.", ru: "Домик из земли, портал и текстуры 2011 года." } },
+    name: { en: "Portal to 2011", ru: "Портал в 2011-й" }, text: { en: "A dirt hut, a portal and the old textures.", ru: "Домик из земли, портал и старые текстуры." } },
   { id: "shrine", game: true, secret: true, icon: "redstone", feet: [-5, 28.5, 33], yaw: 0,
     name: { en: "???", ru: "???" }, text: { en: "There is nothing here.", ru: "Здесь ничего нет." } }
 ];

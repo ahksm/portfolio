@@ -24,7 +24,7 @@ const TEXT = {
     5: { en: "%s fell 5 times. It happens.", ru: "%s упал 5 раз. Бывает." },
     10: { en: "%s fell 10 times. It is slippery up there.", ru: "%s упал 10 раз. Там и правда скользко." },
     20: { en: "%s fell 20 times. Must be the lag.", ru: "%s упал 20 раз. Наверное, лаги." },
-    40: { en: "%s fell 40 times and keeps going. Respect.", ru: "%s упал 40 раз и не сдаётся. Уважение." }
+    40: { en: "%s fell 40 times. There is also /tp tower.", ru: "%s упал 40 раз. Есть ещё /tp tower." }
   }
 };
 const key = (x, y, z) => `${x},${y},${z}`;

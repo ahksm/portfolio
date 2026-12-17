@@ -14,8 +14,8 @@ const TEXT = {
   first: { en: "Please stand clear of the closing doors. Next station: %s", ru: "Осторожно, двери закрываются. Следующая станция — «%s»" },
   next: { en: "Next station: %s", ru: "Следующая станция — «%s»" },
   last: { en: "Next stop: the surface", ru: "Следующая станция — поверхность" },
-  end: { en: "Terminus", ru: "Конечная" },
-  endText: { en: "Please leave the carriage", ru: "Просьба освободить вагоны" },
+  end: { en: "Last Stop", ru: "Конечная" },
+  endText: { en: "Please leave the train", ru: "Просьба освободить вагоны" },
   bye: {
     en: "No rails beyond this point yet.",
     ru: "Дальше рельсы пока не проложены."

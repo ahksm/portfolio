@@ -16,8 +16,8 @@ const TEXT = {
   closer: { en: "Come closer to the fire", ru: "Подойдите к огню поближе" },
   sat: { en: "You sit down by the fire. To get up, just walk.", ru: "Вы сели у костра. Чтобы встать, просто идите." },
   fire: {
-    en: ["Warm.", "The snow on your boots has melted.", "The wood crackles.", "Marshmallows would be nice.", "There is no hurry."],
-    ru: ["Тепло.", "Снег на сапогах растаял.", "Дрова потрескивают.", "Сюда бы маршмеллоу.", "Можно никуда не спешить."]
+    en: ["Warm.", "The snow on your boots has melted.", "The wood crackles.", "Marshmallows would be nice.", "Don't feel like getting up."],
+    ru: ["Тепло.", "Снег на сапогах растаял.", "Дрова потрескивают.", "Сюда бы маршмеллоу.", "Вставать не хочется."]
   },
   potato: { en: "The potatoes are done. Take one while it is hot.", ru: "Картошка испеклась. Берите, пока горячая." },
   light: { en: ["Lights off", "Lights on"], ru: ["Свет выключен", "Свет включён"] },
@@ -29,7 +29,7 @@ const TEXT = {
   },
   // The first line is the game's own.
   day: {
-    en: ["You can sleep only at night or during thunderstorms", "It is still light outside.", "Too early. Come back when it gets dark."],
+    en: ["You can sleep only at night or during thunderstorms", "It's still light outside.", "Too early. Come back when it gets dark."],
     ru: ["Спать можно только ночью или во время грозы", "На улице ещё светло.", "Рано. Приходите, как стемнеет."]
   },
   sleep: { en: "Good night.", ru: "Спокойной ночи." },
@@ -72,11 +72,11 @@ const TALKERS = [
     ru: ["Слишком дорого!", "Тяжёлая. Под ней лучше не стоять."]
   }],
   [/^enchanting_table$/, { en: "Enchanting Table", ru: "Стол зачарований" }, "block.enchantment_table.use", {
-    en: ["Unbreaking I. Well, thanks.", "It wants fifteen bookshelves.", "Nobody can read these letters."],
+    en: ["Unbreaking I. Well, thanks.", "Needs fifteen bookshelves.", "Nobody can read these letters."],
     ru: ["Прочность I. Ну спасибо.", "Нужно пятнадцать книжных полок.", "Эти буквы никто не умеет читать."]
   }],
   [/^ender_chest$/, { en: "Ender Chest", ru: "Эндер-сундук" }, "block.ender_chest.open", {
-    en: ["The same things as in all the others.", "The best of everything goes in here and is forgotten."],
+    en: ["The same things as in all the others.", "People put their best stuff in here and forget about it."],
     ru: ["Внутри то же, что и в остальных.", "Сюда кладут самое ценное и забывают."]
   }],
   [/^grindstone$/, { en: "Grindstone", ru: "Точильный камень" }, "block.grindstone.use", {
@@ -92,7 +92,7 @@ const TALKERS = [
     ru: ["Здесь ткали флаги для этого дома."]
   }],
   [/^smithing_table$/, { en: "Smithing Table", ru: "Стол кузнеца" }, "block.smithing_table.use", {
-    en: ["There is diamond armour. There is no netherite."],
+    en: ["Diamond armor, yes. Netherite, no."],
     ru: ["Алмазная броня есть. Незерита нет."]
   }],
   [/^cartography_table$/, { en: "Cartography Table", ru: "Стол картографа" }, "ui.cartography_table.take_result", {
@@ -112,7 +112,7 @@ const TALKERS = [
     ru: ["Вода. К утру замёрзнет."]
   }],
   [/^observer$/, { en: "Observer", ru: "Наблюдатель" }, "block.lever.click", {
-    en: ["It is looking at you."],
+    en: ["It's looking at you."],
     ru: ["Смотрит на вас."]
   }],
   [/^target$/, { en: "Target", ru: "Мишень" }, "entity.arrow.hit_player", {
@@ -120,8 +120,8 @@ const TALKERS = [
     ru: ["Попробуйте попасть снежком."]
   }],
   [/^globe$/, { en: "Globe", ru: "Глобус" }, "item.book.page_turn", {
-    en: ["Tashkent is here.", "A round Earth. In a world of cubes."],
-    ru: ["Ташкент вот тут.", "Земля круглая. А мир из кубиков."]
+    en: ["Tashkent is here.", "Round. That's rare around here."],
+    ru: ["Ташкент вот тут.", "Круглый. Тут это редкость."]
   }]
 ];
 const MOVES = /_(door|trapdoor|fence_gate)$/;

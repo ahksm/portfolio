@@ -61,7 +61,7 @@ const M = {
   cannotSummon: { en: "Unable to summon entity", ru: "Не удалось создать сущность" },
   herobrine: { en: "Removed Herobrine", ru: "Херобрин удалён" },
   dragon: { en: "The dragon does not fit on the island", ru: "Дракон на остров не поместится" },
-  killedMany: { en: "Killed %s entities. In fact they just went home", ru: "Убито сущностей: %s. На самом деле они ушли домой" },
+  killedMany: { en: "Killed %s entities. Actually, they just went home", ru: "Убито сущностей: %s. На самом деле они ушли домой" },
   nobody: { en: "No entity was found", ru: "Сущность не найдена" },
   filled: { en: "No blocks were filled. The island is still needed", ru: "Блоки не заполнены. Остров ещё нужен" },
   op: { en: "Nothing changed. akasymov is already an operator", ru: "Ничего не изменилось. akasymov уже является оператором" },
@@ -83,8 +83,8 @@ const M = {
   advancements: { en: "%s has the following %s advancement(s):", ru: "Достижения игрока %s (%s):" },
   advancementsLeft: { en: "%s more to go. The tree is on the L key", ru: "Осталось ещё %s. Всё дерево — на клавише L" },
   advancementsLeftTouch: { en: "%s more to go. The tree is in the pause menu", ru: "Осталось ещё %s. Дерево — в меню паузы" },
-  grant: { en: "Nice try. These have to be earned", ru: "Хорошая попытка. Достижения надо заработать" },
-  revoke: { en: "What is earned stays earned", ru: "Заработанное не отбираем" },
+  grant: { en: "Nope, no cheating", ru: "Не, только честно" },
+  revoke: { en: "They are yours to keep", ru: "Что получили, то ваше" },
   xp: { en: "%s has %s experience levels", ru: "Уровень опыта игрока %s: %s" },
   xpAdd: { en: "Experience cannot be added with a command", ru: "Опыт командой не выдаётся" },
   difficulty: { en: "The difficulty has been set to %s", ru: "Установлена сложность игры: %s" },
@@ -107,14 +107,13 @@ const M = {
   contacts: { en: "Contacts: ", ru: "Контакты: " },
   email: { en: "Email", ru: "Почта" },
   resume: { en: "Opening the résumé", ru: "Открываю резюме" },
-  noCommits: { en: "fatal: GitHub does not answer. Try again in a minute", ru: "fatal: GitHub не отвечает. Попробуйте через минуту" },
+  noCommits: { en: "fatal: GitHub is not responding. Try again in a minute", ru: "fatal: GitHub не отвечает. Попробуйте через минуту" },
   blame: { en: "All of this was akasymov", ru: "Всё это сделал akasymov" },
   push: { en: "Rejected: this island belongs to akasymov", ru: "Отклонено: это остров akasymov" },
   gitStatus: { en: "On branch main. Nothing to commit, working tree clean", ru: "На ветке main. Нечего коммитить, всё чисто" },
   sudo: { en: "guest is not in the sudoers file. This incident will be reported", ru: "Гостя нет в файле sudoers. Об этом инциденте будет доложено" },
   rm: { en: "rm: cannot remove '/': the cats are sleeping on it", ru: "rm: невозможно удалить «/»: на нём спят кошки" },
   exit: { en: "There is no exit. There is a campfire: /spawn", ru: "Выхода нет. Есть костёр: /spawn" },
-  vim: { en: "You are in Vim. To leave, type :q", ru: "Вы в Vim. Чтобы выйти, наберите :q" },
   stopping: { en: "Stopping the server", ru: "Остановка сервера" },
   said: { en: "[%s] %s", ru: "[%s] %s" },
   emote: { en: "* %s %s", ru: "* %s %s" },
@@ -221,7 +220,7 @@ export function commandTable(game, { say, fail, piece, offer, reply }) {
     const commits = await latestCommits(count);
     if (!commits.length) { fail(...fill(M.noCommits)); return; }
     for (const { repo, message, date, url } of commits) {
-      const day = new Date(date).toLocaleDateString(document.documentElement.lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "short" });
+      const day = new Date(date).toLocaleDateString(document.documentElement.lang === "ru" ? "ru-RU" : "en-US", { day: "numeric", month: "short" });
       say(piece(`${day} `, { className: "yellow" }), piece(`${repo} `, { className: "green" }), /^https:\/\/github\.com\//.test(url ?? "") ? piece(message, { title: url, run: () => gui.askLink(url) }) : message);
     }
   }
@@ -271,7 +270,7 @@ export function commandTable(game, { say, fail, piece, offer, reply }) {
       { args: [place()], run: (v) => toPlace(v.place) }, { args: [arg.position("location")], run: (v) => toPoint(v.location) },
       { args: [who(), place()], run: (v) => toPlace(v.place) }, { args: [who(), arg.position("location")], run: (v) => toPoint(v.location) }
     ] },
-    { name: "spawn", aliases: ["home", "hub"], help: { en: "back to the beginning", ru: "туда, где всё началось" }, run: () => toPlace("spawn") },
+    { name: "spawn", aliases: ["home", "hub"], help: { en: "back to the spawn", ru: "обратно на спавн" }, run: () => toPlace("spawn") },
     { name: "rtp", help: { en: "somewhere at random", ru: "куда-нибудь наугад" }, run() { const id = places()[Math.floor(Math.random() * places().length)]; game.travel.to(id); tell("rtp", pick(WARPS.find((w) => w.id === id).name)); } },
     { name: "locate", help: { en: "where a section, a project or a present is", ru: "где раздел, проект или ближайший подарок" }, args: [arg.choice("what", () => ["presents", ...SPOTS().map(([id]) => id)])], run: ({ what }) => locate(what) },
     // ---- The world ----
@@ -358,10 +357,9 @@ export function commandTable(game, { say, fail, piece, offer, reply }) {
     } },
     { name: "ping", help: { en: "is anybody there", ru: "есть кто живой?" }, run: () => tell("ping") },
     { name: "stop", help: { en: "the server. Back to the title screen", ru: "остановить сервер и выйти в меню" }, run() { tell("stopping"); window.setTimeout(() => gui.toTitle(), 900); } },
-    { name: "sudo", help: { en: "make me a sandwich", ru: "сделай мне бутерброд" }, args: [arg.text("command", ["make me a sandwich"], { optional: true })], run: () => fail(...fill(M.sudo)) },
+    { name: "sudo", help: { en: "worth a try", ru: "а вдруг" }, args: [arg.text("command", ["make me a sandwich"], { optional: true })], run: () => fail(...fill(M.sudo)) },
     { name: "rm", help: { en: "please do not", ru: "лучше не надо" }, args: [arg.text("options", ["-rf /"], { optional: true })], run: () => fail(...fill(M.rm)) },
-    { name: "exit", aliases: ["quit"], help: { en: "leave", ru: "выйти" }, run: () => tell("exit") },
-    { name: "vim", help: { en: "the editor", ru: "тот самый редактор" }, run() { gui.award("quit"); tell("vim"); } }
+    { name: "exit", aliases: ["quit"], help: { en: "leave", ru: "выйти" }, run: () => tell("exit") }
   ];
   function tell2(text) { say(...fill(text)); }
 }

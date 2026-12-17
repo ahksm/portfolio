@@ -21,14 +21,14 @@ const TEXT = {
 const INSIDE = [
   { item: "item/clock_00", en: "The clock on the plaza runs on Tashkent time, UTC+5. So do I.", ru: "Часы на площади идут по Ташкенту, UTC+5. Я тоже." },
   { item: "item/name_tag", en: "Sorevis used to be called Orin. You may still come across the old name.", ru: "Sorevis раньше назывался Orin. Старое имя кое-где ещё попадается." },
-  { item: "item/cocoa_beans", en: "The Ayalito ERP knows how much coffee is left in every machine. It knows nothing about my mug.", ru: "ERP в Ayalito знает, сколько кофе осталось в каждом автомате. Про мою кружку — нет." },
+  { item: "item/cocoa_beans", en: "The Ayalito ERP knows how much coffee is left in every machine.", ru: "ERP в Ayalito знает, сколько кофе осталось в каждом автомате." },
   { item: "item/writable_book", en: "I wrote the Anilay chat from scratch, in Go.", ru: "Чат в Anilay я написал с нуля, на Go." },
-  { item: "item/snowball", en: "Spare snow. Do not keep it until summer.", ru: "Снег про запас. До лета не хранить." },
+  { item: "item/snowball", en: "Spare snow. Use before summer.", ru: "Снег про запас. До лета не хранить." },
   { item: "item/painting", en: "The whole frontend of Montix is mine. Nineteen pages.", ru: "В Montix весь фронтенд мой. Девятнадцать страниц." },
   { item: "item/wooden_shovel", en: "Everybody's first house was made of dirt.", ru: "Первый дом у всех был из земли." },
   { item: "item/book", en: "I speak Uzbek, Russian and English.", ru: "Говорю по-узбекски, по-русски и по-английски." },
-  { item: "block/rail", en: "I have been writing code for over four years. By minecart it takes a minute and a half.", ru: "Пишу код больше четырёх лет. На вагонетке это полторы минуты." },
-  { item: "item/iron_pickaxe", en: "Plain rock in this wall is a day off. Those count too.", ru: "Камень без руды в этой стене — выходной. Они тоже нужны." },
+  { item: "block/rail", en: "Over four years of work. By minecart it takes a minute and a half.", ru: "Работаю больше четырёх лет. На вагонетке это полторы минуты." },
+  { item: "item/iron_pickaxe", en: "Plain stone in this wall is a day off.", ru: "Камень без руды в этой стене — мой выходной." },
   { item: "item/spyglass", en: "Nothing above you but clouds. My contacts are on the lectern over there.", ru: "Выше только облака. Мои контакты вон там, на кафедре." },
   { item: "item/redstone", en: "Nobody is here.", ru: "Здесь никого нет." }
 ];

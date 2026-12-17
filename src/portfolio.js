@@ -23,8 +23,8 @@ export const portfolio = {
       live: "https://sorevis.com",
       tags: ["NestJS 11", "PostgreSQL · PostGIS", "Prisma", "Redis · BullMQ", "React 19", "Next.js 16", "React Native · Expo", "Telegram Mini App", "Claude", "ElevenLabs"],
       blurb: {
-        en: "A SaaS for people who work with clients: the self-employed and small service businesses. Bookings, clients, money and messages in one place. A web dashboard, a Telegram bot with a Mini App, and iOS and Android apps, all on one API. Several AI models work inside: they understand voice messages, answer clients and help the professional in the app. The system design, the financial model and the code are mine. It used to be called Orin, the renaming is under way.",
-        ru: "SaaS для тех, кто работает с клиентами: самозанятых мастеров и небольших сервисных компаний. Запись, клиенты, деньги и переписка в одном месте. Веб-кабинет, Telegram-бот с Mini App, приложения для iOS и Android, и всё на одном API. Внутри несколько ИИ-моделей: понимают голосовые, отвечают клиентам и помогают самому мастеру. Архитектура, финансовая модель и код — мои. Раньше проект назывался Orin, сейчас переименовываю."
+        en: "A SaaS for people who work with clients: the self-employed and small service businesses. Bookings, clients, money and messages in one place. A web dashboard, a Telegram bot with a Mini App, and iOS and Android apps, all on one API. Several AI models work inside: they understand voice messages, answer clients and help right in the app. The system design, the financial model and the code are mine. It used to be called Orin; I'm renaming it now.",
+        ru: "SaaS для тех, кто работает с клиентами: самозанятых мастеров и небольших сервисных компаний. Запись, клиенты, деньги и переписка в одном месте. Веб-кабинет, Telegram-бот с Mini App, приложения для iOS и Android, и всё на одном API. Внутри несколько ИИ-моделей: понимают голосовые, отвечают клиентам и помогают мастеру прямо в приложении. Архитектура, финансовая модель и код — мои. Раньше проект назывался Orin, сейчас переименовываю."
       }
     },
     {
@@ -34,8 +34,8 @@ export const portfolio = {
       live: "https://ayalito.com", // the company: the ERP itself is internal, its picture comes from work/build-ayalito-card.py
       tags: ["ERP", "Vending fleet", "Inventory", "Routes", "QR", "Lot tracking", "Accounting"],
       blurb: {
-        en: "An ERP for a chain of coffee machines: what is left in every machine, the warehouse, routes, service and accounting in one system. My part is the whole way of a refill: what has run out, who goes where, what to pack at the warehouse, handing over cartridges by QR, lots, returns and repairs.",
-        ru: "ERP для сети кофейных автоматов: остатки в автоматах, склад, маршруты, сервис и бухгалтерия в одной системе. Моя часть — весь путь пополнения: что закончилось, кто и куда едет, что собрать на складе, передача картриджей по QR, партии, возвраты и ремонт."
+        en: "An ERP for a network of coffee machines: what is left in every machine, the warehouse, routes, service and accounting in one system. I designed the whole refill process: what has run out, who goes where, what to pack at the warehouse, cartridges handed over by QR, lots, returns and repairs.",
+        ru: "ERP для сети кофейных автоматов: остатки в автоматах, склад, маршруты, сервис и бухгалтерия в одной системе. Я спроектировал весь путь пополнения: что закончилось, кто и куда едет, что собрать на складе, передача картриджей по QR, партии, возвраты и ремонт."
       }
     },
     {
@@ -45,8 +45,8 @@ export const portfolio = {
       live: "https://anilay.com",
       tags: ["Go · Fiber", "PostgreSQL (raw SQL)", "Redis", "LiveKit", "WebSockets", "Next.js"],
       blurb: {
-        en: "An anime community: search, a list of what you have watched, chat and voice rooms, as in Discord. I wrote the Go backend: the real-time chat from scratch (a WebSocket hub and Redis pub/sub, it survives deploys), SQL without an ORM, our own voice server on LiveKit, coins and rewards. And a part of the Next.js frontend. A team project.",
-        ru: "Сообщество об аниме: поиск, список просмотренного, чат и голосовые комнаты, как в Discord. Я писал бэкенд на Go: чат в реальном времени с нуля (WebSocket-хаб и Redis pub/sub, переживает деплои), SQL без ORM, свой голосовой сервер на LiveKit, монеты и награды. И часть фронтенда на Next.js. Командный проект."
+        en: "An anime community: search, a watch list, chat and voice rooms, like in Discord. I wrote the Go backend: the real-time chat from scratch (a WebSocket hub with Redis pub/sub that survives deploys), SQL without an ORM, our own LiveKit voice server, coins and rewards. And a part of the Next.js frontend. A team project.",
+        ru: "Сообщество любителей аниме: поиск, список просмотренного, чат и голосовые комнаты, как в Discord. Я писал бэкенд на Go: чат в реальном времени с нуля (WebSocket-хаб и Redis pub/sub, переживает деплои), SQL без ORM, свой голосовой сервер на LiveKit, монеты и награды. И часть фронтенда на Next.js. Командный проект."
       }
     },
     {
@@ -56,8 +56,8 @@ export const portfolio = {
       live: "https://montix.ai",
       tags: ["Next.js 16", "React 19", "TypeScript", "Tailwind 4", "Framer Motion", "fal.ai"],
       blurb: {
-        en: "A service where AI makes pictures and videos, with templates, credits and subscriptions. I built the whole frontend, 19 pages: the studio, payments, the partner program and the admin panel. Black and gold design, generation through fal.ai.",
-        ru: "Сервис, где ИИ делает картинки и видео: шаблоны, кредиты, подписки. Я сделал весь фронтенд, 19 страниц: студию, оплату, партнёрскую программу и админку. Дизайн чёрный с золотом, генерация через fal.ai."
+        en: "A service where AI makes images and videos, with a template marketplace, credits and subscriptions. I built the whole frontend, 19 pages: the studio, payments, the partner program and the admin panel. Black and gold design, generation through fal.ai.",
+        ru: "Сервис, где ИИ делает картинки и видео: маркетплейс шаблонов, кредиты, подписки. Я сделал весь фронтенд, 19 страниц: студию, оплату, партнёрскую программу и админку. Дизайн чёрный с золотом, генерация через fal.ai."
       }
     },
     {
@@ -79,8 +79,8 @@ export const portfolio = {
       paused: true,
       tags: ["Python", "Next.js 15", "Telegram Mini App", "Multimodal AI", "Uzum Pay", "PostgreSQL", "Docker · Hetzner"],
       blurb: {
-        en: "A helper for sellers on Uzum, the largest marketplace in Uzbekistan. You send a photo of the product and get a finished listing: title, attributes, category and description. There is also analytics and payment through Uzum Pay. For the XLSM import I had to reverse-engineer the format. On hold for now.",
-        ru: "Помощник для продавцов на Uzum, самом большом маркетплейсе Узбекистана. Присылаешь фото товара и получаешь готовую карточку: название, характеристики, категорию и описание. Есть аналитика и оплата через Uzum Pay. Для импорта XLSM пришлось разбирать формат реверс-инжинирингом. Сейчас на паузе."
+        en: "An AI helper for sellers on Uzum, the largest marketplace in Uzbekistan. You send one photo of a product and get a finished listing: title, attributes, category and description. There is also analytics and payment through Uzum Pay. For the XLSM import I had to reverse-engineer the format. On hold for now.",
+        ru: "ИИ-помощник для продавцов на Uzum, самом большом маркетплейсе Узбекистана. Присылаешь одно фото товара и получаешь готовую карточку: название, характеристики, категорию и описание. Есть аналитика и оплата через Uzum Pay. Для импорта XLSM пришлось разбирать формат реверс-инжинирингом. Сейчас на паузе."
       }
     }
   ],
@@ -108,26 +108,26 @@ export const portfolio = {
   },
   about: {
     en: [
-      "Hi, I am Abdurakhman (@akasymov), a full-stack engineer from Tashkent. I have been writing code for over four years.",
+      "Hi, I'm Abdurakhman (@akasymov), a full-stack engineer from Tashkent, Uzbekistan (UTC+5). I've been working as a developer for over four years.",
       "",
-      "Mostly I build systems with real work behind them: a warehouse, routes, bookings, money. First I find out how people do it, then I write the web part and the backend.",
+      "Mostly I build systems for everyday work: warehouses, routes, bookings, money. First I figure out how people actually do the job, then I write the frontend and the backend.",
       "",
-      "Right now it is the ERP for coffee machines at Ayalito and Sorevis, my own SaaS for service businesses. It used to be called Orin.",
+      "Right now there are two: the ERP for coffee machines at Ayalito, and my own SaaS for service businesses, Sorevis (formerly Orin).",
       "",
       "Languages: Uzbek (native), Russian (C2), English (B2).",
       "",
-      "Open to new projects. Write to me."
+      "Open to offers, jobs and projects alike. Message me."
     ],
     ru: [
-      "Привет, я Абдурахман (@akasymov), full-stack инженер из Ташкента. Пишу код больше четырёх лет.",
+      "Привет, я Абдурахман (@akasymov), full-stack инженер из Ташкента, Узбекистан (UTC+5). Работаю разработчиком больше четырёх лет.",
       "",
-      "Чаще всего делаю системы, за которыми стоит живая работа: склад, маршруты, запись клиентов, деньги. Сначала разбираюсь, как это устроено у людей, потом пишу веб и бэкенд.",
+      "Чаще всего делаю системы для обычной работы: склад, маршруты, запись клиентов, деньги. Сначала разбираюсь, как люди делают это сейчас, потом пишу веб и бэкенд.",
       "",
-      "Сейчас это ERP для кофейных автоматов в Ayalito и Sorevis, свой SaaS для сферы услуг. Раньше он назывался Orin.",
+      "Сейчас их две: ERP для кофейных автоматов в Ayalito и свой SaaS для сферы услуг, Sorevis (раньше Orin).",
       "",
       "Языки: узбекский (родной), русский (C2), английский (B2).",
       "",
-      "К новым проектам открыт. Пишите."
+      "Открыт к предложениям: и работа, и проекты. Пишите."
     ]
   },
   experience: [
@@ -136,16 +136,16 @@ export const portfolio = {
       role: { en: "Product and ERP", ru: "Продукт и ERP" },
       bullets: {
         en: [
-          "I work out how the ERP of a chain of coffee machines should run, and see it through to a working system.",
+          "I work out how the ERP for a network of coffee machines should run: what is in it and what rules it follows.",
           "Laid out the whole refill and service process: stock in the machines, routes, warehouse packing, cartridges handed over by QR, lots, returns, repairs.",
-          "Sit between the developers and the people who run the machines, and decide with them what comes first.",
-          "Connect the ERP to the software of the machines and automate the accounting."
+          "Talk to the developers and to the people who run the machines. Together we decide what comes first.",
+          "Working on connecting the ERP to the machines' own software and on automating the accounting."
         ],
         ru: [
-          "Придумываю, как должна работать ERP для сети кофейных автоматов, и довожу до работающей системы.",
+          "Придумываю, как должна работать ERP для сети кофейных автоматов: что в ней есть и по каким правилам всё идёт.",
           "Разложил по шагам всё пополнение и сервис: остатки в автоматах, маршруты, сборка на складе, передача картриджей по QR, партии, возвраты, ремонт.",
-          "Связываю разработку с теми, кто обслуживает автоматы. Вместе решаем, что делать первым.",
-          "Подключаю к ERP софт автоматов, автоматизирую бухгалтерию."
+          "Общаюсь с разработчиками и с теми, кто обслуживает автоматы. Вместе решаем, что делать первым.",
+          "Сейчас подключаю к ERP софт автоматов и автоматизирую бухгалтерию."
         ]
       }
     },
@@ -154,16 +154,16 @@ export const portfolio = {
       role: { en: "Founder, full-stack", ru: "Основатель, full-stack" },
       bullets: {
         en: [
-          "A SaaS for the self-employed and small businesses. The idea, the workflows and the financial model are mine.",
+          "A SaaS for the self-employed and sole proprietors. The idea, the workflows and the financial model are mine.",
           "A web dashboard, a Telegram bot and Mini App, iOS and Android apps.",
-          "AI inside: speech, text, replies to clients, voice and an assistant for the professional.",
-          "Now getting the product ready for its next launch phase."
+          "Designed how several AI models work together: speech, text, replies to clients, voice and an in-app assistant.",
+          "Getting ready for the next launch."
         ],
         ru: [
           "SaaS для самозанятых и ИП. Идея, сценарии и финансовая модель мои.",
           "Веб-кабинет, Telegram-бот и Mini App, приложения для iOS и Android.",
-          "ИИ внутри: речь, текст, ответы клиентам, озвучка и ассистент для мастера.",
-          "Сейчас готовлю продукт к следующему этапу запуска."
+          "Продумал, как вместе работают несколько ИИ-моделей: речь, текст, ответы клиентам, озвучка и ассистент для мастера.",
+          "Сейчас готовлю следующий запуск."
         ]
       }
     },
@@ -188,14 +188,14 @@ export const portfolio = {
       role: { en: "Full-Stack Developer", ru: "Full-stack разработчик" },
       bullets: {
         en: [
-          "Built and maintained WordPress sites and plugins for what each client needed.",
-          "Helped with the company's own products.",
+          "Built and maintained WordPress sites and wrote custom plugins for clients.",
+          "Worked on the company's internal products.",
           "Backend in Laravel, interfaces in Vue.js and React.",
           "Connected external services and APIs."
         ],
         ru: [
-          "Делал и поддерживал сайты на WordPress и плагины под задачи клиентов.",
-          "Помогал с внутренними продуктами компании.",
+          "Делал и поддерживал сайты на WordPress, писал плагины под задачи клиентов.",
+          "Участвовал в разработке внутренних продуктов компании.",
           "Бэкенд на Laravel, интерфейсы на Vue.js и React.",
           "Подключал внешние сервисы и API."
         ]
@@ -206,7 +206,7 @@ export const portfolio = {
       role: { en: "Backend Developer", ru: "Бэкенд-разработчик" },
       bullets: {
         en: [
-          "Wrote the backend in PHP: Mezzio and Laravel.",
+          "Wrote backend code in PHP, with Mezzio and Laravel.",
           "Helped ship features, fixed bugs, wrote documentation."
         ],
         ru: [
@@ -221,7 +221,7 @@ export const portfolio = {
       bullets: {
         en: [
           "A web platform on Vue 3 and Laravel 9–10.",
-          "Worked on the interface and built the APIs."
+          "Improved the interface and built some of the APIs."
         ],
         ru: [
           "Веб-платформа на Vue 3 и Laravel 9–10.",
@@ -233,11 +233,11 @@ export const portfolio = {
       company: { en: "Education", ru: "Образование" },
       bullets: {
         en: [
-          "TUIT, Tashkent University of Information Technologies: computer engineering / IT service, distance program, until 2027.",
+          "TUIT, Tashkent University of Information Technologies: computer engineering / IT service, distance program, graduating in 2027.",
           "PROWEB: web programming course, 2023."
         ],
         ru: [
-          "ТУИТ, Ташкентский университет информационных технологий: компьютерный инжиниринг / ИТ-сервис, заочно, до 2027.",
+          "ТУИТ, Ташкентский университет информационных технологий: компьютерный инжиниринг / ИТ-сервис, заочно, заканчиваю в 2027.",
           "PROWEB: курс веб-программирования, 2023."
         ]
       }

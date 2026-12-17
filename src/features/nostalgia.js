@@ -11,13 +11,13 @@ import { image } from "../world.js";
 
 const TEXT = {
   // The game said "Entering the Nether" and "Leaving the Nether".
-  entering: { en: "Entering Childhood", ru: "Вход в детство" },
-  leaving: { en: "Leaving Childhood", ru: "Выход из детства" },
+  entering: { en: "Entering 2011", ru: "Вход в 2011-й" },
+  leaving: { en: "Leaving 2011", ru: "Выход из 2011-го" },
   building: { en: "Building terrain", ru: "Строительство местности" },
   packing: { en: "Getting out the old textures", ru: "Достаём старые текстуры" },
   welcome: {
-    en: ["2011. There is no hunger yet, and no sprinting either.", "The same portal takes you back."],
-    ru: ["2011 год. Голода ещё нет, бегать ещё нельзя.", "Обратно — через тот же портал."]
+    en: ["There's no hunger here yet, and no sprinting either.", "The same portal takes you back."],
+    ru: ["Голода тут ещё нет, а бегать ещё нельзя.", "Обратно — через тот же портал."]
   },
   back: { en: "Back again. You can sprint here.", ru: "Вернулись. Тут опять можно бегать." },
   failed: { en: "The old textures did not load. Try the portal again.", ru: "Старые текстуры не загрузились. Попробуйте войти ещё раз." }

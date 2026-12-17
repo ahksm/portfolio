@@ -12,60 +12,60 @@ import { mark, progress } from "../progress.js";
 
 const TEXT = {
   label: { en: "Lucky Block", ru: "Лаки-блок" },
-  busy: { en: "First finish the game, then try your luck", ru: "Сначала доиграйте, потом испытывайте удачу" },
+  busy: { en: "Finish the game first", ru: "Сначала доиграйте" },
   seen: { en: "Surprises seen: %n of %m", ru: "Сюрпризов увидено: %n из %m" },
-  all: { en: "You have seen everything Math.random() can do. From here on it repeats itself.", ru: "Вы видели всё, на что способен Math.random(). Дальше он повторяется." },
+  all: { en: "You have seen them all. From here on they repeat.", ru: "Вы видели всё. Дальше пойдут по второму кругу." },
 
   diamonds: { en: "It rains diamonds!", ru: "Алмазный дождь!" },
-  locked: { en: "Permission denied: these diamonds are read-only.", ru: "Отказано в доступе: алмазы только для чтения." },
-  chickens: { en: "Memory leak: chickens", ru: "Утечка памяти: курицы" },
-  freed: { en: "The garbage collector has come. No chicken was harmed.", ru: "Пришёл сборщик мусора. Ни одна курица не пострадала." },
-  anvil: { en: "Look out above!", ru: "Осторожно, сверху!" },
-  missed: { en: ["Missed. The next release will be more precise.", "Half a block to the side. You really are lucky."], ru: ["Мимо. В следующем релизе прицелимся лучше.", "На полблока в сторону. Вам и правда везёт."] },
-  fireworks: { en: "Released on a Friday!", ru: "Релиз в пятницу!" },
-  fireworksSay: { en: "Nothing has caught fire. Almost nothing.", ru: "Ничего не загорелось. Почти ничего." },
+  locked: { en: "They can't be picked up. Sorry.", ru: "Подобрать нельзя. Увы." },
+  chickens: { en: "Chickens!", ru: "Курицы!" },
+  freed: { en: "The chickens went home.", ru: "Курицы разошлись по домам." },
+  anvil: { en: "Look up!", ru: "Осторожно, сверху!" },
+  missed: { en: ["Missed.", "Half a block to the side. Lucky you."], ru: ["Мимо.", "На полблока в сторону. Повезло."] },
+  fireworks: { en: "Fireworks!", ru: "Салют!" },
+  fireworksSay: { en: "Nothing caught fire. I think.", ru: "Вроде ничего не загорелось." },
   cat: { en: "A cat", ru: "Кот" },
-  catSay: { en: ["Just a cat. The best thing that can be in a block.", "It was in there the whole time, and both alive and asleep."], ru: ["Просто кот. Лучшее, что может лежать в блоке.", "Всё это время он был внутри: и живой, и спящий."] },
+  catSay: { en: ["Just a cat. It was asleep in there.", "Another cat. This one was asleep too."], ru: ["Просто кот. Он там спал.", "Ещё кот. Тоже спал."] },
   creeper: { en: "Ssss...", ru: "Ш-ш-ш..." },
-  party: { en: "Exited with code 0: confetti.", ru: "Завершился с кодом 0: конфетти." },
+  party: { en: "Confetti. He had been practicing.", ru: "Конфетти. Он долго репетировал." },
   well: { en: "A wishing well", ru: "Колодец желаний" },
   wish: { en: "Throw in a coin", ru: "Бросить монетку" },
-  wellSay: { en: "One coin, one wish. Refunds within 14 business years.", ru: "Одна монетка — одно желание. Возврат в течение 14 рабочих лет." },
+  wellSay: { en: "One coin, one wish.", ru: "Одна монетка — одно желание." },
   answers: {
-    en: ["Your wish has been added to the backlog.", "Wish granted: today nobody will ask when it is ready.", "Cannot reproduce happiness. Please attach a screenshot.", "Your wish is a duplicate of \"I want it to work\". Closed.", "Wish accepted. Estimate: two weeks.", "402 Payment Required. One more coin, please."],
-    ru: ["Ваше желание добавлено в бэклог.", "Исполнено: сегодня никто не спросит, когда будет готово.", "Не удалось воспроизвести счастье. Приложите скриншот.", "Дубликат желания «хочу, чтобы работало». Закрыто.", "Принято. Оценка: две недели.", "402 Payment Required. Ещё одну монетку, пожалуйста."]
+    en: ["Splash. Now wait.", "The well says: all right.", "The well says: ask for something simpler.", "It will come true. Not today, though.", "Somebody already wished for that one.", "The coin didn't sink. Throw another one."],
+    ru: ["Бульк. Теперь ждите.", "Колодец говорит: ладно.", "Колодец говорит: давайте что попроще.", "Сбудется. Но не сегодня.", "Такое желание уже кто-то загадал.", "Монетка не утонула. Бросьте ещё одну."]
   },
-  sign: { en: "A sign. It had something to say.", ru: "Табличка. Ей было что сказать." },
+  sign: { en: "A sign", ru: "Табличка" },
   jokes: {
-    en: [["There is no", "place like", "127.0.0.1"], ["This sign", "works on", "my machine"], ["TODO:", "remove", "this block"], ["It is not", "a bug, it is", "a block"], ["sudo", "make me", "a sandwich"], ["Diggy", "diggy", "hole"], ["404", "Luck", "not found"], ["Press F5", "for a new", "joke"]],
-    ru: [["Нет места", "лучше, чем", "127.0.0.1"], ["У меня", "на табличке", "работает"], ["TODO:", "убрать", "этот блок"], ["Это не баг,", "это", "лаки-блок"], ["Продам", "гараж", "(из земли)"], ["Админ,", "дай креатив", "пжлста"], ["404", "Удача", "не найдена"], ["Здесь мог", "быть ваш", "алмаз"]]
+    en: [["Selling", "a garage", "(dirt)"], ["Admin,", "creative", "plz"], ["Your diamond", "could have", "been here"], ["Chest room", "this way", "<---"], ["Do not", "break my", "house"], ["Home", "sweet", "dirt hut"], ["Lost: dog.", "Name: Sharik", "Sits somewhere"], ["Diggy", "diggy", "hole"]],
+    ru: [["Продам", "гараж", "(из земли)"], ["Админ,", "дай креатив", "пжлста"], ["Здесь мог", "быть ваш", "алмаз"], ["Склад", "там", "<---"], ["Дом", "не ломать", "пж"], ["Приват", "не", "лезь"], ["Пропал пёс.", "Шарик.", "Где-то сидит"], ["Меняю", "булыжник", "на алмазы"]]
   },
-  night: { en: "Dark theme", ru: "Тёмная тема" },
-  nightSay: { en: "Who has switched off the sun? It will be back in a moment.", ru: "Кто выключил солнце? Сейчас вернём." },
+  night: { en: "Night", ru: "Ночь" },
+  nightSay: { en: "Who turned off the sun? Hold on.", ru: "Кто выключил солнце? Сейчас вернём." },
   morning: { en: "Good morning", ru: "Доброе утро" },
-  morningSay: { en: "Light theme. Sorry to your eyes, it will not be long.", ru: "Светлая тема. Глаза, простите, это ненадолго." },
+  morningSay: { en: "The sun is up for a moment.", ru: "Солнце взошло, но ненадолго." },
   jump: { en: "Jump boost", ru: "Прыгучесть" },
-  jumpSay: { en: "Twenty seconds over your own head. Mind the ceilings.", ru: "Двадцать секунд выше своей головы. Берегитесь потолков." },
+  jumpSay: { en: "Twenty seconds. Mind the ceiling.", ru: "Двадцать секунд. Берегите голову." },
   coffee: { en: "Double espresso", ru: "Двойной эспрессо" },
-  coffeeSay: { en: "Twenty seconds at the speed of a hotfix.", ru: "Двадцать секунд на скорости хотфикса." },
-  parrots: { en: "Party parrots", ru: "Вечеринка попугаев" },
-  parrotsSay: { en: "Nobody has invited them. Nobody ever does.", ru: "Их никто не приглашал. Их никогда не приглашают." },
+  coffeeSay: { en: "Twenty seconds of running.", ru: "Двадцать секунд бегом." },
+  parrots: { en: "Parrots!", ru: "Попугаи!" },
+  parrotsSay: { en: "They will dance a little and leave.", ru: "Потанцуют и улетят." },
   tnt: { en: "Run!", ru: "Бегите!" },
-  cake: { en: "Boom. Just kidding, it is a cake.", ru: "Бабах. Шутка, это торт." },
+  cake: { en: "Just kidding. Cake.", ru: "Шутка. Это торт." },
   eat: { en: "Cake", ru: "Торт" },
-  eaten: { en: "Happy birthday to whoever has one today.", ru: "С днём рождения всех, у кого он сегодня." },
+  eaten: { en: "Tasty.", ru: "Вкусно." },
   restart: { en: "Server restart in %s", ru: "Перезагрузка сервера через %s" },
   joke: { en: "Just kidding", ru: "Шутка" },
-  jokeSay: { en: "[Server] The admin has found this button funny since 2011.", ru: "[Сервер] Админу эта кнопка кажется смешной с 2011 года." },
-  mum: { en: "Mum", ru: "Мама" },
-  joined: { en: "Mum joined the game", ru: "Мама присоединилась к игре" },
-  left: { en: "Mum left the game", ru: "Мама вышла из игры" },
+  jokeSay: { en: "[Server] The admin likes that button.", ru: "[Сервер] Админ любит эту кнопку." },
+  mum: { en: "Mom", ru: "Мама" },
+  joined: { en: "Mom joined the game", ru: "Мама присоединилась к игре" },
+  left: { en: "Mom left the game", ru: "Мама вышла из игры" },
   mumSay: {
-    en: [["Dinner is ready!", "What do you mean, it cannot be paused?"], ["How long have you been sitting there?", "Five more minutes. I have heard that in 2011."], ["Have you done your homework?", "Then who wrote \"TODO\" in it?"]],
-    ru: [["Ужин на столе!", "Что значит «онлайн нельзя поставить на паузу»?"], ["Сколько можно сидеть за компьютером?", "«Ещё пять минут» я слышала ещё в 2011 году."], ["Уроки сделал?", "А почему в тетради написано TODO?"]]
+    en: [["Dinner is ready!", "What do you mean, it can't be paused?"], ["How long have you been sitting there?", "Five more minutes and off."], ["Have you done your homework?", "Let me see it."]],
+    ru: [["Иди ужинать!", "Что значит «нельзя поставить на паузу»?"], ["Сколько можно сидеть за компьютером?", "Ещё пять минут, и выключай."], ["Уроки сделаны?", "А если проверю?"]]
   },
   nothing: { en: "Nothing", ru: "Ничего" },
-  nothingSay: { en: ["As always.", "undefined is not a surprise.", "The block was empty inside. It happens to all of us."], ru: ["Как всегда.", "undefined is not a surprise.", "Внутри блока пусто. Бывает со всеми."] }
+  nothingSay: { en: ["Empty.", "Empty again.", "Not a thing."], ru: ["Пусто.", "Опять пусто.", "Вообще ничего."] }
 };
 const AWAY = 40; // seconds until the block is back
 const JINGLE = [[10, 0], [10, 4], [10, 8], [10, 16], [10, 20], [10, 24], [10, 32], [13, 36], [6, 40], [8, 46], [10, 48], [11, 64], [11, 68], [11, 72], [11, 78], [11, 80], [10, 84], [10, 88], [10, 92], [13, 96], [13, 100], [11, 104], [8, 108], [6, 112]]; // semitone, tick: the old song about the sleigh

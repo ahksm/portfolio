@@ -114,7 +114,7 @@ export class AudioEngine {
         }
         if (parts.at(-1) === "ambient" && !this.names.has(parts.at(-2))) this.names.set(parts.at(-2), event);
       }
-      this.preload("ui", "block/snow", "block/stone", "block/wood", "block/grass", "block/gravel");
+      this.preload("ui", ...["snow", "stone", "wood", "grass", "gravel"].map((material) => `block/${material}`));
       return true;
     } catch {
       return false; // the site works without sound as well

@@ -21,7 +21,7 @@ const hash = (data) => createHash("sha256").update(data).digest("hex").slice(0, 
 
 // ---- JS, CSS, pages ----
 const bundle = { bundle: true, format: "esm", minify: true, target: "es2022", legalComments: "eof", write: false };
-const js = (await build({ ...bundle, define: { __PACKED__: "true" }, entryPoints: ["src/main.js"] })).outputFiles[0].text;
+const js = (await build({ ...bundle, define: { __BUILT__: "true" }, entryPoints: ["src/main.js"] })).outputFiles[0].text;
 const css = readFileSync("src/styles.css", "utf8");
 const pages = Object.fromEntries(["index.html", "404.html", "credits.html"].map((name) => [name, readFileSync(name, "utf8")]));
 

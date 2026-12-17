@@ -581,7 +581,7 @@ function enterTouchMode() {
   player.yaw = e.y; player.pitch = e.x;
   touch.show();
   // Hides the browser's bars on Android; iPhones do not allow it.
-  document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+  document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.catch(() => {});
 }
 // A finger is wider than a thing far away, so the rays around the touched point count as well.
 function tapWorld(x, y) {

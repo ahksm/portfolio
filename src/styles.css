@@ -989,7 +989,13 @@ button.cell { cursor: pointer; }
 .touch .icon-mouse { background-image: url(../assets/minecraft/textures/item/ender_eye.png); }
 
 @media (orientation: portrait) {
-  .touch .item-card { top: 48%; bottom: auto; } /* above the buttons */
+  .touch { --over-pad: calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--dot) * 66); } /* the upper edge of the pad */
+  .touch .item-card { bottom: calc(var(--over-pad) + var(--px) * 12); } /* above the buttons */
+  .touch :is(.item-name, .action-bar) { bottom: calc(var(--over-pad) + var(--px) * 4); }
+  /* From the top: buttons, a toast, the scoreboard with the chat at its left, the big letters, the time over the pad. */
+  .touch .sidebar { top: calc(var(--top) + 60px + var(--px) * 34); transform: none; }
+  .touch .big-title { top: 43%; }
+  .touch:has(.sidebar.visible) .chat:not(.open) .chat-log { width: calc(100vw - var(--px) * 92); }
   .touch .toasts { top: calc(var(--top) + 60px); }
   .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 34); width: 100vw; max-height: calc(var(--px) * 63); } /* below the toast */
 }
@@ -997,6 +1003,7 @@ button.cell { cursor: pointer; }
 /* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */
 
 @media (max-height: 479px) {
+  .big-title { top: 42%; } /* the small line must not touch what is over the hotbar */
   .title-logo { top: calc(var(--px) * 4); }
   .splash { top: 62%; }
   .title-buttons { top: calc(var(--px) * 64); }

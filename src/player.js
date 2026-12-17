@@ -187,8 +187,12 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     vel.x += go.x * (go.sprint ? 0.045 : 0.02); vel.z += go.z * (go.sprint ? 0.045 : 0.02);
     if (body === "bubble_column_up") vel.y = WATER.test(head) ? Math.min(0.7, vel.y + 0.06) : Math.min(1.8, vel.y + 0.1);
     else if (body === "bubble_column_down") vel.y = Math.max(-0.3, vel.y - 0.03);
-    const before = vel.y;
+    const before = vel.y, { pos } = player, height = pos.y;
     travel(go, false);
+    // The bubbles draw whoever floats in them, or bumps against the rim of the tube above, to the middle of the column.
+    if (body === "bubble_column_up" && (!go.moving || (before > 0.05 && pos.y - height < 0.01))) {
+      vel.x += (Math.round(pos.x) - pos.x) * 0.12; vel.z += (Math.round(pos.z) - pos.z) * 0.12;
+    }
     vel.x *= 0.8; vel.y *= 0.8; vel.z *= 0.8;
     vel.y -= 0.02;
     // Out of the water onto the shore.

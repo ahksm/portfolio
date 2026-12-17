@@ -549,7 +549,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   let titleTimers = [];
   function bigTitle(text, subtitle = "", { in: rise = 10, stay = 70, out = 20, color = "" } = {}) {
     titleTimers.forEach(clearTimeout);
-    const node = $("#big-title"), room = window.innerWidth / guiPixel() - 12;
+    const node = $("#big-title"), room = window.innerWidth / guiPixel() - (isTouch() && window.innerWidth > window.innerHeight ? 196 : 12); // between the pad and the scoreboard
     titleText.textContent = text; subtitleText.textContent = subtitle;
     titleText.style.color = color;
     // Four and two times the size of other text, less where the screen is too narrow.

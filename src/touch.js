@@ -189,7 +189,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
   function fit() {
     const ratio = window.devicePixelRatio || 1;
     const wanted = Math.min(66, Math.min(window.innerWidth, window.innerHeight) * 0.15) / 22;
-    root.style.setProperty("--dot", `${Math.max(1, Math.round(wanted * ratio)) / ratio}px`);
+    document.documentElement.style.setProperty("--dot", `${Math.max(1, Math.round(wanted * ratio)) / ratio}px`); // the texts of an upright phone stay above the pad
   }
   fit();
   window.addEventListener("resize", fit);

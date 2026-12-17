@@ -434,7 +434,25 @@ const CHEST = [
 ];
 const chestPose = (p, e) => { const k = 1 - (1 - (e.open ?? 0)) ** 3; p.lid.rx = -k * HALF; if (e.scale) p.all.v[6] = e.scale; };
 
+// ---------- The farm (src/features/nostalgia.js) ----------
+
+const trot = (p, e) => { p.leg0.rx = p.leg3.rx = swing(e); p.leg1.rx = p.leg2.rx = swing(e, 1.4, PI); };
+function sheepPose(p, e) {
+  trot(p, e); lookAround(p.head, e);
+  partly(p, e.is.graze, () => { p.head.y += 9; p.head.rx = 0.63 + 0.22 * sin(e.age * 1.43); }); // the grass tastes good
+}
+function pigPose(p, e) { trot(p, e); lookAround(p.head, e); }
+function chickenPose(p, e) {
+  p.leg0.rx = swing(e); p.leg1.rx = swing(e, 1.4, PI); lookAround(p.head, e);
+  const flap = (e.is.flap ?? 0) * (sin(e.age * 1.7) + 1);
+  p.wing0.rz = flap; p.wing1.rz = -flap;
+  if (e.upsideDown) { p.all.turn(0, 0, PI); p.all.y = -15.5; } // anybody called Dinnerbone
+}
+
 export const KINDS = {
+  sheep: { skin: "sheep", shadow: 0.7, eyes: 1.1, reach: 1.5, rig: {}, pose: sheepPose, box: [1, 1.3], pace: 1.2 },
+  pig: { skin: "pig", shadow: 0.7, eyes: 0.7, reach: 1.4, rig: {}, pose: pigPose, box: [1, 0.95], pace: 1.4 },
+  chicken: { skin: "chicken", shadow: 0.3, eyes: 0.6, reach: 1, pose: chickenPose, box: [0.6, 0.8], pace: 1.3 },
   cat: { skin: "cat/tabby", size: 0.8, shadow: 0.5, eyes: 0.35, reach: 1.1, rig: CAT_RIG, pose: catPose, box: [0.75, 0.7], pace: 1.5 },
   kitten: { skin: "cat/tabby_baby", shadow: 0.25, eyes: 0.25, reach: 0.8, rig: KITTEN_RIG, pose: kittenPose, box: [0.55, 0.55], pace: 1.6 },
   fox: { skin: "fox/snow", shadow: 0.4, eyes: 0.4, reach: 1.3, rig: FOX_RIG, pose: foxPose, box: [0.9, 0.8], pace: 1.8 },

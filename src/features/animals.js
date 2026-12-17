@@ -28,7 +28,7 @@ const MORE = [
   { kind: "rabbit", ...near("montix", 4, 4) }, { kind: "rabbit", ...near("montix", 5, 5) }, { kind: "rabbit_baby", ...near("montix", 5, 4) },
   { kind: "parrot", ...near("yours", -4, 0, 3) }, { kind: "parrot", ...near("yours", -5, 1, 3) },
   { kind: "polar_bear", ...near("ayalito", -3, -5, 3) }, { kind: "polar_bear_baby", ...near("ayalito", -4, -4, 3) },
-  { kind: "creeper", feet: PORTAL.feet, roam: 4 }
+  { kind: "creeper", feet: [PORTAL.feet[0] - 4, PORTAL.feet[1], PORTAL.feet[2]], roam: 3 } // not in the face of those who come out of the portal
 ];
 
 export function animals(game) {

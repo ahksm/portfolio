@@ -989,7 +989,13 @@ button.cell { cursor: pointer; }
 .touch .icon-mouse { background-image: url(../assets/minecraft/textures/item/ender_eye.png); }
 
 @media (orientation: portrait) {
-  .touch .item-card { top: 48%; bottom: auto; } /* above the buttons */
+  .touch { --over-pad: calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--dot) * 66); } /* the upper edge of the pad */
+  .touch .item-card { bottom: calc(var(--over-pad) + var(--px) * 12); } /* above the buttons */
+  .touch :is(.item-name, .action-bar) { bottom: calc(var(--over-pad) + var(--px) * 4); }
+  /* From the top: buttons, a toast, the scoreboard with the chat at its left, the big letters, the time over the pad. */
+  .touch .sidebar { top: calc(var(--top) + 60px + var(--px) * 34); transform: none; }
+  .touch .big-title { top: 43%; }
+  .touch:has(.sidebar.visible) .chat:not(.open) .chat-log { width: calc(100vw - var(--px) * 92); }
   .touch .toasts { top: calc(var(--top) + 60px); }
   .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 34); width: 100vw; max-height: calc(var(--px) * 63); } /* below the toast */
 }
@@ -997,6 +1003,7 @@ button.cell { cursor: pointer; }
 /* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */
 
 @media (max-height: 479px) {
+  .big-title { top: 42%; } /* the small line must not touch what is over the hotbar */
   .title-logo { top: calc(var(--px) * 4); }
   .splash { top: 62%; }
   .title-buttons { top: calc(var(--px) * 64); }
@@ -1071,3 +1078,31 @@ button.cell { cursor: pointer; }
 /* A snowball in the face: the frozen rim of the game, melting away. */
 .frost { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: url("../assets/minecraft/textures/misc/powder_snow_outline.png") center / 100% 100%; image-rendering: pixelated; }
 .frost.melting { transition: opacity 2.2s ease-in 0.3s; }
+
+/* ---------- The portal to childhood (src/features/nostalgia.js) ---------- */
+
+/* Standing in a portal: its own texture over the whole picture, 32 frames below each other. */
+.portal-view { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: url(../assets/minecraft/textures/block/nether_portal.png) 0 0 / 100% 3200%; image-rendering: pixelated; animation: portal 1.6s steps(32, jump-none) infinite; animation-play-state: paused; }
+.portal-view.on { animation-play-state: running; }
+@keyframes portal { to { background-position-y: 100%; } }
+
+/* The dirt of every old loading screen, with the thin bar below the words. */
+.old-loading { position: fixed; inset: 0; z-index: 72; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--px) * 12); text-align: center; background: #404040 url(../assets/minecraft/textures/block/dirt.png) 0 0 / calc(var(--px) * 32); background-blend-mode: multiply; image-rendering: pixelated; }
+.old-loading p { margin: 0; }
+.old-loading i { width: calc(var(--px) * 100); height: calc(var(--px) * 2); background: linear-gradient(#80ff80, #80ff80) 0 0 / 0 100% no-repeat #808080; animation: old-loading var(--time) linear forwards; }
+@keyframes old-loading { to { background-size: 100% 100%; } }
+
+.old-version { display: none; position: absolute; top: calc(var(--px) * 2 + var(--top)); left: calc(var(--px) * 2 + var(--left)); margin: 0; }
+.beta .old-version { display: block; }
+/* Beta 1.7.3 knew neither hunger nor experience; the hearts sat right on the hotbar. */
+.beta :is(.hunger, .xp) { display: none; }
+@media (orientation: landscape) { .touch.beta .chat:not(.open) .chat-log { top: calc(var(--top) + 4px + var(--px) * 11); } }
+.beta .hearts { bottom: calc(var(--px) * 24); }
+.beta .button:is(:active, :focus-visible) { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
+.beta .menu { background: linear-gradient(rgba(16, 16, 16, 0.75), rgba(16, 16, 16, 0.82)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.beta:has(.title-screen:not([hidden])) .menu { background: url(../assets/minecraft/textures/old/menu_background.png) 0 0 / calc(var(--px) * 32); image-rendering: pixelated; }
+@media (hover: hover) {
+  .beta .button:not(:disabled):hover { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
+  .beta .slider:hover input::-webkit-slider-thumb { background-image: url(../assets/minecraft/textures/old/slider_handle_highlighted.png); }
+  .beta .slider:hover input::-moz-range-thumb { background-image: url(../assets/minecraft/textures/old/slider_handle_highlighted.png); }
+}

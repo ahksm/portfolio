@@ -29,7 +29,7 @@ const TEXT = {
   previous: { en: "Your best: %s", ru: "Ваш рекорд: %s" },
   back: { en: "To the checkpoint", ru: "К чекпоинту" },
   again: { en: "Start over", ru: "Начать заново" },
-  leave: { en: "Leave the game", ru: "Выйти из игры" },
+  leave: { en: "Leave the mini-game", ru: "Выйти из мини-игры" },
   left: { en: "You left the game: %s.", ru: "Вы вышли из игры «%s»." },
   fast: { en: "akasymov-anticheat: %s moved too quickly!", ru: "akasymov-anticheat: %s двигается слишком быстро!" },
   lost: { en: "Game over", ru: "Игра окончена" }
@@ -66,8 +66,12 @@ export function games(game) {
       win: (result) => finish(result), lose, leave: (reason) => leave(reason)
     };
     here();
-    const instant = (icon, label, use) => ({ icon, instant: true, label: () => pick(label), use });
-    const things = [...(def.items ?? []), def.back && instant("ender_pearl", def.backName ?? TEXT.back, () => def.back(run)), instant("clock_00", TEXT.again, () => again()), instant("barrier", TEXT.leave, () => leave())];
+    const things = [
+      ...(def.items ?? []),
+      def.back && { icon: "ender_pearl", instant: true, label: () => pick(def.backName ?? TEXT.back), use: () => def.back(run) },
+      { icon: "clock_00", instant: true, label: () => pick(TEXT.again), use: () => again() },
+      { icon: "barrier", instant: true, label: () => pick(TEXT.leave), use: () => leave() }
+    ];
     const slots = Array(9).fill(undefined), own = def.items?.length ?? 0;
     things.filter(Boolean).forEach((thing, i) => { slots[i < own ? i : (own ? 6 : 3) + i - own] = thing; });
     game.lendHotbar(slots, 0);
@@ -107,12 +111,18 @@ export function games(game) {
     if (def.award) gui.award(def.award);
     if (def.won) gui.chat(span(fill(def.won, t("chat.player"), show(result)), "gold"));
   }
-  // Three rockets around the winner; under a roof only sparks.
+  // Three rockets around the winner, from a balcony out in the open in front of the eyes; under the ground only sparks.
   function celebrate() {
-    const { x, y, z } = player.pos;
-    const open = game.world.lightAt(x, y + 2, z)[0] > 0.9;
-    if (!open || !game.fireworks) { game.particles?.burst("totem", [x, y + 1, z], { count: 70 }); return; }
-    [[2.6, 1.2], [-2.4, 1.6], [0.4, -2.8]].forEach(([dx, dz], i) => window.setTimeout(() => game.fireworks.launch([x + dx, y + 0.6, z + dz], { life: 20 + i * 4 }), i * 350));
+    const { x, y, z } = player.pos, { x: lx, z: lz } = game.camera.getWorldDirection(game.camera.position.clone()), ahead = Math.atan2(lz, lx);
+    const spots = [];
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) for (const far of [5, 8, 11, 14]) {
+      const at = [x + Math.cos(ahead + turn) * far, y + 1, z + Math.sin(ahead + turn) * far];
+      if (game.world.lightAt(...at)[0] < 0.95 || game.world.solidAt(...at.map(Math.round))) continue;
+      spots.push(at);
+      break;
+    }
+    game.particles?.burst("totem", [x, y + 1, z], { count: 40 });
+    if (game.fireworks) spots.slice(0, 3).forEach((at, i) => window.setTimeout(() => game.fireworks.launch(at, { life: 14 + i * 4 }), 150 + i * 350));
   }
   function lose(text) {
     const { def } = run, { time } = run;

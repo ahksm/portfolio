@@ -66,8 +66,9 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     const jump = keys.has("Space") || touch.jump;
     const sneak = touch.sneak || keys.has("ShiftLeft") || keys.has("ShiftRight");
     const sprint = forward > 0 && !sneak && (player.sprintLatch || touch.sprint || keys.has("ControlLeft") || keys.has("ControlRight"));
-    camera.getWorldDirection(look);
-    const flat = Math.hypot(look.x, look.z) || 1, fx = look.x / flat, fz = look.z / flat;
+    // Forward is a quarter turn from the camera's right: that holds even when one looks straight down.
+    look.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    const flat = Math.hypot(look.x, look.z) || 1, fx = look.z / flat, fz = -look.x / flat;
     let x = fx * forward - fz * strafe, z = fz * forward + fx * strafe;
     const length = Math.hypot(x, z);
     if (length > 1e-5) { x /= length; z /= length; }
@@ -189,8 +190,12 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     vel.x += go.x * (go.sprint ? 0.045 : 0.02); vel.z += go.z * (go.sprint ? 0.045 : 0.02);
     if (body === "bubble_column_up") vel.y = WATER.test(head) ? Math.min(0.7, vel.y + 0.06) : Math.min(1.8, vel.y + 0.1);
     else if (body === "bubble_column_down") vel.y = Math.max(-0.3, vel.y - 0.03);
-    const before = vel.y;
+    const before = vel.y, { pos } = player, height = pos.y;
     travel(go, false);
+    // The bubbles draw whoever floats in them, or bumps against the rim of the tube above, to the middle of the column.
+    if (body === "bubble_column_up" && (!go.moving || (before > 0.05 && pos.y - height < 0.01))) {
+      vel.x += (Math.round(pos.x) - pos.x) * 0.12; vel.z += (Math.round(pos.z) - pos.z) * 0.12;
+    }
     vel.x *= 0.8; vel.y *= 0.8; vel.z *= 0.8;
     vel.y -= 0.02;
     // Out of the water onto the shore.

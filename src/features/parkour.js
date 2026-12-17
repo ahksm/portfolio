@@ -91,6 +91,7 @@ export function parkour(game) {
       if (stop === next) reach(run, stop);
       return;
     }
+    if (run.at === 0 && pos.x > px + 0.5) return; // down the stairs again: that is no fall
     const low = Math.min(heights[run.at], heights[Math.min(run.at + 1, next)]);
     if (pos.y < low - PARKOUR.fall) fall(run);
   }

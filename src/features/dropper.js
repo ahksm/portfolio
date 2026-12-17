@@ -49,19 +49,19 @@ export function dropper(game) {
     if (level >= 0) LEVELS[level].rings.forEach(hang);
   }
 
-  const top = (run) => { run.warp([DROPPER.start[0], DROPPER.start[1], DROPPER.start[2]], 180); };
+  const top = (run) => run.warp(DROPPER.start, 180, 50); // looking down already: the shaft is what counts
   const def = game.games.add({
     id: "dropper", name: TEXT.name, award: "dropper", won: TEXT.won, backName: TEXT.back,
-    begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); announce(run); },
-    enter(run) { run.hold = true; top(run); },
+    begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); }, // no title: whoever has just jumped has to see the hole
+    enter(run) { run.hold = true; top(run); announce(run); },
     back: top,
     rows: (run) => [[pick(TEXT.level), `${run.level + 1}/${LEVELS.length}`], [pick(TEXT.falls), run.falls]],
     tick,
     leash: () => Math.hypot(pos.x - MIDDLE[0], pos.z - MIDDLE[1]) > 15 || pos.y > 49.2 || pos.y < 15,
-    end() { player.air = 1; show(0); tag(); }
+    end() { armed = false; player.air = 1; show(0); tag(); }
   });
   function announce(run) {
-    gui.title(`${pick(TEXT.level)} ${run.level + 1}`, run.level ? pick(LEVELS[run.level].name) : pick(TEXT.aim), { in: 3, stay: 26, out: 10, color: "#ffff55" });
+    gui.title(`${pick(TEXT.level)} ${run.level + 1}`, run.level ? pick(LEVELS[run.level].name) : pick(TEXT.aim), { in: 2, stay: 18, out: 6, color: "#ffff55" });
   }
 
   function tick(run) {
@@ -97,12 +97,14 @@ export function dropper(game) {
   }
 
   // Jumping in starts the game.
+  let armed = false;
   game.onTick(() => {
     const { running } = game.games;
     const near = Math.hypot(pos.x - MIDDLE[0], pos.z - MIDDLE[1]) < 26 && pos.y > 17;
     if (!running) {
       show(near ? 0 : -1);
-      if (near && !player.flying && !player.gliding && !player.vehicle && !player.inWater && pos.y < LEDGE && pos.y > LEVELS[0].rings[0].y + 1.5 && inShaft(pos.x, pos.z) && vel.y < 0) def.start();
+      if (player.onGround && pos.y > LEDGE) armed = true; // whoever leaves in the middle of the fall does not begin anew
+      if (armed && near && !player.flying && !player.gliding && !player.vehicle && !player.inWater && pos.y < LEDGE && pos.y > LEVELS[0].rings[0].y + 1.5 && inShaft(pos.x, pos.z) && vel.y < 0) def.start();
     }
   });
 

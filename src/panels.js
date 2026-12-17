@@ -471,8 +471,6 @@ function github({ lang, portfolio, github: data }, box) {
   const { start, counts, total } = data.calendar;
   const day = (i) => new Date(Date.parse(start) + i * 86400000);
   const allWeeks = Math.ceil(counts.length / 7); // the calendar starts on a Sunday
-  const size = !narrow && box.h >= 12 + 7 * 16 ? 16 : 8;
-  const weeks = Math.min(allWeeks, Math.floor(box.w / size / 2) * 2, 28);
   const totalText = words.total(total);
   const gap = narrow ? 5 : 8;
   const legend = ORES.map(([from, block], i) => {
@@ -482,7 +480,10 @@ function github({ lang, portfolio, github: data }, box) {
   });
   const legendW = legend.reduce((sum, { w }) => sum + w, -gap);
   const beside = measure(totalText) + 12 + legendW <= box.w;
-  const months = box.h >= 24 + 7 * size;
+  const under = beside ? 0 : 15; // room for the legend below the wall
+  const size = !narrow && box.h >= 12 + 7 * 16 + under ? 16 : 8;
+  const weeks = Math.min(allWeeks, Math.floor(box.w / size / 2) * 2, 28);
+  const months = box.h >= 24 + 7 * size + under;
   const wallX = box.x + Math.floor((box.w - weeks * size) / 2), wallY = box.y + (months ? 24 : 12);
   const dayName = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", timeZone: "UTC" });
   const monthName = new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" });

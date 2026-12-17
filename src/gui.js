@@ -333,6 +333,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const hide = () => { tip.forEach((node) => node.remove()); tip = []; };
     const hover = (a) => {
       hide();
+      if (!pan) settle(); // the mouse may be there before the first frame
       const name = pick(a.title);
       const inner = Math.max(textWidth(name) + 29, 140);
       const lines = wrap(pick(a.text), inner);
@@ -388,7 +389,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     view.onpointerup = view.onpointercancel = () => { drag = null; };
     view.onwheel = (event) => { event.preventDefault(); hide(); move(pan.x - Math.sign(event.deltaX) * 16, pan.y - Math.sign(event.deltaY) * 16); };
     // Starts in the middle, as in the game; on a phone with the root at the left edge.
-    requestAnimationFrame(() => { const { w, h } = size(); if (pan) move(pan.x, pan.y); else move(right - w > 40 ? 0 : (w - right) / 2, (h - bottom) / 2); });
+    function settle() { const { w, h } = size(); if (pan) move(pan.x, pan.y); else move(right - w > 40 ? 0 : (w - right) / 2, (h - bottom) / 2); }
+    requestAnimationFrame(settle);
 
     return [heading(t("gui.advancements")), frameWindow, footer(done())];
   }

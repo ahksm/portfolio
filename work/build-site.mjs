@@ -21,7 +21,7 @@ const hash = (data) => createHash("sha256").update(data).digest("hex").slice(0, 
 
 // ---- JS, CSS, pages ----
 const bundle = { bundle: true, format: "esm", minify: true, target: "es2022", legalComments: "eof", write: false };
-const js = (await build({ ...bundle, entryPoints: ["src/main.js"] })).outputFiles[0].text;
+const js = (await build({ ...bundle, define: { __PACKED__: "true" }, entryPoints: ["src/main.js"] })).outputFiles[0].text;
 const css = readFileSync("src/styles.css", "utf8");
 const pages = Object.fromEntries(["index.html", "404.html", "credits.html"].map((name) => [name, readFileSync(name, "utf8")]));
 
@@ -82,6 +82,22 @@ for (const ref of refs) {
   if (existsSync(`${from}/${file}`)) cpSync(`${from}/${file}`, `${to}/${file}`);
   else if (!modelNames.has(ref)) absent.push(ref);
 }
+// All blocks in one picture as well: a phone builds the world from that one (packedTiles in src/world.js).
+{
+  const TILE = 16, ROW = 32, tiles = [], list = {};
+  for (const ref of [...refs].filter((name) => name.startsWith("block/") && existsSync(`${from}/textures/${name}.png`)).sort()) {
+    const { data, info } = await sharp(`${from}/textures/${ref}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.width !== TILE || info.height % TILE) continue;
+    list[ref] = [tiles.length, info.height / TILE];
+    for (let y = 0; y < info.height; y += TILE) tiles.push(data.subarray(y * TILE * 4, (y + TILE) * TILE * 4));
+  }
+  const width = ROW * TILE, height = Math.ceil(tiles.length / ROW) * TILE, sheet = Buffer.alloc(width * height * 4);
+  tiles.forEach((data, i) => {
+    for (let y = 0; y < TILE; y += 1) data.copy(sheet, ((Math.floor(i / ROW) * TILE + y) * width + (i % ROW) * TILE) * 4, y * TILE * 4, (y + 1) * TILE * 4);
+  });
+  await sharp(sheet, { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9, effort: 10 }).toFile(`${to}/textures/blocks.png`);
+  writeFileSync(`${to}/textures/blocks.json`, JSON.stringify(list));
+}
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
 cpSync(`${from}/models/entities.json`, `${to}/models/entities.json`);
 cpSync(`${from}/models/old.json`, `${to}/models/old.json`); // its pictures are textures/old/*.png
@@ -113,6 +129,12 @@ for (const [name, text] of [["main.js", address(js)], ["styles.css", address(css
   writeFileSync(`${out}/src/${file}`, text);
   pages["index.html"] = replaceOnce(pages["index.html"], `"./src/${name}"`, `"/src/${file}"`);
 }
+// The large files are asked for together with the code instead of one after the other.
+const early = [
+  ...["imported/world.json", "imported/models.json", "minecraft/models/block-bundle.json", "minecraft/textures/blocks.json", "minecraft/models/entities.json", "minecraft/sounds/sounds.json"].map((file) => `<link rel="preload" href="${base}/${file}" as="fetch" crossorigin />`),
+  ...["minecraft/textures/blocks.png", "minecraft/textures/entity/atlas.png"].map((file) => `<link rel="preload" href="${base}/${file}" as="image" />`)
+];
+pages["index.html"] = replaceOnce(pages["index.html"], "</head>", `  ${early.join("\n    ")}\n  </head>`);
 for (const [name, html] of Object.entries(pages)) writeFileSync(`${out}/${name}`, address(html));
 
 // A wrong address would only show up on the live site, so look for it here.

@@ -89,7 +89,7 @@ export class AudioEngine {
 
   // ----- Files -----
 
-  // Reads the list of sounds and fetches what the menus and the first steps need.
+  // Reads the list of sounds.
   async load() {
     try {
       const response = await fetch(`${FOLDER}sounds.json`);
@@ -114,12 +114,14 @@ export class AudioEngine {
         }
         if (parts.at(-1) === "ambient" && !this.names.has(parts.at(-2))) this.names.set(parts.at(-2), event);
       }
-      this.preload("ui", ...["snow", "stone", "wood", "grass", "gravel"].map((material) => `block/${material}`));
       return true;
     } catch {
       return false; // the site works without sound as well
     }
   }
+
+  // What the menus and the first steps need. Not before the world is there: on a slow line it would have to wait for them.
+  warm() { if (this.files.length) this.preload("ui", ...["snow", "stone", "wood", "grass", "gravel"].map((material) => `block/${material}`)); }
 
   // Fetches packs one after the other, in the background.
   async preload(...packs) {

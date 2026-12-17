@@ -709,6 +709,7 @@ ready = true;
 audio.music.festive = festive;
 audio.startMusic("title"); // heard from the first click on
 gui.worldReady();
+audio.warm();
 loading.finish();
 // For inspection and automated checks.
 window.__voxel = {

@@ -85,6 +85,23 @@ function noise(x, z, scale) {
 // How long a frame of a moving texture lasts (the game keeps this in .mcmeta files), in ticks; the rest take 2.
 const FRAME_TICKS = { prismarine: 60, sea_lantern: 5, lantern: 8, magma: 8, campfire_log: 20, command_block: 10, blast_furnace: 10, smoker: 4, stem: 10, portal: 1 };
 
+// The built site has the textures of all blocks in one picture (work/build-site.mjs), because 400 files took a phone
+// seconds. list: the first tile of a texture and how many there are, 32 in a row.
+/* global __PACKED__ */
+async function packedTiles(base) {
+  if (typeof __PACKED__ === "undefined") return () => null;
+  const [list, sheet] = await Promise.all([
+    fetch(`${base}/blocks.json`).then((r) => { if (!r.ok) throw new Error(`no textures: ${r.status}`); return r.json(); }), image(`${base}/blocks.png`)
+  ]);
+  const { data } = sheet.getContext("2d").getImageData(0, 0, sheet.width, sheet.height), row = sheet.width * 4;
+  const cut = (i) => {
+    const out = new Uint8ClampedArray(PX * PX * 4), from = Math.floor(i / 32) * PX * row + (i % 32) * PX * 4;
+    for (let y = 0; y < PX; y += 1) out.set(data.subarray(from + y * row, from + y * row + PX * 4), y * PX * 4);
+    return out;
+  };
+  return (path) => list[path] && Array.from({ length: list[path][1] }, (_, i) => cut(list[path][0] + i));
+}
+
 class TextureLayers {
   constructor(base) { this.base = base; this.info = new Map(); this.tiles = []; }
 
@@ -96,11 +113,13 @@ class TextureLayers {
   }
 
   async load(paths) {
-    await Promise.all([...paths].map(async (path) => {
+    const packed = await packedTiles(this.base);
+    const single = async (path) => {
       const canvas = await image(`${this.base}/${path}.png`);
-      const frames = Math.max(1, Math.floor(canvas.height / canvas.width));
-      const tiles = [];
-      for (let f = 0; f < frames; f += 1) tiles.push(tile(canvas, 0, f * canvas.width, canvas.width));
+      return Array.from({ length: Math.max(1, Math.floor(canvas.height / canvas.width)) }, (_, f) => tile(canvas, 0, f * canvas.width, canvas.width));
+    };
+    await Promise.all([...paths].map(async (path) => {
+      const tiles = packed(path) ?? await single(path), frames = tiles.length;
       if (path === "block/lava_still") for (let f = frames - 2; f > 0; f -= 1) tiles.push(tiles[f]); // plays back and forth
       this.add(path, tiles, alphaClass(tiles[0])).frames += 256 * (Object.entries(FRAME_TICKS).find(([name]) => path.includes(name))?.[1] ?? 2);
     }));

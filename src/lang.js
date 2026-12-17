@@ -6,6 +6,7 @@ const STRINGS = {
   en: {
     "page.title": "Abdurakhman Kasymov — Full-Stack Engineer",
     "title.version": "Portfolio 1.21.10 (Vibecoded)",
+    "title.version.old": "Portfolio Beta 1.7.3 (hand-coded)",
     "title.credits": "Not by Mojang. Credits",
     "title.loading": "Loading terrain...",
     "title.failed": "World Failed to Load. Retry",
@@ -149,6 +150,7 @@ const STRINGS = {
     "toast.task": "Advancement Made!",
     "toast.goal": "Goal Reached!",
     "toast.challenge": "Challenge Complete!",
+    "toast.old": "Achievement get!",
 
     "bar.resume": "Click to continue",
 
@@ -172,6 +174,7 @@ const STRINGS = {
   ru: {
     "page.title": "Абдурахман Касымов — Full-Stack инженер",
     "title.version": "Portfolio 1.21.10 (навайбкожено)",
+    "title.version.old": "Portfolio Beta 1.7.3 (писали руками)",
     "title.credits": "Mojang ни при чём. Титры",
     "title.loading": "Загрузка территории...",
     "title.failed": "Мир не загрузился. Ещё раз",
@@ -315,6 +318,7 @@ const STRINGS = {
     "toast.task": "Новое достижение!",
     "toast.goal": "Цель достигнута!",
     "toast.challenge": "Испытание завершено!",
+    "toast.old": "Достижение получено!",
 
     "bar.resume": "Кликните, чтобы продолжить",
 

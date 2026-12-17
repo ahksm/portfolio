@@ -26,6 +26,11 @@ const PROJECT = [
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
 const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9) };
 const WHITE = [1, 1, 1];
+// The green of Beta, for TextureLayers.dressed.
+const OLD_GREEN = {
+  grass: { tint: rgb(0x79c05a), names: /^block\/(grass_block_top|short_grass|tall_grass_\w+|fern|large_fern_\w+)$/ },
+  foliage: { tint: rgb(0x59ae30), names: /^block\/((oak|jungle|acacia|dark_oak)_leaves|vine|lily_pad)$/ }
+};
 
 const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/.test(n);
 const isGlass = (n) => /^glass$|_stained_glass$/.test(n);
@@ -105,12 +110,16 @@ class TextureLayers {
   }
 
   // Other pictures in the same places: look(name) gives the tiles of a texture, or nothing where it stays as it is.
+  // Back then no biome was pale: what the world tints as grass or leaves gets the old green on top of that.
   dressed(look) {
-    const tiles = [...this.tiles];
+    const tiles = [...this.tiles], now = (name) => this.info.has(name) && [this.tiles[this.info.get(name).layer]];
     for (const [name, { layer, frames, alpha }] of this.info) {
-      const old = name.endsWith("#") ? look(name.slice(0, -1)) : look(name);
-      if (!old) continue;
-      const worn = !name.endsWith("#") ? old : /glass/.test(name) ? glassTiles(old[0]) : null;
+      const old = name.endsWith("#") ? look(name.slice(0, -1)) : look(name), green = Object.entries(OLD_GREEN).find(([, { names }]) => names.test(name));
+      if (!old && !green && name !== "block/grass_block_side#") continue;
+      let worn = old;
+      if (name === "block/grass_block_side#") worn = [painted(now("block/grass_block_side")[0], now("block/grass_block_side_overlay")[0], OLD_GREEN.grass.tint)];
+      else if (name.endsWith("#")) worn = /glass/.test(name) ? glassTiles(old[0]) : null;
+      else if (green) worn = (old || now(name)).map((t) => painted(t, t, green[1].tint.map((v, k) => v / TINT[green[0]][k])));
       for (let i = 0; worn && i < frames % 256; i += 1) {
         const t = new Uint8ClampedArray(worn[i % worn.length]), now = this.tiles[layer + i];
         // A face without holes was built as one: what the old picture left open shows today's.
@@ -173,6 +182,13 @@ function bleed(t) {
   if (!n || n === PX * PX) return t;
   const out = new Uint8ClampedArray(t);
   for (let i = 0; i < t.length; i += 4) if (!t[i + 3]) { out[i] = r / n; out[i + 1] = g / n; out[i + 2] = b / n; }
+  return out;
+}
+
+// A tile with another one over it in a colour (linear, as the block shader tints).
+function painted(tile, over, tint) {
+  const out = new Uint8ClampedArray(tile);
+  for (let i = 0; i < out.length; i += 4) if (over[i + 3]) for (let k = 0; k < 3; k += 1) out[i + k] = 255 * ((over[i + k] / 255) ** 2.2 * tint[k]) ** (1 / 2.2);
   return out;
 }
 
@@ -396,10 +412,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   await layers.load(wanted);
   // The grass on the side of a block is a second face in the same plane, which flickers from afar: paint it on.
   if (layers.info.has("block/grass_block_side_overlay")) {
-    const tileOf = (name) => layers.tiles[layers.info.get(name).layer], side = new Uint8ClampedArray(tileOf("block/grass_block_side")), over = tileOf("block/grass_block_side_overlay");
-    const toLinear = (v) => (v / 255) ** 2.2, toByte = (v) => 255 * v ** (1 / 2.2);
-    for (let i = 0; i < side.length; i += 4) if (over[i + 3]) for (let k = 0; k < 3; k += 1) side[i + k] = toByte(toLinear(over[i + k]) * TINT.grass[k]);
-    layers.add("block/grass_block_side#", [side], "solid");
+    const tileOf = (name) => layers.tiles[layers.info.get(name).layer];
+    layers.add("block/grass_block_side#", [painted(tileOf("block/grass_block_side"), tileOf("block/grass_block_side_overlay"), TINT.grass)], "solid");
     for (const type of palette) if (type.quads.some((q) => /side_overlay/.test(q.tex))) {
       type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q));
     }

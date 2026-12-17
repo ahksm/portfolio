@@ -94,7 +94,7 @@ for (const [p, [px, py]] of drawn) for (let line = 0; line < p.h; line += 1) p.d
 await sharp(wall, { raw: { width: 512, height: y + row, channels: 4 } }).png({ compressionLevel: 9 }).toFile(`${OUT}/skins.png`);
 
 // ---- Interface: only these pieces ever changed ----
-for (const name of ["sprites/widget/button_highlighted", "sprites/widget/slider_handle_highlighted", "sprites/toast/wooden_planks", "menu_background", "menu_list_background"]) {
+for (const name of ["sprites/widget/button_highlighted", "sprites/widget/slider_handle_highlighted", "menu_background"]) {
   copyFileSync(`${OLD}/gui/${name}.png`, `${OUT}/${name.split("/").at(-1)}.png`);
 }
 

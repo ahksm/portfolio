@@ -1,12 +1,12 @@
 // What a place sounds like: wind in the open and on heights, echo under a roof of stone, cave
 // noises deep below, fire, lava and water nearby, the world under water and the rush of the elytra.
-const DEEP = 46; // below this height, without daylight, begins the mine
+const DEEP = 46; // below this height, under a roof, begins the mine: daylight falls into it through the shafts
 const AROUND = 14; // blocks
 // Blocks that are heard by themselves: [names, sound, how often per second near one of them, volume]
 const VOICES = [
-  [/^(soul_)?campfire$/, "campfire", 0.9, 0.7], [/^(soul_)?fire$/, "fire", 0.4, 0.8], [/^(wall_)?torch$/, "block.campfire.crackle", 0.05, 0.1],
-  [/^lava$/, "lava_pop", 0.25, 1], [/^lava$/, "lava_ambient", 0.06, 1], [/^water$/, "water_ambient", 0.35, 0.45],
-  [/^bubble_column_up$/, "bubble_column_upwards_ambient", 0.5, 1], [/^bubble_column_down$/, "bubble_column_whirlpool_ambient", 0.5, 1],
+  [/^(soul_)?campfire$/, "campfire", 0.4, 0.7], [/^(soul_)?fire$/, "fire", 0.4, 0.8], [/^(wall_)?torch$/, "block.campfire.crackle", 0.04, 0.1],
+  [/^lava$/, "lava_pop", 0.08, 1], [/^lava$/, "lava_ambient", 0.03, 1], [/^water$/, "water_ambient", 0.15, 0.6],
+  [/^bubble_column_up$/, "bubble_column_upwards_ambient", 0.05, 1], [/^bubble_column_down$/, "bubble_column_whirlpool_ambient", 0.05, 1],
   [/^nether_portal$/, "portal", 0.12, 1], [/^beacon$/, "beacon_ambient", 0.25, 0.7], [/^amethyst_cluster$/, "amethyst_block_chime", 0.02, 1]
 ];
 // Fetched one after the other once the visitor is in the world; everything else waits until somebody asks for it.
@@ -56,19 +56,21 @@ export function ambience(game) {
   }
 
   // ---- The room ----
-  let open = 0, space = 0, under = false, seconds = 0, sceneTime = 0, caveIn = 40, gustIn = 12, gust = 0.5;
+  let open = 0, space = 0, deep = false, under = false, seconds = 0, sceneTime = 0, caveIn = 40, gustIn = 12, gust = 0.5;
   const ROOM = [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0.7, 0.3, 0.7], [-0.7, 0.3, 0.7], [0.7, 0.3, -0.7], [-0.7, 0.3, -0.7]];
   function measure() {
     const { x, z } = player.pos, y = player.pos.y + 1.6, [daylight] = world.lightAt(x, y, z);
-    open = daylight;
-    let sum = 0, walls = 0;
+    let sum = 0, walls = 0, up = 2;
+    while (up < 48 && !world.solidAt(Math.round(x), Math.round(y + up), Math.round(z))) up += 1;
     for (const [dx, dy, dz] of ROOM) {
       let far = 1;
       while (far < 20 && !world.solidAt(Math.round(x + dx * far), Math.round(y + dy * far), Math.round(z + dz * far))) far += 1;
       sum += far; walls += far < 20;
     }
+    deep = y < DEEP && up < 48 && walls >= 5;
+    open = deep ? daylight * 0.3 : daylight;
     // Wide halls answer longer than a hut, and the open sky does not answer at all.
-    space = Math.max(0, 1 - daylight * 1.4) * (walls / ROOM.length) * Math.min(0.5, 0.06 + sum / ROOM.length / 22);
+    space = Math.max(deep ? 0.8 : 0, 1 - daylight * 1.4) * (walls / ROOM.length) * Math.min(0.5, 0.06 + sum / ROOM.length / 22);
   }
 
   // Loops that are there all the time and only get louder and quieter.
@@ -108,7 +110,6 @@ export function ambience(game) {
     level("wind", "elytra", under ? 0 : open ** 2 * (0.035 + 0.2 * height) * gust, 0.5 + 0.12 * gust);
     level("elytra", "elytra", glided > 1 ? speed : 0, 1 + Math.max(0, speed - 0.8));
 
-    const deep = pos.y < DEEP && open < 0.15;
     if ((gustIn -= passed) < 0) { gustIn = 14 + Math.random() * 20; if (open > 0.7 && !under) audio.play("wind", { volume: 0.6 + 0.4 * height }); }
     if (deep && (caveIn -= passed) < 0) { caveIn = 50 + Math.random() * 70; audio.play("cave", { volume: 0.7 }); }
 

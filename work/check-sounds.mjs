@@ -22,7 +22,7 @@ report(!mute.length, "their steps, digging, breaking and placing exist", mute.jo
 const sources = [...readdirSync(new URL("src", root), { recursive: true })].filter((f) => f.endsWith(".js")).map((f) => [f, readFileSync(new URL(`src/${f}`, root), "utf8")]);
 const used = new Map(); // names in calls like audio.play("teleport") and mob.say("cat_hiss")
 for (const [file, code] of sources) {
-  for (const [, , args] of code.matchAll(/\b(audio\.(?:play|ui)\??\.?|audio\.play\?\.|\.say|(?<![\w.])sound)\(([^;]*?)[);]/g)) for (const [, name] of args.matchAll(/"([a-z][a-z_.]+)"/g)) used.set(name, file);
+  for (const [, , args] of code.matchAll(/\b(audio\.(?:play|ui)\??\.?|audio\.play\?\.|(?<!game)\.say|(?<![\w.])sound)\(([^;]*?)[);]/g)) for (const [, name] of args.matchAll(/"([a-z][a-z_.]+)"/g)) used.set(name, file);
 }
 
 // ---- In the browser ----

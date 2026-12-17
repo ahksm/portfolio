@@ -22,7 +22,7 @@ export class Music {
   constructor(engine) {
     this.engine = engine;
     this.scene = null; // what start() asked for last: "title", "game" or "mine"
-    this.festive = false; // the New Year piece comes first
+    this.festive = false; // the New Year piece comes first, once
     this.playing = null; // { piece, at }, at = the jukebox, if it is a disc
     this.held = false; // something else plays a tune
     this.queue = [];
@@ -94,7 +94,8 @@ export class Music {
         [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]];
       }
       if (this.queue.length > 1 && this.queue[0] === this.last) this.queue.push(this.queue.shift());
-      if (this.festive && !this.last?.festive) this.queue.sort((a, b) => Boolean(b.festive) - Boolean(a.festive));
+      // In the holidays the visit begins with the New Year piece.
+      if (this.festive && this.queue.some(({ festive }) => festive)) { this.festive = false; this.queue.sort((a, b) => Boolean(b.festive) - Boolean(a.festive)); }
     }
     return this.queue.shift();
   }

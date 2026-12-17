@@ -103,6 +103,7 @@ export const MINE = {
     { job: 1, rail: at(-4, 4), set: [[-7, 5, 6], [-1, 5, 11]], open: "north", sign: { at: [-4, 10.5, 5.49], width: 7, height: 2, yaw: 180 } },
     { job: 0, rail: at(6, 4), set: [[3, 5, -3], [9, 5, 2]], open: "south", sign: { at: [6, 10.5, 2.51], width: 7, height: 2, yaw: 0 } }
   ],
+  entrance: { feet: [19, 49.5, -15], yaw: 270 }, // before the gate in the north-east, the way down on foot
   exit: { feet: [5, 49.5, 17], yaw: 90 },
   lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
   hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza

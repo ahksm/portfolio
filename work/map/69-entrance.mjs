@@ -3,9 +3,8 @@
 // been there and a window to the great cave, and a gateway to the station. The gate itself: mineEntrance in 60-island.mjs.
 import { chance } from "../map-lib.mjs";
 import { AROUND, key } from "../cave.mjs";
-import { MINE } from "../../src/places.js";
 
-const { abs, floor, max, min, sin } = Math;
+const { abs, floor, max, sin } = Math;
 const NATURAL = /^(stone|andesite|granite|diorite|tuff|calcite|deepslate|cobblestone|mossy_cobblestone|cobblestone_slab|mossy_cobblestone_slab|dirt|coarse_dirt|grass_block|clay|gravel|moss_block|dripstone_block|.*terracotta|polished_andesite|polished_diorite|cracked_stone_bricks|stone_bricks|.*_ore)$/;
 const PLANT = /^(short_grass|tall_grass|moss_carpet|azalea|flowering_azalea|vine|cave_vines.*|glow_lichen|hanging_roots|spore_blossom|pointed_dripstone|fern|light|.*dripleaf.*|wall_torch)$/;
 
@@ -31,7 +30,7 @@ export default function entrance(map) {
   const ceiling = (x, z) => floor(max(37.6, 38.4 + max(0, x - 24) * 0.62) - (abs(z + 5) > 2 ? 1 : 0) + (sin(x * 0.9) + sin(z * 1.1 + 1)) * 0.3);
   for (let x = ROOM.x[0]; x <= ROOM.x[1]; x += 1) for (let z = ROOM.z[0] + (x < 25 ? 2 : 0); z <= ROOM.z[1]; z += 1) box([x, x], [FLOOR + 1, ceiling(x, z)], [z, z], dig);
   box(WINDOW.x, [FLOOR + 1, FLOOR + 3], [WINDOW.z, ROOM.z[0] - 1], dig); // the window
-  box([21, 21], [FLOOR + 1, FLOOR + 3], [-4, -2], dig); dig(21, FLOOR + 4, -3); // the gateway to the station
+  box([21, 21], [FLOOR + 1, FLOOR + 3], [-4, -2], dig); // the gateway to the station
   box([16, 20], [FLOOR + 1, FLOOR + 4], [-4, -1], dig);
 
   // ---- The skin ----
@@ -51,7 +50,7 @@ export default function entrance(map) {
     const [x, y, z] = k.split(",").map(Number);
     for (const [a, b, c] of AROUND) {
       const t = [x + a, y + b, z + c], n = map.name(...t);
-      if (open.has(key(...t)) || (n && !NATURAL.test(n) && !PLANT.test(n)) || (!n && ((way(t[0], t[2]) && b >= 0) || t[2] < WINDOW.z || (t[0] < 21 && b >= 0)))) continue;
+      if (open.has(key(...t)) || (n && !NATURAL.test(n) && !PLANT.test(n)) || (!n && ((way(t[0], t[2]) && b >= 0) || (t[2] < WINDOW.z && t[1] < 40) || (t[0] < 21 && b >= 0)))) continue;
       map.set(...t, rock(...t, b < 0));
     }
   }
@@ -76,5 +75,49 @@ export default function entrance(map) {
     const x = SECOND.from[0] - i, y = SECOND.from[1] - i;
     map.set(x, y, z, "dark_oak_stairs[facing=east]"); for (let h = y - 1; h > FLOOR; h -= 1) map.set(x, h, z, "cobblestone");
   }
+
+  // ---- Timber ----
+  // Post and beam stand in the rock, so the way stays three wide; the lanterns hang in the middle, above every head.
+  const set = (floorAt, at, a, b, axis, light) => { // a, b: the two posts; at: the other coordinate
+    const put = (u, y, state) => (axis === "z" ? map.set(at, y, u, state) : map.set(u, y, at, state));
+    for (const u of [a, b]) for (let h = 1; h <= 3; h += 1) put(u, floorAt + h, "dark_oak_log");
+    for (let u = a; u <= b; u += 1) put(u, floorAt + 4, `dark_oak_log[axis=${axis}]`);
+    if (light) put(light, floorAt + 3, "lantern[hanging=true]");
+  };
+  set(48, 26, -17, -13, "z", -15); set(47, 29, -17, -13, "z", -15);
+  set(46, -13, 30, 33, "x"); set(42, -9, 30, 33, "x");
+  for (const [x, y, z] of [[33, 47, -11], [30, 43, -8]]) { map.set(x, y, z, "lantern"); map.set(x, y - 1, z, "chiseled_stone_bricks"); }
+  for (let z = -4; z <= -2; z += 1) map.set(21, FLOOR + 4, z, "dark_oak_log[axis=z]");
+  for (const z of [-5, -1]) { map.fill([21, FLOOR + 1, z], [21, FLOOR + 3, z], "dark_oak_log"); map.set(21, FLOOR + 4, z, "dark_oak_log[axis=z]"); }
+
+  // The rails run on beside the steps, to a buffer before the fall of rock.
+  for (let x = 25; x <= 32; x += 1) map.set(x, LEVEL(x) + 1, LANE[0], `rail[shape=${STEPS.includes(x) ? "ascending_west" : "east_west"}]`);
+  map.set(33, 47, -16, "barrel[facing=up]"); map.set(33, 47, -15, "barrel[facing=west]"); map.set(33, 48, -16, "lantern"); map.set(33, 47, -14, "cobblestone");
+
+  // ---- The landing and the parapet of the second flight ----
+  map.set(LANDING.x[1], LANDING.y + 1, LANDING.z[1], "barrel[facing=up]"); map.set(LANDING.x[1], LANDING.y + 2, LANDING.z[1], "lantern");
+  map.set(30, LANDING.y, -6, "stripped_dark_oak_log[axis=x]"); map.set(30, LANDING.y + 1, -6, "dark_oak_fence");
+  for (let h = FLOOR + 1; h < LANDING.y; h += 1) map.set(30, h, -6, "cobblestone");
+  for (let i = 1; i < SECOND.n; i += 1) {
+    const x = SECOND.from[0] - i, y = SECOND.from[1] - i;
+    for (let h = FLOOR + 1; h <= y; h += 1) map.set(x, h, -6, chance(x, h, 6) < 0.3 ? "mossy_cobblestone" : "cobblestone");
+    map.set(x, y + 1, -6, "dark_oak_fence");
+  }
+  // Behind the flight the back of the hall of skills would show.
+  for (let x = 24; x <= 30; x += 1) for (let z = x < 26 ? -2 : -3; z <= -2; z += 1) for (let y = FLOOR + 1; y <= 43; y += 1) if (!map.name(x, y, z) || /_slab$|carpet|torch|vine/.test(map.name(x, y, z))) map.set(x, y, z, rock(x, y, z, false));
+
+  // ---- The chamber: a pool under the window, light of berries, a little ore ----
+  for (const [x, z] of [[26, -7], [27, -7], [28, -7], [26, -8], [27, -8], [28, -8], [29, -8], [27, -9], [28, -9]]) { map.set(x, FLOOR, z, "water"); map.set(x, FLOOR - 1, z, "clay"); }
+  for (const [x, z] of [[25, -7], [25, -8], [26, -9], [29, -9], [29, -7], [30, -8], [26, -6], [27, -10], [28, -10], [30, -7], [25, -6]]) { if (!/cobble/.test(map.name(x, FLOOR + 1, z) ?? "")) map.set(x, FLOOR, z, "clay"); }
+  const leaf = (x, z, tall, facing) => { for (let h = 0; h < tall; h += 1) map.set(x, FLOOR + 1 + h, z, `big_dripleaf_stem[facing=${facing}]`); map.set(x, FLOOR + 1 + tall, z, `big_dripleaf[facing=${facing},tilt=none]`); };
+  leaf(29, -9, 1, "south"); leaf(30, -8, 2, "west");
+  map.set(25, FLOOR + 1, -8, "small_dripleaf[facing=south,half=lower]"); map.set(25, FLOOR + 2, -8, "small_dripleaf[facing=south,half=upper]");
+  for (const [x, z, n] of [[26, -8, 3], [27, -8, 2], [25, -7, 2], [23, -5, 1], [28, -7, 2]]) {
+    let y = FLOOR + 3; while (y < 46 && !map.name(x, y, z)) y += 1;
+    for (let h = 1; h <= n && y - h > FLOOR + 2; h += 1) map.set(x, y - h, z, `${h === n || y - h - 1 <= FLOOR + 2 ? "cave_vines" : "cave_vines_plant"}[berries=${h % 2 === n % 2}]`);
+  }
+  for (const [x, y, z, ore] of [[24, 36, -8, "copper_ore"], [23, 36, -7, "copper_ore"], [24, 37, -8, "copper_ore"], [26, 37, -3, "iron_ore"], [25, 37, -2, "iron_ore"], [25, 36, -2, "iron_ore"], [31, 47, -17, "coal_ore"], [32, 47, -17, "coal_ore"], [32, 48, -17, "coal_ore"], [33, 43, -9, "iron_ore"]]) if (map.name(x, y, z) && NATURAL.test(map.name(x, y, z))) map.set(x, y, z, ore);
+  map.set(22, FLOOR + 1, -6, "azalea"); map.set(24, FLOOR + 1, -6, "flowering_azalea");
+  // A rail along the edge where the path to the station looks down into the cave.
+  for (let x = 16; x <= 20; x += 1) if (!map.name(x, FLOOR, -5) && map.name(x, FLOOR, -4)) map.set(x, FLOOR + 1, -4, "dark_oak_fence");
 }
-void MINE; void min;

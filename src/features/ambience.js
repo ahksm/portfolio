@@ -23,28 +23,14 @@ export function ambience(game) {
   });
 
   // ---- Blocks with a voice ----
-  // Found once, in small portions, after the visitor has entered.
-  const { lo, hi } = world.bounds;
   const speaking = new Map(); // "cx,cz" of a 16 x 16 column -> [{ x, y, z, rule }]
-  function* search() {
-    for (let x = Math.floor(lo[0]); x <= hi[0]; x += 1) {
-      for (let z = Math.floor(lo[2]); z <= hi[2]; z += 1) {
-        for (let y = Math.floor(lo[1]); y <= hi[1]; y += 1) {
-          const name = world.nameAt(x, y, z);
-          if (!name) continue;
-          for (const rule of VOICES) {
-            // Still water is silent; what falls or runs over an edge is not.
-            if (!rule[0].test(name) || (name === "water" && !falls(x, y, z))) continue;
-            const key = `${x >> 4},${z >> 4}`;
-            if (!speaking.has(key)) speaking.set(key, []);
-            speaking.get(key).push({ x, y, z, rule });
-          }
-        }
-      }
-      yield;
-    }
-  }
   const falls = (x, y, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !world.nameAt(x + dx, y, z + dz)) && (world.nameAt(x, y - 1, z) === "water" || world.nameAt(x, y + 1, z) === "water");
+  for (const { x, y, z, name } of world.find(new RegExp(VOICES.map(([names]) => names.source).join("|")))) {
+    if (name === "water" && !falls(x, y, z)) continue; // still water is silent; what falls or runs over an edge is not
+    const key = `${x >> 4},${z >> 4}`;
+    if (!speaking.has(key)) speaking.set(key, []);
+    for (const rule of VOICES) if (rule[0].test(name)) speaking.get(key).push({ x, y, z, rule });
+  }
 
   let near = []; // the ones around the visitor, by rule: [rule, blocks]
   function lookAround() {
@@ -97,11 +83,10 @@ export function ambience(game) {
   }
   const quiet = () => { for (const name of Object.keys(loops)) { loops[name].voice.stop(0.4); delete loops[name]; } };
 
-  let searching = null, ticks = 0, glided = 0;
-  game.on("entered", () => { searching ??= search(); if (!navigator.connection?.saveData) audio.preload(...SOON); });
+  let ticks = 0, glided = 0;
+  game.on("entered", () => { if (!navigator.connection?.saveData) audio.preload(...SOON); });
   game.onFrame((delta) => {
     if (game.gui.atTitle) { quiet(); return; }
-    if (searching && searching.next().done) searching = false;
     if ((seconds += delta) < 0.1) return;
     const passed = seconds;
     seconds = 0;

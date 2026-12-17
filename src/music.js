@@ -9,13 +9,13 @@ const LEVEL = 0.9; // loudness at 100 %
 const GAP = [18, 45]; // seconds of silence between two pieces
 const HEARD = 48; // blocks a jukebox can be heard from
 
-// The pieces, also as discs for the jukebox. `disc` is the item texture.
+// The pieces, also as discs for the jukebox.
 export const PIECES = [
-  { id: "window", file: "./assets/music/window.mp3", scenes: ["title"], disc: "music_disc_cat", title: { en: "Window on the Yard", ru: "Окно во двор" } },
-  { id: "first-snow", file: "./assets/music/first-snow.mp3", scenes: ["game"], disc: "music_disc_wait", title: { en: "First Snow", ru: "Первый снег" } },
-  { id: "tangerines", file: "./assets/music/tangerines.mp3", scenes: ["game"], festive: true, disc: "music_disc_blocks", title: { en: "Tangerines and Bells", ru: "Мандарины и колокольчики" } },
-  { id: "long-dusk", file: "./assets/music/long-dusk.mp3", scenes: ["game"], disc: "music_disc_far", title: { en: "Long Dusk", ru: "Долгие сумерки" } },
-  { id: "under-stone", file: "./assets/music/under-stone.mp3", scenes: ["mine"], disc: "music_disc_13", title: { en: "Under the Stone", ru: "Под камнем" } }
+  { id: "window", file: "./assets/music/window.mp3", scenes: ["title"], title: { en: "Window on the Yard", ru: "Окно во двор" } },
+  { id: "first-snow", file: "./assets/music/first-snow.mp3", scenes: ["game"], title: { en: "First Snow", ru: "Первый снег" } },
+  { id: "tangerines", file: "./assets/music/tangerines.mp3", scenes: ["game"], festive: true, title: { en: "Tangerines and Bells", ru: "Мандарины и колокольчики" } },
+  { id: "long-dusk", file: "./assets/music/long-dusk.mp3", scenes: ["game"], title: { en: "Long Dusk", ru: "Долгие сумерки" } },
+  { id: "under-stone", file: "./assets/music/under-stone.mp3", scenes: ["mine"], title: { en: "Under the Stone", ru: "Под камнем" } }
 ];
 
 export class Music {
@@ -24,6 +24,7 @@ export class Music {
     this.scene = null; // what start() asked for last: "title", "game" or "mine"
     this.festive = false; // the New Year piece comes first
     this.playing = null; // { piece, at }, at = the jukebox, if it is a disc
+    this.held = false; // something else plays a tune
     this.queue = [];
     this.timer = 0;
     this.job = 0; // counts requests, so that a slow download cannot overtake a newer one
@@ -44,7 +45,7 @@ export class Music {
     if (this.playing?.at) return; // the disc plays on
     if (this.playing && !this.playing.piece.scenes.includes(scene)) this.stop(before === "title" ? 1.2 : 4);
     else if (!this.playing) this.job += 1; // forget a piece of the last place that is still on its way
-    if (!this.playing) this.wait(scene === "title" ? 1 : before === "title" || before === null ? 2.5 : 5);
+    if (!this.playing && !this.held) this.wait(scene === "title" ? 1 : before === "title" || before === null ? 2.5 : 5);
   }
 
   /** Puts a disc into the jukebox at a place in the world. */
@@ -61,10 +62,17 @@ export class Music {
     this.wait(GAP[0]);
   }
 
+  /** Keeps quiet while note blocks play a song: hold(true), and hold(false) when it is over. */
+  hold(on) {
+    if (on === this.held) return;
+    this.held = on;
+    if (on) { this.stop(1); clearTimeout(this.timer); this.timer = 0; } else if (this.scene) this.wait(GAP[0]);
+  }
+
   // Goes on, or falls silent, after a change of the volumes or when the tab comes back.
   update() {
     if (this.silent) { this.pause(); return; }
-    if (this.playing) this.run(); else if (!this.timer && this.scene) this.wait(1);
+    if (this.playing) this.run(); else if (!this.timer && !this.held && this.scene) this.wait(1);
   }
   pause() {
     clearTimeout(this.timer);
@@ -74,7 +82,7 @@ export class Music {
 
   wait(seconds) {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => { this.timer = 0; if (!this.playing && !this.silent && !document.hidden) this.load({ piece: this.choose() }); }, seconds * 1000);
+    this.timer = setTimeout(() => { this.timer = 0; if (!this.playing && !this.held && !this.silent && !document.hidden) this.load({ piece: this.choose() }); }, seconds * 1000);
   }
 
   // Every piece of the scene once, in a new order each round.

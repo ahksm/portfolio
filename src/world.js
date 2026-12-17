@@ -606,6 +606,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     // The block at a place, e.g. "stone_bricks"; undefined for air.
     nameAt: (x, y, z) => typeAt(x, y, z)?.name,
     solidAt: (x, y, z) => Boolean(typeAt(x, y, z)?.solid),
+    // All blocks whose name fits, in the order of the world: [{ x, y, z, name }].
+    find(names) {
+      const fits = palette.map(({ name }) => names.test(name)), found = [];
+      for (let i = 0; i < cells.length; i += 1) {
+        if (cells[i] && fits[cells[i] - 1]) found.push({ x: (i % sx) + lo[0], y: Math.floor(i / layerSize) + lo[1], z: Math.floor((i % layerSize) / sx) + lo[2], name: palette[cells[i] - 1].name });
+      }
+      return found;
+    },
     // Collision boxes of a block that is not a full cube.
     boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },
     // What the crosshair can point at: everything but air and water.

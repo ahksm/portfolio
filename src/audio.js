@@ -207,11 +207,12 @@ export class AudioEngine {
    * Plays a sound of the game, e.g. play("teleport"), play("entity.fox.ambient", { at: [x, y, z] }).
    * volume and pitch are multiplied with the game's own level (volume above 1 is heard from further away).
    * at: block coordinates; without it the sound is in the visitor's head. loop: until stop().
+   * when: at this moment of the audio clock (context.currentTime) instead of at once.
    * Returns a handle { stop(fade seconds), volume(v), pitch(p), move([x, y, z]) }, also when nothing plays.
    */
-  play(name, { at, volume = 1, pitch = 1, loop = false, exact = false, menu = false } = {}) {
+  play(name, { at, volume = 1, pitch = 1, loop = false, exact = false, menu = false, when = 0 } = {}) {
     const event = this.find(name), list = this.events[event];
-    const voice = new Voice(this, { at, volume, pitch, loop, menu, far: this.far?.[event] ?? 16 });
+    const voice = new Voice(this, { at, volume, pitch, loop, menu, when, far: this.far?.[event] ?? 16 });
     if (!list) { voice.stopped = true; return voice; }
     const level = LEVELS.find(({ names }) => names.test(event)) ?? PLAIN;
     const [number, fileVolume = 1, filePitch = 1] = choose(list);
@@ -236,9 +237,9 @@ export class AudioEngine {
   ui(name, { volume = 1, pitch = 1 } = {}) { return this.play(name, { volume, pitch, menu: true }); }
 
   /** A note block. instrument: "harp", "bass", "bell", "chime", "flute", "guitar", "basedrum", "snare", "hat", ... semitone: 0..24 (12 = F sharp). */
-  note(instrument, semitone = 12, at, volume = 1) {
+  note(instrument, semitone = 12, at, volume = 1, when = 0) {
     const name = INSTRUMENTS.includes(instrument) ? instrument : "harp";
-    return this.play(`block.note_block.${name}`, { at, volume, pitch: 2 ** ((semitone - 12) / 12), exact: true });
+    return this.play(`block.note_block.${name}`, { at, volume, pitch: 2 ** ((semitone - 12) / 12), exact: true, when });
   }
 
   // ----- Where the visitor is -----
@@ -311,7 +312,7 @@ export class AudioEngine {
 class Voice {
   constructor(engine, options) {
     Object.assign(this, { engine, stopped: false, own: { volume: 1, pitch: 1 } });
-    Object.assign(this, { at: options.at, loud: options.volume, high: options.pitch, loop: options.loop, menu: options.menu, far: options.far });
+    Object.assign(this, { at: options.at, loud: options.volume, high: options.pitch, loop: options.loop, menu: options.menu, far: options.far, when: options.when });
   }
   level() { return this.loud * this.own.volume; }
   audible() { return !this.at || this.engine.place(this.at, this.level(), this.far)[0] > 0.004; }
@@ -334,7 +335,7 @@ class Voice {
     }
     this.source.onended = () => this.drop();
     this.engine.voices.add(this);
-    this.source.start(0, start);
+    this.source.start(this.when, start);
   }
   // Sets the loudness for where the visitor is now; `time` smooths the change.
   place(time = 0.03) {

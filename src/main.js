@@ -103,17 +103,35 @@ loading.tick();
 
 const depth = cutoutDepthMaterial(world.texture);
 const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
-let glass = null; // the see-through mesh, sorted again as the player moves
-function blockMesh({ kind, geometry, centers }) {
+const glass = []; // see-through meshes, sorted again as the player moves
+const halves = { above: [], below: [] }; // meshes of the surface and of the mine under it
+function blockMesh({ kind, geometry, centers, under }) {
   const mesh = new THREE.Mesh(geometry, materials[kind]);
   mesh.receiveShadow = true;
   mesh.castShadow = kind !== "blend";
   if (kind === "cutout") mesh.customDepthMaterial = depth;
   if (kind === "blend") mesh.renderOrder = 1;
-  if (kind === "blend" && !glass) glass = { mesh, centers, eye: new THREE.Vector3(1e9, 0, 0) };
+  if (kind === "blend") glass.push({ mesh, centers, eye: new THREE.Vector3(1e9, 0, 0) });
+  halves[under ? "below" : "above"].push(mesh);
   return mesh;
 }
 world.group.add(...world.parts.map(blockMesh));
+// Dark lids on the openings between the two halves, for when the half behind them is not drawn.
+const lids = new THREE.InstancedMesh(new THREE.BoxGeometry(0.99, 0.99, 0.99), new THREE.MeshBasicMaterial({ color: 0x05060a }), world.mouths.length);
+world.mouths.forEach(([x, y, z], i) => lids.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y - 0.2, z)));
+world.group.add(lids);
+// Only the half that can be seen is drawn; near an opening it is both.
+function showHalves() {
+  const { x, y, z } = camera.position, below = world.under(x, y, z) || y < 47;
+  const near = world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < (below ? 18 : 9));
+  if (halves.now === `${below}${near}`) return;
+  halves.now = `${below}${near}`;
+  const inside = world.under(x, y, z);
+  for (const mesh of halves.below) mesh.visible = below || near;
+  for (const mesh of halves.above) mesh.visible = !inside || near;
+  lids.visible = !near;
+  renderer.shadowMap.needsUpdate = true;
+}
 world.group.add(...await buildBanners({ banners, center: data.center, world, textures: TEXTURES }));
 world.group.add(await createEffects({ effects: world.effects, texturesBase: TEXTURES, image }));
 // Blocks that change: one group per state, only the current one is shown.
@@ -546,9 +564,10 @@ function animate() {
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
   sky.update(delta, world.lightAt(camera.position.x, camera.position.y, camera.position.z)[0]);
-  if (glass && glass.eye.distanceToSquared(camera.position) > 1) {
-    glass.eye.copy(camera.position);
-    sortFarToNear(glass.mesh.geometry, glass.centers, glass.eye);
+  showHalves();
+  for (const pane of glass) if (pane.mesh.visible && pane.eye.distanceToSquared(camera.position) > 1) {
+    pane.eye.copy(camera.position);
+    sortFarToNear(pane.mesh.geometry, pane.centers, pane.eye);
   }
   renderer.info.reset();
   const { samples, rays } = QUALITY[quality];

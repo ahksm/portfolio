@@ -215,6 +215,7 @@ function kartext(map, { sign }) {
 // Moodo: a glass house full of flowers.
 function moodo(map, { sign }) {
   const [x0, x1, z0, z1] = [9, 15, 16, 23];
+  map.fill([10, 50, 13], [14, 56, 15], (x, y, z) => (/anvil|wall$|glowstone|trapdoor/.test(map.name(x, y, z) ?? "") ? null : undefined)); // a lamp stood in front of the door
   map.fill([x0 - 1, 49, z0 - 2], [x1 + 3, 64, z1 + 1], (x, y, z) => { const n = map.name(x, y, z) ?? ""; return (y > 49 && /leaves|log$|spruce_wood|grass$|bluet|poppy|dandelion|daisy/.test(n)) ? null : undefined; });
   map.fill([x0, 49, z0], [x1, 57, z1], null);
   map.fill([x0, 49, z0], [x1, 49, z1], (x, y, z) => (x === 12 ? "birch_planks" : x === x0 || x === x1 || z === z0 || z === z1 ? "stripped_birch_log[axis=x]" : "moss_block"));

@@ -9,5 +9,10 @@ export default function repairs(map) {
     if (y < 44 && around >= 2) holes.push([x, z]);
   }
   for (const [x, z] of holes) map.set(x, 49, z, "polished_andesite");
+  // Grass and flowers that grow on nothing: the block under them was lost.
+  const floating = [];
+  map.each((x, y, z, { name }) => { if (/^(short_grass|azure_bluet|poppy|dandelion|oxeye_daisy)$/.test(name) && !map.name(x, y - 1, z)) floating.push([x, y - 1, z]); });
+  for (const at of floating) map.set(...at, "grass_block");
+  console.log(`  ground put under ${floating.length} plants, ${floating.slice(0, 40).map((h) => h.join()).join(" ")}`);
   console.log(`  holes closed: ${holes.map((h) => h.join()).join(" ")}`);
 }

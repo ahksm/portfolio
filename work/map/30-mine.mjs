@@ -95,7 +95,7 @@ export default function mine(map) {
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { map.fill([lx + dx, 1, lz + dz], [lx + dx, LAKE + 1, lz + dz], "copper_block"); map.set(lx + dx, LAKE + 2, lz + dz, "lantern"); }
   const [[hx, hy, hz], [gx, , gz]] = MINE.hole;
   map.fill([hx, hy, hz], [gx, hy, gz], null);
-  map.fill([hx - 1, 1, hz - 1], [gx + 1, LAKE, gz + 1], "water");
+  map.fill([hx - 1, 1, hz - 1], [gx + 1, LAKE, gz + 1], (x, y, z) => (hollow.has(`${x},${y},${z}`) ? "water" : undefined)); // no ice where people land
   map.fill([hx - 1, 0, hz - 1], [gx + 1, 0, gz + 1], "prismarine");
 
   arena(map);

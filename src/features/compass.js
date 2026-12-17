@@ -1,0 +1,123 @@
+// The compass in the last slot, as on every server of one's childhood: it opens a chest with all
+// the places of the island, a click on one goes there. On phones the "..." cell of the hotbar
+// opens the same chest.
+import * as THREE from "three";
+import { pick } from "../lang.js";
+import { SPAWN, WARPS } from "../places.js";
+import { tooltip } from "../tooltip.js";
+import { ITEMS } from "./things.js";
+
+const TEXT = {
+  name: { en: "Compass", ru: "Компас" },
+  more: { en: "Inventory", ru: "Инвентарь" },
+  card: { en: "Every place of the island in one chest: projects, career, cats and mini-games.", ru: "Все места острова в одном сундуке: проекты, карьера, кошки и мини-игры." },
+  hint: { en: "Press again to open", ru: "Нажмите ещё раз, чтобы открыть" },
+  title: { en: "Where to?", ru: "Куда отправимся?" },
+  inventory: { en: "Inventory", ru: "Инвентарь" },
+  go: { en: "Click to teleport", ru: "Нажмите, чтобы телепортироваться" },
+  goTouch: { en: "Tap again to teleport", ru: "Коснитесь ещё раз, чтобы телепортироваться" },
+  random: { en: "Random place", ru: "Случайное место" },
+  randomText: { en: "/rtp, like on real servers. Lava is not included.", ru: "/rtp, как на настоящих серверах. Лава в комплект не входит." },
+  section: { en: "Portfolio", ru: "Портфолио" }, game: { en: "Mini-game", ru: "Мини-игра" }, start: { en: "Beginning", ru: "Начало" },
+  carry: { en: "It came from /give. Looks good, does nothing.", ru: "Выдано через /give. Красивое, но бесполезное." }
+};
+// The chest: 9 x 3 cells. Portfolio in the first row with the spawn in the middle, games in the last one.
+const PORTFOLIO = ["owner", "projects", "mine", "spawn", "forge", "tower", "commits"];
+
+export function compass(game) {
+  const { gui, player, audio, isTouch } = game;
+
+  // ---------- The needle ----------
+
+  // Points to the spawn. Drawn 32 times by the game, once for every direction.
+  let needle = 0;
+  const frame = () => String(needle).padStart(2, "0");
+  const item = isTouch
+    ? { className: "more", icon: null, instant: true, label: () => pick(TEXT.more), use: () => gui.open("compass") }
+    : { icon: () => `item/compass_${frame()}`, label: () => pick(TEXT.name), card: () => ({ text: pick(TEXT.card), hint: pick(TEXT.hint) }), use: () => gui.open("compass") };
+  game.compass = item;
+  if (!isTouch) {
+    game.on("entered", () => { game.needles ??= Array.from({ length: 32 }, (_, i) => Object.assign(new Image(), { src: `${game.textures}/item/compass_${String(i).padStart(2, "0")}.png` })); });
+    const ahead = new THREE.Vector3();
+    let wobble = 0, speed = 0;
+    game.onTick(() => {
+      game.camera.getWorldDirection(ahead);
+      const dx = SPAWN.feet[0] - player.pos.x, dz = SPAWN.feet[2] - player.pos.z;
+      // The needle of the game swings a little before it comes to rest.
+      const want = Math.hypot(dx, dz) < 0.6 ? wobble + 0.4 : Math.atan2(dz, dx) - Math.atan2(ahead.z, ahead.x);
+      speed = (speed + Math.atan2(Math.sin(want - wobble), Math.cos(want - wobble)) * 0.1) * 0.8;
+      wobble += speed;
+      const next = ((Math.round((wobble / (Math.PI * 2)) * 32) % 32) + 32) % 32;
+      if (next !== needle) { needle = next; gui.refreshHotbar(8); }
+    });
+  }
+
+  // ---------- The chest ----------
+
+  let armed = null; // the cell a finger has touched once
+  function go(id) {
+    const places = WARPS.filter((w) => !w.secret);
+    gui.close();
+    if (!isTouch) game.capturePointer();
+    game.travel.to(id === "random" ? places[Math.floor(Math.random() * places.length)].id : id);
+  }
+  const about = (warp) => [
+    { text: pick(warp.name), colour: warp.section ? "aqua" : warp.game ? "yellow" : "green" }, { text: pick(warp.text) },
+    { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }, { text: pick(warp.section ? TEXT.section : warp.game ? TEXT.game : TEXT.start), colour: "blue" }
+  ];
+
+  gui.addScreen("compass", ({ el, texture }) => {
+    const cells = new Map(); // 0..26 the chest, 27..53 the inventory, 54..62 the hotbar
+    PORTFOLIO.forEach((id, i) => { const warp = WARPS.find((w) => w.id === id); cells.set(1 + i, { icon: warp.icon, lines: () => about(warp), run: () => go(id) }); });
+    const games = WARPS.filter((w) => w.game), columns = [0, 1, 2, 3, 5, 6, 7, 8];
+    games.slice(0, 8).forEach((warp, i) => cells.set(18 + columns[i], { icon: warp.icon, lines: () => about(warp), run: () => go(warp.id) }));
+    cells.set(22, { icon: "ender_pearl", lines: () => [{ text: pick(TEXT.random), colour: "pink" }, { text: pick(TEXT.randomText) }, { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }], run: () => go("random") });
+    for (let i = 0; i < 27; i += 1) if (!cells.has(i)) cells.set(i, { icon: "block/gray_stained_glass", pane: true });
+    game.things?.pocket.forEach(({ id, count }, i) => cells.set(27 + i, { icon: ITEMS[id].icon, count, lines: () => [{ text: pick(ITEMS[id]), colour: "white" }, { text: pick(TEXT.carry) }] }));
+    game.hotbar.forEach((thing, i) => {
+      if (!thing || thing === item) return;
+      const icon = typeof thing.icon === "function" ? thing.icon() : thing.icon;
+      cells.set(54 + i, { icon, lines: () => [{ text: thing.label(), colour: "white" }, ...(thing.card ? [{ text: thing.card().text }] : [])], run: () => { gui.close(); if (!isTouch) game.capturePointer(); game.selectSlot(i); } });
+    });
+
+    const grid = el("div", { className: "chest" }, el("h2", { textContent: pick(TEXT.title) }), el("p", { textContent: pick(TEXT.inventory) }));
+    const show = (cell, node, event) => { if (cell.lines) tooltip.show(cell.lines(), event ? { x: event.clientX, y: event.clientY } : node); };
+    for (let i = 0; i < 63; i += 1) {
+      const cell = cells.get(i), name = cell?.lines?.().slice(0, 2).map(({ text }) => text).join(". ") ?? "";
+      // Cells without a use are there for the eye only.
+      const node = el(cell?.run ? "button" : "span", { className: `cell ${cell?.pane ? "pane" : ""}`, ...(cell?.run ? { type: "button", ariaLabel: name } : {}) });
+      const row = Math.floor(i / 9), top = row < 3 ? 18 + row * 18 : row < 6 ? 86 + (row - 3) * 18 - 1 : 143; // as in the picture: 3 rows, the bag, the hotbar
+      node.style.setProperty("--x", 8 + (i % 9) * 18); node.style.setProperty("--y", top);
+      if (cell) { const picture = el("i"); picture.style.backgroundImage = texture(cell.icon); node.append(picture); if (cell.count > 1) node.append(el("b", { textContent: cell.count })); }
+      node.onpointermove = (event) => { if (event.pointerType === "mouse" && cell) show(cell, node, event); };
+      node.onpointerleave = (event) => { if (event.pointerType === "mouse") tooltip.hide(); };
+      node.onfocus = () => { if (cell?.run && node.matches(":focus-visible")) show(cell, node); };
+      node.onblur = () => { if (!isTouch) tooltip.hide(); };
+      node.onclick = (event) => {
+        if (!cell || cell.pane) { tooltip.hide(); armed = null; return; }
+        // A finger has no way to point without pressing: the first touch says what is there.
+        if (isTouch && event.detail !== 0 && armed !== node) { armed?.classList.remove("armed"); armed = node; node.classList.add("armed"); show(cell, node); audio.ui("click"); return; }
+        if (!cell.run) return;
+        audio.ui("click");
+        cell.run();
+      };
+      grid.append(node);
+    }
+    // The arrow keys go from cell to cell.
+    grid.onkeydown = (event) => {
+      const step = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[event.key], buttons = [...grid.querySelectorAll("button")];
+      if (!step) return;
+      event.preventDefault();
+      const place = (node) => [Number(node.style.getPropertyValue("--x")), Number(node.style.getPropertyValue("--y"))], from = document.activeElement;
+      if (!buttons.includes(from)) { buttons[0].focus(); return; }
+      const [x, y] = place(from), cost = (node) => { const [a, b] = place(node), along = (a - x) * step[0] + (b - y) * step[1], aside = Math.abs((a - x) * step[1]) + Math.abs((b - y) * step[0]); return along > 0 ? along + aside * 3 : Infinity; };
+      const next = buttons.reduce((best, node) => (cost(node) < cost(best) ? node : best), from);
+      if (cost(next) < Infinity) next.focus();
+    };
+    armed = null;
+    grid.tabIndex = -1;
+    // Beside the chest: back to the game, as with a thrown away thing.
+    const back = el("button", { type: "button", className: "chest-back", ariaLabel: pick(TEXT.name), tabIndex: -1, onclick: () => gui.back() });
+    return [back, grid];
+  }, () => tooltip.hide());
+}

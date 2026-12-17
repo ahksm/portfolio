@@ -1,6 +1,6 @@
 // Touch controls laid out as in Minecraft Pocket Edition and drawn with its own sprites:
 // D-pad on the left (slide between the arrows, the corners appear while walking forward,
-// the middle sneaks), jump on the right (twice = fly), pause and sound at the top.
+// the middle sneaks), jump on the right (twice = fly), chat and menu at the top.
 const TEXTURES = "./assets/minecraft/textures/";
 const DOUBLE_TAP = 300; // ms
 const TAP_TIME = 300, TAP_SLOP = 12; // longer or further is a drag
@@ -17,12 +17,29 @@ const PAD = [
   null
 ];
 
+// The two buttons at the top, pixel by pixel: the game's own pictures of them are not in the
+// public pack. # outline, a face, d its lower edge, b and c the corners, o the sign on it.
+const FRAME = [".################.", "##aaaaaaaaaaaaaa##", ...Array(12).fill("#aaaaaaaaaaaaaaaa#"), "#baaaaaaaaaaaaaac#", "#bddddddddddddddc#", "##dddddddddddddd##", ".################."];
+const SIGNS = {
+  chat: ["..oooooooooo..", ".oo........oo.", ".o..........o.", ".o.o..oo..o.o.", ".o.o..oo..o.o.", ".o..........o.", ".oo........oo.", "..ooo.oooooo..", "....ooo.......", "....oo........"],
+  pause: ["..............", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", ".............."]
+};
+const PAINT = { up: { "#": "#000", a: "#808080", b: "#505051", c: "#111113", d: "#39393c", o: "#000" }, down: { "#": "#000", a: "#a8a8a8", b: "#808081", c: "#5c5c5e", d: "#77777a", o: "#fff" } };
+function drawButton(sign, state) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 18, height: 18 }), context = canvas.getContext("2d");
+  const rows = (lines, dx, dy) => lines.forEach((line, y) => [...line].forEach((letter, x) => { if (PAINT[state][letter]) { context.fillStyle = PAINT[state][letter]; context.fillRect(x + dx, y + dy, 1, 1); } }));
+  rows(FRAME, 0, 0);
+  rows(SIGNS[sign], 2, 3);
+  return `url("${canvas.toDataURL()}")`;
+}
+
 /**
- * root: an empty element over the whole screen. on: { look(dx, dy), tap(x, y), jump(), pause(), sound(), page(step), close() }.
+ * root: an empty element over the whole screen. labels: { chat, pause } for screen readers.
+ * on: { look(dx, dy), tap(x, y), jump(), pause(), chat() }.
  * The returned object holds what the fingers are doing: x, y (-1..1), jump, sneak, down, sprint.
  */
-export function createTouch(root, on) {
-  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, show, setReading, setFlying, setMuted, setRiding };
+export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) {
+  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, show, setReading, setFlying, setRiding };
   const loaded = []; // keeps the pressed sprites in memory, so the first press does not flicker
 
   function sprite(name) {
@@ -72,11 +89,14 @@ export function createTouch(root, on) {
     return node;
   }
 
-  function press(node, fn) {
-    finger(node, {
-      down() { node.classList.add("pressed"); },
-      up(event, lifted) { node.classList.remove("pressed"); if (lifted) fn(); }
-    });
+  // A button of the top row. It answers to the click, because only then an iPhone shows its keyboard.
+  function press(name, fn) {
+    const node = button("small", labels[name]), face = document.createElement("span");
+    face.style.setProperty("--normal", drawButton(name, "up"));
+    face.style.setProperty("--pressed", drawButton(name, "down"));
+    node.append(face);
+    for (const type of ["pointerdown", "pointerup", "pointercancel", "pointerleave"]) node.addEventListener(type, () => node.classList.toggle("pressed", type === "pointerdown"));
+    node.addEventListener("click", fn);
     return node;
   }
 
@@ -150,15 +170,10 @@ export function createTouch(root, on) {
     hold(button("down", "Fly down", "gui/controls/flyingdescend", "gui/controls/flyingdescend_pressed"), "down")
   );
 
-  // ---- Top: pause and sound ----
+  // ---- Top: chat and menu ----
   const top = document.createElement("div");
   top.className = "touch-top";
-  const icon = (name) => { const node = document.createElement("span"); node.className = name; node.style.backgroundImage = sprite(name === "pause" ? "gui/controls/pause_icon" : "gui/sprites/icon/music_notes"); return node; };
-  const pause = press(button("small", "Menu"), () => on.pause());
-  const sound = press(button("small", "Sound"), () => on.sound());
-  pause.append(icon("pause"));
-  sound.append(icon("notes"));
-  top.append(pause, sound);
+  top.append(press("chat", () => on.chat()), press("pause", () => on.pause()));
 
   root.replaceChildren(look, pad, right, top);
   rest();
@@ -175,10 +190,9 @@ export function createTouch(root, on) {
   for (const name of ["blur", "pagehide"]) window.addEventListener(name, () => { state.jump = state.down = false; rest(); });
 
   function show(visible = true) { root.hidden = !visible; }
-  // pages: 0 = no panel, 1 = one page, more = arrows as well
+  // pages of the open panel, 0 = none. It draws its own arrows and cross.
   function setReading(pages) {
     root.classList.toggle("reading", pages > 0);
-    root.classList.toggle("paged", pages > 1);
     if (pages) { state.jump = state.down = false; rest(); }
   }
   function setFlying(flying) {
@@ -191,6 +205,5 @@ export function createTouch(root, on) {
     state.sneak = state.jump = state.down = false;
     rest();
   }
-  function setMuted(muted) { sound.classList.toggle("off", muted); }
   return state;
 }

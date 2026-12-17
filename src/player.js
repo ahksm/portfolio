@@ -24,6 +24,8 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     hasElytra: false, sneaking: false, sprinting: false,
     vehicle: null, // { seat: Vector3 (where the feet are), prevSeat, tick(input) }
     sprintLatch: false, touchActive: false, yaw: 0, pitch: 0, between: 1,
+    canFly: true, noclip: false, // the game modes, src/features/powers.js
+    effects: { speed: 0, jump: 0, slowFalling: false }, // levels as in the game, 0 = none
     tick, update, place, setFlying, tapJump, mount, dismount, boost, stuck: () => stuck(), wantJump: false
   };
   let lastJumpTap = 0, time = 0, hitWall = false, fallFrom = null;
@@ -91,6 +93,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
       vel.set(vel.x * 0.75 + go.x * speed * 0.25, vel.y * 0.6 + (Number(go.jump) - Number(go.down)) * 0.38 * 0.4, vel.z * 0.75 + go.z * speed * 0.25);
       player.wantJump = player.onGround = false;
       fallFrom = null;
+      if (player.noclip) { pos.add(vel); return; } // a spectator goes through walls
       if (sweep("y", vel.y)) { if (vel.y < 0) setFlying(false); vel.y = 0; }
       for (const axis of ["x", "z"]) if (sweep(axis, vel[axis])) vel[axis] = 0;
       return;
@@ -110,12 +113,12 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     const under = ground ? nameAt(pos.x, pos.y - 0.51, pos.z) : "";
     const slip = ground ? SLIPPERY[under] ?? 0.6 : 1;
     const friction = 0.91 * slip;
-    const pace = go.sneak ? 0.3 : go.sprint ? 1.3 : 1;
+    const pace = (go.sneak ? 0.3 : go.sprint ? 1.3 : 1) * (1 + 0.2 * player.effects.speed);
     const accel = ground ? 0.1 * pace * (0.21600002 / (slip * slip * slip)) : 0.02 * (go.sprint ? 1.3 : go.sneak ? 0.3 : 1);
 
     // Keeps jumping while the key is held, as the game does.
     if ((player.wantJump || go.jump) && ground) {
-      vel.y = 0.42;
+      vel.y = 0.42 + 0.1 * player.effects.jump;
       on.jumped?.();
       if (go.sprint && go.moving) { vel.x += go.x * 0.2; vel.z += go.z * 0.2; }
     }
@@ -129,7 +132,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     travel(go, ground);
     if (player.climbing && (hitWall || go.jump)) vel.y = 0.2;
 
-    vel.y = (vel.y - 0.08) * 0.98;
+    vel.y = (vel.y - (player.effects.slowFalling && vel.y <= 0 ? 0.01 : 0.08)) * 0.98;
     vel.x *= friction; vel.z *= friction;
     if (Math.abs(vel.x) < 1e-4) vel.x = 0;
     if (Math.abs(vel.z) < 1e-4) vel.z = 0;
@@ -213,10 +216,12 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     if (player.vehicle) return;
     const airborne = !player.onGround && !player.flying && !player.inWater && !player.climbing;
     if (airborne && player.hasElytra && player.vel.y < 0.1) { setGliding(!player.gliding); lastJumpTap = 0; return; }
+    if (!player.canFly) return;
     const now = performance.now();
     if (now - lastJumpTap < 300) { setFlying(!player.flying); player.vel.y = 0; lastJumpTap = 0; } else lastJumpTap = now;
   }
   function setFlying(flying) {
+    if (player.noclip) flying = true;
     if (flying && player.gliding) setGliding(false);
     if (player.flying === flying) return;
     player.flying = flying;

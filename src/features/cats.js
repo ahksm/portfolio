@@ -119,7 +119,7 @@ export function cats(game) {
   class Cat extends mobs.Mob {
     constructor(who) {
       const inside = who.where === "cafe", walker = /tree|houses/.test(who.where) ? roamers.shift() : null;
-      const feet = inside ? floor() : walker?.feet ?? outside[who.where]();
+      const feet = who.feet ?? (inside ? floor() : walker?.feet ?? outside[who.where]());
       super(who.kitten ? "kitten" : "cat", { skin: `cat/${who.coat}${who.kitten ? "_baby" : ""}`, feet, yaw: between(0, 360), roam: inside ? 4.5 : walker?.roam ?? 5, range: inside ? 30 : 48 });
       this.who = who;
       this.coat = this.body.skin;
@@ -351,4 +351,13 @@ export function cats(game) {
   });
   game.cats = herd;
   game.hasFish = () => Boolean(fish);
+  game.giveFish = () => fishing.use();
+  // One more cat: { feet, kitten, coat }. It is called like one of the others, with a number.
+  game.addCat = ({ feet, kitten = false }) => {
+    const like = CAST[Math.floor(Math.random() * CAST.length)], n = herd.length - CAST.length + 2;
+    const cat = new Cat({ ...like, id: `${like.id}${n}`, kitten, feet, where: "summoned", hat: false, name: { en: `${like.name.en} v${n}`, ru: `${like.name.ru} v${n}` } });
+    if (cat.lost) { cat.remove(); return null; }
+    herd.push(cat);
+    return cat;
+  };
 }

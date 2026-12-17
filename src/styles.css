@@ -103,6 +103,7 @@ a {
 
 .button.wide { width: calc(var(--px) * 200); }
 .button.half { width: calc(var(--px) * 98); }
+.button.third { width: calc(var(--px) * 100); }
 
 @media (hover: hover) {
   .button:hover { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); }
@@ -189,6 +190,8 @@ a {
 }
 
 .icon-language { background-image: url(../assets/minecraft/textures/gui/sprites/icon/language.png); }
+.icon-invite { background-image: url(../assets/minecraft/textures/gui/sprites/icon/invite.png); }
+.icon-button .icon-invite { inset: 0; margin: 0; width: calc(var(--px) * 14); height: calc(var(--px) * 14); }
 
 .scroll {
   overflow: hidden auto;
@@ -196,7 +199,7 @@ a {
   touch-action: pan-y;
 }
 
-.scroll::-webkit-scrollbar { width: calc(var(--px) * 6); background: #000; }
+.scroll::-webkit-scrollbar { width: calc(var(--px) * 6); background: url(../assets/minecraft/textures/gui/sprites/widget/scroller_background.png) 0 0 / 100% 100%; }
 .scroll::-webkit-scrollbar-thumb {
   border: solid transparent;
   border-width: 0 var(--px) var(--px) 0;
@@ -262,6 +265,7 @@ a {
 
 /* In the game the language button hangs to the left of the last row. */
 .title-buttons .icon-button { position: absolute; left: calc(var(--px) * -24); bottom: 0; }
+.title-buttons #contact-button { left: auto; right: calc(var(--px) * -24); }
 
 .title-about {
   position: absolute;
@@ -321,15 +325,19 @@ a {
 
 .menu-list {
   flex: 1;
+  display: flex;
+  justify-content: center;
   width: 100%;
   min-height: 0;
-  padding: calc(var(--px) * 4) 0;
   /* The game's separator lines: one light, one dark pixel. */
   border: solid rgba(255, 255, 255, 0.2);
   border-width: var(--px) 0;
   background: rgba(0, 0, 0, 0.44);
   box-shadow: inset 0 var(--px) rgba(0, 0, 0, 0.75), inset 0 calc(var(--px) * -1) rgba(0, 0, 0, 0.75);
 }
+
+/* The scroll bar stands beside the rows, not at the edge of the window. */
+.menu-list .scroll { width: min(var(--px) * 333, 100%); padding: calc(var(--px) * 4) 0; outline: none; }
 
 .options-grid {
   flex: 1;
@@ -342,21 +350,66 @@ a {
   padding-top: calc(var(--px) * 4);
 }
 
+/* The grid of the game's pause menu: 166 high, a quarter of the free room above it, the title at 40. */
 .pause-menu {
   display: grid;
   grid-template-columns: repeat(2, auto);
   gap: calc(var(--px) * 4) calc(var(--px) * 8);
-  margin-top: calc((var(--cy) * 2 - var(--px) * 166) * 0.25);
+  margin-top: calc((var(--cy) * 2 - var(--px) * 166) * 0.25 + var(--px) * 50);
 }
 
-.pause-menu h2 {
-  grid-column: 1 / -1;
-  height: calc(var(--px) * 18);
-  margin-top: calc(var(--px) * 22);
-  text-align: center;
-}
-
+.pause-menu h2 { position: absolute; top: calc(var(--px) * 40); left: 0; right: 0; text-align: center; }
 .pause-menu .wide { grid-column: 1 / -1; width: calc(var(--px) * 204); }
+
+.menu-links {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 4);
+  width: 100%;
+  padding-top: calc(var(--px) * 8);
+}
+.menu-links p { max-width: calc(100% - var(--px) * 12); margin-bottom: calc(var(--px) * 6); text-align: center; }
+
+/* "Are you sure you want to open the following website?" */
+.menu-ask { margin: auto; padding: 0 calc(var(--px) * 8); max-width: 100%; text-align: center; }
+.menu-ask .address { margin-top: calc(var(--px) * 12); overflow-wrap: anywhere; }
+.menu-ask .warning { margin: calc(var(--px) * 12) 0 calc(var(--px) * 20); color: #fcc; text-shadow: var(--px) var(--px) 0 #3f3333; }
+.menu-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--px) * 4); }
+
+/* The screen after /kill: red as in the game, the title twice as large. */
+.menu[data-screen="death"] { background: linear-gradient(rgba(80, 0, 0, 0.38), rgba(128, 48, 48, 0.63)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.menu-death { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 4); width: 100%; }
+.menu-death h2 { margin-top: calc(var(--cy) * 0.5 - var(--px) * 8); font-size: calc(var(--px) * 16); line-height: calc(var(--px) * 18); text-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 #3f3f3f; }
+.menu-death p { height: calc(var(--px) * 11); }
+.menu-death p + .button { margin-top: calc(var(--px) * 24); }
+
+/* ---------- The chest of the compass (src/features/compass.js): three rows of generic_54.png ---------- */
+
+.menu[data-screen="compass"] { background: linear-gradient(rgba(16, 16, 16, 0.75), rgba(16, 16, 16, 0.82)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.chest-back { position: absolute; inset: 0; cursor: default; outline: none; }
+.chest { position: absolute; left: calc(var(--cx) - var(--px) * 88); top: calc(var(--cy) - var(--px) * 84); width: calc(var(--px) * 176); height: calc(var(--px) * 167); outline: none; }
+.chest::before,
+.chest::after { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--px) * 71); background: url(../assets/minecraft/textures/gui/container/generic_54.png) 0 0 / calc(var(--px) * 256); }
+.chest::after { top: calc(var(--px) * 71); height: calc(var(--px) * 96); background-position: 0 calc(var(--px) * -126); }
+.chest h2,
+.chest p { position: absolute; z-index: 1; left: calc(var(--px) * 8); top: calc(var(--px) * 6); color: #404040; text-shadow: none; }
+.chest p { top: calc(var(--px) * 73); }
+.cell { position: absolute; z-index: 1; left: calc(var(--px) * var(--x)); top: calc(var(--px) * var(--y)); width: calc(var(--px) * 16); height: calc(var(--px) * 16); outline: none; cursor: default; touch-action: manipulation; }
+button.cell { cursor: pointer; }
+.cell i { position: absolute; inset: 0; background: 0 0 / 100% 100%; }
+.cell b { position: absolute; right: calc(var(--px) * -1); bottom: calc(var(--px) * -2); font-weight: normal; }
+/* The whole cell with its frame answers, not only the picture. */
+.cell::after { content: ""; position: absolute; inset: calc(var(--px) * -1); }
+.cell:is(.armed, :focus-visible)::before,
+.cell:is(.armed, :focus-visible)::after { inset: calc(var(--px) * -4); background: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_back.png) 0 0 / 100% 100%; content: ""; position: absolute; }
+.cell:is(.armed, :focus-visible)::after { background-image: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_front.png); }
+@media (hover: hover) {
+  .cell:hover::before,
+  .cell:hover::after { inset: calc(var(--px) * -4); background: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_back.png) 0 0 / 100% 100%; content: ""; position: absolute; }
+  .cell:hover::after { background-image: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_front.png); }
+}
 
 /* Server list */
 .server {
@@ -462,18 +515,12 @@ a {
   left: calc(var(--px) * 9);
   right: calc(var(--px) * 9);
   height: calc(var(--px) * 113);
-  overflow: auto hidden;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  touch-action: pan-x;
+  overflow: hidden;
+  background: url(../assets/minecraft/textures/block/deepslate_tiles.png) 0 0 / calc(var(--px) * 16);
+  touch-action: none;
 }
 
-.adv-tree {
-  position: relative;
-  width: calc(var(--px) * 234);
-  height: 100%;
-  background: url(../assets/minecraft/textures/block/deepslate_tiles.png) 0 0 / calc(var(--px) * 16);
-}
+.adv-tree { position: absolute; top: 0; left: 0; }
 
 .adv-tree svg { position: absolute; inset: 0; width: 100%; height: 100%; shape-rendering: crispEdges; }
 
@@ -670,7 +717,7 @@ a {
   pointer-events: none;
 }
 .item-card.visible { visibility: visible; }
-.item-card::before, .item-card::after {
+.item-card::before, .item-card::after, .tooltip::before, .tooltip::after {
   content: "";
   position: absolute;
   inset: calc(var(--px) * -4);
@@ -679,34 +726,99 @@ a {
   border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / calc(var(--px) * 9) stretch;
   image-rendering: pixelated;
 }
-.item-card::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: calc(var(--px) * 10); border-width: calc(var(--px) * 10); }
-.item-card p { margin: 0; color: #a8a8a8; line-height: calc(var(--px) * 10); }
-.item-card .name { color: #55ffff; }
-.item-card .hint { margin-top: calc(var(--px) * 3); color: #ffff55; }
+.item-card::after, .tooltip::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: calc(var(--px) * 10); border-width: calc(var(--px) * 10); }
+.item-card p, .tooltip p { margin: 0; color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; line-height: calc(var(--px) * 10); }
+.item-card .name { color: #5ff; text-shadow: var(--px) var(--px) 0 #153f3f; }
+.item-card .hint { margin-top: calc(var(--px) * 3); color: #ff5; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+.tooltip {
+  position: fixed;
+  z-index: 80;
+  width: max-content;
+  max-width: min(calc(var(--px) * 200), 100vw - var(--px) * 12);
+  padding: var(--px) calc(var(--px) * 2);
+  isolation: isolate;
+  pointer-events: none;
+}
+.tooltip p:first-child:not(:last-child) { margin-bottom: calc(var(--px) * 2); }
 
-.chat {
+/* Effects of /effect, at the top right as in the game. */
+.effects { position: absolute; top: calc(var(--px) + var(--top)); right: calc(var(--px) + var(--right)); display: flex; flex-direction: row-reverse; gap: var(--px); }
+.effect { width: calc(var(--px) * 24); height: calc(var(--px) * 24); padding: calc(var(--px) * 3); background: url(../assets/minecraft/textures/gui/sprites/hud/effect_background.png) 0 0 / 100% 100%; }
+.effect i { display: block; width: 100%; height: 100%; background: 0 0 / 100% 100%; }
+
+/* Game modes: no hearts in creative mode, nothing in the hands of a spectator. */
+[data-mode="creative"] .stats,
+[data-mode="spectator"] :is(.stats, .hotbar) { display: none; }
+[data-mode="creative"] .item-name { bottom: calc(var(--px) * 37 + var(--bottom)); }
+
+/* ---------- Chat (src/chat.js) ---------- */
+
+.chat { position: fixed; inset: 0; pointer-events: none; }
+.chat.open { z-index: 48; pointer-events: auto; }
+
+/* Closed: the last ten lines, gone after ten seconds. Open: twenty lines, and all of it by scrolling. */
+.chat-log {
   position: absolute;
   bottom: calc(var(--px) * 40);
   left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   width: calc(var(--px) * 328);
   max-width: 100%;
-  pointer-events: none;
+  max-height: calc(var(--px) * 90);
+  overflow: hidden;
 }
+.open .chat-log { justify-content: flex-start; max-height: min(var(--px) * 180, 100% - var(--px) * 44); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.open .chat-log > :first-child { margin-top: auto; }
 
-.chat p {
-  padding: 0 calc(var(--px) * 4);
-  background: rgba(0, 0, 0, 0.5);
-  animation: chat 10s cubic-bezier(1, 0, 1, 1) forwards;
-}
+.chat-log p { position: relative; flex: none; padding: 0 calc(var(--px) * 4); background: rgba(0, 0, 0, 0.5); overflow-wrap: anywhere; }
+.chat-log .system::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--px) * 2); background: #d0d0d0; }
+.chat:not(.open) .fading { opacity: 0; transition: opacity 1s cubic-bezier(0.1, 0, 0.5, 1); }
+.chat:not(.open) .old { display: none; }
+.chat-link { outline: none; cursor: pointer; }
+.chat-link:focus-visible { background: rgba(255, 255, 255, 0.35); }
 
-@keyframes chat {
-  90% { opacity: 1; }
-  to { opacity: 0; }
-}
+.chat-form { position: absolute; left: calc(var(--px) * 2); right: calc(var(--px) * 2); bottom: calc(var(--px) * 2); height: calc(var(--px) * 12); background: rgba(0, 0, 0, 0.5); }
+.chat-field { --dot: var(--px); position: absolute; inset: 0 0 0 calc(var(--px) * 2); overflow: hidden; }
+.chat-field input,
+.chat-mirror { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: calc(var(--dot) * 8) / calc(var(--px) * 12) Minecraft, monospace; letter-spacing: 0; white-space: pre; text-align: left; }
+.chat-field input { color: transparent; caret-color: transparent; text-shadow: none; outline: none; appearance: none; user-select: text; -webkit-user-select: text; }
+.chat-field input::selection { background: #00f; color: #fff; }
+.chat-mirror { width: max-content; min-width: 100%; color: #e0e0e0; text-shadow: var(--dot) var(--dot) 0 #383838; pointer-events: none; }
+.ghost { color: #808080; font-style: normal; text-shadow: var(--dot) var(--dot) 0 #202020; }
+.caret { position: absolute; top: 0; font-weight: normal; animation: caret 0.6s steps(1) infinite; }
+.caret.thin { top: calc(50% - var(--dot) * 5); width: var(--dot); height: calc(var(--dot) * 10); background: #d0d0d0; }
+@keyframes caret { 50% { opacity: 0; } }
 
+.chat-suggestions,
+.chat-hint { position: absolute; left: calc(var(--px) * (3 + var(--x, 0))); bottom: calc(var(--px) * 15); max-width: calc(100% - var(--px) * 4); }
+.chat-suggestions { max-height: calc(var(--px) * 120); overflow: hidden; background: rgba(0, 0, 0, 0.82); }
+.chat-suggestions button { display: block; width: 100%; height: calc(var(--px) * 12); padding: 0 var(--px); text-align: left; line-height: calc(var(--px) * 12); white-space: nowrap; color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; outline: none; }
+.chat-suggestions [aria-selected="true"] { color: #ff0; text-shadow: var(--px) var(--px) 0 #3f3f00; }
+/* More above or below: the game's dotted line. */
+.chat-suggestions:is(.above, .below)::after { content: ""; position: sticky; bottom: 0; display: block; height: var(--px); margin-top: calc(var(--px) * -1); background: repeating-linear-gradient(90deg, #fff 0 var(--px), transparent 0 calc(var(--px) * 2)); visibility: hidden; }
+.chat-suggestions.below::after { visibility: visible; }
+.chat-suggestions.above::before { content: ""; position: sticky; top: 0; display: block; height: var(--px); margin-bottom: calc(var(--px) * -1); background: repeating-linear-gradient(90deg, #fff 0 var(--px), transparent 0 calc(var(--px) * 2)); }
+.chat-hint { width: max-content; background: rgba(0, 0, 0, 0.82); }
+.chat-hint p { padding: 0 var(--px); line-height: calc(var(--px) * 12); }
+
+/* The colours of the game. */
+.white { color: #fff; }
+.chat .gray, .tooltip .gray { color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; }
+.darkgray { color: #555; text-shadow: var(--px) var(--px) 0 #151515; }
+.chat-log .darkgray { color: #8a8a8a; text-shadow: var(--px) var(--px) 0 #222; } /* readable on a bright day */
+.red { color: #f55; text-shadow: var(--px) var(--px) 0 #3f1515; }
+.gold { color: #fa0; text-shadow: var(--px) var(--px) 0 #2a2a00; }
 .yellow { color: #ff5; text-shadow: var(--px) var(--px) 0 #3f3f15; }
 .green { color: #5f5; text-shadow: var(--px) var(--px) 0 #153f15; }
+.darkgreen { color: #0a0; text-shadow: var(--px) var(--px) 0 #002a00; }
+.aqua { color: #5ff; text-shadow: var(--px) var(--px) 0 #153f3f; }
+.blue { color: #55f; text-shadow: var(--px) var(--px) 0 #15153f; }
+.pink { color: #f5f; text-shadow: var(--px) var(--px) 0 #3f153f; }
 .purple { color: #a0a; text-shadow: var(--px) var(--px) 0 #2a002a; }
+.italic { font-style: italic; }
+.underline { text-decoration: underline; text-decoration-thickness: var(--px); }
 
 /* ---------- Toasts ---------- */
 
@@ -756,10 +868,10 @@ a {
 .mc-toast.tutorial .text { top: calc(var(--px) * 17); }
 .icon-keys { background-image: url(../assets/minecraft/textures/gui/sprites/toast/movement_keys.png); }
 .icon-mouse { background-image: url(../assets/minecraft/textures/gui/sprites/toast/mouse.png); }
-.mc-toast.tutorial .icon:is(.icon-lantern, .icon-map, .icon-wings) { top: calc(var(--px) * 8); left: calc(var(--px) * 8); width: calc(var(--px) * 16); height: calc(var(--px) * 16); }
-.icon-lantern { background-image: url(../assets/minecraft/textures/item/lantern.png); }
-.icon-map { background-image: url(../assets/minecraft/textures/item/filled_map.png); }
-.icon-wings { background-image: url(../assets/minecraft/textures/item/elytra.png); }
+.mc-toast.tutorial .icon:is(.icon-allay, .icon-emerald, .icon-compass) { top: calc(var(--px) * 8); left: calc(var(--px) * 8); width: calc(var(--px) * 16); height: calc(var(--px) * 16); }
+.icon-allay { background-image: url(../assets/minecraft/textures/item/allay_spawn_egg.png); }
+.icon-emerald { background-image: url(../assets/minecraft/textures/item/emerald.png); }
+.icon-compass { background-image: url(../assets/minecraft/textures/item/compass_00.png); }
 
 /* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
    --dot is one sprite pixel; buttons are 22 of them wide. */
@@ -772,9 +884,9 @@ a {
 .touch-button {
   width: calc(var(--dot) * 22); height: calc(var(--dot) * 22); padding: 0; border: 0;
   background: var(--normal) center / 100% 100% no-repeat; image-rendering: pixelated;
-  opacity: 0.72; pointer-events: auto; touch-action: none;
+  opacity: 0.6; pointer-events: auto; touch-action: none;
 }
-.touch-button.pressed { background-image: var(--pressed); opacity: 0.9; }
+.touch-button.pressed { background-image: var(--pressed); opacity: 0.8; }
 .touch-pad { position: absolute; left: var(--left); bottom: var(--bottom); display: grid; grid-template-columns: repeat(3, calc(var(--dot) * 22)); touch-action: none; }
 .touch-pad .corner { visibility: hidden; }
 .touch-pad.forward .corner { visibility: visible; }
@@ -785,30 +897,16 @@ a {
 .touch-right .up, .touch-right .down, .touch-ui.flying .touch-right .jump { display: none; }
 .touch-ui.flying .touch-right .up, .touch-ui.flying .touch-right .down { display: block; }
 .touch-ui.flying .touch-right { bottom: var(--bottom); }
-.touch-top { position: absolute; top: var(--top); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
-.touch-button.small {
-  display: grid; place-items: center; width: 44px; height: 36px;
-  background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); opacity: 1;
-}
-.touch-button.small.pressed { background: rgba(255, 255, 255, 0.35); }
-.touch-button .pause { width: 12px; height: 16px; background-size: 100% 100%; image-rendering: pixelated; }
-.touch-button .notes { position: relative; width: 24px; height: 24px; background-size: 24px 192px; image-rendering: pixelated; }
-.touch-button.off .notes { opacity: 0.55; }
-.touch-button.off .notes::after { content: ""; position: absolute; left: -3px; right: -3px; top: 11px; height: 3px; background: #ff5555; transform: rotate(-45deg); }
+/* Chat and menu side by side in the middle, 18 sprite pixels each; a finger gets a little more. */
+.touch-top { position: absolute; top: calc(var(--top) - 6px); left: 50%; transform: translateX(-50%); display: flex; }
+.touch-button.small { display: grid; place-items: center; width: calc(var(--dot) * 18 + 6px); height: calc(var(--dot) * 18 + 12px); background: none; touch-action: manipulation; }
+.touch-button.small span { width: calc(var(--dot) * 18); height: calc(var(--dot) * 18); background: var(--normal) 0 0 / 100% 100%; image-rendering: pixelated; }
+.touch-button.small.pressed span { background-image: var(--pressed); }
 .touch-ui.riding .touch-pad, .touch-ui.riding .touch-right, .touch-ui:not(.riding) .touch-exit, .touch-ui.reading .touch-exit { display: none; }
 .touch-exit { position: absolute; left: 50%; bottom: calc(var(--px) * 72 + env(safe-area-inset-bottom)); width: calc(var(--px) * 130); min-height: 44px; transform: translateX(-50%); pointer-events: auto; touch-action: manipulation; }
-.touch-reading { display: none; }
 .touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
-.touch-ui.reading .touch-reading { display: block; }
-.touch-reading .touch-button { position: absolute; opacity: 0.9; }
-.touch-reading .previous, .touch-reading .next { top: calc(50% - var(--dot) * 11); display: none; }
-.touch-ui.paged .previous, .touch-ui.paged .next { display: block; }
-.touch-reading .previous { left: var(--left); }
-.touch-reading .next { right: var(--right); }
-.touch-reading .close { top: var(--top); right: var(--right); width: 44px; height: 44px; }
 @media (orientation: portrait) {
   .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
-  .touch-reading .previous, .touch-reading .next { top: auto; bottom: var(--bottom); }
 }
 
 /* Nothing lies over a panel while it is being read. */
@@ -822,10 +920,36 @@ a {
 /* At least 44 CSS pixels high for a finger. */
 .touch .slot::after { content: ""; position: absolute; inset: min(0px, var(--px) * 22 - 48px) 0 0; }
 
-/* The pause and sound buttons keep the middle of the top edge, the thumbs the lower corners:
+/* The last cell opens the inventory. */
+.slot.more .item { width: calc(var(--px) * 14); height: calc(var(--px) * 4); margin: calc(var(--px) * 6) auto; background: url(../assets/minecraft/textures/gui/controls/elipses.png) 0 0 / 100% 100%; opacity: 0.8; }
+
+/* The chat and menu buttons keep the middle of the top edge, the thumbs the lower corners:
    chat and toasts stay out of both. */
-.touch .chat { top: var(--top); bottom: auto; left: var(--left); width: calc(var(--cx) - 66px - var(--left)); }
-.touch .chat p { animation-duration: 7s; }
+.touch .chat:not(.open) .chat-log { top: calc(var(--top) + 4px); bottom: auto; left: var(--left); width: calc(var(--cx) - 66px - var(--left)); max-height: calc(var(--px) * 45); }
+
+/* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. */
+.touch .chat.open { display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); }
+.chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(max(44px, var(--px) * 22) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
+.chat-leave { position: absolute; left: calc(var(--px) * 2); bottom: calc((max(44px, var(--px) * 22) - 40px) / 2); width: 40px; height: 40px; line-height: calc(40px - var(--px) * 6); }
+.low .chat-head { height: 0; padding: 0; border: 0; z-index: 2; }
+.low .chat-leave { left: auto; right: 2px; bottom: auto; top: calc(4px + var(--top)); opacity: 0.85; }
+.touch .open .chat-log { position: static; flex: 1; width: 100%; max-height: none; min-height: 0; padding: calc(var(--px) * 2) 0; touch-action: pan-y; }
+.touch .open .chat-log p { background: none; padding-bottom: calc(var(--px) * 1); }
+.touch .open .chat-link { padding: 4px 0; }
+.touch .chat-form { position: static; flex: none; display: flex; gap: 4px; height: auto; padding: 4px 4px calc(4px + var(--bottom)); background: rgba(0, 0, 0, 0.6); }
+.touch .chat-field { --dot: max(2px, var(--px)); position: relative; inset: auto; flex: 1; height: 44px; border: var(--px) solid #a0a0a0; background: #000; }
+.touch .chat-field input,
+.touch .chat-mirror { line-height: calc(44px - var(--px) * 2); left: calc(var(--dot) * 4); width: calc(100% - var(--dot) * 8); } /* 16px or more, or an iPhone zooms in */
+.chat-send { flex: none; width: 56px; height: 44px; border: calc(var(--px) * 3) solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) / 0 repeat; }
+.chat-send::before { content: ""; display: block; width: 28px; height: 24px; margin: auto; background: url(../assets/minecraft/textures/gui/controls/chat_send.png) 0 0 / 100% 100%; }
+.chat-send:active { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); }
+/* Suggestions a finger can hit: a list, or one line of them when the keyboard leaves little room. */
+.touch .chat-suggestions { position: static; flex: none; max-width: none; max-height: 45%; overflow-y: auto; touch-action: pan-y; }
+.touch .chat-suggestions button { height: 44px; padding: 0 12px; line-height: 44px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.touch .low .chat-suggestions { display: flex; max-height: none; overflow: auto hidden; touch-action: pan-x; scrollbar-width: none; }
+.touch .low .chat-suggestions button { width: auto; flex: none; border: 0; border-right: 1px solid rgba(255, 255, 255, 0.2); }
+.touch .chat-hint { position: static; flex: none; width: auto; padding: 4px 8px; }
+.touch .open .chat-log, .touch .chat-suggestions { user-select: none; }
 .touch.reading .hotbar,
 .touch .menu:not([hidden]) ~ .chat { visibility: hidden; }
 .touch .icon-keys { background-image: url(../assets/minecraft/textures/gui/controls/up.png); }
@@ -833,8 +957,8 @@ a {
 
 @media (orientation: portrait) {
   .touch .item-card { top: 48%; bottom: auto; } /* above the buttons */
-  .touch .toasts { top: calc(var(--top) + 52px); }
-  .touch .chat { top: calc(var(--top) + 52px + var(--px) * 66); width: 100vw; } /* below two toasts, above the name at the spawn */
+  .touch .toasts { top: calc(var(--top) + 60px); }
+  .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 66); width: 100vw; } /* below two toasts, above the name at the spawn */
 }
 
 /* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */
@@ -844,8 +968,8 @@ a {
   .splash { top: 62%; }
   .title-buttons { top: calc(var(--px) * 64); }
   .title-about { top: calc(var(--px) * 159); }
-  .pause-menu { margin-top: calc((var(--cy) * 2 - var(--bottom) - var(--px) * 134) * 0.4); }
-  .pause-menu h2 { margin-top: 0; height: calc(var(--px) * 12); }
+  .pause-menu { margin-top: calc((var(--cy) * 2 - var(--px) * 166) * 0.25 + var(--px) * 42); }
+  .pause-menu h2 { top: calc(var(--px) * 30); }
   .menu-title { height: calc(var(--px) * 20); line-height: calc(var(--px) * 19); }
   .menu-footer { min-height: calc(var(--px) * 25); }
   .menu[data-screen="advancements"] .menu-title,
@@ -859,7 +983,8 @@ a {
 
   .title-logo { top: calc(var(--top) + var(--cy) * 0.16); left: calc(var(--px) * 5); width: calc(100vw - var(--px) * 14); }
   .title-buttons { top: auto; bottom: calc(var(--bottom) + var(--cy) * 0.42); left: calc(var(--cx) - var(--wide) / 2); width: var(--wide); }
-  .title-buttons .icon-button { position: relative; left: auto; }
+  .title-buttons .icon-button,
+  .title-buttons #contact-button { position: relative; left: auto; right: auto; }
   .title-buttons .half { width: calc(50% - var(--px) * 2); }
   .title-buttons .icon-button ~ .half { flex: 1 1 auto; width: auto; }
   .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 22); display: grid; place-items: center; }
@@ -869,7 +994,8 @@ a {
   .button.wide { width: var(--wide); }
   .options-grid { grid-template-columns: auto; }
   .options-grid > * { width: calc(var(--px) * 180); }
-  .pause-menu { gap: calc(var(--px) * 4); width: var(--wide); grid-template-columns: 1fr 1fr; margin-top: calc(var(--cy) * 0.3); }
+  .pause-menu { gap: calc(var(--px) * 4); width: var(--wide); grid-template-columns: 1fr 1fr; }
+  .button.third { width: var(--wide); }
   .pause-menu .wide,
   .pause-menu .half { width: 100%; }
   .menu-footer { padding: calc(var(--px) * 6) calc((100vw - var(--wide)) / 2); }
@@ -895,12 +1021,12 @@ a {
 .fade.show { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .splash { animation: none; }
+  .splash, .caret, .server-ping.pinging { animation: none; }
+  .mc-toast.in, .mc-toast.out, .fade, .loading-screen { transition: none; }
 }
 
-/* The panel takes the pointer and draws its own arrows and cross. */
-.reading .crosshair,
-.touch-ui.reading .touch-reading { display: none; }
+/* The panel takes the pointer. */
+.reading .crosshair { display: none; }
 
 /* A snowball in the face: the frozen rim of the game, melting away. */
 .frost { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: url("../assets/minecraft/textures/misc/powder_snow_outline.png") center / 100% 100%; image-rendering: pixelated; }

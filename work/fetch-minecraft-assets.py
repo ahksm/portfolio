@@ -16,6 +16,7 @@ KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", 
         "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/",
         "font/include/", "textures/particle/", "textures/entity/chest/ender.png", "textures/entity/chest/normal.png", "textures/entity/chest/christmas.png", "textures/entity/minecart.png",
         "textures/entity/shulker/shulker_purple.png",
+        *(f"textures/mob_effect/{name}.png" for name in ("speed", "jump_boost", "slow_falling", "night_vision", "glowing")),
         # Creatures, for work/bundle-entities.mjs.
         "textures/misc/shadow.png", "textures/misc/powder_snow_outline.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
         "textures/entity/allay/", "textures/entity/bear/", "textures/entity/creeper/creeper.png", "textures/entity/snow_golem.png")
@@ -47,7 +48,8 @@ PACK = "https://raw.githubusercontent.com/Mojang/bedrock-samples/8f675ac1018d3c1
 BEDROCK = PACK + "textures/"
 TOUCH = {f"gui/controls/{name}{state}": f"gui/controls/{name}{state}" for state in ("", "_pressed") for name in (
     "up", "down", "left", "right", "up_left", "up_right", "jump", "sneak", "sneak_dpad", "flyingascend", "flyingdescend")}
-TOUCH["ui/pause_icon"] = "gui/controls/pause_icon"
+TOUCH["ui/chat_send"] = "gui/controls/chat_send"
+TOUCH["ui/elipses"] = "gui/controls/elipses"
 (OUT / "textures/gui/controls").mkdir(parents=True, exist_ok=True)
 for source, name in TOUCH.items():
     (OUT / f"textures/{name}.png").write_bytes(get(f"{BEDROCK}{source}.png"))

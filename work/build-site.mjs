@@ -65,9 +65,9 @@ for (const { name } of read("assets/imported/world.json").palette) {
 for (const [, icon] of source.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
 for (const [, icon] of source.matchAll(/\["(?:about|projects|experience|skills|contact|github)", "(\w+)"\]/g)) refs.add(`item/${icon}`);
 // Any quoted texture path in the code, such as "gui/sprites/widget/button".
-for (const [, path] of source.matchAll(/["'`]((?:block|item|gui|entity|environment|particle|font|misc)\/[\w/]+)["'`]/g)) refs.add(path);
+for (const [, path] of source.matchAll(/["'`]((?:block|item|gui|entity|environment|particle|font|misc|mob_effect)\/[\w/]+)["'`]/g)) refs.add(path);
 // Pictures in a row, written as `particle/big_smoke_${i}`.
-for (const [, dir, start] of source.matchAll(/`((?:block|item|gui|entity|environment|particle|font|misc)(?:\/\w+)*)\/(\w+_)\$\{/g)) {
+for (const [, dir, start] of source.matchAll(/`((?:block|item|gui|entity|environment|particle|font|misc|mob_effect)(?:\/\w+)*)\/(\w+_)\$\{/g)) {
   if (!existsSync(`${from}/textures/${dir}`)) continue;
   for (const file of readdirSync(`${from}/textures/${dir}`)) if (file.startsWith(start) && /^\d+\.png$/.test(file.slice(start.length))) refs.add(`${dir}/${file.slice(0, -4)}`);
 }

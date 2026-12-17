@@ -195,7 +195,7 @@ const touch = createTouch(document.querySelector("#touch-ui"), {
   jump: () => player.tapJump(),
   pause: () => gui.open("pause"),
   chat: () => game.openChat?.("")
-});
+}, { chat: t("chat.title"), pause: t("menu.game") });
 const player = createPlayer({
   camera, keys, touch, world,
   on: {
@@ -215,7 +215,7 @@ const player = createPlayer({
     dismounted: (vehicle) => emit("dismounted", vehicle)
   }
 });
-const playing = () => (controls.isLocked || player.touchActive) && !menuOpen;
+const playing = () => (controls.isLocked || player.touchActive || gui.box.open) && !menuOpen; // the world does not wait for whoever types
 function respawn() { player.place(...SPAWN.feet); }
 // Yaw as in the game: 0 = south, 90 = west, 180 = north.
 function face(yaw, pitch = 0) {
@@ -254,7 +254,19 @@ const game = {
   // what features tell each other: snowball(at) where one has landed, bang(at) something loud, travelled(warp)
   // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered()
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
-  emit, playing, respawn, face, showCard: () => showCard(),
+  // touched(target): a creature, a thing or a block has been used; entered(), used(item), slot(item), gamemode(mode), key(code, event): a key nothing else has taken
+  emit, playing, respawn, face, showCard: () => showCard(), selectSlot: (index) => selectSlot(index),
+  // Puts a thing into the first free slot; false if there is none.
+  addToHotbar(item) {
+    const slot = HOTBAR.findIndex((other, i) => !other && i < 8);
+    if (slot < 0) return false;
+    HOTBAR[slot] = item;
+    gui.buildHotbar(HOTBAR, pressSlot);
+    gui.selectSlot(selected);
+    return true;
+  },
+  // /kill: the screen everybody knows, then the spawn.
+  die() { dead = true; audio.play("hurt"); gui.chat(t("death.kill", t("chat.player"))); gui.open("death"); },
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
   warp(feet, yaw) { player.place(...feet); if (yaw !== undefined) face(yaw); },
@@ -303,9 +315,11 @@ function play() {
 }
 
 // gui.js calls this whenever a menu or the title screen opens, and with null when the game goes on.
+let dead = false;
 function screenChanged(name) {
   menuOpen = name !== null;
   if (!ready) return;
+  if (!name && dead) { dead = false; respawn(); face(SPAWN.yaw); }
   if (name === "title" && !playerView) { // not when a menu goes back to the title screen
     playerView = camera.quaternion.clone();
     reader.close();
@@ -349,6 +363,8 @@ controls.addEventListener("unlock", () => {
   }
 });
 window.addEventListener("blur", releaseKeys);
+// The chat frees the cursor like any screen, but the world goes on.
+gui.box.changed = (open, again) => { if (open) releasePointer(); else if (again && !IS_TOUCH) capturePointer(); };
 document.addEventListener("contextmenu", (event) => { if (!event.target.closest("a, input")) event.preventDefault(); });
 
 // ---------- Hotbar ----------
@@ -357,7 +373,9 @@ document.addEventListener("contextmenu", (event) => { if (!event.target.closest(
 // The first press on a slot shows its card, the next one uses it. Things with `hold` stay in
 // the hand and work with the mouse button or a tap on the world: use(at) gets the place on the screen that was
 // tapped; first(target) says what they are meant for rather than for a click: a snowball goes into a face.
-const HOTBAR = [...game.warpItems, ...(game.items ?? [])].slice(0, 9);
+// `instant` ones open at once. Nine slots as in the game: the sections, what features bring along, and the
+// compass in the last one.
+const HOTBAR = Array.from({ length: 9 }, (_, i) => (i === 8 ? game.compass : [...game.warpItems, ...(game.items ?? [])][i]));
 let selected = 0;
 gui.buildHotbar(HOTBAR, pressSlot);
 gui.selectSlot(0);
@@ -371,17 +389,18 @@ function selectSlot(index) {
   emit("slot", HOTBAR[index]);
 }
 function showCard() {
-  const item = HOTBAR[selected], card = item.card?.();
-  if (card) gui.card(item.label(), card.text, card.hint); else gui.showItemName(item.label());
+  const item = HOTBAR[selected], card = item?.card?.();
+  if (card) gui.card(item.label(), card.text, card.hint); else { gui.hideCard(); gui.showItemName(item?.label() ?? ""); }
 }
 function pressSlot(index) {
   if (gui.screen) return;
   const item = HOTBAR[index];
-  if (index !== selected || (item.card && !gui.cardShown)) selectSlot(index);
-  else if (!item.hold) useSlot(index);
+  if (item?.instant) useSlot(index);
+  else if (index !== selected || (item?.card && !gui.cardShown)) selectSlot(index);
+  else if (!item?.hold) useSlot(index);
 }
 function useSlot(index, at) {
-  if (gui.screen) return;
+  if (gui.screen || !HOTBAR[index]) return;
   HOTBAR[index].use(at);
   emit("used", HOTBAR[index]);
 }
@@ -399,7 +418,7 @@ canvas.addEventListener("mousedown", (event) => {
   if (!lockedClick || menuOpen) return;
   // What is under the crosshair comes first, for either button; then the right one uses the held item.
   if (useAt()) return;
-  if (HOTBAR[selected].hold) useSlot(selected);
+  if (HOTBAR[selected]?.hold) useSlot(selected);
   else if (event.button === 2) pressSlot(selected);
 });
 canvas.addEventListener("click", (event) => {
@@ -414,15 +433,16 @@ function useAt(at) {
   if (reader.open) return false;
   const found = interact.hit(at);
   if (!found.target) return false;
-  if (HOTBAR[selected].hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
+  if (HOTBAR[selected]?.hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
   found.target.use(found);
+  emit("touched", found.target);
   return true;
 }
 
 // The wheel turns the pages of an open panel, otherwise it moves along the hotbar.
 let wheelSum = 0; // trackpads send many small steps
 window.addEventListener("wheel", (event) => {
-  if (gui.screen) return;
+  if (gui.screen || gui.box.open) return;
   wheelSum += event.deltaY * (event.deltaMode ? 40 : 1);
   if (Math.abs(wheelSum) < 50) return;
   const step = Math.sign(wheelSum);
@@ -433,11 +453,14 @@ window.addEventListener("wheel", (event) => {
 
 // ---------- Keys ----------
 
-const MENU_KEYS = { KeyL: "advancements", KeyH: "controls" };
+const MENU_KEYS = { KeyL: "advancements", KeyH: "controls", KeyE: "compass" };
 let lastForwardTap = 0;
 window.addEventListener("keydown", (event) => {
   const { code } = event;
-  if (event.target.closest?.("input, textarea") && code !== "Escape") return; // typing into the chat
+  if (gui.box.open) { // everything else is typed into the chat
+    if (code === "Escape") { event.preventDefault(); lockAfter = Math.max(lockAfter, performance.now() + 300); gui.box.escape(); } else if (event.target === document.body) gui.box.refocus();
+    return;
+  }
   if (gui.screen) {
     // Esc goes back one screen, and so does the key that has opened it.
     if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen)) {
@@ -477,7 +500,7 @@ window.addEventListener("keydown", (event) => {
   } else if (MENU_KEYS[code]) {
     gui.open(MENU_KEYS[code]);
   } else if (code === "KeyM") {
-    gui.showItemName(t(audio.toggleMuted() ? "item.sound.off" : "item.sound.on"));
+    toggleSound();
   } else {
     emit("key", code, event);
   }
@@ -488,6 +511,15 @@ window.addEventListener("keyup", (event) => {
   if (event.key === "Meta") releaseKeys();
   if (event.code === "KeyW") player.sprintLatch = false; // release ends the sprint, as in the game
 });
+// M silences everything, and brings it back as loud as it was. The sliders of the options show it.
+let loud = null;
+function toggleSound() {
+  const on = settings.music > 0 || settings.sound > 0;
+  if (on) loud = { music: settings.music, sound: settings.sound };
+  for (const key of ["music", "sound"]) setSetting(key, on ? 0 : loud?.[key] ?? 0.5);
+  gui.showItemName(t(on ? "item.sound.off" : "item.sound.on"));
+}
+if (audio.muted) { setSetting("music", 0); setSetting("sound", 0); audio.setMuted(false); } // from the time of the button with the note
 // The browser can swallow the release of Ctrl or Shift, so trust the flags of every event.
 function syncModifiers(event) {
   if (!event.ctrlKey) { keys.delete("ControlLeft"); keys.delete("ControlRight"); }
@@ -508,7 +540,7 @@ function enterTouchMode() {
 function tapWorld(x, y) {
   if (reader.open) { if (!useAt(screenPoint(x, y))) reader.close(); return; }
   for (const [dx, dy] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) if (useAt(screenPoint(x + dx, y + dy))) return;
-  if (HOTBAR[selected].hold) useSlot(selected, screenPoint(x, y)); // a tap on nothing throws the snowball in the hand
+  if (HOTBAR[selected]?.hold) useSlot(selected, screenPoint(x, y)); // a tap on nothing throws the snowball in the hand
 }
 
 // "Details" in the server list: the project's page in the world.
@@ -569,7 +601,7 @@ function titleCamera(time) {
 let pointedAt = null;
 function point() {
   // Where the visitor points: the crosshair, the free cursor, or nowhere while a menu is open.
-  const at = gui.screen || player.touchActive ? null : controls.isLocked ? undefined : freeCursor;
+  const at = gui.screen || player.touchActive ? null : controls.isLocked || gui.box.open ? undefined : freeCursor;
   const onPanel = reader.update(delta, at);
   const found = at === null || reader.open ? null : interact.hit(at);
   const target = found?.target ?? null;

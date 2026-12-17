@@ -527,8 +527,8 @@ export const KINDS = {
   bat: { skin: "bat/bat", shadow: 0.2, eyes: 0.4, reach: 0.9, rig: { loose: [] }, pose: batPose, box: [0.6, 0.7], pace: 3 },
   minecart: { skin: "entity/minecart", shadow: 0.7, eyes: 0.6, reach: 1.5, bones: MINECART, pose: (p, e) => p.all.turn(-(e.tilt ?? 0), 0, e.sway ?? 0), box: [1.2, 0.8], pace: 0 }, // src/features/minecart.js
   chest: { skin: "entity/chest/normal", shadow: 0, eyes: 0.7, reach: 1.2, bones: CHEST, pose: chestPose, box: [0.9, 0.9], pace: 0 }, // src/features/presents.js
-  folk: { skin: "folk 0", size: 0.36, shadow: 0.36, eyes: 0.9, reach: 1.6, bones: FOLK, pose: folkPose, box: [0.8, 1], pace: 0.55 }, // src/features/genesis.js, like the next two
-  gazelle: { skin: "gazelle", size: 0.34, shadow: 0.4, eyes: 0.8, reach: 1.7, bones: GAZELLE, pose: grazer(0.5, 2.3, 0.9), box: [0.9, 1], pace: 0.5 },
-  giraffe: { skin: "giraffe", size: 0.5, shadow: 0.5, eyes: 1.6, reach: 2.8, bones: GIRAFFE, pose: grazer(0.35, 2.2, 0.5), box: [0.9, 2.2], pace: 0.4 },
+  folk: { skin: "folk 0", size: 0.45, shadow: 0.36, eyes: 0.9, reach: 1.6, bones: FOLK, pose: folkPose, box: [0.8, 1], pace: 0.7 }, // src/features/genesis.js, like the next two
+  gazelle: { skin: "gazelle", size: 0.42, shadow: 0.4, eyes: 0.8, reach: 1.7, bones: GAZELLE, pose: grazer(0.5, 2.3, 0.9), box: [0.9, 1], pace: 0.5 },
+  giraffe: { skin: "giraffe", size: 0.6, shadow: 0.5, eyes: 1.6, reach: 2.8, bones: GIRAFFE, pose: grazer(0.35, 2.2, 0.5), box: [0.9, 2.2], pace: 0.4 },
   prop: { skin: "cat/tabby", shadow: 0.15, eyes: 0.2, reach: 0.6, box: [0.5, 0.5], pace: 0 } // nothing but what hold() gives it: an item on the ground
 };

@@ -63,7 +63,8 @@ uniform vec3 uDomeLamp, uDomeSun, uDomeSky;
 bool underDome(vec3 p, vec3 n) {
   vec3 d = p + n * 0.3 - uDome.xyz;
   float r = max(max(abs(d.x), abs(d.z)), (abs(d.x) + abs(d.z) + 5.0) * 0.5);
-  return uDome.w > 0.5 && r < 11.5 && d.y > -3.0 && (r < 8.6 ? d.y < 25.0 : d.y < 21.9 - r);
+  float up = max(d.y - 14.5, 0.0); // the glass is a ball from there on
+  return uDome.w > 0.5 && r < 11.5 && d.y > -3.0 && (r < 8.6 ? r * r / 66.0 + up * up / 79.0 < 1.0 : d.y < 21.9 - r);
 }
 vec3 domeLight(vec3 p, vec3 n, float sky, float ao) {
   vec3 to = uDomeLamp - p;

@@ -8,7 +8,7 @@ import { between } from "../mobs.js";
 import { GENESIS } from "../places.js";
 import { light } from "../sky.js";
 
-const DAY = 66; // seconds
+const DAY = 72; // seconds
 const RANGE = 40; // blocks; beyond that nobody moves and nobody is drawn
 const { PI, abs, atan2, cos, floor, hypot, max, min, random, round, sin } = Math;
 const say = (en, ru) => ({ en, ru });
@@ -27,7 +27,7 @@ const TEXT = {
   toSnow: say("going to see what fell down", "идёт посмотреть, что упало"), snow: say("touching the snow: it is cold", "трогает снег: он холодный"),
   gazelle: say("Gazelle", "Газель"), giraffe: say("Giraffe", "Жираф"),
   hearth: say("Cold stones and branches", "Холодные камни и ветки"), hearthUse: say("They have no fire yet. Nobody has shown them how.", "Огня у них ещё нет. Никто не показал, как его развести."),
-  scope: say("Telescope", "Подзорная труба"), scopeOn: say("Look around. Click or step away to stop.", "Смотрите по сторонам. Клик или шаг в сторону — убрать."), scopeTouch: say("Look around. Step away to stop.", "Смотрите по сторонам. Шаг в сторону — убрать."),
+  scope: say("Telescope", "Подзорная труба"), scopeOn: say("Look around and click on people. Step away to stop.", "Смотрите по сторонам, жмите на людей. Шаг в сторону — убрать."),
   samples: say("Samples", "Образцы"), samplesUse: say("From below: a bone, flint, orange berries and red ones.", "Снизу: кость, кремень, ягоды оранжевые и красные."),
   skull: say("Skull of a gazelle", "Череп газели"), maps: say("Maps", "Карты"), mapsUse: say("The valley of the Omo river, East Africa.", "Долина реки Омо, Восточная Африка."),
   board: say("Why?", "Почему?")
@@ -98,13 +98,13 @@ function ground(world) {
   for (let x = mx - 7; x <= mx + 7; x += 1) for (let z = mz - 7; z <= mz + 7; z += 1) {
     if (ring(x, z) > 7) continue;
     const [, kind, more] = /^savanna_([a-z]+)_\d+_?(\w*)$/.exec(world.nameAt(x, my, z) ?? "") ?? [], over = world.nameAt(x, my + 1, z);
-    if (!kind || kind === "rock" || (over && !/fence|crown|ladder/.test(over))) continue;
-    const top = my + (world.boxesAt(x, my, z)?.[0][4] ?? 0.5), trunk = /fence/.test(over ?? ""), cave = Boolean(world.nameAt(x, my + 2, z)) && kind === "dry";
+    if (!kind || kind === "rock" || (over && !/trunk|crown|ladder/.test(over))) continue;
+    const top = my + (world.boxesAt(x, my, z)?.[0][4] ?? 0.5), trunk = /trunk/.test(over ?? ""), cave = Boolean(world.nameAt(x, my + 2, z)) && kind === "dry";
     if (places[more]) places[more].push([x, z]);
     if (more === "hearth") places.hearth = [x, z];
     if (trunk) places.trunks.push([x, z]);
     if (cave) places.cave.push([x, z]);
-    const wide = trunk ? 0.2 : more === "hearth" ? 0.4 : /orange|red|bush/.test(more) ? 0.36 : 0;
+    const wide = trunk ? 0.2 : more === "hearth" ? 0.4 : /orange|red|bush|mound/.test(more) ? 0.36 : 0;
     for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) {
       const px = x - 0.375 + i * STEP, pz = z - 0.375 + j * STEP, k = round((pz - z0) / STEP) * N + round((px - x0) / STEP);
       if (wide && max(abs(px - x), abs(pz - z)) < wide) continue;
@@ -166,7 +166,7 @@ function ground(world) {
 // Part of the day, what comes from the lamp, how strong, what comes from everywhere, how strong.
 const SKIES = [
   [0, 0xff9a5a, 1, 0x8a7a9a, 0.5], [0.07, 0xffd39a, 1.9, 0xcfcdbc, 0.75], [0.28, 0xfff0d2, 2.2, 0xd8dcd0, 0.9], [0.48, 0xffdc9c, 2, 0xd2cab2, 0.78],
-  [0.58, 0xff8636, 1.7, 0xb08088, 0.55], [0.645, 0xc8481f, 0.5, 0x5a5a88, 0.42], [0.69, 0x86a8ff, 0.5, 0x31508c, 0.42], [0.93, 0x86a8ff, 0.5, 0x31508c, 0.42], [1, 0xff9a5a, 1, 0x8a7a9a, 0.5]
+  [0.58, 0xff9a4c, 1.8, 0xc09a94, 0.65], [0.645, 0xe8703a, 0.9, 0x7a70a0, 0.6], [0.69, 0x9ab8ff, 0.75, 0x3c62a8, 0.62], [0.93, 0x9ab8ff, 0.75, 0x3c62a8, 0.62], [1, 0xff9a5a, 1, 0x8a7a9a, 0.5]
 ].map(([t, sun, a, sky, b]) => [t, new THREE.Color(sun).multiplyScalar(a), new THREE.Color(sky).multiplyScalar(b)]);
 
 function lamp(game) {
@@ -174,11 +174,19 @@ function lamp(game) {
   light.uDome.value.set(mx, my, mz, 1);
   // The crowns that give shade: one over every trunk.
   let n = 0;
-  for (const { x, y, z } of world.find(/^acacia_fence$/)) {
+  for (const { x, y, z } of world.find(/^savanna_trunk_fork$/)) {
     if (hypot(x - mx, z - mz) > 10 || y < my || world.nameAt(x, y + 1, z) !== "savanna_crown" || n > 3) continue;
     light.uCrowns.value[n].set(x, y + 0.6, z, world.nameAt(x + 2, y + 1, z) === "savanna_crown" || world.nameAt(x, y + 1, z + 2) === "savanna_crown" ? 2.35 : 1.4);
     n += 1;
   }
+  // What leaves the glass at the top stands over the roofs as a pale column in the snow; from the plaza it shows the way.
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(10, 6, 36, 24, 1, true), new THREE.ShaderMaterial({
+    uniforms: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec3 vWorld, vNormal; varying float vUp; void main() { vUp = uv.y; vNormal = normal; vWorld = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }",
+    fragmentShader: "uniform vec3 uDomeSun, uDomeSky; uniform float uNight; varying vec3 vWorld, vNormal; varying float vUp; void main() { vec3 to = normalize(vWorld - cameraPosition); float edge = abs(dot(normalize(vNormal.xz), normalize(to.xz))); gl_FragColor = vec4((uDomeSun * 0.6 + uDomeSky) * mix(0.1, 0.17, uNight) * pow(max(1.0 - vUp, 0.0), 1.4) * edge * edge * smoothstep(0.0, 0.05, vUp), 1.0);\n#include <colorspace_fragment>\n}"
+  }));
+  shaft.position.set(mx, my + 40, mz); shaft.renderOrder = 3;
+  game.hang(shaft, my + 40);
   const kinds = ["wa_chochin_sun", "wa_chochin_dusk", "wa_chochin_moon"].map((state) => game.blocks.float(state, [mx, my - 400, mz]));
   let shown = null;
   return (t) => {
@@ -207,7 +215,7 @@ export function genesis(game) {
   const [hx, hz] = places.hearth, name = (person) => person.name;
   const giant = { in: false, still: 0, x: 0, z: 0 }; // the visitor, down among them
   let news = null; // something fell down: { x, z, left }
-  const dark = () => t > 0.66 && t < 0.97;
+  const dark = () => t > 0.67 && t < 0.97;
 
   // Whoever walks there.
   class Walker {
@@ -257,7 +265,7 @@ export function genesis(game) {
   // ---- People ----
   class Person extends Walker {
     constructor([id, skin, size, long], i) {
-      super("folk", some(places.cave), { skin: `folk ${skin}${long ? " long" : ""}`, size: 0.36 * size });
+      super("folk", some(places.cave), { skin: `folk ${skin}${long ? " long" : ""}`, size: 0.45 * size });
       this.name = id; this.child = size < CHILD; this.seat = i;
       this.thirst = random(); this.hunger = random() * 0.8; this.wary = 0; // days for which it knows about the red berries
       this.task = null; this.left = 0; this.bubble = null; this.shows = 0;
@@ -302,11 +310,12 @@ export function genesis(game) {
       if (giant.in && !scared && task?.text !== TEXT.ill) {
         const far = this.far(giant.x, giant.z);
         if (giant.still < 2.5 && far < 3.4) { this.hide(); return; }
-        if (giant.still > 5 && task?.text !== TEXT.giant && !dark() && far < 8 && random() < delta * 0.5) { const a = random() * 2 * PI, r = between(0.9, 1.6); this.start({ going: TEXT.giant, text: TEXT.giant, to: [giant.x + cos(a) * r, giant.z + sin(a) * r], face: [giant.x, giant.z], time: 8, bubble: "giant", run: 0.7 }); return; }
+        if (giant.still > 5 && task?.text !== TEXT.giant && !dark() && far < 8 && people.filter((p) => p.task?.text === TEXT.giant).length < 5 && random() < delta * 0.5) { const a = random() * 2 * PI, r = between(0.9, 1.6); this.start({ going: TEXT.giant, text: TEXT.giant, to: [giant.x + cos(a) * r, giant.z + sin(a) * r], face: [giant.x, giant.z], time: 8, bubble: "giant", run: 0.7 }); return; }
       }
       if (news && !this.saw && this.far(news.x, news.z) < 7 && !dark() && task?.text !== TEXT.ill && !scared) { this.saw = news; const a = this.seat; this.start({ going: TEXT.toSnow, text: TEXT.snow, to: [news.x + cos(a) * 0.45, news.z + sin(a) * 0.45], face: [news.x, news.z], pose: "bend", time: between(4, 7), bubble: "snow", run: 1.5 }); return; }
       if (!news) this.saw = null;
       if (!task) { this.decide(); return; }
+      if (this.path && !task.home && (t > 0.5) !== this.late) { this.late = t > 0.5; if (this.late && !task.forced && task.text !== TEXT.red) { this.task = null; this.path = null; this.carry(null); this.decide(); return; } } // the sun goes down: home
       if (this.path) return;
       if (!this.arrived) { this.arrived = true; if (task.face) this.face(...task.face); this.want = { ...(this.carries ? { carry: 1 } : {}), ...(task.pose ? { [task.pose]: 1 } : {}) }; task.there?.(); }
       this.left -= delta;
@@ -319,7 +328,7 @@ export function genesis(game) {
     }
     decide() {
       if (dark()) { this.sleep(); return; }
-      if (t > 0.53) { this.gather(); return; }
+      if (t > 0.5) { this.gather(); return; }
       if (this.child && random() < 0.4) { const to = this.around(2.5); this.start({ going: TEXT.play, text: TEXT.play, to, time: between(0.3, 1.2), pose: random() < 0.3 ? "afraid" : "", run: 1.9 }); return; }
       if (this.thirst > 0.75) { this.drink(); return; }
       if (this.hunger > 0.75) { this.eat(); return; }
@@ -360,6 +369,7 @@ export function genesis(game) {
       for (const p of people) {
         if (p === this || p.far(this.pos.x, this.pos.z) > 6 || p.want.lie) continue;
         p.wary = 4 + floor(random() * 3); // seen is learned
+        if (p.task?.text === TEXT.red) { p.task = null; p.path = null; }
         if (random() < 0.6) { const a = p.seat * 0.9; p.carry(null); p.start({ going: TEXT.toSick, text: TEXT.sick, who: this, to: [this.pos.x + cos(a) * 0.5, this.pos.z + sin(a) * 0.5], face: [this.pos.x, this.pos.z], pose: random() < 0.5 ? "sit" : "bend", time: between(7, 12), bubble: "red", run: 1.6, why: "ill" }); }
       }
     }
@@ -373,12 +383,12 @@ export function genesis(game) {
     gather() {
       const a = (this.seat / PEOPLE.length) * 2 * PI + 0.2, r = this.seat % 2 ? 0.85 : 1.1;
       this.carry(null);
-      this.start({ going: TEXT.join, text: TEXT.together, to: [hx + cos(a) * r, hz + sin(a) * r], face: [hx, hz], pose: "sit", time: 60, until: () => dark() || t < 0.5, why: "sleep" });
+      this.start({ going: TEXT.join, text: TEXT.together, home: true, to: [hx + cos(a) * r, hz + sin(a) * r], face: [hx, hz], pose: "sit", time: 60, until: () => dark() || t < 0.5, why: "sleep", run: between(1.3, 1.7) });
     }
     sleep() {
       const bed = places.cave[this.seat % places.cave.length], a = this.seat * 2.4;
       this.carry(null);
-      this.start({ going: TEXT.bed, text: TEXT.sleep, to: [bed[0] + cos(a) * 0.26, bed[1] + sin(a) * 0.26], pose: "lie", time: 60, bubble: "sleep", why: "sleep", run: 1.2, until: () => !dark(), then: () => { this.wary -= 1; this.thirst = max(this.thirst, between(0.4, 1)); this.start({ text: TEXT.wake, time: between(0.5, 4) }); } });
+      this.start({ going: TEXT.bed, text: TEXT.sleep, home: true, to: [bed[0] + cos(a) * 0.26, bed[1] + sin(a) * 0.26], pose: "lie", time: 60, bubble: "sleep", why: "sleep", run: between(1.3, 1.7), until: () => !dark(), then: () => { this.wary -= 1; this.thirst = max(this.thirst, between(0.4, 1)); this.start({ text: TEXT.wake, time: between(0.5, 4) }); } });
     }
   }
 
@@ -404,7 +414,7 @@ export function genesis(game) {
       for (let i = 0; i < 10; i += 1) { const x = home.x + between(-2.6, 2.6), z = home.z + between(-2, 2); if (z > mz + 0.8 && land.open(x, z, this.tall) && hypot(x - hx, z - hz) > 1.6) { this.go(x, z, between(0.6, 1)); break; } }
     }
   }
-  const entitySize = (kind) => (kind === "giraffe" ? between(0.42, 0.5) : between(0.27, 0.35));
+  const entitySize = (kind) => (kind === "giraffe" ? between(0.52, 0.62) : between(0.34, 0.43));
 
   let patient = null, lastIll = -1;
   const focus = { who: null, step: 0 };
@@ -428,7 +438,7 @@ export function genesis(game) {
   game.on("snowball", (at) => { const [x, y, z] = Array.isArray(at) ? at : [at.x, at.y, at.z]; if (land.ring(x, z) < 7.6 && y < GENESIS.floor && y > my - 1) news = { x, z, left: 12 }; });
 
   // ---- Why? Every click on the board asks once more ----
-  const [bx, bz] = [mx - 10, mz - 5];
+  const [bx, bz] = [mx - 10, mz - 4];
   interact.addTarget({
     at: [bx - 0.4, GENESIS.floor + 2.5, bz], size: [0.4, 2, 3], reach: 8, label: () => pick(TEXT.board),
     use() {
@@ -461,13 +471,14 @@ function furniture(game) {
   const end = () => { if (!from) return; from = null; audio.play("item.armor.equip_generic"); };
   interact.addBlock(...GENESIS.telescope, { label: () => pick(TEXT.scope), use() {
     if (from) { end(); return; }
-    from = { x: player.pos.x, z: player.pos.z }; audio.play("item.armor.equip_generic"); gui.actionBar(pick(game.isTouch ? TEXT.scopeTouch : TEXT.scopeOn));
+    from = { x: player.pos.x, z: player.pos.z }; audio.play("item.armor.equip_generic"); gui.actionBar(pick(TEXT.scopeOn));
   } });
-  window.addEventListener("pointerdown", () => { if (from && zoom > 0.9) end(); }, true);
+  const over = new THREE.Vector3(GENESIS.telescope[0] - 1.8, y + 1.4, mz); // the eye goes out over the rail
   game.onFrame((delta) => {
     if (from && (hypot(player.pos.x - from.x, player.pos.z - from.z) > 0.4 || gui.atTitle || gui.screen)) end();
     zoom += ((from ? 1 : 0) - zoom) * min(1, delta * 9);
     if (!from && zoom < 0.004) zoom = 0;
+    if (zoom) game.camera.position.lerp(over, zoom);
     if (zoom !== shown) { shown = zoom; game.widen(-50 * zoom); ring.style.opacity = from ? 1 : 0; }
   });
 }

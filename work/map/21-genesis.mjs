@@ -20,9 +20,9 @@ const corner = (x, z, r) => { const a = Math.abs(x - CX), b = Math.abs(z - CZ); 
 // Patches two or three blocks wide instead of single dots.
 const patch = (list, size, salt) => (x, y, z) => list[Math.floor(((chance(Math.floor((x + z) / size), Math.floor(y / 2), Math.floor((x - z) / size), salt) * 3 + chance(x, y, z, salt + 1)) / 4) * list.length)];
 
-const plaster = patch(["calcite", "calcite", "mushroom_stem", "white_terracotta", "mushroom_stem"], 3, 211);
+const plaster = patch(["mushroom_stem", "mushroom_stem", "smooth_sandstone", "mushroom_stem"], 3, 211);
 const boards = blend({ spruce_planks: 6, dark_oak_planks: 1 }, 212);
-const rock = patch(["granite", "packed_mud", "dripstone_block", "granite", "dripstone_block", "brown_terracotta"], 3, 213);
+const rock = patch(["dripstone_block", "packed_mud", "dripstone_block", "packed_mud", "rooted_dirt", "dripstone_block"], 4, 213);
 const under = patch(["dripstone_block", "tuff", "packed_mud", "dripstone_block", "granite", "rooted_dirt"], 4, 215);
 const base = blend({ cobblestone: 4, andesite: 3, stone_bricks: 2, mossy_cobblestone: 2, cracked_stone_bricks: 1 }, 217);
 const tile = blend({ nether_brick: 6, red_nether_brick: 1 }, 218);
@@ -47,9 +47,9 @@ const WOOD = "stripped_dark_oak_log", METAL = "oxidized_cut_copper", WARM = "cut
 function models(map) {
   // The rail around the savanna: a low one of thin bars, so that one sees and points through it. Arms to where it goes on.
   const arm = { n: ([x0, y0, x1, y1]) => [[x0, y0, 0], [x1, y1, 8]], s: ([x0, y0, x1, y1]) => [[x0, y0, 8], [x1, y1, 16]], w: ([x0, y0, x1, y1]) => [[0, y0, x0], [8, y1, x1]], e: ([x0, y0, x1, y1]) => [[8, y0, x0], [16, y1, x1]] };
-  for (const sides of ["ns", "we", "nw", "ne", "sw", "se"]) {
-    const bars = [...sides].flatMap((s) => [[6.4, 10.4, 9.6, 12], [7.2, 6, 8.8, 7.2], [7, 0, 9, 1.6]].map((b) => bar(...arm[s](b), WOOD)));
-    model(map, `genesis_rail_${sides}`, [...bars, bar([6.6, 0, 6.6], [9.4, 12.6, 9.4], "dark_oak_planks"), bar([6.2, 12.6, 6.2], [9.8, 13.6, 9.8], METAL)]);
+  for (const sides of ["ns", "we", "nw", "ne", "sw", "se"]) for (const post of ["", "_post"]) {
+    const bars = [...sides].flatMap((s) => [[6.8, 10.4, 9.2, 11.6], [7.5, 5.4, 8.5, 6.2]].map((b) => bar(...arm[s](b), WOOD)));
+    model(map, `genesis_rail_${sides}${post}`, [...bars, ...(post ? [bar([7, 0, 7], [9, 10.4, 9], "dark_oak_planks"), bar([6.5, 11.6, 6.5], [9.5, 12.6, 9.5], WOOD)] : [])]);
   }
   // The telescope on its stand: it looks down into the savanna, to the south of itself.
   const down = (element) => turned(element, "x", 22.5, [8, 15, 8]);
@@ -65,7 +65,7 @@ function models(map) {
   const pins = [[7, 25], [23, 27.5], [40, 24.5], [12, 11.5], [29, 14], [42, 9]], joins = [[0, 1], [1, 2], [0, 3], [3, 4], [1, 4], [4, 5], [2, 5]];
   const P = "sandstone_top", Q = "birch_planks";
   model(map, "genesis_why", [
-    bar([0, 0, 0], [48, 32, 0.8], "dark_oak_planks"), bar([1.4, 1.4, 0.8], [46.6, 30.6, 1.2], "bamboo_mosaic", ["south"]),
+    bar([0, 0, 0], [48, 32, 0.8], "dark_oak_planks"), bar([1.4, 1.4, 0.8], [46.6, 30.6, 1.2], "brown_mushroom_block", ["south"]),
     ...[[0, 0, 48, 1.4], [0, 30.6, 48, 32], [0, 1.4, 1.4, 30.6], [46.6, 1.4, 48, 30.6]].map(([a, b, c, d]) => bar([a, b, 0], [c, d, 1.8], WOOD)),
     ...card(2.6, 17, 9, 9, P, [[2, 2, 5, 3, "red_wool"], [3.6, 5, 1.8, 1.6, "green_wool"]], 4), // a red berry
     ...card(18.6, 19.4, 9, 9, Q, [[3.4, 1.4, 2.2, 3.4, "brown_wool"], [3.2, 4.8, 2.6, 2.2, "orange_terracotta"]], -3), // somebody
@@ -117,7 +117,7 @@ function room(map) {
 
 // ---------- The way from the plaza ----------
 
-const paving = blend({ stone_bricks: 5, andesite: 3, polished_andesite: 2, cracked_stone_bricks: 2, mossy_stone_bricks: 1 }, 221);
+const paving = blend({ stone_bricks: 6, polished_tuff: 2, cracked_stone_bricks: 2, mossy_stone_bricks: 1 }, 221); // nothing that 60-island.mjs puts boulders on
 const swept = (x, y, z) => `${paving(x, y, z)}[warm=true]`; // somebody keeps it free of snow
 
 function way(map) {
@@ -137,10 +137,15 @@ function way(map) {
     if (/wood$/.test(map.name(x, FLOOR + 1, z) ?? "") || /wood$/.test(map.name(x, FLOOR, z) ?? "")) continue; // the trunk and its roots stay
     const lane = x <= 36 ? z >= -11 && z - x * 0 <= -6 : z >= -15 && z <= -10;
     clear(x, z, FLOOR, 4);
-    map.set(x, FLOOR, z, lane ? swept(x, FLOOR, z) : chance(x, 1, z, 222) < 0.5 ? "gravel" : "stone"); fill(x, z, FLOOR);
+    map.set(x, FLOOR, z, lane ? swept(x, FLOOR, z) : chance(x, 1, z, 222) < 0.6 ? "gravel" : "mossy_cobblestone"); fill(x, z, FLOOR);
   }
+  // The rock of the island is a shell; where the cut opens it, it gets a face again.
+  const STONE = /^(stone|grass_block|dirt|cobblestone|andesite|cracked_stone_bricks)$/, covered = (x, y, z) => { if (map.name(x, y, z)) return false; for (let h = 1; h <= 6; h += 1) if (STONE.test(map.name(x, y + h, z) ?? "")) return true; return false; };
+  const face = [];
+  for (let x = 33; x <= 36; x += 1) for (let z = -20; z <= -10; z += 1) for (let y = FLOOR; y <= 61; y += 1) if (covered(x, y, z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !map.name(x + a, y, z + b) && !covered(x + a, y, z + b))) face.push([x, y, z]);
+  for (const at of face) map.set(...at, chance(...at, 224) < 0.75 ? "stone" : "mossy_cobblestone");
   // Stone lanterns along it, always one ahead.
-  for (const [x, z] of [[23, -9], [27, -5], [31, -5], [34, -9], [35, -13], [39, -16], [39, -9], [42, -18], [42, -8]]) {
+  for (const [x, z] of [[23, -9], [27, -5], [31, -5], [34, -9], [36, -12], [39, -16], [39, -9], [42, -18], [42, -8]]) {
     let y = FLOOR + 2; while (y > 46 && !map.name(x, y, z)) y -= 1;
     if (/leaves|wood|log|lantern|toro/.test(map.name(x, y, z) ?? "")) continue;
     map.set(x, y + 1, z, "wa_toro");
@@ -162,7 +167,7 @@ function stage(map) {
     else if (r === 11) map.set(x, FLOOR - 1, z, `dark_oak_slab[type=top]`);
   });
   // The earth of the savanna: a bowl of rock that hangs in the frame and runs out into a point below.
-  rings(8, 8, (x, z) => { for (let y = GROUND - 2; y < FLOOR; y += 1) map.set(x, y, z, y >= FLOOR - 1 ? "dark_oak_planks" : rock(x, y, z)); });
+  rings(8, 8, (x, z) => { for (let y = GROUND - 2; y < FLOOR; y += 1) map.set(x, y, z, y >= FLOOR - 1 ? `stripped_spruce_log[axis=${/west|east/.test(inward(x, z)) ? "z" : "x"}]` : rock(x, y, z)); });
   rings(0, 7, (x, z) => { map.set(x, GROUND - 2, z, under(x, GROUND - 2, z)); });
   const DEEP = [7.4, 6, 4.4, 2.8, 1.4];
   DEEP.forEach((r, i) => {
@@ -231,6 +236,7 @@ function roof(map) {
 
 // ---------- The dome ----------
 
+const copper = patch(["waxed_weathered_cut_copper", "waxed_weathered_cut_copper", "waxed_oxidized_cut_copper"], 3, 219);
 const rib = (x, z) => { const a = Math.abs(x - CX), b = Math.abs(z - CZ), [hi, lo] = a > b ? [a, b] : [b, a]; return hi > 0 && Math.abs(lo - hi * 0.4) < 0.5; };
 
 function dome(map) {
@@ -248,7 +254,7 @@ function dome(map) {
       const shell = d > next + 0.2 || d > r - 0.8;
       if (!shell) continue;
       const line = z === CZ && Math.abs(x - CX) > 0; // the lamp runs along this one
-      map.set(x, y, z, i === DOME.length - 1 ? "waxed_oxidized_copper" : rib(x, z) || line ? "waxed_oxidized_cut_copper" : "glass[warm=true]");
+      map.set(x, y, z, i === DOME.length - 1 ? "waxed_oxidized_copper" : rib(x, z) || line ? copper(x, y, z) : "glass[warm=true]");
     }
   });
   // What stands on top of it: rings of copper around a lantern, as on a pagoda.
@@ -274,7 +280,7 @@ function porch(map) {
   }
   for (let x = x0 - 1; x <= x1 + 1; x += 1) { const rim = x === x0 - 1; map.set(x, y0 + 3, CZ, rim ? "smooth_sandstone" : "spruce_planks"); map.set(x, y0 + 4, CZ, rim ? "smooth_sandstone_stairs[facing=west]" : "nether_brick_slab"); }
   // The field of the gable: a beam, plaster, a round window that is lit.
-  map.fill([x0, y0, CZ - 2], [x0, y0, CZ + 2], "dark_oak_log[axis=z]"); map.fill([x0, y0 + 1, CZ - 1], [x0, y0 + 1, CZ + 1], "calcite"); map.set(x0, y0 + 2, CZ, "dark_oak_planks");
+  map.fill([x0, y0, CZ - 2], [x0, y0, CZ + 2], "dark_oak_log[axis=z]"); map.fill([x0, y0 + 1, CZ - 1], [x0, y0 + 1, CZ + 1], "wa_shoji_lit[facing=west]"); map.set(x0, y0 + 2, CZ, "dark_oak_planks");
   kanban(map, sign, { roof: null, ends: false, lamp: null });
   for (const s of [-1, 1]) map.set(x0, y0 - 1, CZ + s * 4, "wa_chochin_paper");
   for (let t = -1; t <= 1; t += 1) map.set(CX - 11, FLOOR + 4, CZ + t, `noren_wa_brown${t ? "" : "_mark"}_banner[facing=west]`);
@@ -295,9 +301,9 @@ const PLAN = [
   "gmWWmgbddddgRRR",
   "gmWWeggtddgxgRR",
   " mWWmggggggggr ",
-  "  WWmgoggggBr  ",
+  "  WWmgoggggBg  ",
   "   WWmgggtgr   ",
-  "    WmgagrR    ",
+  "    WmgaggR    ",
   "     mggrr     "
 ];
 const at = (x, z) => PLAN[z - CZ + 7]?.[x - CX + 7] ?? " ";
@@ -307,7 +313,7 @@ const HILL = { "2,-7": 1, "2,-6": 2, "3,-6": 2, "2,-5": 3, "3,-5": 4, "4,-5": 3,
 function savanna(map) {
   const made = new Set();
   // Ground in layers of a sixteenth of a block, so that there are hills for somebody who is a third of a block high.
-  const TOP = { grass: "grass_block_top", dry: "coarse_dirt", red: "red_sand", mud: "packed_mud", sand: "sand", rock: "granite", stone: "dripstone_block" };
+  const TOP = { grass: "grass_block_top", dry: "dirt_path_top", red: "red_sand", mud: "packed_mud", sand: "sand", rock: "dripstone_block" };
   const cross = (texture, size, tall, x, z, y, tint = false) => [0, 1].map((k) => ({ ...turned({ from: k ? [x, y, z - size / 2] : [x - size / 2, y, z], to: k ? [x, y + tall, z + size / 2] : [x + size / 2, y + tall, z], faces: {} }, "y", 45, [x, y, z]), faces: Object.fromEntries((k ? ["west", "east"] : ["north", "south"]).map((side) => [side, { texture: `#${texture}`, uv: [0, 0, 16, 16], ...(tint && { tintindex: 0 }) }])) }));
   const leaf = (x, y, z, a, h, b = a) => bar([x - a / 2, y, z - b / 2], [x + a / 2, y + h, z + b / 2], "acacia_leaves", SIDES, true);
   const dots = (texture, places, s = 1.2) => places.map(([x, y, z]) => bar([x, y, z], [x + s, y + s, z + s], texture));
@@ -319,26 +325,31 @@ function savanna(map) {
     reeds: (h) => [...cross("sugar_cane", 9, 15, 5, 5, h, true), ...cross("sugar_cane", 8, 12, 11, 10, h, true), ...cross("sugar_cane", 7, 10, 4, 12, h, true)],
     pebbles: (h) => [bar([3, h, 4], [5.6, h + 1.4, 6], "granite"), bar([10, h, 11], [12, h + 1, 12.6], "dripstone_block"), bar([11.4, h, 3], [12.6, h + 0.8, 4], "granite")],
     bones: (h) => [bar([5, h, 8], [11, h + 0.8, 8.8], "bone_block_side"), ...[5.6, 7.4, 9.2].map((x) => bar([x, h, 5.6], [x + 0.6, h + 2.2, 11], "bone_block_side")), bar([11, h, 7.4], [13.2, h + 1.8, 9.4], "bone_block_side")],
+    mound: (h) => [[2, 2, 12, 12, 5], [3.4, 3, 9, 9, 10], [5, 4.6, 6, 6, 17], [6.2, 5.8, 3.4, 3.4, 23], [2.4, 8.4, 4, 4, 12], [10, 9, 3.4, 3.4, 9], [9.6, 3, 3, 3, 14]].map(([x, z, w, d, tall]) => bar([x, h, z], [x + w, h + tall, z + d], "packed_mud")), // termites
     // Stones in a ring and wood upon each other. Nobody has told them what it is for.
     hearth: (h) => [...[[8, 2.6], [11.8, 4], [13.2, 7.8], [11.8, 11.6], [8, 13], [4.2, 11.6], [2.8, 7.8], [4.2, 4]].map(([x, z], i) => bar([x - 1.1, h, z - 1.1], [x + 1.1, h + 1.2 + (i % 3) * 0.3, z + 1.1], i % 2 ? "andesite" : "granite")), ...[0, 45, 90, -45].map((a, i) => turned(bar([7.4, h + i * 0.6, 4.4], [8.6, h + 1 + i * 0.6, 11.6], "dark_oak_log"), "y", a, [8, h, 8]))]
   };
   const ground = (x, y, z, kind, h, more = "") => {
     const name = `savanna_${kind}_${h}${more ? `_${more}` : ""}`;
-    if (!made.has(name)) { made.add(name); model(map, name, [bar([0, 0, 0], [16, h, 16], TOP[kind], SIDES, kind === "grass"), ...(more ? MORE[more](h) : [])]); }
+    if (!made.has(name)) { made.add(name); model(map, name, [bar([0, 0, 0], [16, h, 16], TOP[kind], SIDES, /grass|red/.test(kind)), ...(more ? MORE[more](h) : [])]); }
     map.set(x, y, z, name);
   };
   for (const [name, h, cut] of [["savanna_crown", 7, 0], ["savanna_crown_small", 5, 2]]) model(map, name, [bar([cut, 0, cut], [16 - cut, h, 16 - cut], "acacia_leaves", SIDES, true)]);
+  // An acacia has a grey trunk that forks under its flat crown.
+  const fork = [1, -1].map((s) => turned(bar([7, 5, 7], [9, 17, 9], "acacia_log"), "z", -32 * s, [8, 6, 8]));
+  model(map, "savanna_trunk", [bar([6.4, 0, 6.4], [9.6, 16, 9.6], "acacia_log")]); model(map, "savanna_trunk_fork", [bar([6.4, 0, 6.4], [9.6, 8, 9.6], "acacia_log"), ...fork]);
+  const trunk = (x, y, z, tall) => { for (let h = 0; h < tall; h += 1) map.set(x, y + h, z, h === tall - 1 ? "savanna_trunk_fork" : "savanna_trunk"); };
   const wave = (x, z) => Math.sin(x * 0.9 + z * 0.5) + Math.sin(z * 1.1 - x * 0.4);
   rings(0, 7, (x, z) => {
     const c = at(x, z), key = `${x - CX},${z - CZ}`, deep = GROUND - 1;
-    if (/[Ww]/.test(c)) { map.set(x, deep - 1, z, chance(x, 0, z, 231) < 0.5 ? "sand" : "clay"); map.set(x, deep, z, "water[open=true]"); if (c === "w") map.fill([x, GROUND, z], [x, GROUND + 2, z], "water[level=8]"); return; }
+    if (/[Ww]/.test(c)) { map.set(x, deep - 1, z, "clay"); map.set(x, deep, z, "water[open=true,warm=true]"); if (c === "w") map.fill([x, GROUND, z], [x, GROUND + 2, z], "water[level=8,warm=true]"); return; }
     map.set(x, deep, z, /[rR]/.test(c) ? rock(x, deep, z) : "dirt");
     if (c === "R") {
       const n = HILL[key] ?? 2;
       for (let y = GROUND; y < GROUND + n; y += 1) map.set(x, y, z, rock(x, y, z));
       const h = 3 + Math.floor(chance(x, 5, z, 232) * 9), dry = chance(x, 6, z, 233);
       if (key !== "2,-4") ground(x, GROUND + n, z, n > 2 && dry < 0.55 ? "grass" : "rock", h, n > 2 && dry < 0.2 ? "bush" : dry < 0.4 && n > 2 ? "tuft" : "");
-      else map.set(x, GROUND + n - 1, z, "water[open=true]");
+      else map.set(x, GROUND + n - 1, z, "water[open=true,warm=true]");
       return;
     }
     if (c === "c") { ground(x, GROUND, z, "dry", 6, key === "5,-1" ? "bones" : ""); if (x - CX > 3) { map.set(x, GROUND + 2, z, rock(x, 1, z)); map.set(x, GROUND + 3, z, x - CX > 4 ? rock(x, 2, z) : "savanna_rock_6"); } return; }
@@ -348,7 +359,7 @@ function savanna(map) {
     else if (c === "d") ground(x, GROUND, z, "dry", 6, r < 0.15 ? "pebbles" : "");
     else if (c === "F") ground(x, GROUND, z, "dry", 6, "hearth");
     else if (/[ABa]/.test(c)) ground(x, GROUND, z, "grass", 16);
-    else if (c === "t") { map.set(x, GROUND, z, "packed_mud"); map.set(x, GROUND + 1, z, "pointed_dripstone[vertical_direction=up,thickness=tip]"); }
+    else if (c === "t") { ground(x, GROUND, z, "mud", 8, "mound"); }
     else ground(x, GROUND, z, "grass", h, { o: "orange", x: "red", b: "bush" }[c] ?? (r < 0.22 ? "tuft" : r < 0.42 ? "tuft2" : r < 0.56 ? "tall" : ""));
   });
   if (!made.has("savanna_rock_6")) { ground(CX, GROUND, CZ, "rock", 6); ground(CX, GROUND, CZ, "dry", 6); }
@@ -357,9 +368,9 @@ function savanna(map) {
   const PLUS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]], SQUARE = [...PLUS, [1, 1], [-1, 1], [1, -1], [-1, -1]], WIDE = [...SQUARE, [2, 0], [-2, 0], [0, 2], [0, -2]];
   rings(0, 7, (x, z) => {
     const c = at(x, z), y = GROUND + 1;
-    if (c === "A") { map.fill([x, y, z], [x, y + 2, z], "acacia_fence"); crown(x, y + 3, z, WIDE); crown(x + 1, y + 2, z + 1, [[0, 0]], "savanna_crown_small"); crown(x, y + 4, z, PLUS.slice(0, 3), "savanna_crown_small"); }
-    if (c === "B") { map.fill([x, y, z], [x, y + 1, z], "acacia_fence"); crown(x, y + 2, z, WIDE); crown(x, y + 3, z, [[0, 0], [0, -1]], "savanna_crown_small"); }
-    if (c === "a") { map.set(x, y, z, "acacia_fence"); crown(x, y + 1, z, SQUARE.slice(0, 7)); }
+    if (c === "A") { trunk(x, y, z, 3); crown(x, y + 3, z, WIDE); crown(x + 1, y + 2, z + 1, [[0, 0]], "savanna_crown_small"); crown(x, y + 4, z, PLUS.slice(0, 3), "savanna_crown_small"); }
+    if (c === "B") { trunk(x, y, z, 2); crown(x, y + 2, z, WIDE); crown(x, y + 3, z, [[0, 0], [0, -1]], "savanna_crown_small"); }
+    if (c === "a") { trunk(x, y, z, 1); crown(x, y + 1, z, SQUARE.slice(0, 7)); }
   });
 }
 
@@ -371,7 +382,7 @@ function gallery(map) {
     if (map.name(x, FLOOR + 1, z)) return;
     const on = (dx, dz) => ring(x + dx, z + dz) === 8;
     const sides = `${on(0, -1) ? "n" : ""}${on(0, 1) ? "s" : ""}${on(-1, 0) ? "w" : ""}${on(1, 0) ? "e" : ""}`;
-    map.set(x, FLOOR + 1, z, x === way[0] && z === way[2] ? "dark_oak_fence_gate[facing=south]" : `genesis_rail_${sides}`);
+    map.set(x, FLOOR + 1, z, x === way[0] && z === way[2] ? "dark_oak_fence_gate[facing=south]" : `genesis_rail_${sides}${(x + z) % 2 || !/ns|we/.test(sides) ? "_post" : ""}`);
   });
   for (let y = GROUND + 1; y <= FLOOR; y += 1) map.set(way[0], y, way[2] - 1, "ladder[facing=north]");
 
@@ -382,7 +393,7 @@ function gallery(map) {
   map.set(CX - 2, y, s, "cartography_table"); map.set(CX - 1, y, s, "lectern[facing=north,has_book=true]"); map.set(CX, y, s, "wa_tansu[facing=north]"); map.set(CX, y + 1, s, "globe[facing=north]"); map.set(CX + 1, y, s, "wa_tansu[facing=north]"); map.set(CX + 1, y + 1, s, "cup_wa_rolled[facing=north]"); map.set(CX + 2, y, s, "wa_stool");
   for (const t of [-2, -1, 0, 1, 2]) map.set(e, y, CZ + t, t % 2 ? "spruce_stairs[facing=east]" : "spruce_stairs[facing=east]");
   map.set(...GENESIS.telescope, "genesis_telescope[facing=west]");
-  map.set(CX - 10, y + 1, CZ - 6, "genesis_why[facing=east]");
+  map.set(CX - 10, y + 1, CZ - 3, "genesis_why[facing=east]"); // it covers the window beside the door, which only the street needs
   // Light for the gallery that does not reach the savanna.
   for (const [a, b] of [[-10, 5], [10, 5], [10, -5], [5, 10], [-5, 10], [5, -10], [-5, -10]]) map.set(CX + a, y, CZ + b, "wa_andon");
 }

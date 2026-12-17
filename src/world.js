@@ -25,7 +25,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), savanna: rgb(0xbfb755) };
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), savanna: rgb(0xbfb755), warmWater: rgb(0x3f86d4) };
 const WHITE = [1, 1, 1];
 // The green of Beta, for TextureLayers.dressed.
 const OLD_GREEN = {
@@ -67,13 +67,13 @@ function emission(name, props) {
 // The dyes of old Japanese cloth, for the parts of the furniture that are marked for it; and mats that are still a little green.
 const DYES = { indigo: 0x35507f, red: 0x9c352c, green: 0x5d6e42, ochre: 0xbf8a3c, brown: 0x70492f };
 
-function tintFor(name) {
+function tintFor(name, props) {
   const dye = /^(?:tatami|\w+_wa)_(\w+?)(?:_|$)/.exec(name)?.[1];
   if (dye === "wa") return rgb(0xd9dfab);
   if (DYES[dye]) return rgb(DYES[dye]);
   if (name.startsWith("savanna_")) return TINT.savanna; // under the dome of Genesis it is another climate
   if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
-  if (isWater(name)) return TINT.water;
+  if (isWater(name)) return props?.warm ? TINT.warmWater : TINT.water;
   if (name === "wreath") return TINT.spruce;
   if (name === "birch_leaves") return TINT.birch;
   if (name === "spruce_leaves") return TINT.spruce;
@@ -444,7 +444,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
     type.emit = emission(name, type.props);
     type.liquid = isWater(name) ? "water" : type.fluid ? name : null;
-    type.tint = tintFor(name);
+    type.tint = tintFor(name, type.props);
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
     type.quads = []; type.boxes = [];
     const tall = /_fence$|_wall$|_fence_gate$/.test(name);

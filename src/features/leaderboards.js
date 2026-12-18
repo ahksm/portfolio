@@ -6,7 +6,7 @@ import { pick, t } from "../lang.js";
 import { TABLES } from "../places.js";
 import { progress } from "../progress.js";
 import { onChange } from "../settings.js";
-import { call, forget, recall, shape, skip, take, who } from "../who.js";
+import { call, forget, recall, recalled, shape, take, who } from "../who.js";
 
 const GAMES = ["parkour", "dropper", "tntrun", "range"];
 const TEXT = {
@@ -14,7 +14,6 @@ const TEXT = {
   why: { en: "Your best results in the mini-games will be listed under it.", ru: "Под ним ваши рекорды в мини-играх попадут в общую таблицу." },
   change: { en: "Your nickname", ru: "Ваш ник" },
   go: { en: "Join", ru: "Войти" }, save: { en: "Save", ru: "Сохранить" },
-  without: { en: "Play as a guest", ru: "Играть гостем" },
   erase: { en: "Delete me", ru: "Удалить меня" }, sure: { en: "Name and results?", ru: "Ник и рекорды?" },
   wait: { en: "One moment...", ru: "Секунду..." },
   records: { en: "Leaderboards", ru: "Рекорды" },
@@ -98,7 +97,7 @@ export function leaderboards(game) {
     for (const name of ["autocapitalize", "autocorrect"]) input.setAttribute(name, "off");
     const problem = el("p", { className: "problem", role: "status" });
     const say = (reason) => { problem.textContent = reason ? pick(WRONG[reason]) : ""; };
-    const go = button(pick(first ? TEXT.go : TEXT.save), () => submit(), { className: "half" });
+    const go = button(pick(first ? TEXT.go : TEXT.save), () => submit(), { className: first ? "" : "half" });
     const leave = () => { const act = after; after = null; if (act) act(); else gui.back(); };
     async function submit() {
       if (go.disabled) return;
@@ -121,16 +120,27 @@ export function leaderboards(game) {
     }, { className: "half" });
     const form = el("form", { className: "menu-ask name-ask" },
       el("h2", { textContent: pick(first ? TEXT.ask : TEXT.change) }), input, problem, el("p", { className: "why", textContent: pick(TEXT.why) }),
-      el("div", { className: "menu-buttons" }, go, first ? button(pick(TEXT.without), () => { skip(); leave(); }, { className: "half" }) : erase));
+      el("div", { className: "menu-buttons" }, go, ...(first ? [] : [erase])));
     form.onsubmit = (event) => { event.preventDefault(); submit(); };
     input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
     queueMicrotask(() => { input.focus(); input.select(); });
     return [form];
   });
-  // Before the world opens for the first time. Returns true if the question has come up.
+  // Before the world opens: there is no playing without a name, and a name once given is not asked for again.
+  // Returns true if the way into the world has been taken over: by the question, or by waiting a moment for the
+  // server, which may remember a name this browser has lost.
+  let waited = false;
   game.askName = (enter) => {
-    if (who.asked || navigator.webdriver && !window.askName) return false;
+    if (who.name || navigator.webdriver && !window.askName) return false;
     after = enter;
+    if (!waited) {
+      waited = true;
+      Promise.race([recalled, new Promise((done) => window.setTimeout(done, 1500))]).then(() => {
+        if (!gui.atTitle || after !== enter) return;
+        if (who.name) { after = null; enter(); } else gui.open("name");
+      });
+      return true;
+    }
     gui.open("name");
     return true;
   };

@@ -1074,16 +1074,20 @@ export function build(given) {
   }
   for (const part of parts) {
     if (part.type !== "sculpture" || part === lead) continue;
-    // Carved first, to know how much room it needs; then put where it fits.
-    const made = carve(part, { w: 6, d: 5, h: 11 }, 0, STATUE[s.name] ?? "stone");
-    if (!made.blocks.length) continue;
-    const w = made.w + 4, d = made.d + 4;
-    for (const at of [part.at, ...SPOTS].filter(Boolean)) {
-      const [x0, z0] = corner(at, w, d);
-      if (!free(x0, z0, x0 + w - 1, z0 + d - 1)) continue;
-      take(x0, z0, x0 + w - 1, z0 + d - 1);
-      statue(g, s, part, x0 + 2 + Math.floor(made.w / 2), z0 + 2 + Math.floor(made.d / 2), 0, { w: 6 + 2, d: 5 + 2, h: 12 });
-      break;
+    // Carved first, to know how much room it needs; then put where it fits, smaller if it must be: a sculpture asked for
+    // and left out was worse than a small one. Never on the way from the door.
+    const onPath = (x0, z0, x1, z1) => x1 >= door[0] - 1 && x0 <= door[0] + 1 && z1 >= door[2];
+    find: for (const room of [{ w: 6, d: 5, h: 11 }, { w: 5, d: 4, h: 9 }, { w: 4, d: 3, h: 7 }]) {
+      const made = carve(part, room, 0, STATUE[s.name] ?? "stone");
+      if (!made.blocks.length) break;
+      const w = made.w + 4, d = made.d + 4;
+      for (const at of [part.at, ...SPOTS].filter(Boolean)) {
+        const [x0, z0] = corner(at, w, d);
+        if (!free(x0, z0, x0 + w - 1, z0 + d - 1) || onPath(x0, z0, x0 + w - 1, z0 + d - 1)) continue;
+        take(x0, z0, x0 + w - 1, z0 + d - 1);
+        statue(g, s, part, x0 + 2 + Math.floor(made.w / 2), z0 + 2 + Math.floor(made.d / 2), 0, { w: room.w + 2, d: room.d + 2, h: room.h + 1 });
+        break find;
+      }
     }
   }
 

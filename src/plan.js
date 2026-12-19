@@ -156,6 +156,10 @@ export function clean(raw, request = "") {
   const main = parts.findIndex(({ type }) => BUILDINGS.includes(type));
   if (main > 0) parts.unshift(...parts.splice(main, 1));
   else if (main < 0) { const first = parts.findIndex(({ type }) => type === "sculpture"); if (first > 0) parts.unshift(...parts.splice(first, 1)); }
+  // A rude joke keeps the shapes of the catalogue, whatever the model drew: the owner's model drew a green two-storey
+  // tower for «хуй», and a small one runs out of words halfway. What stands around it is still the model's.
+  const rude = main < 0 && !buildingIn(said) ? thingIn(said) : null;
+  if (CRUDE_THINGS.includes(rude)) parts[0] = { ...THINGS[rude].plan.parts.find(({ type }) => type === "sculpture") };
   // Asked for a court and given a plain house: the words win, small models forget the rarer types.
   if (parts[0].type === "house" && !counted.atrium && /atrium|court|cloister|атриум|внутренн[а-яё]* двор/.test(said)) {
     const { w, d, roof, room } = parts[0];
@@ -202,11 +206,11 @@ export const THINGS = {
   },
   strip: {
     words: /стрип|(?<![а-яё])шест(?![а-яё])|\b(strip ?club|stripper|pole ?danc)/,
-    plan: { style: "modern", ground: "stone", parts: [{ type: "house", w: 11, d: 7, floors: 1, roof: "flat", room: "bar" }, sculpture([{ rod: [0, 0, 0, 0, 10, 0, 0.5], m: "iron" }, { ball: [0, 11, 0, 1], m: "neon" }], { at: "se" }), sculpture([{ box: [-3, 3, 0, 3, 9, 0], rot: [0, 0, 45], m: "neon" }, { ball: [-2.5, 8, 0, 2.5], m: "neon" }, { ball: [2.5, 8, 0, 2.5], m: "neon" }], { at: "sw" })] }
+    plan: { style: "modern", ground: "stone", parts: [{ type: "house", w: 11, d: 7, floors: 1, roof: "flat", room: "bar" }, sculpture([{ rod: [0, 0, 0, 0, 10, 0, 0.5], m: "iron" }, { ball: [0, 11, 0, 1], m: "neon" }], { at: "se" }), sculpture([{ box: [-3, 3, 0, 3, 9, 0], rot: [0, 0, 45], m: "pink" }, { ball: [-2.5, 8, 0, 2.5], m: "pink" }, { ball: [2.5, 8, 0, 2.5], m: "pink" }], { at: "sw" })] }
   },
   lovehotel: {
     words: /секс|(?<![а-яё])sex|порн|porn|эрот|erotic|(?<![а-яё\d])18 ?\+|любовн|отел[ьяю] любви|love ?hotel|бордел|brothel|nsfw|xxx|голы[йеха]|голая|обнаж|naked|nude|пошл(?:ый|ое|ая|ые|ост|ого|ятин)|похаб|разврат|интим|lewd|horny|kinky/,
-    plan: { style: "modern", ground: "stone", parts: [{ type: "house", w: 11, d: 7, floors: 2, roof: "flat", room: "bedroom" }, sculpture([{ box: [-3, 3, 0, 3, 9, 0], rot: [0, 0, 45], m: "neon" }, { ball: [-2.5, 8, 0, 2.5], m: "neon" }, { ball: [2.5, 8, 0, 2.5], m: "neon" }], { at: "se" }), sculpture([{ box: [-3, 3, 0, 3, 9, 0], rot: [0, 0, 45], m: "red" }, { ball: [-2.5, 8, 0, 2.5], m: "red" }, { ball: [2.5, 8, 0, 2.5], m: "red" }], { at: "sw" })] }
+    plan: { style: "modern", ground: "stone", parts: [{ type: "house", w: 11, d: 7, floors: 2, roof: "flat", room: "bedroom" }, sculpture([{ box: [-3, 3, 0, 3, 9, 0], rot: [0, 0, 45], m: "pink" }, { ball: [-2.5, 8, 0, 2.5], m: "pink" }, { ball: [2.5, 8, 0, 2.5], m: "pink" }], { at: "se" }), sculpture([{ box: [-3, 3, 0, 3, 9, 0], rot: [0, 0, 45], m: "red" }, { ball: [-2.5, 8, 0, 2.5], m: "red" }, { ball: [2.5, 8, 0, 2.5], m: "red" }], { at: "sw" })] }
   },
   rocket: {
     words: /ракет|звездол[её]т|космическ[а-яё]* корабл|шаттл|\b(rocket|spaceship|space ship|shuttle)/,
@@ -278,6 +282,7 @@ export const THINGS = {
   }
 };
 /** The first thing a request names, or null. */
+const CRUDE_THINGS = ["phallus", "breasts", "butt"];
 export const thingIn = (text) => Object.keys(THINGS).find((name) => THINGS[name].words.test(`${text}`.toLowerCase())) ?? null;
 
 /** A plan out of the words of a request, for when no model answers. */

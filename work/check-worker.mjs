@@ -717,6 +717,10 @@ const tests = {
     // A model that draws three houses for «хуй» is overruled by the words: what was asked for stands there.
     const houses = { style: "medieval", parts: [{ type: "house", w: 5, d: 13 }, { type: "house", w: 5, d: 5 }, { type: "house", w: 5, d: 5 }] };
     assert.equal(cleanPlan(houses, "хуй").parts[0].type, "sculpture"); assert.equal(cleanPlan(houses, "дом").parts[0].type, "house");
+    // A rude joke drawn some other way keeps the catalogue's shapes; the rest of the model's plan stays.
+    const green = cleanPlan({ style: "fantasy", parts: [{ type: "sculpture", shapes: [{ rod: [0, 0, 0, 0, 10, 0, 3], m: "green" }, { egg: [0, 10, 0, 3.5, 3, 3.5], m: "lime" }] }, { type: "fountain" }] }, "хуй");
+    assert.deepEqual(green.parts.map(({ type }) => type), ["sculpture", "fountain"]); assert.deepEqual(green.parts[0].shapes, cleanPlan(THINGS.phallus.plan).parts[0].shapes); assert.equal(green.style, "fantasy");
+    assert.equal(cleanPlan({ style: "fantasy", parts: [{ type: "sculpture", shapes: [{ ball: [0, 5, 0, 3], m: "green" }] }] }, "зелёный шар").parts[0].shapes[0].m, "green", "a polite sculpture stays the model's");
     // A house is never too narrow for a room inside.
     assert(cleanPlan(houses).parts.every((part) => part.w >= 7 && part.d >= 7));
     // The model learns of sculptures from every prompt; the rude examples come only with rude words.

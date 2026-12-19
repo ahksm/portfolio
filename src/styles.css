@@ -297,7 +297,9 @@ body { --h: calc(var(--px) * 20); }
 }
 .choice { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--px); }
 .choice .button { width: 100%; }
-.choice-hint { max-width: 100%; padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); color: #e0e0e0; text-align: center; text-wrap: balance; }
+.choice-hint { max-width: 100%; color: #e0e0e0; text-align: center; text-wrap: balance; }
+/* The dark band of the game's subtitles, line by line where a hint takes two. */
+.choice-hint span { padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 
 /* In the game the language button hangs to the left of the last row. */
 .title-buttons .icon-button { position: absolute; left: calc(var(--h) * -1 - var(--px) * 4); bottom: 0; }

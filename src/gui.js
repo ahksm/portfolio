@@ -6,7 +6,7 @@ import { tooltip } from "./tooltip.js";
 import { onTap } from "./touch.js";
 import { t, pick, SPLASHES } from "./lang.js";
 import { PRESENTS } from "./places.js";
-import { ADVANCEMENTS, progress, earn, mark } from "./progress.js";
+import { ADVANCEMENTS, HINTS, progress, earn, mark } from "./progress.js";
 
 // look: other pictures of items, by path (src/features/nostalgia.js).
 export const look = { of: null };
@@ -57,6 +57,13 @@ function wrap(text, width) {
   return lines;
 }
 
+// "2026-12-18" -> "18 December 2026", in the language of the page.
+function madeOn(day) {
+  const [y, m, d] = String(day).split("-").map(Number), date = new Date(y, m - 1, d);
+  // Russian adds " г." after the year; the tooltip is narrow, so it goes.
+  return Number.isNaN(date.getTime()) ? String(day) : date.toLocaleDateString(settings.lang === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*г\.$/, "");
+}
+
 function itemIcon(name) {
   const icon = el("span", { className: "item" });
   icon.style.backgroundImage = texture(name);
@@ -85,6 +92,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   let atTitle = true;
   let nick = () => []; // the button with the visitor's name for the options
   let extras = () => []; // more buttons for the pause menu: [[label, run], ...]
+  let trip = null; // takes the visitor to the contact room on the tower
   let leaving = null; // what a screen of somebody else's wants to know when it goes
   const box = createChat({
     root: $("#chat"), textWidth, touch: document.body.classList.contains("touch"), click,
@@ -235,8 +243,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         el("div", { className: "menu-links scroll" },
           el("p", { textContent: t("contact.text") }),
           ...[[`Telegram: @${telegram.split("/").at(-1)}`, telegram], [email.replace("mailto:", ""), email], [`GitHub: ${github.split("/").at(-1)}`, github], [t("contact.resume"), portfolio.resume]]
-            .map(([label, href]) => button(label, () => openLink(href), { className: "wide" }))),
-        footer(done())
+            .map(([label, href]) => button(label, () => openLink(href), { className: "wide" })),
+          // The same contacts stand on the boards of a room at the top of the tower; from the world one can go there.
+          el("p", { className: "contact-room", textContent: t("contact.tower") })),
+        trip && !atTitle ? footer(button(t("contact.go"), () => { play(); trip(); }, { className: "half" }), button(t("gui.done"), back, { className: "half" })) : footer(done())
       ];
     },
 
@@ -287,7 +297,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const key = (action, name) => row("", t(`controls.${action}`), keyCap(name));
       const rows = touch
         ? [head("movement"), key("walk", t("key.dpad")), key("sprint", t("key.dpad2")), key("look", t("key.drag")), key("jump", t("key.jump")), key("fly", t("key.jump2")), key("sneak", t("key.sneakTouch")),
-          head("gameplay"), key("open", t("key.tap")), key("use", t("key.tapSlot")), key("pages", t("key.pagesTouch")),
+          head("gameplay"), key("open", t("key.tap")), key("slots", t("key.tapSlot")), key("use", t("key.useTouch")), key("pages", t("key.pagesTouch")),
           head("interface"), key("travel", t("key.more")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
         : [head("movement"), key("walk", "W, A, S, D"), key("sprint", t("key.sprint")), key("look", t("key.mouse")), key("jump", t("key.space")), key("fly", t("key.fly")), key("sneak", t("key.sneak")),
           head("gameplay"), key("open", t("key.left")), key("slots", t("key.slots")), key("use", t("key.right")), key("pages", t("key.pages")),
@@ -402,10 +412,12 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       hide();
       if (!pan) settle(); // the mouse may be there before the first frame
       const name = pick(a.title);
-      const inner = Math.max(textWidth(name) + 29, 140);
+      const inner = Math.max(textWidth(name) + 29, 150);
       const lines = wrap(pick(a.text), inner);
-      const width = Math.max(inner, ...lines.map(textWidth)) + 8;
-      const height = 32 + lines.length * 9;
+      // Under the meaning: how to get it, or when it was got.
+      const more = wrap(progress.advancements[a.id] ? t("adv.done", madeOn(progress.advancements[a.id])) : pick(HINTS[a.id]) ?? "", inner).filter(Boolean);
+      const width = Math.max(inner, ...[...lines, ...more].map(textWidth)) + 8;
+      const height = 32 + lines.length * 9 + (more.length ? 3 + more.length * 9 : 0);
       const scale = guiPixel();
       // With the keyboard one comes to nodes that are out of sight.
       const { w, h } = size(), place = at(a);
@@ -426,16 +438,18 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       Object.assign(titleBox.style, { top: above ? px(26 - height) : 0, height: px(height), width: "100%" });
       Object.assign(label.style, { top: px(8), left: px(left ? 5 : 32) });
       Object.assign(text.style, { top: px(above ? 32 - height : 25), left: px(5) });
+      const hint = el("p", { className: "adv-text gray", textContent: more.join("\n") });
+      Object.assign(hint.style, { top: px((above ? 32 - height : 25) + lines.length * 9 + 3), left: px(5) });
       const node = frame(a);
       node.style.left = px(left ? width - 29 : 3);
-      const tipNode = el("div", { className: `adv-tip ${progress.advancements[a.id] ? "done" : ""}` }, titleBox, bar, node, label, text);
+      const tipNode = el("div", { className: `adv-tip ${progress.advancements[a.id] ? "done" : ""}` }, titleBox, bar, node, label, text, hint);
       Object.assign(tipNode.style, { left: px(left ? x - width + 32 : x), top: px(y), width: px(width) });
       tip = [el("div", { className: "adv-shade" }), tipNode];
       frameWindow.append(...tip);
     };
     for (const a of ADVANCEMENTS) {
       const { x, y } = at(a);
-      const node = frame(a, "button", { type: "button", ariaLabel: `${pick(a.title)}. ${pick(a.text)}` });
+      const node = frame(a, "button", { type: "button", ariaLabel: `${pick(a.title)}. ${pick(a.text)}. ${progress.advancements[a.id] ? t("adv.done", madeOn(progress.advancements[a.id])) : pick(HINTS[a.id]) ?? ""}` });
       Object.assign(node.style, { left: px(x + 3), top: px(y) });
       node.onpointerenter = (event) => { if (event.pointerType === "mouse" && !drag) hover(a); };
       node.onfocus = () => { if (node.matches(":focus-visible")) hover(a); };
@@ -739,6 +753,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     // A screen of a feature: build() returns its elements, left() runs when it goes.
     addScreen(name, build, left) { SCREENS[name] = () => { if (left) leaving = left; return build({ button, el, texture }); }; },
     pauseButtons(fn) { extras = fn; },
+    contactTrip(fn) { trip = fn; },
     nameButton(fn) { nick = () => [fn()]; },
     showItemName, actionBar, title: bigTitle, sidebar,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,

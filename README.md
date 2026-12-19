@@ -58,7 +58,7 @@ What the build does (`work/build-site.mjs`):
 | Places one can teleport to: hotbar, compass, `/tp` | `WARPS` in `src/places.js` |
 | What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
-| Advancements | `src/progress.js`; `gui.award("id")` gives one |
+| Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
 
 A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
@@ -68,6 +68,8 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | File | Job |
 | --- | --- |
 | `src/main.js` | starts everything, makes the `game` object, keys, mouse, hotbar |
+| `src/hand.js` | the thing in the hand, drawn as the game draws a held item |
+| `src/stay.js` | where the visitor was: a reload goes on there, with the game menu open |
 | `src/features/` | what happens on the island, one file per thing; `index.js` lists them |
 | `src/places.js` | where things are: read by the features and by the map builder |
 | `src/player.js`, `src/interact.js` | walking, swimming, flying; what one points at |

@@ -6,6 +6,7 @@ import { pick } from "../lang.js";
 import { settings } from "../settings.js";
 import { between } from "../mobs.js";
 import { ITEMS } from "./things.js";
+import { WARPS } from "../places.js";
 
 const { PI, atan2, cos, hypot, round, sin } = Math;
 const GOT = { en: (what) => `+ ${what}`, ru: (what) => `+ ${what}` };
@@ -64,6 +65,14 @@ export function deeds(game) {
     game.weather.strike([round(x), game.weather.ground(round(x), round(z)) ?? y, round(z)]);
   }
   const songs = () => game.songs.list[Math.floor(Math.random() * game.songs.list.length)].id;
+  // To a place of WARPS: the allay flies ahead (companion.follow), or, if it is switched off or cannot fly now, a teleport.
+  const known = (id) => WARPS.some((warp) => warp.id === id && !warp.secret);
+  function lead(id) {
+    if (!known(id)) return;
+    if (game.companion && settings.allay !== "off" && !player.vehicle && !game.games?.running) game.companion.follow(id);
+    else tp(id);
+  }
+  function tp(id) { if (known(id)) window.setTimeout(() => game.travel.to(id), 900); } // after the line has been read
 
   const WORLD = {
     night: () => game.time.set(13000), day: () => game.time.set(1000), sunset: () => game.time.set(12300),
@@ -71,6 +80,7 @@ export function deeds(game) {
     fireworks, snowballs: () => game.things.rain(8),
     music: () => game.songs.play(songs()), quiet: () => { game.songs.stop(); audio.music.stop(0.6); },
     gift, summon: (_, kind) => summon(kind), dismiss: () => game.things.dismiss(),
+    lead: (_, id) => lead(id), tp: (_, id) => tp(id),
     fast: () => game.powers.give("speed", SECONDS, 2), high: () => game.powers.give("jump_boost", SECONDS, 3),
     lightning, toss, banish(body) { burst(body, "spell", 12); window.setTimeout(() => game.travel.to("spawn"), 1100); },
     award: (_, title) => gui.mockAward(title.slice(0, 60)), shout: (_, words) => gui.title(words.slice(0, 40).toUpperCase(), ""),

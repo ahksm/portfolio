@@ -308,3 +308,38 @@ export const TABLES = {
   tntrun: { at: [27.49, 31, 1], yaw: 90, width: 7, height: 3 },
   range: { at: [4, 53.5, -50.51], yaw: 180, width: 3, height: 2 }
 };
+
+// Named parts of the island, for whoever asks where they are (src/features/where.js). Both corners of a box of blocks, feet
+// inside it; the first box that holds them names the place, so the small ones come before those around them. house: the house
+// of the project of that id (without a roof overhead one stands on it). The rooms of the mine's stations come from MINE.stations.
+export const REGIONS = [
+  { id: "study", from: [-6, 80, 27], to: [12, 92, 37], name: { en: "in the contact room at the top of the tower", ru: "в комнате контактов на вершине башни" } },
+  { id: "tower", from: [-7, 58, 26], to: [13, 79, 38], name: { en: "inside the tower, on the way up", ru: "внутри башни, на подъёме" } },
+  { id: "cats", from: [-4, 52, 28], to: [12, 57, 36], name: { en: "in the cat café in the foot of the tower", ru: "в котокафе у подножия башни" } },
+  { id: "sorevis", house: true, from: [-37, 49, -13], to: [-19, 63, 13], name: { en: "inside the Sorevis house, an old barbershop", ru: "внутри дома Sorevis, старой парикмахерской" } },
+  { id: "montix", house: true, from: [-36, 49, -27], to: [-11, 58, -14], name: { en: "inside the Montix house, a print studio", ru: "внутри дома Montix, студии гравюр" } },
+  { id: "ironlab", house: true, from: [23, 49, -1], to: [33, 53, 12], name: { en: "inside the IronLab house, a dojo in the cellar", ru: "внутри дома IronLab, додзё в подвале" } },
+  { id: "ayalito", house: true, from: [18, 54, -1], to: [44, 63, 21], name: { en: "inside the Ayalito house, a coffee house with a storeroom", ru: "внутри дома Ayalito, кофейни со складом" } },
+  { id: "kartext", house: true, from: [-14, 49, 18], to: [-8, 55, 24], name: { en: "inside the Kartext shop, closed for now", ru: "внутри лавки Kartext, она пока закрыта" } },
+  { id: "yours", house: true, from: [9, 51, 17], to: [15, 57, 24], name: { en: "inside the free house, a tea room kept for somebody's next project", ru: "внутри свободного дома, чайной комнаты для чьего-то следующего проекта" } },
+  { id: "anilay", house: true, from: [-12, 51, -50], to: [6, 62, -36], name: { en: "inside the Anilay house, an anime club with a stage", ru: "внутри дома Anilay, аниме-клуба со сценой" } },
+  { id: "genesis", house: true, from: [43, 48, -25], to: [67, 73, -1], name: { en: "in the Genesis observatory, over a savanna under a glass dome", ru: "в обсерватории Genesis, над саванной под стеклянным куполом" } },
+  { id: "smari", from: [-9, 49, -19], to: [-3, 56, -12], name: { en: "at the smari stall on the winter square", ru: "у лавки smari на зимней площади" } },
+  { id: "forge", from: [19, 33, -1], to: [39, 42, 9], name: { en: "in the hall of skills (the forge) in the cave", ru: "в зале навыков (кузнице) в пещере" } },
+  { id: "tntrun", from: [12, 17, -6], to: [28, 31, 8], name: { en: "in the TNT Run arena", ru: "на арене TNT Run" } },
+  { id: "station", from: [8, 33, -3], to: [18, 40, 9], name: { en: "at the minecart station in the cave, where the ride past his jobs starts", ru: "на станции вагонетки в пещере, откуда она едет мимо мест его работы" } },
+  { id: "commits", from: [-25, 24, -21], to: [29, 34, -4], name: { en: "by the wall of commits under the plaza", ru: "у стены коммитов под площадью" } },
+  { id: "dropgate", from: [-6, 44, 9], to: [5, 49, 14], name: { en: "in the room under the plaza with the portal to the dropper", ru: "в комнате под площадью, где портал в дроппер" } },
+  { id: "dropper", from: [-14, 15, -55], to: [10, 51, -34], name: { en: "in the dropper", ru: "в дроппере" } },
+  { id: "shrine", from: [-9, 27, 32], to: [0, 34, 38], name: { en: "in a small dark shrine deep under the island", ru: "в маленьком тёмном святилище глубоко под островом" } },
+  { id: "mine", from: [-32, 0, -25], to: [34, 46, 34], name: { en: "in the mine under the island", ru: "в шахте под островом" } },
+  { id: "range", from: [-2, 50, -60], to: [10, 58, -50], name: { en: "at the snowball range at the north end", ru: "в снежном тире на северном краю" } },
+  { id: "garden", from: [34, 45, 14], to: [50, 58, 32], name: { en: "at the hot spring with the foxes", ru: "у горячего источника с лисами" } },
+  { id: "portal", from: [18, 50, 22], to: [25, 56, 28], name: { en: "by the portal to 2011", ru: "у портала в 2011-й" } },
+  { id: "spawn", from: [-5, 51, -2], to: [7, 60, 10], name: { en: "in the pavilion where visitors arrive", ru: "в павильоне, где появляются посетители" } },
+  { id: "parkour", from: [-28, 53, 14], to: [-21, 58, 20], name: { en: "at the start of the parkour", ru: "на старте паркура" } },
+  { id: "course", from: [-48, 56, -16], to: [-8, 82, 34], name: { en: "up on the parkour course", ru: "наверху, на трассе паркура" } },
+  { id: "square", from: [-10, 47, -33], to: [24, 64, -11], name: { en: "on the winter square with the New Year tree", ru: "на зимней площади с ёлкой" } },
+  { id: "north", from: [-14, 47, -70], to: [24, 70, -34], name: { en: "in the northern quarter (anime club, igloo, snowball range)", ru: "в северном квартале (аниме-клуб, иглу, снежный тир)" } },
+  { id: "plaza", from: [-18, 47, -10], to: [18, 62, 16], name: { en: "on the plaza in the middle of the island, among the houses of the projects", ru: "на площади в центре острова, среди домов проектов" } }
+];

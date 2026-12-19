@@ -56,6 +56,7 @@ export function talk(game) {
       const line = gui.chat(`<${name}> `, span("...", "gray typing"));
       waiting = line;
       who.mob?.listen?.();
+      const here = game.where?.() ?? null; // where the visitor stands at the moment of asking, see where.js
       function answered({ text: answer, deeds = [] }) {
         line.remove();
         // What it has done stays in the talk, so that the next answer knows of it.
@@ -69,9 +70,9 @@ export function talk(game) {
       }
       fetch("/api/talk", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(PATIENCE),
-        body: JSON.stringify({ who: who.id, lang: settings.lang, visit: game.talk.visit, now: game.deeds?.now(who.mob), messages: talk.slice(-KEPT) })
+        body: JSON.stringify({ who: who.id, lang: settings.lang, visit: game.talk.visit, now: game.deeds?.now(who.mob), here, messages: talk.slice(-KEPT) })
       }).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`talk: ${answer.status}`)))).then(answered).catch(() => {
-        const answer = plain(who.id, text); // the AI is away: by the words alone
+        const answer = plain(who.id, text, here); // the AI is away: by the words alone
         if (answer) { answered(answer); return; }
         line.remove(); talk.pop(); failed();
       }).finally(() => { if (waiting === line) waiting = null; });

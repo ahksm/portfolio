@@ -1,6 +1,7 @@
 // The villagers without the AI: when nobody answers behind /api/talk (no connection, or the free answers of the day are used
 // up), what the visitor wants is found by its words, so that a request still changes something in the world.
-// plain(who, text) -> { text, deeds } as from the server, or null where the words say nothing that is known here.
+// plain(who, text, here) -> { text, deeds } as from the server, or null where the words say nothing that is known here.
+// here: where the visitor is, from game.where() (where.js), for "where am I?" and "what is this?".
 import { pick } from "../lang.js";
 import { settings } from "../settings.js";
 import { WARPS } from "../places.js";
@@ -44,6 +45,25 @@ const RULES = [
   [words("сцен", "барабан", "stage", "drum"), only("anilay", [["show"]])],
   [words("кузн", "наковальн", "молот", "куй" + E, "anvil", "forge"), only("ironlab", [["anvil"]])]
 ];
+// The places of WARPS as people call them, the first that fits; and the words that ask to be led or teleported there.
+const PLACES = [
+  ["dropper", words("дроп+ер", "drop+er")], ["parkour", words("паркур", "parkou?r")], ["tntrun", words("tnt", "тнт", "динамит")],
+  ["range", words("тир[уеа]?" + E, "мишен", "tir" + E, "range", "target")], ["lucky", words("лаки", "lucky")], ["portal", words("портал", "2011", "старые текстур", "portal", "old textures")],
+  ["commits", words("коммит", "комит", "гитхаб", "github", "commit", "kommit")], ["forge", words("кузн", "навык", "руд[аыуе]", "skill", "forge", "kuzn", "navyk")],
+  ["mine", words("шахт", "вагонет", "опыт", "shaxt", "shakht", "vagonet", "mine" + E, "minecart", "cart" + E, "experience")],
+  ["tower", words("башн", "контакт", "элитр", "bashn", "kontakt", "tower", "contact", "elytra")],
+  ["cats", words("кош", "кот(?:ы|ам|ов|ик|окаф|ейк|ятам)", "kot(?:y|am|ov)", "koshk", "cats?" + E, "cat caf")],
+  ["garden", words("источник", "онсен", "лис", "горяч", "сад[уае]?" + E, "onsen", "hot spring", "spring", "garden", "fox")],
+  ["spawn", words("спавн", "спаун", "начал[оау]" + E, "spawn")],
+  ["owner", words("ёлк", "елк", "akasym", "акасым", "касым", "хозя", "автор", "владел", "yolk", "tree", "owner")],
+  ["projects", words("проект", "дом(?:а|ам|ов|ик|ики)?" + E, "площад", "proekt", "project", "houses", "plaza")]
+];
+// What a place is called in a line where the name of its section would sound odd ("Teleport: About Me").
+const CALLED = { owner: { en: "the New Year tree", ru: "Ёлка" }, projects: { en: "the houses of the projects", ru: "Дома проектов" }, mine: { en: "the mine", ru: "Шахта" }, forge: { en: "the hall of skills", ru: "Зал навыков" }, tower: { en: "the top of the tower", ru: "Вершина башни" }, commits: { en: "the wall of commits", ru: "Стена коммитов" } };
+const TP = words("тп", "тэпэ", "тепн", "телепорт", "перенеси", "перемести", "закинь меня", "отправь меня", "верни меня", "tp" + E, "tpsh", "teleport", "warp", "send me", "beam me");
+const LEAD = words("отвед", "провед", "провод", "довед", "веди", "покажи дорогу", "покажи путь", "покажи,? где", "как пройти", "как дойти", "как попасть", "как добраться", "пойд[её]м", "пошли", "ид[её]м", "otvedi", "provedi", "provodi", "take me", "lead me", "guide me", "show me the way", "bring me", "walk me", "how do i get", "how to get", "let'?s go", "go to");
+const WHERE = words("где я" + E, "где мы" + E, "где нахожусь", "куда я попал", "gde ya" + E, "qayerdaman", "where am i", "where are we");
+const WHAT = words("что это", "это что", "что за штук", "chto eto", "bu nima", "what is (?:this|that)", "what'?s (?:this|that)");
 const LINES = {
   done: {
     ru: ["Сделано. «Пожалуйста» обычно говорят до просьбы, а не после.", "Ладно. Но запомню, кто просил.", "Готово. Претензии к результату не принимаются.", "Уже. Вы бы ещё вчера попросили."],
@@ -54,6 +74,12 @@ const LINES = {
     en: ["Strong. Swearing at a villager made of cubes, and losing.", "You're in someone else's world, talking like you paid for it.", "Noted. Date, signature, and the cats as witnesses.", "Swearing counted. Still no argument."]
   },
   place: { ru: ["Туда: /tp %s", "Это вот здесь: /tp %s"], en: ["That way: /tp %s", "Right here: /tp %s"] },
+  lead: { ru: ["Летите за мной: %s.", "Показываю дорогу: %s."], en: ["Follow me: %s.", "This way: %s."] },
+  shown: { ru: ["Тихоня покажет дорогу: %s."], en: ["The allay will show you the way: %s."] },
+  tp: { ru: ["Переношу: %s.", "Телепорт: %s."], en: ["Sending you there: %s.", "Teleport: %s."] },
+  here: { ru: ["Вы %s."], en: ["You are %s."] },
+  near: { ru: ["Рядом: %s."], en: ["Near you: %s."] },
+  sees: { ru: ["Перед вами: %s."], en: ["In front of you: %s."] },
   hello: { ru: ["Здравствуйте. Руками не трогать, снег не есть, вопросы задавать.", "Здравствуйте. Дома на площади, ответы у жителей, кошки сами по себе."], en: ["Hello. Don't touch, don't eat the snow, do ask.", "Hello. Houses on the plaza, answers from the villagers, the cats answer to nobody."] },
   contact: { ru: ["По работе - прямо к нему: /hire"], en: ["For work, go straight to him: /hire"] }
 };
@@ -65,15 +91,21 @@ const ANSWERS = [[["lightning"]], [["toss"]], [["turn"]], [["snowfight"]], []];
 let turn = 0;
 const next = (list) => list[(turn += 1) % list.length];
 
-export function plain(who, text) {
+export function plain(who, text, here = null) {
   const said = text.toLowerCase(), ru = settings.lang === "ru";
   const line = (name, value) => next(LINES[name][ru ? "ru" : "en"]).replace("%s", value);
+  // "Take me to...", "teleport me to...": before the rules, where "пошли" alone means "come along".
+  const asked = PLACES.find(([, test]) => test.test(said))?.[0], warp = asked && WARPS.find(({ id }) => id === asked), name = warp && (CALLED[warp.id] ?? warp.name)[ru ? "ru" : "en"];
+  if (warp && TP.test(said)) return { text: line("tp", name), deeds: [["tp", warp.id]] };
+  if (warp && LEAD.test(said)) return { text: line(who === "allay" ? "lead" : settings.allay === "off" ? "tp" : "shown", name), deeds: [["lead", warp.id]] };
+  if (here?.at && WHERE.test(said)) return { text: [line("here", here.at), here.near?.[0] && line("near", here.near[0].replace(/ \([^)]*\)$/, ""))].filter(Boolean).join(" "), deeds: [] };
+  if (here?.sees && WHAT.test(said) && said.length < 40) return { text: line("sees", here.sees), deeds: [] };
   for (const [words_, deeds] of RULES) {
     if (!words_.test(said) || (deeds.list && deeds.list !== who)) continue;
     if (who === "allay" && deeds[0]?.[0] === "home") return { text: line("done"), deeds: [["leave"]] };
     return { text: line("done"), deeds: deeds.deeds ?? deeds };
   }
-  const place = WARPS.find(({ id, name }) => [id, name.en, name.ru].some((word) => word && word.length > 3 && said.includes(word.toLowerCase().slice(0, Math.max(4, word.length - 1)))));
+  const place = warp ?? WARPS.find(({ id, name }) => [id, name.en, name.ru].some((word) => word && word.length > 3 && said.includes(word.toLowerCase().slice(0, Math.max(4, word.length - 1)))));
   if (place) return { text: line("place", place.id), deeds: [] };
   if (WORK.test(said)) return { text: line("contact"), deeds: [] };
   if (RUDE.test(said)) return { text: line("rude"), deeds: next(ANSWERS) };

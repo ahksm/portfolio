@@ -149,8 +149,11 @@ Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of argume
 Plain words in the chat go to whoever stands nearest, a villager or the allay. `/api/talk` (`worker/talk.js`) lets an AI
 model play them; what each of them knows comes from `src/portfolio.js`, how they talk is in `worker/people.js`. They do
 things too: the model writes `[name]` or `[name word]` behind its line, `worker/deeds.js` lets through what this one may do,
-`src/features/deeds.js` does it, in the world of that visitor only. Without an answer from the server
-`src/features/plain.js` finds out from the words what was asked for.
+`src/features/deeds.js` does it, in the world of that visitor only; `[lead commits]` and `[tp commits]` take the visitor to a
+place of `/tp`, led by the allay or at once. With every question goes where the visitor is (`src/features/where.js`: the
+named boxes of `REGIONS` in `src/places.js`, what stands or walks near, what is under the crosshair), so that "where am I?"
+and "what is this?" have an answer. Without an answer from the server `src/features/plain.js` finds out from the words what
+was asked for.
 
 The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
 the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is

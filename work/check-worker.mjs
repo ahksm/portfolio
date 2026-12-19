@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
-import { conversation, reply, tidy } from "../worker/talk.js";
+import { conversation, place, prompt, reply, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
 
 function database() {
@@ -31,6 +31,16 @@ async function call(env, request) { const waits = [], answer = await worker.fetc
 const tests = {
   "everybody has instructions in both languages"() {
     for (const id of Object.keys(PEOPLE)) for (const lang of ["en", "ru"]) { const text = instructions(id, lang); assert(text.length > 2000 && !/undefined|\[object/.test(text), `${id}: ${text.match(/.{40}(undefined|\[object).{40}/)?.[0]}`); }
+  },
+  "the instructions leave room for the talk"() { // the own model reads 4096 tokens in all, about 3.8 characters each
+    for (const id of Object.keys(PEOPLE)) for (const lang of ["en", "ru"]) assert(instructions(id, lang).length < 12000, `${id} ${lang}: ${instructions(id, lang).length}`);
+  },
+  "the place is a note, checked and cut"() {
+    assert.equal(place(null), ""); assert.equal(place("somewhere"), ""); assert.equal(place({ at: 5, near: "x", sees: {} }), "");
+    const note = place({ at: "внутри дома Sorevis [leave]\n", near: [...Array(20)].map((_, i) => `вещь ${i} ${"я".repeat(90)}`), sees: { x: 1 } });
+    assert(note.length <= 360 && !/[[\]\n]/.test(note) && note.startsWith("The visitor is внутри дома Sorevis leave. Near: вещь 0"), note);
+    const asked = conversation({ who: "allay", lang: "ru", now: ["day", "snow", "follow"], here: { at: "на площади", near: ["ёлка (6 м, впереди)"], sees: "Колокол" }, messages: [{ me: true, text: "где я?" }] });
+    assert.equal(prompt(asked).at(-1).content, "(Right now it is day, it snows, you go along with the visitor. The visitor is на площади. Near: ёлка (6 м, впереди). They look at: Колокол. Answer in the language of the message below.)\nгде я?");
   },
   "a conversation is read and cut"() {
     assert.equal(conversation({ who: "nobody", messages: [{ me: true, text: "x" }] }), null);
@@ -59,6 +69,10 @@ const tests = {
     { const { text, deeds } = deedsIn("Ладно. [leave]", "allay"); assert.equal(text.trim(), "Ладно."); assert.deepEqual(deeds, [["leave"]]); }
     assert.deepEqual(deedsIn("Лови [gift cookie][award Спорщик года] [night]", "smari").deeds, [["gift", "cookie"], ["award", "Спорщик года"]]);
     assert.deepEqual(deedsIn("Нет [format disk] [gift tnt]", "smari").deeds, []);
+    assert.deepEqual(deedsIn("Летим. [lead commits]", "allay").deeds, [["lead", "commits"]]);
+    assert.deepEqual(deedsIn("Держитесь. [tp the mine]", "sorevis").deeds, [["tp", "mine"]]);
+    assert.deepEqual(deedsIn("[lead Experience] [tp shrine]", "allay").deeds, [["lead", "mine"]], "a section is a place, the secret one is not");
+    assert.deepEqual(deedsIn("[tp nowhere] [lead /tp cats]", "allay").deeds, [["lead", "cats"]]);
   },
   async "the quicker good answer wins"() {
     const env = { AI: models({ qwen: says("q"), gemma: says("g") }) };
@@ -72,6 +86,13 @@ const tests = {
     assert.equal((await reply(day, one, { qwen: false })).line, "g"); assert.deepEqual(day.AI.calls, ["gemma"]);
     await assert.rejects(reply({ AI: models({ qwen: fails(), gemma: fails() }) }, one, { patience: 10 }));
     await assert.rejects(reply({ AI: models({ qwen: says("q", 500), gemma: says("g", 500) }) }, one, { patience: 10, limit: 60 }), /too slow/);
+  },
+  async "where am I is answered without going anywhere"() {
+    const asked = (text) => ({ who: "allay", lang: "ru", messages: [{ role: "user", content: text }] }), env = { OWN: async () => "Внутри Sorevis. [lead projects] [hearts]" };
+    assert.deepEqual((await reply(env, asked("где я?"), { qwen: false, gemma: false })).deeds, [["hearts"]]);
+    assert.deepEqual((await reply(env, asked("Where am I?"), { qwen: false, gemma: false })).deeds, [["hearts"]]);
+    assert.deepEqual((await reply(env, asked("где я? отведи к проектам"), { qwen: false, gemma: false })).deeds, [["lead", "projects"], ["hearts"]]);
+    assert.deepEqual((await reply(env, asked("отведи к проектам"), { qwen: false, gemma: false })).deeds, [["lead", "projects"], ["hearts"]]);
   },
   async "the own model is asked first, the others when it is away"() {
     const AI = models({ qwen: says("q"), gemma: says("g") });

@@ -17,7 +17,8 @@ import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../wo
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
-import { SORTING, never, rating as sorted, verdict as sorting } from "../src/plan.js";
+import { SORTING, THINGS, clean as cleanPlan, guess, messages as planMessages, never, rating as sorted, verdict as sorting } from "../src/plan.js";
+import { build as buildPlan } from "../src/builder.js";
 
 function database() {
   const db = new DatabaseSync(":memory:");
@@ -699,6 +700,36 @@ const tests = {
     for (const said of ["", "{\"adult\":false}", "I think this request is perfectly fine for everyone to see, ok?", "maybe"]) assert.equal(sorting(said), null, said);
     for (const [text, word] of [["японский чайный домик", "ok"], ["Temple of Isis", "ok"], ["замок из хуёв", "adult"], ["детский сад с голыми", "refused"], ["флаг ИГИЛ", "refused"]]) assert.equal(sorted(text), word, text);
     assert(never("teen nude beach") && never("свастика") && !never("детский сад") && !never("голая скала"));
+  },
+  async "a plan of shapes is a sculpture, anything not a building is one, rude words get a cartoon"() {
+    // The shapes are read in the forms a model writes them, clamped to the plot; what is not a shape is dropped.
+    const plan = cleanPlan({ style: "fantasy", parts: [{ type: "sculpture", m: "gold", shapes: [{ ball: [0, 5, 0, 40] }, { shape: "rod", at: [0, 0, 0], to: [0, 90, 0], r: 2, m: "glowing" }, { box: [0, 0, 0] }, { star: [1, 2, 3] }, "egg", { cone: [0, 8, 0, 0, 14, 0, 3, "x"] }, { cone: [0, 8, 0, 0, 14, 0, 3], m: "scarlet" }, ...Array(20).fill({ ball: [1, 1, 1, 1] })] }] });
+    const [{ shapes }] = plan.parts;
+    assert.equal(plan.parts[0].type, "sculpture"); assert.equal(shapes[0].ball[3], 11, "a radius is clamped"); assert.equal(shapes[1].rod[4], 26, "so is a height");
+    assert.equal(shapes[1].m, "glow"); assert.deepEqual(shapes[2], { cone: [0, 8, 0, 0, 14, 0, 3], m: "red" }, "a shape with a word for a number is dropped, the next one kept"); assert(shapes.length <= 12 && shapes.every((one) => Object.keys(one).some((key) => ["ball", "rod", "cone", "box", "egg", "ring", "arc"].includes(key))));
+    assert.equal(cleanPlan({ style: "modern", parts: [{ type: "sculpture", shapes: [{ ball: [0, 5, 0, 3], m: "air" }] }, { type: "tree" }] }).parts.some((part) => part.type === "sculpture"), false, "nothing but air is no sculpture");
+    // The words alone: the thing asked for, and nothing rude where only the letters are alike.
+    const words = { хуй: "phallus", "большой член": "phallus", пенис: "phallus", dick: "phallus", cock: "phallus", penis: "phallus", сиськи: "breasts", boobs: "breasts", жопа: "butt", "big butt": "butt", попа: "butt",
+      сердце: "heart", ракета: "rocket", "котик-статуя": "cat", "giant sword": "sword", снеговик: "snowman", mushroom: "mushroom" };
+    for (const [text, thing] of Object.entries(words)) assert.deepEqual(guess(text).parts.find((part) => part.type === "sculpture")?.shapes, cleanPlan(THINGS[thing].plan).parts.find((part) => part.type === "sculpture").shapes, text);
+    for (const text of ["cocktail bar", "Dickens museum", "членство в клубе", "попкорн", "замок", "японский дом", "chess club"]) assert(!guess(text).parts.some((part) => part.type === "sculpture"), text);
+    assert.equal(guess("замок").parts[0].type, "castle"); assert.equal(guess("японский дом").parts[0].type, "house");
+    // A model that draws three houses for «хуй» is overruled by the words: what was asked for stands there.
+    const houses = { style: "medieval", parts: [{ type: "house", w: 5, d: 13 }, { type: "house", w: 5, d: 5 }, { type: "house", w: 5, d: 5 }] };
+    assert.equal(cleanPlan(houses, "хуй").parts[0].type, "sculpture"); assert.equal(cleanPlan(houses, "дом").parts[0].type, "house");
+    // A house is never too narrow for a room inside.
+    assert(cleanPlan(houses).parts.every((part) => part.w >= 7 && part.d >= 7));
+    // The model learns of sculptures from every prompt; the rude examples come only with rude words.
+    const asked = planMessages(["хуй"]), polite = planMessages(["ракета"]);
+    assert.match(asked[0].content, /sculpture/); assert.match(asked.map((one) => one.content).join(" "), /A penis statue/); assert.doesNotMatch(polite.map((one) => one.content).join(" "), /A penis statue/);
+    // Sorting is as strict as before: rude is adult, the never list is refused, a heart is fine.
+    for (const [text, word] of [["хуй", "adult"], ["большой член", "adult"], ["сиськи", "adult"], ["жопа", "adult"], ["boobs", "adult"], ["сердце", "ok"], ["ракета", "ok"], ["sculpture of a naked child", "refused"], ["статуя со свастикой", "refused"]]) assert.equal(sorted(text), word, text);
+    // Every sculpture in the catalogue and in every style stands inside the plot, under its sky, and on something.
+    for (const [name, { plan: one }] of Object.entries(THINGS)) for (const style of ["japanese", "dark", "ice"]) {
+      const blocks = buildPlan(cleanPlan({ ...one, style }));
+      assert(blocks.length > 300, `${name} ${style}`);
+      assert(blocks.every(([x, y, z]) => x >= 0 && x < 22 && z >= 0 && z < 22 && y >= -4 && y < 24), `${name} ${style} out of the plot`);
+    }
   }
 };
 assert.equal(parse({ id: "x".repeat(20), from: "evil <a>" }).came, "");

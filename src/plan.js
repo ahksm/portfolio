@@ -189,16 +189,16 @@ const buildingIn = (text) => RU_TYPE.some(([type, words]) => BUILDINGS.includes(
 const sculpture = (list, extra = {}) => ({ type: "sculpture", shapes: list, ...extra });
 export const THINGS = {
   phallus: {
-    words: /(?<![а-яё])х[уy][йяеёию]|(?<![а-яё])член(?![а-яё]*ств)|пенис|фалл|писюн|пипис|(?<![а-яё])елд[аеуы]|залуп|\b(dick|cock|penis|phallus|dong|willy|wiener)/,
+    words: /(?<![а-яё])х[уy][йяеёию]|(?<![а-яё])член(?![а-яё]*ств)|пенис|фалл|писюн|пипис|(?<![а-яё])елд[аеуы]|залуп|\b(dicks?|cocks?|penis(es)?|phallus|dongs?|willy|wiener)\b/,
     plan: { style: "japanese", ground: "moss", parts: [sculpture([{ rod: [0, 2, 0, 0, 12, 0, 2.5], m: "skin" }, { egg: [0, 13, 0, 3, 2.5, 3], m: "pink" }, { ball: [-2.5, 2, 1, 2.5], m: "skin" }, { ball: [2.5, 2, 1, 2.5], m: "skin" }]), { type: "lanterns" }, { type: "torii" }, { type: "tree", kind: "sakura", at: "nw" }] }
   },
   breasts: {
     words: /сиськ|сисек|сисеч|(?<![а-яё])сиси(?![а-яё])|титьк|титек|(?<![а-яё])грудь|(?<![а-яё])груди(?![а-яё])|\b(boob|tits|titties|breast)/,
-    plan: { style: "sakura", ground: "moss", parts: [sculpture([{ box: [-6, 0, -3, 6, 10, 0], m: "skin" }, { ball: [-3, 6, 1, 3], m: "skin" }, { ball: [3, 6, 1, 3], m: "skin" }, { ball: [-3, 6, 4, 0.5], m: "pink" }, { ball: [3, 6, 4, 0.5], m: "pink" }]), { type: "tree", kind: "sakura" }, { type: "lanterns" }] }
+    plan: { style: "sakura", ground: "moss", parts: [sculpture([{ box: [-6.5, 0, -2.5, 6.5, 1, 2.5], m: "skin" }, { ball: [-3.5, 5, 0, 3.5], m: "skin" }, { ball: [3.5, 5, 0, 3.5], m: "skin" }, { egg: [-3.5, 5, 3, 2, 2, 1], m: "red" }, { egg: [3.5, 5, 3, 2, 2, 1], m: "red" }, { rod: [-1, 6, 2.5, 1, 6, 2.5, 0.5], m: "red" }]), { type: "tree", kind: "sakura" }, { type: "lanterns" }] }
   },
   butt: {
     words: /(?<![а-яё])жоп|(?<![а-яё])поп[аеуыо](?![а-яё])|(?<![а-яё])попк(?!орн)|попочк|задниц|ягодиц|\b(ass|arse|butt|booty|bum)\b/,
-    plan: { style: "sakura", ground: "moss", parts: [sculpture([{ ball: [-3, 7, 0, 3.5], m: "skin" }, { ball: [3, 7, 0, 3.5], m: "skin" }, { rod: [-3, 0, -0.5, -3, 4, -0.5, 2], m: "skin" }, { rod: [3, 0, -0.5, 3, 4, -0.5, 2], m: "skin" }, { box: [-6, 10, -3, 6, 13, 2], m: "skin" }, { box: [-6, 10, -3, 6, 10, 3], m: "red" }, { box: [0, 4, 2, 0, 9, 4], m: "air" }]), { type: "tree", kind: "sakura" }, { type: "lanterns" }] }
+    plan: { style: "sakura", ground: "moss", parts: [sculpture([{ egg: [0, 12, -1, 4.5, 3.5, 3], m: "skin" }, { ball: [-2.5, 6.5, 0.5, 4], m: "skin" }, { ball: [2.5, 6.5, 0.5, 4], m: "skin" }, { rod: [-2.5, 0, 0, -2.5, 4, 0.5, 2.5], m: "skin" }, { rod: [2.5, 0, 0, 2.5, 4, 0.5, 2.5], m: "skin" }, { box: [-0.5, 3.5, 1.5, 0.5, 9.5, 6], m: "air" }, { egg: [0, 10, -0.5, 5, 0.5, 3.5], m: "red" }]), { type: "tree", kind: "sakura" }, { type: "lanterns" }] }
   },
   strip: {
     words: /стрип|(?<![а-яё])шест(?![а-яё])|\b(strip ?club|stripper|pole ?danc)/,

@@ -87,9 +87,9 @@ const STYLE = {
     window: "glass_pane", wood: "birch", frame: true, boxes: true, hang: "lantern", lamp: "post", inside: "library", tree: "oak", leaves: "flowering_azalea_leaves", flowers: ["allium", "lily_of_the_valley", "azure_bluet", "short_grass", "pink_petals"], roofs: "cone", round: true
   },
   dark: {
-    ground: { podzol: 3, coarse_dirt: 2, grass_block: 2, mud: 1 }, path: { deepslate_tiles: 2, cobbled_deepslate: 2, gravel: 1 }, stones: "cobbled_deepslate", base: { cobbled_deepslate: 3, deepslate_bricks: 2, cracked_deepslate_bricks: 1 }, baseCut: "deepslate_brick",
+    ground: { podzol: 2, grass_block: 3, moss_block: 1, coarse_dirt: 1 }, path: { deepslate_tiles: 2, cobbled_deepslate: 2, gravel: 1 }, stones: "cobbled_deepslate", base: { cobbled_deepslate: 3, deepslate_bricks: 2, cracked_deepslate_bricks: 1 }, baseCut: "deepslate_brick",
     wall: { deepslate_bricks: 4, cracked_deepslate_bricks: 1, deepslate_tiles: 1 }, post: "dark_oak_log", beam: "stripped_dark_oak_log", floor: "dark_oak_planks", roof: "deepslate_tile", eave: "polished_blackstone_brick", ridge: "blackstone",
-    window: "purple_stained_glass_pane", wood: "dark_oak", band: "polished_deepslate", hang: "soul_lantern", lamp: "soul", inside: "library", tree: "dead", leaves: "dark_oak_leaves", flowers: ["fern", "dead_bush", "wither_rose", "large_fern"], roofs: "gable", round: true
+    window: "purple_stained_glass_pane", wood: "dark_oak", band: "polished_deepslate", hang: "lantern", lamp: "post", inside: "library", tree: "dark_oak", leaves: "dark_oak_leaves", flowers: ["fern", "large_fern", "lily_of_the_valley", "short_grass"], roofs: "gable", round: true
   },
   ocean: {
     ground: { sand: 5, gravel: 1, clay: 1 }, path: { prismarine_bricks: 2, dark_prismarine: 1 }, stones: "prismarine", base: { prismarine_bricks: 3, prismarine: 2, dark_prismarine: 1 }, baseCut: "prismarine_brick",
@@ -220,6 +220,7 @@ const TREE_KINDS = {
   spruce: { log: "spruce_log", leaves: "spruce_leaves", height: [7, 10], cone: true },
   pine: { log: "spruce_log", leaves: "spruce_leaves", height: [5, 7], pads: true },
   palm: { log: "jungle_log", leaves: "jungle_leaves", height: [6, 8], palm: true },
+  dark_oak: { log: "dark_oak_log", leaves: "dark_oak_leaves", height: [4, 6], crown: 3, flat: 0.8 },
   crimson: { log: "crimson_stem", leaves: "nether_wart_block", height: [5, 7], crown: 2.4, flat: 0.8, light: "shroomlight" },
   dead: { log: "dark_oak_log", leaves: null, height: [5, 7], dead: true }
 };
@@ -513,7 +514,10 @@ function roofFor(g, s, roof, { x0, z0, x1, z1, yTop, footprint, court, wall }) {
 function tower(g, s, part, cx, cz, y, roof = part.roof) {
   const w = part.w ?? 5, floors = Math.max(2, part.floors ?? 3), r = w / 2, round = s.round && w >= 5;
   const wall = g.mix(s.frame ? s.base : s.wall, 5), base = g.mix(s.base, 6); // plaster between beams makes a poor tower
-  const room = Math.min(TOP - 6, y + floors * 4);
+  const kind = roof ?? (s.name === "japanese" || s.name === "sakura" ? "pagoda" : s.name === "modern" || s.name === "desert" ? "flat" : s.round ? "cone" : "hip");
+  // As high as asked, but low enough for its whole roof: one cut off by the sky read as a tower never finished.
+  const lift = kind === "flat" || kind === "battlement" ? 2 : Math.round((r + 1) * (kind === "cone" ? 1.6 : 1)) + 1;
+  const room = Math.min(TOP - lift - 1, y + floors * 4);
   const inside = (x, z) => (round ? Math.hypot(x - cx, z - cz) <= r - 0.3 : Math.abs(x - cx) <= Math.floor(r) && Math.abs(z - cz) <= Math.floor(r));
   const shell = (x, z) => inside(x, z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !inside(x + a, z + b));
   const x0 = Math.floor(cx - r - 1), x1 = Math.ceil(cx + r + 1), z0 = Math.floor(cz - r - 1), z1 = Math.ceil(cz + r + 1);
@@ -530,7 +534,6 @@ function tower(g, s, part, cx, cz, y, roof = part.roof) {
   // A ladder inside and a light at every floor.
   for (let yy = y + 1; yy <= room; yy += 1) { const lz = Math.round(cz - r) + 1; if (inside(Math.round(cx), lz)) { g.set(Math.round(cx), yy, lz, "ladder[facing=south]"); } }
   for (let f = 0; f < floors; f += 1) { const ly = y + f * 4 + 3; if (ly < room) g.put(Math.round(cx) + 1, ly, Math.round(cz), s.lamp === "soul" ? "soul_lantern[hanging=true]" : "lantern[hanging=true]"); }
-  const kind = roof ?? (s.name === "japanese" || s.name === "sakura" ? "pagoda" : s.name === "modern" || s.name === "desert" ? "flat" : s.round ? "cone" : "hip");
   if (kind === "battlement" || kind === "flat") {
     for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) {
       const out = Math.max(Math.abs(x - cx), Math.abs(z - cz)), edge = round ? Math.abs(Math.hypot(x - cx, z - cz) - (r + 0.5)) < 0.6 : out === Math.floor(r) + 1;
@@ -551,7 +554,8 @@ function tower(g, s, part, cx, cz, y, roof = part.roof) {
   const peak = Math.max(...heights.values());
   roofOver(g, heights, s.roof, { floor: room + 1, fill: (x, yy, z) => (inside(x, z) ? full(s.roof) : undefined), cap: s.ridge });
   if (peak + 1 <= TOP) g.set(Math.round(cx), Math.min(TOP, peak + 1), Math.round(cz), s.name === "japanese" || s.name === "sakura" ? "lightning_rod" : `${s.wood}_fence`);
-  if (s.hang && heights.size) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const hx = Math.round(cx + a * (r + 0.5)), hz = Math.round(cz + b * (r + 0.5)); if (!inside(hx, hz)) lantern(g, hx, room, hz, s.hang, true); }
+  // One lantern under the eave in front and one behind: two side by side looked like eyes.
+  if (s.hang && heights.size) for (const b of [1, -1]) { const hx = Math.round(cx), hz = Math.round(cz + b * (r + 0.6)); if (!inside(hx, hz)) lantern(g, hx, room, hz, s.hang, true); }
   return { top: peak };
 }
 
@@ -870,6 +874,43 @@ function statue(g, s, part, cx, cz, y, room, least = 0) {
   return { x0: x0 - 1, z0: z0 - 1, x1: x1 + 1, z1: z1 + 1, top: y + made.h, door: [cx, y, z1 + 2] };
 }
 
+// ---------- A part turned a quarter round ----------
+
+// Where every side goes when a part is turned: "left" turns a door that looks south to the east, "right" to the west.
+const QUARTER = { left: { north: "west", west: "south", south: "east", east: "north" }, right: { north: "east", east: "south", south: "west", west: "north" } };
+/** A state turned a quarter round: its facing, its axis and the sides it joins turn, the rest stays; the order of its words is kept alphabetical, as everywhere here. */
+function turned(state, way) {
+  if (!state || !state.includes("[")) return state;
+  const map = QUARTER[way];
+  return state.replace(/\[(.*)\]$/, (_, props) => `[${props.split(",").map((pair) => {
+    const [k, v] = pair.split("=");
+    if (k === "facing") return `facing=${map[v] ?? v}`;
+    if (k === "axis") return `axis=${v === "x" ? "z" : v === "z" ? "x" : v}`;
+    return map[k] ? `${map[k]}=${v}` : pair;
+  }).sort().join(",")}]`);
+}
+
+/**
+ * A house beside the main one that faces the path: built looking south in a grid of its own, then turned. box: the
+ * columns it may take with its eaves; way "left" puts its door on the east side of the box, "right" on the west.
+ * Returns its door on the ground, or null when the box is too small for a room inside.
+ */
+function sideHouse(g, s, part, box, way, keep) {
+  const wl = box.z1 - box.z0 - 1, dl = box.x1 - box.x0 - 1; // its front runs along z, its depth along x
+  if (wl < 7 || dl < 7) return null;
+  const own = new Grid(g.seed + 7), hw = Math.min(wl, part.w ?? 9), shift = Math.floor((wl - hw) / 2); // in the middle of its box
+  const made = house(own, s, { ...part, type: "house", w: hw, d: 7, floors: Math.min(part.floors ?? 1, 2) }, 1, 1, 0);
+  const at = (lx, lz) => (way === "left" ? [box.x0 + lz, box.z0 + shift + hw + 1 - lx] : [box.x1 - lz, box.z0 + shift + lx]);
+  for (const [cell, { state }] of own.cells) {
+    const [lx, y, lz] = cell.split(",").map(Number), [x, z] = at(lx, lz);
+    if (keep(x, z) && y >= 0) continue; // the path stays clear
+    if (x >= box.x0 && x <= box.x1 && z >= box.z0 && z <= box.z1) g.set(x, y, z, turned(state, way));
+    else if (state && y >= 0) g.put(x, y, z, turned(state, way));
+  }
+  const [dx, , dz] = made.door, [x, z] = at(dx, dz);
+  return [x, 0, z];
+}
+
 // ---------- The plot ----------
 
 /** Every block of a plan: [[x, y, z, state], ...] in the order they should appear. */
@@ -912,12 +953,16 @@ export function build(given) {
     dome: [(main.w ?? 9) + 2, (main.w ?? 9) + 2], pyramid: [main.w ?? 15, main.w ?? 15]
   }[main.type] : null;
   if (main) {
-    const ov = main.type === "house" || main.type === "atrium" ? (s.overhang ?? 1) + 1 : 1;
+    // A castle keeps three blocks from the rim: its corner towers stand out over its walls with their roofs, and one cut by
+    // the edge of the plot looked unfinished.
+    const ov = main.type === "house" || main.type === "atrium" ? (s.overhang ?? 1) + 1 : main.type === "castle" ? 3 : 1;
     let [w, d] = mainSize;
     w = Math.min(w, W - ov * 2); d = Math.min(d, D - ov * 2 - (main.type === "castle" ? 0 : 3));
-    if (beside && main.type === "house") { w = Math.min(w, 13); d = Math.min(d, 12 - ov * 2); main.at = "north"; }
+    // With houses beside it the main one keeps to the back, its eaves over the rim, and leaves the front to them.
+    if (beside && main.type === "house") { w = Math.min(w, 13); d = Math.min(d, 7); main.at = "north"; }
     if (main.type === "house" || main.type === "atrium") { main.w = w; main.d = d; }
-    const [x0, z0] = placeAt(main.at, w, d, ov);
+    let [x0, z0] = placeAt(main.at, w, d, ov);
+    if (beside && main.type === "house") z0 = Math.max(1, ov - 1);
     mainBox = { x0, z0, x1: x0 + w - 1, z1: z0 + d - 1 };
     if (rockHeight) {
       // The cliff: a little wider than what stands on it, its sides broken and steep.
@@ -974,8 +1019,29 @@ export function build(given) {
   };
   const SPOTS = ["sw", "se", "west", "east", "nw", "ne"];
   const near = { ...s, overhang: 1 }; // side buildings keep their eaves short: there is little room
+  // Houses beside the main one stand in front of it on both sides of the path, their doors to the path: the east side
+  // first, as the lectern looks in from the south-west.
+  const sides = [];
+  const keepPath = (x) => Math.abs(x - 11) <= 1;
   for (const part of parts) {
-    if (part === main || !BUILDINGS.includes(part.type) || part.type === "castle") continue;
+    if (part === main || !mainBox || !(part.type === "house" || part.type === "atrium") || sides.length >= 2) continue;
+    const wanted = /w/.test(part.at ?? "") ? "west" : /e/.test(part.at ?? "") ? "east" : null;
+    const side = [wanted, "east", "west"].find((one) => one && !sides.includes(one));
+    let top = 0;
+    for (let z = 0; z < D; z += 1) for (let x = side === "east" ? 13 : 0; x <= (side === "east" ? W - 1 : 8); x += 1) if (used.has(`${x},${z}`)) top = z + 1;
+    const box = side === "east" ? { x0: W - 9, z0: top, x1: W - 1, z1: D - 2 } : { x0: 0, z0: top, x1: 8, z1: D - 2 };
+    if (!free(box.x0, box.z0, box.x1, box.z1)) continue;
+    const door = sideHouse(g, near, part, box, side === "east" ? "right" : "left", (x) => keepPath(x));
+    if (!door) continue;
+    sides.push(side);
+    take(box.x0, box.z0, box.x1, box.z1);
+    part.placed = true;
+    // A way of stones from its door to the path.
+    const pathMix = g.mix(s.path, 26);
+    for (let x = Math.min(door[0], 11); x <= Math.max(door[0], 11); x += 1) if (!keepPath(x) && g.empty(x, 0, door[2])) g.set(x, -1, door[2], pathMix(x, -1, door[2]));
+  }
+  for (const part of parts) {
+    if (part === main || part.placed || !BUILDINGS.includes(part.type) || part.type === "castle") continue;
     if (part.type === "tower" && mainBox) {
       // A tower stands at a corner of the main building, touching it, where that corner is free of other towers.
       const at = [part.at, "nw", "ne", "sw", "se"].find((one) => ["nw", "ne", "sw", "se"].includes(one) && !used.has(`tower${one}`));
@@ -1038,19 +1104,21 @@ export function build(given) {
   if (pondPart || bridgePart || groundName === "water") {
     let pw = groundName === "water" ? 9 : Math.min(pondPart?.w ?? 6, 9);
     const pd = groundName === "water" ? Math.max(3, D - pathEnd - 2) : Math.min(pondPart?.d ?? 4, 6);
-    const room = D - 1 - pathEnd;
-    const zTop = Math.max(pathEnd + 1, D - 2 - pd), zEnd = Math.min(D - 2, zTop + pd - 1);
-    // Water only where nothing stands: beside the path, the side asked for first, narrower if it must be.
+    // Water only where nothing stands: beside the path, the side asked for first, narrower if it must be, and further
+    // from the door if the eaves of the house come down to its first rows (without that a bridge was left out).
+    let zTop = 0, zEnd = 0, x0 = null;
     const dry = (a, b) => { for (let x = a - 1; x <= b + 1; x += 1) for (let z = zTop - 1; z <= zEnd + 1; z += 1) if (Math.abs(x - px) > 1 && (x < 1 || x > W - 2 || used.has(`${x},${z}`))) return false; return true; };
-    let x0 = null;
-    for (const width of [pw, pw - 2, 4]) {
-      const west = Math.max(1, px - 3 - width + 1), east = px + 3, wanted = pondPart?.at?.includes("w") || pondPart?.at === "west";
-      const tries = bridgePart ? [px - Math.floor(width / 2)] : wanted ? [west, east] : [east, west];
-      x0 = tries.find((a) => a + width - 1 <= W - 2 && (bridgePart ? a - 1 >= 1 : a > px + 1 || a + width - 1 < px - 1) && dry(a, a + width - 1)) ?? null;
-      if (x0 !== null) { pw = width; break; }
+    find: for (let top = Math.max(pathEnd + 1, D - 2 - pd); top <= D - 4; top += 1) {
+      zTop = top; zEnd = Math.min(D - 2, top + pd - 1);
+      for (const width of [pw, pw - 2, 4]) {
+        const west = Math.max(1, px - 3 - width + 1), east = px + 3, wanted = pondPart?.at?.includes("w") || pondPart?.at === "west";
+        const tries = bridgePart ? [px - Math.floor(width / 2)] : wanted ? [west, east] : [east, west];
+        x0 = tries.find((a) => a + width - 1 <= W - 2 && (bridgePart ? a - 1 >= 1 : a > px + 1 || a + width - 1 < px - 1) && dry(a, a + width - 1)) ?? null;
+        if (x0 !== null) { pw = width; break find; }
+      }
     }
-    if (room >= 3 && x0 !== null) {
-      const x1 = Math.min(W - 2, x0 + pw - 1), z1 = Math.min(D - 2, zTop + pd - 1);
+    if (x0 !== null) {
+      const x1 = Math.min(W - 2, x0 + pw - 1), z1 = zEnd;
       // A pond with a ragged shore, or for a modern house a pool with a straight white rim.
       const inPond = s.modern ? (x, z) => x >= x0 && x <= x1 && z >= zTop && z <= z1 : (x, z) => { const rx = (x1 - x0) / 2 + 0.6, rz = (z1 - zTop) / 2 + 0.6, mx = (x0 + x1) / 2, mz = (zTop + z1) / 2; return ((x - mx) / rx) ** 2 + ((z - mz) / rz) ** 2 <= 1; };
       const edge = s.modern ? () => "smooth_quartz" : g.mix({ [s.stones]: 3, mossy_cobblestone: 1, [s.base ? Object.keys(s.base)[0] : "stone"]: 1 }, 18);

@@ -55,7 +55,7 @@ export default {
     }
     if (pathname === "/api/own") return line(request, env, ctx);
     if (pathname === "/api/scores") {
-      return request.method === "GET" ? scores(env) : new Response(null, { status: 405, headers: { Allow: "GET" } });
+      return request.method === "GET" ? scores(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
     if (pathname === "/api/watch/suggested") {
       return request.method === "GET" ? suggested(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });

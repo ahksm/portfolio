@@ -24,6 +24,7 @@ const TEXT = {
   offline: { en: "The list did not load. Try again later.", ru: "Список не загрузился. Попробуйте позже." },
   theirs: { en: "Suggested by visitors", ru: "Советуют посетители" },
   noTheirs: { en: "Nothing here yet.", ru: "Пока здесь пусто." },
+  adult: { en: "Player 18+ #%s", ru: "Игрок 18+ #%s" }, hidden: { en: "Player #%s", ru: "Игрок #%s" }, // names the AI has marked
   suggest: { en: "Suggest a title", ru: "Предложить тайтл" },
   title: { en: "Title", ru: "Название" }, comment: { en: "Comment, if you like", ru: "Комментарий, если хотите" },
   why: { en: "Suggestions come to me first. One shows up on the site only after I approve it.", ru: "Предложения сначала приходят мне. На сайте предложение появится, только если я его одобрю." },
@@ -52,6 +53,8 @@ const titles = () => (loading ??= fetch("./data/watchlist.json").then((answer) =
   .catch((error) => { loading = null; throw error; }));
 const nameOf = (item) => (settings.lang === "ru" ? item.ru : item.en);
 const fill = (text, a, b) => pick(text).replace("%s", a).replace("%n", b);
+// A name the AI has marked comes masked (worker/watch.js), unless this browser is 18+; the visitor's own is theirs.
+const nick = (row) => (!row.mask ? row.nick : who.tag && row.mask.tag === who.tag ? who.name : fill(row.mask.adult ? TEXT.adult : TEXT.hidden, row.mask.tag));
 // "Watching · season 8, episode 9"
 const stateOf = (item) => [pick(TEXT[item.status]), [item.season && fill(TEXT.season, item.season), item.episode && fill(TEXT.episode, item.episode)].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
 
@@ -108,7 +111,7 @@ export function watchlist(game) {
         ...(rows.length ? rows.map((row) => el("p", { className: "watch-their" },
           el("span", { className: "watch-name", textContent: row.title }),
           ...(row.comment && (settings.lang === "ru" || !CYRILLIC.test(row.comment)) ? [el("span", { className: "gray", textContent: row.comment })] : []),
-          ...(row.nick ? [el("span", { className: "watch-nick gray", textContent: `— ${row.nick}` })] : []))) : [el("p", { className: "gray", textContent: pick(TEXT.noTheirs) })]));
+          ...(row.nick ? [el("span", { className: "watch-nick gray", textContent: `— ${nick(row)}` })] : []))) : [el("p", { className: "gray", textContent: pick(TEXT.noTheirs) })]));
     }
     mark();
     if (items) show();
@@ -117,7 +120,7 @@ export function watchlist(game) {
       ready().then(() => { if (gui.screen === "watchlist") { show(); scroll.scrollTop = scrolled; } }, () => { count.textContent = pick(TEXT.offline); });
     }
     showTheirs();
-    call("/api/watch/suggested").then((answer) => {
+    call(settings.adult ? "/api/watch/suggested?adult=1" : "/api/watch/suggested").then((answer) => {
       if (answer?.status !== 200 || !Array.isArray(answer.data)) return;
       theirs = answer.data;
       if (gui.screen === "watchlist") showTheirs();

@@ -188,10 +188,35 @@ break it. So every button under its messages is a link to a page under `/admin/.
 
 - Under a visit: "Сменить ник" and "Все ники" (`worker/rename.js`). The new name obeys the rules of a name a visitor picks,
   the old one cannot be taken again, and the visitor's page takes the new name within a minute with a notice in the chat.
+  "Все ники" shows what the AI has said of each name and has a button "Разобрать ники ИИ" (`/admin/nicks`): it asks the AI
+  about every name from before, ten at a press, and presses again by itself until none is left.
 - Visitors may suggest a title for the watchlist (`worker/watch.js`): `POST /api/watch/suggest { title, comment, lang }`
   -> `{ ok: true }`, 400 or 429; the owner gets "Одобрить" / "Отклонить"; `GET /api/watch/suggested` lists what he has approved.
 
-The tables `renames` and `watch_suggestions` are made by the Worker itself when they are first needed.
+The tables `renames`, `watch_suggestions` and `nicks`, and the column `players.rated`, are made by the Worker itself when they
+are first needed.
+
+## Nicknames and 18+
+
+An AI looks at every new or changed nickname (`worker/nick.js`, called from `rate()` in `worker/players.js`): the owner's own
+model first, then Qwen and Gemma of Workers AI, with a short English question that wants `{"class": ...}` back.
+
+- `ok`: as it is.
+- `adult` (swearing, sexual, crude): the name is kept and the visitor plays with it as usual. Everybody else sees
+  "Игрок 18+ #tag" / "Player 18+ #tag" in the tables and under watchlist suggestions, unless their browser shows 18+; the
+  owner's message about a visit shows the real name with "(18+)".
+- `refused` (slurs, hate against a group, a real person with an insult, threats, crimes): the name is not taken and the
+  visitor is asked for another. An old name refused later is shown as "Player #tag" to everybody, and the visitor's page asks
+  for a new one.
+
+The answer is kept by the name as it is compared (table `nicks`), so a name is asked about once; names from before are asked
+about when they are next shown. When no model answers, a list of words decides and the name is asked about again an hour
+later; the sure part of that list also overrules a model that says `ok`. Questions are limited: 8 a minute from one address
+(`NICK_LIMIT`), and a day 10 to Qwen, 40 to the cloud, 600 in all, because the cloud's free share is the talk's as well.
+
+Whether a browser shows 18+ is `localStorage.voxelAdult === "1"`, set only after the visitor has said "I am 18 or older"
+(Options, "Show 18+"); every part that shows 18+ things reads that key itself (`ADULT` in `src/settings.js`). The tables then
+ask `/api/scores?adult=1`. `shown()` in `worker/players.js` is the one place that decides what others see of a name.
 
 ## The glass cases
 

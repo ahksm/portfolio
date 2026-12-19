@@ -1,11 +1,13 @@
 // The name of the player and the tables of the best results: the question at the first entrance, the screen
 // with the tables, a board by every mini-game, and the table at the side after a game.
-//   game.scores.top(id) -> [[name, result], ...], the best first
+//   game.scores.top(id) -> [[name, result], ...], the best first, names as this visitor may see them
+// A name the AI has marked for adults comes as "Player 18+ #tag" unless this browser has said it is 18 or older
+// (settings.adult); the visitor's own name is always theirs.
 import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
 import { TABLES } from "../places.js";
 import { progress } from "../progress.js";
-import { onChange } from "../settings.js";
+import { onChange, settings } from "../settings.js";
 import { call, check, forget, onRenamed, recall, recalled, shape, take, who } from "../who.js";
 
 const GAMES = ["parkour", "dropper", "tntrun", "range"];
@@ -27,11 +29,13 @@ const TEXT = {
   more: { en: "All leaderboards", ru: "Все рекорды" },
   renamed: { en: "Your nickname has been changed to %s", ru: "Ваш ник изменён на %s" }
 };
+// What others' marked names look like: for adults, and refused ones from before the AI was asked.
+const MASK = { adult: { en: "Player 18+ #%s", ru: "Игрок 18+ #%s" }, hidden: { en: "Player #%s", ru: "Игрок #%s" } };
 const WRONG = {
   shape: { en: "2 to 16 letters, digits or _", ru: "От 2 до 16 букв, цифр или _" },
   taken: { en: "Somebody already has this one", ru: "Этот ник уже занят" },
   reserved: { en: "This one belongs to the server", ru: "Этот ник занят сервером" },
-  rude: { en: "Not with that nickname", ru: "С таким ником не пустим" },
+  rude: { en: "This nickname won't do. Please choose another one.", ru: "Такой ник не подойдёт. Выберите другой." },
   slow: { en: "Too many tries, wait a minute", ru: "Слишком часто, подождите минуту" },
   offline: { en: "The server is not answering", ru: "Сервер не отвечает" }
 };
@@ -41,12 +45,13 @@ export function leaderboards(game) {
   const { gui, interact } = game;
   let tables = {}, at = -Infinity, chosen = GAMES[0];
   const def = (id) => game.games.def(id), name = (id) => pick(def(id).name), shown = (id, result) => def(id).show(result);
-  const top = (id) => tables[id] ?? [];
+  const player = ([them, result, mask]) => [!mask ? them : who.tag && mask.tag === who.tag ? who.name : pick(mask.adult ? MASK.adult : MASK.hidden).replace("%s", mask.tag), result];
+  const top = (id) => (tables[id] ?? []).map(player);
 
   async function refresh(force) {
     if (!force && performance.now() - at < 60000) return;
     at = performance.now();
-    const answer = await call("/api/scores");
+    const answer = await call(settings.adult ? "/api/scores?adult=1" : "/api/scores");
     if (answer?.status !== 200) { at = -Infinity; return; }
     tables = answer.data;
     redraw();
@@ -71,7 +76,7 @@ export function leaderboards(game) {
     gui.chat(span(pick(TEXT.unnamed), "gray"));
   });
   async function send(id, run, result) {
-    const answer = await call("/api/score", { game: id, run, result, key: who.key });
+    const answer = await call("/api/score", { game: id, run, result, key: who.key, adult: settings.adult || undefined });
     if (answer?.status !== 200) return;
     tables[id] = answer.data.top;
     redraw();
@@ -94,7 +99,7 @@ export function leaderboards(game) {
 
   let after = null; // what to do when there is an answer: to go into the world, or back to the screen before
   gui.addScreen("name", ({ el, button }) => {
-    const first = !who.name, input = el("input", { className: "text-field", type: "text", maxLength: 16, value: who.name, autocomplete: "nickname", spellcheck: false, enterKeyHint: "go", ariaLabel: pick(TEXT.change) });
+    const first = !who.name, input = el("input", { className: "text-field", type: "text", maxLength: 16, value: who.refused ? "" : who.name, autocomplete: "nickname", spellcheck: false, enterKeyHint: "go", ariaLabel: pick(TEXT.change) });
     for (const name of ["autocapitalize", "autocorrect"]) input.setAttribute(name, "off");
     const problem = el("p", { className: "problem", role: "status" });
     const say = (reason) => { problem.textContent = reason ? pick(WRONG[reason]) : ""; };
@@ -113,6 +118,7 @@ export function leaderboards(game) {
       leave();
     }
     input.oninput = () => say(null);
+    if (who.refused) say("rude");
     let sure = false;
     const erase = button(pick(TEXT.erase), async () => {
       if (!sure) { sure = true; erase.textContent = pick(TEXT.sure); return; }
@@ -127,18 +133,19 @@ export function leaderboards(game) {
     queueMicrotask(() => { input.focus(); input.select(); });
     return [form];
   });
-  // Before the world opens: there is no playing without a name, and a name once given is not asked for again.
-  // Returns true if the way into the world has been taken over: by the question, or by waiting a moment for the
-  // server, which may remember a name this browser has lost.
+  // Before the world opens: there is no playing without a name, and a name once given is not asked for again, unless
+  // the AI has refused it since. Returns true if the way into the world has been taken over: by the question, or by
+  // waiting a moment for the server, which may remember a name this browser has lost.
   let waited = false;
+  const named = () => who.name && !who.refused;
   game.askName = (enter) => {
-    if (who.name || navigator.webdriver && !window.askName) return false;
+    if (named() || navigator.webdriver && !window.askName) return false;
     after = enter;
     if (!waited) {
       waited = true;
       Promise.race([recalled, new Promise((done) => window.setTimeout(done, 1500))]).then(() => {
         if (!gui.atTitle || after !== enter) return;
-        if (who.name) { after = null; enter(); } else gui.open("name");
+        if (named()) { after = null; enter(); } else gui.open("name");
       });
       return true;
     }
@@ -197,6 +204,8 @@ export function leaderboards(game) {
 
   game.scores = { top, open, refresh };
   onChange("lang", redraw);
+  let shown18 = settings.adult;
+  onChange("adult", (adult) => { if (adult !== shown18) { shown18 = adult; refresh(true); } });
   game.on("entered", () => refresh());
   if (!navigator.webdriver || window.askName) {
     recall();

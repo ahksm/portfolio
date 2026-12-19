@@ -19,13 +19,28 @@ function load() {
 
 export const settings = { ...defaults, ...load() };
 if (typeof settings.snow === "boolean") settings.snow = settings.snow ? "light" : "off"; // saved before there was light snow
+delete settings.adult;
+
+// Whether this browser may see what the AI has marked 18+ (nicknames, builds): localStorage "voxelAdult" is "1" only after
+// the visitor has said they are 18 or older (the options, src/gui.js). Every part that shows such things reads that key
+// itself, so it is kept apart from the other settings: settings.adult reads it, setSetting("adult", true | false) writes it.
+export const ADULT = "voxelAdult";
+Object.defineProperty(settings, "adult", { enumerable: false, get: () => { try { return localStorage.getItem(ADULT) === "1"; } catch { return false; } } });
+const told = (key, value) => { for (const fn of listeners.get(key) ?? []) fn(value); };
 
 export function setSetting(key, value) {
   if (settings[key] === value) return;
+  if (key === "adult") {
+    try { localStorage.setItem(ADULT, value ? "1" : "0"); } catch { /* private mode */ }
+    told(key, settings.adult);
+    return;
+  }
   settings[key] = value;
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode */ }
-  for (const fn of listeners.get(key) ?? []) fn(value);
+  told(key, value);
 }
+// Another tab has changed it.
+window.addEventListener("storage", (event) => { if (event.key === ADULT) told("adult", settings.adult); });
 
 export function onChange(key, fn) {
   if (!listeners.has(key)) listeners.set(key, new Set());

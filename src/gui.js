@@ -193,6 +193,12 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     return node;
   }
   const allayButton = (className) => cycle("allay", ["on", "off"], (v) => `${t("options.allay")}: ${t(`options.${v}`)}`, className);
+  // 18+ is off until the visitor has said they are 18 or older; off again in one tap.
+  const adultLabel = () => `${t("options.adult")}: ${t(settings.adult ? "options.on" : "options.off")}`;
+  function adultButton() {
+    const node = button(adultLabel(), () => { if (settings.adult) { setSetting("adult", false); node.textContent = adultLabel(); } else open("adult"); });
+    return node;
+  }
   const snowButton = (className) => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`, className);
 
   // A phone is put into full screen by the first touch, where that is possible at all.
@@ -258,6 +264,11 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       ];
     },
 
+    adult: () => [el("div", { className: "menu-ask" },
+      el("h2", { textContent: t("adult.ask") }),
+      el("p", { className: "address", textContent: t("adult.text") }),
+      el("div", { className: "menu-buttons" }, button(t("adult.yes"), () => { setSetting("adult", true); back(); }, { className: "half" }), button(t("adult.no"), back, { className: "half" })))],
+
     quit: () => [el("div", { className: "menu-ask" },
       el("h2", { textContent: t("quit.ask") }),
       el("p", { className: "address", textContent: t("quit.text") }),
@@ -292,6 +303,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         allayButton(),
         cycle("voice", ["on", "off"], (v) => `${t("options.voice")}: ${t(`options.${v}`)}`),
         ...nick().map(([label, run]) => button(label, run)),
+        adultButton(),
         cycle("lang", ["en", "ru"], () => t("options.language")),
         opens("controls", t("options.controls")),
         fullScreenButton(),

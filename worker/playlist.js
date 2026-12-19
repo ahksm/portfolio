@@ -58,9 +58,10 @@ export async function playlist(request, env, ctx) {
   const cached = await caches.default.match(key);
   const last = cached ? await cached.json().catch(() => null) : null;
 
+  let why = "";
   const renew = async () => {
     let data = null;
-    try { data = await read(fetch); } catch (error) { console.warn("playlist:", error.message); }
+    try { data = await read(fetch); } catch (error) { why = String(error.message).slice(0, 80); console.warn("playlist:", why); }
     const good = data ?? last;
     if (good) {
       const due = Date.now() + (data ? FRESH : RETRY);
@@ -76,5 +77,5 @@ export async function playlist(request, env, ctx) {
   const renewal = renew();
   ctx.waitUntil(renewal); // finish even if the visitor has stopped waiting
   const data = await renewal;
-  return data ? answer(data) : Response.json({ error: "Yandex Music is unavailable" }, { status: 502, headers: { "Cache-Control": "no-store" } });
+  return data ? answer(data) : Response.json({ error: "Yandex Music is unavailable", why }, { status: 502, headers: { "Cache-Control": "no-store" } });
 }

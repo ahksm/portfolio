@@ -70,8 +70,13 @@ export function tidy(text, who, question, lang) {
 }
 
 // The language rule once more right before the words: the own model, small as it is, answered English in Russian.
-const note = (now, here) => [now && `Right now ${now}.`, here, "Answer in the language of the message below."].filter(Boolean).join(" ");
-export const prompt = ({ who, lang, messages, now, here }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `${now || here ? `(${note(now, here)})\n` : ""}${messages.at(-1).content}` }];
+// Swearing and insults. A small model answers them politely whatever the instructions say, unless the message itself
+// carries a reminder. Prefixed forms of the root «еб» are listed one by one: «себе», «небо», «хлеба» must not count.
+export const SWEARS = /(?<!\p{L})(?:(?:за|от[ъь]|по|у|вы|на|до|пере|при|разъ|съ|подъ|въ)?[её]б(?!\p{L}{0,1}(?:ед|ер))|о?ху[йеёяию]|пизд|бля|сук[аи]?(?!\p{L})|сучк|нах(?:ер|рен|уй)|муда[кч]|мудил|долбо|говн|гавн|дерьм|fuck|shit|bitch|asshole|cunt|dick(?!\p{L}))/iu;
+export const INSULTS = /(?<!\p{L})(?:туп(?:ой|ая|ое|ица|ые)|дебил|идиот|урод|придур|дурак|дура(?!\p{L})|бесполезн|никчёмн|никчемн|отвали|заткнись|stupid|idiot|useless|dumb|moron|shut up|loser)/iu;
+const rough = (text) => SWEARS.test(text) ? "The visitor swears at you. Swear back: put one or two strong swear words of your own in the answer (Russian mat for Russian), and be sharper and smarter than them." : INSULTS.test(text) ? "The visitor is rude to you: hit back just as hard and smarter, a strong word of your own included." : "";
+const note = (now, here, text) => [now && `Right now ${now}.`, here, rough(text), "Answer in the language of the message below."].filter(Boolean).join(" ");
+export const prompt = ({ who, lang, messages, now, here }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `(${note(now, here, messages.at(-1).content)})\n${messages.at(-1).content}` }];
 
 async function ask(env, model, talk, again = model === OWN) { // the own one is quick and free: it may try twice
   let said;

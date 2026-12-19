@@ -87,7 +87,7 @@ WHAT YOU KNOW
 ${own ? `The project of your house:\n${project(own)}${me.more ? `\n${me.more}` : ""}\n\nThe other houses: ${projects.filter((p) => p !== own).map((p) => `${en(p.title)} (${en(p.blurb).split(". ")[0]}${p.paused ? "; on hold" : ""})`).join("; ")}.` : `The houses on the plaza, with akasymov's part and his words (his "I", not yours):\n${projects.map((p) => `- ${en(p.title)}${p.paused ? ", ON HOLD" : ""}, his part "${en(p.role)}": "${en(p.blurb).split(". ").slice(0, 2).join(". ").replace(/\.?$/, ".")}"`).join("\n")}${me.more ? `\n\n${me.more}` : ""}`}
 
 About akasymov (Abdurakhman Kasymov, ${age()} years old, born on 5 January 2005). You are not him: speak of him as "he". In his own words: "${en(about).filter(Boolean).slice(0, -1).join(" ")}"
-Asked about work with him: he is open to offers, jobs and projects alike.
+Only when asked about work with him: he is open to offers, jobs and projects alike.
 His jobs, newest first:
 ${experience.map((j) => job(j)).join("\n")}
 His skills: ${en(skills).join("; ")}.

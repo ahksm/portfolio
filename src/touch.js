@@ -54,7 +54,7 @@ export function onTap(node, fn) {
  * hold: where on the screen a finger rests ({ x, y } in pixels) or null. Whoever does something with it sets hold.used.
  */
 export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) {
-  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, hold: null, show, setReading, setFlying, setRiding };
+  const state = { x: 0, y: 0, jump: false, sneak: false, down: false, sprint: false, hold: null, show, stop, setReading, setFlying, setRiding };
   const loaded = []; // keeps the pressed sprites in memory, so the first press does not flicker
 
   function sprite(name) {
@@ -76,9 +76,11 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
     return node;
   }
 
-  // Calls down/move/up for one finger at a time and keeps it until it is lifted.
+  // Calls down/move/up for one finger at a time and keeps it until it is lifted, or until stop() forgets it.
+  const fingers = [];
   function finger(node, { down, move, up }) {
     let id = null;
+    fingers.push(() => { id = null; });
     node.addEventListener("pointerdown", (event) => {
       if (id !== null) return;
       id = event.pointerId;
@@ -216,6 +218,16 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
   for (const name of ["blur", "pagehide", "visibilitychange"]) window.addEventListener(name, () => { state.jump = state.down = false; rest(); }, true);
 
   function show(visible = true) { root.hidden = !visible; }
+  // The chat takes the screen: whatever the fingers held lets go, as the keys of a computer do, and a thumb left on the
+  // pad no longer walks or looks around while one types. Sneaking stays, it is a switch.
+  function stop() {
+    fingers.forEach((forget) => forget());
+    start = null;
+    letGo();
+    state.jump = state.down = false;
+    for (const node of root.querySelectorAll(".pressed")) node.classList.remove("pressed");
+    rest();
+  }
   // pages of the open panel, 0 = none. It draws its own arrows and cross.
   function setReading(pages) {
     root.classList.toggle("reading", pages > 0);

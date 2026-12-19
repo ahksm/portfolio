@@ -995,18 +995,27 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .touch-exit { left: auto; right: calc(var(--right) + 8px); bottom: calc(var(--px) * 46 + var(--bottom)); transform: none; }
 }
 
-/* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. */
-.touch .chat.open { display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); }
+/* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. Its letters are never
+   below 16px, the size of the line, so that the last words can be read beside it on any phone. --below: the home bar,
+   unless the keys lie over it. */
+.touch .chat.open { --below: var(--bottom); display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); font-size: max(16px, var(--px) * 8); line-height: max(18px, var(--px) * 9); }
+.touch .chat.keyboard { --below: 0px; }
+/* Behind it the world goes on, without the hotbar and the hearts showing through. Toasts stay: on a phone they are
+   the only place an advancement is told, and the cross is no longer under them. */
+.touch.chatting :is(.hud, .hud *) { visibility: hidden; }
 .chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(44px + var(--px) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
 .chat-leave { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; line-height: calc(44px - var(--px) * 6); }
-.low .chat-head { height: 0; padding: 0; border: 0; z-index: 2; }
+/* Low: no title; the cross stands at the left end of the line, where the thumb is anyway. */
+.low .chat-head { height: 0; padding: 0; border: 0; position: static; }
 .low .chat-head h2 { display: none; }
-.low .chat-leave { left: auto; right: 2px; bottom: auto; top: calc(4px + var(--top)); opacity: 0.85; }
+.low .chat-leave { left: calc(var(--left) + 4px); bottom: calc(4px + var(--below)); z-index: 1; }
+.touch .low .chat-form { padding-left: 52px; }
+.touch .open.low .chat-log { mask-image: linear-gradient(transparent, #000 12px); } /* a line cut at the top fades out instead */
 .touch .open .chat-log { position: static; flex: 1; width: 100%; max-height: none; min-height: 0; padding: calc(var(--px) * 2) 0; touch-action: pan-y; }
 .touch .open .chat-log p { background: none; padding-bottom: calc(var(--px) * 1); }
 .touch .open .chat-log .tappable { padding-top: 7px; padding-bottom: 7px; }
 .touch .open .chat-link { padding: 12px 0; }
-.touch .chat-form { position: static; flex: none; display: flex; gap: 4px; height: auto; padding: 4px 4px calc(4px + var(--bottom)); background: rgba(0, 0, 0, 0.6); }
+.touch .chat-form { position: static; flex: none; display: flex; gap: 4px; height: auto; padding: 4px 4px calc(4px + var(--below, var(--bottom))); background: rgba(0, 0, 0, 0.6); }
 .touch .chat-field { --dot: max(2px, var(--px)); position: relative; inset: auto; flex: 1; height: 44px; border: var(--px) solid #a0a0a0; background: #000; }
 .touch .chat-field input,
 .touch .chat-mirror { line-height: calc(44px - var(--px) * 2); left: calc(var(--dot) * 4); width: calc(100% - var(--dot) * 8); } /* 16px or more, or an iPhone zooms in */

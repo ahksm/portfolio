@@ -60,6 +60,7 @@ What the build does (`work/build-site.mjs`):
 | The sections that can be opened | `SECTIONS` in `src/main.js` |
 | Places one can teleport to: hotbar, compass, `/tp` | `WARPS` in `src/places.js` |
 | What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
+| What the allay tells, aloud and in the chat, where the visitor arrives | `TEXT` and `HOUSE` in `src/features/tour.js` |
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
 | Advancements | `src/progress.js`; `gui.award("id")` gives one |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
@@ -87,6 +88,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
+| `src/speech.js` | the allay's voice: the browser's speech synthesis, silent where there is none |
 | `src/blocksounds.js` | which sound every block has |
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |

@@ -272,6 +272,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         cycle("time", ["day", "night"], (v) => `${t("options.time")}: ${t(`options.time.${v}`)}`),
         snowButton(),
         allayButton(),
+        cycle("voice", ["on", "off"], (v) => `${t("options.voice")}: ${t(`options.${v}`)}`),
         ...nick().map(([label, run]) => button(label, run)),
         cycle("lang", ["en", "ru"], () => t("options.language")),
         opens("controls", t("options.controls")),

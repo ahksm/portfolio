@@ -48,7 +48,10 @@ What the build does (`work/build-site.mjs`):
 - serves all heavy files from `/a/<hash>/…`, so browsers may keep them for a year and still see every
   change. The code keeps saying `./assets/…`; the build rewrites it and stops if an address is missed;
 - turns the pictures in `assets/portfolio/` into WebP, so replacing a PNG is enough;
-- saves a snapshot of the public GitHub activity for when GitHub does not answer.
+- saves a snapshot of the public GitHub activity for when GitHub does not answer;
+- writes the simple mode (`work/simple-site.mjs`): the portfolio as one plain page without the game, `/simple/` in Russian
+  and `/en/simple/` in English, and for search engines and AI assistants `/llms.txt`, `/llms-full.txt` and `/sitemap.xml`.
+  `npm start` makes them on every request; `node work/check-simple.mjs` builds them into a temporary folder and checks them.
 
 ## Change the content
 
@@ -64,8 +67,15 @@ What the build does (`work/build-site.mjs`):
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
 | Advancements | `src/progress.js`; `gui.award("id")` gives one |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
+| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
+| Who may crawl the site | `robots.txt` |
+| The watchlist: the cinema, `/watchlist`, the simple page | `data/watchlist.json` |
 
 A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
+
+The watchlist is `data/watchlist.json`, one title per line. To change a status, edit `"status"` on its line: `"watching"`,
+`"planned"` or `"watched"`; for "watching" put the season and episode in `"season"` and `"episode"` (a number or `null`).
+Keep the lines in the order watching, planned, watched, then run `node work/check-simple.mjs`, which checks the file.
 
 ## Files
 
@@ -85,7 +95,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
 | `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
 | `src/particles.js` | the game's particles, fireworks included |
-| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`) |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/speech.js` | the allay's voice: the browser's speech synthesis, silent where there is none |
@@ -93,7 +103,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
 | `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
-| `worker/` | the Cloudflare Worker: `/api/github` and the 404 answer |
+| `worker/` | the Cloudflare Worker: `/api/...`, the owner's pages under `/admin/...` and the 404 answer |
 | `work/` | tools: asset download, font, world import, map, build |
 | `work/music/` | the scores of the music and the scripts that render them |
 
@@ -166,6 +176,20 @@ was asked for.
 The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
 the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is
 `worker/visits.js`; both use the D1 tables of `worker/migrations/`.
+
+## The owner's buttons
+
+The bot that writes to akasymov takes no updates: another program of his reads them with `getUpdates`, and a webhook would
+break it. So every button under its messages is a link to a page under `/admin/...` that only the Worker can sign
+(`worker/admin.js`: an HMAC over the action, its parameters and an expiry of 14 days, with a key derived from
+`TELEGRAM_TOKEN`). Opening a link only shows what would happen; the button on the page does it.
+
+- Under a visit: "Сменить ник" and "Все ники" (`worker/rename.js`). The new name obeys the rules of a name a visitor picks,
+  the old one cannot be taken again, and the visitor's page takes the new name within a minute with a notice in the chat.
+- Visitors may suggest a title for the watchlist (`worker/watch.js`): `POST /api/watch/suggest { title, comment, lang }`
+  -> `{ ok: true }`, 400 or 429; the owner gets "Одобрить" / "Отклонить"; `GET /api/watch/suggested` lists what he has approved.
+
+The tables `renames` and `watch_suggestions` are made by the Worker itself when they are first needed.
 
 ## The glass cases
 

@@ -1,6 +1,9 @@
-// Tries the Worker's talk and visits in Node: the database is SQLite in memory, the models are stand-ins.
+// Tries the Worker's talk, visits, the owner's signed pages and the watchlist suggestions in Node: the database is
+// SQLite in memory, the models and Telegram are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { link, opened } from "../worker/admin.js";
 import { deedsIn } from "../worker/deeds.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -8,18 +11,26 @@ import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
+import { clean } from "../worker/watch.js";
 
 function database() {
   const db = new DatabaseSync(":memory:");
   const all = new URL("../worker/migrations/", import.meta.url);
   for (const file of readdirSync(all).sort()) db.exec(readFileSync(new URL(file, all), "utf8"));
+  const reads = /^\s*(SELECT|WITH)\b|\bRETURNING\b/i.test.bind(/^\s*(SELECT|WITH)\b|\bRETURNING\b/i);
   const prepare = (sql) => {
     const run = (values) => ({
-      first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: async () => db.prepare(sql).run(...values)
+      first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: async () => db.prepare(sql).run(...values),
+      now: () => (reads(sql) ? { results: db.prepare(sql).all(...values) } : db.prepare(sql).run(...values))
     });
     return { ...run([]), bind: (...values) => run(values) };
   };
-  return { prepare, batch: (all) => Promise.all(all.map((s) => s.run())), db };
+  // As in D1, a batch is one transaction.
+  const batch = async (all) => {
+    db.exec("BEGIN");
+    try { const results = all.map((statement) => statement.now()); db.exec("COMMIT"); return results; } catch (failure) { db.exec("ROLLBACK"); throw failure; }
+  };
+  return { prepare, batch, db };
 }
 const models = (behaviour) => ({ calls: [], async run(model) { const name = model.includes("qwen") ? "qwen" : "gemma"; this.calls.push(name); return behaviour[name](); } });
 const says = (content, ms = 0) => () => new Promise((done) => { setTimeout(() => done({ choices: [{ message: { content } }] }), ms); });
@@ -27,6 +38,20 @@ const fails = () => async () => { throw new Error("3040: Capacity temporarily ex
 const one = { who: "smari", lang: "ru", messages: [{ role: "user", content: "привет" }] };
 const post = (path, body, headers = {}) => new Request(`https://akasymov.com${path}`, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { Origin: "https://akasymov.com", "User-Agent": "Mozilla/5.0 (Linux; Android 16) Chrome/143.0 Mobile Safari/537.36", "CF-Connecting-IP": "192.0.2.1", ...headers } });
 async function call(env, request) { const waits = [], answer = await worker.fetch(request, env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits); return answer; }
+// Telegram as a stand-in: every call is written down and answered with a new message.
+async function telegram(run) {
+  const sent = [], real = globalThis.fetch;
+  let id = 100;
+  globalThis.fetch = async (url, { body }) => { sent.push([url.split("/").at(-1), JSON.parse(body)]); id += 1; return Response.json({ ok: true, result: { message_id: id } }); };
+  try { await run(sent); } finally { globalThis.fetch = real; }
+}
+const TOKEN = "123456:stand-in", owner = () => ({ DB: database(), TELEGRAM_TOKEN: TOKEN, TELEGRAM_CHAT: "1" });
+const open = (url, form, headers = {}) => new Request(url, form ? { method: "POST", body: new URLSearchParams(form), headers: { Origin: "https://akasymov.com", ...headers } } : {});
+const page = async (answer) => [answer.status, await answer.text()];
+const idOf = (key) => createHash("sha256").update(key).digest("hex");
+const join = async (env, name) => (await (await call(env, post("/api/player", { name }))).json()).key;
+const urls = (message) => message.reply_markup.inline_keyboard.flat().map(({ text, url }) => [text, url]);
+const plain = (rows) => JSON.parse(JSON.stringify(rows));
 
 const tests = {
   "everybody has instructions in both languages"() {
@@ -137,6 +162,185 @@ const tests = {
     add.run("old", Date.now() - 91 * 864e5); add.run("new", Date.now() - 864e5);
     const waits = []; worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
     assert.deepEqual(db.prepare("SELECT id FROM visits").all().map(({ id }) => id), ["new"]);
+    const idea = db.prepare("INSERT INTO watch_suggestions (title, created, status, decided) VALUES (?, 1, ?, ?)");
+    idea.run("old no", "rejected", Date.now() - 91 * 864e5); idea.run("new no", "rejected", Date.now()); idea.run("old yes", "approved", Date.now() - 91 * 864e5);
+    idea.run("old maybe", "pending", null); db.prepare("INSERT INTO watch_suggestions (title, created) VALUES ('new maybe', ?)").run(Date.now());
+    const again = []; worker.scheduled({}, env, { waitUntil: (p) => again.push(p) }); await Promise.all(again);
+    assert.deepEqual(db.prepare("SELECT title FROM watch_suggestions ORDER BY id").all().map(({ title }) => title), ["new no", "old yes", "new maybe"]);
+  },
+  async "owner's links are signed, expire and cannot be forged"() {
+    const env = { TELEGRAM_TOKEN: TOKEN }, p = "f".repeat(64), v = "c".repeat(20);
+    const url = await link(env, "rename", { v, p });
+    assert.match(url, /^https:\/\/akasymov\.com\/admin\/rename\?p=f{64}&v=c{20}&until=\d+&sig=[\w-]{43}$/);
+    const good = await opened(env, new URL(url)), days = (good.until * 1000 - Date.now()) / 864e5;
+    assert.equal(good.action, "rename"); assert.deepEqual(good.params, { p, v }); assert(days > 13.9 && days < 14.1, days);
+    assert.equal(await link(env, "rename", { p, v }), url, "the same buttons within the hour");
+    const changed = (from, to) => opened(env, new URL(url.replace(from, to)));
+    for (const [from, to] of [["p=f", "p=e"], ["/rename?", "/players?"], [/until=\d+/, `until=${good.until + 3600}`], [/.$/, url.endsWith("A") ? "B" : "A"], ["&v=", "&x=1&v="], ["&v=", `&p=${p}&v=`], ["sig=", "sig=x&sig="]]) {
+      assert.equal((await changed(from, to)).error, "forged", `${from} -> ${to}`);
+    }
+    assert.equal((await changed(/&sig=.*$/, "")).error, "unsigned");
+    assert.equal((await opened({ TELEGRAM_TOKEN: "654321:another" }, new URL(url))).error, "forged");
+    assert.equal((await opened({}, new URL(url))).error, "unsigned");
+    const old = await link(env, "players", {}, { until: Math.floor(Date.now() / 1000) - 1 });
+    assert.equal((await opened(env, new URL(old))).error, "expired");
+    assert.equal((await opened(env, new URL(old.replace("/players?", "/rename?")))).error, "forged", "a forgery is not called old");
+    await assert.rejects(link({}, "players")); await assert.rejects(link(env, "../x"));
+    // The same through the Worker.
+    assert.equal((await call(env, open(url.replace("p=f", "p=e")))).status, 403);
+    assert.equal((await call(env, open(old))).status, 410);
+    assert.equal((await call(env, open(await link(env, "nothing")))).status, 404);
+    assert.equal((await call(env, new Request(url, { method: "PUT" }))).status, 405);
+    assert.equal((await call(env, open("https://akasymov.com/admin/players"))).status, 403);
+  },
+  async "the owner renames a visitor everywhere"() {
+    await telegram(async (sent) => {
+      const env = owner(), { db } = env.DB, key = await join(env, "Troll_1"), id = idOf(key), cookie = { Cookie: `player=${key}` };
+      await join(env, "Nice_2");
+      db.prepare("INSERT INTO scores (player, game, result, at) VALUES (?, 'parkour', 900, 1)").run(id);
+      const visit = "e".repeat(20);
+      await call(env, post("/api/visit", { id: visit, played: true, seconds: 40, day: 1, lang: "ru" }, cookie));
+      assert.equal((await call(env, post("/api/watch/suggest", { title: "Dune", lang: "ru" }, cookie))).status, 200);
+      const told = sent.find(([method, data]) => method === "sendMessage" && /Troll_1 на сайте/.test(data.text));
+      assert(told, "the visit is told");
+      const buttons = Object.fromEntries(urls(told[1])), rename = buttons["Сменить ник"];
+      assert(buttons["Это я, не считать"] && buttons["Все ники"] && rename, Object.keys(buttons).join());
+      assert.deepEqual((await opened(env, new URL(rename))).params, { p: id, v: visit });
+
+      const [shown, html] = await page(await call(env, open(rename)));
+      assert.equal(shown, 200); assert.match(html, /Troll_1[\s\S]*<form method="post"[\s\S]*name="name"/);
+      assert.equal(db.prepare("SELECT name FROM players WHERE id = ?").get(id).name, "Troll_1", "opening the page changes nothing");
+      for (const [name, says] of [["Nice_2", /уже у другого/], ["a", /от 2 до 16/i], ["x<b>", /от 2 до 16/i], ["Admin_7", /занят сервером/], ["fuck_you", /фильтр/], ["Troll_1", /и так его/]]) {
+        const [status, text] = await page(await call(env, open(rename, { name })));
+        assert.equal(status, 422, name); assert.match(text, says, name);
+      }
+      assert.equal((await call(env, open(rename, { name: "Good_3" }, { Origin: "https://evil.example" }))).status, 403);
+      assert.equal(db.prepare("SELECT name FROM players WHERE id = ?").get(id).name, "Troll_1");
+      const before = sent.length;
+      const [status, text] = await page(await call(env, open(rename, { name: "Good_3" })));
+      assert.equal(status, 200); assert.match(text, /Troll_1 → <b>Good_3<\/b>/);
+      assert.equal(db.prepare("SELECT name FROM players WHERE id = ?").get(id).name, "Good_3");
+      assert.equal(db.prepare("SELECT player FROM visits WHERE id = ?").get(visit).player, "Good_3");
+      assert.equal(db.prepare("SELECT nick FROM watch_suggestions").get().nick, "Good_3");
+      assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/scores"))).json()).parkour, [["Good_3", 900]]);
+      const edited = sent.slice(before).find(([method]) => method === "editMessageText");
+      assert(edited && /Good_3 на сайте/.test(edited[1].text), "the message about the visit shows the new name");
+      // The visitor's page learns it.
+      const known = await (await call(env, post("/api/player", { key }))).json();
+      assert.equal(known.name, "Good_3"); assert(known.renamed > Date.now() - 60000, "renamed is told");
+      assert.equal((await (await call(env, post("/api/player", { key: await join(env, "Calm_4") }))).json()).renamed, undefined);
+      // The old name stays away, for everybody, in any letters; the new one is the visitor's own.
+      for (const name of ["Troll_1", "troll_1", "TROLL1"]) {
+        assert.equal((await call(env, post("/api/player", { name }))).status, 422, name);
+        assert.equal((await (await call(env, post("/api/player", { name, key }))).json()).error, "reserved", name);
+      }
+      assert.equal((await call(env, post("/api/player", { name: "good_3", key }))).status, 200);
+      assert.equal((await call(env, open(rename, { name: "GOOD_3" }))).status, 200, "the owner may change the letters only");
+      assert.equal((await call(env, post("/api/player", { name: "Good_3", key }))).status, 200, "and the visitor may change them back");
+      // Deleting oneself deletes the history, and the name on the suggestion.
+      await call(env, post("/api/player", { forget: true, key }));
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM renames").get().n, 0);
+      assert.deepEqual(plain(db.prepare("SELECT nick, visitor FROM watch_suggestions").get()), { nick: null, visitor: null });
+      assert.equal((await call(env, open(rename))).status, 404);
+    });
+  },
+  async "the list of nicknames opens a rename page for each"() {
+    await telegram(async () => {
+      const env = owner();
+      for (const name of ["Ann_1", "Bob_2", "Cat_3"]) await join(env, name);
+      env.DB.db.prepare("UPDATE players SET seen = seen + 1000 WHERE name = 'Bob_2'").run();
+      const answer = await call(env, open(await link(env, "players"))), html = await answer.text();
+      assert.equal(answer.status, 200);
+      assert.match(html, /Bob_2[\s\S]*Ann_1/, "the latest first");
+      const nonce = /script-src 'nonce-([^']+)'/.exec(answer.headers.get("Content-Security-Policy"))?.[1];
+      assert(nonce && html.includes(`<script nonce="${nonce}">`), "the filter may run, nothing else");
+      assert.equal((await call(env, open(await link(env, "players"), {}))).status, 405, "a list does nothing");
+      assert.equal(answer.headers.get("Referrer-Policy"), "no-referrer"); assert.equal(answer.headers.get("Cache-Control"), "no-store");
+      const links = [...html.matchAll(/href="([^"]+\/admin\/rename[^"]+)"/g)].map(([, href]) => href.replace(/&amp;/g, "&"));
+      assert.equal(links.length, 3);
+      for (const href of links) assert.equal((await opened(env, new URL(href))).action, "rename");
+      assert.match(await (await call(env, open(links[0]))).text(), /Сейчас: <b>Bob_2<\/b>/);
+      assert.match(await (await call(owner(), open(await link(env, "players")))).text(), /Пока никто/);
+    });
+  },
+  "suggestions lose links and markup"() {
+    for (const title of ["Mr. Robot", "S.W.A.T.", "Dune (2021)", "[REC]", "Ocean's Eleven", "Брат 2", "Wall-E"]) assert.equal(clean(title), title);
+    assert.equal(clean("<b>Dune</b>  https://evil.example/x www.spam.ru t.me/spam (spam.com) mail@spam.io @spam_bot"), "Dune");
+    assert.equal(clean("Tom & Jerry [see](https://x.y) *wow* `code`\u202e\n\tok"), "Tom & Jerry see wow code ok");
+    assert.equal(clean("x".repeat(61)), "");
+    const started = Date.now(); clean(`${"a.".repeat(1900)}${"[".repeat(50)}`); assert(Date.now() - started < 50, "long input stays quick");
+  },
+  async "suggestions are checked, limited and sent to the owner"() {
+    await telegram(async (sent) => {
+      const env = owner(), { db } = env.DB, key = await join(env, "Film_1"), cookie = { Cookie: `player=${key}` };
+      const suggest = (body, headers = cookie) => call(env, post("/api/watch/suggest", body, headers));
+      const reason = async (answer) => [answer.status, (await answer.json()).error];
+      assert.deepEqual(await reason(await suggest("{")), [400, "bad"]);
+      assert.deepEqual(await reason(await suggest({ comment: "x" })), [400, "title"]);
+      assert.deepEqual(await reason(await suggest({ title: "   " })), [400, "title"]);
+      assert.deepEqual(await reason(await suggest({ title: "https://spam.example" })), [400, "title"]);
+      assert.deepEqual(await reason(await suggest({ title: "я ".repeat(61) })), [400, "title"]);
+      assert.deepEqual(await reason(await suggest({ title: "ok", comment: "я ".repeat(251) })), [400, "comment"]);
+      assert.deepEqual(await reason(await suggest({ title: "ok", comment: 5 })), [400, "comment"]);
+      assert.equal((await suggest({ title: "ok" }, { ...cookie, Origin: "https://evil.example" })).status, 403);
+      assert.equal((await call(env, new Request("https://akasymov.com/api/watch/suggest"))).status, 405);
+      assert.equal((await call(env, post("/api/watch/suggested", {}))).status, 405);
+      assert.equal((await suggest({ title: "я ".repeat(60), comment: "я ".repeat(250) })).status, 200, "120 and 500 are allowed");
+      db.prepare("DELETE FROM watch_suggestions").run(); sent.length = 0;
+
+      const answer = await suggest({ title: "<b>Tom & Jerry</b> https://spam.example", comment: "Смешно & <i>правда</i> t.me/spam", lang: "ru" });
+      assert.deepEqual([answer.status, await answer.json()], [200, { ok: true }]);
+      assert.deepEqual(plain(db.prepare("SELECT title, comment, nick, status, lang FROM watch_suggestions").get()), { title: "Tom & Jerry", comment: "Смешно & правда", nick: "Film_1", status: "pending", lang: "ru" });
+      const [method, message] = sent[0], buttons = Object.fromEntries(urls(message));
+      assert.equal(method, "sendMessage"); assert.equal(message.parse_mode, "HTML");
+      assert.match(message.text, /«Tom &amp; Jerry»\nСмешно &amp; правда\n<i>От Film_1, на русском<\/i>/);
+      assert.deepEqual(Object.keys(buttons), ["Одобрить", "Отклонить"]);
+      const row = db.prepare("SELECT id, message FROM watch_suggestions").get();
+      assert.deepEqual((await opened(env, new URL(buttons["Одобрить"]))).params, { do: "approve", id: String(row.id) });
+      assert(row.message > 100, "the message is remembered, to be edited after the decision");
+      assert.equal((await suggest({ title: "tom & jerry" })).status, 200); assert.equal(sent.length, 1, "the same title waiting: told once");
+
+      for (let i = 2; i <= 5; i += 1) assert.equal((await suggest({ title: `Film ${i}` })).status, 200);
+      assert.deepEqual(await reason(await suggest({ title: "Film 6" })), [429, "limit"]);
+      for (let i = 1; i <= 10; i += 1) assert.equal((await suggest({ title: `Nameless ${i}` }, {})).status, 200, `nameless ${i}`);
+      assert.deepEqual(await reason(await suggest({ title: "Nameless 11" }, {})), [429, "limit"]);
+      assert.equal(db.prepare("SELECT nick FROM watch_suggestions WHERE title = 'Nameless 1'").get().nick, null);
+      assert.equal((await suggest({ title: "x" }, { Cookie: `player=${await join(env, "Other_2")}` })).status, 200, "another player has his own five");
+      db.prepare("UPDATE watch_suggestions SET created = created - 2 * 864e5 WHERE title LIKE 'Film%'").run();
+      assert.equal((await suggest({ title: "Film 7" })).status, 200, "a day later again");
+      for (let i = db.prepare("SELECT COUNT(*) AS n FROM watch_suggestions WHERE created > ?").get(Date.now() - 864e5).n; i < 50; i += 1) db.prepare("INSERT INTO watch_suggestions (title, created) VALUES ('x', ?)").run(Date.now());
+      assert.deepEqual(await reason(await suggest({ title: "Film 8" }, { Cookie: `player=${await join(env, "Third_3")}` })), [429, "limit"]);
+      assert.deepEqual(await reason(await call({ ...env, PLAYER_LIMIT: { limit: async () => ({ success: false }) } }, post("/api/watch/suggest", { title: "y" }))), [429, "slow"]);
+      const down = { prepare() { throw new Error("down"); }, batch: async () => { throw new Error("down"); } };
+      assert.deepEqual(await reason(await call({ ...env, DB: down }, post("/api/watch/suggest", { title: "y" }))), [503, "unavailable"]);
+      assert.equal((await call({ ...env, DB: down }, new Request("https://akasymov.com/api/watch/suggested"))).status, 503);
+    });
+  },
+  async "the owner approves or rejects, the site shows what he has approved"() {
+    await telegram(async (sent) => {
+      const env = owner(), { db } = env.DB, cookie = { Cookie: `player=${await join(env, "Film_1")}` };
+      for (const title of ["Dune", "Spam film"]) await call(env, post("/api/watch/suggest", { title, comment: title === "Dune" ? "Смотреть в кино" : "", lang: "en" }, cookie));
+      const [dune, spam] = sent.map(([, message]) => Object.fromEntries(urls(message)));
+      const list = async () => { const answer = await call(env, new Request("https://akasymov.com/api/watch/suggested")); return [answer.headers.get("Cache-Control"), plain(await answer.json())]; };
+      assert.deepEqual(await list(), ["public, max-age=60", []]);
+
+      const [status, html] = await page(await call(env, open(dune["Одобрить"])));
+      assert.equal(status, 200); assert.match(html, /«Dune»[\s\S]*Смотреть в кино[\s\S]*ждёт решения[\s\S]*<button type="submit">Одобрить/);
+      assert.equal(db.prepare("SELECT status FROM watch_suggestions WHERE id = 1").get().status, "pending", "opening the page decides nothing");
+      const done = await page(await call(env, open(dune["Одобрить"], {})));
+      assert.equal(done[0], 200); assert.match(done[1], /Одобрено/);
+      const edited = sent.find(([method, data]) => method === "editMessageText" && data.message_id === 101);
+      assert(edited && /<b>Одобрено<\/b>/.test(edited[1].text) && urls(edited[1]).length === 2, "the message tells the decision and keeps its buttons");
+      await call(env, open(spam["Отклонить"], {}));
+      const [, shown] = await list();
+      assert.equal(shown.length, 1); assert.deepEqual(Object.keys(shown[0]), ["id", "title", "comment", "nick", "created"]);
+      assert.deepEqual({ ...shown[0], created: 0 }, { id: 1, title: "Dune", comment: "Смотреть в кино", nick: "Film_1", created: 0 });
+      assert.match(await (await call(env, open(dune["Одобрить"]))).text(), /Уже одобрено/);
+      await call(env, open(dune["Отклонить"], {}));
+      assert.deepEqual((await list())[1], [], "changing his mind takes it off");
+      assert.equal((await call(env, open(await link(env, "watch", { id: 99, do: "approve" })))).status, 404);
+      assert.equal((await call(env, open(await link(env, "watch", { id: 1, do: "delete" })))).status, 404);
+    });
   }
 };
 assert.equal(parse({ id: "x".repeat(20), from: "evil <a>" }).came, "");

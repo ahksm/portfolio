@@ -25,6 +25,8 @@ export const WARPS = [
     name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "Cats live here. Give one a fish from the bowl and it will follow you.", ru: "Тут живут кошки. Дайте одной рыбу из миски, и она пойдёт за вами." } },
   { id: "garden", icon: "bamboo", feet: [38, 52.5, 29], yaw: 232, pitch: 14,
     name: { en: "Hot Spring", ru: "Горячий источник" }, text: { en: "Warm water at the edge of the island, with foxes sitting in it.", ru: "Тёплая вода на краю острова, в ней сидят лисы." } },
+  { id: "cinema", icon: "painting", feet: [-17, 49.5, -40], yaw: 90,
+    name: { en: "Cinema", ru: "Кинозал" }, text: { en: "My watchlist: anime, series and films I've watched, am watching or plan to watch.", ru: "Мой вотчлист: аниме, сериалы и фильмы — что посмотрел, что смотрю и что в планах." } },
   { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Forty jumps along the edge of the island and over the roofs to the tower, against the clock.", ru: "Сорок прыжков по краю острова и крышам до самой башни, на время." } },
   { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, -40], yaw: 180,
@@ -238,6 +240,14 @@ export const STAGE = {
     { "-2,53,-49": "fox_statue[facing=south]", "-4,53,-49": "bamboo[age=1,leaves=large]", "-4,54,-49": "bamboo[age=1,leaves=large]", "-5,53,-49": "bamboo[age=1,leaves=small]", "0,53,-49": "bamboo[age=1,leaves=small]", "1,53,-49": "andesite_wall", "1,54,-49": "andon", "-3,53,-48": "pink_petals[flower_amount=3,facing=east]", "-1,53,-48": "pink_petals[flower_amount=4,facing=north]", "-4,53,-48": "leaf_litter[segment_amount=2,facing=south]", "0,53,-48": "pink_petals[flower_amount=2,facing=west]" }, // a grove with a spirit in it
     { "-3,53,-49": "kotatsu_fruit[facing=south]", "-2,53,-49": "kotatsu_bare[facing=west]", "-2,53,-48": "kotatsu_snacks[facing=north]", "-3,53,-48": "kotatsu_tea[facing=east]", "-4,53,-49": "cushion_indigo", "-1,53,-48": "cushion_ochre", "1,53,-49": "andon", "-5,53,-49": "manga_a[facing=south]", "-5,54,-49": "bonsai[facing=south]", "0,53,-48": "cup_manga" } // winter at home
   ]
+};
+// The cinema of the watchlist (work/map/89-cinema.mjs, src/features/watchlist.js): a closed room between Montix and Anilay, the
+// door on the lane along Anilay's west wall. box: the outside corners; screen: the picture on the west wall; sign: the board over the door.
+export const CINEMA = {
+  box: [[-25, 49, -46], [-15, 58, -38]], door: { x: -15, z: [-41, -39] },
+  screen: { at: [-24.49, 53.6, -42], width: 7, height: 5, yaw: 270 },
+  sign: { at: [-14.49, 53, -40], width: 3, height: 1, yaw: 270 },
+  feet: [-17, 49.5, -40], yaw: 90
 };
 // Every campfire and where it burns: smoke, crackle, warm hands.
 export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-2, 53, 33]];

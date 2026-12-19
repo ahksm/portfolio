@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { loadAndParseConfig } from "@cloudflare/config";
 import { cleanBuildOutputDir, getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from "@cloudflare/build-output-utils";
 import { collect, complete } from "../worker/github.js";
+import { rootJsonLd, writeSimpleSite } from "./simple-site.mjs";
 
 const out = "dist";
 rmSync(out, { recursive: true, force: true });
@@ -119,6 +120,8 @@ for (const dir of versioned) {
 const base = `/a/${digest.digest("hex").slice(0, 10)}`;
 mkdirSync(`${out}${base}`, { recursive: true });
 for (const dir of versioned) renameSync(`${out}/assets/${dir}`, `${out}${base}/${dir}`);
+// The simple mode (/simple/, /en/simple/) and what search engines and AI assistants read: llms.txt, sitemap.xml.
+console.log(`simple mode: ${(await writeSimpleSite(out, base)).join(", ")}`);
 const address = (text) => text.replaceAll("./assets/portfolio/resume.pdf", "/resume.pdf").replace(new RegExp(`(?:\\.{1,2})?/assets/(${versioned.join("|")})\\b`, "g"), `${base}/$1`);
 
 const replaceOnce = (text, find, replacement) => {
@@ -126,6 +129,7 @@ const replaceOnce = (text, find, replacement) => {
   return text.replace(find, () => replacement);
 };
 pages["index.html"] = pages["index.html"].replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, "");
+pages["index.html"] = replaceOnce(pages["index.html"], "</head>", `  ${rootJsonLd()}\n  </head>`);
 for (const [name, text] of [["main.js", address(js)], ["styles.css", address(css)]]) {
   const file = name.replace(".", `.${hash(text)}.`);
   writeFileSync(`${out}/src/${file}`, text);

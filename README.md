@@ -45,7 +45,10 @@ What the build does (`work/build-site.mjs`):
 - serves all heavy files from `/a/<hash>/…`, so browsers may keep them for a year and still see every
   change. The code keeps saying `./assets/…`; the build rewrites it and stops if an address is missed;
 - turns the pictures in `assets/portfolio/` into WebP, so replacing a PNG is enough;
-- saves a snapshot of the public GitHub activity for when GitHub does not answer.
+- saves a snapshot of the public GitHub activity for when GitHub does not answer;
+- writes the simple mode (`work/simple-site.mjs`): the portfolio as one plain page without the game, `/simple/` in Russian
+  and `/en/simple/` in English, and for search engines and AI assistants `/llms.txt`, `/llms-full.txt` and `/sitemap.xml`.
+  `npm start` makes them on every request; `node work/check-simple.mjs` builds them into a temporary folder and checks them.
 
 ## Change the content
 
@@ -60,6 +63,8 @@ What the build does (`work/build-site.mjs`):
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
 | Advancements | `src/progress.js`; `gui.award("id")` gives one |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
+| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
+| Who may crawl the site | `robots.txt` |
 
 A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
 

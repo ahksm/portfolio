@@ -1056,6 +1056,14 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .adv-tab { display: none; }
 }
 
+/* A pause menu that would run off the window (gui.js marks it): the layout of low windows, and there without its heading. */
+.menu.tight .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
+.menu.tight .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
+@media (max-height: 479px) {
+  .menu.tight .pause-menu { --h: max(var(--px) * 20, 40px); row-gap: calc(var(--px) * 2); } /* 40px is still a finger */
+  .menu.tight .pause-menu h2 { display: none; }
+}
+
 /* ---------- Narrow windows (phones held upright), about 190 GUI pixels wide ---------- */
 
 @media (orientation: portrait) { .title-about .help { display: inline; } }

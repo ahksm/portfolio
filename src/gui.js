@@ -107,6 +107,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     menu.replaceChildren(...(SCREENS[name]?.() ?? []));
     document.body.classList.toggle("in-menu", !menu.hidden);
     scrollLabels(menu);
+    // A pause menu taller than the window (a row more for a game or for the simple mode) closes up as in low windows.
+    menu.classList.remove("tight");
+    const grid = menu.querySelector(".pause-menu");
+    if (grid && (grid.scrollHeight > grid.clientHeight + 1 || grid.getBoundingClientRect().bottom > window.innerHeight)) menu.classList.add("tight");
     $("#toasts").hidden = name !== null; // they would cover the buttons
     if (!name) nextToast();
     if (!menu.hidden) {
@@ -152,6 +156,9 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   let asked = "";
   function askLink(href) { asked = href; open("link"); }
   const resume = (className) => button(t("menu.resume"), () => openLink(portfolio.resume), { className });
+  // The simple mode: the portfolio as a plain page in the game's language (work/simple-site.mjs), in this tab.
+  const simplePage = () => (settings.lang === "ru" ? "/simple/" : "/en/simple/");
+  const simple = (className) => el("a", { className: `button ${className}`, href: simplePage(), textContent: t("title.simple"), onclick: () => { click(); linkOpened(simplePage()); } });
   const heading = (text) => el("h2", { className: "menu-title", textContent: text });
   const listBox = (props, ...rows) => el("div", { className: "menu-list" }, el("div", { className: "scroll", ...props }, ...rows));
   const footer = (...children) => el("div", { className: "menu-footer" }, ...children);
@@ -220,6 +227,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         opens("servers", t("menu.projects"), "half"),
         resume("half"),
         opens("options", t("menu.options"), "half"),
+        simple("wide"),
         opens("contact", t("menu.offers"), "half"), // where the game has "Open to LAN"
         musicButton(),
         snowButton("half"),
@@ -689,7 +697,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   $("#resume-button").href = portfolio.resume;
   $("#resume-button").onclick = () => { click(); linkOpened(portfolio.resume); };
   $("#quit-button").onclick = () => { click(); open("quit"); };
-  for (const [node, key] of [[playButton, "title.play"], [title.querySelector('[data-screen="servers"]'), "title.servers"]]) {
+  $("#simple-button").onclick = () => { click(); linkOpened(simplePage()); };
+  for (const [node, key] of [[playButton, "title.play"], [title.querySelector('[data-screen="servers"]'), "title.servers"], [$("#simple-button"), "title.simpleHelp"]]) {
     const say = (text) => { $("#title-about").textContent = text; };
     node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") say(t(key)); });
     node.addEventListener("focus", () => { if (node.matches(":focus-visible")) say(t(key)); });
@@ -706,6 +715,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     document.title = t("page.title");
     for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
     for (const node of document.querySelectorAll("[data-label]")) node.ariaLabel = t(node.dataset.label);
+    for (const node of document.querySelectorAll(".simple-link")) { node.href = simplePage(); node.hreflang = lang === "ru" ? "ru" : "en"; }
     $("#title-about").textContent = pick(portfolio.tagline);
     if (!title.hidden) document.fonts.ready.then(() => scrollLabels(title));
     pickSplash();

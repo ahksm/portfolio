@@ -964,18 +964,20 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 :is(.radio, .radio-mini) a:is(:hover, :focus-visible) { text-decoration: underline; outline: none; }
 .radio {
   right: calc(28px + var(--right));
-  top: 50%;
+  top: calc(var(--top) + 28px);
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: clamp(300px, 30vw, 400px);
-  /* Centred, it keeps clear of the hearts and the hotbar below and of as much above. */
-  max-height: calc(100vh - var(--px) * 90 - 48px);
+  /* From the top down to the hearts: room for the list. A toast of the game may cover its head for a moment. */
+  max-height: calc(100vh - var(--top) - 56px - var(--bottom) - var(--px) * 45);
   opacity: 0;
-  transform: translate(calc(100% + 60px), -50%);
+  transform: translateX(calc(100% + 60px));
   transition: transform 0.6s cubic-bezier(0.25, 0.5, 0.5, 1), opacity 0.6s ease;
 }
-.radio.in { opacity: 1; transform: translate(0, -50%); transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease; }
+.radio.in { opacity: 1; transform: none; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease; }
+.radio-scroll { display: contents; }
+.radio-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .radio header { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: -4px; }
 .radio-room { flex: 1; min-width: 0; color: #ffe27a; text-shadow: 2px 2px 0 #3f3815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :is(.radio-x, .radio-key.close) {
@@ -1052,7 +1054,8 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   display: flex;
   align-items: center;
   gap: 8px;
-  width: min(330px, 100vw - 56px - var(--left) - var(--right));
+  /* Right of the hunger bar, which ends 91 pixels of the interface right of the middle. */
+  width: clamp(220px, (100vw - var(--px) * 182) / 2 - 76px - var(--right), 330px);
 }
 .radio-mini-cover { width: 44px; height: 44px; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35); }
 .radio-mini-cover.blank { background-size: 32px; }
@@ -1063,9 +1066,11 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .radio-mini .radio-key.close { margin: 0 -6px 0 0; }
 /* On a phone the thumbs have the lower corners and the buttons the middle of the top edge: the panel takes the upper right, and
    ends above the button that uses the thing in the hand; what does not fit is scrolled. */
-.touch .radio { top: calc(var(--top) + 26px); gap: 6px; max-height: calc(100dvh - var(--top) - 26px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 74px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; width: min(380px, 50vw - var(--dot) * 18 - 66px - var(--right)); transform: translateX(calc(100% + 60px)); }
-.touch .radio.in { transform: none; }
-.touch .radio-list { min-height: 72px; max-height: 220px; }
+.touch .radio { top: calc(var(--top) + 26px); gap: 6px; max-height: calc(100dvh - var(--top) - 26px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 74px); width: min(380px, 50vw - var(--dot) * 18 - 66px - var(--right)); }
+.touch .radio-scroll { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.touch .radio-body { display: block; }
+.touch :is(.radio-scroll, .radio-body) > * + * { margin-top: 6px !important; }
+.touch .radio-list { max-height: none; overflow: visible; }
 /* Sideways there is room for the name and the buttons; the rest is scrolled to. */
 @media (orientation: landscape) and (max-height: 520px) {
   .touch .radio-cover { width: 40px; height: 40px; }
@@ -1083,6 +1088,8 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 /* With the menu open (Esc, to free the cursor) the panel steps aside to the room right of the buttons, 200 pixels of the
    interface wide. On a phone the buttons are pressed without the menu, which has the screen to itself. */
 .in-menu:not(.touch) .radio { width: clamp(240px, (100vw - var(--px) * 212) / 2 - 60px, 400px); }
+.in-menu:not(.touch) .radio-mini { width: clamp(200px, (100vw - var(--px) * 212) / 2 - 76px - var(--right), 330px); }
+.in-menu:not(.touch) .radio-mini-cover { display: none; } /* narrow there: the name matters more */
 .touch.in-menu :is(.radio, .radio-mini) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .radio, .radio.in { transition: opacity 0.3s ease; } .radio-fill { transition: none; } }
 

@@ -58,11 +58,12 @@ function models(map) {
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => tilt(box([2 + i * 1.5, 1, 3], [2.9 + i * 1.5, 11, 13], SLEEVES[(i * 5 + 2) % SLEEVES.length]), i < 4 ? 8 : -8, [2.4 + i * 1.5, 1, 8]))]);
 
   // ---- Outside ----
-  // A gramophone horn on an arm from a post, its mouth to the front; turned a little to one side or the other.
+  // A gramophone horn on an arm from a post, its mouth to the front; turned a little to one side or the other. wa_ in the name
+  // lets the snow fall past it (src/world.js), as it does past the furniture.
   const horn = [box([7, 6.2, 0], [9, 7.8, 3.4], "iron_block"), box([7.1, 6.1, 3.4], [8.9, 7.9, 6], "gold_block"), box([6.2, 5.2, 6], [9.8, 8.8, 8.6], "gold_block"),
     box([5, 4, 8.6], [11, 10, 11], "gold_block"), box([3.4, 2.4, 11], [12.6, 11.6, 13.4], "gold_block"), box([1.4, 0.4, 13.4], [14.6, 13.6, 15.4], "gold_block"),
     box([2.6, 1.6, 15.4], [13.4, 12.4, 15.5], "black_concrete", ["south"])];
-  for (const [name, angle] of [["records_horn_left", 45], ["records_horn_right", -45]]) make(name, horn.map((e) => ({ ...e, rotation: { origin: [8, 7, 0], axis: "y", angle } })));
+  for (const [name, angle] of [["wa_horn_left", 45], ["wa_horn_right", -45]]) make(name, horn.map((e) => ({ ...e, rotation: { origin: [8, 7, 0], axis: "y", angle } })));
   // A record as the crest in the curved gable over the door: black, a lighter groove, the red label, the hole.
   const round = (r, z, d, texture, sides) => [[r, r * 0.42], [r * 0.92, r * 0.62], [r * 0.78, r * 0.78], [r * 0.62, r * 0.92], [r * 0.42, r]].map(([w, h]) => box([8 - w, 8 - h, z], [8 + w, 8 + h, z + d], texture, sides));
   make("records_disc", [...round(7.4, 0, 1.2, "black_concrete"), ...round(5.2, 1.2, 0.1, "polished_deepslate", ["south"]), ...round(4.6, 1.3, 0.1, "black_concrete", ["south"]),
@@ -198,8 +199,8 @@ function porch(map) {
   for (const x of [22, 30]) map.set(x, F + 5, z, "wa_chochin_red");
   map.set(MIDDLE, F + 4, z - 1, "light[level=13]");
   // The horns on the corner posts, turned outwards a little.
-  map.set(W - 1, F + 4, z - 1, "records_horn_left[facing=north]");
-  map.set(E + 1, F + 4, z - 1, "records_horn_right[facing=north]");
+  map.set(W - 1, F + 4, z - 1, "wa_horn_left[facing=north]");
+  map.set(E + 1, F + 4, z - 1, "wa_horn_right[facing=north]");
 }
 
 // ---- The garden on the west side: raked gravel and moss, a stone lantern, a water basin, a small pine, bamboo at the edge ----

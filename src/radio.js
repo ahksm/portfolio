@@ -94,8 +94,9 @@ export function radio(game, { link, local = (text) => text }) {
   const playlistLink = anchor("radio-playlist");
   playlistLink.href = link;
   const credit = el("p", { className: "radio-credit" });
-  panel.append(head, now, el("div", { className: "radio-time" }, from, bar, to), el("div", { className: "radio-keys" }, ...Object.values(keys), loud), links, line, list,
-    el("footer", {}, playlistLink, credit));
+  // On a phone everything under the head scrolls as one; the panel itself does not, so that its frame is not cut off.
+  panel.append(head, el("div", { className: "radio-scroll" }, now, el("div", { className: "radio-time" }, from, bar, to),
+    el("div", { className: "radio-keys" }, ...Object.values(keys), loud), el("div", { className: "radio-body" }, links, line, list, el("footer", {}, playlistLink, credit))));
   document.body.append(panel);
 
   // ---- The small player outside ----
@@ -170,7 +171,12 @@ export function radio(game, { link, local = (text) => text }) {
     for (const row of list.querySelectorAll(".radio-row")) {
       const mine = row.dataset.id === playing;
       row.classList.toggle("now", mine);
-      if (mine && shown && !fresh) row.scrollIntoView?.({ block: "nearest" });
+      // Only where the list scrolls by itself: on a phone the whole panel scrolls, and the buttons would be scrolled away.
+      if (mine && shown && !fresh && list.scrollHeight > list.clientHeight) {
+        const top = row.offsetTop - list.offsetTop, bottom = top + row.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+      }
     }
   }
   function time() {

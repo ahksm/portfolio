@@ -255,19 +255,28 @@ them on paper, `render.py <folder of the Salamander Grand>` plays them into MP3 
 
 A small house by the lantern path to the hot spring (`work/map/91-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
 where the owner's Yandex Music playlist plays: the address is `links.music` in `src/portfolio.js`. `src/features/playlist.js`
-fills two boards, the name of the playlist with a link to it and the list of its tracks, and on the way in slides out a panel
-with Yandex's own player (`music.yandex.ru/iframe/playlists/<uuid>`); the game's music and the note blocks keep quiet until one
-leaves, and the player is taken away. Nothing of the audio passes through the site.
+fills two boards, the name of the playlist with a link to it and the list of its tracks; on the way in the player of
+`src/radio.js` slides out. It plays half a minute of every track, the preview that Apple and Deezer give to anybody, and links
+each track and the whole playlist to Yandex Music, where it can be heard in full. Yandex's own player was not used: it plays
+only to whoever is logged in there. The player goes on when the visitor leaves, as a small one in the lower right corner, until
+it is closed; while it plays, the game's music and the note blocks keep quiet. Its sound goes through the game's music channel,
+so the game's mute and music volume apply, and it starts only after a click on the page, as browsers want.
 
 `GET /api/playlist` (`worker/playlist.js`) reads the public playlist from `api.music.yandex.net/playlist/<uuid>`, without a
-login, and passes on only the name, the tracks (title, artists, length) and the revision. The answer is kept in the data
-centre's cache and renewed in the background after five minutes, so the owner's additions and removals show by themselves;
-if Yandex does not answer, the last good list stays for 30 days. `work/fixtures/yandex-playlist.json` is a real answer, cut
-to six tracks and without the account, for `node work/check-worker.mjs`.
+login, and passes on only the name, the tracks (title, artists, length, album and the address of its cover) and the revision.
+The answer is kept in the data centre's cache and renewed in the background after five minutes, so the owner's additions and
+removals show by themselves; if Yandex does not answer, the last good list stays for 30 days. `work/fixtures/yandex-playlist.json`
+is a real answer, cut to six tracks and without the account, for `node work/check-worker.mjs`.
 
-What Yandex does, as tried in December 2026: without Yandex Plus its player plays the 30 seconds of a track it gives as a
-preview and then offers Plus; it starts by itself only if the browser lets it (after a click on the page; Safari is stricter and was not tried),
-and even then not every time, so the panel says to press ▶ when it is silent.
+`GET /api/playlist/previews` (`worker/previews.js`) says which tracks have a preview. Every track is looked for once, in the
+iTunes Search API first and in Deezer's second, and is played only if the name, the artist, the version (sped up, slowed, live,
+remix...) and the length agree: no preview is better than a wrong song. The answers are kept in D1 (`previews`); a few new
+tracks are looked for at a time, after a visit and every 20 minutes. `work/build-site.mjs` looks for them too, from the
+computer that builds (`node work/match-previews.mjs` does only that), and keeps them in `assets/previews.json`, which goes into
+git and which the Worker falls back to when the catalogues turn Cloudflare away. Deezer signs its preview addresses for 15
+minutes, so for Deezer only the number of the track is kept and `GET /api/playlist/preview/<id>` leads to a fresh address.
+The sound itself comes to the browser from Apple and Deezer; the site keeps none of it. `work/fixtures/itunes-search.json` and
+`deezer-search.json` are real answers of both, cut short.
 
 ## Licences
 

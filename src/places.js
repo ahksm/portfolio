@@ -137,16 +137,34 @@ export const stationOf = (portfolio, { job, project }) => {
 // The signs that warn of the hole: block and the side one reads them from.
 export const NOTICES = [[-12, 50, 12, "north"], [-12, 50, 14, "west"]];
 
-// The straight way down from the plaza to the station (work/map/88-descent.mjs): the sign over its gate.
-export const DESCENT = { feet: [2, 49.5, -9], sign: { at: [3.49, 54, -9], width: 5, height: 1, yaw: 90 } };
-// Signposts: boards of one row for every direction; arrow: where it is for whoever reads it. Whoever clicks a row is led there.
+// The straight way down from the plaza to the station (work/map/88-descent.mjs): a small board nailed to the beam of its gate.
+export const DESCENT = { feet: [2, 49.5, -9], sign: { at: [3.38, 54, -9], width: 1.6, height: 0.5, yaw: 90 } };
+// Signposts where the ways part, as they stand in a street: a post with arrows and a lamp on top (work/map/88-guides.mjs).
+// at: the block of the post's foot. Every arrow: to: a place of WARPS, yaw: where its point looks (0 south, 90 west, 180 north,
+// 270 east, or half way between), up: its lower edge above the ground, long: from the middle of the post to the point.
+// The lowest arrows hang at 1.875, over the head of whoever walks below them. Whoever clicks an arrow is led there.
 export const GUIDES = [
-  { at: [-5, 52, -9.49], yaw: 0, width: 5, rows: [["right", "mine", { en: "Mine, skills", ru: "Шахта, навыки" }], ["right", "tntrun", { en: "TNT Run, commits", ru: "TNT Run, коммиты" }], ["up", "range", { en: "Snowball range", ru: "Снежный тир" }], ["down", "cats", { en: "Cats, tower", ru: "Коты, башня" }], ["left", "parkour", { en: "Parkour", ru: "Паркур" }]] },
-  { at: [16, 39.5, 0.49], yaw: 180, width: 5, rows: [["right", "mine", { en: "Cart: experience", ru: "Вагонетка: опыт" }], ["left", "forge", { en: "Skills", ru: "Навыки" }], ["right", "tntrun", { en: "TNT Run", ru: "TNT Run" }], ["right", "commits", { en: "Commits", ru: "Коммиты" }]] },
-  { at: [12.5, 37, -4.49], yaw: 0, width: 4, rows: [["down", "commits", { en: "Commits", ru: "Коммиты" }]] },
-  { at: [12.5, 38, 7.49], yaw: 180, width: 4, rows: [["down", "tntrun", { en: "TNT Run", ru: "TNT Run" }]] },
-  { at: [-5, 53, 18.51], yaw: 180, width: 5, rows: [["right", "dropper", { en: "Dropper", ru: "Дроппер" }], ["up", "cats", { en: "Cats, tower", ru: "Коты, башня" }], ["left", "garden", { en: "Hot spring", ru: "Источник" }]] }
+  { at: [-3, 50, -10], arrows: [ // on the plaza, where the bridge of the spawn comes down
+    { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "parkour", yaw: 90, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } },
+    { to: "tntrun", yaw: 270, up: 2.3125, long: 1.9, words: { en: "TNT Run, commits", ru: "TNT Run, коммиты" } }, { to: "range", yaw: 180, up: 2.3125, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
+    { to: "cats", yaw: 315, up: 1.875, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } }
+  ] },
+  { at: [14, 35, 1], arrows: [ // at the foot of the stair into the station
+    { to: "mine", yaw: 90, up: 2.3125, long: 1.9, words: { en: "Cart: experience", ru: "Вагонетка: опыт" } }, { to: "forge", yaw: 270, up: 2.3125, long: 1.6, words: { en: "Skills", ru: "Навыки" } },
+    { to: "commits", yaw: 135, up: 1.875, long: 1.6, words: { en: "Commits", ru: "Коммиты" } }, { to: "tntrun", yaw: 0, up: 1.875, long: 1.6, words: { en: "TNT Run", ru: "TNT Run" } }
+  ] },
+  { at: [-3, 50, 19], arrows: [ // beside the gate of the dropper, where the street meets the stairs of the spawn
+    { to: "dropper", yaw: 90, up: 2.3125, long: 1.6, words: { en: "Dropper", ru: "Дроппер" } }, { to: "cats", yaw: 270, up: 2.3125, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } },
+    { to: "parkour", yaw: 90, up: 1.875, long: 1.6, words: { en: "Parkour", ru: "Паркур" } }, { to: "garden", yaw: 270, up: 1.875, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }
+  ] }
 ];
+// The arrows in blocks: how high and thick the board is, how long its point, how thick the post it hangs on.
+export const ARROW = { high: 6 / 16, thick: 1.5 / 16, point: 3 / 16, post: 4 / 16 };
+// The middle of the board of an arrow (without its point), the length of that board and the way it points, [x, z] per block.
+export const arrowBoard = ({ at: [x, y, z] }, { yaw, up, long }) => {
+  const turn = (yaw * Math.PI) / 180, way = [-Math.sin(turn), Math.cos(turn)], from = ARROW.post / 2, length = long - ARROW.point - from, mid = from + length / 2;
+  return { mid: [x + way[0] * mid, y - 0.5 + up + ARROW.high / 2, z + way[1] * mid], length, way };
+};
 
 // The wall of commits: lower left corner of 53 x 7 blocks (weeks x days), right: the direction of time.
 export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [22, 28.5, -13.2], yaw: 190 };

@@ -11,7 +11,8 @@ export const portfolio = {
   links: {
     telegram: "https://t.me/itskasy",
     email: "mailto:abdurahmankasymov0501@gmail.com",
-    github: "https://github.com/ahksm"
+    github: "https://github.com/ahksm",
+    music: "https://music.yandex.com/playlists/lk.d1070025-f2d8-4629-8936-60511716148d" // the playlist of the music room
   },
   resume: "./assets/portfolio/resume.pdf",
   projects: [

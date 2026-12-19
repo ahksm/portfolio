@@ -932,6 +932,60 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .icon-emerald { background-image: url(../assets/minecraft/textures/item/emerald.png); }
 .icon-compass { background-image: url(../assets/minecraft/textures/item/compass_00.png); }
 
+/* ---------- The player of the music room (src/features/playlist.js) ----------
+   Yandex's own player in the frame of the game's tooltip. It slides in from the right like a toast, and lies above the menus,
+   so that Esc frees the cursor for its buttons. */
+.playlist-panel {
+  position: fixed;
+  z-index: 55;
+  right: calc(28px + var(--right));
+  top: 50%;
+  width: clamp(280px, (100vw - var(--px) * 212) / 2 - 60px, 380px);
+  isolation: isolate;
+  /* Two screen pixels to a pixel of the font at any scale of the interface: small, and still sharp. */
+  font-size: 16px;
+  line-height: 18px;
+  color: #aaa;
+  text-shadow: 2px 2px 0 #2a2a2a;
+  opacity: 0;
+  transform: translate(calc(100% + 60px), -50%);
+  transition: transform 0.6s cubic-bezier(0.25, 0.5, 0.5, 1), opacity 0.6s ease;
+}
+.playlist-panel.in { opacity: 1; transform: translate(0, -50%); transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease; }
+.playlist-panel::before, .playlist-panel::after {
+  content: "";
+  position: absolute;
+  inset: -22px -24px;
+  z-index: -1;
+  border: 18px solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / 18px stretch;
+  image-rendering: pixelated;
+}
+.playlist-panel::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: 20px; border-width: 20px; }
+.playlist-panel header { display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: 4px; }
+.playlist-name { flex: 1; min-width: 0; margin: 0; color: #ffe27a; text-shadow: 2px 2px 0 #3f3815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.playlist-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: url(../assets/minecraft/textures/gui/sprites/widget/cross_button.png) center / 28px no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.playlist-close:is(:hover, :focus-visible) { background-image: url(../assets/minecraft/textures/gui/sprites/widget/cross_button_highlighted.png); outline: none; }
+.playlist-player { display: block; width: 100%; height: min(300px, 46vh); border: 0; background: #1b1b1d; }
+.playlist-line { margin: 6px 0 0; }
+.playlist-panel.look { animation: playlist-look 0.9s ease-out; }
+@keyframes playlist-look { 0%, 35% { filter: brightness(1.5); } }
+/* On a phone the thumbs have the lower corners and the buttons the middle of the top edge: the panel takes the upper right. */
+.touch .playlist-panel { top: calc(var(--top) + 26px); width: min(40vw, 320px); transform: translateX(calc(100% + 60px)); }
+.touch .playlist-panel.in { transform: none; }
+.touch .playlist-player { height: min(200px, 44vh); }
+@media (prefers-reduced-motion: reduce) { .playlist-panel, .playlist-panel.in { transition: opacity 0.3s ease; } }
+
 /* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
    --dot is one sprite pixel; buttons are 22 of them wide. */
 .touch-ui {

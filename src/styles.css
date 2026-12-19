@@ -934,28 +934,21 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .icon-emerald { background-image: url(../assets/minecraft/textures/item/emerald.png); }
 .icon-compass { background-image: url(../assets/minecraft/textures/item/compass_00.png); }
 
-/* ---------- The player of the music room (src/features/playlist.js) ----------
-   Yandex's own player in the frame of the game's tooltip. It slides in from the right like a toast, and lies above the menus,
-   so that Esc frees the cursor for its buttons. */
-.playlist-panel {
+/* ---------- The player of the music room (src/radio.js) ----------
+   A panel in the frame of the game's tooltip that slides in from the right while the visitor is in the room, and a small one in
+   the lower right corner when the music goes on outside. Both lie above the menus, so that Esc frees the cursor for them.
+   Two screen pixels to a pixel of the font at any scale of the interface: small, and still sharp. */
+:is(.radio, .radio-mini) {
   position: fixed;
   z-index: 55;
-  right: calc(28px + var(--right));
-  top: 50%;
-  /* Yandex's player shows its list of tracks from about 400 x 330 and a single card below that. */
-  width: clamp(300px, 32vw, 420px);
   isolation: isolate;
-  /* Two screen pixels to a pixel of the font at any scale of the interface: small, and still sharp. */
+  background: #100010; /* under the frame: the chat behind does not show through */
   font-size: 16px;
   line-height: 18px;
   color: #aaa;
   text-shadow: 2px 2px 0 #2a2a2a;
-  opacity: 0;
-  transform: translate(calc(100% + 60px), -50%);
-  transition: transform 0.6s cubic-bezier(0.25, 0.5, 0.5, 1), opacity 0.6s ease;
 }
-.playlist-panel.in { opacity: 1; transform: translate(0, -50%); transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease; }
-.playlist-panel::before, .playlist-panel::after {
+:is(.radio, .radio-mini)::before, :is(.radio, .radio-mini)::after {
   content: "";
   position: absolute;
   inset: -22px -24px;
@@ -963,11 +956,29 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   border: 18px solid transparent;
   border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / 18px stretch;
   image-rendering: pixelated;
+  pointer-events: none;
 }
-.playlist-panel::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: 20px; border-width: 20px; }
-.playlist-panel header { display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: 4px; }
-.playlist-name { flex: 1; min-width: 0; margin: 0; color: #ffe27a; text-shadow: 2px 2px 0 #3f3815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.playlist-close {
+:is(.radio, .radio-mini)::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: 20px; border-width: 20px; }
+:is(.radio, .radio-mini) :is(p, ol) { margin: 0; }
+:is(.radio, .radio-mini) a { color: #8fd8ff; text-shadow: 2px 2px 0 #23363f; text-decoration: none; }
+:is(.radio, .radio-mini) a:is(:hover, :focus-visible) { text-decoration: underline; outline: none; }
+.radio {
+  right: calc(28px + var(--right));
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: clamp(300px, 30vw, 400px);
+  /* Centred, it keeps clear of the hearts and the hotbar below and of as much above. */
+  max-height: calc(100vh - var(--px) * 90 - 48px);
+  opacity: 0;
+  transform: translate(calc(100% + 60px), -50%);
+  transition: transform 0.6s cubic-bezier(0.25, 0.5, 0.5, 1), opacity 0.6s ease;
+}
+.radio.in { opacity: 1; transform: translate(0, -50%); transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease; }
+.radio header { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: -4px; }
+.radio-room { flex: 1; min-width: 0; color: #ffe27a; text-shadow: 2px 2px 0 #3f3815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.radio-x, .radio-key.close) {
   flex: none;
   width: 30px;
   height: 30px;
@@ -978,29 +989,102 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   image-rendering: pixelated;
   cursor: pointer;
 }
-.playlist-close:is(:hover, :focus-visible) { background-image: url(../assets/minecraft/textures/gui/sprites/widget/cross_button_highlighted.png); outline: none; }
-.playlist-player { display: block; width: 100%; height: min(330px, 48vh); border: 0; background: #1b1b1d; }
-.playlist-line { margin: 6px 0 4px; }
-.playlist-panel.look { animation: playlist-look 0.9s ease-out; }
-@keyframes playlist-look { 0%, 35% { filter: brightness(1.5); } }
-/* On a phone the thumbs have the lower corners and the buttons the middle of the top edge: the panel takes the upper right. */
-/* Its frame stays right of the chat and pause buttons, 18 sprite pixels and 6 more each, either side of the middle. */
-.touch .playlist-panel { top: calc(var(--top) + 26px); width: min(380px, 50vw - var(--dot) * 18 - 66px - var(--right)); transform: translateX(calc(100% + 60px)); }
-.touch .playlist-panel.in { transform: none; }
-/* Sideways, Yandex's short card (name and ▶), so that the panel ends above the jump button. */
-.touch .playlist-player { height: 140px; }
-/* Held upright: the whole width under the buttons of the top edge, with the cover of the playlist. */
-@media (orientation: portrait) {
-  .touch .playlist-panel { top: calc(var(--top) + 72px); left: calc(26px + var(--left)); width: auto; }
-  .touch .playlist-player { height: min(230px, 30vh); }
+:is(.radio-x, .radio-key.close):is(:hover, :focus-visible) { background-image: url(../assets/minecraft/textures/gui/sprites/widget/cross_button_highlighted.png); outline: none; }
+/* The cover beside the name; the lines of the name are cut, not the cover. */
+.radio-now { flex: none; display: flex; gap: 12px; min-height: 64px; }
+:is(.radio-cover, .radio-mini-cover) { flex: none; width: 64px; height: 64px; object-fit: cover; background: #2b2233; outline: 2px solid #120d17; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35); }
+/* No cover: a disc of the game. */
+:is(.radio-cover, .radio-mini-cover).blank { background: #2b2233 url(../assets/minecraft/textures/item/music_disc_cat.png) center / 64px no-repeat; image-rendering: pixelated; }
+.radio-what { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.radio-title { color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.radio-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-links { flex: none; color: #8a8a8a; }
+/* Where the preview is: the game's pink boss bar. */
+.radio-time { flex: none; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.radio-bar { flex: 1; height: 10px; background: url(../assets/minecraft/textures/gui/sprites/boss_bar/pink_background.png) 0 0 / 100% 100%; image-rendering: pixelated; cursor: pointer; }
+.radio-fill { display: block; height: 100%; width: 0; background: url(../assets/minecraft/textures/gui/sprites/boss_bar/pink_progress.png) 0 0 / 364px 100%; image-rendering: pixelated; transition: width 0.25s linear; }
+.radio-keys { flex: none; display: flex; align-items: center; gap: 4px; }
+/* The game's buttons, a glyph of its font on each. */
+.radio-key {
+  flex: none;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 4px;
+  border: 6px solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch;
+  image-rendering: pixelated;
+  font: inherit;
+  line-height: 22px;
+  color: #e0e0e0;
+  text-shadow: 2px 2px 0 #383838;
+  cursor: pointer;
 }
-/* A page being read, or the chat of a phone, has the screen to itself; the player goes on playing underneath. */
-:is(.reading, .touch.chatting) .playlist-panel { visibility: hidden; }
-/* With the menu open (Esc, to free the cursor for the player) it steps aside to the room right of the buttons, 200 pixels of the
-   interface wide. On a phone ▶ is pressed without the menu, which has the screen to itself. */
-.in-menu:not(.touch) .playlist-panel { width: clamp(240px, (100vw - var(--px) * 212) / 2 - 60px, 420px); }
-.touch.in-menu .playlist-panel { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { .playlist-panel, .playlist-panel.in { transition: opacity 0.3s ease; } }
+.radio-key:is(:hover, :focus-visible) { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); color: #ffffa0; outline: none; }
+.radio-key.on { color: #ffe27a; }
+.radio-key.play { min-width: 52px; }
+/* The volume: the game's slider. */
+.radio-volume { flex: 1; min-width: 60px; height: 36px; margin: 0 0 0 4px; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.radio-volume::-webkit-slider-runnable-track { height: 20px; border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/slider.png) 1 fill / 2px stretch; image-rendering: pixelated; }
+.radio-volume::-moz-range-track { height: 16px; border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/slider.png) 1 fill / 2px stretch; image-rendering: pixelated; }
+.radio-volume::-webkit-slider-thumb { width: 12px; height: 28px; margin-top: -6px; border: 0; border-radius: 0; background: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle.png) 0 0 / 100% 100%; image-rendering: pixelated; -webkit-appearance: none; appearance: none; }
+.radio-volume::-moz-range-thumb { width: 12px; height: 28px; border: 0; border-radius: 0; background: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+.radio-volume:is(:hover, :focus-visible)::-webkit-slider-thumb { background-image: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle_highlighted.png); }
+.radio-volume:focus-visible { outline: none; }
+.radio-note { flex: none; color: #ffcf6e; }
+/* The tracks: as many lines as there is room for, the game's scroller beside them. */
+.radio-list { flex: 1 1 auto; min-height: 0; max-height: 280px; margin: 0 -6px 0 0 !important; padding: 0 6px 0 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #c6c6c6 #000; }
+.radio-list::-webkit-scrollbar { width: 12px; background: url(../assets/minecraft/textures/gui/sprites/widget/scroller_background.png) 0 0 / 100% 100%; }
+.radio-list::-webkit-scrollbar-thumb { border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/scroller.png) 1 fill / 2px stretch; image-rendering: pixelated; }
+.radio-row { display: flex; gap: 8px; width: 100%; min-height: 24px; padding: 3px 4px; border: 0; background: none; font: inherit; color: #e0e0e0; text-shadow: inherit; text-align: left; cursor: pointer; }
+.radio-row:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.08); color: #ffffa0; outline: none; }
+.radio-row.now { color: #ffe27a; background: rgba(255, 226, 122, 0.1); }
+.radio-row.now .radio-n::before { content: "♪ "; }
+.radio-row:disabled { color: #6a6a6a; cursor: default; background: none; }
+.radio-n { flex: none; min-width: 2.2em; color: #777; text-align: right; }
+.radio-row-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-none { flex: none; color: #6a6a6a; }
+.radio footer { flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 2px solid rgba(255, 255, 255, 0.12); }
+.radio-credit { color: #8a8a8a; }
+/* Outside: cover, name, pause, next and the cross, in the lower right corner above the line of the hotbar. */
+.radio-mini {
+  right: calc(28px + var(--right));
+  bottom: calc(var(--bottom) + var(--px) * 22 + 34px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(330px, 100vw - 56px - var(--left) - var(--right));
+}
+.radio-mini-cover { width: 44px; height: 44px; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35); }
+.radio-mini-cover.blank { background-size: 32px; }
+.radio-mini-what { flex: 1; min-width: 0; }
+:is(.radio-mini-title, .radio-mini-artist) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-mini-title { color: #fff; }
+.radio-mini .radio-key { min-width: 40px; }
+.radio-mini .radio-key.close { margin: 0 -6px 0 0; }
+/* On a phone the thumbs have the lower corners and the buttons the middle of the top edge: the panel takes the upper right, and
+   ends above the button that uses the thing in the hand; what does not fit is scrolled. */
+.touch .radio { top: calc(var(--top) + 26px); gap: 6px; max-height: calc(100dvh - var(--top) - 26px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 74px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; width: min(380px, 50vw - var(--dot) * 18 - 66px - var(--right)); transform: translateX(calc(100% + 60px)); }
+.touch .radio.in { transform: none; }
+.touch .radio-list { min-height: 72px; max-height: 220px; }
+/* Sideways there is room for the name and the buttons; the rest is scrolled to. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch .radio-cover { width: 40px; height: 40px; }
+  .touch .radio-now { min-height: 40px; }
+  .touch .radio-title { -webkit-line-clamp: 1; }
+}
+/* The small one above that button, clear of the jump and of the hotbar. */
+.touch .radio-mini { right: calc(max(12px, env(safe-area-inset-right)) + 20px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dot) * 52 + 84px); width: min(300px, 50vw - var(--dot) * 18 - 66px); }
+@media (orientation: portrait) {
+  .touch .radio { top: calc(var(--top) + 72px); left: calc(26px + var(--left)); width: auto; max-height: calc(100dvh - var(--top) - 72px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 200px); }
+  .touch .radio-mini { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--dot) * 52 + 84px); width: min(330px, 100vw - 56px); }
+}
+/* A page being read, or the chat of a phone, has the screen to itself; the music goes on underneath. */
+:is(.reading, .touch.chatting) :is(.radio, .radio-mini) { visibility: hidden; }
+/* With the menu open (Esc, to free the cursor) the panel steps aside to the room right of the buttons, 200 pixels of the
+   interface wide. On a phone the buttons are pressed without the menu, which has the screen to itself. */
+.in-menu:not(.touch) .radio { width: clamp(240px, (100vw - var(--px) * 212) / 2 - 60px, 400px); }
+.touch.in-menu :is(.radio, .radio-mini) { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .radio, .radio.in { transition: opacity 0.3s ease; } .radio-fill { transition: none; } }
 
 /* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
    --dot is one sprite pixel; buttons are 22 of them wide. */

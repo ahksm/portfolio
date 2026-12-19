@@ -1,4 +1,4 @@
-// Tries the Worker's talk, visits, playlist, the owner's signed pages, the watchlist suggestions and what the AI makes of
+// Tries the Worker's talk, visits, playlist and its previews, the owner's signed pages, the watchlist suggestions and what the AI makes of
 // nicknames in Node: the database is SQLite in memory, the models, Telegram and Yandex are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
@@ -11,7 +11,8 @@ import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
 import { CLASSES, classify, listed, question, verdict } from "../worker/nick.js";
 import { fold, rating } from "../worker/players.js";
-import { APIS, FRESH, RETRY, newest, slim, stored } from "../worker/playlist.js";
+import { APIS, FRESH, RETRY, cover, newest, slim, stored } from "../worker/playlist.js";
+import { AGAIN, best, fold as folded, fromDeezer, fromItunes, match, matchMany, merge, slimmed, title } from "../worker/previews.js";
 import { PLAYLIST_CRON } from "../worker/index.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
@@ -76,6 +77,9 @@ const scoresOf = async (env, query = "") => (await (await call(env, new Request(
 
 // A real answer of Yandex Music, cut short and without the account of the owner (work/fixtures/).
 const SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/yandex-playlist.json", import.meta.url), "utf8"));
+// Real answers of the iTunes Search API and of Deezer, cut short (work/fixtures/).
+const ITUNES_SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/itunes-search.json", import.meta.url), "utf8"));
+const DEEZER_SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/deezer-search.json", import.meta.url), "utf8"));
 // The data centre's cache of a Worker: answers kept as they were put.
 const edgeCache = () => { const kept = new Map(); return { async match(key) { return kept.get(String(key))?.clone(); }, async put(key, response) { kept.set(String(key), response.clone()); } }; };
 
@@ -186,7 +190,9 @@ const tests = {
   "the playlist is read from Yandex's answer, without its owner"() {
     const data = slim(SAMPLE.result), text = JSON.stringify(data);
     assert.equal(data.count, 6); assert.equal(data.title, "Мне нравится"); assert.equal(data.ms, data.tracks.reduce((sum, { ms }) => sum + ms, 0));
-    assert.deepEqual(data.tracks[0], { id: "158502913", album: "45048309", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620 });
+    assert.deepEqual(data.tracks[0], { id: "158502913", album: "45048309", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620, cover: "https://avatars.yandex.net/get-music-content/20305588/45861015.a.45048309-1/200x200" });
+    assert(data.tracks.every((track) => track.cover.startsWith("https://avatars.yandex.net/get-music-content/") && track.cover.endsWith("/200x200")), "every track has its cover");
+    for (const bad of ["evil.example/%%", "avatars.yandex.net/get-music-content/1/2/200x200", "avatars.yandex.net/get-music-content/a b/%%", null]) assert.equal(cover(bad), "", bad);
     assert(data.tracks.some(({ title }) => title === "Golden Brown (Slowed Down Version)"), "the version is a part of the name");
     assert(data.tracks.some(({ artists }) => artists === "Марк Аврельев"));
     assert(!/owner|login|"uid"|lastOwner/i.test(text), text.slice(0, 200));
@@ -229,6 +235,99 @@ const tests = {
       reply = () => Response.json(SAMPLE); r = await get(); assert.equal(r.status, 200);
       assert.equal((await call({}, new Request("https://akasymov.com/api/playlist", { method: "POST" }))).status, 405);
     } finally { globalThis.fetch = real.fetch; globalThis.caches = real.caches; Date.now = real.now; console.warn = real.warn; }
+  },
+  "a preview is the same song: name, artist, version and length agree"() {
+    const killer = { id: "158502913", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620 };
+    const apple = ITUNES_SAMPLE.results.map((r) => ({ from: "itunes", url: r.previewUrl, name: r.trackName, by: r.artistName, ms: r.trackTimeMillis }));
+    assert.equal(best(killer, apple)?.name, "Killer, Baby (sped up)", "not the slowed one, not the original");
+    assert.equal(best({ ...killer, title: "Killer, Baby", ms: 166760 }, apple)?.name, "Killer, Baby");
+    assert.equal(best({ ...killer, title: "Killer, Baby (Live)" }, apple), null, "no live take among them");
+    assert.equal(best({ ...killer, artists: "Somebody Else" }, apple), null, "another artist");
+    assert.equal(best({ ...killer, title: "Killer, Baby", ms: 230000 }, apple), null, "a minute longer is another recording");
+    const eyes = { id: "55178295", title: "Can't Take My Eyes Off Of You", artists: "Engelbert Humperdinck", ms: 214000 };
+    const deezer = DEEZER_SAMPLE.data.map((r) => ({ from: "deezer", ref: String(r.id), name: r.title, by: r.artist.name, ms: r.duration * 1000 }));
+    const found = best(eyes, deezer);
+    assert.equal(found?.by, "Engelbert Humperdinck"); assert.doesNotMatch(found.name, /live/i);
+    // What makes another recording, and what does not.
+    const marks = (text) => [...title(text).marks].sort().join();
+    assert.equal(marks("Golden Brown (Slowed Down Version)"), "slowed"); assert.equal(marks("Dusk Till Dawn (Radio Edit)"), "");
+    assert.equal(marks("HUMANITY - ALBUM VERSION"), ""); assert.equal(marks("Deathwood (Remi̇x)"), "remix"); assert.equal(marks("Hurra die Welt geht unter (Live)"), "live");
+    assert.equal(marks("Warriors (из фильма «Дивергент, глава 2: Инсургент»)"), ""); assert.equal(marks("How You Like That (Japan Version)"), "language");
+    assert.equal(marks("MONTAGEM RUGADA (Hardstyle Remix)"), "hardstyle,remix"); assert.equal(marks("Missing Piece (with Davide Dalmonte)"), "");
+    assert.equal(folded("Марк Аврельев"), folded("Mark Avrelev")); assert.equal(folded("Déjà Vu"), "deja vu");
+    assert(title("A.Vivaldi - Presto").names.includes("a vivaldi presto"));
+  },
+  async "previews are asked for gently: a refusing catalogue is skipped, a silent one leaves the track for later"() {
+    const track = { id: "158502913", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620 }, asked = [];
+    const stub = (answers) => async (url) => { const host = new URL(url).hostname; asked.push(host); const a = answers[host]; return typeof a === "function" ? a(url) : a; };
+    const itunes = () => Response.json(ITUNES_SAMPLE), deezer = () => Response.json(DEEZER_SAMPLE);
+    assert.equal((await match(stub({ "itunes.apple.com": itunes, "api.deezer.com": deezer }), track)).from, "itunes"); assert.deepEqual(asked, ["itunes.apple.com"]);
+    asked.length = 0;
+    const away = new Set(), busy = () => new Response("", { status: 429 });
+    const none = await match(stub({ "itunes.apple.com": busy, "api.deezer.com": deezer }), track, { away }).catch((error) => error);
+    assert(none instanceof Error && /itunes: status 429/.test(none.message), "a refusal is not a miss"); assert(away.has("itunes"));
+    const eyes = { id: "55178295", title: "Can't Take My Eyes Off Of You", artists: "Engelbert Humperdinck", ms: 214000 };
+    const hit = await match(stub({ "itunes.apple.com": busy, "api.deezer.com": deezer }), eyes, { away });
+    assert.equal(hit.from, "deezer"); assert.equal(hit.ref, "2576211"); assert(!hit.url, "a signed address is not kept");
+    assert.equal((await match(stub({ "itunes.apple.com": () => Response.json({ results: [] }), "api.deezer.com": () => Response.json({ data: [] }) }), track)).from, "", "nothing sure: no preview");
+    // The search words: the first artist and the name without brackets.
+    const urls = []; await fromItunes(async (url) => { urls.push(url); return Response.json({ results: [] }); }, track); await fromDeezer(async (url) => { urls.push(url); return Response.json({ data: [] }); }, track);
+    assert.equal(new URL(urls[0]).searchParams.get("term"), "Alfie Castley Killer, Baby"); assert.equal(new URL(urls[1]).searchParams.get("q"), 'artist:"Alfie Castley" track:"Killer, Baby"');
+    // Many: only what has no answer, a miss again after two weeks, and the round ends when both catalogues refuse.
+    const known = { 1: { from: "itunes", url: "x", at: 1 }, 2: { from: "", at: Date.now() }, 3: { from: "", at: Date.now() - AGAIN - 1 } };
+    const looked = []; const round = await matchMany(async (url) => { looked.push(url); return new Response("", { status: 403 }); }, [1, 2, 3, 4, 5].map((id) => ({ id: String(id), title: "x", artists: "y", ms: 1 })), known);
+    assert.equal(round.looked, 1, "after the first refusals of both, nothing more is asked"); assert.equal(looked.length, 2); assert.equal(known[3].at < Date.now() - AGAIN, true, "kept as it was");
+    // The build's answers and D1's together.
+    const all = merge({ a: { from: "itunes", url: "u1", at: 5 }, b: { from: "", at: 9 }, c: { from: "deezer", ref: "7", at: 1 } }, { a: { from: "", at: 10 }, b: { from: "itunes", url: "u2", at: 2 }, c: { from: "itunes", url: "u3", at: 3 } });
+    assert.deepEqual([all.a.url, all.b.url, all.c.url], ["u1", "u2", "u3"]);
+    assert.deepEqual(slimmed({ a: { from: "itunes", url: "https://audio-ssl.itunes.apple.com/x/y.m4a", at: 1, name: "n" }, b: { from: "deezer", ref: "12", at: 1 }, c: { from: "" }, d: { from: "itunes", url: "https://evil.example/x.m4a" } }),
+      { a: { from: "itunes", url: "https://audio-ssl.itunes.apple.com/x/y.m4a" }, b: { from: "deezer" } });
+  },
+  async "the Worker gives the previews, looks for new tracks a few at a time and leads to a Deezer preview"() {
+    const real = { fetch: globalThis.fetch, caches: globalThis.caches, warn: console.warn }, asked = [];
+    const list = { ...slim(SAMPLE.result), fetched: "2026-12-19T10:00:00.000Z" }, [first, second] = list.tracks;
+    const snapshot = { matched: "2026-12-19T10:00:00.000Z", tracks: { [first.id]: { from: "itunes", url: ITUNES_SAMPLE.results[2].previewUrl, at: 1 }, [second.id]: { from: "", at: Date.now() } } };
+    const assets = { fetch: async (url) => ({ "/assets/playlist.json": Response.json(list), "/assets/previews.json": Response.json(snapshot) }[new URL(url).pathname] ?? new Response(null, { status: 404 })) };
+    let deezerTrack = () => Response.json({ id: 2576211, preview: "https://cdnt-preview.dzcdn.net/api/1/1/e/c/e/0/ece.mp3?hdnea=exp=1~hmac=ab" });
+    globalThis.fetch = async (url) => {
+      asked.push(String(url));
+      const { hostname, pathname } = new URL(url);
+      if (hostname === "itunes.apple.com") return Response.json({ results: [] });
+      if (pathname.startsWith("/track/")) return deezerTrack();
+      return Response.json(DEEZER_SAMPLE);
+    };
+    console.warn = () => {};
+    globalThis.caches = { default: edgeCache() };
+    const env = { DB: database(), ASSETS: assets };
+    try {
+      const response = await call(env, new Request("https://akasymov.com/api/playlist/previews")), body = await response.json();
+      assert.equal(response.status, 200);
+      assert.deepEqual(body.tracks[first.id], { from: "itunes", url: ITUNES_SAMPLE.results[2].previewUrl }); assert(!(second.id in body.tracks), "a miss is not listed");
+      assert.equal(body.looking, 4, "four tracks still to be looked for");
+      const kept = env.DB.db.prepare("SELECT id, data FROM previews").all();
+      assert.equal(kept.length, 4, "the first batch, kept in D1"); assert(kept.every(({ data }) => JSON.parse(data).from === ""), "Deezer's answer is not these songs");
+      assert(asked.length <= 4 * 3, `at most three questions a track: ${asked.length}`);
+      // The next visitor within two minutes: the cache answers, nothing is asked.
+      const before = asked.length;
+      await call(env, new Request("https://akasymov.com/api/playlist/previews")); assert.equal(asked.length, before);
+      // To the sound: Apple's address at once, Deezer's signed one asked for and kept for ten minutes.
+      env.DB.db.prepare("INSERT INTO previews (id, at, data) VALUES (?, ?, ?)").run(second.id, Date.now(), JSON.stringify({ from: "deezer", ref: "2576211", at: Date.now() }));
+      const go = async (id) => call(env, new Request(`https://akasymov.com/api/playlist/preview/${id}`));
+      let r = await go(first.id); assert.equal(r.status, 302); assert.equal(r.headers.get("Location"), ITUNES_SAMPLE.results[2].previewUrl);
+      r = await go(second.id); assert.equal(r.status, 302); assert.match(r.headers.get("Location"), /^https:\/\/cdnt-preview\.dzcdn\.net\//);
+      assert.equal(asked.filter((url) => url.endsWith("/track/2576211")).length, 1);
+      r = await go(second.id); assert.equal(r.status, 302); assert.equal(asked.filter((url) => url.endsWith("/track/2576211")).length, 1, "kept, not asked again");
+      assert.equal((await go("999")).status, 404); assert.equal((await go("1;drop")).status, 404); assert.equal((await go("..%2Fadmin")).status, 404);
+      globalThis.caches = { default: edgeCache() };
+      deezerTrack = () => Response.json({ preview: "https://evil.example/x.mp3" }); assert.equal((await go(second.id)).status, 502);
+      deezerTrack = () => new Response("", { status: 429 }); assert.equal((await go(second.id)).status, 502);
+      assert.equal((await call(env, new Request("https://akasymov.com/api/playlist/previews", { method: "POST" }))).status, 405);
+      // The cron: the playlist, then a few tracks.
+      env.DB.db.prepare("UPDATE kept SET at = 0 WHERE name = 'previews'").run();
+      const waits = [], count = asked.length;
+      await worker.scheduled({ cron: PLAYLIST_CRON }, env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
+      assert(asked.length > count + 1, "the cron looks for tracks after the playlist");
+    } finally { globalThis.fetch = real.fetch; globalThis.caches = real.caches; console.warn = real.warn; }
   },
   async "a data centre Yandex turns away gets the list another one or the build fetched"() {
     const real = { fetch: globalThis.fetch, caches: globalThis.caches, warn: console.warn };

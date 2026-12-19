@@ -79,13 +79,17 @@ export async function signs(game) {
     texture.magFilter = THREE.NearestFilter;
     texture.premultiplyAlpha = true;
     texture.anisotropy = 8;
+    // Before the glass and paper of the world (renderOrder 1), and its letters keep their depth: a window in front of a
+    // board covers it, a board in front of a window is not painted over, and nothing shows through a paper wall.
+    // Pushed a little towards the eye, so that it never flickers with the wall it hangs on, however far away.
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.ShaderMaterial({
-      uniforms: { ...light, uMap: { value: texture } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false
+      uniforms: { ...light, uMap: { value: texture } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4
     }));
     const turn = THREE.MathUtils.degToRad(yaw);
     mesh.position.set(x - Math.sin(turn) * off, y, z + Math.cos(turn) * off);
     mesh.rotation.y = -turn;
-    mesh.renderOrder = 2;
+    mesh.renderOrder = 0.5;
     game.hang(mesh, y);
     const board = {
       mesh,

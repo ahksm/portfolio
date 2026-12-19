@@ -98,7 +98,8 @@ export function createChat({ root, textWidth, touch, labels, click }) {
   leave.onclick = () => { click(); close(); };
   sendButton.onmousedown = (event) => event.preventDefault(); // the keyboard of a phone stays for the next line
 
-  // On a phone the chat fills what the keyboard leaves free.
+  // On a phone the chat fills what the keyboard leaves free. Low (a phone on its side): no title, the cross goes
+  // into the row of the line, so that the line, the cross and the last words stay above the keys.
   function place() {
     if (!touch || !chat.open) return;
     const view = window.visualViewport, keyboard = navigator.virtualKeyboard?.boundingRect.height ?? 0;
@@ -106,6 +107,7 @@ export function createChat({ root, textWidth, touch, labels, click }) {
     root.style.top = `${view?.offsetTop ?? 0}px`;
     root.style.height = `${height}px`;
     root.classList.toggle("low", height < 300);
+    root.classList.toggle("keyboard", window.innerHeight - height > 100); // the keys cover the home bar: no room is kept for it
     log.scrollTop = log.scrollHeight;
   }
   window.visualViewport?.addEventListener("resize", place);
@@ -239,7 +241,7 @@ export function createChat({ root, textWidth, touch, labels, click }) {
     const then = text ? chat.send(text) : "", stay = then === "talk" || (then === "stay" && touch);
     put("");
     if (!stay) close();
-    else if (text.startsWith("/") || root.classList.contains("low")) input.blur(); // room to read: the keyboard goes
+    else if (text.startsWith("/")) input.blur(); // a list to read and tap: the keyboard goes. After words it stays for the answer, on a phone on its side as well
   };
   // The wheel and a click beside the line: the one scrolls what was said, the other changes nothing.
   root.addEventListener("wheel", (event) => {

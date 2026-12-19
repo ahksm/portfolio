@@ -64,16 +64,25 @@ for (const failure of ["error", "unhandledrejection"]) {
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 700);
 camera.rotation.order = "YXZ";
+// The size the picture is drawn for. A phone's keyboard that makes the window lower while one types leaves it as it was:
+// the world behind the chat does not jump, only the chat follows the keys (src/chat.js).
+const view = { width: window.innerWidth, height: window.innerHeight };
+function measureView() {
+  const { innerWidth: width, innerHeight: height } = window;
+  if (IS_TOUCH && document.body.classList.contains("chatting") && width === view.width && height < view.height) return false;
+  Object.assign(view, { width, height });
+  return true;
+}
 // A tall phone screen would see a narrow slit, so the view opens up vertically there.
 let widened = 0; // degrees on top of it, for the rush of a fall
 function fitCamera() {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = view.width / view.height;
   camera.fov = Math.max(72, Math.min(96, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(27)) / camera.aspect)))) + widened;
   camera.updateProjectionMatrix();
 }
 fitCamera();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(view.width, view.height);
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false; // the blocks stand still: redraw shadows only when the sun or a block moves
 renderer.info.autoReset = false;
@@ -437,7 +446,11 @@ controls.addEventListener("unlock", () => {
 });
 window.addEventListener("blur", releaseKeys);
 // The chat frees the cursor like any screen, but the world goes on.
-gui.box.changed = (open, again) => { if (open) releasePointer(); else if (again && !IS_TOUCH) capturePointer(); };
+gui.box.changed = (open, again) => {
+  if (open) { releasePointer(); if (IS_TOUCH) touch.stop(); } else if (again && !IS_TOUCH) capturePointer();
+  // A window that got smaller while one typed, and not because of the keys: once they are gone, the picture fits it.
+  if (!open && IS_TOUCH) setTimeout(() => { if (!gui.box.open && (window.innerWidth !== view.width || window.innerHeight !== view.height)) window.dispatchEvent(new Event("resize")); }, 1000);
+};
 document.addEventListener("contextmenu", (event) => { if (!event.target.closest("a, input")) event.preventDefault(); });
 
 // ---------- Hotbar ----------
@@ -663,13 +676,13 @@ function setQuality(name) {
   fitPixels();
 }
 function fitPixels() {
-  const [w, h] = [window.innerWidth, window.innerHeight];
+  const { width: w, height: h } = view;
   const limit = Math.sqrt(QUALITY[quality].pixels / (w * h));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, limit) * pixelScale);
   renderer.setSize(w, h);
   if (reader.open) reader.refit(); // the panel fits the pixels of the picture
 }
-window.addEventListener("resize", () => { fitCamera(); fitPixels(); });
+window.addEventListener("resize", () => { if (measureView()) { fitCamera(); fitPixels(); } });
 
 // A phone takes the graphics memory away from a page in the background. three.js sends everything again when it gives
 // it back; the shadows are drawn on demand only. If nothing comes back, the page starts anew.

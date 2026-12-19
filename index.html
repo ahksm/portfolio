@@ -38,8 +38,12 @@
       // number of screen pixels: as large as fits 320x240 GUI pixels, at most 4 CSS pixels.
       // Phones get the largest one that still fits the menus and the hotbar (182 wide).
       // --cx and --cy are the centre of the window on a whole pixel, so centred sprites stay sharp.
+      // A phone's keyboard that makes the window lower while one types changes nothing: only the chat follows it (src/chat.js).
       (function setScale() {
-        var w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, step = dpr < 1.5 ? 2 * dpr : dpr;
+        var w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, step = dpr < 1.5 ? 2 * dpr : dpr, was = setScale.size;
+        onresize = setScale;
+        if (was && w === was[0] && h < was[1] && document.body.matches(".touch.chatting")) return;
+        setScale.size = [w, h];
         var whole = function (px, steps) { return Math.floor(px * steps + 1e-3) / steps; };
         var px = whole(Math.min(4, w / 320, h / 240), dpr);
         if (px < 2) px = whole(w < h ? Math.min(3, w / 184, h / 300) : Math.min(2, w / 330, h / 195), step);
@@ -47,7 +51,6 @@
         style.setProperty("--px", Math.max(1, px) + "px");
         style.setProperty("--cx", whole(w / 2, dpr) + "px");
         style.setProperty("--cy", whole(h / 2, dpr) + "px");
-        onresize = setScale;
       })();
     </script>
     <!-- The loading screen must not wait for the stylesheet, the font or any texture. -->

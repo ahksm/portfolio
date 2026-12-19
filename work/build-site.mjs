@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { loadAndParseConfig } from "@cloudflare/config";
 import { cleanBuildOutputDir, getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from "@cloudflare/build-output-utils";
 import { collect, complete } from "../worker/github.js";
+import { rootJsonLd, writeSimpleSite } from "./simple-site.mjs";
 
 const out = "dist";
 rmSync(out, { recursive: true, force: true });
@@ -28,6 +29,7 @@ const pages = Object.fromEntries(["index.html", "404.html", "credits.html"].map(
 // ---- Assets ----
 for (const name of ["favicon.svg", "icon-192.png", "icon-512.png", "og.jpg"]) cpSync(`assets/${name}`, `${out}/assets/${name}`);
 for (const name of ["robots.txt", "manifest.webmanifest"]) cpSync(name, `${out}/${name}`);
+cpSync("data/watchlist.json", `${out}/data/watchlist.json`); // src/features/watchlist.js reads it as it is
 const folders = readdirSync("assets").filter((name) => statSync(`assets/${name}`).isDirectory());
 for (const dir of folders.filter((name) => name !== "minecraft" && name !== "portfolio")) {
   cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true, filter: (name) => !name.endsWith("world.base.json") });
@@ -119,6 +121,8 @@ for (const dir of versioned) {
 const base = `/a/${digest.digest("hex").slice(0, 10)}`;
 mkdirSync(`${out}${base}`, { recursive: true });
 for (const dir of versioned) renameSync(`${out}/assets/${dir}`, `${out}${base}/${dir}`);
+// The simple mode (/simple/, /en/simple/) and what search engines and AI assistants read: llms.txt, sitemap.xml.
+console.log(`simple mode: ${(await writeSimpleSite(out, base)).join(", ")}`);
 const address = (text) => text.replaceAll("./assets/portfolio/resume.pdf", "/resume.pdf").replace(new RegExp(`(?:\\.{1,2})?/assets/(${versioned.join("|")})\\b`, "g"), `${base}/$1`);
 
 const replaceOnce = (text, find, replacement) => {
@@ -126,6 +130,7 @@ const replaceOnce = (text, find, replacement) => {
   return text.replace(find, () => replacement);
 };
 pages["index.html"] = pages["index.html"].replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, "");
+pages["index.html"] = replaceOnce(pages["index.html"], "</head>", `  ${rootJsonLd()}\n  </head>`);
 for (const [name, text] of [["main.js", address(js)], ["styles.css", address(css)]]) {
   const file = name.replace(".", `.${hash(text)}.`);
   writeFileSync(`${out}/src/${file}`, text);
@@ -172,6 +177,9 @@ writeFileSync(`${out}/_headers`, `/*
 
 /resume.pdf
   Cache-Control: public, max-age=3600
+
+/data/*
+  Cache-Control: public, max-age=600
 `);
 
 // ---- Worker and Build Output, the same files that `cf build` would write ----

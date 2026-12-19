@@ -159,7 +159,7 @@ function rink(map) {
     if (d <= 1) map.set(x, 49, z, d < 0.5 ? "ice" : "packed_ice");
     else if (rim <= 1 && !(Math.abs(z - cz) < 1.5 && x < cx) && !(Math.abs(x - cx) < 1.6 && z > cz)) map.set(x, 50, z, `snow[layers=${3 + Math.round(chance(x, 50, z, 26) * 2)}]`);
   }
-  glimmer(map, 7, 50, -17, "ny_yukimi"); glimmer(map, 15, 50, -11, "ny_yukimi");
+  glimmer(map, 7, 50, -13, "ny_yukimi"); glimmer(map, 12, 50, -11, "ny_yukimi"); // on the quiet sides of the gaps: people cross the ice from west to east
 }
 
 // A little belfry beside the tree: two posts and a roof, so that the bell hangs free, and a lantern over it.

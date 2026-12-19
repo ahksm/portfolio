@@ -1,6 +1,6 @@
 // Getting around in one click: the first slots of the hotbar are the sections of the
-// portfolio. The first press says what is there, the second one takes the visitor to the
-// place, and once they are there the next one opens the section.
+// portfolio. Taken into the hand, one says what is there; used (the right button, or the
+// button over the hotbar on a phone), it takes the visitor to the place, and there it opens the section.
 import { pick, t } from "../lang.js";
 import { MINE, TOWER, WARPS } from "../places.js";
 import { progress } from "../progress.js";
@@ -54,6 +54,7 @@ export function travel(game) {
     icon: warp.icon, warp, seen: () => progress.sections.includes(warp.section),
     label: () => pick(warp.name),
     card: () => ({ text: pick(warp.text), hint: hint(isNear(warp) ? "read" : settings.allay === "off" || !game.companion ? "go" : "walk") }),
+    action: () => t(isNear(warp) ? "travel.do.read" : "travel.do.go"),
     use() {
       if (isNear(warp)) { gui.hideCard(); game.open(warp.section); } else go(warp.id, () => game.showCard());
     }

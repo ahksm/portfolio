@@ -22,13 +22,31 @@ const mimeTypes = {
   ".webp": "image/webp",
   ".pdf": "application/pdf",
   ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf"
 };
 
+// The simple pages, llms.txt and sitemap.xml are files only in the built site (work/simple-site.mjs);
+// here they are made anew for every request, so a change shows at once.
+const MADE = { "/simple/": "simple/index.html", "/en/simple/": "en/simple/index.html", "/llms.txt": "llms.txt", "/llms-full.txt": "llms-full.txt", "/sitemap.xml": "sitemap.xml" };
+async function made(path) {
+  const { pictureSource, simpleFiles } = await import(`./work/simple-site.mjs?${Date.now()}`);
+  const picture = (slug) => (pictureSource(slug) ? `/${pictureSource(slug)}` : "");
+  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", picture, resume: "/assets/portfolio/resume.pdf" })[path];
+}
+
 createServer((request, response) => {
   const url = new URL(request.url || "/", `http://${request.headers.host}`);
+  if (/^\/(en\/)?simple$/.test(url.pathname)) { response.writeHead(308, { Location: `${url.pathname}/` }); response.end(); return; }
+  if (MADE[url.pathname]) {
+    made(MADE[url.pathname]).then((text) => {
+      response.writeHead(200, { "Content-Type": mimeTypes[extname(MADE[url.pathname])], "Cache-Control": "no-store" });
+      response.end(text);
+    }, (error) => { response.writeHead(500); response.end(String(error.stack)); });
+    return;
+  }
   const decodedPath = decodeURIComponent(url.pathname);
   const safePath = normalize(decodedPath).replace(/^(\.\.[/\\])+/, "");
   let filePath = join(root, safePath);

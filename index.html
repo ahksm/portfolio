@@ -16,16 +16,21 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Akasymov" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- The preview in Telegram and elsewhere is in Russian; /en/simple/ has an English one.
+         The JSON-LD about the owner is added by the build (work/simple-site.mjs). -->
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="akasymov.com" />
     <meta property="og:url" content="https://akasymov.com/" />
-    <meta property="og:title" content="Abdurakhman Kasymov — Full-Stack Engineer" />
-    <meta property="og:description" content="My portfolio as a Minecraft world: houses with my projects, a mine with my jobs, cats and mini-games." />
+    <meta property="og:title" content="Абдурахман Касымов — Full-Stack инженер" />
+    <meta property="og:description" content="Моё портфолио в виде мира Minecraft: дома с проектами, шахта с местами работы, кошки и мини-игры." />
     <meta property="og:image" content="https://akasymov.com/assets/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:locale" content="en_US" />
-    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:image:alt" content="Летающий остров из блоков: башня, сакуры и стеклянный купол" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image:alt" content="A floating island of blocks with a tower, cherry trees and a glass dome" />
     <script type="importmap">
       {
         "imports": {
@@ -38,8 +43,12 @@
       // number of screen pixels: as large as fits 320x240 GUI pixels, at most 4 CSS pixels.
       // Phones get the largest one that still fits the menus and the hotbar (182 wide).
       // --cx and --cy are the centre of the window on a whole pixel, so centred sprites stay sharp.
+      // A phone's keyboard that makes the window lower while one types changes nothing: only the chat follows it (src/chat.js).
       (function setScale() {
-        var w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, step = dpr < 1.5 ? 2 * dpr : dpr;
+        var w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, step = dpr < 1.5 ? 2 * dpr : dpr, was = setScale.size;
+        onresize = setScale;
+        if (was && w === was[0] && h < was[1] && document.body.matches(".touch.chatting")) return;
+        setScale.size = [w, h];
         var whole = function (px, steps) { return Math.floor(px * steps + 1e-3) / steps; };
         var px = whole(Math.min(4, w / 320, h / 240), dpr);
         if (px < 2) px = whole(w < h ? Math.min(3, w / 184, h / 300) : Math.min(2, w / 330, h / 195), step);
@@ -47,7 +56,6 @@
         style.setProperty("--px", Math.max(1, px) + "px");
         style.setProperty("--cx", whole(w / 2, dpr) + "px");
         style.setProperty("--cy", whole(h / 2, dpr) + "px");
-        onresize = setScale;
       })();
     </script>
     <!-- The loading screen must not wait for the stylesheet, the font or any texture. -->
@@ -60,6 +68,15 @@
       .loading-bar { top: 83.25%; box-sizing: border-box; height: calc(var(--px) * 10); padding: var(--px); border: var(--px) solid #fff; transition: opacity 0.3s linear; }
       .loading-bar.done { opacity: 0; }
       .loading-bar-fill { width: 0; height: 100%; background: #fff; transition: width 0.25s linear; }
+      /* For whoever does not want to wait for the world: the same portfolio as a plain page. */
+      .loading-simple {
+        position: fixed; z-index: 101; left: 50%; top: calc(83.25% + var(--px) * 5 + 14px); transform: translateX(-50%); padding: 9px 16px;
+        border: 2px solid #fff; color: #fff; font: 600 15px/1.2 system-ui, sans-serif; text-decoration: none; white-space: nowrap; transition: opacity 0.7s linear;
+      }
+      .loading-simple:hover, .loading-simple:focus-visible { background: #fff; color: #ef323d; outline: none; }
+      .loading-screen.hidden + .loading-simple { opacity: 0; pointer-events: none; }
+      .loading-screen[hidden] + .loading-simple { display: none; }
+      @media (max-height: 479px) { .loading-simple { top: calc(83.25% + var(--px) * 5 + 6px); padding: 6px 14px; } }
     </style>
   </head>
   <body>
@@ -85,12 +102,23 @@
       </svg>
       <div id="loading-bar" class="loading-bar"><div id="loading-bar-fill" class="loading-bar-fill"></div></div>
     </div>
+    <a id="loading-simple" class="loading-simple simple-link" href="/en/simple/" hreflang="en">Simple mode</a>
+    <script>
+      // In the language the game will speak (src/settings.js), before the game is there.
+      (function () {
+        var lang = navigator.language || "";
+        try { lang = JSON.parse(localStorage.getItem("voxelSettings")).lang || lang; } catch (e) { /* none saved */ }
+        if (!/^ru/i.test(lang)) return;
+        var link = document.getElementById("loading-simple");
+        link.textContent = "Простой режим"; link.href = "/simple/"; link.hreflang = "ru";
+      })();
+    </script>
 
     <link rel="stylesheet" href="./src/styles.css" />
     <!-- Without JavaScript there is no world, but the two things that matter still open. -->
     <noscript>
       <style>:root { --px: 2px; --cx: 50vw; --cy: 50vh; } .loading-screen, .title-buttons { display: none; }</style>
-      <p class="no-script"><a href="./assets/portfolio/resume.pdf">Résumé (PDF)</a> <a href="https://t.me/itskasy">Telegram</a> <a href="mailto:abdurahmankasymov0501@gmail.com">Email</a> <a href="https://github.com/ahksm">GitHub</a></p>
+      <p class="no-script"><a href="/en/simple/">Simple mode</a> <a href="./assets/portfolio/resume.pdf">Résumé (PDF)</a> <a href="https://t.me/itskasy">Telegram</a> <a href="mailto:abdurahmankasymov0501@gmail.com">Email</a> <a href="https://github.com/ahksm">GitHub</a></p>
     </noscript>
 
     <canvas id="world"></canvas>
@@ -102,7 +130,8 @@
       </h1>
       <nav class="title-buttons">
         <button id="play-button" class="button wide" type="button" data-t="title.loading" disabled>Loading terrain...</button>
-        <button class="button wide" type="button" data-screen="servers" data-t="menu.multiplayer">Multiplayer</button>
+        <button class="button half" type="button" data-screen="servers" data-t="menu.multiplayer">Multiplayer</button>
+        <a id="simple-button" class="button half simple-link" href="/en/simple/" data-t="title.simple">Simple mode</a>
         <a id="resume-button" class="button half" href="./assets/portfolio/resume.pdf" target="_blank" rel="noopener" data-t="menu.resume">Résumé</a>
         <button id="contact-button" class="button icon-button" type="button" data-screen="contact"><span class="icon icon-invite"></span><span class="name" data-t="item.contact">Contact</span></button>
         <button class="button half" type="button" data-screen="advancements" data-t="gui.advancements">Advancements</button>

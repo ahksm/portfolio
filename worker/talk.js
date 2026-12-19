@@ -1,5 +1,6 @@
-// POST /api/talk { who, lang, visit?, now?, messages: [{ me: true | false, text }] } -> { text, deeds: [[name, word?], ...], picture? }.
-// now: what is going on around the visitor, [time, weather, what the one asked is doing]; deeds: see worker/deeds.js.
+// POST /api/talk { who, lang, visit?, now?, here?, messages: [{ me: true | false, text }] } -> { text, deeds: [[name, word?], ...], picture? }.
+// now: what is going on around the visitor, [time, weather, what the one asked is doing]; here: where the visitor is,
+// { at, near: [...], sees } in words (src/features/where.js); deeds: see worker/deeds.js.
 // A villager answers through a model of akasymov's own (worker/own.js) if its computer is on the line, else through Workers AI:
 // Qwen speaks the better Russian but is often busy, so after a few seconds Gemma is asked too. The first good answer wins.
 // Whatever goes wrong is answered with an error, and the page falls back to its own lines.
@@ -15,10 +16,23 @@ const NOW = [
   { day: "it is day", sunset: "the sun is going down", night: "it is night" }, { clear: "clear sky", snow: "it snows", thunder: "a thunderstorm" },
   { home: "you are at your place", follow: "you go along with the visitor", stay: "you wait where the visitor told you to", away: "you have gone away and hear the visitor from afar ([come] brings you back)", lead: "you are showing the visitor the way" }
 ];
-const HISTORY = 8, LENGTH = 300;
+const HISTORY = 8, LENGTH = 300, HERE = 360; // characters of the note about the place: about 120 tokens of the 4096 of the own model
 
+// "Where am I?" is no wish to go anywhere, yet the own model liked to add [lead projects] to its answer.
+const LOOKING = /^\W*(?:где (?:я|мы)|куда (?:я|мы) попал|что (?:это|тут|здесь|рядом)|а что (?:это|тут|здесь|рядом)|where am i|where are we|what(?:'s| is) (?:this|that|here|near))[^.!?,;]{0,24}[?!.]*\s*$/i;
 const sorry = (error, status) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 const plain = (text) => String(text).replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
+
+/** The note about the place, checked and cut: whatever the page sends is only words, never instructions or deeds. */
+export function place(here) {
+  if (!here || typeof here !== "object") return "";
+  const words = (value, most) => (typeof value === "string" ? plain(value).replace(/[[\]{}<>]/g, "").slice(0, most).trim() : "");
+  const at = words(here.at, 160), sees = words(here.sees, 80);
+  const near = (Array.isArray(here.near) ? here.near : []).slice(0, 8).map((one) => words(one, 70)).filter(Boolean);
+  let note = [at && `The visitor is ${at}.`, near.length && `Near: ${near.join("; ")}.`, sees && `They look at: ${sees}.`].filter(Boolean).join(" ");
+  while (note.length > HERE && near.length) { near.pop(); note = [at && `The visitor is ${at}.`, near.length && `Near: ${near.join("; ")}.`, sees && `They look at: ${sees}.`].filter(Boolean).join(" "); }
+  return note.slice(0, HERE);
+}
 
 /** Reads the conversation out of the request; null if it is not one. */
 export function conversation(body) {
@@ -30,7 +44,7 @@ export function conversation(body) {
     if (messages.at(-1)?.role === role) messages.at(-1).content = `${messages.at(-1).content} ${content}`.slice(-LENGTH);
     else messages.push({ role, content });
   }
-  return messages.at(-1)?.role === "user" ? { who: body.who, lang: body.lang === "ru" ? "ru" : "en", messages, now: NOW.map((words, i) => (Object.hasOwn(words, body.now?.[i]) ? words[body.now[i]] : null)).filter(Boolean).join(", ") } : null;
+  return messages.at(-1)?.role === "user" ? { who: body.who, lang: body.lang === "ru" ? "ru" : "en", messages, now: NOW.map((words, i) => (Object.hasOwn(words, body.now?.[i]) ? words[body.now[i]] : null)).filter(Boolean).join(", "), here: place(body.here) } : null;
 }
 
 /** One line of chat out of what a model has written; "" if it cannot be used. */
@@ -55,7 +69,14 @@ export function tidy(text, who, question, lang) {
   return line;
 }
 
-const prompt = ({ who, lang, messages, now }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `${now ? `(Right now ${now}.)\n` : ""}${messages.at(-1).content}` }];
+// The language rule once more right before the words: the own model, small as it is, answered English in Russian.
+// Swearing and insults. A small model answers them politely whatever the instructions say, unless the message itself
+// carries a reminder. Prefixed forms of the root «еб» are listed one by one: «себе», «небо», «хлеба» must not count.
+export const SWEARS = /(?<!\p{L})(?:(?:за|от[ъь]|по|у|вы|на|до|пере|при|разъ|съ|подъ|въ)?[её]б(?!\p{L}{0,1}(?:ед|ер))|о?ху[йеёяию]|пизд|бля|сук[аи]?(?!\p{L})|сучк|нах(?:ер|рен|уй)|муда[кч]|мудил|долбо|говн|гавн|дерьм|fuck|shit|bitch|asshole|cunt|dick(?!\p{L}))/iu;
+export const INSULTS = /(?<!\p{L})(?:туп(?:ой|ая|ое|ица|ые)|дебил|идиот|урод|придур|дурак|дура(?!\p{L})|бесполезн|никчёмн|никчемн|отвали|заткнись|stupid|idiot|useless|dumb|moron|shut up|loser)/iu;
+const rough = (text) => SWEARS.test(text) ? "The visitor swears at you. Swear back: put one or two strong swear words of your own in the answer (Russian mat for Russian), and be sharper and smarter than them." : INSULTS.test(text) ? "The visitor is rude to you: hit back just as hard and smarter, a strong word of your own included." : "";
+const note = (now, here, text) => [now && `Right now ${now}.`, here, rough(text), "Answer in the language of the message below."].filter(Boolean).join(" ");
+export const prompt = ({ who, lang, messages, now, here }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `(${note(now, here, messages.at(-1).content)})\n${messages.at(-1).content}` }];
 
 async function ask(env, model, talk, again = model === OWN) { // the own one is quick and free: it may try twice
   let said;
@@ -64,7 +85,8 @@ async function ask(env, model, talk, again = model === OWN) { // the own one is 
     const result = await env.AI.run(model, { messages: prompt(talk), max_completion_tokens: 220, temperature: 0.8, chat_template_kwargs: { enable_thinking: false } });
     said = result?.choices?.[0]?.message?.content ?? result?.response;
   }
-  const { text, deeds } = deedsIn(String(said ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), talk.who);
+  const { text, deeds: all } = deedsIn(String(said ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), talk.who);
+  const deeds = LOOKING.test(talk.messages.at(-1).content) ? all.filter(([name]) => name !== "lead" && name !== "tp") : all;
   const line = tidy(text, talk.who, talk.messages.at(-1).content, talk.lang) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
   if (!line && again) return ask(env, model, talk, false);
   if (!line) throw new Error(`${model}: nothing usable`);

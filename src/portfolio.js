@@ -24,8 +24,8 @@ export const portfolio = {
       live: "https://sorevis.com",
       tags: ["NestJS 11", "PostgreSQL · PostGIS", "Prisma", "Redis · BullMQ", "React 19", "Next.js 16", "React Native · Expo", "Telegram Mini App", "Claude", "ElevenLabs"],
       blurb: {
-        en: "A SaaS for people who work with clients: the self-employed and small service businesses. Their bookings, clients, money and messages are all in one place. There is a web dashboard, a Telegram bot with a Mini App, and iOS and Android apps, all on one API. Several AI models understand voice messages, answer clients and help the user right in the app. I did the system design, the financial model and the code. It used to be called Orin, and I'm renaming it now.",
-        ru: "SaaS для тех, кто работает с клиентами: самозанятых специалистов и небольших сервисных компаний. Запись, клиенты, деньги и переписка у них в одном месте. Есть веб-кабинет, Telegram-бот с Mini App и приложения для iOS и Android, всё на одном API. Несколько ИИ-моделей понимают голосовые, отвечают клиентам и помогают специалисту прямо в приложении. Архитектуру, финансовую модель и код делал я. Раньше проект назывался Orin, сейчас переименовываю."
+        en: "A platform for working with any kind of service: home visits (a plumber, an electrician), online services (tutors, consultants), group classes, subscriptions, project work with an estimate, baked or handmade things to order. It is for the self-employed and small service businesses: their bookings, orders, clients, money and messages are all in one place. There is a web dashboard, a Telegram bot with a Mini App, and iOS and Android apps, all on one API. Several AI models understand voice messages, answer clients and help the user right in the app. I did the system design, the financial model and the code. It used to be called Orin, and I'm renaming it now.",
+        ru: "Платформа для работы с любыми услугами: выезд на дом (сантехник, электрик), онлайн-услуги (репетиторы, консультанты), групповые занятия, абонементы, проектные работы со сметой, выпечка и вещи ручной работы на заказ. Она для самозанятых специалистов и небольших сервисных компаний: запись, заказы, клиенты, деньги и переписка у них в одном месте. Есть веб-кабинет, Telegram-бот с Mini App и приложения для iOS и Android, всё на одном API. Несколько ИИ-моделей понимают голосовые, отвечают клиентам и помогают специалисту прямо в приложении. Архитектуру, финансовую модель и код делал я. Раньше проект назывался Orin, сейчас переименовываю."
       }
     },
     {
@@ -185,13 +185,13 @@ export const portfolio = {
       role: { en: "Founder, full-stack", ru: "Основатель, full-stack" },
       bullets: {
         en: [
-          "A SaaS for the self-employed and sole proprietors. I came up with the idea, the workflows and the financial model.",
+          "A platform for the self-employed and sole proprietors who provide any kind of service. I came up with the idea, the workflows and the financial model.",
           "I'm building the web dashboard, the Telegram bot with a Mini App, and the iOS and Android apps.",
           "I designed how several AI models work together: speech, text, replies to clients, voice and an in-app assistant.",
           "Now I'm getting ready for the next launch."
         ],
         ru: [
-          "SaaS для самозанятых и ИП. Идею, сценарии и финансовую модель придумал я.",
+          "Платформа для самозанятых и ИП, которые оказывают любые услуги. Идею, сценарии и финансовую модель придумал я.",
           "Делаю веб-кабинет, Telegram-бот с Mini App и приложения для iOS и Android.",
           "Продумал, как вместе работают несколько ИИ-моделей: речь, текст, ответы клиентам, озвучка и ассистент в приложении.",
           "Сейчас готовлю следующий запуск."

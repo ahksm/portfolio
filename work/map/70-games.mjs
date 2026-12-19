@@ -1,6 +1,6 @@
 // The mini-games: the parkour over the roofs (src/course.js) and the blocks that the games put up and take away.
 import { PAINT } from "../../src/dropper-levels.js";
-import { FINISH, SECTIONS, START, STOPS, platform } from "../../src/course.js";
+import { FINISH, SECTIONS, START, STOPS, landing, platform } from "../../src/course.js";
 import { DROPPER, TNTRUN } from "../../src/places.js";
 import { old } from "../north.mjs";
 import { garland } from "./01-street.mjs";
@@ -145,8 +145,8 @@ function parkour(map) {
   roofs(map, put);
   sleigh(map);
 
-  const [[x0, y0, z0], [x1, , z1]] = FINISH.floor;
-  for (let z = z0; z <= z1; z += 1) if (!map.name(x0, y0, z)) map.set(x0, y0, z, "dark_oak_planks");
+  const [, [x1, , z1]] = FINISH.floor;
+  for (const cell of landing()) if (!map.name(...cell)) map.set(...cell, "dark_oak_planks");
   map.set(...FINISH.plate, "light_weighted_pressure_plate");
   console.log(`  parkour: ${STOPS.length - 1} jumps, ${cut} blocks of the trees cut away, up to ${x1}, ${z1}`);
   if (refused.length) console.log(`  kept out of the way of the jumps: ${refused.join("; ")}`);

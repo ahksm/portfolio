@@ -1,5 +1,5 @@
-// Tries the Worker's talk, visits, the owner's signed pages, the watchlist suggestions and what the AI makes of nicknames
-// in Node: the database is SQLite in memory, the models and Telegram are stand-ins.
+// Tries the Worker's talk, visits, playlist, the owner's signed pages, the watchlist suggestions and what the AI makes of
+// nicknames in Node: the database is SQLite in memory, the models, Telegram and Yandex are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -11,6 +11,7 @@ import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
 import { CLASSES, classify, listed, question, verdict } from "../worker/nick.js";
 import { fold, rating } from "../worker/players.js";
+import { FRESH, slim } from "../worker/playlist.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
@@ -71,6 +72,11 @@ const judge = (verdicts = {}, { model = "both" } = {}) => ({
 const line = (answer) => ({ waitUntil() {}, exports: { OwnModel: { getByName: () => ({ fetch: async (url, { body }) => new Response(await answer(JSON.parse(body))) }) } } });
 async function callWith(env, request, ctx = {}) { const waits = [], answer = await worker.fetch(request, env, { ...ctx, waitUntil: (p) => waits.push(p) }); await Promise.all(waits); return answer; }
 const scoresOf = async (env, query = "") => (await (await call(env, new Request(`https://akasymov.com/api/scores${query}`))).json());
+
+// A real answer of Yandex Music, cut short and without the account of the owner (work/fixtures/).
+const SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/yandex-playlist.json", import.meta.url), "utf8"));
+// The data centre's cache of a Worker: answers kept as they were put.
+const edgeCache = () => { const kept = new Map(); return { async match(key) { return kept.get(String(key))?.clone(); }, async put(key, response) { kept.set(String(key), response.clone()); } }; };
 
 const tests = {
   "everybody has instructions in both languages"() {
@@ -175,6 +181,51 @@ const tests = {
       await call(env, post("/api/visit", { id: "short" })); await call(env, post("/api/visit", { id: "d".repeat(20) }, { "User-Agent": "Googlebot/2.1" }));
       assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM visits").get().n, 1);
     } finally { globalThis.fetch = real; }
+  },
+  "the playlist is read from Yandex's answer, without its owner"() {
+    const data = slim(SAMPLE.result), text = JSON.stringify(data);
+    assert.equal(data.count, 6); assert.equal(data.title, "Мне нравится"); assert.equal(data.ms, data.tracks.reduce((sum, { ms }) => sum + ms, 0));
+    assert.deepEqual(data.tracks[0], { id: "158502913", album: "45048309", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620 });
+    assert(data.tracks.some(({ title }) => title === "Golden Brown (Slowed Down Version)"), "the version is a part of the name");
+    assert(data.tracks.some(({ artists }) => artists === "Марк Аврельев"));
+    assert(!/owner|login|"uid"|lastOwner/i.test(text), text.slice(0, 200));
+    assert.throws(() => slim({ title: "x" }), /format/); assert.throws(() => slim({ trackCount: 3, tracks: [] }), /gone/);
+  },
+  async "the playlist is kept in the cache, follows the changes and outlives an outage"() {
+    const real = { fetch: globalThis.fetch, caches: globalThis.caches, now: Date.now, warn: console.warn }, asked = [], warned = [], start = Date.now();
+    let reply = () => Response.json(SAMPLE);
+    globalThis.fetch = async (url) => { asked.push(String(url)); return reply(); };
+    globalThis.caches = { default: edgeCache() };
+    console.warn = (...line) => warned.push(line.join(" "));
+    const get = async () => { const response = await call({}, new Request("https://akasymov.com/api/playlist")); return { status: response.status, headers: response.headers, body: await response.json() }; };
+    const at = (ms) => { Date.now = () => start + ms; };
+    try {
+      let r = await get();
+      assert.equal(r.status, 200); assert.equal(r.body.count, 6); assert.match(r.headers.get("Cache-Control"), /max-age=60\b/);
+      assert.deepEqual(asked, ["https://api.music.yandex.net/playlist/lk.d1070025-f2d8-4629-8936-60511716148d"]);
+      at(FRESH - 1000); r = await get(); assert.equal(r.body.count, 6); assert.equal(asked.length, 1, "fresh: Yandex is not asked");
+      // The owner takes a track out and puts a new one in.
+      const changed = structuredClone(SAMPLE), first = changed.result.tracks[0];
+      changed.result.tracks.splice(1, 1);
+      changed.result.tracks.unshift({ ...structuredClone(first), id: 1, track: { ...structuredClone(first.track), id: "1", title: "New One", version: undefined } });
+      reply = () => Response.json(changed);
+      at(FRESH + 1000); r = await get();
+      assert.equal(r.body.tracks[1].title, "The Waves", "the old list at once, the new one is fetched meanwhile"); assert.equal(asked.length, 2);
+      r = await get();
+      assert.equal(r.body.tracks[0].title, "New One"); assert(!r.body.tracks.some(({ title }) => title === "The Waves")); assert.equal(r.body.count, 6);
+      // Yandex is away: the last good list stays, and it is tried again a minute later, not at every visit.
+      reply = () => new Response("busy", { status: 503 });
+      at(3 * FRESH); r = await get(); assert.equal(r.status, 200); assert.equal(r.body.tracks[0].title, "New One");
+      r = await get(); assert.equal(r.body.tracks[0].title, "New One"); assert.equal(asked.length, 3);
+      at(3 * FRESH + 61000); reply = () => { throw new TypeError("fetch failed"); }; r = await get(); assert.equal(r.status, 200); assert.equal(asked.length, 4);
+      assert(warned.some((line) => /status 503/.test(line)) && warned.some((line) => /fetch failed/.test(line)), warned.join("; "));
+      // The first visit while Yandex is away: an error that nobody keeps; a changed format is no list either.
+      globalThis.caches = { default: edgeCache() };
+      r = await get(); assert.equal(r.status, 502); assert.equal(r.headers.get("Cache-Control"), "no-store");
+      reply = () => Response.json({ result: { title: "x" } }); r = await get(); assert.equal(r.status, 502);
+      reply = () => Response.json(SAMPLE); r = await get(); assert.equal(r.status, 200);
+      assert.equal((await call({}, new Request("https://akasymov.com/api/playlist", { method: "POST" }))).status, 405);
+    } finally { globalThis.fetch = real.fetch; globalThis.caches = real.caches; Date.now = real.now; console.warn = real.warn; }
   },
   async "old rows go"() {
     const env = { DB: database() }, { db } = env.DB, add = db.prepare("INSERT INTO visits (id, started) VALUES (?, ?)");

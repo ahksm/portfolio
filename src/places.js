@@ -25,6 +25,8 @@ export const WARPS = [
     name: { en: "Cat Café", ru: "Котокафе" }, text: { en: "Cats live here. Give one a fish from the bowl and it will follow you.", ru: "Тут живут кошки. Дайте одной рыбу из миски, и она пойдёт за вами." } },
   { id: "garden", icon: "bamboo", feet: [38, 52.5, 29], yaw: 232, pitch: 14,
     name: { en: "Hot Spring", ru: "Горячий источник" }, text: { en: "Warm water at the edge of the island, with foxes sitting in it.", ru: "Тёплая вода на краю острова, в ней сидят лисы." } },
+  { id: "playlist", icon: "music_disc_cat", feet: [26, 55.5, 35], yaw: 0,
+    name: { en: "Music Room", ru: "Музыкальная комната" }, text: { en: "Tracks I like, from my Yandex Music playlist.", ru: "Треки, которые мне нравятся, из моего плейлиста в Яндекс Музыке." } },
   { id: "cinema", icon: "painting", feet: [-17, 49.5, -40], yaw: 90,
     name: { en: "Cinema", ru: "Кинозал" }, text: { en: "My watchlist: anime, series and films I've watched, am watching or plan to watch.", ru: "Мой вотчлист: аниме, сериалы и фильмы — что посмотрел, что смотрю и что в планах." } },
   { id: "builds", icon: "brick", feet: [27, 48.5, -38], yaw: 218, pitch: -10,
@@ -212,6 +214,17 @@ export const ANIMALS = [
 // The hot spring in the south-east, built by work/map/87-garden.mjs: the bamboo that tips over (one of map.dynamic()).
 export const ONSEN = { shishi: [43, 50, 25] };
 
+// The music room under the south-eastern cherry (work/map/91-records.mjs, src/features/playlist.js). box: both corners of the
+// house, walls and roof included, its floor at the bottom; door: the lower block of the doorway; turntable: the block of the record
+// player; name: the board with the name of the playlist, tracks: the wall with the list, sign: the name over the door
+// (at: the middle of its face, width and height in blocks, yaw it faces).
+export const RECORDS = {
+  box: [[21, 55, 33], [31, 63, 43]], door: [26, 56, 33], turntable: [26, 56, 42],
+  name: { at: [21.51, 59.5, 38], width: 7, height: 2, yaw: 270 },
+  tracks: { at: [30.49, 58.5, 38], width: 7, height: 3.8, yaw: 90 },
+  sign: { at: [26, 59, 32.49], width: 3, height: 1, yaw: 180 }
+};
+
 // Blocks that answer to a click; ids are those of map.dynamic(). Doors: { id, at (lower half), ids: both halves,
 // states "closed" and "open", sound }, bell, jukebox, campfires, noteblocks from low to high: [{ at, note }].
 export const DOORS = [["ironlab", 23, 50, 1], ["yours", 12, 52, 17], ["cats", 1, 53, 28]]
@@ -347,6 +360,7 @@ export const REGIONS = [
   { id: "mine", from: [-32, 0, -25], to: [34, 46, 34], name: { en: "in the mine under the island", ru: "в шахте под островом" } },
   { id: "range", from: [-2, 50, -60], to: [10, 58, -50], name: { en: "at the snowball range at the north end", ru: "в снежном тире на северном краю" } },
   { id: "garden", from: [34, 45, 14], to: [50, 58, 32], name: { en: "at the hot spring with the foxes", ru: "у горячего источника с лисами" } },
+  { id: "records", from: [21, 55, 33], to: [31, 63, 43], name: { en: "in the music room by the hot spring, where akasymov's Yandex Music playlist plays", ru: "в музыкальной комнате у горячего источника, где играет плейлист akasymov из Яндекс Музыки" } },
   { id: "portal", from: [18, 50, 22], to: [25, 56, 28], name: { en: "by the portal to 2011", ru: "у портала в 2011-й" } },
   { id: "spawn", from: [-5, 51, -2], to: [7, 60, 10], name: { en: "in the pavilion where visitors arrive", ru: "в павильоне, где появляются посетители" } },
   { id: "parkour", from: [-28, 53, 14], to: [-21, 58, 20], name: { en: "at the start of the parkour", ru: "на старте паркура" } },

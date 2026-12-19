@@ -23,6 +23,7 @@ const THINGS = [
   [/^screen_(code|site)$/, T("screens with code", "экраны с кодом")], [/^wa_camera$/, T("a camera", "фотоаппарат")], [/telescope$/, T("a telescope", "телескоп")],
   [/^stage_edge$/, T("a stage", "сцена")], [/^lectern$/, T("a lectern with a book", "кафедра с книгой")], [/^enchanting_table$/, T("an enchanting table", "стол зачарований")],
   [/^anvil$/, T("an anvil", "наковальня")], [/^blast_furnace$/, T("forge furnaces", "кузнечные печи")], [/^jukebox$/, T("a jukebox", "проигрыватель")],
+  [/^wa_turntable$/, T("a record player", "проигрыватель пластинок")], [/^wa_speaker$/, T("speakers", "колонки")], [/^wa_(shelf_records|records_crate)/, T("records on shelves and in crates", "пластинки на полках и в ящиках")],
   [/^note_block$/, T("note blocks", "нотные блоки")], [/^bell$/, T("a bell", "колокол")], [/^lucky_block$/, T("a lucky block", "лаки-блок")], [/campfire$/, T("a campfire", "костёр")],
   [/^ny_kamakura$/, T("a snow hut", "снежная хижина")], [/^ny_(usu|kine)$/, T("a mortar for rice cakes", "ступа для рисовых лепёшек")], [/kadomatsu$/, T("kadomatsu, pine and bamboo for the New Year", "кадомацу, сосна с бамбуком к Новому году")],
   [/^torii_/, T("a torii gate", "ворота тории")], [/^fox_statue$/, T("a fox statue", "статуя лисы")], [/^wa_kamidana$/, T("a small home shrine", "домашний алтарь")],

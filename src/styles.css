@@ -934,6 +934,74 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .icon-emerald { background-image: url(../assets/minecraft/textures/item/emerald.png); }
 .icon-compass { background-image: url(../assets/minecraft/textures/item/compass_00.png); }
 
+/* ---------- The player of the music room (src/features/playlist.js) ----------
+   Yandex's own player in the frame of the game's tooltip. It slides in from the right like a toast, and lies above the menus,
+   so that Esc frees the cursor for its buttons. */
+.playlist-panel {
+  position: fixed;
+  z-index: 55;
+  right: calc(28px + var(--right));
+  top: 50%;
+  /* Yandex's player shows its list of tracks from about 400 x 330 and a single card below that. */
+  width: clamp(300px, 32vw, 420px);
+  isolation: isolate;
+  /* Two screen pixels to a pixel of the font at any scale of the interface: small, and still sharp. */
+  font-size: 16px;
+  line-height: 18px;
+  color: #aaa;
+  text-shadow: 2px 2px 0 #2a2a2a;
+  opacity: 0;
+  transform: translate(calc(100% + 60px), -50%);
+  transition: transform 0.6s cubic-bezier(0.25, 0.5, 0.5, 1), opacity 0.6s ease;
+}
+.playlist-panel.in { opacity: 1; transform: translate(0, -50%); transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease; }
+.playlist-panel::before, .playlist-panel::after {
+  content: "";
+  position: absolute;
+  inset: -22px -24px;
+  z-index: -1;
+  border: 18px solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / 18px stretch;
+  image-rendering: pixelated;
+}
+.playlist-panel::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: 20px; border-width: 20px; }
+.playlist-panel header { display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: 4px; }
+.playlist-name { flex: 1; min-width: 0; margin: 0; color: #ffe27a; text-shadow: 2px 2px 0 #3f3815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.playlist-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: url(../assets/minecraft/textures/gui/sprites/widget/cross_button.png) center / 28px no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.playlist-close:is(:hover, :focus-visible) { background-image: url(../assets/minecraft/textures/gui/sprites/widget/cross_button_highlighted.png); outline: none; }
+.playlist-player { display: block; width: 100%; height: min(330px, 48vh); border: 0; background: #1b1b1d; }
+.playlist-line { margin: 6px 0 4px; }
+.playlist-panel.look { animation: playlist-look 0.9s ease-out; }
+@keyframes playlist-look { 0%, 35% { filter: brightness(1.5); } }
+/* On a phone the thumbs have the lower corners and the buttons the middle of the top edge: the panel takes the upper right. */
+/* Its frame stays right of the chat and pause buttons, 18 sprite pixels and 6 more each, either side of the middle. */
+.touch .playlist-panel { top: calc(var(--top) + 26px); width: min(380px, 50vw - var(--dot) * 18 - 66px - var(--right)); transform: translateX(calc(100% + 60px)); }
+.touch .playlist-panel.in { transform: none; }
+/* Sideways, Yandex's short card (name and ▶), so that the panel ends above the jump button. */
+.touch .playlist-player { height: 140px; }
+/* Held upright: the whole width under the buttons of the top edge, with the cover of the playlist. */
+@media (orientation: portrait) {
+  .touch .playlist-panel { top: calc(var(--top) + 72px); left: calc(26px + var(--left)); width: auto; }
+  .touch .playlist-player { height: min(230px, 30vh); }
+}
+/* A page being read, or the chat of a phone, has the screen to itself; the player goes on playing underneath. */
+:is(.reading, .touch.chatting) .playlist-panel { visibility: hidden; }
+/* With the menu open (Esc, to free the cursor for the player) it steps aside to the room right of the buttons, 200 pixels of the
+   interface wide. On a phone ▶ is pressed without the menu, which has the screen to itself. */
+.in-menu:not(.touch) .playlist-panel { width: clamp(240px, (100vw - var(--px) * 212) / 2 - 60px, 420px); }
+.touch.in-menu .playlist-panel { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .playlist-panel, .playlist-panel.in { transition: opacity 0.3s ease; } }
+
 /* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
    --dot is one sprite pixel; buttons are 22 of them wide. */
 .touch-ui {

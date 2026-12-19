@@ -5,6 +5,7 @@ import { builds, plan, sweep as sweepBuilds } from "./builds.js";
 import { collect, complete } from "./github.js";
 import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
+import { playlist } from "./playlist.js";
 import { pages as renames } from "./rename.js";
 import { talk } from "./talk.js";
 import { forget, visit } from "./visits.js";
@@ -53,6 +54,9 @@ export default {
     const { pathname } = new URL(request.url);
     if (pathname === "/api/github") {
       return request.method === "GET" ? github(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
+    }
+    if (pathname === "/api/playlist") {
+      return request.method === "GET" ? playlist(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
     if (pathname === "/api/own") return line(request, env, ctx);
     if (pathname === "/api/scores") {

@@ -1,0 +1,983 @@
+{
+ "_note": "A real answer of https://api.music.yandex.net/playlist/<uuid> of 19.12.2026, cut to six tracks; the account of the owner (owner, uid, lastOwnerPlaylists) is taken out.",
+ "invocationInfo": {
+  "req-id": "sample",
+  "hostname": "hostname",
+  "exec-duration-millis": 137
+ },
+ "result": {
+  "playlistUuid": "lk.d1070025-f2d8-4629-8936-60511716148d",
+  "available": true,
+  "kind": 3,
+  "title": "Мне нравится",
+  "revision": 192,
+  "snapshot": 1,
+  "trackCount": 6,
+  "visibility": "public",
+  "collective": false,
+  "created": "2024-01-25T02:27:06+00:00",
+  "modified": "2026-12-14T06:21:11+00:00",
+  "isBanner": false,
+  "isPremiere": false,
+  "durationMs": 1241160,
+  "cover": {
+   "type": "pic",
+   "dir": "/get-music-user-playlist/30088/playlist-favorite-default/",
+   "uri": "avatars.yandex.net/get-music-user-playlist/30088/playlist-favorite-default/%%",
+   "custom": true
+  },
+  "ogImage": "avatars.yandex.net/get-music-user-playlist/30088/playlist-favorite-default/%%",
+  "tracks": [
+   {
+    "id": 158502913,
+    "originalIndex": 0,
+    "timestamp": "2026-12-14T06:21:11+00:00",
+    "track": {
+     "id": "158502913",
+     "realId": "158502913",
+     "title": "Killer, Baby (Sped Up)",
+     "major": {
+      "id": 0,
+      "name": "-"
+     },
+     "available": true,
+     "availableForPremiumUsers": true,
+     "availableFullWithoutPermission": false,
+     "availableForOptions": [
+      "bookmate"
+     ],
+     "disclaimers": [],
+     "storageDir": "",
+     "durationMs": 148620,
+     "fileSize": 0,
+     "r128": {
+      "i": -6.66,
+      "tp": 0.56
+     },
+     "fade": {
+      "inStart": 0.3,
+      "inStop": 5.3,
+      "outStart": 147.1,
+      "outStop": 147.8
+     },
+     "previewDurationMs": 30000,
+     "artists": [
+      {
+       "id": 9065450,
+       "name": "Alfie Castley",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/21049049/486ac8ef.a.44837422-1/%%",
+        "prefix": "486ac8ef.a.44837422-1"
+       },
+       "genres": [],
+       "disclaimers": []
+      }
+     ],
+     "albums": [
+      {
+       "id": 45048309,
+       "title": "Killer, Baby",
+       "type": "single",
+       "metaType": "music",
+       "version": "Remixes",
+       "year": 2026,
+       "releaseDate": "2026-11-18T00:00:00+03:00",
+       "coverUri": "avatars.yandex.net/get-music-content/20305588/45861015.a.45048309-1/%%",
+       "cover": {
+        "uri": "avatars.yandex.net/get-music-content/20305588/45861015.a.45048309-1/%%"
+       },
+       "ogImage": "avatars.yandex.net/get-music-content/20305588/45861015.a.45048309-1/%%",
+       "genre": "pop",
+       "trackCount": 3,
+       "likesCount": 133,
+       "recent": false,
+       "veryImportant": false,
+       "artists": [
+        {
+         "id": 9065450,
+         "name": "Alfie Castley",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/21049049/486ac8ef.a.44837422-1/%%",
+          "prefix": "486ac8ef.a.44837422-1"
+         },
+         "genres": [],
+         "disclaimers": []
+        }
+       ],
+       "labels": [
+        {
+         "id": 33233,
+         "name": "Lm"
+        }
+       ],
+       "available": true,
+       "availableForPremiumUsers": true,
+       "availableForOptions": [
+        "bookmate"
+       ],
+       "availableForMobile": true,
+       "availablePartially": false,
+       "bests": [
+        158502913
+       ],
+       "disclaimers": [],
+       "hasTrailer": false,
+       "trackPosition": {
+        "volume": 1,
+        "index": 1
+       }
+      }
+     ],
+     "coverUri": "avatars.yandex.net/get-music-content/20305588/45861015.a.45048309-1/%%",
+     "derivedColors": {
+      "average": "#1e1e1e",
+      "waveText": "#e0e0e0",
+      "miniPlayer": "#b7b7b7",
+      "accent": "#999999"
+     },
+     "ogImage": "avatars.yandex.net/get-music-content/20305588/45861015.a.45048309-1/%%",
+     "lyricsAvailable": false,
+     "type": "music",
+     "rememberPosition": false,
+     "trackSharingFlag": "COVER_ONLY",
+     "lyricsInfo": {
+      "hasAvailableSyncLyrics": false,
+      "hasAvailableTextLyrics": false
+     },
+     "trackSource": "OWN",
+     "specialAudioResources": [
+      "smart_preview"
+     ]
+    },
+    "recent": false,
+    "originalShuffleIndex": 0
+   },
+   {
+    "id": 152462126,
+    "originalIndex": 1,
+    "timestamp": "2026-12-08T15:07:01+00:00",
+    "track": {
+     "id": "152462126",
+     "realId": "152462126",
+     "title": "The Waves",
+     "major": {
+      "id": 0,
+      "name": "-"
+     },
+     "available": true,
+     "availableForPremiumUsers": true,
+     "availableFullWithoutPermission": false,
+     "availableForOptions": [
+      "bookmate"
+     ],
+     "disclaimers": [],
+     "storageDir": "",
+     "durationMs": 302590,
+     "fileSize": 0,
+     "r128": {
+      "i": -9.09,
+      "tp": -0.3
+     },
+     "fade": {
+      "inStart": 0.3,
+      "inStop": 5.3,
+      "outStart": 296.7,
+      "outStop": 298.6
+     },
+     "previewDurationMs": 30000,
+     "artists": [
+      {
+       "id": 5643498,
+       "name": "Giant Rooks",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-artist-photos",
+        "uri": "avatars.yandex.net/get-music-content/5235336/5e3d4bd2.p.5643498/%%",
+        "prefix": "5e3d4bd2.p.5643498/"
+       },
+       "genres": [],
+       "disclaimers": []
+      },
+      {
+       "id": 18754167,
+       "name": "Solann",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+        "prefix": "0d4d54e4.a.42559540-2"
+       },
+       "genres": [],
+       "disclaimers": []
+      },
+      {
+       "id": 6808498,
+       "name": "Rundfunk-Tanzorchester Ehrenfeld",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+        "prefix": "0d4d54e4.a.42559540-2"
+       },
+       "genres": [],
+       "disclaimers": []
+      }
+     ],
+     "albums": [
+      {
+       "id": 42559540,
+       "title": "The Waves",
+       "type": "single",
+       "metaType": "music",
+       "year": 2026,
+       "releaseDate": "2026-06-12T00:00:00+03:00",
+       "coverUri": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+       "cover": {
+        "uri": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%"
+       },
+       "ogImage": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+       "genre": "rock",
+       "trackCount": 1,
+       "likesCount": 35,
+       "recent": false,
+       "veryImportant": false,
+       "artists": [
+        {
+         "id": 5643498,
+         "name": "Giant Rooks",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-artist-photos",
+          "uri": "avatars.yandex.net/get-music-content/5235336/5e3d4bd2.p.5643498/%%",
+          "prefix": "5e3d4bd2.p.5643498/"
+         },
+         "genres": [],
+         "disclaimers": []
+        },
+        {
+         "id": 18754167,
+         "name": "Solann",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+          "prefix": "0d4d54e4.a.42559540-2"
+         },
+         "genres": [],
+         "disclaimers": []
+        },
+        {
+         "id": 6808498,
+         "name": "Rundfunk-Tanzorchester Ehrenfeld",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+          "prefix": "0d4d54e4.a.42559540-2"
+         },
+         "genres": [],
+         "disclaimers": []
+        }
+       ],
+       "labels": [
+        {
+         "id": 1272509,
+         "name": "IRRSINN Tonträger"
+        }
+       ],
+       "available": true,
+       "availableForPremiumUsers": true,
+       "availableForOptions": [
+        "bookmate"
+       ],
+       "availableForMobile": true,
+       "availablePartially": false,
+       "bests": [],
+       "disclaimers": [],
+       "hasTrailer": false,
+       "trackPosition": {
+        "volume": 1,
+        "index": 1
+       }
+      }
+     ],
+     "coverUri": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+     "derivedColors": {
+      "average": "#2871a3",
+      "waveText": "#c1e6ff",
+      "miniPlayer": "#86c0e8",
+      "accent": "#53a6df"
+     },
+     "ogImage": "avatars.yandex.net/get-music-content/20013662/0d4d54e4.a.42559540-2/%%",
+     "lyricsAvailable": false,
+     "type": "music",
+     "rememberPosition": false,
+     "trackSharingFlag": "COVER_ONLY",
+     "lyricsInfo": {
+      "hasAvailableSyncLyrics": false,
+      "hasAvailableTextLyrics": false
+     },
+     "trackSource": "OWN",
+     "specialAudioResources": [
+      "smart_preview"
+     ]
+    },
+    "recent": false,
+    "originalShuffleIndex": 1
+   },
+   {
+    "id": 132348101,
+    "originalIndex": 2,
+    "timestamp": "2026-12-04T14:09:55+00:00",
+    "track": {
+     "id": "132348101",
+     "realId": "132348101",
+     "title": "The Line (from the series Arcane League of Legends)",
+     "major": {
+      "id": 0,
+      "name": "-"
+     },
+     "available": true,
+     "availableForPremiumUsers": true,
+     "availableFullWithoutPermission": false,
+     "availableForOptions": [
+      "bookmate"
+     ],
+     "disclaimers": [],
+     "storageDir": "",
+     "durationMs": 192000,
+     "fileSize": 0,
+     "r128": {
+      "i": -9.27,
+      "tp": 0.18
+     },
+     "fade": {
+      "inStart": 0.5,
+      "inStop": 1.9,
+      "outStart": 182.5,
+      "outStop": 187.5
+     },
+     "previewDurationMs": 30000,
+     "artists": [
+      {
+       "id": 792433,
+       "name": "twenty one pilots",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-artist-photos",
+        "uri": "avatars.yandex.net/get-music-content/16450533/d5662f3b.p.792433/%%",
+        "prefix": "d5662f3b.p.792433/"
+       },
+       "genres": [],
+       "disclaimers": [],
+       "cutoutCover": {
+        "uri": "avatars.yandex.net/get-music-content/20031403/29ee3295.c.100685/%%"
+       }
+      },
+      {
+       "id": 13812912,
+       "name": "Arcane",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+        "prefix": "80238085.a.41784359-1"
+       },
+       "genres": [],
+       "disclaimers": []
+      },
+      {
+       "id": 3416858,
+       "name": "League of Legends",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+        "prefix": "80238085.a.41784359-1"
+       },
+       "genres": [],
+       "disclaimers": []
+      }
+     ],
+     "albums": [
+      {
+       "id": 41784360,
+       "title": "Arcane League of Legends: Season 2 Original Soundtrack",
+       "metaType": "music",
+       "version": "Extended Edition",
+       "contentWarning": "explicit",
+       "year": 2025,
+       "releaseDate": "2025-04-04T00:00:00+03:00",
+       "coverUri": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+       "cover": {
+        "uri": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%"
+       },
+       "ogImage": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+       "genre": "soundtrack",
+       "trackCount": 29,
+       "likesCount": 2185,
+       "recent": false,
+       "veryImportant": false,
+       "artists": [
+        {
+         "id": 13812912,
+         "name": "Arcane",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+          "prefix": "80238085.a.41784359-1"
+         },
+         "genres": [],
+         "disclaimers": []
+        },
+        {
+         "id": 3416858,
+         "name": "League of Legends",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+          "prefix": "80238085.a.41784359-1"
+         },
+         "genres": [],
+         "disclaimers": []
+        }
+       ],
+       "labels": [
+        {
+         "id": 772861,
+         "name": "Riot Games"
+        }
+       ],
+       "available": true,
+       "availableForPremiumUsers": true,
+       "availableForOptions": [
+        "bookmate"
+       ],
+       "availableForMobile": true,
+       "availablePartially": false,
+       "bests": [
+        132361536,
+        132348101,
+        129784122
+       ],
+       "disclaimers": [
+        "descriptionText:67370c8e13b92b0a60256675"
+       ],
+       "hasTrailer": false,
+       "trackPosition": {
+        "volume": 1,
+        "index": 25
+       }
+      }
+     ],
+     "coverUri": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+     "derivedColors": {
+      "average": "#2d0f0f",
+      "waveText": "#ffc1c1",
+      "miniPlayer": "#db9393",
+      "accent": "#cb6666"
+     },
+     "ogImage": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+     "lyricsAvailable": false,
+     "type": "music",
+     "rememberPosition": false,
+     "trackSharingFlag": "COVER_ONLY",
+     "lyricsInfo": {
+      "hasAvailableSyncLyrics": true,
+      "hasAvailableTextLyrics": true
+     },
+     "trackSource": "OWN",
+     "specialAudioResources": [
+      "smart_preview"
+     ]
+    },
+    "recent": false,
+    "originalShuffleIndex": 2
+   },
+   {
+    "id": 141218802,
+    "originalIndex": 13,
+    "timestamp": "2026-08-09T18:45:28+00:00",
+    "track": {
+     "id": "141218802",
+     "realId": "141218802",
+     "title": "Golden Brown",
+     "version": "Slowed Down Version",
+     "major": {
+      "id": 0,
+      "name": "-"
+     },
+     "available": true,
+     "availableForPremiumUsers": true,
+     "availableFullWithoutPermission": false,
+     "availableForOptions": [
+      "bookmate"
+     ],
+     "disclaimers": [],
+     "storageDir": "",
+     "durationMs": 248490,
+     "fileSize": 0,
+     "r128": {
+      "i": -13.15,
+      "tp": -0.9
+     },
+     "fade": {
+      "inStart": 0.1,
+      "inStop": 1.5,
+      "outStart": 239.1,
+      "outStop": 244.1
+     },
+     "previewDurationMs": 30000,
+     "artists": [
+      {
+       "id": 56933,
+       "name": "The Stranglers",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/20840698/d0f578d9.a.45430012-1/%%",
+        "prefix": "d0f578d9.a.45430012-1"
+       },
+       "genres": [],
+       "disclaimers": []
+      }
+     ],
+     "albums": [
+      {
+       "id": 37512243,
+       "title": "Golden Brown",
+       "type": "single",
+       "metaType": "music",
+       "year": 1981,
+       "releaseDate": "1981-12-28T00:00:00+03:00",
+       "coverUri": "avatars.yandex.net/get-music-content/13043189/3f65df27.a.37512243-1/%%",
+       "cover": {
+        "uri": "avatars.yandex.net/get-music-content/13043189/3f65df27.a.37512243-1/%%"
+       },
+       "ogImage": "avatars.yandex.net/get-music-content/13043189/3f65df27.a.37512243-1/%%",
+       "genre": "classical",
+       "trackCount": 3,
+       "likesCount": 1482,
+       "recent": false,
+       "veryImportant": false,
+       "artists": [
+        {
+         "id": 56933,
+         "name": "The Stranglers",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/20840698/d0f578d9.a.45430012-1/%%",
+          "prefix": "d0f578d9.a.45430012-1"
+         },
+         "genres": [],
+         "disclaimers": []
+        }
+       ],
+       "labels": [],
+       "available": true,
+       "availableForPremiumUsers": true,
+       "availableForOptions": [
+        "bookmate"
+       ],
+       "availableForMobile": true,
+       "availablePartially": false,
+       "bests": [
+        240214
+       ],
+       "disclaimers": [],
+       "hasTrailer": false,
+       "trackPosition": {
+        "volume": 1,
+        "index": 2
+       }
+      }
+     ],
+     "coverUri": "avatars.yandex.net/get-music-content/13043189/3f65df27.a.37512243-1/%%",
+     "derivedColors": {
+      "average": "#604030",
+      "waveText": "#ffd6c1",
+      "miniPlayer": "#cfaf9f",
+      "accent": "#bb8d77"
+     },
+     "ogImage": "avatars.yandex.net/get-music-content/13043189/3f65df27.a.37512243-1/%%",
+     "lyricsAvailable": true,
+     "type": "music",
+     "rememberPosition": false,
+     "trackSharingFlag": "COVER_ONLY",
+     "lyricsInfo": {
+      "hasAvailableSyncLyrics": true,
+      "hasAvailableTextLyrics": true
+     },
+     "trackSource": "OWN",
+     "specialAudioResources": [
+      "smart_preview"
+     ]
+    },
+    "recent": false,
+    "originalShuffleIndex": 13
+   },
+   {
+    "id": 155599326,
+    "originalIndex": 6,
+    "timestamp": "2026-10-09T14:35:34+00:00",
+    "track": {
+     "id": "155599326",
+     "realId": "155599326",
+     "title": "carpe diem (общество мёртвых поэтов)",
+     "major": {
+      "id": 0,
+      "name": "-"
+     },
+     "available": true,
+     "availableForPremiumUsers": true,
+     "availableFullWithoutPermission": false,
+     "availableForOptions": [
+      "bookmate"
+     ],
+     "disclaimers": [],
+     "storageDir": "",
+     "durationMs": 188330,
+     "fileSize": 0,
+     "r128": {
+      "i": -18.23,
+      "tp": -2.06
+     },
+     "fade": {
+      "inStart": 0.1,
+      "inStop": 1.5,
+      "outStart": 184.6,
+      "outStop": 187
+     },
+     "previewDurationMs": 30000,
+     "artists": [
+      {
+       "id": 26160302,
+       "name": "Марк Аврельев",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-artist-photos",
+        "uri": "avatars.yandex.net/get-music-content/21498071/241715df.p.26160302/%%",
+        "prefix": "241715df.p.26160302/"
+       },
+       "genres": [],
+       "disclaimers": []
+      }
+     ],
+     "albums": [
+      {
+       "id": 43887329,
+       "title": "carpe diem (общество мёртвых поэтов)",
+       "type": "single",
+       "metaType": "music",
+       "year": 2026,
+       "releaseDate": "2026-09-11T00:00:00+03:00",
+       "coverUri": "avatars.yandex.net/get-music-content/20113429/1434fed9.a.43887329-2/%%",
+       "cover": {
+        "uri": "avatars.yandex.net/get-music-content/20113429/1434fed9.a.43887329-2/%%"
+       },
+       "ogImage": "avatars.yandex.net/get-music-content/20113429/1434fed9.a.43887329-2/%%",
+       "genre": "electronics",
+       "trackCount": 1,
+       "likesCount": 67,
+       "recent": true,
+       "veryImportant": false,
+       "artists": [
+        {
+         "id": 26160302,
+         "name": "Марк Аврельев",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-artist-photos",
+          "uri": "avatars.yandex.net/get-music-content/21498071/241715df.p.26160302/%%",
+          "prefix": "241715df.p.26160302/"
+         },
+         "genres": [],
+         "disclaimers": []
+        }
+       ],
+       "labels": [
+        {
+         "id": 6832384,
+         "name": "Марк Аврельев"
+        }
+       ],
+       "available": true,
+       "availableForPremiumUsers": true,
+       "availableForOptions": [
+        "bookmate"
+       ],
+       "availableForMobile": true,
+       "availablePartially": false,
+       "bests": [],
+       "disclaimers": [],
+       "hasTrailer": false,
+       "trackPosition": {
+        "volume": 1,
+        "index": 1
+       }
+      }
+     ],
+     "coverUri": "avatars.yandex.net/get-music-content/20113429/1434fed9.a.43887329-2/%%",
+     "derivedColors": {
+      "average": "#301f14",
+      "waveText": "#ffd9c1",
+      "miniPlayer": "#d4b19a",
+      "accent": "#c3906e"
+     },
+     "ogImage": "avatars.yandex.net/get-music-content/20113429/1434fed9.a.43887329-2/%%",
+     "lyricsAvailable": false,
+     "type": "music",
+     "rememberPosition": false,
+     "trackSharingFlag": "COVER_ONLY",
+     "lyricsInfo": {
+      "hasAvailableSyncLyrics": false,
+      "hasAvailableTextLyrics": true
+     },
+     "trackSource": "OWN",
+     "specialAudioResources": [
+      "smart_preview"
+     ]
+    },
+    "recent": false,
+    "originalShuffleIndex": 6
+   },
+   {
+    "id": 132361541,
+    "originalIndex": 4,
+    "timestamp": "2026-12-03T08:01:17+00:00",
+    "track": {
+     "id": "132361541",
+     "realId": "132361541",
+     "title": "Wasteland (from the series Arcane League of Legends)",
+     "major": {
+      "id": 0,
+      "name": "-"
+     },
+     "available": true,
+     "availableForPremiumUsers": true,
+     "availableFullWithoutPermission": false,
+     "availableForOptions": [
+      "bookmate"
+     ],
+     "disclaimers": [],
+     "storageDir": "",
+     "durationMs": 161130,
+     "fileSize": 0,
+     "r128": {
+      "i": -9.63,
+      "tp": 0.27
+     },
+     "fade": {
+      "inStart": 1.9,
+      "inStop": 6.7,
+      "outStart": 157.3,
+      "outStop": 158.3
+     },
+     "previewDurationMs": 30000,
+     "artists": [
+      {
+       "id": 7064906,
+       "name": "Royal & the Serpent",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/5235336/10d38787.a.17244659-1/%%",
+        "prefix": "10d38787.a.17244659-1"
+       },
+       "genres": [],
+       "disclaimers": []
+      },
+      {
+       "id": 13812912,
+       "name": "Arcane",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+        "prefix": "80238085.a.41784359-1"
+       },
+       "genres": [],
+       "disclaimers": []
+      },
+      {
+       "id": 3416858,
+       "name": "League of Legends",
+       "various": false,
+       "composer": false,
+       "available": true,
+       "cover": {
+        "type": "from-album-cover",
+        "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+        "prefix": "80238085.a.41784359-1"
+       },
+       "genres": [],
+       "disclaimers": []
+      }
+     ],
+     "albums": [
+      {
+       "id": 41784360,
+       "title": "Arcane League of Legends: Season 2 Original Soundtrack",
+       "metaType": "music",
+       "version": "Extended Edition",
+       "contentWarning": "explicit",
+       "year": 2025,
+       "releaseDate": "2025-04-04T00:00:00+03:00",
+       "coverUri": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+       "cover": {
+        "uri": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%"
+       },
+       "ogImage": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+       "genre": "soundtrack",
+       "trackCount": 29,
+       "likesCount": 2185,
+       "recent": false,
+       "veryImportant": false,
+       "artists": [
+        {
+         "id": 13812912,
+         "name": "Arcane",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+          "prefix": "80238085.a.41784359-1"
+         },
+         "genres": [],
+         "disclaimers": []
+        },
+        {
+         "id": 3416858,
+         "name": "League of Legends",
+         "various": false,
+         "composer": false,
+         "available": true,
+         "cover": {
+          "type": "from-album-cover",
+          "uri": "avatars.yandex.net/get-music-content/17740720/80238085.a.41784359-1/%%",
+          "prefix": "80238085.a.41784359-1"
+         },
+         "genres": [],
+         "disclaimers": []
+        }
+       ],
+       "labels": [
+        {
+         "id": 772861,
+         "name": "Riot Games"
+        }
+       ],
+       "available": true,
+       "availableForPremiumUsers": true,
+       "availableForOptions": [
+        "bookmate"
+       ],
+       "availableForMobile": true,
+       "availablePartially": false,
+       "bests": [
+        132361536,
+        132348101,
+        129784122
+       ],
+       "disclaimers": [
+        "descriptionText:67370c8e13b92b0a60256675"
+       ],
+       "hasTrailer": false,
+       "trackPosition": {
+        "volume": 1,
+        "index": 28
+       }
+      }
+     ],
+     "coverUri": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+     "derivedColors": {
+      "average": "#2d0f0f",
+      "waveText": "#ffc1c1",
+      "miniPlayer": "#db9393",
+      "accent": "#cb6666"
+     },
+     "ogImage": "avatars.yandex.net/get-music-content/18172800/36ae15ad.a.41784360-1/%%",
+     "lyricsAvailable": true,
+     "type": "music",
+     "rememberPosition": false,
+     "trackSharingFlag": "COVER_ONLY",
+     "lyricsInfo": {
+      "hasAvailableSyncLyrics": true,
+      "hasAvailableTextLyrics": true
+     },
+     "trackSource": "OWN",
+     "specialAudioResources": [
+      "smart_preview"
+     ]
+    },
+    "recent": false,
+    "originalShuffleIndex": 4
+   }
+  ],
+  "tags": [],
+  "customWave": {
+   "title": "Мне нравится",
+   "animationUrl": "https://music-custom-wave-media.s3.yandex.net/base.json",
+   "position": "default",
+   "header": "Моя волна по плейлисту",
+   "backgroundImageUrl": "avatars.mds.yandex.net/get-music-misc/28052/custom-wave-default-playlist-background.image/%%",
+   "squareAgentAnimation": "https://music-custom-wave-media.music.yandex.net/OLRwjRlyUe"
+  },
+  "pager": {
+   "total": 6,
+   "page": 0,
+   "perPage": 6
+  },
+  "hasTrailer": false,
+  "trailer": {
+   "available": false
+  }
+ }
+}

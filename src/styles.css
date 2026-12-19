@@ -1185,3 +1185,19 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .menu-tabs .button { flex: 1 1 40%; }
 }
 .row.stat.mine { color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+
+/* The AI builder: the screen at the lectern and the gallery (src/features/builder.js). */
+.build-ask { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 5); width: min(var(--px) * 320, 100%); }
+.build-ask .why { max-width: calc(var(--px) * 300); margin: 0; }
+.build-ask .build-note { color: #a0a0a0; text-shadow: var(--px) var(--px) 0 #282828; }
+.build-ask .text-field { width: min(var(--px) * 300, 100%); }
+.build-talk { width: min(var(--px) * 300, 100%); max-height: calc(var(--px) * 70); overflow-y: auto; padding: calc(var(--px) * 3) calc(var(--px) * 4); background: rgba(0, 0, 0, 0.44); text-align: left; }
+.build-talk p { margin: 0 0 calc(var(--px) * 2); overflow-wrap: anywhere; }
+.build-talk .build-plan { color: #ffd24a; text-shadow: var(--px) var(--px) 0 #3f3415; }
+.build-row { display: flex; align-items: center; gap: calc(var(--px) * 3); width: min(var(--px) * 320, 100% - var(--px) * 8); min-height: calc(var(--px) * 24); margin: 0 auto calc(var(--px) * 2); }
+.build-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.build-prompt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.build-by { color: #a0a0a0; text-shadow: var(--px) var(--px) 0 #282828; }
+.build-row .button { flex: none; width: auto; padding: 0 calc(var(--px) * 5); }
+.build-more, .build-confirm .button { display: block; margin: calc(var(--px) * 4) auto; }
+.build-confirm { text-align: center; padding: calc(var(--px) * 8); }

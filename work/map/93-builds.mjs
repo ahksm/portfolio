@@ -1,0 +1,71 @@
+// The plot of the AI builder (src/features/builder.js): a square of stone over the void off the north-east rim, level with
+// it, on a body of rock that narrows downwards; a strip of ground that joins it to the rim, the lectern where one asks for
+// a build and the frame of the gallery board. The blocks of the builds come and go in the page only (game.changeBlocks);
+// every state they may use is asked for here, so that the world knows it.
+import { blend, chance } from "../map-lib.mjs";
+import { BUILDS } from "../../src/places.js";
+import { states } from "../../src/builder.js";
+
+const ROCK = blend({ stone: 5, andesite: 2, tuff: 2, cobblestone: 1 }, 93);
+
+export default function builds(map) {
+  const [x0, y, z0] = BUILDS.corner, [w, , d] = BUILDS.size, x1 = x0 + w - 1, z1 = z0 + d - 1;
+  // The apron between the rim and the south-west corner of the plot.
+  const apron = { x0: 24, x1: 36, z0: z1, z1: -36 };
+  const land = new Map(); // "x,z" -> steps to the edge
+  const add = (x, z) => land.set(`${x},${z}`, 0);
+  for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) add(x, z);
+  for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z)) add(x, z);
+  // How far every column is from the open air: deeper rock in the middle.
+  let ring = [...land.keys()].filter((k) => { const [x, z] = k.split(",").map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !land.has(`${x + a},${z + b}`) && !map.name(x + a, y, z + b)); });
+  for (let step = 1; ring.length && step < 20; step += 1) {
+    const next = [];
+    for (const k of ring) { if (land.get(k)) continue; land.set(k, step); const [x, z] = k.split(",").map(Number); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (land.get(`${x + a},${z + b}`) === 0) next.push(`${x + a},${z + b}`); }
+    ring = next;
+  }
+  for (const [k, steps] of land) {
+    const [x, z] = k.split(",").map(Number);
+    const deep = Math.min(19, 2 + (steps || 1) * 1.6 + chance(x >> 1, 7, z >> 1, 94) * 3 + chance(x, 8, z, 95) * 1.2);
+    for (let yy = y - 1; yy > y - deep; yy -= 1) if (!map.name(x, yy, z)) map.set(x, yy, z, ROCK(x, yy, z));
+  }
+  // Ledges of grass and rock along the sides, so that the edge is not one flat wall.
+  for (const [k, steps] of land) {
+    if (steps !== 1) continue;
+    const [x, z] = k.split(",").map(Number);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + a, nz = z + b;
+      if (land.has(`${nx},${nz}`) || map.name(nx, y, nz) || chance(nx, 3, nz, 96) < 0.55) continue;
+      const top = y - 2 - Math.floor(chance(nx, 4, nz, 97) * 4);
+      for (let yy = top; yy > top - 3 - chance(nx, 5, nz, 98) * 3; yy -= 1) if (!map.name(nx, yy, nz)) map.set(nx, yy, nz, yy === top ? "grass_block" : ROCK(nx, yy, nz));
+    }
+  }
+
+  // The floor: a paved square with a border, so that it reads as a place to build on.
+  const paving = blend({ smooth_stone: 6, polished_andesite: 1 }, 99);
+  for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) {
+    const edge = x === x0 || x === x1 || z === z0 || z === z1, grid = (x - x0) % 7 === 0 || (z - z0) % 7 === 0;
+    map.set(x, y, z, (x === x0 || x === x1) && (z === z0 || z === z1) ? "chiseled_stone_bricks" : edge ? "stone_bricks" : grid ? "polished_andesite" : paving(x, y, z));
+    for (let yy = y + 1; yy <= y + BUILDS.size[1]; yy += 1) if (map.name(x, yy, z)) map.set(x, yy, z, null);
+  }
+  for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z) || /grass_block|stone|andesite|tuff|dirt/.test(map.name(x, y, z))) {
+    if (x >= x0 && z === z1) continue; // the plot's own border
+    if (!map.name(x, y, z)) map.set(x, y, z, chance(x, y, z, 100) < 0.7 ? "grass_block" : "coarse_dirt");
+  }
+  for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) for (let yy = y + 1; yy <= y + 3; yy += 1) if (/leaves|short_grass|fern/.test(map.name(x, yy, z) ?? "") && !(x >= 26 && x <= 30 && z >= -36)) map.set(x, yy, z, null);
+
+  // The lectern on a step of stone, a lantern on a post beside it.
+  const [lx, ly, lz] = BUILDS.lectern;
+  map.set(lx, ly - 1, lz, "polished_andesite");
+  map.set(lx, ly, lz, "lectern[facing=north,has_book=true]");
+  map.set(lx - 1, ly, lz, "stone_brick_wall"); map.set(lx - 1, ly + 1, lz, "dark_oak_fence"); map.set(lx - 1, ly + 2, lz, "lantern");
+  // The frame of the board: dark wood with posts at its ends.
+  const { at: [bx, by, bz], width, height } = BUILDS.board, wx = Math.round(bx + 0.51), za = Math.round(bz - width / 2 + 0.5), zb = za + width - 1, ya = Math.round(by - height / 2 + 0.5);
+  for (let z = za; z <= zb; z += 1) for (let yy = ya; yy < ya + height; yy += 1) map.set(wx, yy, z, "dark_oak_planks");
+  for (const z of [za - 1, zb + 1]) { for (let yy = ya - 1; yy <= ya + height; yy += 1) map.set(wx, yy, z, "dark_oak_log"); map.set(wx, ya + height + 1, z, "lantern"); }
+  for (let z = za; z <= zb; z += 1) { map.set(wx, ya + height, z, "dark_oak_slab[type=bottom]"); map.set(wx, ya - 1, z, "stone_bricks"); }
+
+  // Every block a build may use.
+  const all = states();
+  map.need(...all);
+  console.log(`  the builder's plot, ${all.length} states for its builds`);
+}

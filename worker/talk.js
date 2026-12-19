@@ -112,3 +112,19 @@ export async function talk(request, env, ctx) {
     .catch((error) => console.warn("talk:", error.message)));
   return Response.json({ text: said.line, deeds: said.deeds }, { headers: { "Cache-Control": "no-store" } });
 }
+
+// ---------- For other questions than talk: the plans of the builder (worker/builds.js) ----------
+
+export const MODELS = { own: OWN, qwen: QWEN, gemma: GEMMA };
+/** The first good result of run(model), asking the models in the same order and the same way as reply() does. */
+export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
+  const models = [env.OWN && OWN, qwen && QWEN, gemma && GEMMA].filter(Boolean), answers = [];
+  let answered = false, turn = Promise.resolve();
+  for (const model of models) {
+    const before = turn;
+    const answer = before.then(() => { if (answered) throw new Error("not needed"); return run(model); }).then((made) => { answered = true; return made; });
+    answers.push(answer);
+    turn = Promise.race([before.then(() => wait(patience)), answer.catch(() => {})]);
+  }
+  return Promise.race([Promise.any(answers), wait(limit).then(() => { throw new Error("too slow"); })]);
+}

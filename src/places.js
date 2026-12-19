@@ -280,3 +280,11 @@ export const TABLES = {
   tntrun: { at: [27.49, 31, 1], yaw: 90, width: 7, height: 3 },
   range: { at: [4, 53.5, -50.51], yaw: 180, width: 3, height: 2 }
 };
+
+// The plot of the AI builder (src/features/builder.js, work/map/93-builds.mjs) over the void north-east of the winter square:
+// corner: its north-west block at floor level, size: x, height of the air over the floor, z; the lectern where one asks for
+// a build; the board of the gallery (middle of its face, facing west); where one stands to watch.
+export const BUILDS = {
+  corner: [27, 48, -62], size: [22, 24, 22], lectern: [26, 49, -40],
+  board: { at: [35.49, 50, -38.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 49.5, -38], yaw: 215, pitch: -12 }
+};

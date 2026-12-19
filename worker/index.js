@@ -1,5 +1,6 @@
 // The Worker behind the static site. Files are served without it; it runs only
 // for /api/... and for addresses that have no file.
+import { builds, plan, sweep } from "./builds.js";
 import { collect, complete } from "./github.js";
 import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
@@ -54,7 +55,8 @@ export default {
     if (pathname === "/api/scores") {
       return request.method === "GET" ? scores(env) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
-    const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score }[pathname];
+    if (pathname === "/api/builds" || pathname.startsWith("/api/builds/")) return builds(request, env, ctx);
+    const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score, "/api/plan": plan }[pathname];
     if (post) {
       if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
       // Only from the pages of this site.
@@ -68,5 +70,5 @@ export default {
     headers.set("Cache-Control", "no-store");
     return new Response(page.body, { status: page.status, headers });
   },
-  scheduled(controller, env, ctx) { ctx.waitUntil(Promise.all([forget(env), tidy(env)])); }
+  scheduled(controller, env, ctx) { ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env)])); }
 };

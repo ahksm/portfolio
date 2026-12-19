@@ -8,6 +8,7 @@ import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
 import { conversation, reply, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
+import { requests } from "../worker/builds.js";
 
 function database() {
   const db = new DatabaseSync(":memory:");
@@ -116,6 +117,58 @@ const tests = {
     add.run("old", Date.now() - 91 * 864e5); add.run("new", Date.now() - 864e5);
     const waits = []; worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
     assert.deepEqual(db.prepare("SELECT id FROM visits").all().map(({ id }) => id), ["new"]);
+  },
+  async "the builder plans, keeps tickets and refuses what may not be built"() {
+    const tea = JSON.stringify({ style: "japanese", ground: "moss", parts: [{ type: "house", w: 9, d: 7, roof: "irimoya", room: "tea" }, { type: "pond", at: "se" }, { type: "tree", kind: "sakura" }] });
+    const env = { AI: models({ qwen: says(`\`\`\`json\n${tea}\n\`\`\``), gemma: says("{}") }), DB: database() }, visit = "e".repeat(20);
+    const asked = await call(env, post("/api/plan", { prompts: ["японский чайный домик"], visit, lang: "ru" }));
+    const made = await asked.json();
+    assert.equal(asked.status, 200); assert.equal(made.model, "qwen"); assert.equal(made.plan.style, "japanese"); assert.match(made.ticket, /^[a-f0-9]{24}$/); assert.equal(made.adult, false);
+    // An addition: the earlier plan goes with it, the model sees both.
+    env.AI.calls.length = 0;
+    const more = await (await call(env, post("/api/plan", { prompts: ["японский чайный домик", "добавь башню"], base: made.plan, visit }))).json();
+    assert.equal(more.plan.style, "japanese"); assert.deepEqual(env.AI.calls, ["qwen"]);
+    // Bad JSON from the first model: the next one answers; nobody answers: the words decide.
+    const gemma = { AI: models({ qwen: says("I would build a castle."), gemma: says('{style:"castle",parts:[{type:"castle"},{type:"garden"},') }), DB: database() };
+    const fixed = await (await call(gemma, post("/api/plan", { prompts: ["castle"] }))).json();
+    assert.equal(fixed.model, "gemma"); assert.equal(fixed.plan.parts[0].type, "castle");
+    const none = await (await call({ AI: models({ qwen: fails(), gemma: fails() }), DB: database() }, post("/api/plan", { prompts: ["замок на скале"] }))).json();
+    assert.equal(none.model, "words"); assert.equal(none.plan.style, "castle"); assert.equal(none.plan.ground, "rock");
+    const own = await (await call({ ...env, OWN_MODEL: async () => tea.slice(0, 90) }, post("/api/plan", { prompts: ["tea house"] }))).json();
+    assert.equal(own.model, "own"); assert.equal(own.plan.parts[0].type, "house"); // cut off in the middle and still read
+    // Kept: in the gallery, once, with its plan; a ticket not from here is not.
+    const kept = await (await call(env, post("/api/builds", { ticket: made.ticket }))).json();
+    assert.deepEqual(kept, { id: 1 });
+    assert.deepEqual(await (await call(env, post("/api/builds", { ticket: made.ticket }))).json(), { id: 1 }, "saved twice is one build");
+    assert.equal((await call(env, post("/api/builds", { ticket: "0".repeat(24) }))).status, 404);
+    assert.equal((await call(env, post("/api/builds", { ticket: made.ticket, plan: {} }, { Origin: "https://evil.example" }))).status, 403);
+    const list = await (await call(env, new Request("https://akasymov.com/api/builds?page=0"))).json();
+    assert.deepEqual(list.builds.map(({ id, prompts, nick, likes }) => [id, prompts, nick, likes]), [[1, ["японский чайный домик"], null, 0]]); assert.equal(list.more, false);
+    const one = await (await call(env, new Request("https://akasymov.com/api/builds/1"))).json();
+    assert.equal(one.plan.parts[0].room, "tea"); assert.equal(one.adult, false);
+    assert.equal((await call(env, new Request("https://akasymov.com/api/builds/1x"))).status, 404);
+    assert.equal((await call(env, new Request("https://akasymov.com/api/builds/9"))).status, 404);
+    // Likes: one from each visit.
+    for (const [who, likes] of [[visit, 1], [visit, 1], ["f".repeat(20), 2]]) assert.equal((await (await call(env, post("/api/builds/1/like", { visit: who }))).json()).likes, likes);
+    assert.equal((await call(env, post("/api/builds/1/like", {}))).status, 400);
+    // 18+ goes to a list of its own; the illegal is not built; a model's doubt makes a build 18+, not refused.
+    const adult = await (await call(env, post("/api/plan", { prompts: ["стриптиз клуб с шестом"], visit }))).json();
+    assert.equal(adult.adult, true);
+    await call(env, post("/api/builds", { ticket: adult.ticket }));
+    assert.equal((await (await call(env, new Request("https://akasymov.com/api/builds?sort=top"))).json()).builds.length, 1);
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds.map(({ id }) => id), [2]);
+    assert.equal((await call(env, post("/api/plan", { prompts: ["свастика из блоков"] }))).status, 403);
+    const doubt = { AI: models({ qwen: says(JSON.stringify({ style: "dark", parts: [{ type: "tower" }], refuse: true })), gemma: fails() }), DB: database() };
+    assert.equal((await (await call(doubt, post("/api/plan", { prompts: ["мрачная башня"] }))).json()).adult, true);
+    assert.equal((await call(doubt, post("/api/plan", { prompts: ["бордель"] }))).status, 403);
+    // Limits: per minute from an address, per day from a visit; nonsense is not a request.
+    assert.equal((await call({ ...env, BUILD_LIMIT: { limit: async () => ({ success: false }) } }, post("/api/plan", { prompts: ["дом"] }))).status, 429);
+    for (let i = 0; i < 15; i += 1) env.DB.db.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model) VALUES (?, ?, ?, '[]', '{}', 0, 'own')").run(`x${i}`, visit, Date.now());
+    const enough = await call(env, post("/api/plan", { prompts: ["дом"], visit }));
+    assert.deepEqual([enough.status, (await enough.json()).error], [429, "today"]);
+    assert.equal((await call(env, post("/api/plan", { prompts: "дом" }))).status, 400);
+    assert.deepEqual(requests(["  a\n b ", 5, "", ..."cdefg"]), ["a b", "c", "d", "e", "f", "g"]); assert.equal(requests([" "]), null);
+    assert.equal((await call({ AI: env.AI }, new Request("https://akasymov.com/api/builds"))).status, 503);
   }
 };
 assert.equal(parse({ id: "x".repeat(20), from: "evil <a>" }).came, "");

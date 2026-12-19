@@ -73,6 +73,7 @@ label { display: block; font-size: 15px; color: var(--muted); margin-bottom: 6px
 input { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--fg); }
 button { width: 100%; font: inherit; font-weight: 600; padding: 13px; margin-top: 12px; border: 0; border-radius: 12px; background: #2e7d32; color: #fff; cursor: pointer; }
 button.bad { background: #c62828; color: #fff; }
+a.button { display: block; text-align: center; text-decoration: none; font-weight: 600; padding: 13px; margin: 0 0 14px; border-radius: 12px; background: #2e7d32; color: #fff; }
 a { color: inherit; }
 ul { list-style: none; margin: 0; padding: 0; }
 li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; justify-content: space-between; }

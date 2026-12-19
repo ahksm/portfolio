@@ -1,12 +1,13 @@
 // Titles visitors suggest for the watchlist. They go to the owner in Telegram and reach the site only when he approves.
 //   POST /api/watch/suggest { title (1..120), comment? (0..500), lang }  -> 200 { ok: true } | 400 { error: "bad" | "title" | "comment" } | 429 { error: "slow" | "limit" }
 //                                                                          (503 { error: "unavailable" } if the database is down)
-//   GET  /api/watch/suggested                                           -> [{ id, title, comment, nick, created }], approved ones, the latest decision first;
-//                                                                          nick: null without a name; created: ms since 1970; cached for a minute
+//   GET  /api/watch/suggested[?adult=1]                                 -> [{ id, title, comment, nick, created, mask? }], approved ones, the latest decision first;
+//                                                                          nick: null without a name; created: ms since 1970; cached for a minute;
+//                                                                          a name the AI has marked comes masked, as in the tables (players.js, shown)
 // Links, addresses and markup are dropped from what is written. The name comes from the player's cookie (players.js).
 // The owner decides on a signed page (admin.js): /admin/watch?id=…&do=approve|reject.
 import { escape, form, link, ready, tables, telegram, when } from "./admin.js";
-import { player } from "./players.js";
+import { player, rating, shown } from "./players.js";
 
 const DAY = 24 * 3600 * 1000;
 const LIMIT = { visitor: 5, nameless: 10, all: 50 }; // a day: from one player; from all who have no name, together; from everybody
@@ -85,21 +86,24 @@ export async function tell(env, row) {
   return answer;
 }
 
+const listed = (url, adult) => new URL(`/api/watch/suggested${adult ? "?adult=1" : ""}`, url).href;
 export async function suggested(request, env, ctx) {
-  const key = new URL("/api/watch/suggested", request.url).href, cache = globalThis.caches?.default;
+  const adult = new URL(request.url).searchParams.get("adult") === "1", key = listed(request.url, adult), cache = globalThis.caches?.default;
   const kept = await cache?.match(key);
   if (kept) return kept;
   let rows = [];
   if (env.DB) {
     try {
-      await tables(env, WATCH);
-      ({ results: rows } = await env.DB.prepare("SELECT id, title, comment, nick, created FROM watch_suggestions WHERE status = 'approved' ORDER BY decided DESC, id DESC LIMIT 300").all());
+      await Promise.all([tables(env, WATCH), rating(env)]);
+      ({ results: rows } = await env.DB.prepare(`SELECT w.id, w.title, w.comment, w.nick, w.created, w.visitor, p.rated FROM watch_suggestions w LEFT JOIN players p ON p.id = w.visitor
+        WHERE w.status = 'approved' ORDER BY w.decided DESC, w.id DESC LIMIT 300`).all());
     } catch (error) {
       console.warn("watch:", error.message);
       return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
   }
-  const answer = Response.json(rows.map(({ id, title, comment, nick, created }) => ({ id, title, comment: comment ?? "", nick: nick ?? null, created })), {
+  const nick = ({ nick, visitor, rated }) => (nick && visitor ? shown({ id: visitor, name: nick, rated }, adult) : [nick ?? null]);
+  const answer = Response.json(rows.map((row) => { const [name, mask] = nick(row); return { id: row.id, title: row.title, comment: row.comment ?? "", nick: name, created: row.created, ...(mask && { mask }) }; }), {
     headers: { "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff" }
   });
   if (cache) ctx.waitUntil(cache.put(key, answer.clone()));
@@ -130,7 +134,7 @@ export const pages = {
       const row = await find(env, signed.params.id), approve = signed.params.do === "approve";
       if (!row || !["approve", "reject"].includes(signed.params.do)) return gone;
       const after = await env.DB.prepare("UPDATE watch_suggestions SET status = ?, decided = ? WHERE id = ? RETURNING *").bind(approve ? "approved" : "rejected", Date.now(), row.id).first();
-      await globalThis.caches?.default.delete(new URL("/api/watch/suggested", signed.url).href);
+      await Promise.all([false, true].map((adult) => globalThis.caches?.default.delete(listed(signed.url, adult))));
       if (ready(env) && after.message) ctx.waitUntil(tell(env, after).catch((error) => console.warn("watch:", error.message)));
       return { title: approve ? "Одобрено" : "Отклонено", body: card(after) + `<p class="muted">${approve ? "На сайте появится в течение минуты." : "На сайте его не будет."}</p>` };
     }

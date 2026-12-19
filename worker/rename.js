@@ -3,33 +3,38 @@
 // visitor picks (players.js), and the old one cannot be taken again. A name is kept in players (the tables of results
 // read it from there), in visits and in the suggestions for the watchlist; the server's cookie holds only the key. The
 // visitor's page asks about once a minute and takes the new name with a notice (src/who.js).
+// The AI looks at a name the owner gives as at any other (worker/nick.js); the list shows what it has said of each, and
+// /admin/nicks asks it about the names from before it was there.
 import { escape, form, link, tables, when } from "./admin.js";
-import { RENAMES, absent, fold, removed, wrong } from "./players.js";
+import { RENAMES, absent, fold, rate, rating, removed, shown, wrong } from "./players.js";
 import { retell } from "./visits.js";
 
 const GAMES = { parkour: "паркур", dropper: "дроппер", tntrun: "TNT Run", range: "тир" };
 const WRONG = {
   shape: "Нужно от 2 до 16 букв, цифр или _.",
   reserved: "Этот ник занят сервером или уже был снят.",
-  rude: "Такой ник не пропускает фильтр.",
+  rude: "ИИ не пропускает такой ник: оскорбление, ненависть или угроза.",
   taken: "Этот ник уже у другого игрока.",
   same: "Это и так его ник.",
   nobody: "Такого игрока больше нет: он удалил свой ник или давно не заходил."
 };
 
-/** Gives player `id` a new name: { name, was } or { error } (one of WRONG). */
-export async function rename(env, id, wanted) {
+/** Gives player `id` a new name: { name, was, rated } or { error } (one of WRONG). */
+export async function rename(env, id, wanted, ctx) {
   const name = String(wanted ?? "").trim(), error = wrong(name);
   if (error) return { error };
-  await tables(env, RENAMES);
+  await Promise.all([tables(env, RENAMES), rating(env)]);
   const row = typeof id === "string" ? await env.DB.prepare("SELECT name FROM players WHERE id = ?").bind(id).first() : null;
   if (!row) return { error: "nobody" };
   if (row.name === name) return { error: "same" };
   const own = fold(name) === fold(row.name); // only the letters change: nothing is taken away
   if (!own && await removed(env, name)) return { error: "reserved" };
+  if (await env.DB.prepare("SELECT 1 FROM players WHERE same = ? AND id <> ?").bind(fold(name), id).first()) return { error: "taken" };
+  const rated = await rate(env, ctx, name);
+  if (rated === "refused") return { error: "rude" };
   try {
     await env.DB.batch([
-      env.DB.prepare("UPDATE players SET name = ?, same = ? WHERE id = ?").bind(name, fold(name), id),
+      env.DB.prepare("UPDATE players SET name = ?, same = ?, rated = ? WHERE id = ?").bind(name, fold(name), rated, id),
       env.DB.prepare("INSERT INTO renames (player, name, was, gone, at) VALUES (?, ?, ?, ?, ?)").bind(id, name, row.name, own ? "" : fold(row.name), Date.now()),
       env.DB.prepare("UPDATE visits SET player = ? WHERE player = ?").bind(name, row.name)
     ]);
@@ -38,11 +43,15 @@ export async function rename(env, id, wanted) {
     throw failure;
   }
   await env.DB.prepare("UPDATE watch_suggestions SET nick = ? WHERE visitor = ?").bind(name, id).run().catch(absent);
-  return { name, was: row.name };
+  return { name, was: row.name, rated };
 }
 
 const games = (list) => (list ? `рекорды: ${[...new Set(list.split(","))].map((id) => GAMES[id] ?? id).join(", ")}` : "");
 const everyone = async (env, signed) => `<p><a href="${escape(await link(env, "players", {}, { until: signed.until }))}">Все ники</a></p>`;
+// What the AI has said of a name, in a word for the lists; nothing for an ordinary one.
+const RATED = { adult: "18+", refused: "скрыт", null: "ИИ не спрошен", words: "по списку слов" };
+const mark = (row) => (row.rated == null ? RATED.null : row.rated === "ok" ? (row.model === "words" ? RATED.words : "") : RATED[row.rated]);
+const SEEN = { adult: "Другие видят его как «Player 18+ #%s», пока у них не включён показ 18+.", refused: "Другие видят его как «Player #%s»." };
 const FIND = `const rows = document.querySelectorAll("#list li");
 document.getElementById("find").addEventListener("input", (event) => {
   const wanted = event.target.value.trim().toLowerCase();
@@ -50,9 +59,10 @@ document.getElementById("find").addEventListener("input", (event) => {
 });`;
 
 async function ask(env, signed, { error, value = "" } = {}) {
-  const row = typeof signed.params.p === "string" ? await env.DB.prepare("SELECT name, seen, created, (SELECT GROUP_CONCAT(game) FROM scores WHERE player = players.id) AS games FROM players WHERE id = ?").bind(signed.params.p).first() : null;
+  await rating(env);
+  const row = typeof signed.params.p === "string" ? await env.DB.prepare("SELECT p.id, p.name, p.seen, p.created, p.rated, n.model, (SELECT GROUP_CONCAT(game) FROM scores WHERE player = p.id) AS games FROM players p LEFT JOIN nicks n ON n.same = p.same WHERE p.id = ?").bind(signed.params.p).first() : null;
   if (!row) return { title: "Игрока нет", body: `<p class="card">${escape(WRONG.nobody)}</p>${await everyone(env, signed)}`, status: 404 };
-  const facts = [`выбрал ник ${when(row.created)}`, `заходил ${when(row.seen)}`, games(row.games)].filter(Boolean).join(" · ");
+  const facts = [`выбрал ник ${when(row.created)}`, `заходил ${when(row.seen)}`, games(row.games), mark(row) && `ИИ: ${mark(row)}`].filter(Boolean).join(" · ");
   const field = `<label for="name">Новый ник</label><input id="name" name="name" required minlength="2" maxlength="16" pattern="[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ0-9_]{2,16}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${escape(value)}">`;
   return {
     title: "Сменить ник",
@@ -69,30 +79,71 @@ export const pages = {
   rename: {
     show: (env, signed) => ask(env, signed),
     async act(env, signed, data, ctx) {
-      const value = String(data.get("name") ?? ""), done = await rename(env, signed.params.p, value);
+      const value = String(data.get("name") ?? ""), done = await rename(env, signed.params.p, value, ctx);
       if (done.error) return ask(env, signed, { error: done.error, value });
       // The message about that visit shows the new name at once.
-      if (/^[\w-]{16,40}$/.test(signed.params.v ?? "")) ctx.waitUntil(retell(env, signed.params.v).catch((error) => console.warn("rename:", error.message)));
+      if (/^[\w-]{16,40}$/.test(signed.params.v ?? "")) ctx.waitUntil(retell(env, signed.params.v, ctx).catch((error) => console.warn("rename:", error.message)));
       return {
         title: "Ник изменён",
-        body: `<div class="card"><p>${escape(done.was)} → <b>${escape(done.name)}</b></p></div>`
-          + `<p class="muted">Если игрок сейчас на сайте, ник сменится у него в течение минуты, если нет, при следующем заходе. Он увидит: «Ваш ник изменён на ${escape(done.name)}».</p>`
+        body: `<div class="card"><p>${escape(done.was)} → <b>${escape(done.name)}</b>${done.rated === "adult" ? " (18+)" : ""}</p></div>`
+          + `<p class="muted">Если игрок сейчас на сайте, ник сменится у него в течение минуты, если нет, при следующем заходе. Он увидит: «Ваш ник изменён на ${escape(done.name)}».`
+          + `${SEEN[done.rated] ? ` ${escape(SEEN[done.rated].replace("%s", signed.params.p.slice(0, 4)))}` : ""}</p>`
           + await everyone(env, signed)
       };
     }
   },
   players: {
     async show(env, signed) {
-      const { results } = await env.DB.prepare("SELECT id, name, seen, (SELECT GROUP_CONCAT(game) FROM scores WHERE player = players.id) AS games FROM players ORDER BY seen DESC LIMIT 200").all();
+      await rating(env);
+      const { results } = await env.DB.prepare("SELECT p.id, p.name, p.seen, p.rated, n.model, (SELECT GROUP_CONCAT(game) FROM scores WHERE player = p.id) AS games FROM players p LEFT JOIN nicks n ON n.same = p.same ORDER BY p.seen DESC LIMIT 200").all();
       const rows = await Promise.all(results.map(async (row) => `<li data-name="${escape(row.name.toLowerCase())}"><a href="${escape(await link(env, "rename", { p: row.id }, { until: signed.until }))}">${escape(row.name)}</a>`
-        + `<span class="muted">${escape([games(row.games), when(row.seen)].filter(Boolean).join(" · "))}</span></li>`));
+        + `<span class="muted">${escape([mark(row) && `ИИ: ${mark(row)}`, games(row.games), when(row.seen)].filter(Boolean).join(" · "))}</span></li>`));
+      const sort = `<a class="button" href="${escape(await link(env, "nicks", {}, { until: signed.until }))}">Разобрать ники ИИ</a>`;
       return {
         title: "Ники игроков",
         body: results.length
-          ? `<p class="muted">Последние ${results.length}, свежие сверху. Нажмите на ник, чтобы сменить его.</p><p><input id="find" type="search" placeholder="Найти ник" autocomplete="off" aria-label="Найти ник"></p><div class="card"><ul id="list">${rows.join("")}</ul></div>`
+          ? `<p class="muted">Последние ${results.length}, свежие сверху. Нажмите на ник, чтобы сменить его.</p>${sort}<p><input id="find" type="search" placeholder="Найти ник" autocomplete="off" aria-label="Найти ник"></p><div class="card"><ul id="list">${rows.join("")}</ul></div>`
           : '<p class="card">Пока никто не выбрал ник.</p>',
         script: results.length ? FIND : ""
       };
     }
+  },
+  // All names the AI has not been asked about yet, or about which no model answered: a few at every press, and the
+  // page presses again by itself until none is left. Few, because a request may make only so many calls (D1, the models).
+  nicks: {
+    show: async (env, signed) => sorting(env, signed),
+    async act(env, signed, data, ctx) {
+      await rating(env);
+      const { results } = await env.DB.prepare(`SELECT p.id, p.name, p.rated FROM players p LEFT JOIN nicks n ON n.same = p.same
+        WHERE p.rated IS NULL OR n.model = 'words' ORDER BY p.seen DESC LIMIT ${BATCH}`).all();
+      const before = await counts(env);
+      for (const row of results) await rate(env, ctx, row.name, { player: row.id, was: row.rated, again: true });
+      return sorting(env, signed, { done: results.length, before });
+    }
   }
 };
+
+const BATCH = 10;
+const counts = (env) => env.DB.prepare(`SELECT COUNT(*) AS everyone, COALESCE(SUM(p.rated IS NULL), 0) AS unasked, COALESCE(SUM(n.model = 'words'), 0) AS guessed,
+  COALESCE(SUM(p.rated = 'adult'), 0) AS adult, COALESCE(SUM(p.rated = 'refused'), 0) AS refused FROM players p LEFT JOIN nicks n ON n.same = p.same`).first();
+// After a press with something left: the next press, unless nothing has changed (no model answers).
+const AGAIN = `setTimeout(() => document.querySelector("form").requestSubmit(), 800);`;
+
+async function sorting(env, signed, { done, before } = {}) {
+  await rating(env);
+  const now = await counts(env), left = now.unasked + now.guessed;
+  const { results: marked } = await env.DB.prepare("SELECT id, name, rated FROM players WHERE rated IN ('adult', 'refused') ORDER BY seen DESC LIMIT 100").all();
+  const list = await Promise.all(marked.map(async (row) => `<li><a href="${escape(await link(env, "rename", { p: row.id }, { until: signed.until }))}">${escape(row.name)}</a><span class="muted">${escape(`${RATED[row.rated]} · видят: ${shown(row)[0]}`)}</span></li>`));
+  const stuck = done !== undefined && left > 0 && left >= before.unasked + before.guessed;
+  return {
+    title: "Разобрать ники ИИ",
+    body: `<div class="card"><p>Ников: <b>${now.everyone}</b>. 18+: <b>${now.adult}</b>, скрыто: <b>${now.refused}</b>.</p>`
+      + `<p class="muted">ИИ ещё не спрошен: ${now.unasked}. Разобраны только списком слов, потому что ИИ не ответил: ${now.guessed}.</p></div>`
+      + (done !== undefined ? `<p class="${stuck ? "bad" : "good"}">${stuck ? "ИИ сейчас не отвечает. Попробуйте позже." : left ? `Разобрано ${done}, продолжаю…` : "Готово, все ники разобраны."}</p>` : "")
+      + (left ? form(signed, "", `Разобрать оставшиеся (${left})`) : "")
+      + `<p class="muted">18+: мат, грубое или откровенное. Ник остаётся у игрока, другие видят «Player 18+ #…», пока у них не включён показ 18+. Скрыто: оскорбления, ненависть, угрозы; такой ник новый игрок взять не может, а старый видят как «Player #…».</p>`
+      + (list.length ? `<div class="card"><ul>${list.join("")}</ul></div>` : "")
+      + await everyone(env, signed),
+    script: done !== undefined && left && !stuck ? AGAIN : ""
+  };
+}

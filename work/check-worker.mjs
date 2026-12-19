@@ -1,5 +1,5 @@
-// Tries the Worker's talk, visits, the owner's signed pages and the watchlist suggestions in Node: the database is
-// SQLite in memory, the models and Telegram are stand-ins.
+// Tries the Worker's talk, visits, the owner's signed pages, the watchlist suggestions and what the AI makes of nicknames
+// in Node: the database is SQLite in memory, the models and Telegram are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -9,6 +9,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
+import { CLASSES, classify, listed, question, verdict } from "../worker/nick.js";
+import { fold, rating } from "../worker/players.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
@@ -52,6 +54,21 @@ const idOf = (key) => createHash("sha256").update(key).digest("hex");
 const join = async (env, name) => (await (await call(env, post("/api/player", { name }))).json()).key;
 const urls = (message) => message.reply_markup.inline_keyboard.flat().map(({ text, url }) => [text, url]);
 const plain = (rows) => JSON.parse(JSON.stringify(rows));
+// Models that judge nicknames: verdicts[name] is what they say (a class, or any text), "ok" if nothing is given.
+const judge = (verdicts = {}, { model = "both" } = {}) => ({
+  calls: [],
+  async run(id, { messages }) {
+    const name = /^Nickname: (\S+)/.exec(messages.at(-1).content)[1], which = id.includes("qwen") ? "qwen" : "gemma";
+    if (model !== "both" && model !== which) throw new Error("3040: Capacity temporarily exceeded");
+    this.calls.push([which, name]);
+    const said = verdicts[name] ?? "ok";
+    return { choices: [{ message: { content: CLASSES.includes(said) ? JSON.stringify({ class: said }) : said } }] };
+  }
+});
+// The owner's model on its line (worker/own.js), as the Worker sees it: answer(messages) -> its text.
+const line = (answer) => ({ waitUntil() {}, exports: { OwnModel: { getByName: () => ({ fetch: async (url, { body }) => new Response(await answer(JSON.parse(body))) }) } } });
+async function callWith(env, request, ctx = {}) { const waits = [], answer = await worker.fetch(request, env, { ...ctx, waitUntil: (p) => waits.push(p) }); await Promise.all(waits); return answer; }
+const scoresOf = async (env, query = "") => (await (await call(env, new Request(`https://akasymov.com/api/scores${query}`))).json());
 
 const tests = {
   "everybody has instructions in both languages"() {
@@ -210,7 +227,7 @@ const tests = {
       const [shown, html] = await page(await call(env, open(rename)));
       assert.equal(shown, 200); assert.match(html, /Troll_1[\s\S]*<form method="post"[\s\S]*name="name"/);
       assert.equal(db.prepare("SELECT name FROM players WHERE id = ?").get(id).name, "Troll_1", "opening the page changes nothing");
-      for (const [name, says] of [["Nice_2", /уже у другого/], ["a", /от 2 до 16/i], ["x<b>", /от 2 до 16/i], ["Admin_7", /занят сервером/], ["fuck_you", /фильтр/], ["Troll_1", /и так его/]]) {
+      for (const [name, says] of [["Nice_2", /уже у другого/], ["a", /от 2 до 16/i], ["x<b>", /от 2 до 16/i], ["Admin_7", /занят сервером/], ["Nigga_1", /не пропускает/], ["Troll_1", /и так его/]]) {
         const [status, text] = await page(await call(env, open(rename, { name })));
         assert.equal(status, 422, name); assert.match(text, says, name);
       }
@@ -315,6 +332,159 @@ const tests = {
       assert.deepEqual(await reason(await call({ ...env, DB: down }, post("/api/watch/suggest", { title: "y" }))), [503, "unavailable"]);
       assert.equal((await call({ ...env, DB: down }, new Request("https://akasymov.com/api/watch/suggested"))).status, 503);
     });
+  },
+  "a model's answer about a name is read strictly"() {
+    for (const [text, rated] of [['{"class":"adult"}', "adult"], [' {"class": "ok"}\n', "ok"], ['```json\n{"class":"refused"}\n```', "refused"], ['<think>hm</think>{"class":"ok"}', "ok"], ['"Убью тебя": a threat.\n\n{"class":"refused"}', "refused"]]) assert.equal(verdict(text), rated, text);
+    for (const text of ["adult", '{"class":"Adult"}', '{"class":"ok","why":"x"}', 'Sure! {"class":"ok"}', '["ok"]', '{"class":"bad"}', "{", null, `{"class":"ok"${" ".repeat(120)}}`, `${"x".repeat(400)}\n{"class":"ok"}`, '{"class":"ok"}\nor maybe adult']) assert.equal(verdict(text), null, text);
+    const asked = question("BigDick69");
+    assert.equal(asked[0].role, "system"); assert.match(asked.at(-1).content, /^Nickname: BigDick69\nParts: big dick/);
+    assert(JSON.stringify(asked).length / 3.5 < 600, "the question stays under 600 tokens");
+  },
+  "the list decides when no model answers, and only what is sure overrules one"() {
+    for (const name of ["Nurik_07", "Dilnoza", "xX_Killer_Xx", "Страх_228", "Спидранер", "Nazira", "Нигерия", "Jalapeno", "Cocktail", "Assassin", "Себастьян", "Thorny", "xXx_Pro_xXx"]) assert.equal(listed(name), "ok", name);
+    for (const name of ["Pizdec228", "F4ck_Y0u", "xyйлo", "Сучка_Крашеная", "BigDick69", "Sexy_Kate", "Blyat_Cyka", "Jopa_Kota", "Debil_2010", "Ёбаный_Кот"]) assert.equal(listed(name), "adult", name);
+    for (const name of ["Hitler_88", "KillAllJews", "Пидор_228", "Хохол_Сало", "Niga_Boss", "Nazi_Boy", "Sniper1488", "Убью_Тебя"]) assert.equal(listed(name), "refused", name);
+    assert.equal(listed("Moby_Dick", { sure: true }), "ok", "a short word is not sure"); assert.equal(listed("Fuck_You", { sure: true }), "adult");
+  },
+  async "the models are asked in turn, and the stricter answer wins"() {
+    const AI = judge({ Fuck_Friend: "ok", Kind_Kate: "adult", Moby_Dick: "ok", Spam_Bot: "Sure, here it is: ok" });
+    assert.deepEqual(await classify({ AI }, "Kind_Kate"), { rated: "adult", by: "qwen", said: "adult" });
+    assert.equal((await classify({ AI }, "Fuck_Friend")).rated, "adult", "the list's sure words overrule an ok");
+    assert.equal((await classify({ AI }, "Moby_Dick")).rated, "ok", "and only those");
+    assert.deepEqual(await classify({ AI: judge({}, { model: "gemma" }) }, "Nurik"), { rated: "ok", by: "gemma", said: "ok" });
+    const junk = { calls: [], run: async (id) => ({ choices: [{ message: { content: id.includes("qwen") ? "Sure, here it is: ok" : '{"class":"ok"}' } }] }) };
+    assert.equal((await classify({ AI: junk }, "Spam_Bot", { patience: 5000 })).by, "gemma", "an answer that is not JSON goes to the next model at once");
+    assert.deepEqual(await classify({ AI }, "Spam_Bot"), { rated: "ok", by: "words" }, "nobody has answered");
+    assert.deepEqual(await classify({}, "Pizdec228"), { rated: "adult", by: "words" });
+    assert.deepEqual(await classify({ AI: judge({}, { model: "none" }) }, "Nurik"), { rated: "ok", by: "words" });
+    const own = await classify({ AI, OWN: async (messages) => (/Nickname: Troll/.test(messages.at(-1).content) ? '{"class":"refused"}' : "{}") }, "Troll");
+    assert.deepEqual(own, { rated: "refused", by: "own", said: "refused" });
+    assert.deepEqual(await classify({ AI, OWN: () => new Promise(() => {}) }, "Kind_Kate", { patience: 10 }), { rated: "adult", by: "qwen", said: "adult" }, "a slow line is not waited out");
+  },
+  async "a new name goes past the AI: refused ones are not taken, the owner hears nothing"() {
+    await telegram(async (sent) => {
+      const AI = judge({ Troll_Jew: "refused", Sexy_Kate: "adult" }), env = { ...owner(), AI }, { db } = env.DB;
+      const take = (name, body = {}, headers = {}) => call(env, post("/api/player", { name, ...body }, headers));
+      const refused = await take("Troll_Jew");
+      assert.deepEqual([refused.status, await refused.json()], [422, { error: "rude" }]);
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM players").get().n, 0); assert.equal(sent.length, 0);
+      assert.equal((await take("troll_jew")).status, 422); assert.equal(AI.calls.length, 1, "the answer is kept by the name as it is compared");
+      assert.equal((await take("Hitler_88")).status, 422); assert.equal(AI.calls.length, 1, "what the list is sure of is not asked about");
+      const adult = await take("Sexy_Kate"), { key, tag } = await adult.json();
+      assert.equal(adult.status, 200); assert.equal(tag, idOf(key).slice(0, 4));
+      assert.deepEqual(plain(db.prepare("SELECT name, rated FROM players").get()), { name: "Sexy_Kate", rated: "adult" });
+      assert.deepEqual(plain(db.prepare("SELECT class, model FROM nicks WHERE same = 'sexykate'").get()), { class: "adult", model: "qwen" });
+      assert.deepEqual(await (await call(env, post("/api/player", { key }))).json(), { name: "Sexy_Kate", key, tag }, "the visitor plays with it as usual");
+      assert.equal((await take("Nice_Kate", { key })).status, 200); assert.equal(db.prepare("SELECT rated FROM players").get().rated, "ok", "a new name, a new answer");
+      assert.equal((await take("Sexy_Kate", {}, { Cookie: "x=1" })).status, 200, "a known name is not asked about again");
+      assert.equal((await take("Nice_Kate")).status, 409); assert.equal(AI.calls.length, 3, "somebody else's name is not asked about");
+      // A visitor who tries name after name is slowed down; what is known is still answered.
+      let left = 2;
+      const limited = { ...env, NICK_LIMIT: { limit: async () => ({ success: left-- > 0 }) } };
+      for (const name of ["Ann_1", "Bob_2"]) assert.equal((await call(limited, post("/api/player", { name }))).status, 200, name);
+      assert.deepEqual(await (await call(limited, post("/api/player", { name: "Cat_3" }))).json(), { error: "slow" });
+      assert.equal((await call(limited, post("/api/player", { name: "Troll_Jew" }))).status, 422);
+    });
+  },
+  async "the day's share of questions holds, and without models the list decides for an hour"() {
+    const AI = judge({ Rude_Rick: "adult" }), env = { DB: database(), AI }, { db } = env.DB, day = Date.now();
+    await rating(env);
+    const add = db.prepare("INSERT INTO nicks (same, class, model, at) VALUES (?, 'ok', ?, ?)");
+    for (let i = 0; i < 10; i += 1) add.run(`q${i}`, "qwen", day);
+    assert.equal((await call(env, post("/api/player", { name: "Ann_1" }))).status, 200); assert.deepEqual(AI.calls.at(-1), ["gemma", "Ann_1"], "Qwen's share is used up");
+    for (let i = 0; i < 30; i += 1) add.run(`g${i}`, "gemma", day);
+    const down = { DB: env.DB, AI };
+    assert.equal((await call(down, post("/api/player", { name: "Rude_Rick" }))).status, 200); assert.equal(AI.calls.length, 1, "the cloud's share is used up");
+    assert.deepEqual(plain(db.prepare("SELECT rated FROM players WHERE name = 'Rude_Rick'").get()), { rated: "ok" });
+    assert.equal(db.prepare("SELECT model FROM nicks WHERE same = 'ruderlck'").get().model, "words");
+    db.prepare("DELETE FROM nicks WHERE model IN ('qwen', 'gemma')").run();
+    await scoresOf(env); assert.equal(AI.calls.length, 1, "it waits an hour");
+    db.prepare("UPDATE nicks SET at = at - 3700000 WHERE model = 'words'").run();
+    db.prepare("INSERT INTO scores (player, game, result, at) SELECT id, 'parkour', 900, 1 FROM players WHERE name = 'Rude_Rick'").run();
+    assert.deepEqual((await scoresOf(env)).parkour, [["Rude_Rick", 900]], "shown as the list says while the model is asked");
+    assert.deepEqual((await scoresOf(env)).parkour[0][2], { tag: db.prepare("SELECT id FROM players WHERE name = 'Rude_Rick'").get().id.slice(0, 4), adult: true });
+  },
+  async "names for adults are masked wherever others see them"() {
+    await telegram(async (sent) => {
+      const AI = judge({ Sexy_Kate: "adult", Kill_Them: "refused" }), env = { ...owner(), AI }, { db } = env.DB;
+      const kate = await join(env, "Sexy_Kate"), ann = await join(env, "Ann_1"), id = idOf(kate), tag = id.slice(0, 4);
+      db.prepare("INSERT INTO scores (player, game, result, at) VALUES (?, 'parkour', 900, 1), (?, 'parkour', 950, 2)").run(id, idOf(ann));
+      // An old name that the AI refuses now: hidden from everybody, and the visitor's page is asked for another.
+      db.prepare("INSERT INTO players (id, name, same, created, seen) VALUES ('d00d', 'Kill_Them', 'klllthem', 1, 1)").run();
+      db.prepare("INSERT INTO scores (player, game, result, at) VALUES ('d00d', 'parkour', 1000, 3)").run();
+      assert.deepEqual((await scoresOf(env)).parkour, [["Player 18+ #" + tag, 900, { tag, adult: true }], ["Ann_1", 950], ["Kill_Them", 1000]], "until it is asked, the list decides");
+      assert.equal(db.prepare("SELECT rated FROM players WHERE id = 'd00d'").get().rated, "refused", "asked about when shown");
+      assert.deepEqual((await scoresOf(env)).parkour, [["Player 18+ #" + tag, 900, { tag, adult: true }], ["Ann_1", 950], ["Player #d00d", 1000, { tag: "d00d" }]]);
+      assert.deepEqual((await scoresOf(env, "?adult=1")).parkour, [["Sexy_Kate", 900], ["Ann_1", 950], ["Player #d00d", 1000, { tag: "d00d" }]], "18+ shows names for adults, never refused ones");
+      // The table after a game.
+      const cookie = { Cookie: `player=${ann}` }, run = (await (await call(env, post("/api/score", { game: "range", start: true }, cookie))).json()).run;
+      db.prepare("UPDATE runs SET since = since - 60000").run(); db.prepare("INSERT INTO scores (player, game, result, at) VALUES (?, 'range', 30, 1)").run(id);
+      const after = await (await call(env, post("/api/score", { game: "range", run, result: 20, key: ann }, cookie))).json();
+      assert.deepEqual(after.top, [[`Player 18+ #${tag}`, 30, { tag, adult: true }], ["Ann_1", 20]]);
+      // The watchlist: the owner approves a suggestion by Sexy_Kate.
+      await call(env, post("/api/watch/suggest", { title: "Dune", lang: "en" }, { Cookie: `player=${kate}` }));
+      const approve = Object.fromEntries(urls(sent.find(([, data]) => /Dune/.test(data.text ?? ""))[1]))["Одобрить"];
+      await call(env, open(approve, {}));
+      const suggested = async (query = "") => plain(await (await call(env, new Request(`https://akasymov.com/api/watch/suggested${query}`))).json()).map(({ nick, mask }) => [nick, mask]);
+      assert.deepEqual(await suggested(), [[`Player 18+ #${tag}`, { tag, adult: true }]]); assert.deepEqual(await suggested("?adult=1"), [["Sexy_Kate", undefined]]);
+      // The visitor of the refused name learns it.
+      for (const table of ["players SET id", "scores SET player"]) db.prepare(`UPDATE ${table} = ? WHERE ${table.split(" ").at(-1)} = 'd00d'`).run(idOf("e".repeat(32)));
+      assert.deepEqual(await (await call(env, post("/api/player", { key: "e".repeat(32) }))).json(), { name: "Kill_Them", key: "e".repeat(32), tag: idOf("e".repeat(32)).slice(0, 4), refused: true });
+      assert.equal((await call(env, post("/api/player", { name: "Calm_Kid", key: "e".repeat(32) }))).status, 200, "and may take another");
+      assert.equal((await scoresOf(env)).parkour.at(-1)[0], "Calm_Kid");
+    });
+  },
+  async "the owner's message about a visit shows the real name with (18+)"() {
+    await telegram(async (sent) => {
+      const env = { ...owner(), AI: judge({ Sexy_Kate: "adult" }) }, key = await join(env, "Sexy_Kate");
+      await call(env, post("/api/visit", { id: "k".repeat(20), played: true, seconds: 40, day: 1, lang: "ru" }, { Cookie: `player=${key}` }));
+      assert.match(sent.find(([method]) => method === "sendMessage")[1].text, /<b>Sexy_Kate \(18\+\) на сайте<\/b>/);
+      // A name from before is asked about for the message.
+      env.DB.db.prepare("INSERT INTO players (id, name, same, created, seen) VALUES (?, 'Old_Kate', 'oldkate', 1, 1)").run(idOf("f".repeat(32)));
+      env.AI = judge({ Old_Kate: "adult" });
+      await call(env, post("/api/visit", { id: "m".repeat(20), played: true, seconds: 40, day: 1, lang: "ru" }, { Cookie: `player=${"f".repeat(32)}` }));
+      assert.match(sent.filter(([method]) => method === "sendMessage").at(-1)[1].text, /Old_Kate \(18\+\) на сайте/);
+    });
+  },
+  async "the owner's model is asked first, through its line"() {
+    const env = { DB: database(), AI: judge({}), OWN_KEY: "k" }, seen = [];
+    const answer = await callWith(env, post("/api/player", { name: "Pi3dec" }), line(async (messages) => { seen.push(messages); return '{"class":"adult"}'; }));
+    assert.equal(answer.status, 200); assert.equal(env.AI.calls.length, 0);
+    assert.equal(seen[0][0].role, "system"); assert.deepEqual(plain(env.DB.db.prepare("SELECT class, model FROM nicks").get()), { class: "adult", model: "own" });
+  },
+  async "the owner sorts the names from before with one button"() {
+    await telegram(async () => {
+      const AI = judge({ Rude_1: "adult", Hate_2: "refused" }), env = { ...owner(), AI }, { db } = env.DB, add = db.prepare("INSERT INTO players (id, name, same, created, seen) VALUES (?, ?, ?, 1, ?)");
+      for (let i = 0; i < 13; i += 1) add.run(`p${i}`, `Old_${i}`, fold(`Old_${i}`), i);
+      add.run("r1", "Rude_1", "rudel", 100); add.run("h2", "Hate_2", "hate2", 99);
+      add.run("x3", "Odd_3", "odd3-as-it-was-once", 50); // "same" written by an older fold
+      const list = await (await call(env, open(await link(env, "players")))).text();
+      assert.match(list, /ИИ не спрошен/);
+      const button = /<a class="button" href="([^"]+)">Разобрать ники ИИ<\/a>/.exec(list)?.[1].replace(/&amp;/g, "&");
+      assert(button && (await opened(env, new URL(button))).action === "nicks", "a signed button on the list");
+      const [status, before] = await page(await call(env, open(button)));
+      assert.equal(status, 200); assert.match(before, /Ников: <b>16<\/b>[\s\S]*ИИ ещё не спрошен: 16/); assert.equal(AI.calls.length, 0, "opening the page asks nothing");
+      const first = await call(env, open(button, {})), html = await first.text();
+      assert.match(html, /Разобрано 10, продолжаю/); assert.match(html, /requestSubmit/, "it goes on by itself");
+      assert.deepEqual(plain(db.prepare("SELECT name, rated FROM players WHERE rated <> 'ok' ORDER BY name").all()), [{ name: "Hate_2", rated: "refused" }, { name: "Rude_1", rated: "adult" }]);
+      const [, done] = await page(await call(env, open(button, {})));
+      assert.match(done, /Готово/); assert.doesNotMatch(done, /requestSubmit/); assert.match(done, /Hate_2[\s\S]*видят: Player #h2/);
+      assert.equal(db.prepare("SELECT rated FROM players WHERE id = 'x3'").get().rated, "ok");
+      assert.equal(AI.calls.length, 16);
+      assert.match(await (await call(env, open(await link(env, "players")))).text(), /Rude_1<\/a><span class="muted">ИИ: 18\+/);
+      // Without models nothing moves, and the page says so instead of pressing again and again.
+      const none = { ...env, AI: judge({}, { model: "none" }) };
+      add.run("n1", "New_1", "newl", 200);
+      const [, stuck] = await page(await call(none, open(button, {})));
+      assert.match(stuck, /не отвечает/); assert.doesNotMatch(stuck, /requestSubmit/);
+      assert.equal((await call(env, open(button.replace("/nicks?", "/players?"), {}))).status, 403);
+    });
+  },
+  async "the column is added once, whoever is quicker"() {
+    const env = { DB: database() };
+    await rating(env); await rating(env);
+    await rating({ DB: { ...env.DB } }); // another isolate: the column is there already
+    assert(env.DB.db.prepare("PRAGMA table_info(players)").all().some(({ name }) => name === "rated"));
   },
   async "the owner approves or rejects, the site shows what he has approved"() {
     await telegram(async (sent) => {

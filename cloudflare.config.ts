@@ -19,7 +19,8 @@ export default defineConfig({
       DB: bindings.d1({ name: "akasymov-portfolio", id: "6fc4c673-a4e5-4e35-b23c-a95b011b6ca3" }), // visits and talks (worker/visits.js)
       TALK_LIMIT: bindings.rateLimit({ namespace: "7001", simple: { limit: 10, period: 60 } }), // from one address
       VISIT_LIMIT: bindings.rateLimit({ namespace: "7002", simple: { limit: 20, period: 60 } }),
-      PLAYER_LIMIT: bindings.rateLimit({ namespace: "7003", simple: { limit: 40, period: 60 } }) // names and results
+      PLAYER_LIMIT: bindings.rateLimit({ namespace: "7003", simple: { limit: 40, period: 60 } }), // names and results
+      NICK_LIMIT: bindings.rateLimit({ namespace: "7020", simple: { limit: 8, period: 60 } }) // new names asked about to the AI (worker/players.js)
     },
     exports: { OwnModel: exports.durableObject({ storage: "sqlite" }) }, // the line to a model of akasymov's own (worker/own.js)
     triggers: [triggers.scheduled({ schedule: "17 3 * * *" })] // old rows go

@@ -3,10 +3,11 @@
 // comes when somebody has entered the world or stayed for a while, and has a button "that's me" for the owner, and buttons to change the
 // visitor's nickname or to see all nicknames (worker/rename.js). IP addresses are not kept: country, city and
 // network come from Cloudflare, the name from the player (players.js), if they have one. Rows are deleted after 90 days.
+// The owner sees the real name, with "(18+)" if the AI has marked it as one for adults (worker/nick.js).
 import { portfolio } from "../src/portfolio.js";
 import { link } from "./admin.js";
 import { PEOPLE } from "./people.js";
-import { fold, player } from "./players.js";
+import { fold, player, rate, rating } from "./players.js";
 
 const STAYED = 30; // seconds on the title screen that make a visitor of somebody
 const DAILY = 400; // visits a day that are written down
@@ -56,7 +57,7 @@ export function describe(visit, talks = []) {
   if (seen.links?.length) lines.push(`Открыли: ${seen.links.map(short).join(", ")}`);
   for (const { who, question, answer } of talks.slice(0, 8)) lines.push(`\n${PEOPLE[who]?.name.ru ?? who}\n— ${question}\n— ${answer}`);
   if (talks.length > 8) lines.push(`\nи ещё реплик: ${talks.length - 8}`);
-  const who = visit.player || "Гость";
+  const who = visit.player ? `${visit.player}${{ adult: " (18+)", refused: " (ник скрыт)" }[visit.rated] ?? ""}` : "Гость";
   return { title: visit.day > 1 ? `${who} снова на сайте, день ${visit.day}` : `${who} на сайте`, body: lines.join("\n") };
 }
 
@@ -67,19 +68,22 @@ const ready = (env) => Boolean(env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT);
 const html = (text) => text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 
 // The buttons are links only: another program of the owner reads the bot's updates, so the Worker takes none (worker/admin.js).
-async function buttons(env, visit) {
-  const named = visit.player && await env.DB.prepare("SELECT id FROM players WHERE same = ? AND name = ?").bind(fold(visit.player), visit.player).first();
+async function buttons(env, visit, named) {
   return [
     [{ text: "Это я, не считать", url: `${SITE}/?me=${visit.id}` }],
     [...(named ? [{ text: "Сменить ник", url: await link(env, "rename", { p: named.id, v: visit.id }) }] : []), { text: "Все ники", url: await link(env, "players") }]
   ];
 }
 
-async function deliver(env, id) {
+async function deliver(env, id, ctx) {
   const visit = await env.DB.prepare("SELECT * FROM visits WHERE id = ?").bind(id).first();
   if (!visit || !(visit.message || visit.played || visit.seconds >= STAYED)) return;
   const { results } = await env.DB.prepare("SELECT who, question, answer FROM talks WHERE visit = ? ORDER BY at").bind(id).all();
-  const { title, body } = describe(visit, results), text = `<b>${html(title)}</b>\n${html(body)}`.slice(0, 4000), keyboard = await buttons(env, visit);
+  if (visit.player) await rating(env);
+  const named = visit.player && await env.DB.prepare("SELECT id, rated FROM players WHERE same = ? AND name = ?").bind(fold(visit.player), visit.player).first();
+  // A name from before the AI is asked about now, so that the message can say what it is.
+  const rated = named ? named.rated ?? await rate(env, ctx, visit.player, { player: named.id }).catch((error) => { console.warn("nick:", error.message); return null; }) : null;
+  const { title, body } = describe({ ...visit, rated }, results), text = `<b>${html(title)}</b>\n${html(body)}`.slice(0, 4000), keyboard = await buttons(env, visit, named);
   const call = (method, data) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: keyboard }, ...data })
@@ -92,7 +96,7 @@ async function deliver(env, id) {
 }
 
 /** The message about a visit again, after its visitor's name has changed. */
-export const retell = (env, id) => (ready(env) ? deliver(env, id) : Promise.resolve());
+export const retell = (env, id, ctx) => (ready(env) ? deliver(env, id, ctx) : Promise.resolve());
 
 // "That's me" under a message: the browser it was about and the one that has followed the link are not counted any more.
 // Only the owner knows the number of somebody else's visit.
@@ -134,7 +138,7 @@ export async function visit(request, env, ctx) {
     }
     await env.DB.prepare("UPDATE visits SET last = ?, over = ?, played = MAX(played, ?), seconds = MAX(seconds, ?), day = ?, lang = ?, touch = ?, came = ?, seen = ?, player = COALESCE(?, player) WHERE id = ?")
       .bind(now, body.over, body.played, body.seconds, body.day, body.lang, body.touch, body.came, body.seen, who?.name ?? null, body.id).run();
-    if (ready(env)) await deliver(env, body.id);
+    if (ready(env)) await deliver(env, body.id, ctx);
   })().catch((error) => console.warn("visit:", error.message)));
   return done();
 }

@@ -174,14 +174,14 @@ function mineEntrance(map) {
   map.set(22, 50, -12, "barrel[facing=up]"); map.set(22, 50, -17, "barrel[facing=north]");
 }
 
-// Out in the snow, away from the streets: boulders, mushrooms, small firs.
+// Out in the snow, away from the streets: boulders, mushrooms, small firs. Not on polished andesite: that is the paving of paths.
 const isLeafy = (n) => /leaves|wood$|log$|wool$|icicle|^bulb|^string|vine/.test(n);
 function scatter(map) {
   const quiet = [...HOUSES.flatMap((h) => [h.villager.feet, h.door.feet]), ...WARPS.map((w) => w.feet), SPAWN.feet, ...PRESENTS.map((p) => p.at), ...LUCKY];
   for (let x = -46; x <= 46; x += 1) for (let z = -46; z <= 46; z += 1) {
     if (Math.abs(x) < 22 && Math.abs(z) < 22) continue;
     let y = 62; while (y > 40 && !map.name(x, y, z)) y -= 1;
-    if (y < 42 || y > 56 || !/^(grass_block|stone|andesite|cyan_terracotta|polished_andesite|cobblestone|clay|diorite)$/.test(map.name(x, y, z)) || quiet.some(([a, , c]) => Math.abs(a - x) < 3 && Math.abs(c - z) < 3)) continue;
+    if (y < 42 || y > 56 || !/^(grass_block|stone|andesite|cyan_terracotta|cobblestone|clay|diorite)$/.test(map.name(x, y, z)) || quiet.some(([a, , c]) => Math.abs(a - x) < 3 && Math.abs(c - z) < 3)) continue;
     const roofed = (h) => h < 84 && ((map.name(x, h, z) && !isLeafy(map.name(x, h, z))) || roofed(h + 1));
     if (roofed(63)) continue; // the floor of a room is no ground
     const r = chance(x, 0, z, 42);

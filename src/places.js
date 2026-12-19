@@ -33,7 +33,7 @@ export const WARPS = [
     name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away under your feet, and the last one to fall wins.", ru: "Пол проваливается под ногами, выигрывает тот, кто упал последним." } },
   { id: "range", game: true, icon: "snowball", feet: [4, 51.5, -52], yaw: 180,
     name: { en: "Snowball Range", ru: "Снежный тир" }, text: { en: "Throw snowballs at targets over the void. You have thirty seconds.", ru: "Кидаете снежки по мишеням над пустотой, на всё тридцать секунд." } },
-  { id: "lucky", game: true, icon: "gold_nugget", feet: [11, 49.5, 11], yaw: 25,
+  { id: "lucky", game: true, icon: "gold_nugget", feet: [11, 49.5, 11], yaw: 45,
     name: { en: "Lucky Blocks", ru: "Лаки-блоки" }, text: { en: "Ten of them around the island. Break one and see what you get.", ru: "Десять штук по всему острову. Разбейте и посмотрите, что выпадет." } },
   { id: "portal", game: true, icon: "flint_and_steel", feet: [20, 51.5, 25], yaw: 270,
     name: { en: "Portal to 2011", ru: "Портал в 2011-й" }, text: { en: "Step through and the island looks like Minecraft did in 2011.", ru: "Зайдёте в портал — и остров станет как в Minecraft 2011 года." } },
@@ -55,14 +55,15 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 // the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.
 // A glass case before every house but that of Genesis, which is one itself: what the project is about, in miniature, three blocks
 // wide and two deep. at: the block in the middle of its back row, face: where one stands to look into it.
+// Each stands beside a street, its back to a wall and its front to where people come from: none in a passage, a gate or a shop front.
 export const STANDS = [
-  { project: "sorevis", at: [-21, 50, 6], face: [0, -1] }, { project: "ayalito", at: [12, 50, 8], face: [1, 0] }, { project: "ironlab", at: [12, 50, 0], face: [1, 0] },
-  { project: "kartext", at: [-15, 50, 12], face: [0, -1] }, { project: "montix", at: [-11, 50, -15], face: [0, 1] }, { project: "smari", at: [6, 50, -18], face: [-1, 0] }, { project: "anilay", at: [3, 50, -30], face: [0, 1] }
+  { project: "sorevis", at: [-18, 50, -1], face: [1, 0] }, { project: "ayalito", at: [12, 50, 8], face: [1, 0] }, { project: "ironlab", at: [12, 50, 0], face: [1, 0] },
+  { project: "kartext", at: [-16, 50, 12], face: [1, 0] }, { project: "montix", at: [-11, 50, -15], face: [0, 1] }, { project: "smari", at: [-3, 50, -21], face: [0, 1] }, { project: "anilay", at: [5, 50, -30], face: [0, 1] }
 ];
 
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
-  { project: "sorevis", villager: { feet: [-16, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
+  { project: "sorevis", villager: { feet: [-16, 49.5, 2], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [17.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
   { project: "anilay", villager: { feet: [2, 49.5, -33], yaw: 25 }, sign: { at: [-2, 58.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-1, 49.5, -26], yaw: 176 } },
   { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } }, // a stall on the northern square
@@ -239,8 +240,8 @@ export const TNTRUN = {
 };
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
-// Lucky blocks: places of the blocks.
-export const LUCKY = [[10, 50, 13], [-15, 50, 2], [19, 50, -32], [-8, 50, -13], [8, 52, -50], [19, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
+// Lucky blocks: places of the blocks, each beside a way and never on it (work/check-props.mjs).
+export const LUCKY = [[10, 50, 12], [-10, 50, 1], [19, 50, -32], [-8, 50, -14], [10, 52, -50], [16, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
@@ -261,7 +262,7 @@ export const MEMORIES = {
   generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [6, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -34], roam: 3 },
+  sheep: { feet: [6, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
   booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },

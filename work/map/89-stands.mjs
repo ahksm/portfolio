@@ -91,7 +91,7 @@ export default function stands(map) {
     const facing = fx > 0 ? "east" : fx < 0 ? "west" : fz > 0 ? "south" : "north", [rx, rz] = [fz, -fx];
     for (let i = 0; i < 3; i += 1) for (let k = 0; k < 2; k += 1) {
       const a = x + rx * (i - 1) + fx * k, c = z + rz * (i - 1) + fz * k;
-      for (let h = 0; h < 3; h += 1) { const n = map.name(a, y + h, c); if (n && !/snow|carpet|grass|petals|litter|light/.test(n)) throw new Error(`${n} stands where the case of ${project} should: ${a}, ${y + h}, ${c}`); map.set(a, y + h, c, null); }
+      for (let h = 0; h < 3; h += 1) { const n = map.name(a, y + h, c); if (n && !/snow|carpet|grass|petals|litter|light|dandelion|poppy|bluet|daisy|tulip|cornflower|allium|fern/.test(n)) throw new Error(`${n} stands where the case of ${project} should: ${a}, ${y + h}, ${c}`); map.set(a, y + h, c, null); }
       map.set(a, y, c, k ? "dark_oak_planks" : "stripped_dark_oak_log[axis=y]");
       map.set(a, y + 1, c, `stand_${project}_${k * 3 + i}[facing=${facing}]`);
     }

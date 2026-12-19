@@ -11,16 +11,20 @@ export function welcome(game) {
 
   // The view comes first, then one thing at a time: an advancement, a hint, the next advancement.
   // The program waits while something else is on the screen, and hints that are not needed are left out.
-  const done = { moved: 0, turned: 0, talked: false, chest: false, view: new THREE.Quaternion() }; // since the visitor has come in
+  const besideVillager = (reach) => game.villagers?.some(({ pos }) => Math.hypot(pos.x - player.pos.x, pos.z - player.pos.z) < reach && Math.abs(pos.y - player.pos.y) < 2.5);
+  // wrote: has opened the chat, where the villagers and the allay answer.
+  const done = { moved: 0, turned: 0, talked: false, wrote: false, chest: false, view: new THREE.Quaternion() }; // since the visitor has come in
   const HINTS = {
     look: { toast: "mouse", followed: () => done.turned > 1.2 },
     move: { toast: "keys", followed: () => done.moved > 5 },
     follow: { toast: "allay", followed: () => done.moved > 20 || done.talked },
-    talk: { toast: "emerald", followed: () => done.talked },
+    talk: { toast: "emerald", followed: () => done.talked || done.wrote },
+    ask: { toast: "emerald", followed: () => done.wrote || (age > 8 && !besideVillager(12)) }, // not in the program: the first time one stands by a villager
     compass: { toast: "compass", followed: () => done.chest }
   };
-  const FIRST = [3, "hello", 2, "vibecoder", "look", "root", "move", "lgtm", "follow", "talk", "compass", 15, "github"];
-  const LATER = [2.5, "return", 12, "github"];
+  // "allay": its first words, what it can do when asked.
+  const FIRST = [3, "hello", 3, "allay", 2, "vibecoder", "look", "root", "move", "lgtm", "follow", "talk", "compass", 15, "github"];
+  const LATER = [2.5, "return", 3, "allay", 12, "github"];
   let program = [], pause = 0, shown = null, age = 0; // shown: the hint on the screen and for how long
 
   game.on("entered", () => {
@@ -37,18 +41,31 @@ export function welcome(game) {
     visitToday();
   });
 
+  const text = (key) => (game.isTouch && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
+  function hint(act) {
+    gui.tutorial(HINTS[act].toast, text(`tutorial.${act}`), text(`tutorial.${act}.text`));
+    shown = act; age = 0;
+  }
   function next() {
     const act = program.shift();
     if (typeof act === "number") pause = act;
     else if (act === "hello") gui.chat(t(game.isTouch ? "chat.welcome.touch" : "chat.welcome"));
+    else if (act === "allay") game.companion?.greet?.();
     else if (act === "return") { if (progress.days.length > 1) gui.award("return"); } else if (act === "github") tellCommit();
     else if (!HINTS[act]) gui.award(act, { quiet: true });
-    else if (!HINTS[act].followed()) {
-      const text = (key) => (game.isTouch && t(`${key}.touch`) !== `${key}.touch` ? t(`${key}.touch`) : t(key));
-      gui.tutorial(HINTS[act].toast, text(`tutorial.${act}`), text(`tutorial.${act}.text`));
-      shown = act; age = 0;
-    }
+    else if (!HINTS[act].followed()) hint(act);
     if (act === "compass") { progress.tutorialDone = true; saveProgress(); }
+  }
+  // The first time one stands by a villager, whatever the program is at: it can be written to. Once in a browser.
+  let besideFor = 0;
+  function byVillager(delta) {
+    if (progress.asked || done.wrote || shown === "ask" || !game.villagers) return;
+    besideFor = besideVillager(4.5) && !game.games?.running && !player.vehicle ? besideFor + delta : 0;
+    if (besideFor < 0.6) return;
+    if (shown) program.unshift(shown); // the hint on the screen comes back after this one
+    hint("ask");
+    progress.asked = true;
+    saveProgress();
   }
   function stage(delta) {
     if (game.games?.running) { // whoever plays is not taught anything; the hint comes back afterwards
@@ -72,6 +89,7 @@ export function welcome(game) {
   }
 
   for (const event of ["read", "touched"]) game.on(event, () => { done.talked = true; });
+  game.on("talked", () => { done.wrote = true; });
 
   let lastInput = 0;
   for (const type of ["keydown", "pointerdown", "mousemove", "touchmove", "wheel"]) {
@@ -82,6 +100,7 @@ export function welcome(game) {
   game.onFrame((delta) => {
     gui.setReading(Boolean(game.reader.open));
     if (gui.screen === "compass") done.chest = true;
+    if (gui.box.open) done.wrote = true;
     if (!game.playing()) return;
     const step = Math.hypot(player.pos.x - walked.x, player.pos.z - walked.z);
     walked.copy(player.pos);
@@ -93,6 +112,6 @@ export function welcome(game) {
     if (performance.now() - lastInput > 60000 && !player.vehicle) gui.award("idle");
     unsaved += delta;
     if (unsaved > 20) { unsaved = 0; saveProgress(); }
-    if (!game.reader.open) stage(delta);
+    if (!game.reader.open) { stage(delta); byVillager(delta); }
   });
 }

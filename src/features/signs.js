@@ -15,7 +15,7 @@ import { panelArt } from "../panels.js";
 
 // One line about every project under its name, from its own description.
 export const ABOUT = {
-  sorevis: { en: "Bookings and clients", ru: "Запись и клиенты" },
+  sorevis: { en: "A platform for any service", ru: "Платформа для любых услуг" },
   ayalito: { en: "ERP for coffee machines", ru: "ERP для кофейных автоматов" },
   anilay: { en: "An anime community", ru: "Аниме-сообщество" },
   montix: { en: "AI images and videos", ru: "ИИ-картинки и видео" },

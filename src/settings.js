@@ -7,6 +7,7 @@ const defaults = {
   time: "day", // day | night
   snow: "light", // falling snow: light | heavy | off
   allay: "on", // the guide: on | off
+  voice: "on", // whether the guide speaks aloud as well: on | off
   music: 0.5, // 0..1
   sound: 0.8 // 0..1
 };

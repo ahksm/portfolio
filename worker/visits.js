@@ -1,10 +1,12 @@
 // POST /api/visit: a page tells that somebody is here and, later, what they have looked at.
 // One row in D1 and one message in Telegram for a browser and a day, however often the page is opened; the message
-// comes when somebody has entered the world or stayed for a while, and has a button "that's me" for the owner. IP addresses are not kept: country, city and
+// comes when somebody has entered the world or stayed for a while, and has a button "that's me" for the owner, and buttons to change the
+// visitor's nickname or to see all nicknames (worker/rename.js). IP addresses are not kept: country, city and
 // network come from Cloudflare, the name from the player (players.js), if they have one. Rows are deleted after 90 days.
 import { portfolio } from "../src/portfolio.js";
+import { link } from "./admin.js";
 import { PEOPLE } from "./people.js";
-import { player } from "./players.js";
+import { fold, player } from "./players.js";
 
 const STAYED = 30; // seconds on the title screen that make a visitor of somebody
 const DAILY = 400; // visits a day that are written down
@@ -64,14 +66,23 @@ const SITE = "https://akasymov.com";
 const ready = (env) => Boolean(env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT);
 const html = (text) => text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 
+// The buttons are links only: another program of the owner reads the bot's updates, so the Worker takes none (worker/admin.js).
+async function buttons(env, visit) {
+  const named = visit.player && await env.DB.prepare("SELECT id FROM players WHERE same = ? AND name = ?").bind(fold(visit.player), visit.player).first();
+  return [
+    [{ text: "Это я, не считать", url: `${SITE}/?me=${visit.id}` }],
+    [...(named ? [{ text: "Сменить ник", url: await link(env, "rename", { p: named.id, v: visit.id }) }] : []), { text: "Все ники", url: await link(env, "players") }]
+  ];
+}
+
 async function deliver(env, id) {
   const visit = await env.DB.prepare("SELECT * FROM visits WHERE id = ?").bind(id).first();
   if (!visit || !(visit.message || visit.played || visit.seconds >= STAYED)) return;
   const { results } = await env.DB.prepare("SELECT who, question, answer FROM talks WHERE visit = ? ORDER BY at").bind(id).all();
-  const { title, body } = describe(visit, results), text = `<b>${html(title)}</b>\n${html(body)}`.slice(0, 4000);
+  const { title, body } = describe(visit, results), text = `<b>${html(title)}</b>\n${html(body)}`.slice(0, 4000), keyboard = await buttons(env, visit);
   const call = (method, data) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: "Это я, не считать", url: `${SITE}/?me=${id}` }]] }, ...data })
+    body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: keyboard }, ...data })
   }).then((answer) => answer.json());
   // One message a visit: it comes at once and is filled in as the visit goes on. Whoever writes "told" first sends it.
   if (!visit.message && !(await env.DB.prepare("UPDATE visits SET told = ? WHERE id = ? AND told IS NULL RETURNING id").bind(Date.now(), id).first())) return;
@@ -79,6 +90,9 @@ async function deliver(env, id) {
   if (!answer.ok && !/not modified/.test(answer.description)) console.warn("telegram:", answer.description);
   if (!visit.message) await env.DB.prepare("UPDATE visits SET message = ?, told = ? WHERE id = ?").bind(answer.ok ? answer.result.message_id : null, answer.ok ? Date.now() : null, id).run();
 }
+
+/** The message about a visit again, after its visitor's name has changed. */
+export const retell = (env, id) => (ready(env) ? deliver(env, id) : Promise.resolve());
 
 // "That's me" under a message: the browser it was about and the one that has followed the link are not counted any more.
 // Only the owner knows the number of somebody else's visit.

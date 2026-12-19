@@ -256,5 +256,7 @@ export function minecart(game) {
 
   function leave() { if (riding) player.dismount(); }
 
-  game.ride = { start, leave, get on() { return riding; }, get cart() { return cart; }, get progress() { return s / line.length; }, stops };
+  // seat(share): the cart stands that far along the line, for a ride that goes on after a reload (src/stay.js).
+  const place = (share) => { if (!riding && share >= 0 && share < 1) { s = before = Math.max(START, Math.min(END - 1, share * line.length)); waiting = 0; show(s); } };
+  game.ride = { start, leave, seat: place, get on() { return riding; }, get cart() { return cart; }, get progress() { return s / line.length; }, stops };
 }

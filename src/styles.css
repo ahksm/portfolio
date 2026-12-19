@@ -389,6 +389,7 @@ body { --h: calc(var(--px) * 20); }
   padding-top: calc(var(--px) * 8);
 }
 .menu-links p { max-width: calc(100% - var(--px) * 12); margin-bottom: calc(var(--px) * 6); text-align: center; }
+.menu-links .contact-room { margin: calc(var(--px) * 8) 0 calc(var(--px) * 2); }
 
 /* "Are you sure you want to open the following website?" */
 .menu-ask { margin: auto; padding: 0 calc(var(--px) * 8); max-width: 100%; text-align: center; }
@@ -963,6 +964,9 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .touch-button.small.pressed span { background-image: var(--pressed); }
 .touch-ui.riding .touch-pad, .touch-ui.riding .touch-right, .touch-ui:not(.riding) .touch-exit, .touch-ui.reading .touch-exit { display: none; }
 .touch-exit { position: absolute; left: 50%; bottom: calc(var(--px) * 72 + env(safe-area-inset-bottom)); width: calc(var(--px) * 130); min-height: 44px; transform: translateX(-50%); pointer-events: auto; touch-action: manipulation; }
+/* Uses the thing in the hand, as the right button does: over the jump button, where the right thumb is. */
+.touch-use { position: absolute; right: calc(var(--right) + var(--dot) * 4); bottom: calc(var(--bottom) + var(--dot) * 52 + 10px); width: auto; min-width: calc(var(--dot) * 30); min-height: 44px; padding: 0 calc(var(--px) * 6); pointer-events: auto; touch-action: manipulation; }
+.touch-use[hidden], .touch-ui.riding .touch-use, .touch-ui.reading .touch-use { display: none; }
 .touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
 @media (orientation: portrait) {
   .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
@@ -995,18 +999,27 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .touch-exit { left: auto; right: calc(var(--right) + 8px); bottom: calc(var(--px) * 46 + var(--bottom)); transform: none; }
 }
 
-/* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. */
-.touch .chat.open { display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); }
+/* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. Its letters are never
+   below 16px, the size of the line, so that the last words can be read beside it on any phone. --below: the home bar,
+   unless the keys lie over it. */
+.touch .chat.open { --below: var(--bottom); display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); font-size: max(16px, var(--px) * 8); line-height: max(18px, var(--px) * 9); }
+.touch .chat.keyboard { --below: 0px; }
+/* Behind it the world goes on, without the hotbar and the hearts showing through. Toasts stay: on a phone they are
+   the only place an advancement is told, and the cross is no longer under them. */
+.touch.chatting :is(.hud, .hud *) { visibility: hidden; }
 .chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(44px + var(--px) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
 .chat-leave { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; line-height: calc(44px - var(--px) * 6); }
-.low .chat-head { height: 0; padding: 0; border: 0; z-index: 2; }
+/* Low: no title; the cross stands at the left end of the line, where the thumb is anyway. */
+.low .chat-head { height: 0; padding: 0; border: 0; position: static; }
 .low .chat-head h2 { display: none; }
-.low .chat-leave { left: auto; right: 2px; bottom: auto; top: calc(4px + var(--top)); opacity: 0.85; }
+.low .chat-leave { left: calc(var(--left) + 4px); bottom: calc(4px + var(--below)); z-index: 1; }
+.touch .low .chat-form { padding-left: 52px; }
+.touch .open.low .chat-log { mask-image: linear-gradient(transparent, #000 12px); } /* a line cut at the top fades out instead */
 .touch .open .chat-log { position: static; flex: 1; width: 100%; max-height: none; min-height: 0; padding: calc(var(--px) * 2) 0; touch-action: pan-y; }
 .touch .open .chat-log p { background: none; padding-bottom: calc(var(--px) * 1); }
 .touch .open .chat-log .tappable { padding-top: 7px; padding-bottom: 7px; }
 .touch .open .chat-link { padding: 12px 0; }
-.touch .chat-form { position: static; flex: none; display: flex; gap: 4px; height: auto; padding: 4px 4px calc(4px + var(--bottom)); background: rgba(0, 0, 0, 0.6); }
+.touch .chat-form { position: static; flex: none; display: flex; gap: 4px; height: auto; padding: 4px 4px calc(4px + var(--below, var(--bottom))); background: rgba(0, 0, 0, 0.6); }
 .touch .chat-field { --dot: max(2px, var(--px)); position: relative; inset: auto; flex: 1; height: 44px; border: var(--px) solid #a0a0a0; background: #000; }
 .touch .chat-field input,
 .touch .chat-mirror { line-height: calc(44px - var(--px) * 2); left: calc(var(--dot) * 4); width: calc(100% - var(--dot) * 8); } /* 16px or more, or an iPhone zooms in */
@@ -1054,6 +1067,14 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .menu-footer { min-height: calc(var(--px) * 25); }
   .menu[data-screen="advancements"] .menu-title,
   .adv-tab { display: none; }
+}
+
+/* A pause menu that would run off the window (gui.js marks it): the layout of low windows, and there without its heading. */
+.menu.tight .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
+.menu.tight .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
+@media (max-height: 479px) {
+  .menu.tight .pause-menu { --h: max(var(--px) * 20, 40px); row-gap: calc(var(--px) * 2); } /* 40px is still a finger */
+  .menu.tight .pause-menu h2 { display: none; }
 }
 
 /* ---------- Narrow windows (phones held upright), about 190 GUI pixels wide ---------- */
@@ -1185,6 +1206,53 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .menu-tabs .button { flex: 1 1 40%; }
 }
 .row.stat.mine { color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+
+/* ---------- The watchlist (src/features/watchlist.js): cards as in the server list, in a grid ---------- */
+
+.watch-filters { display: contents; }
+.watch-tabs { width: min(var(--px) * 420, 100% - var(--px) * 8); }
+.watch-list .scroll { width: min(var(--px) * 420, 100%); padding: calc(var(--px) * 4); }
+.watch-count { margin-bottom: calc(var(--px) * 4); text-align: center; }
+.watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--px) * 128), 1fr)); gap: calc(var(--px) * 2); }
+.watch-card { position: relative; display: flex; gap: calc(var(--px) * 4); min-width: 0; padding: calc(var(--px) * 2); outline: none; }
+.watch-card:is(:hover, :focus-visible) { background: #000; outline: var(--px) solid #808080; outline-offset: calc(var(--px) * -1); }
+.watch-card:focus-visible { outline-color: #fff; }
+/* The poster sits in a slot of the inventory; where it does not load, the slot shows a painting. */
+.watch-frame { position: relative; flex: none; width: calc(var(--px) * 26); height: calc(var(--px) * 39); background: #8b8b8b; box-shadow: inset var(--px) var(--px) #373737, inset calc(var(--px) * -1) calc(var(--px) * -1) #fff; }
+.watch-poster { position: absolute; inset: var(--px); width: calc(100% - var(--px) * 2); height: calc(100% - var(--px) * 2); object-fit: cover; image-rendering: auto; background: #373737; }
+.watch-frame.bare::before { content: ""; position: absolute; left: calc(var(--px) * 5); top: calc(var(--px) * 11.5); width: calc(var(--px) * 16); height: calc(var(--px) * 16); background: url(../assets/minecraft/textures/item/painting.png) 0 0 / 100% 100%; }
+.watch-mark { position: absolute; right: calc(var(--px) * -3); bottom: calc(var(--px) * -2); font-size: calc(var(--px) * 7); line-height: 1; text-shadow: none; }
+.watch-text { display: flex; flex-direction: column; gap: var(--px); min-width: 0; padding-top: var(--px); }
+.watch-name { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+.watch-other, .watch-state, .watch-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.watch-card.watching .watch-state { color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+.watch-card.planned .watch-state { color: #55ffff; text-shadow: var(--px) var(--px) 0 #153f3f; }
+.watch-card.watched .watch-state { color: #55ff55; text-shadow: var(--px) var(--px) 0 #153f15; }
+.watch-empty { padding: calc(var(--px) * 12) 0; text-align: center; grid-column: 1 / -1; }
+.watch-heading { margin: calc(var(--px) * 14) 0 calc(var(--px) * 4); font: inherit; color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; text-align: center; }
+.watch-theirs { padding-bottom: calc(var(--px) * 4); }
+.watch-theirs > p { text-align: center; }
+.watch-their { display: flex; flex-wrap: wrap; gap: 0 calc(var(--px) * 4); padding: calc(var(--px) * 3) calc(var(--px) * 2); border-top: var(--px) solid rgba(255, 255, 255, 0.12); text-align: left !important; }
+.watch-their .gray { overflow-wrap: anywhere; }
+.watch-ask { width: min(var(--px) * 308, 100%); }
+.watch-ask .text-field { width: min(var(--px) * 260, 100%); }
+.watch-ask .watch-note { height: calc(var(--px) * 38); padding: calc(var(--px) * 2) calc(var(--px) * 4); line-height: calc(var(--px) * 9); resize: none; }
+.watch-ask .text-field::placeholder { color: #707070; }
+.watch-ask .why { max-width: calc(var(--px) * 260); text-align: center; }
+/* Low windows (phones held sideways): both rows of filters in one, no heading, so that the list keeps some room. */
+@media (max-height: 479px) {
+  .menu[data-screen="watchlist"] .menu-title { display: none; }
+  .watch-filters { display: flex; gap: calc(var(--px) * 4); width: min(var(--px) * 420, 100% - var(--px) * 8); margin-top: calc(var(--px) * 4); }
+  .watch-filters .watch-tabs { flex: 1; width: auto; flex-wrap: nowrap; }
+  .watch-filters .watch-tabs .button { flex: 1 1 0; }
+  .watch-word { display: none; }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .watch-tabs { flex-wrap: nowrap; }
+  .watch-tabs .button { flex: 1 1 0; }
+  .watch-word { display: none; }
+  .watch-grid { grid-template-columns: 1fr; }
+}
 
 /* The AI builder: the screen at the lectern and the gallery (src/features/builder.js). */
 .build-ask { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 5); width: min(var(--px) * 320, 100%); }

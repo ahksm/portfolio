@@ -35,6 +35,9 @@ To look at the built site: `cd dist && PORT=4174 node ../server.js`.
 `work/deploy.mjs` goes in two steps, first the new files under the old page, then the new page, and keeps the files of the
 last versions online (`.versions/`, not in git): a page that is already open goes on asking for the files it came from.
 
+A merge into `deploy/akasymov-com` puts the site online by itself (`.github/workflows/deploy.yml`, by hand: Actions > Run workflow): it builds the map and the site and runs `work/deploy.mjs`, with `assets/minecraft/` and `.versions/` kept in the Actions cache.
+It needs the repository secret `CLOUDFLARE_API_TOKEN`; a new file in `worker/migrations/` is not applied by it, so apply that before the merge.
+
 What the build does (`work/build-site.mjs`):
 
 - bundles `src/main.js` and gives JS and CSS a content hash in their names;
@@ -45,7 +48,10 @@ What the build does (`work/build-site.mjs`):
 - serves all heavy files from `/a/<hash>/…`, so browsers may keep them for a year and still see every
   change. The code keeps saying `./assets/…`; the build rewrites it and stops if an address is missed;
 - turns the pictures in `assets/portfolio/` into WebP, so replacing a PNG is enough;
-- saves a snapshot of the public GitHub activity for when GitHub does not answer.
+- saves a snapshot of the public GitHub activity for when GitHub does not answer;
+- writes the simple mode (`work/simple-site.mjs`): the portfolio as one plain page without the game, `/simple/` in Russian
+  and `/en/simple/` in English, and for search engines and AI assistants `/llms.txt`, `/llms-full.txt` and `/sitemap.xml`.
+  `npm start` makes them on every request; `node work/check-simple.mjs` builds them into a temporary folder and checks them.
 
 ## Change the content
 
@@ -57,17 +63,27 @@ What the build does (`work/build-site.mjs`):
 | The sections that can be opened | `SECTIONS` in `src/main.js` |
 | Places one can teleport to: hotbar, compass, `/tp` | `WARPS` in `src/places.js` |
 | What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
+| What the allay tells, aloud and in the chat, where the visitor arrives | `TEXT` and `HOUSE` in `src/features/tour.js` |
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
-| Advancements | `src/progress.js`; `gui.award("id")` gives one |
+| Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
+| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
+| Who may crawl the site | `robots.txt` |
+| The watchlist: the cinema, `/watchlist`, the simple page | `data/watchlist.json` |
 
 A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
+
+The watchlist is `data/watchlist.json`, one title per line. To change a status, edit `"status"` on its line: `"watching"`,
+`"planned"` or `"watched"`; for "watching" put the season and episode in `"season"` and `"episode"` (a number or `null`).
+Keep the lines in the order watching, planned, watched, then run `node work/check-simple.mjs`, which checks the file.
 
 ## Files
 
 | File | Job |
 | --- | --- |
 | `src/main.js` | starts everything, makes the `game` object, keys, mouse, hotbar |
+| `src/hand.js` | the thing in the hand, drawn as the game draws a held item |
+| `src/stay.js` | where the visitor was: a reload goes on there, with the game menu open |
 | `src/features/` | what happens on the island, one file per thing; `index.js` lists them |
 | `src/places.js` | where things are: read by the features and by the map builder |
 | `src/player.js`, `src/interact.js` | walking, swimming, flying; what one points at |
@@ -81,13 +97,15 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
 | `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
 | `src/particles.js` | the game's particles, fireworks included |
-| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`) |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
+| `src/speech.js` | the allay's voice: the browser's speech synthesis, silent where there is none |
 | `src/blocksounds.js` | which sound every block has |
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
+| `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
 | `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
-| `worker/` | the Cloudflare Worker: `/api/github` and the 404 answer |
+| `worker/` | the Cloudflare Worker: `/api/...`, the owner's pages under `/admin/...` and the 404 answer |
 | `work/` | tools: asset download, font, world import, map, build |
 | `work/music/` | the scores of the music and the scripts that render them |
 
@@ -127,6 +145,8 @@ one more function in `SURPRISES`. Blocks that come and go are put by `src/blocks
 the map has to be asked for with `map.need("sand")` in `work/map/70-games.mjs` or `86-lucky.mjs`. After a change of
 the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: they play both through without a browser.
 `node work/check-views.mjs` says what stands between the places where one arrives and the boards and the clock.
+`node work/check-props.mjs` lists the things (lucky blocks, chests, lanterns, glass cases...) that stand in the middle of
+a way between the doors, the warps and the spawn, or leave less than two blocks of it to pass; it must end with "0 things in the way".
 
 ## Commands
 
@@ -149,12 +169,29 @@ Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of argume
 Plain words in the chat go to whoever stands nearest, a villager or the allay. `/api/talk` (`worker/talk.js`) lets an AI
 model play them; what each of them knows comes from `src/portfolio.js`, how they talk is in `worker/people.js`. They do
 things too: the model writes `[name]` or `[name word]` behind its line, `worker/deeds.js` lets through what this one may do,
-`src/features/deeds.js` does it, in the world of that visitor only. Without an answer from the server
-`src/features/plain.js` finds out from the words what was asked for.
+`src/features/deeds.js` does it, in the world of that visitor only; `[lead commits]` and `[tp commits]` take the visitor to a
+place of `/tp`, led by the allay or at once. With every question goes where the visitor is (`src/features/where.js`: the
+named boxes of `REGIONS` in `src/places.js`, what stands or walks near, what is under the crosshair), so that "where am I?"
+and "what is this?" have an answer. Without an answer from the server `src/features/plain.js` finds out from the words what
+was asked for.
 
 The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
 the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is
 `worker/visits.js`; both use the D1 tables of `worker/migrations/`.
+
+## The owner's buttons
+
+The bot that writes to akasymov takes no updates: another program of his reads them with `getUpdates`, and a webhook would
+break it. So every button under its messages is a link to a page under `/admin/...` that only the Worker can sign
+(`worker/admin.js`: an HMAC over the action, its parameters and an expiry of 14 days, with a key derived from
+`TELEGRAM_TOKEN`). Opening a link only shows what would happen; the button on the page does it.
+
+- Under a visit: "Сменить ник" and "Все ники" (`worker/rename.js`). The new name obeys the rules of a name a visitor picks,
+  the old one cannot be taken again, and the visitor's page takes the new name within a minute with a notice in the chat.
+- Visitors may suggest a title for the watchlist (`worker/watch.js`): `POST /api/watch/suggest { title, comment, lang }`
+  -> `{ ok: true }`, 400 or 429; the owner gets "Одобрить" / "Отклонить"; `GET /api/watch/suggested` lists what he has approved.
+
+The tables `renames` and `watch_suggestions` are made by the Worker itself when they are first needed.
 
 ## The glass cases
 

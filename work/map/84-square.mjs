@@ -104,8 +104,9 @@ function fisherman(map) {
 
 // Rice is steamed, beaten in the mortar and made into round cakes.
 function ricecakes(map) {
-  stand(map, -5, 50, -25, "ny_usu[facing=north]"); stand(map, -7, 50, -26, "ny_steamer[facing=east]"); stand(map, -7, 50, -24, "ny_keg_red[facing=east]"); stand(map, -7, 50, -25, "ny_kine[facing=west]");
-  map.festive(-7, 51, -24, "ny_kagami[facing=east]");
+  // Against the booth's wall, so that the way west to the cinema stays wide (work/check-props.mjs).
+  stand(map, -8, 50, -25, "ny_usu[facing=east]"); stand(map, -8, 50, -26, "ny_steamer[facing=east]"); stand(map, -8, 50, -24, "ny_keg_red[facing=east]"); stand(map, -7, 50, -25, "ny_kine[facing=west]");
+  map.festive(-8, 51, -24, "ny_kagami[facing=east]");
 }
 
 // Sweet rice wine, hot from the kettle.

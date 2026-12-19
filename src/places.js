@@ -293,7 +293,7 @@ export const TNTRUN = {
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks, each beside a way and never on it (work/check-props.mjs).
-export const LUCKY = [[10, 50, 12], [-10, 50, 1], [19, 50, -32], [-8, 50, -14], [10, 52, -50], [16, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
+export const LUCKY = [[10, 50, 12], [-10, 50, 1], [19, 50, -32], [-7, 50, -14], [10, 52, -50], [16, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],

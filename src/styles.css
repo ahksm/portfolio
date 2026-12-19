@@ -242,10 +242,12 @@ body { --h: calc(var(--px) * 20); }
 }
 
 /* The game pulses the splash between 1.7 and 1.8 times its size, once a second;
-   --fit shrinks long lines the same way the game does. */
+   --fit shrinks long lines the same way the game does. The two answers of the title start 12 GUI pixels higher than
+   the game's first button: in a window under 276 GUI pixels high the longest splash would reach them, so there it
+   rises by what it lacks. */
 .splash {
   position: absolute;
-  top: 73%;
+  top: calc(73% - max(0px, var(--px) * 69 - var(--cy) * 0.5));
   left: 98%;
   width: 0;
   display: flex;
@@ -265,33 +267,58 @@ body { --h: calc(var(--px) * 20); }
   to { transform: rotate(-12deg) scale(calc(1.08 * var(--fit, 1))); }
 }
 
-.title-buttons {
+/* The buttons and, right below them, the line about the owner: one column in the middle, as high as its captions need. */
+.title-middle {
   position: absolute;
-  top: calc(var(--cy) * 0.5 + var(--px) * 48);
-  left: calc(var(--cx) - var(--px) * 100);
+  top: calc(var(--cy) * 0.5 + var(--px) * 36);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+
+.title-buttons {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: calc(var(--px) * 4);
   width: calc(var(--px) * 200);
 }
 
+/* The first question, for people who do not play as well: two answers of the same weight, wider than the rest of the
+   menu, each with what it gives written under it. Even 320 GUI pixels wide each answer has 154 for its hint, enough
+   for one line: a second one would push the line about the owner onto the version in a low window. */
+.title-choice {
+  --choice: min(var(--px) * 376, 100vw - var(--px) * 4);
+  flex: none;
+  display: flex;
+  gap: calc(var(--px) * 8);
+  width: var(--choice);
+  margin: 0 calc((var(--px) * 200 - var(--choice)) / 2) calc(var(--px) * 3);
+}
+.choice { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--px); }
+.choice .button { width: 100%; }
+.choice-hint { max-width: 100%; color: #e0e0e0; text-align: center; text-wrap: balance; }
+/* The dark band of the game's subtitles, line by line where a hint takes two. */
+.choice-hint span { padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
 /* In the game the language button hangs to the left of the last row. */
 .title-buttons .icon-button { position: absolute; left: calc(var(--h) * -1 - var(--px) * 4); bottom: 0; }
-.title-buttons #contact-button { left: auto; right: calc(var(--h) * -1 - var(--px) * 4); }
-#contact-button .name { position: absolute; opacity: 0; } /* only upright phones have room for the word */
 .no-script { position: fixed; z-index: 20; top: 50%; left: 0; right: 0; text-align: center; }
 .no-script a { margin: 0 calc(var(--px, 2px) * 4); text-decoration: underline; }
 
 .title-about {
-  position: absolute;
-  top: calc(var(--cy) * 0.5 + var(--px) * 144);
-  left: calc(var(--cx) - var(--px) * 155);
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--px) * 2);
   width: calc(var(--px) * 310);
+  max-width: calc(100vw - var(--px) * 8);
   text-align: center;
   text-wrap: balance;
 }
 
-.title-about { display: grid; justify-items: center; gap: calc(var(--px) * 2); }
 .title-about .help { display: none; color: #ccc; } /* only where there is room below; with a mouse the line above says it */
 /* The dark line behind it is the one of the game's subtitles. */
 .title-about span { padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -934,6 +961,78 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .icon-emerald { background-image: url(../assets/minecraft/textures/item/emerald.png); }
 .icon-compass { background-image: url(../assets/minecraft/textures/item/compass_00.png); }
 
+/* ---------- The way to the simple view (src/features/simple.js) ----------
+   Top left, where apps keep the way back: clear of the hotbar, the chat, the thumbs, the buttons of the top edge, the
+   toasts at the right and the music at the bottom right. Above the menus, so that after Esc it is still where it was.
+   The offer hangs right under the button, however many lines the button takes. */
+body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px) * 16); }
+.touch { --corner-top: max(6px, var(--top)); --corner-h: max(var(--px) * 16, 44px); }
+.beta { --corner-top: calc(var(--top) + var(--px) * 13); } /* under the name of the old version */
+@media (orientation: portrait) { .touch.beta { --corner-top: calc(var(--top) + var(--px) * 22); } } /* two lines there */
+.simple-box {
+  position: fixed;
+  z-index: 52;
+  top: var(--corner-top);
+  left: calc(var(--left) + var(--px) * 2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--px) * 3);
+  pointer-events: none;
+}
+.simple-box > * { pointer-events: auto; }
+.simple-corner {
+  --h: var(--corner-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--px) * 4);
+  width: auto;
+  max-width: calc(var(--cx) - var(--px) * 4);
+  padding: 0 calc(var(--px) * 4);
+}
+/* While the game holds the cursor a click cannot reach the button: the key that frees it. */
+.simple-corner kbd { display: none; padding: 0 var(--px); background: rgba(0, 0, 0, 0.45); color: #c8c8c8; font: inherit; text-shadow: var(--px) var(--px) 0 #282828; }
+.locked .simple-corner kbd { display: inline; }
+/* Left of the chat and pause buttons, each 18 sprite pixels and 6px wide (src/touch.js). Where even that is too narrow,
+   an upright small phone, the words take two lines rather than lose their end. */
+.touch .simple-box { left: max(10px, var(--left)); }
+.touch .simple-corner {
+  height: auto;
+  min-height: var(--h);
+  max-width: calc(var(--cx) - var(--dot, 2px) * 18 - 12px - max(10px, var(--left)));
+  padding: var(--px) calc(var(--px) * 2);
+  line-height: calc(var(--px) * 8);
+  white-space: normal;
+  text-align: center;
+}
+/* Menus and the open chat of a phone have the screen to themselves; the pause menu has the same button. */
+.touch:is(.in-menu, .chatting) .simple-box { visibility: hidden; }
+/* A phone held sideways gives a panel of the portfolio nearly the whole height (src/panels.js): the button would sit on
+   its title. It comes back with the panel's cross. */
+@media (orientation: landscape) and (max-height: 559px) { .touch.reading .simple-box { visibility: hidden; } }
+
+/* Once a visit, to whoever seems lost, in the white of the game's tutorial hints. */
+.simple-offer {
+  width: min(var(--px) * 232, 100vw - var(--left) - var(--right) - var(--px) * 4); /* both buttons in one row where there is room */
+  padding: calc(var(--px) * 4) calc(var(--px) * 5) calc(var(--px) * 5);
+  border: calc(var(--px) * 3) solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/toast/tutorial.png) 3 fill / calc(var(--px) * 3) / 0 stretch;
+  color: #000;
+  text-shadow: none;
+  opacity: 0;
+  transform: translateY(calc(var(--px) * -6));
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.simple-offer.in { opacity: 1; transform: none; }
+.simple-offer .name { color: #500050; }
+.simple-offer .text { margin: calc(var(--px) * 2) 0 calc(var(--px) * 6); }
+.simple-offer-buttons { display: flex; flex-wrap: wrap; gap: calc(var(--px) * 4); }
+.simple-offer .button { flex: 1 1 auto; width: auto; padding: 0 calc(var(--px) * 3); color: #fff; text-shadow: var(--px) var(--px) 0 #3f3f3f; }
+.touch .simple-offer { width: min(var(--px) * 232, 100vw - 20px); }
+.touch .simple-offer .button { --h: max(var(--px) * 20, 44px); } /* a finger */
+@media (prefers-reduced-motion: reduce) { .simple-offer { transition: none; } }
+
 /* ---------- The player of the music room (src/features/playlist.js) ----------
    Yandex's own player in the frame of the game's tooltip. It slides in from the right like a toast, and lies above the menus,
    so that Esc frees the cursor for its buttons. */
@@ -1126,10 +1225,11 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .big-title { top: 42%; } /* the small line must not touch what is over the hotbar */
   .title-logo { top: calc(var(--px) * 4); }
   .splash { top: 50%; transform: rotate(-20deg) scale(calc(1.3 * var(--fit, 1))); animation-name: splash-low; }
-  .title-buttons { top: calc(var(--px) * 62); }
-  .title-about { top: calc(var(--px) * 75 + var(--h) * 4 + 1px); }
-  .touch .title-buttons { top: calc(var(--px) * 58); row-gap: calc(var(--px) * 3); }
-  .touch .title-about { top: calc(var(--px) * 68 + var(--h) * 4); }
+  .title-middle { top: calc(var(--px) * 62); }
+  .touch .title-middle { top: calc(var(--px) * 58); gap: calc(var(--px) * 3); }
+  .touch .title-buttons { row-gap: calc(var(--px) * 3); }
+  .touch .title-choice { margin-bottom: calc(var(--px) * 2); }
+  .touch .title-buttons > .button { --h: max(var(--px) * 20, 40px); } /* still a finger, and room for the captions */
   .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
   .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
   .menu-title { height: calc(var(--px) * 20); line-height: calc(var(--px) * 19); }
@@ -1137,6 +1237,9 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .menu[data-screen="advancements"] .menu-title,
   .adv-tab { display: none; }
 }
+/* The lowest windows (a small phone sideways) have no room for the line about the owner under the two answers and their
+   hints: it would cover the version and the credits. The simple view starts with it. */
+@media (max-height: 339px) { .title-about { display: none; } }
 
 /* A pause menu that would run off the window (gui.js marks it): the layout of low windows, and there without its heading. */
 .menu.tight .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
@@ -1155,14 +1258,18 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   :root { --wide: min(var(--px) * 200, 100vw - var(--px) * 8); }
 
   .title-logo { top: calc(var(--top) + var(--cy) * 0.16); left: calc(var(--px) * 5); width: calc(100vw - var(--px) * 14); }
-  .title-buttons { top: auto; bottom: calc(var(--bottom) + var(--cy) * 0.42); left: calc(var(--cx) - var(--wide) / 2); width: var(--wide); }
-  .title-buttons .icon-button,
-  .title-buttons #contact-button { position: relative; left: auto; right: auto; }
-  .title-buttons :is(.half, #contact-button) { width: calc(50% - var(--px) * 2); }
-  .title-buttons #lang-button ~ .half { flex: 1; width: auto; }
-  #contact-button .name { position: static; opacity: 1; }
-  #contact-button .icon { display: none; }
-  .title-about, .touch .title-about { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); left: calc(var(--px) * 4); width: calc(100vw - var(--px) * 8); height: calc(var(--cy) * 0.42 - var(--px) * 22); align-content: center; }
+  .title-middle, .touch .title-middle { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); }
+  .title-buttons { width: var(--wide); }
+  /* One answer above the other, each across the whole width. */
+  .title-choice { --choice: var(--wide); flex-direction: column; gap: calc(var(--px) * 6); margin: 0 0 calc(var(--px) * 2); }
+  .title-buttons .half { width: calc(50% - var(--px) * 2); }
+  /* The language beside the two shortest words, which still fit beside it. */
+  .title-buttons .icon-button { position: relative; left: auto; }
+  #options-button, #quit-button { order: 1; }
+  #lang-button { order: 2; }
+  #contact-button, #advancements-button { order: 3; }
+  .title-buttons :is(#contact-button, #advancements-button) { flex: 1; width: auto; }
+  .title-about { width: calc(100vw - var(--px) * 8); max-width: none; height: calc(var(--cy) * 0.42 - var(--px) * 24); align-content: center; }
   .title-version { bottom: calc(var(--px) * 10 + var(--bottom)); }
   .splash { top: 108%; left: 72%; transform: rotate(-12deg) scale(calc(1.15 * var(--fit, 1))); animation-name: splash-small; }
 
@@ -1230,6 +1337,11 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 /* Beta 1.7.3 knew neither hunger nor experience; the hearts sat right on the hotbar. */
 .beta :is(.hunger, .xp) { display: none; }
 @media (orientation: landscape) { .touch.beta .chat:not(.open) .chat-log { top: calc(var(--top) + 4px + var(--px) * 11); } }
+/* Sideways the closed chat keeps the top left corner: its lines start below the button to the simple view. */
+@media (orientation: landscape) {
+  body.touch .chat:not(.open) .chat-log, body.touch.beta .chat:not(.open) .chat-log { top: calc(var(--corner-top) + var(--corner-h) + 6px); }
+  body.touch:has(.touch-ui.riding) .chat:not(.open) .chat-log { max-height: calc(100vh - var(--px) * 40 - var(--corner-h) - 6px); }
+}
 @media (orientation: portrait) { .touch .old-version { max-width: calc(var(--cx) - 62px - var(--left)); } } /* left of the chat and pause buttons */
 .beta .hearts { bottom: calc(var(--px) * 24); }
 .beta .button:is(:active, :focus-visible) { color: #ffffa0; border-image-source: url(../assets/minecraft/textures/old/button_highlighted.png); }
@@ -1244,7 +1356,10 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 /* ---------- The nickname and the tables (src/features/leaderboards.js) ---------- */
 
 .name-ask { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 6); width: min(var(--px) * 308, 100%); }
-.name-ask .menu-buttons { margin-top: calc(var(--px) * 6); }
+/* On the way in: the answer across the row, the simple view and the way back side by side under it. */
+.name-ask .menu-buttons { width: min(var(--px) * 200, 100%); margin-top: calc(var(--px) * 6); }
+.name-ask .menu-buttons .wide { width: 100%; }
+.name-ask .menu-buttons .half { width: calc(50% - var(--px) * 2); }
 .name-ask .problem { min-height: calc(var(--px) * 9); color: #ff5555; text-shadow: var(--px) var(--px) 0 #3f1515; }
 .name-ask .why { max-width: calc(var(--px) * 220); }
 .menu[data-screen="name"] { background: rgba(0, 0, 0, 0.55); }

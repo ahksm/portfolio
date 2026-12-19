@@ -55,8 +55,9 @@ import { nostalgia } from "./nostalgia.js";
 import { herobrine } from "./herobrine.js";
 import { memories } from "./memories.js";
 import { watchlist } from "./watchlist.js";
+import { simpleView } from "./simple.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, guides, blocks, stage, pavilion, smari, forge, lush, onsen, genesis, stands, study, playlist, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, builder, lucky, nostalgia, herobrine, memories, things, deeds, compass, where, talk, consoleCommands, visits, watchlist
+  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, guides, blocks, stage, pavilion, smari, forge, lush, onsen, genesis, stands, study, playlist, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, builder, lucky, nostalgia, herobrine, memories, things, deeds, compass, where, talk, consoleCommands, visits, watchlist, simpleView
 ];

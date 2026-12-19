@@ -68,10 +68,10 @@
       .loading-bar { top: 83.25%; box-sizing: border-box; height: calc(var(--px) * 10); padding: var(--px); border: var(--px) solid #fff; transition: opacity 0.3s linear; }
       .loading-bar.done { opacity: 0; }
       .loading-bar-fill { width: 0; height: 100%; background: #fff; transition: width 0.25s linear; }
-      /* For whoever does not want to wait for the world: the same portfolio as a plain page. */
+      /* For whoever does not want to wait for the world, a slow phone above all: the same portfolio as a plain page. */
       .loading-simple {
-        position: fixed; z-index: 101; left: 50%; top: calc(83.25% + var(--px) * 5 + 14px); transform: translateX(-50%); padding: 9px 16px;
-        border: 2px solid #fff; color: #fff; font: 600 15px/1.2 system-ui, sans-serif; text-decoration: none; white-space: nowrap; transition: opacity 0.7s linear;
+        position: fixed; z-index: 101; left: 50%; top: calc(83.25% + var(--px) * 5 + 16px); transform: translateX(-50%); padding: 11px 18px;
+        border: 2px solid #fff; color: #fff; font: 600 16px/1.2 system-ui, sans-serif; text-decoration: none; white-space: nowrap; transition: opacity 0.7s linear;
       }
       .loading-simple:hover, .loading-simple:focus-visible { background: #fff; color: #ef323d; outline: none; }
       .loading-screen.hidden + .loading-simple { opacity: 0; pointer-events: none; }
@@ -102,15 +102,16 @@
       </svg>
       <div id="loading-bar" class="loading-bar"><div id="loading-bar-fill" class="loading-bar-fill"></div></div>
     </div>
-    <a id="loading-simple" class="loading-simple simple-link" href="/en/simple/" hreflang="en">Simple mode</a>
+    <a id="loading-simple" class="loading-simple simple-link" href="/en/simple/" hreflang="en">Taking a while? Simple view</a>
     <script>
-      // In the language the game will speak (src/settings.js), before the game is there.
+      // In the language the game will speak (src/settings.js), before the game is there. Whoever takes it is offered the
+      // plain page first on the next visit (voxelChoice, src/simple-view.js).
       (function () {
-        var lang = navigator.language || "";
+        var lang = navigator.language || "", link = document.getElementById("loading-simple");
+        link.onclick = function () { try { localStorage.setItem("voxelChoice", "simple"); } catch (e) { /* private mode */ } };
         try { lang = JSON.parse(localStorage.getItem("voxelSettings")).lang || lang; } catch (e) { /* none saved */ }
         if (!/^ru/i.test(lang)) return;
-        var link = document.getElementById("loading-simple");
-        link.textContent = "Простой режим"; link.href = "/simple/"; link.hreflang = "ru";
+        link.textContent = "Долго? Посмотреть без игры"; link.href = "/simple/"; link.hreflang = "ru";
       })();
     </script>
 
@@ -118,7 +119,7 @@
     <!-- Without JavaScript there is no world, but the two things that matter still open. -->
     <noscript>
       <style>:root { --px: 2px; --cx: 50vw; --cy: 50vh; } .loading-screen, .title-buttons { display: none; }</style>
-      <p class="no-script"><a href="/en/simple/">Simple mode</a> <a href="./assets/portfolio/resume.pdf">Résumé (PDF)</a> <a href="https://t.me/itskasy">Telegram</a> <a href="mailto:abdurahmankasymov0501@gmail.com">Email</a> <a href="https://github.com/ahksm">GitHub</a></p>
+      <p class="no-script"><a href="/en/simple/">Simple view</a> <a href="./assets/portfolio/resume.pdf">Résumé (PDF)</a> <a href="https://t.me/itskasy">Telegram</a> <a href="mailto:abdurahmankasymov0501@gmail.com">Email</a> <a href="https://github.com/ahksm">GitHub</a></p>
     </noscript>
 
     <canvas id="world"></canvas>
@@ -128,18 +129,30 @@
         <img src="./assets/gui/logo.webp" alt="Abdurakhman Kasymov: Portfolio Edition" width="1024" height="210" />
         <span id="splash" class="splash" aria-hidden="true"></span>
       </h1>
-      <nav class="title-buttons">
-        <button id="play-button" class="button wide" type="button" data-t="title.loading" disabled>Loading terrain...</button>
-        <button class="button half" type="button" data-screen="servers" data-t="menu.multiplayer">Multiplayer</button>
-        <a id="simple-button" class="button half simple-link" href="/en/simple/" data-t="title.simple">Simple mode</a>
-        <a id="resume-button" class="button half" href="./assets/portfolio/resume.pdf" target="_blank" rel="noopener" data-t="menu.resume">Résumé</a>
-        <button id="contact-button" class="button icon-button" type="button" data-screen="contact"><span class="icon icon-invite"></span><span class="name" data-t="item.contact">Contact</span></button>
-        <button class="button half" type="button" data-screen="advancements" data-t="gui.advancements">Advancements</button>
-        <button class="button half" type="button" data-screen="options" data-t="menu.options">Options...</button>
-        <button id="lang-button" class="button icon-button" type="button" data-label="title.language" aria-label="Русский язык"><span class="icon icon-language"></span></button>
-        <button id="quit-button" class="button half" type="button" data-t="menu.quit">Quit Game</button>
-      </nav>
-      <p class="title-about"><span id="title-about">Full-stack engineer from Tashkent. I build ERP systems, SaaS, mobile apps and AI assistants.</span><span class="help" data-t="title.help">Singleplayer: the island. Multiplayer: a list of projects.</span></p>
+      <div class="title-middle">
+        <nav class="title-buttons">
+          <!-- The first question, for people who do not play as well: the game, or the same portfolio as a plain page.
+               The one chosen last time comes first (src/gui.js). -->
+          <div id="title-choice" class="title-choice">
+            <div class="choice">
+              <button id="play-button" class="button" type="button" data-t="title.loading" disabled>Loading terrain...</button>
+              <p class="choice-hint"><span data-t="title.playHint">Walk an island of projects</span></p>
+            </div>
+            <div class="choice">
+              <a id="simple-button" class="button simple-link" href="/en/simple/" data-t="title.simple">Simple view</a>
+              <p class="choice-hint"><span data-t="title.simpleHint">All on one page, no game</span></p>
+            </div>
+          </div>
+          <button class="button half" type="button" data-screen="servers" data-t="menu.multiplayer">Multiplayer</button>
+          <a id="resume-button" class="button half" href="./assets/portfolio/resume.pdf" target="_blank" rel="noopener" data-t="menu.resume">Résumé</a>
+          <button id="contact-button" class="button half" type="button" data-screen="contact" data-t="item.contact">Contact</button>
+          <button id="advancements-button" class="button half" type="button" data-screen="advancements" data-t="gui.advancements">Advancements</button>
+          <button id="options-button" class="button half" type="button" data-screen="options" data-t="menu.options">Options...</button>
+          <button id="lang-button" class="button icon-button" type="button" data-label="title.language" aria-label="Русский язык"><span class="icon icon-language"></span></button>
+          <button id="quit-button" class="button half" type="button" data-t="menu.quit">Quit Game</button>
+        </nav>
+        <p class="title-about"><span id="title-about">Full-stack engineer from Tashkent. I build ERP systems, SaaS, mobile apps and AI assistants.</span><span class="help" data-t="title.help">Multiplayer is a list of projects.</span></p>
+      </div>
       <p class="title-version" data-t="title.version">Portfolio 1.21.10</p>
       <a class="title-credits" href="./credits.html" target="_blank" rel="noopener" data-t="title.credits">Credits</a>
     </main>

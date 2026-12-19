@@ -8,6 +8,7 @@ import { tooltip } from "./tooltip.js";
 import { onTap } from "./touch.js";
 import { t, pick, SPLASHES } from "./lang.js";
 import { PRESENTS } from "./places.js";
+import { simplePage, chose, lastChoice } from "./simple-view.js";
 import { ADVANCEMENTS, HINTS, progress, earn, mark } from "./progress.js";
 
 // look: other pictures of items, by path (src/features/nostalgia.js).
@@ -166,9 +167,9 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   let asked = "";
   function askLink(href) { asked = href; open("link"); }
   const resume = (className) => button(t("menu.resume"), () => openLink(portfolio.resume), { className });
-  // The simple mode: the portfolio as a plain page in the game's language (work/simple-site.mjs), in this tab.
-  const simplePage = () => (settings.lang === "ru" ? "/simple/" : "/en/simple/");
-  const simple = (className) => el("a", { className: `button ${className}`, href: simplePage(), textContent: t("title.simple"), onclick: () => { click(); linkOpened(simplePage()); } });
+  // The simple view: the portfolio as a plain page in the game's language (src/simple-view.js), in this tab.
+  const leave = () => { click(); chose("simple"); linkOpened(simplePage()); };
+  const simple = (className) => el("a", { className: `button ${className}`, href: simplePage(), textContent: t("title.simple"), onclick: leave });
   const heading = (text) => el("h2", { className: "menu-title", textContent: text });
   const listBox = (props, ...rows) => el("div", { className: "menu-list" }, el("div", { className: "scroll", ...props }, ...rows));
   const footer = (...children) => el("div", { className: "menu-footer" }, ...children);
@@ -723,7 +724,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   }
 
   const playButton = $("#play-button");
-  playButton.onclick = () => { click(); play(); };
+  playButton.onclick = () => { click(); chose("game"); play(); };
+  // The two answers to the first question; the one taken last time comes first, the other is still a tap away. Moved in
+  // the page rather than by CSS, so that Tab goes in the order one sees.
+  if (lastChoice() === "simple") $("#title-choice").prepend($("#simple-button").parentNode);
   function worldState(text) {
     playButton.dataset.t = text;
     playButton.textContent = t(text);
@@ -733,11 +737,12 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   $("#resume-button").href = portfolio.resume;
   $("#resume-button").onclick = () => { click(); linkOpened(portfolio.resume); };
   $("#quit-button").onclick = () => { click(); open("quit"); };
-  $("#simple-button").onclick = () => { click(); linkOpened(simplePage()); };
-  for (const [node, key] of [[playButton, "title.play"], [title.querySelector('[data-screen="servers"]'), "title.servers"], [$("#simple-button"), "title.simpleHelp"]]) {
-    const say = (text) => { $("#title-about").textContent = text; };
-    node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") say(t(key)); });
-    node.addEventListener("focus", () => { if (node.matches(":focus-visible")) say(t(key)); });
+  $("#simple-button").onclick = leave;
+  // What the play and the simple button give is written under them; the list of projects says it when pointed at.
+  {
+    const node = title.querySelector('[data-screen="servers"]'), say = (text) => { $("#title-about").textContent = text; };
+    node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") say(t("title.servers")); });
+    node.addEventListener("focus", () => { if (node.matches(":focus-visible")) say(t("title.servers")); });
     for (const type of ["pointerleave", "blur", "click"]) node.addEventListener(type, () => say(pick(portfolio.tagline)));
   }
   for (const node of title.querySelectorAll("[data-screen]")) node.onclick = () => { click(); open(node.dataset.screen); };
@@ -792,7 +797,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get toasts() { return shown.filter(Boolean).length + waiting.length; },
     get cardShown() { return cardNode.classList.contains("visible"); },
-    worldReady() { worldState("menu.singleplayer"); },
+    worldReady() { worldState("title.play"); },
     worldFailed() {
       worldState("title.failed");
       document.body.classList.add("no-world");

@@ -35,6 +35,7 @@ const TEXT = {
   projects: { en: "Projects", ru: "Проекты" },
   experience: { en: "Experience", ru: "Опыт" },
   stack: { en: "Stack", ru: "Стек" },
+  watchlist: { en: "Watchlist", ru: "Вотчлист" },
   contact: { en: "Contacts", ru: "Контакты" },
   contactText: { en: "For work or just to say hi, message me wherever you like.", ru: "Пишите по работе или просто так, где вам удобнее." }, // as in the game's menu
   email: { en: "Email", ru: "Почта" },
@@ -179,6 +180,36 @@ figure { margin: 0; }
 .stack, .contacts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; }
 .stack dd, .contacts dd { margin: 0; }
 .stack dt, .contacts dt { font-weight: 600; }
+/* The watchlist: a wall of posters. */
+.watch-filters p { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.watch-filters button { padding: 6px 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.watch-filters button:hover { background: var(--tag); }
+.watch-filters button[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
+.watch-filters button:focus-visible, .watch-suggest :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.watch-count { font-size: 15px; }
+.watch { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 20px 14px; padding: 0; list-style: none; }
+.watch a { display: flex; flex-direction: column; gap: 2px; color: var(--text); text-decoration: none; font-size: 15px; line-height: 1.35; hyphens: auto; }
+.watch a:hover .name { text-decoration: underline; }
+.watch .poster { position: relative; display: block; aspect-ratio: 2 / 3; margin-bottom: 6px; background: var(--tag); border: 1px solid var(--line); overflow: hidden; }
+.watch .poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.watch .poster.bare::after { content: attr(data-type); position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 16px "Minecraft", ui-monospace, monospace; }
+.watch .name { font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
+.watch .other { color: var(--muted); font-size: 14px; }
+.watch .state { font-size: 14px; font-weight: 600; }
+.watch .state.watching { color: #a15c00; }
+.watch .state.planned { color: #276489; }
+.watch .state.watched { color: var(--accent); }
+@media (prefers-color-scheme: dark) { .watch .state.watching { color: #f0b85a; } .watch .state.planned { color: #7cc2ec; } }
+.watch-more { margin-top: 18px; }
+.watch-more .button, .watch-suggest .button { cursor: pointer; font-family: inherit; }
+.watch-theirs { margin-top: 28px; }
+.watch-theirs ul { margin-top: 8px; }
+.watch-suggest { margin-top: 28px; max-width: 560px; }
+.watch-suggest h3 { margin-bottom: 10px; }
+.watch-suggest label { display: grid; gap: 4px; margin-bottom: 12px; font-size: 15px; color: var(--muted); }
+.watch-suggest input, .watch-suggest textarea { padding: 8px 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
+.watch-suggest .muted { font-size: 15px; }
+.watch-said { margin-left: 10px; font-size: 15px; }
 footer { margin: 64px 0 0; padding: 22px 0 40px; border-top: 2px solid var(--line); font-size: 15px; color: var(--muted); }
 footer p { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 @media (max-width: 720px) {
@@ -191,9 +222,10 @@ footer p { display: flex; flex-wrap: wrap; gap: 8px 20px; }
   .project img { max-width: 420px; }
   .stack, .contacts { grid-template-columns: 1fr; gap: 2px; }
   .stack dd, .contacts dd { margin-bottom: 10px; }
+  .watch { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 16px 10px; }
 }
 @media print {
-  .bar, .actions, .island, .project img, footer { display: none; }
+  .bar, .actions, .island, .project img, footer, .watch-filters, .watch-suggest, .watch-more { display: none; }
   body { font-size: 11pt; background: #fff; color: #000; }
   h2 { margin-top: 24px; }
   .project, .jobs > li { break-inside: avoid; }
@@ -203,7 +235,7 @@ function page(lang, { font, picture, resume, date }) {
   const t = (key) => of(TEXT[key], lang);
   const other = lang === "ru" ? "en" : "ru";
   const url = `${SITE}${PAGE[lang]}`;
-  const sections = [["about", "about"], ["projects", "projects"], ["experience", "experience"], ["stack", "stack"], ["contact", "contact"]];
+  const sections = [["about", "about"], ["projects", "projects"], ["experience", "experience"], ["stack", "stack"], ["watchlist", "watchlist"], ["contact", "contact"]];
 
   const projectHtml = (item) => {
     const one = ABOUT[item.slug] ? of(ABOUT[item.slug], lang) : "";
@@ -346,13 +378,146 @@ ${watchlist(lang)}
 `;
 }
 
-// ---- The watchlist: the spot is kept right before the contacts; its part of the site fills it from data/watchlist.json ----
-function watchlist(lang) { // lang: for the texts it will have
+// ---- The watchlist: data/watchlist.json, read on every call so that server.js shows a change at once ----
+const WATCH = {
+  title: { en: "Watchlist", ru: "Вотчлист" },
+  intro: { en: "Anime, series and films: what I'm watching now, what's planned and what I've watched.", ru: "Аниме, сериалы и фильмы: что смотрю сейчас, что в планах и что уже посмотрел." },
+  filters: { en: "Filters", ru: "Фильтры" },
+  all: { en: "All", ru: "Все" }, allTypes: { en: "All types", ru: "Все типы" },
+  watching: { en: "Watching", ru: "Смотрю" }, planned: { en: "Planned", ru: "В планах" }, watched: { en: "Watched", ru: "Посмотрел" },
+  anime: { en: "Anime", ru: "Аниме" }, series: { en: "Series", ru: "Сериалы" }, film: { en: "Films", ru: "Фильмы" },
+  one: { anime: { en: "Anime", ru: "Аниме" }, series: { en: "Series", ru: "Сериал" }, film: { en: "Film", ru: "Фильм" } },
+  season: { en: "season %s", ru: "%s сезон" }, episode: { en: "episode %s", ru: "%s серия" },
+  poster: { en: "Poster of %s", ru: "Постер: %s" },
+  count: { en: "Showing %s of %n", ru: "Показано: %s из %n" },
+  more: { en: "Show all", ru: "Показать все" },
+  none: { en: "Nothing here yet.", ru: "Здесь пока ничего." },
+  theirs: { en: "Suggested by visitors", ru: "Советуют посетители" },
+  suggest: { en: "Suggest a title", ru: "Предложить тайтл" },
+  name: { en: "Title", ru: "Название" }, comment: { en: "Comment, if you like", ru: "Комментарий, если хотите" },
+  why: { en: "Suggestions come to me first. One shows up here only after I approve it.", ru: "Предложения сначала приходят мне. Здесь предложение появится, только если я его одобрю." },
+  send: { en: "Send", ru: "Отправить" }, wait: { en: "One moment...", ru: "Секунду..." },
+  // The answers of POST /api/watch/suggest (worker/watch.js), as in the game.
+  ok: { en: "Thanks! I've got your suggestion.", ru: "Спасибо! Я получил ваше предложение." },
+  wrongTitle: { en: "A title is needed: up to 120 characters, no links.", ru: "Нужно название: до 120 знаков, без ссылок." },
+  wrongComment: { en: "The comment: up to 500 characters, no links.", ru: "Комментарий: до 500 знаков, без ссылок." },
+  limit: { en: "That's enough suggestions for today. Try tomorrow.", ru: "На сегодня предложений достаточно. Попробуйте завтра." },
+  slow: { en: "Too many tries, wait a minute.", ru: "Слишком часто, подождите минуту." },
+  offline: { en: "The server is not answering. Try again later.", ru: "Сервер не отвечает. Попробуйте позже." }
+};
+const MARK = { watching: "▶️", planned: "⏰", watched: "✅" };
+const titles = () => JSON.parse(readFileSync(new URL("../data/watchlist.json", import.meta.url), "utf8"));
+const SHOWN = 12; // cards before "Show all": the list is long, the page is about work
+
+function watchlist(lang) {
+  const t = (key) => of(WATCH[key], lang);
+  const list = titles();
+  const state = (item) => [`${MARK[item.status]} ${t(item.status)}`, [item.season && t("season").replace("%s", item.season), item.episode && t("episode").replace("%s", item.episode)].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  const card = (item) => {
+    const name = lang === "ru" ? item.ru : item.en;
+    return `
+          <li data-status="${item.status}" data-type="${item.type}"><a href="${esc(item.link)}" rel="noopener noreferrer">
+            <span class="poster" data-type="${esc(of(WATCH.one[item.type], lang))}"><img src="${esc(item.poster)}" width="150" height="225" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="${esc(t("poster").replace("%s", name))}"></span>
+            <span class="name">${esc(name)}</span>${lang === "ru" && item.en !== item.ru ? `<span class="other">${esc(item.en)}</span>` : ""}
+            <span class="state ${item.status}">${esc(state(item))}</span>
+            <span class="other">${esc(of(WATCH.one[item.type], lang))} · ${item.year}</span>
+          </a></li>`;
+  };
+  const button = (kind, id, label) => `<button type="button" data-${kind}="${id}" aria-pressed="${id === "all"}">${esc(label)}</button>`;
+  // What the little script says, in this page's language only.
+  const words = Object.fromEntries(["count", "more", "none", "send", "wait", "ok", "wrongTitle", "wrongComment", "limit", "slow", "offline"].map((key) => [key, t(key)]));
   return `
-      <!-- watchlist: filled from data/watchlist.json by its own part of the site -->
-      <section id="watchlist" hidden></section>
+      <section id="watchlist" aria-labelledby="watchlist-title">
+        <h2 id="watchlist-title">${esc(t("title"))}</h2>
+        <p>${esc(t("intro"))}</p>
+        <div class="watch-filters" role="group" aria-label="${esc(t("filters"))}" hidden>
+          <p>${["all", "watching", "planned", "watched"].map((id) => button("status", id, id === "all" ? t("all") : `${MARK[id]} ${t(id)}`)).join("")}</p>
+          <p>${["all", "anime", "series", "film"].map((id) => button("type", id, t(id === "all" ? "allTypes" : id))).join("")}</p>
+        </div>
+        <p class="muted watch-count" role="status">${esc(t("count").replace("%s", list.length).replace("%n", list.length))}</p>
+        <ul class="watch">${list.map(card).join("")}
+        </ul>
+        <p class="watch-more" hidden><button type="button" class="button">${esc(t("more"))}</button></p>
+        <div class="watch-theirs" hidden>
+          <h3>${esc(t("theirs"))}</h3>
+          <ul></ul>
+        </div>
+        <form class="watch-suggest" hidden>
+          <h3>${esc(t("suggest"))}</h3>
+          <label>${esc(t("name"))} <input name="title" maxlength="120" required autocomplete="off"></label>
+          <label>${esc(t("comment"))} <textarea name="comment" maxlength="500" rows="3"></textarea></label>
+          <p class="muted">${esc(t("why"))}</p>
+          <p><button class="button main">${esc(t("send"))}</button> <span class="watch-said" role="status"></span></p>
+        </form>
+        <script>${WATCH_SCRIPT.replace("WORDS", JSON.stringify(words).replace(/</g, "\\u003c")).replace("LANG", JSON.stringify(lang))}</script>
+      </section>
 `;
 }
+
+// Filters, "Show all", a poster that did not load, the visitors' titles and the form. Without it the page shows every title.
+const WATCH_SCRIPT = `
+(() => {
+  const say = WORDS, lang = LANG, root = document.getElementById("watchlist");
+  const cards = [...root.querySelectorAll(".watch > li")], count = root.querySelector(".watch-count"), more = root.querySelector(".watch-more");
+  let status = "all", type = "all", all = false;
+  function show() {
+    const fit = cards.filter((li) => (status === "all" || li.dataset.status === status) && (type === "all" || li.dataset.type === type));
+    const shown = all ? fit.length : Math.min(fit.length, ${SHOWN});
+    for (const li of cards) li.hidden = true;
+    fit.slice(0, shown).forEach((li) => { li.hidden = false; });
+    count.textContent = fit.length ? say.count.replace("%s", shown).replace("%n", fit.length) : say.none;
+    more.hidden = shown === fit.length;
+  }
+  root.querySelector(".watch-filters").hidden = false;
+  root.querySelector(".watch-filters").addEventListener("click", (event) => {
+    const pressed = event.target.closest("button");
+    if (!pressed) return;
+    const kind = "status" in pressed.dataset ? "status" : "type";
+    if (kind === "status") status = pressed.dataset.status; else type = pressed.dataset.type;
+    for (const other of root.querySelectorAll("[data-" + kind + "]")) if (other.tagName === "BUTTON") other.setAttribute("aria-pressed", String(other === pressed));
+    show();
+  });
+  more.querySelector("button").addEventListener("click", () => { all = true; show(); });
+  show();
+  // A poster that did not load leaves a tile with the kind of the title.
+  const bare = (img) => { img.parentNode.classList.add("bare"); img.remove(); };
+  root.addEventListener("error", (event) => { if (event.target.tagName === "IMG") bare(event.target); }, true);
+  for (const img of root.querySelectorAll(".poster img")) if (img.complete && !img.naturalWidth) bare(img);
+  // What visitors suggested and the owner approved. The English page shows no Cyrillic.
+  const cyrillic = /[\\u0400-\\u04ff]/;
+  fetch("/api/watch/suggested").then((answer) => (answer.ok ? answer.json() : [])).then((rows) => {
+    rows = (Array.isArray(rows) ? rows : []).filter((row) => lang === "ru" || !cyrillic.test(row.title));
+    if (!rows.length) return;
+    const list = root.querySelector(".watch-theirs ul");
+    for (const row of rows) {
+      const li = document.createElement("li"), name = document.createElement("strong");
+      name.textContent = row.title;
+      li.append(name);
+      if (row.comment && (lang === "ru" || !cyrillic.test(row.comment))) li.append(" — " + row.comment);
+      if (row.nick) { const nick = document.createElement("span"); nick.className = "muted"; nick.textContent = " · " + row.nick; li.append(nick); }
+      list.append(li);
+    }
+    list.parentNode.hidden = false;
+  }).catch(() => {});
+  const form = root.querySelector(".watch-suggest"), said = form.querySelector(".watch-said"), send = form.querySelector("button");
+  form.hidden = false;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const title = form.elements.title.value.trim(); // form.title is the form's own title
+    if (!title) { said.textContent = say.wrongTitle; return; }
+    send.disabled = true; send.textContent = say.wait; said.textContent = "";
+    let answer = null;
+    try {
+      const reply = await fetch("/api/watch/suggest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, comment: form.elements.comment.value.trim(), lang }) });
+      answer = { status: reply.status, data: await reply.json() };
+    } catch {}
+    send.disabled = false; send.textContent = say.send;
+    if (answer?.status === 200) { form.reset(); said.textContent = say.ok; return; }
+    const error = answer?.data?.error;
+    said.textContent = { title: say.wrongTitle, comment: say.wrongComment, limit: say.limit, slow: say.slow }[error] ?? say.offline;
+  });
+})();
+`;
 
 // ---- For AI assistants: llms.txt (short) and llms-full.txt (everything), in English, as llmstxt.org describes ----
 function llms(full, resume) {

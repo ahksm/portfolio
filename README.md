@@ -65,8 +65,13 @@ What the build does (`work/build-site.mjs`):
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
 | The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
 | Who may crawl the site | `robots.txt` |
+| The watchlist: the cinema, `/watchlist`, the simple page | `data/watchlist.json` |
 
 A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
+
+The watchlist is `data/watchlist.json`, one title per line. To change a status, edit `"status"` on its line: `"watching"`,
+`"planned"` or `"watched"`; for "watching" put the season and episode in `"season"` and `"episode"` (a number or `null`).
+Keep the lines in the order watching, planned, watched, then run `node work/check-simple.mjs`, which checks the file.
 
 ## Files
 
@@ -86,7 +91,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
 | `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
 | `src/particles.js` | the game's particles, fireworks included |
-| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`) |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/blocksounds.js` | which sound every block has |

@@ -17,6 +17,7 @@ cpSync("assets/portfolio/resume.pdf", `${out}/resume.pdf`);
 cpSync("robots.txt", `${out}/robots.txt`);
 cpSync("index.html", `${out}/index.html`); // the game, where "Open the island" leads
 const files = await writeSimpleSite(out, base);
+const watchlist = JSON.parse(readFileSync("data/watchlist.json", "utf8"));
 
 const problems = [];
 const fail = (where, what) => problems.push(`${where}: ${what}`);
@@ -49,6 +50,23 @@ function wellFormed(name, html) {
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) if (!ids.includes(id)) fail(name, `#${id} leads nowhere`);
 }
 
+// The list itself, which the owner edits by hand: one title per line, known values, watching, then planned, then watched.
+{
+  const ORDER = ["watching", "planned", "watched"], lines = readFileSync("data/watchlist.json", "utf8").trim().split("\n");
+  if (lines.length !== watchlist.length + 2) fail("data/watchlist.json", "not one title per line");
+  const count = (value) => value === null || (Number.isInteger(value) && value > 0);
+  watchlist.forEach((item, i) => {
+    const where = `data/watchlist.json, line ${i + 2}`;
+    if (!/^[a-z0-9-]+$/.test(item.id ?? "") || watchlist.findIndex((other) => other.id === item.id) !== i) fail(where, `id "${item.id}" is not unique`);
+    if (!item.ru?.trim() || !item.en?.trim() || /[\u0400-\u04ff]/.test(item.en)) fail(where, "ru and en names");
+    if (!["anime", "series", "film"].includes(item.type)) fail(where, `type ${item.type}`);
+    if (!ORDER.includes(item.status)) fail(where, `status ${item.status}`);
+    else if (i && ORDER.indexOf(item.status) < ORDER.indexOf(watchlist[i - 1].status)) fail(where, "out of order: watching, planned, watched");
+    if (!count(item.season ?? null) || !count(item.episode ?? null) || !Number.isInteger(item.year)) fail(where, "season, episode or year");
+    for (const key of ["link", "poster"]) if (!/^https:\/\/[^\s"<>]+$/.test(item[key] ?? "")) fail(where, `${key} is not an https address`);
+  });
+}
+
 const meta = (html, key) => new RegExp(`<meta (?:name|property)="${key.replace(/[:.]/g, "\\$&")}" content="([^"]*)"`).exec(html)?.[1];
 const jsonLd = (name, html) => {
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
@@ -79,7 +97,14 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   // Every address of this site leads to a file.
   for (const [, href] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) if (!exists(href)) fail(name, `${href} is missing`);
   for (const [, href] of html.matchAll(/url\((\/[^)]+)\)/g)) if (!exists(href)) fail(name, `${href} is missing`);
-  if (!/<section id="watchlist"[^>]*><\/section>\s*<section id="contact"/.test(html)) fail(name, "the watchlist spot is not right before the contacts");
+  // The watchlist, right before the contacts: every title of data/watchlist.json with its poster and link.
+  const watch = /<section id="watchlist"[\s\S]*?<\/section>(?=\s*<section id="contact")/.exec(html)?.[0] ?? "";
+  if (!watch) fail(name, "the watchlist is not right before the contacts");
+  for (const item of watchlist) {
+    if (!watch.includes(`href="${item.link}"`) || !watch.includes(`src="${item.poster}"`)) fail(name, `the watchlist has no ${item.id}`);
+  }
+  if (!watch.includes('referrerpolicy="no-referrer"')) fail(name, "posters send the referrer");
+  try { new Function(/<script>([\s\S]*?)<\/script>/.exec(watch)?.[1] ?? "throw 0"); } catch (error) { fail(name, `the watchlist script: ${error.message ?? "none"}`); }
   for (const project of portfolio.projects) if (!html.includes(`id="${project.slug}"`)) fail(name, `no project ${project.slug}`);
   if (lang === "en") {
     const shown = html.replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<style\b[\s\S]*?<\/style>/g, "");

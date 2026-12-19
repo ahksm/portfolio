@@ -29,6 +29,7 @@ const pages = Object.fromEntries(["index.html", "404.html", "credits.html"].map(
 // ---- Assets ----
 for (const name of ["favicon.svg", "icon-192.png", "icon-512.png", "og.jpg"]) cpSync(`assets/${name}`, `${out}/assets/${name}`);
 for (const name of ["robots.txt", "manifest.webmanifest"]) cpSync(name, `${out}/${name}`);
+cpSync("data/watchlist.json", `${out}/data/watchlist.json`); // src/features/watchlist.js reads it as it is
 const folders = readdirSync("assets").filter((name) => statSync(`assets/${name}`).isDirectory());
 for (const dir of folders.filter((name) => name !== "minecraft" && name !== "portfolio")) {
   cpSync(`assets/${dir}`, `${out}/assets/${dir}`, { recursive: true, filter: (name) => !name.endsWith("world.base.json") });
@@ -176,6 +177,9 @@ writeFileSync(`${out}/_headers`, `/*
 
 /resume.pdf
   Cache-Control: public, max-age=3600
+
+/data/*
+  Cache-Control: public, max-age=600
 `);
 
 // ---- Worker and Build Output, the same files that `cf build` would write ----

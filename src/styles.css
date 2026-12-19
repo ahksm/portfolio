@@ -1193,3 +1193,50 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .menu-tabs .button { flex: 1 1 40%; }
 }
 .row.stat.mine { color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+
+/* ---------- The watchlist (src/features/watchlist.js): cards as in the server list, in a grid ---------- */
+
+.watch-filters { display: contents; }
+.watch-tabs { width: min(var(--px) * 420, 100% - var(--px) * 8); }
+.watch-list .scroll { width: min(var(--px) * 420, 100%); padding: calc(var(--px) * 4); }
+.watch-count { margin-bottom: calc(var(--px) * 4); text-align: center; }
+.watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--px) * 128), 1fr)); gap: calc(var(--px) * 2); }
+.watch-card { position: relative; display: flex; gap: calc(var(--px) * 4); min-width: 0; padding: calc(var(--px) * 2); outline: none; }
+.watch-card:is(:hover, :focus-visible) { background: #000; outline: var(--px) solid #808080; outline-offset: calc(var(--px) * -1); }
+.watch-card:focus-visible { outline-color: #fff; }
+/* The poster sits in a slot of the inventory; where it does not load, the slot shows a painting. */
+.watch-frame { position: relative; flex: none; width: calc(var(--px) * 26); height: calc(var(--px) * 39); background: #8b8b8b; box-shadow: inset var(--px) var(--px) #373737, inset calc(var(--px) * -1) calc(var(--px) * -1) #fff; }
+.watch-poster { position: absolute; inset: var(--px); width: calc(100% - var(--px) * 2); height: calc(100% - var(--px) * 2); object-fit: cover; image-rendering: auto; background: #373737; }
+.watch-frame.bare::before { content: ""; position: absolute; left: calc(var(--px) * 5); top: calc(var(--px) * 11.5); width: calc(var(--px) * 16); height: calc(var(--px) * 16); background: url(../assets/minecraft/textures/item/painting.png) 0 0 / 100% 100%; }
+.watch-mark { position: absolute; right: calc(var(--px) * -3); bottom: calc(var(--px) * -2); font-size: calc(var(--px) * 7); line-height: 1; text-shadow: none; }
+.watch-text { display: flex; flex-direction: column; gap: var(--px); min-width: 0; padding-top: var(--px); }
+.watch-name { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+.watch-other, .watch-state, .watch-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.watch-card.watching .watch-state { color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+.watch-card.planned .watch-state { color: #55ffff; text-shadow: var(--px) var(--px) 0 #153f3f; }
+.watch-card.watched .watch-state { color: #55ff55; text-shadow: var(--px) var(--px) 0 #153f15; }
+.watch-empty { padding: calc(var(--px) * 12) 0; text-align: center; grid-column: 1 / -1; }
+.watch-heading { margin: calc(var(--px) * 14) 0 calc(var(--px) * 4); font: inherit; color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; text-align: center; }
+.watch-theirs { padding-bottom: calc(var(--px) * 4); }
+.watch-theirs > p { text-align: center; }
+.watch-their { display: flex; flex-wrap: wrap; gap: 0 calc(var(--px) * 4); padding: calc(var(--px) * 3) calc(var(--px) * 2); border-top: var(--px) solid rgba(255, 255, 255, 0.12); text-align: left !important; }
+.watch-their .gray { overflow-wrap: anywhere; }
+.watch-ask { width: min(var(--px) * 308, 100%); }
+.watch-ask .text-field { width: min(var(--px) * 260, 100%); }
+.watch-ask .watch-note { height: calc(var(--px) * 38); padding: calc(var(--px) * 2) calc(var(--px) * 4); line-height: calc(var(--px) * 9); resize: none; }
+.watch-ask .text-field::placeholder { color: #707070; }
+.watch-ask .why { max-width: calc(var(--px) * 260); text-align: center; }
+/* Low windows (phones held sideways): both rows of filters in one, no heading, so that the list keeps some room. */
+@media (max-height: 479px) {
+  .menu[data-screen="watchlist"] .menu-title { display: none; }
+  .watch-filters { display: flex; gap: calc(var(--px) * 4); width: min(var(--px) * 420, 100% - var(--px) * 8); margin-top: calc(var(--px) * 4); }
+  .watch-filters .watch-tabs { flex: 1; width: auto; flex-wrap: nowrap; }
+  .watch-filters .watch-tabs .button { flex: 1 1 0; }
+  .watch-word { display: none; }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .watch-tabs { flex-wrap: nowrap; }
+  .watch-tabs .button { flex: 1 1 0; }
+  .watch-word { display: none; }
+  .watch-grid { grid-template-columns: 1fr; }
+}

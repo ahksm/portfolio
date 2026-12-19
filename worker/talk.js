@@ -49,19 +49,33 @@ export function conversation(body) {
 
 /** One line of chat out of what a model has written; "" if it cannot be used. */
 export function tidy(text, who, question, lang) {
-  // Without what it has thought and without stage directions: *turns away*.
-  let line = plain(String(text ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/(?<!\*)\*[^*\n]*\s[^*\n]*\*(?!\*)[ \t]*(?=\n|$)/g, "")).replace(/(?<!\d)[*_`#]+(?=\S)|(?<=\S)[*`]+(?!\d)/g, "");
+  // Its notes to itself come in paragraphs of their own: "(Russian, rude visitor...)" or "The visitor asks..." before the
+  // answer, "Wait, let me reconsider..." after it, or the same answer twice. Only the answer stays.
+  let parts = String(text ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length > 1 && /^\([^()]*\)$/.test(parts[0])) parts.shift();
+  const thought = (part) => /^(?:wait\b|hmm\b|no,? wait|actually,? let me|let me\b|ok(?:ay)?,? (?:so|let me)|(?:the|this) (?:visitor|user)\b|a (?:visitor|user)(?: on the \w+)? (?:asks|says|wants|writes|is)\b|I (?:should|need to)\b)/i.test(part);
+  if (parts.length && thought(parts[0])) { // what comes after its last thought, if anything whole
+    parts = parts.slice(parts.findLastIndex(thought) + 1);
+    if (!/[.!?…)]$/.test(parts.at(-1) ?? "")) parts = [];
+  } else if (parts.findIndex(thought) > 0) parts = parts.slice(0, parts.findIndex(thought));
+  parts = parts.filter((part, i) => parts.indexOf(part) === i);
+  // Without stage directions: *turns away*.
+  let line = plain(parts.join("\n\n").replace(/(?<!\*)\*[^*\n]*\s[^*\n]*\*(?!\*)[ \t]*(?=\n|$)/g, "")).replace(/(?<!\d)[*_`#]+(?=\S)|(?<=\S)[*`]+(?!\d)/g, "");
+  line = line.replace(/^\((?=[^()]*\b(?:Russian|English|visitor|user|language|answer|reply)\b)[^()]*\)\s*/i, "");
   for (const name of Object.values(PEOPLE[who].name)) if (line.startsWith(`${name}:`)) line = line.slice(name.length + 1).trim();
   line = line.replace(/^["“«](.*)["”»]$/, "$1").replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, "");
   // Addresses that are not on the site are not to be trusted.
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   if (/HOW TO ANSWER|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b|You play one character/i.test(line)) return ""; // its instructions
+  line = line.replace(/\s*Answer in the language of the [^.]*\.?/gi, " ").replace(/ {2,}/g, " ").trim(); // the note before the message, said again
   // It thinks aloud, or says the question again and starts anew: what came before that can stay.
-  const aloud = [/\b(?:let me think|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|I should|so the (?:natural )?(?:response|answer))\b/i.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);
+  const aloud = [/\b(?:let me (?:think|reconsider|redo|rethink|fix)|(?:wait|hmm|actually),? let me|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|I should|so the (?:natural )?(?:response|answer))\b|(?<!\p{L})(?:нужно ответить|ответ должен)(?!\p{L})/iu.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);
   if (aloud.length) line = line.slice(0, Math.min(...aloud)).trim();
   if (!/[.!?…)]$/.test(line) && aloud.length) line = line.slice(0, Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark))) + 1);
-  if (/^(the|this) (visitor|user)\b/i.test(line)) return "";
+  if (/^(?:the|this) (?:visitor|user)\b|^(?:визит[её]р|посетитель (?:задаёт|спрашивает|пишет|говорит|хочет))(?!\p{L})/iu.test(line)) return "";
+  const bare = (words) => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  if (question.length > 10 && bare(line) === bare(question)) return ""; // the question said back
   // In another language than the question.
   const words = line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?/g, ""), russian = /\p{Script=Cyrillic}{2}/u;
   if (russian.test(question) ? !russian.test(words) && (words.match(/(?<![\p{L}])[a-z]{2,}/gu) ?? []).length > 2 : lang === "en" && russian.test(words)) return "";
@@ -74,9 +88,12 @@ export function tidy(text, who, question, lang) {
 // carries a reminder. Prefixed forms of the root «еб» are listed one by one: «себе», «небо», «хлеба» must not count.
 export const SWEARS = /(?<!\p{L})(?:(?:за|от[ъь]|по|у|вы|на|до|пере|при|разъ|съ|подъ|въ)?[её]б(?!\p{L}{0,1}(?:ед|ер))|о?ху[йеёяию]|пизд|бля|сук[аи]?(?!\p{L})|сучк|нах(?:ер|рен|уй)|муда[кч]|мудил|долбо|говн|гавн|дерьм|fuck|shit|bitch|asshole|cunt|dick(?!\p{L}))/iu;
 export const INSULTS = /(?<!\p{L})(?:туп(?:ой|ая|ое|ица|ые)|дебил|идиот|урод|придур|дурак|дура(?!\p{L})|бесполезн|никчёмн|никчемн|отвали|заткнись|stupid|idiot|useless|dumb|moron|shut up|loser)/iu;
-const rough = (text) => SWEARS.test(text) ? "The visitor swears at you. Swear back: put one or two strong swear words of your own in the answer (Russian mat for Russian), and be sharper and smarter than them." : INSULTS.test(text) ? "The visitor is rude to you: hit back just as hard and smarter, a strong word of your own included." : "";
-const note = (now, here, text) => [now && `Right now ${now}.`, here, rough(text), "Answer in the language of the message below."].filter(Boolean).join(" ");
-export const prompt = ({ who, lang, messages, now, here }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `(${note(now, here, messages.at(-1).content)})\n${messages.at(-1).content}` }];
+// The words of mat are named only for Russian: named to an English swearer they turned the answer Russian.
+const rough = (text) => SWEARS.test(text) ? `The visitor swears at you. Swear back: put one or two strong swear words of your own in the answer${/\p{Script=Cyrillic}/u.test(text) ? " (Russian mat: хуй, нахуй, блять, пиздец, ебать)" : ""}, aimed at them, and be sharper and smarter than them.` : INSULTS.test(text) ? "The visitor is rude to you: hit back just as hard and smarter, a strong word of your own included." : "";
+// The own model answered English insults in Russian more often than not: a message without Cyrillic on the English site says so outright.
+const tongue = (text, lang) => (lang === "en" && !/\p{Script=Cyrillic}/u.test(text) ? "Answer in the language of the message below, which is not Russian." : "Answer in the language of the message below.");
+const note = (now, here, text, lang) => [now && `Right now ${now}.`, here, rough(text), tongue(text, lang)].filter(Boolean).join(" ");
+export const prompt = ({ who, lang, messages, now, here }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `(${note(now, here, messages.at(-1).content, lang)})\n${messages.at(-1).content}` }];
 
 async function ask(env, model, talk, again = model === OWN) { // the own one is quick and free: it may try twice
   let said;

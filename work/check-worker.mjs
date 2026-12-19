@@ -115,6 +115,17 @@ const tests = {
     assert.equal(tidy("Ты не доказал, ты объявил. 2+2=5, докажи что нет Ты не доказал", "smari", "2+2=5, докажи что нет", "ru"), "Ты не доказал, ты объявил.");
     assert.equal(tidy("The visitor asks what this is", "smari", "what is this", "en"), "");
     assert(tidy(`${"Слово слово слово. ".repeat(40)}`, "smari", "").length <= 301);
+    // Its notes to itself and an answer said twice.
+    assert.equal(tidy("(Russian, rude visitor, \"ты\" form)\n\nНу ты даёшь.", "smari", "ты тупой", "ru"), "Ну ты даёшь.");
+    assert.equal(tidy("Холодно, да.  \n\nHmm, actually let me reconsider - the character is a plumber.\n\nХолодно.", "sorevis", "холодно тут", "ru"), "Холодно, да.");
+    assert.equal(tidy("Snow all day.  \n\nSnow all day. ", "allay", "nice snow", "en"), "Snow all day.");
+    assert.equal(tidy("Fine. Answer in the language of the message below, which is not Russian. Bye.", "allay", "hi", "en"), "Fine. Bye.");
+    assert.equal(tidy("Sure.\n\nThe cinema is down the street.", "allay", "cinema?", "en"), "Sure. The cinema is down the street.");
+    assert.equal(tidy("Визитер задаёт вопрос про тупость. Нужно ответить резко.", "allay", "ты тупой?", "ru"), "");
+    assert.equal(tidy("The visitor asks who he is. I should keep it short.\n\n \n\nHe built this island.", "allay", "who is he?", "en"), "He built this island.");
+    assert.equal(tidy("The visitor asks for a joke. Let me think.\n\nA fisherman walks into", "smari", "tell me a joke", "en"), "");
+    assert.equal(tidy("Иди нахуй, железяка", "smari", "иди нахуй, железяка", "ru"), "", "the question said back");
+    assert.equal(tidy("Тупой я, а ты нет. Нужно ответить резко, до 180 символов.", "allay", "ты тупой что ли?", "ru"), "Тупой я, а ты нет.");
   },
   "deeds are taken out of the line"() {
     { const { text, deeds } = deedsIn("Ладно. [leave]", "allay"); assert.equal(text.trim(), "Ладно."); assert.deepEqual(deeds, [["leave"]]); }
@@ -707,6 +718,11 @@ for (const text of ["ты тупой бот нахуй", "блять опять"
 for (const text of ["себе", "небо голубое", "хлеба купить", "победа", "хуже некуда", "сукно", "посуда", "ребята", "худой", "потребитель", "требовать", "Dickens"]) assert.ok(!SWEARS.test(text) && !INSULTS.test(text), text);
 assert.match(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "иди нахуй" }] })).at(-1).content, /Swear back/);
 assert.doesNotMatch(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "что это за дом?" }] })).at(-1).content, /Swear|rude/);
+// Russian mat is named only to a Russian swearer, and an English message on the English site is said to be not Russian.
+assert.match(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "иди нахуй" }] })).at(-1).content, /нахуй, блять/);
+{ const english = prompt(conversation({ who: "smari", lang: "en", messages: [{ me: true, text: "fuck you" }] })).at(-1).content; assert.match(english, /Swear back.*which is not Russian/); assert.doesNotMatch(english, /\p{Script=Cyrillic}/u); }
+// The villagers are nobody's advert: the instructions send to /hire only for what only he can answer.
+for (const id of Object.keys(PEOPLE)) assert((instructions(id, "ru").match(/\/hire/g) ?? []).length <= (PEOPLE[id].more?.includes("/hire") ? 3 : 2), id);
 let bad = 0;
 for (const [name, run] of Object.entries(tests)) { try { await run(); console.log("ok  ", name); } catch (error) { bad += 1; console.log("FAIL", name, "\n", error.message); } }
 console.log(describe({ ...parse({ id: "x".repeat(20), played: true, seconds: 372, day: 1, lang: "ru", projects: ["smari"], sections: ["projects", "contact"], links: ["https://github.com/ahksm/genesis"], from: "linkedin.com" }), country: "UZ", city: "Tashkent", network: "Uzbektelecom", device: "Android", browser: "Chrome" }, [{ who: "allay", question: "где проекты?", answer: "Вон те дома, /tp projects" }]));

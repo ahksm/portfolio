@@ -1,8 +1,8 @@
 // The straight way into the mine: a flight of steps from the plaza, right behind the bridge of the spawn, down through the
-// roof of the great cave to the station. DESCENT in src/places.js holds where its sign hangs, GUIDES the signposts.
+// roof of the great cave to the station. DESCENT in src/places.js holds where its board hangs; 88-guides.mjs nails it on.
 import { AROUND, key } from "../cave.mjs";
 import { chance } from "../map-lib.mjs";
-import { GUIDES, MINE } from "../../src/places.js";
+import { MINE } from "../../src/places.js";
 
 const A = { x: 5, z: [-10, -8], y: 49, n: 10 }; // to the east, one down with every block
 const LANDING = { x: [15, 17], z: [-10, -8], y: 39 };
@@ -95,16 +95,4 @@ export default function descent(map) {
   map.set(-1, 52, 40, null); map.set(-1, 52, 37, "mossy_cobblestone_wall"); map.set(-1, 51, 41, "mossy_cobblestone_stairs[facing=north]");
   for (const x of [-2, 0]) { map.set(x, 51, 41, "mossy_cobblestone"); map.set(x, 52, 41, x ? "soul_lantern" : "potted_dead_bush"); }
   for (const x of [-2, -1, 0]) for (const h of [52, 53]) clear(x, h, 42);
-
-  // ---- The signposts: boards on two posts ----
-  for (const { at: [x, y, z], yaw, width, rows } of GUIDES) {
-    const along = yaw % 180 ? [0, 1] : [1, 0], half = (width - 1) / 2, back = { 0: [0, -0.51], 180: [0, 0.51], 90: [0.51, 0], 270: [-0.51, 0] }[yaw];
-    const bx = x + back[0], bz = z + back[1], top = Math.round(y + (rows.length - 1) / 2);
-    for (let u = -half; u <= half; u += 1) for (let h = 0; h < rows.length; h += 1) map.set(Math.round(bx + along[0] * u), top - h, Math.round(bz + along[1] * u), "dark_oak_planks");
-    for (const u of [-half, half]) {
-      const a = Math.round(bx + along[0] * u), c = Math.round(bz + along[1] * u);
-      for (let h = top - rows.length; h > top - rows.length - 7 && !map.name(a, h, c); h -= 1) map.set(a, h, c, "dark_oak_fence");
-      map.set(a, top + 1, c, "lantern");
-    }
-  }
 }

@@ -41,7 +41,7 @@ const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/
 const isFluid = (n) => /^(lava|water|bubble_column.*)$/.test(n);
 const POOL = { tint: TINT.cave, emit: 0, liquid: "water", opaque: false }; // the water that a plant stands in
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$|^toro_|^onsen_|^bamboo$/.test(n);
+const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$|^toro_|^onsen_|^bamboo$|^guide_/.test(n);
 // Furniture of work/map/01-furniture-wa.mjs: no snow on it, and some of it is lit from inside.
 const isFurniture = (n) => /^(wa|cloth_wa|mine|cup_mine|stand)_/.test(n);
 const isLitFurniture = (n) => /^(wa_(andon|chochin|shoji_lit|vending_\w+_top)|mine_(lamp|helmets|stove|table)$|stand_)/.test(n);
@@ -54,6 +54,7 @@ function emission(name, props) {
   if (isLitFurniture(name)) return /^stand_/.test(name) ? 5 : /shoji|vending|helmets|table/.test(name) ? 9 : 12;
   if (/^screen/.test(name)) return 8;
   if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit_lamp|toro_)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs)
+  if (/^guide_lamp/.test(name)) return 11; // the small lamp on top of a signpost (work/map/88-guides.mjs)
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
@@ -606,6 +607,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     }
     if (name.startsWith("savanna_")) type.boxes.length = 1; // the ground; nobody gets caught in its grass
     if (/^cave_vines/.test(name)) type.boxes = [[-0.4375, -0.5, -0.4375, 0.4375, 0.5, 0.4375]]; // two crossed planes are hard to point at
+    if (/^guide_sign/.test(name)) type.boxes = []; // the arrows of a signpost are turned; the feature that writes on them makes them clickable
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
   await layers.load(wanted);

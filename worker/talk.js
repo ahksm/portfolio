@@ -58,7 +58,7 @@ export function tidy(text, who, question, lang) {
   if (parts.length > 1) parts = parts.filter((part) => !/^\([^()]*\)$/.test(part) && !said(part));
   const rule = parts.findIndex((part) => /^[-*_=~—]{3,}$/.test(part)); // a second answer after a rule: "---"
   if (rule > 0) parts = parts.slice(0, rule);
-  const thought = (part) => /^(?:wait\b|hmm\b|no,? wait|actually,? let me|let me\b|ok(?:ay)?,? (?:so|let me)|(?:the|this) (?:visitor|user)\b|(?:a )?(?:visitor|user)(?: on the \w+)? (?:asks|says|wants|writes|is)\b|I (?:should|need to)\b)/i.test(part.replace(/^[*_(\s]+/, ""));
+  const thought = (part) => /^(?:wait\b|hmm\b|no,? wait|actually,? let me|let me (?:think|see|check|count|reconsider|rethink|re-?read|re-?do|fix|craft|write|answer|respond|reply|be|pick|figure|analy[sz]e|go with|keep|make sure|consider)\b|ok(?:ay)?,? (?:so|let me)|(?:the|this) (?:visitor|user)\b|(?:a )?(?:visitor|user)(?: on the \w+)? (?:asks|says|wants|writes|is)\b|I (?:should|need to)\b)/i.test(part.replace(/^[*_(\s]+/, ""));
   if (parts.length && thought(parts[0])) { // what comes after its last thought, if anything whole
     parts = parts.slice(parts.findLastIndex(thought) + 1);
     if (!/[.!?…)]$/.test(parts.at(-1) ?? "")) parts = [];
@@ -74,11 +74,11 @@ export function tidy(text, who, question, lang) {
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   // Its instructions. The headings only in capitals: "here is what you can do" is an answer.
   if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters/i.test(line)) return "";
-  if (/\ba visitor (?:asks|says|wants|writes|is)\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
+  if (/\ba visitor (?:asks|asked|says|wants|writes|is)\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
   line = line.replace(/\s*Answer in the language of the [^.]*\.?/gi, " ").replace(/ {2,}/g, " ").trim(); // the note before the message, said again
   // It thinks aloud, or says the question again and starts anew: what came before that can stay.
-  const aloud = [/\b(?:let me (?:think|reconsider|redo|rethink|fix)|(?:wait|hmm|actually),? let me|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|I should|so the (?:natural )?(?:response|answer))\b|(?<!\p{L})(?:нужно ответить|ответ должен)(?!\p{L})/iu.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);
-  if (aloud.length) line = line.slice(0, Math.min(...aloud)).trim();
+  const aloud = [/\b(?:let me (?:think|reconsider|redo|rethink|fix)|(?:wait|hmm|actually),? let me|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|I should|so the (?:natural )?(?:response|answer))\b|\blet me (?:check|count)[:.…]|\b(?:the character limit is|under) 180 characters|\btoo long\. (?:trim|shorter|cut)\b|(?<!\p{L})(?:нужно ответить|ответ должен)(?!\p{L})/iu.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);
+  if (aloud.length) line = line.slice(0, Math.min(...aloud)).trim().replace(/^["“«]([^"“”«»]*)["”»]$/, "$1");
   if (!/[.!?…)]$/.test(line) && aloud.length) line = line.slice(0, Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark))) + 1);
   if (/^(?:(?:the|this) )?(?:visitor|user)\b|^(?:визит[её]р|посетитель (?:задаёт|спрашивает|пишет|говорит|хочет))(?!\p{L})/iu.test(line)) return "";
   if (/^\([^()]*\)$/.test(line) || (question.length > 10 && said(line))) return ""; // only a stage direction, or the question said back
@@ -89,9 +89,9 @@ export function tidy(text, who, question, lang) {
   const english = (sentence) => !russian.test(sentence) && (sentence.replace(/(^|\s)\/[a-z]+( [a-z_]+)?|@\w+/g, "").match(/[a-z]{2,}/gi) ?? []).length > 2;
   if (russian.test(question)) line = line.split(/(?<=[.!?…])(?=\s*\p{Lu})/u).filter((sentence) => !english(sentence)).join("").trim();
   // English words inside the Russian, "на froze thaw", "уlicе": the small model lost its language, it is asked again.
-  const latin = line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?|@\w+|\b[\w-]+\.(?:com|uz|io|app|dev|ru|me|pdf)\b/g, " ");
+  const latin = line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?|@\w+|\b(?:[\w-]+\.)+[a-z]{2,}(?:\/\S*)?/g, " ");
   if (russian.test(question) && (/(?=[\p{L}'’]*\p{Script=Cyrillic})(?=[\p{L}'’]*\p{Script=Latin})[\p{L}'’]+/u.test(latin)
-    || (latin.match(/(?<![\p{L}-])[a-z][a-z']+(?![\p{L}-])/gu) ?? []).filter((word) => word !== "smari" && word !== "email").length > 1)) return "";
+    || (latin.match(/(?<![\p{L}-])[a-z][a-z']+(?![\p{L}-])/gu) ?? []).some((word) => !["smari", "email", "github", "akasymov", "itskasy"].includes(word)))) return "";
   if (line.length > 320) { const end = Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark, 300))); line = end > 80 ? line.slice(0, end + 1) : `${line.slice(0, 300)}…`; }
   return line;
 }

@@ -143,6 +143,11 @@ const tests = {
     assert.equal(tidy("A plumber villager in a snowy village. A visitor asks for a joke. I need a short one, in character. A pipe bursts.", "sorevis", "tell me a joke", "en"), "");
     assert.equal(tidy("(Plain sentences in one line, with capital letters as usual: no lists, no markdown, no emoji.", "yours", "nice snow", "en"), "");
     assert.equal(tidy("Here is what you can do: the parkour, the cinema. Heavy files have limits.", "allay", "what can I do here?", "en"), "Here is what you can do: the parkour, the cinema. Heavy files have limits.");
+    assert.equal(tidy("\"Didn't say hello first. I take it as a greeting.\" The character limit is 180 characters. Let me check: that is 50.", "yours", "fuck you", "en"), "Didn't say hello first. I take it as a greeting.");
+    assert.equal(tidy("Why does an allay carry a lantern? Someone has to find you. Too long. Trim. Why does an all", "allay", "tell me a joke", "en"), "Why does an allay carry a lantern? Someone has to find you.");
+    assert.equal(tidy("Let me try. Up we go.", "allay", "can you jump?", "en"), "Let me try. Up we go.");
+    assert.equal(tidy("Снега навалило,pipe не промерз ещё.", "sorevis", "привет", "ru"), "");
+    assert.equal(tidy("Бот в Telegram: t.me/skachayagent, а код на github.com/ahksm/genesis.", "smari", "где бот?", "ru"), "Бот в Telegram: t.me/skachayagent, а код на github.com/ahksm/genesis.");
   },
   "deeds are taken out of the line"() {
     { const { text, deeds } = deedsIn("Ладно. [leave]", "allay"); assert.equal(text.trim(), "Ладно."); assert.deepEqual(deeds, [["leave"]]); }

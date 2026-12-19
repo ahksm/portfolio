@@ -1,11 +1,15 @@
 // Names and the best results of the mini-games.
-//   POST /api/player { name, key? }      takes a name or changes it -> { name, key }; {} says who this is; { forget: true } deletes all
+//   POST /api/player { name, key? }      takes a name or changes it -> { name, key }; {} says who this is -> { name, key, renamed? };
+//                                        { forget: true } deletes all. renamed: when the owner last changed the name (worker/rename.js)
 //   POST /api/score { game, start: true } the clock starts here     -> { run }
 //   POST /api/score { run, game, result, key? }                     -> { place, record, best, top }
 //   GET  /api/scores                                                -> { parkour: [[name, result], ...], ... }
 // A player is a random key, kept in a cookie and in the browser's storage; the table knows only its hash. IP addresses
 // are used to slow down whoever sends too much and are not kept.
+import { tables } from "./admin.js";
+
 const DAY = 24 * 3600 * 1000;
+const HOUR = 3600 * 1000;
 const YEAR = 400 * 24 * 3600; // seconds: the longest a cookie may live
 export const TOP = 10;
 
@@ -25,6 +29,18 @@ const ALIKE = { а: "a", в: "b", е: "e", ё: "e", з: "3", і: "i", к: "k", �
 export const fold = (name) => [...name.normalize("NFKC").toLowerCase()].map((c) => ALIKE[c] ?? c).join("").replace(/_/g, "");
 const RESERVED = ["akasymov", "kasymov", "касымов", "admin", "админ", "moder", "модер", "server", "сервер", "mojang"].map(fold);
 const RUDE = ["хуй", "хуе", "хуё", "хуи", "хую", "пизд", "ебать", "ебан", "еблан", "ебло", "уеб", "выеб", "заеб", "бляд", "блят", "мудак", "мудил", "пидор", "пидар", "педик", "гандон", "шлюх", "чурк", "хохол", "гитлер", "fuck", "shit", "cunt", "nigg", "faggot", "bitch", "whore", "hitler", "nazi", "porn", "qotoq", "котак", "jalap", "жалап", "onangni", "онангни", "sikay", "сикай"].map(fold);
+
+// Names the owner has changed. gone: the old name as it is compared; nobody may take it again.
+export const RENAMES = [
+  "CREATE TABLE IF NOT EXISTS renames (id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, name TEXT NOT NULL, was TEXT NOT NULL, gone TEXT NOT NULL, at INTEGER NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS renames_player ON renames (player, at)",
+  "CREATE INDEX IF NOT EXISTS renames_gone ON renames (gone)"
+];
+/** true if the owner has taken this name away from somebody. */
+export async function removed(env, name) {
+  await tables(env, RENAMES);
+  return Boolean(await env.DB.prepare("SELECT 1 FROM renames WHERE gone = ? LIMIT 1").bind(fold(name)).first());
+}
 
 /** null if the name may be taken, otherwise why not. */
 export function wrong(name) {
@@ -64,17 +80,31 @@ export async function name(request, env) {
   if (!body || !env.DB) return reply({ error: "bad" }, { status: 400 });
   const me = await player(request, env, body), now = Date.now();
   if (body.forget) {
-    if (me) await env.DB.batch([env.DB.prepare("DELETE FROM scores WHERE player = ?").bind(me.id), env.DB.prepare("DELETE FROM players WHERE id = ?").bind(me.id)]);
+    if (me) {
+      await tables(env, RENAMES);
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM scores WHERE player = ?").bind(me.id), env.DB.prepare("DELETE FROM players WHERE id = ?").bind(me.id),
+        env.DB.prepare("DELETE FROM renames WHERE player = ?").bind(me.id)
+      ]);
+      // Suggestions for the watchlist (worker/watch.js) stay, without the name.
+      await env.DB.prepare("UPDATE watch_suggestions SET nick = NULL, visitor = NULL WHERE visitor = ?").bind(me.id).run().catch(absent);
+    }
     return reply({}, { headers: { "Set-Cookie": cookie("", 0) } });
   }
   if (body.name === undefined) {
     if (!me) return reply({});
-    await env.DB.prepare("UPDATE players SET seen = ? WHERE id = ?").bind(now, me.id).run();
-    return reply({ name: me.name, key: me.key }, { headers: { "Set-Cookie": cookie(me.key) } });
+    // The page asks about once a minute (src/who.js): "seen" is written at most once an hour.
+    const [renamed] = await Promise.all([
+      tables(env, RENAMES).then(() => env.DB.prepare("SELECT MAX(at) AS at FROM renames WHERE player = ?").bind(me.id).first()).catch((failure) => { console.warn("player:", failure.message); return null; }),
+      env.DB.prepare("UPDATE players SET seen = ? WHERE id = ? AND seen < ?").bind(now, me.id, now - HOUR).run()
+    ]);
+    return reply({ name: me.name, key: me.key, ...(renamed?.at && { renamed: renamed.at }) }, { headers: { "Set-Cookie": cookie(me.key) } });
   }
-  const error = wrong(body.name);
+  const same = typeof body.name === "string" ? fold(body.name) : "";
+  // A name the owner has taken away (worker/rename.js) stays away; one's own name in other letters is still one's own.
+  const error = wrong(body.name) ?? (same !== fold(me?.name ?? "") && await removed(env, body.name) ? "reserved" : null);
   if (error) return reply({ error }, { status: 422 });
-  const same = fold(body.name), key = me?.key ?? newKey(), id = me?.id ?? await hash(key);
+  const key = me?.key ?? newKey(), id = me?.id ?? await hash(key);
   try {
     await env.DB.prepare("INSERT INTO players (id, name, same, created, seen) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, same = excluded.same, seen = excluded.seen")
       .bind(id, body.name, same, now, now).run();
@@ -124,11 +154,16 @@ export async function scores(env) {
   return Response.json(Object.fromEntries(games.map((game, i) => [game, rows(answers[i])])), { headers: { "Cache-Control": "public, max-age=15" } });
 }
 
+/** For a statement on a table the Worker makes only when it is first needed: no table, nothing to change. */
+export const absent = (failure) => { if (!/no such table/i.test(failure.message)) throw failure; };
+
 /** Once a day: games nobody has finished, and names without a result that have not been here for 90 days. */
 export async function tidy(env) {
   const now = Date.now();
+  await tables(env, RENAMES);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM runs WHERE since < ?").bind(now - DAY),
-    env.DB.prepare("DELETE FROM players WHERE seen < ? AND id NOT IN (SELECT player FROM scores)").bind(now - 90 * DAY)
+    env.DB.prepare("DELETE FROM players WHERE seen < ? AND id NOT IN (SELECT player FROM scores)").bind(now - 90 * DAY),
+    env.DB.prepare("DELETE FROM renames WHERE player NOT IN (SELECT id FROM players)")
   ]);
 }

@@ -87,7 +87,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/blocksounds.js` | which sound every block has |
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
-| `worker/` | the Cloudflare Worker: `/api/github` and the 404 answer |
+| `worker/` | the Cloudflare Worker: `/api/...`, the owner's pages under `/admin/...` and the 404 answer |
 | `work/` | tools: asset download, font, world import, map, build |
 | `work/music/` | the scores of the music and the scripts that render them |
 
@@ -155,6 +155,20 @@ things too: the model writes `[name]` or `[name word]` behind its line, `worker/
 The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
 the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is
 `worker/visits.js`; both use the D1 tables of `worker/migrations/`.
+
+## The owner's buttons
+
+The bot that writes to akasymov takes no updates: another program of his reads them with `getUpdates`, and a webhook would
+break it. So every button under its messages is a link to a page under `/admin/...` that only the Worker can sign
+(`worker/admin.js`: an HMAC over the action, its parameters and an expiry of 14 days, with a key derived from
+`TELEGRAM_TOKEN`). Opening a link only shows what would happen; the button on the page does it.
+
+- Under a visit: "Сменить ник" and "Все ники" (`worker/rename.js`). The new name obeys the rules of a name a visitor picks,
+  the old one cannot be taken again, and the visitor's page takes the new name within a minute with a notice in the chat.
+- Visitors may suggest a title for the watchlist (`worker/watch.js`): `POST /api/watch/suggest { title, comment, lang }`
+  -> `{ ok: true }`, 400 or 429; the owner gets "Одобрить" / "Отклонить"; `GET /api/watch/suggested` lists what he has approved.
+
+The tables `renames` and `watch_suggestions` are made by the Worker itself when they are first needed.
 
 ## The glass cases
 

@@ -89,6 +89,7 @@ A project with `paused: true` gets an "On hold" mark and no link; without `live`
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/blocksounds.js` | which sound every block has |
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
+| `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
 | `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
 | `worker/` | the Cloudflare Worker: `/api/github` and the 404 answer |
 | `work/` | tools: asset download, font, world import, map, build |

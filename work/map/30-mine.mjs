@@ -303,12 +303,12 @@ const STAGES = [
       f.set(1, 1, 4, "potted_fern"); f.set(5, 1, 4, "barrel[facing=up]"); f.set(5, 2, 4, "potted_cactus"); f.set(1, 5, 2, "pearlescent_froglight"); f.set(5, 5, 2, "pearlescent_froglight");
     }
   },
-  { // Sorevis: a salon where the book is always full
+  { // Sorevis: one desk for orders of every kind: a cake, a lesson on a screen, a call-out with the toolbox
     walls: blend({ smooth_sandstone: 4, birch_planks: 1 }), floor: "birch_planks", roof: "dark_oak_planks", trim: "green_concrete",
     build(f) {
       f.front(5, 4, ["GGGGG", "wgwwg", "gwwgw", "SSSSS"], { G: "green_concrete", g: "lime_concrete", w: "white_concrete", S: "smooth_sandstone" }, 1);
-      f.set(1, 1, 3, "quartz_stairs[facing=L]"); f.set(1, 2, 4, "light_blue_stained_glass_pane"); f.set(1, 1, 4, "smooth_quartz"); f.set(2, 1, 4, "smooth_quartz_slab[type=top]"); f.set(2, 2, 4, "pink_candle[candles=2,lit=true]");
-      f.set(5, 1, 3, "quartz_stairs[facing=R]"); f.set(5, 1, 4, "smooth_quartz"); f.set(5, 2, 4, "light_blue_stained_glass_pane"); f.set(4, 1, 4, "smooth_quartz_slab[type=top]"); f.set(4, 2, 4, "potted_pink_tulip");
+      f.set(1, 1, 3, "quartz_stairs[facing=L]"); f.set(1, 2, 4, "cake"); f.set(1, 1, 4, "smooth_quartz"); f.set(2, 1, 4, "smooth_quartz_slab[type=top]"); f.set(2, 2, 4, "pink_candle[candles=2,lit=true]");
+      f.set(5, 1, 3, "quartz_stairs[facing=R]"); f.set(5, 1, 4, "smooth_quartz"); f.set(5, 2, 4, "cup_toolbox[facing=F]"); f.set(4, 1, 4, "smooth_quartz_slab[type=top]"); f.set(4, 2, 4, "screen_lesson[facing=F]");
       f.set(3, 1, 2, "dark_oak_slab[type=top]"); f.set(3, 2, 2, "screen_table[facing=F]"); f.set(3, 1, 3, "green_carpet"); f.set(3, 1, 4, "green_carpet"); f.set(2, 1, 2, "green_carpet"); f.set(4, 1, 2, "green_carpet"); f.set(1, 1, 1, "potted_azalea_bush"); f.set(5, 1, 1, "potted_azalea_bush");
     }
   },

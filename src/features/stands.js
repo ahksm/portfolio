@@ -14,18 +14,20 @@ const say = (en, ru) => ({ en, ru });
 const some = (list) => list[floor(random() * list.length)];
 
 // ---------- Pictures over the heads: seven by six pixels, a letter is a colour ----------
-const INK = { k: "#2a2430", r: "#d8403a", g: "#4c9a4a", b: "#3f86d8", y: "#e8b23a", o: "#ef8a2c", p: "#8a56c8", n: "#7a5230", w: "#c9c6bc", c: "#48b8c0" };
+const INK = { k: "#2a2430", r: "#d8403a", g: "#4c9a4a", b: "#3f86d8", y: "#e8b23a", o: "#ef8a2c", p: "#8a56c8", n: "#7a5230", w: "#c9c6bc", c: "#48b8c0", m: "#e88aa8" };
 const ICONS = {
   date: ["krrrrrk", "kkkkkkk", "kw.w.wk", "k.wgw.k", "kw.w.wk", "kkkkkkk"], cut: ["k.....k", ".k...k.", "..k.k..", "...k...", ".rr.rr.", ".rr.rr."], coin: ["..yyy..", ".yyoyy.", ".yoyyy.", ".yyoyy.", ".yyyoy.", "..yyy.."],
   cup: ["..w.w..", ".w.w...", ".nnnnk.", ".nnnn.k", ".nnnnk.", ".nnnn.."], empty: [".kkkkk.", ".k...k.", ".k...k.", ".k...k.", ".krrrk.", ".kkkkk."], box: [".nnnnn.", "nynnnyn", "nnnynnn", "nnnynnn", "nnnnnnn", ".nnnnn."],
   text: [".bbbbb.", "bbbbbbb", "bwbwbwb", "bbbbbbb", ".bbbbb.", "..b...."], heart: [".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], laugh: [".yyyyy.", "ykyyyky", "yyyyyyy", "ykkkkky", "yykkkyy", ".yyyyy."],
   voice: ["...b...", ".b.b.b.", "bb.b.bb", "bb.b.bb", ".b.b.b.", "...b..."], idea: ["..yyy..", ".yyyyy.", ".yyyyy.", "..yyy..", "..kkk..", "...k..."], art: ["ooooooo", "ob..y.o", "obb...o", "obbgg.o", "obgggbo", "ooooooo"],
   link: [".......", ".kk.kk.", "k..k..k", "k..k..k", ".kk.kk.", "......."], film: ["kwkwkwk", "kbbbbbk", "kbbwbbk", "kbbwwbk", "kbbbbbk", "kwkwkwk"], song: ["...kkk.", "...k.k.", "...k.k.", ".kkk.k.", ".kkkkk.", "..k.kk."],
-  call: [".bbb...", "bbbbb.b", "bbbbbbb", "bbbbbbb", "bbbbb.b", ".bbb..."], sleep: ["bbb....", "..b....", ".b..bbb", "bbb...b", "....bb.", "....bbb"], ok: [".......", "......g", ".....g.", "g...g..", ".g.g...", "..g...."]
+  call: [".bbb...", "bbbbb.b", "bbbbbbb", "bbbbbbb", "bbbbb.b", ".bbb..."], sleep: ["bbb....", "..b....", ".b..bbb", "bbb...b", "....bb.", "....bbb"], ok: [".......", "......g", ".....g.", "g...g..", ".g.g...", "..g...."],
+  cake: ["...r...", ".mmmmm.", ".wwwww.", ".nnnnn.", ".wwwww.", "kkkkkkk"], pass: ["ppppppp", "p.....p", "p.g.g.p", "p.....p", "ppppppp", "......."], estimate: [".kkkkk.", ".kbbbk.", ".k...k.", ".kbb.k.", ".k...k.", ".kgggk."],
+  dark: ["..www..", ".wwwww.", ".wwwww.", "..www..", "..kkk..", "...k..."]
 };
 // Skin, hair, long hair, shirt, trousers.
 const LOOKS = [["#e0b08c", "#3a2a20", false, "#b8483c", "#39445a"], ["#c98f6a", "#1f1b22", true, "#3c8a86", "#2e2a34"], ["#e8bf9c", "#a8622e", true, "#d8a23a", "#4a5a78"], ["#a8714c", "#201a1a", false, "#e6e0d2", "#5a4632"], ["#d9a67e", "#5a3a24", false, "#4a6fb4", "#2f3440"], ["#efcaa8", "#d8b25a", true, "#8a56a8", "#39445a"], ["#c4875e", "#2a2430", false, "#4c8a4a", "#3a3430"]];
-const BOXES = { carton: ["#b98a52", "#8a6238"], van: ["#f0ede4", "#c4c0b4"], cab: ["#3c8a86", "#2c6a68"], wheel: ["#26242a", "#4a4850"], paper: ["#fbfaf4", "#d4d0c4"], green: ["#5cc25a", "#3f9040"], disc: ["#2a2430", "#d8403a"], reel: ["#3f86d8", "#26242a"], gold: ["#e8b23a", "#b07f1c"] };
+const BOXES = { carton: ["#b98a52", "#8a6238"], van: ["#f0ede4", "#c4c0b4"], cab: ["#3c8a86", "#2c6a68"], wheel: ["#26242a", "#4a4850"], paper: ["#fbfaf4", "#d4d0c4"], green: ["#5cc25a", "#3f9040"], disc: ["#2a2430", "#d8403a"], reel: ["#3f86d8", "#26242a"], gold: ["#e8b23a", "#b07f1c"], toolbox: ["#d8403a", "#7a2420"], lampon: ["#ffe9a0", "#c48a2a"], lampoff: ["#8a8790", "#55525c"] };
 const ART = [["#1c2a52", "#e8b23a", "#3f6a9a", "#0f1830"], ["#f0a25a", "#d8403a", "#7a3a5a", "#2a1a30"], ["#8fd0e8", "#fbfaf4", "#4c9a4a", "#2c6a3a"], ["#2a1a40", "#e85aa0", "#5a3a9a", "#14101f"], ["#f4e2b8", "#c8783a", "#8a5230", "#4a2c1c"]];
 
 function paintAll(entities) {
@@ -49,6 +51,17 @@ function paintAll(entities) {
   }));
   // What runs on the wall of Anilay: a hill, a moon, somebody who walks past it.
   for (let n = 0; n < 6; n += 1) entities.paint(`tiny film ${n}`, 46, 18, (c) => { c.fillStyle = ["#2a1a4a", "#3a1f5a", "#4a2a5f", "#5f2f5a", "#4a2a5f", "#3a1f5a"][n]; c.fillRect(0, 0, 46, 18); c.fillStyle = "#ffd98a"; c.fillRect(15, 3, 4, 4); c.fillStyle = "#14101f"; c.fillRect(0, 12, 46, 6); c.fillRect(6, 10, 8, 2); c.fillRect(8, 8, 4, 2); c.fillStyle = "#e85aa0"; c.fillRect(3 + n * 3, 9, 2, 3); c.fillRect(3 + n * 3, 8, 1, 1); });
+  // A cake as one carries it: pink on top with a cherry, cream and a brown layer round the side.
+  entities.paint("tiny cake", 16, 8, (c) => { const fill = (colour, ...box) => { c.fillStyle = colour; c.fillRect(...box); }; fill("#f6eedc", 0, 0, 16, 8); fill("#e88aa8", 4, 0, 4, 4); fill("#d8403a", 5, 1, 2, 2); fill("#e88aa8", 0, 4, 16, 1); fill("#8a5230", 0, 6, 16, 1); });
+  // The tutor on the screen of the lesson: she talks, then points at the board beside her, where a line more is written.
+  for (let n = 0; n < 3; n += 1) entities.paint(`tiny lesson ${n}`, 50, 17, (c) => {
+    const fill = (colour, ...box) => { c.fillStyle = colour; c.fillRect(...box); };
+    for (const x of [1, 26]) {
+      fill("#d6e8f0", x, 1, 24, 16); fill("#3c8a86", x + 3, 12, 9, 5); fill("#e8bf9c", x + 6, 11, 3, 1); fill("#e8bf9c", x + 4, 5, 7, 6); fill("#3a2a20", x + 4, 3, 7, 2); fill("#3a2a20", x + 3, 4, 1, 7); fill("#3a2a20", x + 11, 4, 1, 7);
+      fill("#1c1512", x + 6, 7, 1, 1); fill("#1c1512", x + 9, 7, 1, 1); fill("#a84a3a", x + 7, 9, 2, n === 1 ? 2 : 1);
+      fill("#7a5230", x + 14, 2, 9, 10); fill("#2f5a3a", x + 15, 3, 7, 8); fill("#fbfaf4", x + 16, 4, 4, 1); fill("#fbfaf4", x + 16, 6, 5, 1); if (n === 2) { fill("#fbfaf4", x + 16, 8, 3, 1); fill("#3c8a86", x + 11, 10, 3, 2); fill("#e8bf9c", x + 13, 9, 2, 1); }
+    }
+  });
 }
 
 export function stands(game) {
@@ -117,24 +130,74 @@ export function stands(game) {
   game.stands = cases; // for tests
 }
 
-// ---------- Two chairs, a desk, and people who have booked ----------
-function sorevis(scene, Doll) {
-  scene.text = say("A booking, a haircut, a payment. All of it in Sorevis.", "Запись, стрижка, оплата. Всё это в Sorevis.");
-  const CHAIRS = [[7.5, 8.2], [18.5, 8.2]], free = [true, true], at = [null, null];
-  CHAIRS.forEach(([u, w], n) => new Doll(scene, u + 4, w + 4, { look: n ? 1 : 3, text: say("Waits for whoever is booked next", "Ждёт, кто записан следующим"), *script(me) {
-    if (!at[n]) { me.text = say("Looks who is booked next", "Смотрит, кто записан следующим"); yield ["go", u + 5, w + 5]; yield ["look", u, w + 9]; yield () => random() < 0.4 && me.think("date"); yield ["wait", 1.4]; return; }
-    me.text = say("Cutting hair", "Стрижёт"); yield ["go", u + 3.6, w + 1]; yield ["look", u, w]; yield () => me.think("cut"); yield ["wait", 2.4, "pick"]; yield ["go", u, w + 4.6]; yield ["look", u, w]; yield ["wait", 2.4, "pick"]; yield ["go", u - 3.6, w + 1]; yield ["look", u, w]; yield ["wait", 2, "pick"];
-    yield () => { if (at[n]) at[n].done = true; at[n] = null; }; yield ["wait", 1];
+// ---------- One street, four kinds of service: a cake to order, a lesson online, a group class, a call to the home ----------
+function sorevis(scene, Doll, thing) {
+  scene.text = say("A call to the home, a lesson online, a group class, a cake to order. All of it in Sorevis.", "Выезд на дом, урок онлайн, групповое занятие, торт на заказ. Всё это в Sorevis.");
+  const CAKE = ["cake", "cake", [3, 2.2, 3]], TOOLS = ["toolbox", "toolbox", [3.2, 2.2, 1.8]];
+
+  // The bakery: whoever comes for an order waits at the counter; the baker takes the cake from the shelf and hands it over.
+  let waiting = null;
+  new Doll(scene, 6.4, 6, { look: 3, *script(me) {
+    if (!waiting) { me.text = say("Baking cakes to order", "Печёт торты на заказ"); yield ["go", 3.6, 6.4]; yield ["look", 3.6, 0]; yield ["wait", 2.4, "pick"]; yield ["go", 6.4, 6]; yield ["look", 6.4, 20]; yield ["wait", 1.6]; return; }
+    const who = waiting; me.text = say("Handing over an order", "Отдаёт заказ"); yield ["go", 8.8, 5]; yield ["look", 8.8, 0]; yield ["wait", 0.8, "pick"]; yield () => me.carry(...CAKE);
+    yield ["go", 6.2, 7.4]; yield ["look", 6.2, 20]; yield ["wait", 0.8]; yield () => { me.carry(null); who.carry(...CAKE); who.got = true; }; yield ["wait", 1.8]; yield () => me.think("heart"); yield ["wait", 1];
+  } });
+  new Doll(scene, 16, 23, { look: 1, *script(me) {
+    me.text = say("Orders a cake for the evening", "Заказывает торт к вечеру"); yield ["look", 6, 0]; yield ["wait", between(3, 7)]; yield () => me.think("date"); yield ["wait", between(4, 8)];
+    me.text = say("Picking up the order", "Забирает заказ"); yield ["go", 9, 20]; yield ["go", 6.2, 13.6]; yield ["look", 6.2, 0]; yield () => { me.got = false; waiting = me; me.think("cake"); };
+    while (!me.got) yield ["wait", 0.5];
+    waiting = null; me.text = say("Paying", "Платит"); yield () => me.think("coin"); yield ["wait", 1.8];
+    me.text = say("Carrying the cake home", "Несёт торт домой"); yield ["go", 9, 20]; yield ["go", 16, 23]; yield ["look", 22, 40]; yield ["wait", 2]; yield () => { me.carry(null); me.think("heart"); }; yield ["wait", between(2, 5)];
+  } });
+
+  // The lesson: the tutor is on the screen, the pupil in front of it.
+  const lesson = thing(scene, 16.6, 2.2, [0, 1, 2].map((n) => [`lesson ${n}`, [5.4, 3.6, 0.2], [0, 0, 0], [24, 16, 1]]), 7.9); let talk = 0;
+  for (const p of lesson.parts) p.glow = 0.8;
+  lesson.body.yaw = lesson.turn = lesson.facing(16.6, 30);
+  lesson.step = function step(delta) { talk += delta; this.put(); const n = [0, 1, 0, 1, 0, 2, 2, 0][floor(talk * 2.5) % 8]; this.parts.forEach((p, i) => { p.hidden = i !== n; }); };
+  new Doll(scene, 19.2, 8.6, { look: 2, h: 3.4, *script(me) {
+    yield ["look", 16.6, 0]; me.text = say("In an online lesson", "На онлайн-уроке"); yield ["wait", between(3, 6), "sit"];
+    yield () => me.think(some(["idea", "text", "ok"])); yield ["wait", 2.6, "sit"];
+    if (random() < 0.3) { me.text = say("Booking the next lesson", "Записывается на следующий урок"); yield () => me.think("date"); yield ["wait", 2.6, "sit"]; }
+  } });
+
+  // The class: the teacher shows a move, the group does it after her. Some of them come with a subscription.
+  let move = null, moves = 0;
+  new Doll(scene, 28.8, 4.2, { look: 6, h: 4.9, text: say("Leads a group class", "Ведёт групповое занятие"), *script(me) {
+    yield ["look", 28.8, 30]; yield ["wait", 1.6];
+    for (const pose of ["afraid", "bend", "afraid", "point"]) { move = pose; moves += 1; yield ["wait", 1.8, pose]; }
+    move = null; yield ["wait", 2];
+  } });
+  [[24.6, 10.6, 0], [28.8, 11.4, 5], [33, 10.6, 1]].forEach(([u, w, look], i) => new Doll(scene, u, w, { look, *script(me) {
+    yield ["look", 28.8, 0];
+    if (move && me.seen !== moves) { me.seen = moves; me.text = say("In a group class", "На групповом занятии"); const pose = move; yield ["wait", 0.2 + i * 0.15]; yield ["wait", 1.45, pose]; return; }
+    if (!move && random() < 0.01) { me.text = say("Comes with a subscription", "Ходит по абонементу"); yield () => me.think("pass"); yield ["wait", 2]; }
+    yield ["wait", 0.1];
   } }));
-  [0, 2, 5].forEach((look, i) => new Doll(scene, 44, 27 - i * 3, { look, text: say("Out for a walk", "Гуляет"), *script(me) {
-    me.text = say("Booking a time", "Записывается"); yield ["wait", i * 4 + between(0, 4)]; yield () => me.think("date"); yield ["wait", 2];
-    me.text = say("Has a booking", "Идёт по записи"); yield ["go", 40, 17]; yield ["go", 30, 17]; yield ["go", 28.6, 9.4]; yield ["look", 28.6, 4]; yield ["wait", 1.4];
-    if (!free.some(Boolean)) { me.text = say("Came a little early", "Немного рано, ждёт"); yield ["go", 14 + i * 3, 25]; yield ["look", 18, 40]; yield ["wait", 0.2]; while (!free.some(Boolean)) yield ["wait", 1]; }
-    const n = free.indexOf(true), [u, w] = CHAIRS[n]; free[n] = false; me.done = false;
-    yield ["go", u + 5, w + 8]; yield ["go", u, w + 4.8]; yield () => { me.u = u; me.w = w + 0.6; me.h = 5; at[n] = me; me.text = say("Getting a haircut", "Стрижётся"); }; yield ["look", u, 0];
-    while (!me.done) yield ["wait", 0.5, "sit"];
-    yield () => { me.h = 2; me.w = w + 5; free[n] = true; me.think("heart"); }; me.text = say("Paying", "Платит"); yield ["go", 28.6, 10]; yield ["look", 28.6, 4]; yield () => me.think("coin"); yield ["wait", 1.8]; me.text = say("Going home", "Идёт домой"); yield ["go", 30, 17]; yield ["go", 40, 17]; yield ["go", 44, 27 - i * 3]; yield ["wait", between(3, 8)];
-  } }));
+
+  // The call: the lamp over the door goes out, the owner calls, the electrician comes with his box, says what it will cost,
+  // mends it and is paid. Then he sits down on his bench again.
+  const lamp = thing(scene, 42, 11.6, [["lampoff", [1.8, 1.8, 1.8]], ["lampon", [1.8, 1.8, 1.8]]], 9.2), box = thing(scene, 2.1, 25.2, [["toolbox", [3.2, 2.2, 1.8]]], 4.1);
+  let lit = true, called = false;
+  const light = (on) => { lit = on; lamp.parts[0].hidden = on; lamp.parts[1].hidden = !on; };
+  lamp.parts[1].glow = 0.9; light(true);
+  const owner = new Doll(scene, 44, 14.6, { look: 2, *script(me) {
+    me.text = say("At home", "Дома"); yield ["go", between(37.6, 46), between(13.4, 16.4)]; yield ["look", between(30, 46), 32]; yield ["wait", between(3, 7)];
+    if (!lit || (me.calls && random() < 0.6)) return; // soon after somebody comes near, then now and then
+    me.calls = (me.calls ?? 0) + 1;
+    yield () => light(false); me.text = say("The lamp over the door is out", "Над дверью перегорела лампа"); yield ["go", 44.6, 13.6]; yield ["look", 42, 11]; yield () => me.think("dark"); yield ["wait", 2.2];
+    me.text = say("Calls an electrician", "Вызывает электрика"); yield () => { me.think("date"); called = true; }; yield ["wait", 2.4];
+    me.text = say("Waiting for the electrician", "Ждёт электрика"); while (!lit) yield ["wait", 0.5];
+  } });
+  new Doll(scene, 2.1, 21.6, { look: 4, h: 3.4, *script(me) {
+    if (!called) { me.text = say("Waiting for orders", "Ждёт заказов"); yield ["look", 12, 21.6]; yield ["wait", 1, "sit"]; return; }
+    called = false; me.text = say("A call to a home", "Вызов на дом"); yield () => me.think("date"); yield ["wait", 1.8, "sit"];
+    yield () => { me.h = 2; box.show(false); me.carry(...TOOLS); }; me.text = say("Going there with his tools", "Идёт с инструментами"); yield ["go", 5, 21.6]; yield ["go", 37, 21]; yield ["go", 41, 15.2]; yield ["look", 44.6, 13.6];
+    me.text = say("Showing the estimate", "Показывает смету"); yield () => me.think("estimate"); yield ["wait", 2.4]; yield () => owner.think("ok"); yield ["wait", 1.2];
+    me.text = say("Mending the lamp", "Чинит лампу"); yield () => me.carry(null); yield ["look", 42, 10]; yield ["wait", 2.8, "afraid"]; yield () => { light(true); me.think("ok"); }; yield ["wait", 1.2];
+    me.text = say("Being paid", "Получает оплату"); yield ["look", 44.6, 13.6]; yield () => owner.think("coin"); yield ["wait", 2]; yield () => owner.think("heart");
+    me.text = say("Going back", "Возвращается"); yield () => me.carry(...TOOLS); yield ["go", 37, 21]; yield ["go", 5, 21.6]; yield ["go", 2.1, 21.6]; yield () => { me.carry(null); box.show(true); me.h = 3.4; };
+  } });
 }
 
 // ---------- A cup is drunk, a machine runs low, somebody drives there ----------

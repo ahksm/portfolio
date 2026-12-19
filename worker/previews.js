@@ -62,6 +62,15 @@ export function sameArtist(ours, theirs) {
   const a = people(ours), b = people(theirs);
   return a.some((x) => b.some((y) => x === y || x.replace(/ /g, "") === y.replace(/ /g, "") || (Math.min(x.length, y.length) >= 6 && (` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `)))));
 }
+// Who sings along, as a name writes it: "Song (feat. A & B)" or "Song ft. A" -> "A & B"; "" when nobody.
+const GUESTS = /(?:[([{]\s*(?:feat\.?|ft\.?|featuring|with)|\s(?:feat\.?|ft\.?|featuring))\s+([^)\]}»]+)/i;
+export const guests = (name) => GUESTS.exec(String(name ?? ""))?.[1] ?? "";
+// Their name has guests none of whom our track has: another take of the song ("Ma Meilleure Ennemie" with Coldplay or with
+// Elyanna). A track of one artist is let through: catalogues name the guests of the same recording differently.
+const otherGuests = (track, theirName) => {
+  const theirs = guests(theirName), ours = [track.artists, guests(track.title)].filter(Boolean).join(", ");
+  return Boolean(theirs) && people(ours).length > 1 && !sameArtist(ours, theirs);
+};
 // How far the lengths may differ: a radio edit against the album take, not a slowed version against the original.
 const near = (ms) => Math.max(12000, ms * 0.1);
 
@@ -71,7 +80,7 @@ export function best(track, candidates) {
   let found = null, score = Infinity;
   for (const one of candidates) {
     const theirs = title(one.name), named = nameScore(ours.names, theirs.names);
-    if (!named || !sameMarks(ours.marks, theirs.marks) || !sameArtist(track.artists, one.by)) continue;
+    if (!named || !sameMarks(ours.marks, theirs.marks) || !sameArtist(track.artists, one.by) || otherGuests(track, one.name)) continue;
     const off = track.ms && one.ms ? Math.abs(track.ms - one.ms) : 0;
     if (track.ms && one.ms && off > near(track.ms)) continue;
     // Closest in length; a name that is only contained, or brackets ours does not have ("Japan Version"), count against it.

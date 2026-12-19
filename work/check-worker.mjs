@@ -256,6 +256,12 @@ const tests = {
     assert.equal(marks("MONTAGEM RUGADA (Hardstyle Remix)"), "hardstyle,remix"); assert.equal(marks("Missing Piece (with Davide Dalmonte)"), "");
     assert.equal(folded("Марк Аврельев"), folded("Mark Avrelev")); assert.equal(folded("Déjà Vu"), "deja vu");
     assert(title("A.Vivaldi - Presto").names.includes("a vivaldi presto"));
+    // Guests: another set of them is another take; a track of one artist takes the guests a catalogue names.
+    const enemy = { title: "Ma Meilleure Ennemie ft. Coldplay", artists: "Stromae, Pomme, Coldplay", ms: 171000 };
+    assert.equal(best(enemy, [{ name: "Ma Meilleure Ennemie (feat. Elyanna)", by: "Stromae & Pomme", ms: 171000 }]), null, "with other guests");
+    assert.equal(best(enemy, [{ name: "Ma Meilleure Ennemie (feat. Coldplay)", by: "Stromae & Pomme", ms: 171000 }])?.by, "Stromae & Pomme");
+    assert(best({ title: "Broken Angel", artists: "Arash, Helena", ms: 1 }, [{ name: "Broken Angel (feat. Helena)", by: "Arash", ms: 1 }]));
+    assert(best({ title: "Sway With Me", artists: "GALXARA", ms: 1 }, [{ name: "Sway With Me (feat. Somebody)", by: "GALXARA", ms: 1 }]));
   },
   async "previews are asked for gently: a refusing catalogue is skipped, a silent one leaves the track for later"() {
     const track = { id: "158502913", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620 }, asked = [];

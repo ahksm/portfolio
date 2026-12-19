@@ -35,6 +35,9 @@ To look at the built site: `cd dist && PORT=4174 node ../server.js`.
 `work/deploy.mjs` goes in two steps, first the new files under the old page, then the new page, and keeps the files of the
 last versions online (`.versions/`, not in git): a page that is already open goes on asking for the files it came from.
 
+A merge into `deploy/akasymov-com` puts the site online by itself (`.github/workflows/deploy.yml`, by hand: Actions > Run workflow): it builds the map and the site and runs `work/deploy.mjs`, with `assets/minecraft/` and `.versions/` kept in the Actions cache.
+It needs the repository secret `CLOUDFLARE_API_TOKEN`; a new file in `worker/migrations/` is not applied by it, so apply that before the merge.
+
 What the build does (`work/build-site.mjs`):
 
 - bundles `src/main.js` and gives JS and CSS a content hash in their names;

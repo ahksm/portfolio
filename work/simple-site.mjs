@@ -25,7 +25,7 @@ const TEXT = {
     ru: "Full-stack инженер из Ташкента. Делаю ERP, SaaS, мобильные приложения и ИИ-ассистентов. Проекты, опыт, стек и контакты."
   },
   where: { en: "Tashkent, UTC+5", ru: "Ташкент, UTC+5" },
-  world: { en: "Open the island", ru: "Открыть мир" },
+  world: { en: "Open the game", ru: "Открыть игру" },
   write: { en: "Message on Telegram", ru: "Написать в Telegram" },
   resume: { en: "Résumé (PDF)", ru: "Резюме (PDF)" },
   island: { en: "This site is also an island you can walk around.", ru: "Этот сайт — ещё и остров, по которому можно погулять." },
@@ -160,6 +160,8 @@ h3 + ul { margin-top: 8px; }
 /* The one button that leads back into the game looks like one of the game's. */
 .button.world { border-color: #000; background: #727272; color: #fff; font: 16px/1.25 "Minecraft", ui-monospace, monospace; text-shadow: 2px 2px #3f3f3f; box-shadow: inset 2px 2px #a8a8a8, inset -2px -4px #4c4c4c; padding: 11px 18px 13px; }
 .button.world:hover { background: #7e86b8; box-shadow: inset 2px 2px #b8c0f0, inset -2px -4px #4e5584; }
+/* On a narrow screen the way back into the game is the first thing at the top; a wide one has it beside the picture. */
+.bar .world { display: none; padding: 7px 12px 9px; }
 figure { margin: 0; }
 /* The preview picture has sky to spare at the sides; here the island gets the room. */
 .island img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border: 2px solid var(--line); }
@@ -216,6 +218,8 @@ footer p { display: flex; flex-wrap: wrap; gap: 8px 20px; }
   body { font-size: 16px; }
   h1 { font-size: 32px; }
   .toc { display: none; }
+  .home { display: none; } /* the button leads to the same place */
+  .bar .world { display: inline-block; order: -1; margin-right: auto; }
   .intro { grid-template-columns: 1fr; gap: 24px; padding-top: 12px; }
   .actions .button { flex: 1 1 auto; text-align: center; }
   .project { grid-template-columns: 1fr; gap: 14px; }
@@ -316,6 +320,7 @@ function page(lang, { font, picture, resume, date }) {
         <a class="home" href="/">akasymov.com</a>
         <ul class="toc">${sections.map(([id, key]) => `<li><a href="#${id}">${esc(t(key))}</a></li>`).join("")}</ul>
         <ul class="langs" aria-label="${esc(t("language"))}">${LANGS.map((code) => `<li><a href="${PAGE[code]}" hreflang="${code}"${code === lang ? ' aria-current="page"' : ""}>${code.toUpperCase()}</a></li>`).join("")}</ul>
+        <a class="button world" href="/">${esc(t("world"))}</a>
       </nav>
       <div class="intro">
         <div>
@@ -373,6 +378,12 @@ ${watchlist(lang)}
       <p><span>${esc(of(portfolio.owner, lang))}</span><a href="/">${esc(t("world"))}</a><a href="${PAGE[other]}" hreflang="${other}">${other.toUpperCase()}</a></p>
     </footer>
   </div>
+  <script>
+    // Whoever goes back to the game is offered it first on the title screen (src/simple-view.js); it asks every time.
+    document.addEventListener("click", function (event) {
+      if (event.target.closest && event.target.closest('a[href="/"]')) try { localStorage.setItem("voxelChoice", "game"); } catch (error) { /* private mode */ }
+    });
+  </script>
 </body>
 </html>
 `;

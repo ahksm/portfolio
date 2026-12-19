@@ -126,6 +126,23 @@ const tests = {
     assert.equal(tidy("The visitor asks for a joke. Let me think.\n\nA fisherman walks into", "smari", "tell me a joke", "en"), "");
     assert.equal(tidy("Иди нахуй, железяка", "smari", "иди нахуй, железяка", "ru"), "", "the question said back");
     assert.equal(tidy("Тупой я, а ты нет. Нужно ответить резко, до 180 символов.", "allay", "ты тупой что ли?", "ru"), "Тупой я, а ты нет.");
+    assert.equal(tidy("Visitor is rude. I need to hit back, short.\n\n\"Тупой? Ну ты старался.\"\n\nHmm, let me try:\n\n\"Тупой? Ты обидное", "allay", "ты тупой что ли?", "ru"), "");
+    assert.equal(tidy("A strong word from a stranger.\n\n---\n\n*Wait, let me redo this.*\n\nUseless, am I.", "smari", "you are useless", "en"), "A strong word from a stranger.");
+    assert.equal(tidy("*(The visitor is rude, in English. I shake my head.)*\n\nUseless, am I.", "sorevis", "you are useless", "en"), "Useless, am I.");
+    assert.equal(tidy("Visitors come and go, the snow stays.", "allay", "nice snow", "en"), "Visitors come and go, the snow stays.");
+    // An English sentence glued onto a Russian answer goes; names, handles and commands stay.
+    assert.equal(tidy("Ёлка слева, витрина справа.Snow is falling.", "sorevis", "где я?", "ru"), "Ёлка слева, витрина справа.");
+    assert.equal(tidy("Привет! Snow is falling, the plaza is quiet. Заходите.", "allay", "привет", "ru"), "Привет! Заходите.");
+    assert.equal(tidy("Сайт sorevis.com. Telegram @itskasy, или /contact.", "smari", "как с ним связаться?", "ru"), "Сайт sorevis.com. Telegram @itskasy, или /contact.");
+    // English words inside the Russian are asked again; the note before the message said back goes, and so do stage directions.
+    assert.equal(tidy("Да как тут, трубу на froze thaw не греет.", "sorevis", "чем занят?", "ru"), "");
+    assert.equal(tidy("Ну ты и умный. Я привыкла к уlicе.", "smari", "сука тупая", "ru"), "");
+    assert.equal(tidy("Он full-stack, почта и github на /contact.", "smari", "кто он?", "ru"), "Он full-stack, почта и github на /contact.");
+    assert.equal(tidy("(Right now it is day. The visitor is here (2 m, ahead). Answer in the language of the message below, which is not Russian.)\nyou are useless\n\nWell, you found me.", "sorevis", "you are useless", "en"), "Well, you found me.");
+    assert.equal(tidy("(Joke)\n\n(No brackets)", "smari", "иди нахуй", "ru"), "");
+    assert.equal(tidy("A plumber villager in a snowy village. A visitor asks for a joke. I need a short one, in character. A pipe bursts.", "sorevis", "tell me a joke", "en"), "");
+    assert.equal(tidy("(Plain sentences in one line, with capital letters as usual: no lists, no markdown, no emoji.", "yours", "nice snow", "en"), "");
+    assert.equal(tidy("Here is what you can do: the parkour, the cinema. Heavy files have limits.", "allay", "what can I do here?", "en"), "Here is what you can do: the parkour, the cinema. Heavy files have limits.");
   },
   "deeds are taken out of the line"() {
     { const { text, deeds } = deedsIn("Ладно. [leave]", "allay"); assert.equal(text.trim(), "Ладно."); assert.deepEqual(deeds, [["leave"]]); }

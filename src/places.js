@@ -200,6 +200,15 @@ export const BELL = { at: [19, 51, -29] };
 export const FISHING = { tub: [-6, 50, -14] };
 export const JUKEBOX = { at: [-17, 55, 38] };
 export const NOTEBLOCKS = [1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 17, 18, 20].map((note, i) => ({ at: [-23 + i, 55, 41], note }));
+// The music pavilion at the start of the parkour (work/map/86-pavilion.mjs, src/features/pavilion.js), the note blocks and the
+// jukebox above are in it. bell: the middle of the lowest of its three layers of cells, the height of the beam it hangs from and
+// of its rim; striker: the cell its model is drawn for and the point under the beam it swings about; drums: [x, y, z,
+// facing, semitone]; board: over the northern door, one face outwards with the name, one inwards with the count of strikes.
+export const PAVILION = {
+  bell: { at: [-18, 56, 32], beam: 59, rim: 55.6 }, striker: { at: [-16, 57, 32], pivot: [-16.3, 58.5, 32] },
+  drums: [[-20, 55, 27, "east", 2], [-16, 55, 27, "west", 7]], koto: { at: [-20, 55, 38], seat: [-20, 55, 37] },
+  board: { at: [-18, 58.5, 23.49], width: 5, height: 2, yaw: 180 }, count: { at: [-18, 58.5, 24.51], width: 5, height: 2, yaw: 0 }
+};
 // The theatre of Anilay: a beat on the drum draws the curtain, and behind it the next of the scenes is put on the stage
 // (src/features/stage.js). The colours of the curtain repeat; the scenes are blocks by their place, the first one is there at the beginning.
 export const STAGE = {

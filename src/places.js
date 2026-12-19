@@ -160,7 +160,7 @@ export const TOWER = { feet: [4, 80.5, 30], yaw: 180, elytra: [0, 81, 28], butto
 // Twelve hidden presents: at = block of the chest, yaw = where its lock points.
 export const PRESENTS = [
   { at: [12, 50, -30], yaw: 180 }, // behind the trunk of the tree
-  { at: [-29, 50, -12], yaw: 0 }, // at the far end of the salon
+  { at: [-29, 50, -12], yaw: 0 }, // at the far end of the long room of Sorevis
   { at: [30, 55, 17], yaw: 90 }, // in the store of the coffee machines
   { at: [4, 52, -48], yaw: 45 }, // beside the stage of the theatre
   { at: [16, 49, -43], yaw: 0 }, // in the igloo

@@ -16,12 +16,29 @@ const lamp = (u, w, high = 10) => [box(u - 0.4, 2, w - 0.4, 0.8, high, 0.8, "bla
 const plant = (u, w) => [box(u - 1.2, 2, w - 1.2, 2.4, 2, 2.4, "terracotta"), box(u - 1.8, 4, w - 1.8, 3.6, 3.4, 3.6, "moss_block")];
 
 const SCENES = {
-  // A small salon with two chairs, the door, the street: bookings and clients.
+  // One street, a different service in every place: a bakery that makes cakes to order, a lesson on a screen, a group class
+  // before a mirror, a house whose lamp went out. The electrician waits for a call on the bench in front.
   sorevis: () => [
-    ...ground("spruce_planks", 0, 0, 34), ...ground("stone_bricks", 34, 0, 14), ...wall("birch_planks", 0, 34, 12), ...wall("dark_oak_planks", 0, 34, 4, 1, 0.5), ...wall("stone_bricks", 34, 14, 7),
-    ...[7.5, 18.5].flatMap((u) => [box(u - 3, 6.6, 1, 6, 6, 0.6, "dark_oak_planks"), box(u - 2.5, 7.1, 1.6, 5, 5, 0.2, "packed_ice"), box(u - 3, 5.6, 1, 6, 0.6, 2.2, "spruce_planks"), box(u + 1.4, 6.2, 1.6, 0.8, 1.6, 0.8, "lime_concrete"), box(u - 2, 6.2, 1.6, 0.9, 1.2, 0.9, "orange_concrete"), box(u - 1.4, 2, 7, 2.8, 0.5, 2.8, "iron_block"), box(u - 0.5, 2.5, 7.9, 1, 1.6, 1, "iron_block"), box(u - 2.1, 4, 6.2, 4.2, 0.9, 4.4, "red_concrete"), box(u - 2.1, 4.6, 10, 4.2, 4.4, 0.8, "red_concrete")]),
-    ...desk(25.4, 3, 6.6), ...screen(27, 6.6, 3.4), box(12, 2, 27, 11, 1.9, 3, "blue_concrete"), box(12, 3.9, 29.2, 11, 2.4, 0.8, "blue_concrete"), ...plant(4, 28), ...plant(31, 29),
-    box(33.4, 2, 0, 1.2, 8, 11, "dark_oak_planks"), box(33.4, 2, 23, 1.2, 8, 9, "dark_oak_planks"), box(33.4, 9, 11, 1.2, 1, 12, "dark_oak_planks"), box(34.6, 10, 10, 2.4, 0.5, 14, "red_concrete"), ...lamp(44, 4)
+    ...ground("spruce_planks", 0, 0, 12, 14), ...ground("birch_planks", 12, 0, 10, 14), ...ground("cherry_planks", 22, 0, 13.6, 14), ...ground("moss_block", 35.6, 0, 12.4, 18), ...ground("stone_bricks", 0, 14, 35.6, 18), ...ground("stone_bricks", 35.6, 18, 12.4, 14), ...ground("stone_bricks", 40, 11, 4, 7, 2),
+    ...wall("bricks", 0, 12, 12), ...wall("white_concrete", 12, 10, 12), ...wall("birch_planks", 22, 13.6, 12), ...[11.6, 21.6, 35.2].map((u) => box(u, 2, 0, 0.8, 12.6, 1.6, "dark_oak_planks")), box(0, 13.6, 0, 35.6, 0.8, 1.8, "dark_oak_planks"),
+    // The bakery: the oven with embers in its mouth, bread and a cake on the shelves, the counter with two more.
+    box(0.6, 2, 1, 5.6, 7.4, 4.2, "bricks"), box(1.2, 9.4, 1.4, 4.4, 1.2, 3.4, "bricks"), box(2, 3.6, 5.2, 3.2, 2.6, 0.2, "black_concrete"), box(2.4, 3.6, 5.3, 2.4, 1, 0.2, "shroomlight"),
+    ...[7.2, 10.4].map((h) => box(7, h, 1, 4.4, 0.5, 2.6, "spruce_planks")), box(7.4, 7.7, 1.4, 1.6, 1.2, 1.8, "orange_terracotta"), box(9.4, 7.7, 1.4, 1.6, 1, 1.8, "orange_terracotta"), box(7.8, 10.9, 1.4, 2, 1.4, 2, "white_concrete"), box(7.8, 12.3, 1.4, 2, 0.4, 2, "pink_concrete"),
+    box(0.8, 2, 9, 10.4, 3.2, 3.2, "spruce_planks"), box(0.4, 5.2, 8.8, 11.2, 0.5, 3.6, "dark_oak_planks"), // low enough to see the baker over it
+    ...[1.6, 8.6].flatMap((u) => [box(u, 5.7, 9.6, 2.2, 1.5, 2.2, "white_concrete"), box(u, 7.2, 9.6, 2.2, 0.4, 2.2, "pink_concrete"), box(u + 0.8, 7.6, 10.4, 0.6, 0.6, 0.6, "red_concrete")]),
+    // The lesson: a desk, the screen with the tutor (src/features/stands.js) high enough to be seen over the pupil, a lamp.
+    ...desk(12.8, 1.2, 8, "birch_planks", 3.4), ...screen(13.6, 7.6, 1.4, 6, 4.2), box(16.2, 5.9, 1.4, 0.8, 1.7, 0.5, "black_concrete"), ...stool(19.2, 8.6), ...lamp(20.6, 4, 9),
+    // The class: wall bars on both sides, a clock, the teacher on a low stage, a mat for each of the three.
+    ...[22.8, 25, 31.8, 34].map((u) => box(u, 2, 1, 0.6, 11, 0.8, "spruce_planks")), ...[3.6, 5.4, 7.2, 9, 10.8, 12.6].flatMap((h) => [box(22.8, h, 1.2, 2.8, 0.4, 0.4, "stripped_spruce_log"), box(31.8, h, 1.2, 2.8, 0.4, 0.4, "stripped_spruce_log")]),
+    box(27.4, 9.6, 1, 3, 3, 0.4, "dark_oak_planks"), box(27.8, 10, 1.4, 2.2, 2.2, 0.1, "white_concrete"), box(28.8, 11, 1.5, 0.3, 1, 0.1, "black_concrete"), box(28.8, 11, 1.5, 0.9, 0.3, 0.1, "black_concrete"),
+    box(25.8, 2, 1.6, 6, 2.6, 5, "spruce_planks"), box(25.6, 4.6, 1.4, 6.4, 0.3, 5.4, "dark_oak_planks"),
+    ...[[24.6, 10.6, "lime_wool"], [28.8, 11.4, "light_blue_wool"], [33, 10.6, "pink_wool"]].map(([u, w, t]) => box(u - 1.5, 2, w - 2.4, 3, 0.25, 4.8, t)),
+    // The house: white walls, the roof, the door with its step and the bracket of the lamp, a window.
+    box(35.6, 2, 1, 12.2, 9.4, 9.6, "white_concrete"), ...[35.6, 47].map((u) => box(u, 2, 10.2, 0.8, 9.4, 0.8, "dark_oak_planks")), box(35.6, 10.6, 10.2, 12.2, 0.8, 0.8, "dark_oak_planks"), box(35.2, 11.4, 0.4, 12.6, 1, 12.2, "dark_oak_planks"), box(36.2, 12.4, 1.4, 11, 1, 9.6, "dark_oak_planks"),
+    box(40, 2, 10.6, 4, 7, 0.5, "dark_oak_planks"), box(40.5, 2.5, 11.1, 3, 6, 0.1, "spruce_planks"), box(42.8, 4.8, 11.1, 0.5, 0.8, 0.3, "gold_block"), box(39.4, 2, 11.1, 5.2, 0.4, 1.6, "stone"), box(41.6, 11, 10.6, 0.8, 0.4, 1.6, "black_concrete"),
+    box(44.6, 4.6, 10.6, 2.4, 3, 0.4, "dark_oak_planks"), box(44.9, 4.9, 11, 1.8, 2.4, 0.1, "white_concrete"), box(36.4, 4.6, 10.6, 2.4, 3, 0.4, "dark_oak_planks"), box(36.7, 4.9, 11, 1.8, 2.4, 0.1, "white_concrete"), ...plant(46, 15.4),
+    // The street: the electrician's bench along the left glass, a lamp.
+    box(0.8, 3.4, 18, 2.6, 0.7, 9, "spruce_planks"), ...[18.4, 25.6].map((w) => box(1.2, 2, w, 1.8, 1.4, 0.8, "dark_oak_planks")), ...lamp(46, 30, 9)
   ],
   // The warehouse, the road, three coffee machines.
   ayalito: () => [

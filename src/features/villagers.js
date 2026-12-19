@@ -9,10 +9,10 @@ import { orders } from "./deeds.js";
 // skin: the profession, name: who speaks in the chat, says: one line after another.
 const PEOPLE = {
   sorevis: {
-    skin: "villager/shepherd", name: { en: "Sorevis barber", ru: "Барбер Sorevis" },
+    skin: "villager/toolsmith", name: { en: "Sorevis plumber", ru: "Сантехник Sorevis" },
     says: {
-      en: ["Need a haircut? My bookings are in Sorevis, let me find you a slot.", "When I'm asleep, an AI assistant answers my clients."],
-      ru: ["Вас подстричь? Запись у меня в Sorevis, сейчас посмотрю, где есть окно.", "Когда я сплю, клиентам отвечает ИИ-ассистент."]
+      en: ["I'm off to fix a tap. The address and the time are in Sorevis.", "The tutor next door keeps her lessons in Sorevis too, and the baker his cake orders.", "When I'm under a sink, an AI assistant answers my clients."],
+      ru: ["Еду чинить кран. Адрес и время у меня в Sorevis.", "У соседки-репетитора уроки тоже в Sorevis, а у пекаря — заказы на торты.", "Пока я под раковиной, клиентам отвечает ИИ-ассистент."]
     }
   },
   ayalito: {

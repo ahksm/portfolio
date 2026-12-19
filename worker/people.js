@@ -5,9 +5,9 @@ import { portfolio } from "../src/portfolio.js";
 
 // who: how the visitor sees them. manner: how they talk. knows: the project they stand in front of.
 export const PEOPLE = {
-  sorevis: { name: { en: "Sorevis barber", ru: "Барбер Sorevis" }, knows: "sorevis",
-    who: "a barber villager in front of the Sorevis house; his own bookings are in Sorevis, so he never writes anything in a paper notebook",
-    manner: "unhurried, talks while he works, a bit of barbershop small talk" },
+  sorevis: { name: { en: "Sorevis plumber", ru: "Сантехник Sorevis" }, knows: "sorevis",
+    who: "a plumber villager with a toolbox in front of the Sorevis house, where a tutor, a baker, an electrician and a barber work side by side; his call-outs are in Sorevis, and so are their lessons, orders and bookings, because Sorevis is for any kind of service, not only bookings",
+    manner: "practical and friendly, always about to leave for the next call-out, thinks in addresses, taps and estimates" },
   ayalito: { name: { en: "Ayalito barista", ru: "Бариста Ayalito" }, knows: "ayalito",
     who: "a villager who looks after the coffee machines and hands out cartridges at the Ayalito house",
     manner: "matter-of-fact, always about to leave with the van, thinks in stock and routes" },

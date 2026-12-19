@@ -11,6 +11,7 @@ import { early } from "./early.js";
 import { createEffects } from "./effects.js";
 import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
+import { createHand } from "./hand.js";
 import { createInteraction } from "./interact.js";
 import { t } from "./lang.js";
 import { createLoadingScreen } from "./loading.js";
@@ -22,7 +23,9 @@ import { progress } from "./progress.js";
 import { createReader } from "./reader.js";
 import { onChange, setSetting, settings } from "./settings.js";
 import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
-import { createTouch } from "./touch.js";
+import { stay } from "./stay.js";
+import { createTouch, onTap } from "./touch.js";
+import { who } from "./who.js";
 import { createWorld, image, sortFarToNear } from "./world.js";
 
 const canvas = document.querySelector("#world");
@@ -315,7 +318,8 @@ const game = {
   // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered(), left() to the title screen
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
   // touched(target): a creature, a thing or a block has been used; entered(), used(item), slot(item), gamemode(mode), key(code, event): a key nothing else has taken
-  emit, playing, respawn, face, showCard: () => showCard(), selectSlot: (index) => selectSlot(index),
+  emit, playing, respawn, face, showCard: () => showCard(true), selectSlot: (index) => selectSlot(index),
+  get slot() { return selected; }, // the slot in the hand
   // Puts a thing into the first free slot; false if there is none.
   addToHotbar(item) {
     const bar = ownThings?.items ?? HOTBAR, slot = bar.findIndex((other, i) => !other && i < 8);
@@ -365,6 +369,8 @@ const game = {
   capturePointer, releasePointer
 };
 for (const feature of features) await feature(game);
+const place = stay(game); // where the visitor was before a reload
+gui.contactTrip(() => game.travel?.to("tower")); // the contact room, from the menu
 
 onChange("shaders", (mode) => { pixelScale = 1; frames.before = 0; setQuality(QUALITY[mode] ? mode : IS_TOUCH ? "fast" : "fancy"); });
 onChange("snow", (kind) => { sky.snow.visible = kind !== "off"; sky.snow.material.uniforms.uAmount.value = kind === "heavy" ? 1 : 0; });
@@ -386,13 +392,29 @@ function play() {
   if (fromTitle) {
     camera.quaternion.copy(playerView);
     playerView = null;
-    camera.position.set(player.pos.x, player.pos.y + EYE_HEIGHT, player.pos.z);
-    audio.startMusic("game");
-    if (IS_TOUCH) enterTouchMode();
-    reader.preload();
-    emit("entered");
+    enterWorld();
   }
+  if (IS_TOUCH) fullScreenOnce();
   if (!IS_TOUCH && !reader.open) capturePointer();
+}
+// From the title screen, or straight from the reload into the place where the visitor was.
+function enterWorld() {
+  camera.position.set(player.pos.x, player.pos.y + EYE_HEIGHT, player.pos.z);
+  audio.startMusic("game");
+  if (IS_TOUCH) enterTouchMode();
+  reader.preload();
+  emit("entered");
+}
+// After a reload: the place, and the game menu as after Esc; "Back to Game" goes on. Only for whoever has a name,
+// so that a new browser still meets the question about it first.
+function resume() {
+  if (!place.saved || !who.name || !gui.atTitle) return false;
+  gui.close();
+  playerView = null;
+  place.put(place.saved);
+  enterWorld();
+  gui.open("pause");
+  return true;
 }
 
 // gui.js calls this whenever a menu or the title screen opens, and with null when the game goes on.
@@ -455,12 +477,14 @@ document.addEventListener("contextmenu", (event) => { if (!event.target.closest(
 
 // ---------- Hotbar ----------
 
-// { icon, label(), use(), hold } and, for what needs explaining, card() -> { text, hint }.
-// The first press on a slot shows its card, the next one uses it. Things with `hold` stay in
-// the hand and work with the mouse button or a tap on the world: use(at) gets the place on the screen that was
-// tapped; first(target) says what they are meant for rather than for a click: a snowball goes into a face.
-// `instant` ones open at once. Nine slots as in the game: the sections on the left, the toys and the compass with all
-// the other places on the right, and what is free between them is for things the visitor gets.
+// { icon, label(), use(), hold } and, for what needs explaining, card() -> { text, hint } and action() -> the word on
+// the phone's button. As in the game: 1-9, the wheel or a tap on a slot takes a thing into the hand at once and shows
+// its name, the right button uses it; a phone has a button over the hotbar for that. The first time a thing is taken
+// its card says what it is for. Things with `hold` stay in the hand and work with either mouse button or a tap on the
+// world: use(at) gets the place on the screen that was tapped; first(target) says what they are meant for rather than
+// for a click: a snowball goes into a face. `instant` ones work on the press itself: the "..." of phones and what
+// mini-games lend. Nine slots as in the game: the sections on the left, the toys and the compass with all the other
+// places on the right, and what is free between them is for things the visitor gets.
 const HOTBAR = Array(9).fill(undefined);
 game.warpItems.forEach((item, i) => { HOTBAR[i] = item; });
 [...(game.items ?? []), game.compass].forEach((item, i, all) => { HOTBAR[9 - all.length + i] = item; });
@@ -471,28 +495,44 @@ gui.selectSlot(0);
 game.hotbar = HOTBAR;
 game.held = () => HOTBAR[selected];
 
+const explained = new Set(); // things whose card has been shown on this page
 function selectSlot(index) {
   selected = index;
   gui.selectSlot(index);
   showCard();
   emit("slot", HOTBAR[index]);
 }
-function showCard() {
+// full: the whole card even for a thing that has been explained, as after a teleport.
+function showCard(full = false) {
   const item = HOTBAR[selected], card = item?.card?.();
-  if (card) gui.card(item.label(), card.text, card.hint); else { gui.hideCard(); gui.showItemName(item?.label() ?? ""); }
+  if (card && (full || !explained.has(item))) { explained.add(item); gui.card(item.label(), card.text, card.hint, 4500); } else { gui.hideCard(); gui.showItemName(item?.label() ?? ""); }
 }
 function pressSlot(index) {
   if (gui.screen) return;
-  const item = HOTBAR[index];
-  if (item?.instant) useSlot(index);
-  else if (index !== selected || (item?.card && !gui.cardShown)) selectSlot(index);
-  else if (!item?.hold) useSlot(index);
+  if (HOTBAR[index]?.instant) useSlot(index); else selectSlot(index);
 }
 function useSlot(index, at) {
   if (gui.screen || !HOTBAR[index]) return;
   HOTBAR[index].use(at);
+  hand.swing();
   emit("used", HOTBAR[index]);
 }
+// The phone's button for the thing in the hand, for what is not thrown with a tap on the world.
+const useButton = Object.assign(document.createElement("button"), { type: "button", className: "button touch-use", hidden: true });
+onTap(useButton, () => useSlot(selected));
+document.querySelector("#touch-ui").append(useButton);
+function offerUse() {
+  const item = HOTBAR[selected], word = IS_TOUCH && item && !item.hold && !item.instant ? item.action?.() ?? null : null;
+  if (useButton.hidden !== !word) useButton.hidden = !word;
+  if (word && useButton.textContent !== word) useButton.textContent = word;
+}
+
+// The thing in the hand.
+const hand = createHand({ camera, texturesBase: TEXTURES, lightAt: world.lightAt, light });
+const iconOf = (item) => (typeof item?.icon === "function" ? item.icon() : item?.icon) ?? null;
+game.on("slot", (item) => hand.take(iconOf(item)));
+game.on("swing", () => hand.swing());
+hand.take(iconOf(HOTBAR[selected]));
 
 // ---------- Mouse ----------
 
@@ -507,8 +547,7 @@ canvas.addEventListener("mousedown", (event) => {
   if (!lockedClick || menuOpen) return;
   // What is under the crosshair comes first, for either button; then the right one uses the held item.
   if (useAt()) return;
-  if (HOTBAR[selected]?.hold) useSlot(selected);
-  else if (event.button === 2) pressSlot(selected);
+  if (HOTBAR[selected]?.hold || event.button === 2) useSlot(selected);
 });
 canvas.addEventListener("click", (event) => {
   if (gui.screen || player.touchActive || lockedClick || useAt(screenPoint(event.clientX, event.clientY))) return;
@@ -525,6 +564,7 @@ function useAt(at) {
   if (HOTBAR[selected]?.hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
   gui.hideCard(); // of the slot; what has been used may show one of its own
   found.target.use(found);
+  hand.swing();
   emit("touched", found.target);
   return true;
 }
@@ -608,7 +648,14 @@ window.addEventListener("keyup", (event) => {
 // shortcut for itself: all a page can do is to ask first. In full screen Chrome and Edge leave the keys to the game,
 // Esc as well: it opens the menu, and only a long press leaves full screen.
 let ctrlTold = false;
-window.addEventListener("beforeunload", (event) => { if (controls.isLocked) { event.preventDefault(); event.returnValue = true; } });
+// A reload is not asked about: the place is kept (src/stay.js).
+let reloading = false;
+window.addEventListener("keydown", (event) => {
+  if (event.code !== "F5" && !((event.ctrlKey || event.metaKey) && event.code === "KeyR")) return;
+  reloading = true;
+  setTimeout(() => { reloading = false; }, 1000); // a reload that did not happen does not turn off the Ctrl+W question
+}, true);
+window.addEventListener("beforeunload", (event) => { if (controls.isLocked && !reloading) { event.preventDefault(); event.returnValue = true; } });
 async function fullScreen(on = !document.fullscreenElement) {
   try {
     if (!on) { await document.exitFullscreen(); return; }
@@ -640,7 +687,13 @@ function enterTouchMode() {
   const e = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ");
   player.yaw = e.y; player.pitch = e.x;
   touch.show();
-  // Hides the browser's bars on Android; iPhones do not allow it.
+}
+// Hides the browser's bars on Android; iPhones do not allow it. Only a tap may ask for it.
+let fullAsked = false;
+game.on("left", () => { fullAsked = false; }); // the next start from the title asks again, as before
+function fullScreenOnce() {
+  if (fullAsked) return;
+  fullAsked = true;
   document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.catch(() => {});
 }
 // A finger is wider than a thing far away, so the rays around the touched point count as well.
@@ -750,6 +803,8 @@ function animate() {
   watchFrameRate(seconds); // before the picture: a canvas that changes its size is empty until something is drawn
   if (gui.atTitle) titleCamera(time); else player.update(delta);
   runAll(game.frames, delta, time);
+  hand.update(delta, !gui.atTitle && !reader.open && !player.noclip, player.onGround && Math.hypot(player.vel.x, player.vel.z) > 0.03 && game.playing());
+  offerUse();
   game.blocks.update(delta);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
@@ -779,6 +834,7 @@ audio.music.festive = festive;
 audio.startMusic("title"); // heard from the first click on
 gui.worldReady();
 audio.warm();
+resume();
 loading.finish();
 // For inspection and automated checks.
 window.__voxel = {

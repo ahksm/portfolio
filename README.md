@@ -65,7 +65,7 @@ What the build does (`work/build-site.mjs`):
 | What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
 | What the allay tells, aloud and in the chat, where the visitor arrives | `TEXT` and `HOUSE` in `src/features/tour.js` |
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
-| Advancements | `src/progress.js`; `gui.award("id")` gives one |
+| Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
 | The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
 | Who may crawl the site | `robots.txt` |
@@ -82,6 +82,8 @@ Keep the lines in the order watching, planned, watched, then run `node work/chec
 | File | Job |
 | --- | --- |
 | `src/main.js` | starts everything, makes the `game` object, keys, mouse, hotbar |
+| `src/hand.js` | the thing in the hand, drawn as the game draws a held item |
+| `src/stay.js` | where the visitor was: a reload goes on there, with the game menu open |
 | `src/features/` | what happens on the island, one file per thing; `index.js` lists them |
 | `src/places.js` | where things are: read by the features and by the map builder |
 | `src/player.js`, `src/interact.js` | walking, swimming, flying; what one points at |

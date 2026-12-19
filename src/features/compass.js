@@ -11,7 +11,7 @@ const TEXT = {
   name: { en: "Compass", ru: "Компас" },
   more: { en: "Inventory", ru: "Инвентарь" },
   card: { en: "Teleports you anywhere on the island: projects, the mine, the cats, mini-games.", ru: "Телепортирует куда угодно на острове: к проектам, в шахту, к кошкам, на мини-игры." },
-  hint: { en: "Press again to open", ru: "Нажмите ещё раз, чтобы открыть" },
+  hint: { en: "Right-click to open, or press E", ru: "ПКМ или E — открыть" },
   title: { en: "Where to?", ru: "Куда идём?" },
   inventory: { en: "Inventory", ru: "Инвентарь" },
   go: { en: "Click to teleport", ru: "Нажмите, чтобы телепортироваться" },

@@ -389,6 +389,7 @@ body { --h: calc(var(--px) * 20); }
   padding-top: calc(var(--px) * 8);
 }
 .menu-links p { max-width: calc(100% - var(--px) * 12); margin-bottom: calc(var(--px) * 6); text-align: center; }
+.menu-links .contact-room { margin: calc(var(--px) * 8) 0 calc(var(--px) * 2); }
 
 /* "Are you sure you want to open the following website?" */
 .menu-ask { margin: auto; padding: 0 calc(var(--px) * 8); max-width: 100%; text-align: center; }
@@ -963,6 +964,9 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .touch-button.small.pressed span { background-image: var(--pressed); }
 .touch-ui.riding .touch-pad, .touch-ui.riding .touch-right, .touch-ui:not(.riding) .touch-exit, .touch-ui.reading .touch-exit { display: none; }
 .touch-exit { position: absolute; left: 50%; bottom: calc(var(--px) * 72 + env(safe-area-inset-bottom)); width: calc(var(--px) * 130); min-height: 44px; transform: translateX(-50%); pointer-events: auto; touch-action: manipulation; }
+/* Uses the thing in the hand, as the right button does: over the jump button, where the right thumb is. */
+.touch-use { position: absolute; right: calc(var(--right) + var(--dot) * 4); bottom: calc(var(--bottom) + var(--dot) * 52 + 10px); width: auto; min-width: calc(var(--dot) * 30); min-height: 44px; padding: 0 calc(var(--px) * 6); pointer-events: auto; touch-action: manipulation; }
+.touch-use[hidden], .touch-ui.riding .touch-use, .touch-ui.reading .touch-use { display: none; }
 .touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
 @media (orientation: portrait) {
   .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }

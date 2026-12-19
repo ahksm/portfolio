@@ -5,7 +5,8 @@ import { builds, plan, sweep as sweepBuilds } from "./builds.js";
 import { collect, complete } from "./github.js";
 import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
-import { playlist } from "./playlist.js";
+import { playlist, refresh } from "./playlist.js";
+export const PLAYLIST_CRON = "*/20 * * * *";
 import { pages as renames } from "./rename.js";
 import { talk } from "./talk.js";
 import { forget, visit } from "./visits.js";
@@ -81,5 +82,8 @@ export default {
     headers.set("Cache-Control", "no-store");
     return new Response(page.body, { status: page.status, headers });
   },
-  scheduled(controller, env, ctx) { ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env)])); }
+  scheduled(controller, env, ctx) {
+    if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env)); return; }
+    ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env)]));
+  }
 };

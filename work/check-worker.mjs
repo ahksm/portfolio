@@ -11,7 +11,8 @@ import worker from "../worker/index.js";
 import { PEOPLE, instructions } from "../worker/people.js";
 import { CLASSES, classify, listed, question, verdict } from "../worker/nick.js";
 import { fold, rating } from "../worker/players.js";
-import { FRESH, slim } from "../worker/playlist.js";
+import { APIS, FRESH, RETRY, newest, slim, stored } from "../worker/playlist.js";
+import { PLAYLIST_CRON } from "../worker/index.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
@@ -213,19 +214,44 @@ const tests = {
       assert.equal(r.body.tracks[1].title, "The Waves", "the old list at once, the new one is fetched meanwhile"); assert.equal(asked.length, 2);
       r = await get();
       assert.equal(r.body.tracks[0].title, "New One"); assert(!r.body.tracks.some(({ title }) => title === "The Waves")); assert.equal(r.body.count, 6);
-      // Yandex is away: the last good list stays, and it is tried again a minute later, not at every visit.
+      // Yandex is away: the last good list stays, both addresses are tried, and again only after RETRY, not at every visit.
       reply = () => new Response("busy", { status: 503 });
       at(3 * FRESH); r = await get(); assert.equal(r.status, 200); assert.equal(r.body.tracks[0].title, "New One");
-      r = await get(); assert.equal(r.body.tracks[0].title, "New One"); assert.equal(asked.length, 3);
-      at(3 * FRESH + 61000); reply = () => { throw new TypeError("fetch failed"); }; r = await get(); assert.equal(r.status, 200); assert.equal(asked.length, 4);
+      assert.deepEqual(asked.slice(-2).map((url) => new URL(url).hostname), APIS.map((api) => new URL(api).hostname));
+      r = await get(); assert.equal(r.body.tracks[0].title, "New One"); assert.equal(asked.length, 4);
+      at(3 * FRESH + RETRY - 1000); r = await get(); assert.equal(asked.length, 4);
+      at(3 * FRESH + RETRY + 1000); reply = () => { throw new TypeError("fetch failed"); }; r = await get(); assert.equal(r.status, 200); assert.equal(asked.length, 6);
       assert(warned.some((line) => /status 503/.test(line)) && warned.some((line) => /fetch failed/.test(line)), warned.join("; "));
       // The first visit while Yandex is away: an error that nobody keeps; a changed format is no list either.
       globalThis.caches = { default: edgeCache() };
-      r = await get(); assert.equal(r.status, 502); assert.equal(r.headers.get("Cache-Control"), "no-store");
+      r = await get(); assert.equal(r.status, 502); assert.equal(r.headers.get("Cache-Control"), "no-store"); assert.match(r.body.why, /net: fetch failed, ru: fetch failed/);
       reply = () => Response.json({ result: { title: "x" } }); r = await get(); assert.equal(r.status, 502);
       reply = () => Response.json(SAMPLE); r = await get(); assert.equal(r.status, 200);
       assert.equal((await call({}, new Request("https://akasymov.com/api/playlist", { method: "POST" }))).status, 405);
     } finally { globalThis.fetch = real.fetch; globalThis.caches = real.caches; Date.now = real.now; console.warn = real.warn; }
+  },
+  async "a data centre Yandex turns away gets the list another one or the build fetched"() {
+    const real = { fetch: globalThis.fetch, caches: globalThis.caches, warn: console.warn };
+    const db = database(), copy = (fetched, title) => ({ ...slim(SAMPLE.result), fetched, tracks: [{ ...slim(SAMPLE.result).tracks[0], title }] });
+    const built = copy("2026-12-19T10:00:00.000Z", "From the build");
+    const assets = { fetch: async (url) => (new URL(url).pathname === "/assets/playlist.json" ? Response.json(built) : new Response(null, { status: 404 })) };
+    let reply = () => new Response("Too Many Requests", { status: 429 });
+    globalThis.fetch = async () => reply(); console.warn = () => {};
+    const get = async (env) => { globalThis.caches = { default: edgeCache() }; const response = await call(env, new Request("https://akasymov.com/api/playlist")); return response.json(); };
+    try {
+      assert.equal((await get({ DB: db, ASSETS: assets })).tracks[0].title, "From the build", "nothing in D1 yet: the build's copy");
+      reply = () => Response.json(SAMPLE);
+      assert.equal((await get({ DB: db, ASSETS: assets })).tracks[0].title, slim(SAMPLE.result).tracks[0].title, "Yandex answers: its list");
+      assert.equal((await stored({ DB: db })).count, 6, "a good answer is kept for every data centre");
+      reply = () => new Response("Too Many Requests", { status: 429 });
+      const elsewhere = await get({ DB: db, ASSETS: assets });
+      assert.equal(elsewhere.tracks[0].title, slim(SAMPLE.result).tracks[0].title, "D1 is newer than the build");
+      assert.equal(newest([null, { tracks: [] , fetched: "2026-01-01" }, { tracks: [], fetched: "2026-02-01" }]).fetched, "2026-02-01");
+      // The cron of the playlist only renews the playlist.
+      reply = () => Response.json(SAMPLE); const waits = [];
+      await worker.scheduled({ cron: PLAYLIST_CRON }, { DB: db }, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
+      assert.equal(waits.length, 1);
+    } finally { globalThis.fetch = real.fetch; globalThis.caches = real.caches; console.warn = real.warn; }
   },
   async "old rows go"() {
     const env = { DB: database() }, { db } = env.DB, add = db.prepare("INSERT INTO visits (id, started) VALUES (?, ?)");

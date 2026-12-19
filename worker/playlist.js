@@ -5,9 +5,12 @@ import { portfolio } from "../src/portfolio.js";
 
 // "https://music.yandex.com/playlists/lk.d107…" -> "lk.d107…"
 export const UUID = /\/playlists\/([\w.-]+)/.exec(portfolio.links.music ?? "")?.[1] ?? "";
-const API = "https://api.music.yandex.net/playlist/";
+// Yandex often answers Cloudflare's shared addresses with 429 while it answers a home computer: the second address is
+// tried too, and when neither answers the last good list is taken from D1 (the same in every data centre) or from the
+// copy the build took (work/build-site.mjs, /assets/playlist.json).
+export const APIS = ["https://api.music.yandex.net/playlist/", "https://api.music.yandex.ru/playlist/"];
 export const FRESH = 5 * 60 * 1000; // additions and removals show up within minutes
-const RETRY = 60 * 1000; // after a failure
+export const RETRY = 10 * 60 * 1000; // after a failure: asking every minute does not make a 429 go
 const KEEP = 30 * 24 * 3600; // seconds the last good list is kept for an outage
 
 const cut = (value, max) => {
@@ -38,13 +41,45 @@ export function slim(result) {
 }
 
 export async function read(fetcher) {
-  const response = await fetcher(`${API}${encodeURIComponent(UUID)}`, {
-    headers: { Accept: "application/json", "User-Agent": "portfolio-site" },
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!response.ok) throw new Error(`status ${response.status}`);
-  const { result } = await response.json();
-  return { ...slim(result), fetched: new Date().toISOString() };
+  const failed = [];
+  for (const api of APIS) {
+    try {
+      const response = await fetcher(`${api}${encodeURIComponent(UUID)}`, {
+        headers: { Accept: "application/json", "User-Agent": "portfolio-site" },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      const { result } = await response.json();
+      return { ...slim(result), fetched: new Date().toISOString() };
+    } catch (error) { failed.push(`${new URL(api).hostname.split(".").at(-1)}: ${error.message}`); }
+  }
+  throw new Error(failed.join(", "));
+}
+
+// The last good list for every data centre: one row of D1.
+const TABLE = "CREATE TABLE IF NOT EXISTS kept (name TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)";
+export async function stored(env) {
+  if (!env.DB) return null;
+  try {
+    await env.DB.prepare(TABLE).run();
+    const row = await env.DB.prepare("SELECT data FROM kept WHERE name = 'playlist'").first();
+    return row ? JSON.parse(row.data) : null;
+  } catch { return null; }
+}
+export async function store(env, data) {
+  if (!env.DB) return;
+  try {
+    await env.DB.prepare(TABLE).run();
+    await env.DB.prepare("INSERT INTO kept (name, at, data) VALUES ('playlist', ?, ?) ON CONFLICT (name) DO UPDATE SET at = excluded.at, data = excluded.data")
+      .bind(Date.now(), JSON.stringify(data)).run();
+  } catch (error) { console.warn("playlist: not kept:", error.message); }
+}
+// The newest of the lists at hand, by the time each was fetched.
+export const newest = (lists) => lists.filter((list) => Array.isArray(list?.tracks)).sort((a, b) => String(b.fetched ?? "").localeCompare(String(a.fetched ?? "")))[0] ?? null;
+
+// Every 20 minutes (cloudflare.config.ts): one more chance for a fresh list when no visitor is in the room.
+export async function refresh(env) {
+  try { await store(env, await read(fetch)); } catch (error) { console.warn("playlist:", error.message); }
 }
 
 const answer = (data, { age = 60, headers } = {}) => Response.json(data, {
@@ -61,8 +96,9 @@ export async function playlist(request, env, ctx) {
   let why = "";
   const renew = async () => {
     let data = null;
-    try { data = await read(fetch); } catch (error) { why = String(error.message).slice(0, 80); console.warn("playlist:", why); }
-    const good = data ?? last;
+    try { data = await read(fetch); await store(env, data); } catch (error) { why = String(error.message).slice(0, 120); console.warn("playlist:", why); }
+    const snapshot = data ? null : await env.ASSETS?.fetch(new URL("/assets/playlist.json", request.url)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const good = data ?? newest([last, await stored(env), snapshot]);
     if (good) {
       const due = Date.now() + (data ? FRESH : RETRY);
       await caches.default.put(key, answer(good, { age: KEEP, headers: { "X-Renew-After": String(due) } }));

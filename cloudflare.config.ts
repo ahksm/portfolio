@@ -24,6 +24,6 @@ export default defineConfig({
       BUILD_LIMIT: bindings.rateLimit({ namespace: "7010", simple: { limit: 6, period: 60 } }) // plans of the AI builder (worker/builds.js)
     },
     exports: { OwnModel: exports.durableObject({ storage: "sqlite" }) }, // the line to a model of akasymov's own (worker/own.js)
-    triggers: [triggers.scheduled({ schedule: "17 3 * * *" })] // old rows go
+    triggers: [triggers.scheduled({ schedule: "17 3 * * *" }), triggers.scheduled({ schedule: "*/20 * * * *" })] // old rows go; the playlist (worker/playlist.js)
   }
 });

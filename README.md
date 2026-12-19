@@ -100,7 +100,7 @@ Keep the lines in the order watching, planned, watched, then run `node work/chec
 | `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
-| `src/speech.js` | the allay's voice: the browser's speech synthesis, silent where there is none |
+| `src/speech.js`, `src/speakable.js` | the allay's voice, see below; what of a line is said aloud and how |
 | `src/blocksounds.js` | which sound every block has |
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
@@ -178,6 +178,25 @@ was asked for.
 The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
 the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is
 `worker/visits.js`; both use the D1 tables of `worker/migrations/`.
+
+## The allay's voice
+
+A robotic voice is worse than none, so the allay speaks only with a good one (`src/speech.js`):
+
+- English: `POST /api/speak { text, lang }` (`worker/speak.js`) returns an MP3 of Deepgram Aura 2 (`@cf/deepgram/aura-2-en`,
+  voice "luna") from Workers AI; the page plays it through the game's sound, so the sound slider and the mute apply, and the
+  music steps back while it speaks. Every line is voiced once: it is kept in D1 (table `voices`, made by the Worker) and in
+  the data centre's cache by a hash of the voice and the words, and goes after three months unheard. New lines are limited:
+  `SPEAK_LIMIT` per address and 800 characters a day (about 2,200 of the free 10,000 neurons; Aura 2 costs $0.030 per 1,000
+  characters). The guide's fixed English lines are about 2,600 characters, so after a few days they cost nothing.
+- Russian: Workers AI has no Russian voice (December 2026: Aura 2 in English and Spanish only), so a natural voice of the
+  browser speaks: Edge's "… Online (Natural)", Chrome's "Google русский", Apple's enhanced and premium ones. Where the browser
+  has only robotic ones (eSpeak, the old Windows voices, many phones), nothing is said aloud and the options show
+  "Голос Тихони: Недоступен". Voices from other providers (ElevenLabs, MiniMax, Inworld...) can be called from Workers AI too,
+  but only with paid AI Gateway credits.
+- Before any voice, `speakable()` makes the line ready: no commands, deeds, links, handles, emoji, markdown or lists, the names
+  of the projects as they sound in Russian, numbers and years as words (in Russian only where the case is certain), at most
+  about 300 characters in whole sentences. The page and the Worker use the same function, so a line is found again.
 
 ## The owner's buttons
 

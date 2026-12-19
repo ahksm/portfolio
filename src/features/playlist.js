@@ -3,8 +3,9 @@
 // playlist from /api/playlist (worker/playlist.js), which follows it on Yandex: a track the owner adds or takes out shows up here
 // within minutes. The sound is only ever Yandex's player: nothing is downloaded or played by the site itself.
 //
-// Without a Yandex Plus account Yandex plays half a minute of every track; browsers let the player start by itself only after the
-// visitor has clicked somewhere on the page, so the panel says what to press when it stays silent.
+// Without a Yandex Plus account Yandex plays half a minute of a track and then offers Plus. Browsers let the player start by itself
+// only after the visitor has clicked somewhere on the page, and Yandex's player does not always start even then, so the panel
+// says what to press when it stays silent.
 import { pick } from "../lang.js";
 import { portfolio } from "../portfolio.js";
 import { RECORDS } from "../places.js";
@@ -12,8 +13,9 @@ import { onChange, settings } from "../settings.js";
 
 const LINK = portfolio.links.music;
 const UUID = /\/playlists\/([\w.-]+)/.exec(LINK ?? "")?.[1];
-// The address of Yandex's embed code for a playlist; theme=rzt is its dark look, autoplay=1 starts it when the browser allows.
-const PLAYER = (autoplay) => `https://music.yandex.ru/iframe/playlists/${UUID}?theme=rzt${autoplay ? "&autoplay=1" : ""}`;
+// The address of Yandex's embed code for a playlist; theme=rzt is its dark look, lang its language (by default that of Yandex's
+// own settings, Russian), autoplay=1 starts it when the browser allows.
+const PLAYER = (autoplay) => `https://music.yandex.ru/iframe/playlists/${UUID}?theme=rzt&lang=${settings.lang === "ru" ? "ru" : "en"}${autoplay ? "&autoplay=1" : ""}`;
 const RENEW = 3 * 60 * 1000; // how often the boards ask again while somebody is inside
 const NEAR = 24; // blocks from the room at which the boards are filled
 const PAGE = 12; // tracks on the wall at a time
@@ -22,11 +24,11 @@ const TURN = 12; // seconds before the wall turns to the next tracks by itself
 const say = (en, ru) => ({ en, ru });
 const TEXT = {
   sign: say("Music", "Музыка"),
-  name: say("Tracks I like", "Мне нравится"), // the English name of the playlist, whose own name is Russian
+  name: say("My Favorites", "Мне нравится"), // the playlist's own name is Russian; this is what Yandex calls it in English
   service: say("Yandex Music", "Яндекс Музыка"),
   open: say("Open the playlist in Yandex Music", "Открыть плейлист в Яндекс Музыке"),
-  tracks: { en: { one: "track", other: "tracks" }, ru: { one: "трек", few: "трека", many: "треков", other: "трека" } },
-  time: say("%h h %m min", "%h ч %m мин"),
+  time: say("%h h %m min of music", "%h ч %m мин музыки"),
+  room: say("Music Room", "Музыкальная комната"),
   page: say("Tracks %a–%b of %n", "Треки %a–%b из %n"),
   next: say("Next tracks", "Листать треки"),
   waiting: say("The list is on its way…", "Список загружается…"),
@@ -59,7 +61,6 @@ export function playlist(game) {
   const { audio, gui, interact, particles, player } = game;
   if (!UUID) return;
   const [[x0, y0, z0], [x1, y1, z1]] = RECORDS.box;
-  const many = (n) => `${n} ${pick(TEXT.tracks)[new Intl.PluralRules(settings.lang).select(n)] ?? pick(TEXT.tracks).other}`;
   const long = (ms) => { const minutes = Math.round(ms / 60000); return pick(TEXT.time).replace("%h", Math.floor(minutes / 60)).replace("%m", minutes % 60); };
 
   // ---- The list, from the Worker ----
@@ -90,7 +91,8 @@ export function playlist(game) {
     game.signs?.write({ ...RECORDS.sign, pad: 0.08, lines: () => [{ text: pick(TEXT.sign), color: "#ffe27a" }] }),
     game.signs?.write({ ...RECORDS.name, pad: 0.12, lines: () => [
       { text: title(), size: 2, color: "#ffe27a", grow: true },
-      { text: list ? `${many(list.count)} · ${long(list.ms)}` : pick(TEXT.service), color: "#ffffff" },
+      // How long, not how many: Yandex's player counts a track or two that its public list leaves out (122 against 123).
+      { text: list ? long(list.ms) : pick(TEXT.service), color: "#ffffff" },
       { text: pick(TEXT.open), color: "#8fd8ff" }
     ] }),
     game.signs?.write({ ...RECORDS.tracks, pad: 0.12, lines: () => {
@@ -142,7 +144,7 @@ export function playlist(game) {
   function hint() {
     if (!panel) return;
     panel.setAttribute("aria-label", pick(TEXT.service));
-    panel.querySelector(".playlist-name").textContent = `♪ ${title()}`;
+    panel.querySelector(".playlist-name").textContent = `♪ ${pick(TEXT.room)}`; // the player itself names the playlist
     panel.querySelector(".playlist-close").setAttribute("aria-label", pick(TEXT.close));
     panel.querySelector(".playlist-close").title = pick(TEXT.close);
     line.textContent = pick(!autoplay ? TEXT.quiet : game.isTouch ? TEXT.silentTouch : TEXT.silent);
@@ -210,5 +212,8 @@ export function playlist(game) {
     if (list && (turned += 1 / 20) > TURN) turn();
   });
   game.on("left", () => { here = false; closed = false; stop(); });
-  onChange("lang", () => { redraw(); hint(); });
+  onChange("lang", () => {
+    redraw(); hint();
+    if (frame) frame.src = PLAYER(autoplay); // the player speaks the language of the site
+  });
 }

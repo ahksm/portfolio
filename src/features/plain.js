@@ -53,6 +53,7 @@ const PLACES = [
   ["mine", words("шахт", "вагонет", "опыт", "shaxt", "shakht", "vagonet", "mine" + E, "minecart", "cart" + E, "experience")],
   ["tower", words("башн", "контакт", "элитр", "bashn", "kontakt", "tower", "contact", "elytra")],
   ["cats", words("кош", "кот(?:ы|ам|ов|ик|окаф|ейк|ятам)", "kot(?:y|am|ov)", "koshk", "cats?" + E, "cat caf")],
+  ["playlist", words("плейлист", "музыкальн\\S* комнат", "яндекс", "pleylist", "playlist", "music room", "yandex")],
   ["garden", words("источник", "онсен", "лис", "горяч", "сад[уае]?" + E, "onsen", "hot spring", "spring", "garden", "fox")],
   ["spawn", words("спавн", "спаун", "начал[оау]" + E, "spawn")],
   ["owner", words("ёлк", "елк", "akasym", "акасым", "касым", "хозя", "автор", "владел", "yolk", "tree", "owner")],

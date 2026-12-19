@@ -358,6 +358,7 @@ export const REGIONS = [
   { id: "mine", from: [-32, 0, -25], to: [34, 46, 34], name: { en: "in the mine under the island", ru: "в шахте под островом" } },
   { id: "range", from: [-2, 50, -60], to: [10, 58, -50], name: { en: "at the snowball range at the north end", ru: "в снежном тире на северном краю" } },
   { id: "garden", from: [34, 45, 14], to: [50, 58, 32], name: { en: "at the hot spring with the foxes", ru: "у горячего источника с лисами" } },
+  { id: "records", from: [21, 55, 33], to: [31, 63, 43], name: { en: "in the music room by the hot spring, where akasymov's Yandex Music playlist plays", ru: "в музыкальной комнате у горячего источника, где играет плейлист akasymov из Яндекс Музыки" } },
   { id: "portal", from: [18, 50, 22], to: [25, 56, 28], name: { en: "by the portal to 2011", ru: "у портала в 2011-й" } },
   { id: "spawn", from: [-5, 51, -2], to: [7, 60, 10], name: { en: "in the pavilion where visitors arrive", ru: "в павильоне, где появляются посетители" } },
   { id: "parkour", from: [-28, 53, 14], to: [-21, 58, 20], name: { en: "at the start of the parkour", ru: "на старте паркура" } },

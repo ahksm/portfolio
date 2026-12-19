@@ -110,7 +110,7 @@ Keep the lines in the order watching, planned, watched, then run `node work/chec
 | `work/music/` | the scores of the music and the scripts that render them |
 
 `/api/github` reads only public data of one account, without a token, keeps the answer for an hour and
-falls back to the last good one.
+falls back to the last good one. `/api/playlist` does the same for the playlist of the music room, see below.
 
 ## The map
 
@@ -225,6 +225,24 @@ Behind the portal the world wears the textures of Beta 1.7.3. `npm run fetch-ass
 
 The music in `assets/music/` was written for this site. The scores are in `work/music/pieces.py`; `score.py` checks
 them on paper, `render.py <folder of the Salamander Grand>` plays them into MP3 files.
+
+## The music room
+
+A small house by the lantern path to the hot spring (`work/map/91-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
+where the owner's Yandex Music playlist plays: the address is `links.music` in `src/portfolio.js`. `src/features/playlist.js`
+fills two boards, the name of the playlist with a link to it and the list of its tracks, and on the way in slides out a panel
+with Yandex's own player (`music.yandex.ru/iframe/playlists/<uuid>`); the game's music and the note blocks keep quiet until one
+leaves, and the player is taken away. Nothing of the audio passes through the site.
+
+`GET /api/playlist` (`worker/playlist.js`) reads the public playlist from `api.music.yandex.net/playlist/<uuid>`, without a
+login, and passes on only the name, the tracks (title, artists, length) and the revision. The answer is kept in the data
+centre's cache and renewed in the background after five minutes, so the owner's additions and removals show by themselves;
+if Yandex does not answer, the last good list stays for 30 days. `work/fixtures/yandex-playlist.json` is a real answer, cut
+to six tracks and without the account, for `node work/check-worker.mjs`.
+
+What Yandex does, as tried in December 2026: without Yandex Plus its player plays the 30 seconds of a track it gives as a
+preview and then offers Plus; it starts by itself only if the browser lets it (after a click on the page; Safari is stricter and was not tried),
+and even then not every time, so the panel says to press ▶ when it is silent.
 
 ## Licences
 

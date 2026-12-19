@@ -116,7 +116,9 @@ for (const [node, [dx, dz]] of onWay) {
     if (here) across.push(node);
     const line = (m) => `${what(m.at)} at ${m.at.join(",")}`;
     // In the middle of a way, with room on both sides: everybody has to go round. At its edge it only narrows the way.
-    if (island && (wide <= 7 || traffic.get(node) >= TRAFFIC)) problems.set(line(node), `stands in the middle of a way ${a ? "north-south" : "east-west"} ${wide} wide, ${traffic.get(node)} ways through it, ${past(-1)} and ${past(1)} free beside it`);
+    // A signpost is meant to stand where ways cross (88-guides.mjs): it may, as long as 3 blocks stay free on each side.
+    const signpost = /^guide_post/.test(what(node.at) ?? "") && past(-1) >= 3 && past(1) >= 3;
+    if (island && !signpost && (wide <= 7 || traffic.get(node) >= TRAFFIC)) problems.set(line(node), `stands in the middle of a way ${a ? "north-south" : "east-west"} ${wide} wide, ${traffic.get(node)} ways through it, ${past(-1)} and ${past(1)} free beside it`);
     else if (pass < 2 && wide >= 2 && across.length) problems.set(across.map(line).join(", "), `leave${across.length > 1 ? "" : "s"} ${pass} of ${wide} to pass on the way through ${node.at.join(",")}`);
     else for (const m of across) fine.set(line(m), `${wide} wide, ${pass} to pass`);
   }

@@ -6,11 +6,10 @@ import { pick } from "../lang.js";
 import { settings } from "../settings.js";
 import { OWNER } from "../places.js";
 import { plain } from "./plain.js";
+import { speak } from "../speech.js";
 
 const TEXT = {
   notice: { en: "The villagers are played by an AI, so they can get things wrong. akasymov can read these chats.", ru: "За жителей отвечает ИИ, он может ошибаться. Переписку видит akasymov." },
-  hint: { en: "Press T to talk", ru: "Нажмите T, чтобы поговорить" },
-  hintTouch: { en: "To talk, tap the chat button at the top", ru: "Чтобы поговорить, нажмите кнопку чата наверху" }
 };
 const NEAR = 6; // blocks
 const KEPT = 8, PATIENCE = 15000;
@@ -62,6 +61,8 @@ export function talk(game) {
         // What it has done stays in the talk, so that the next answer knows of it.
         talk.push({ me: false, text: answer + deeds.map((deed) => ` [${deed.join(" ")}]`).join("") });
         gui.chat(`<${name}> `, ...parts(answer));
+        // The allay is the guide that speaks aloud (companion.js), so its written answers are spoken too.
+        if (who.id === "allay" && settings.voice !== "off" && !gui.screen) speak(answer.replace(/\/(tp|project) [a-z-]+/g, ""), { lang: settings.lang, volume: game.audio.muted ? 0 : settings.sound, pitch: 1.3, rate: 1.05 });
         who.mob?.answer?.();
         const place = who.id === "allay" && answer.match(/\/tp ([a-z]+)/); // it does not only talk about a place, it flies there
         if (place) game.companion.follow(place[1]);
@@ -80,14 +81,4 @@ export function talk(game) {
     }
   };
 
-  // Whoever comes to a villager for the first times is told that they can be talked to.
-  let told = 0, near = null, stay = 0;
-  if (mobs) game.onFrame((delta) => {
-    if (told >= 3 || !player.enabled) return;
-    const now = (game.villagers ?? []).find((mob) => away(mob.pos) < 3.6) ?? null;
-    if (now !== near) { near = now; stay = 0; }
-    if (!near || gui.screen || game.reader.open || (stay += delta) < 0.8 || stay > 10) return;
-    stay = 100; told += 1;
-    gui.actionBar(pick(document.body.classList.contains("touch") ? TEXT.hintTouch : TEXT.hint));
-  });
 }

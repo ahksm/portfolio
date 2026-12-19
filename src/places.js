@@ -145,7 +145,7 @@ export const DESCENT = { feet: [2, 49.5, -9], sign: { at: [3.38, 54, -9], width:
 // 270 east, or half way between), up: its lower edge above the ground, long: from the middle of the post to the point.
 // The lowest arrows hang at 1.875, over the head of whoever walks below them. Whoever clicks an arrow is led there.
 export const GUIDES = [
-  { at: [-3, 50, -10], arrows: [ // on the plaza, where the bridge of the spawn comes down
+  { at: [-3, 50, -11], arrows: [ // on the plaza, where the bridge of the spawn comes down
     { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "parkour", yaw: 90, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } },
     { to: "tntrun", yaw: 270, up: 2.3125, long: 1.9, words: { en: "TNT Run, commits", ru: "TNT Run, коммиты" } }, { to: "range", yaw: 180, up: 2.3125, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
     { to: "cats", yaw: 315, up: 1.875, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } }

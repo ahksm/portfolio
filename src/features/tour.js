@@ -25,7 +25,7 @@ const TEXT = {
 };
 // One for every house of places.HOUSES.
 const HOUSE = {
-  sorevis: { en: "This is Sorevis, akasymov's own product: a service for people who work with clients.", ru: "Это Sorevis, свой продукт akasymov: сервис для тех, кто работает с клиентами." },
+  sorevis: { en: "This is Sorevis, akasymov's own product: a platform for any kind of service, from home visits to online lessons and orders.", ru: "Это Sorevis, свой продукт akasymov: платформа для любых услуг: от выезда на дом до онлайн-занятий и заказов." },
   ayalito: { en: "This is Ayalito ERP, one system for a network of coffee machines: the warehouse, routes, service and accounting.", ru: "Это Ayalito ERP, одна система для сети кофейных автоматов: склад, маршруты, сервис и бухгалтерия." },
   genesis: { en: "This is Genesis, a simulation where people start from scratch. Its people live under the dome.", ru: "Это Genesis, симуляция, где люди начинают с нуля. Её люди живут под куполом." },
   anilay: { en: "This is Anilay, an anime community with chat and voice rooms. akasymov wrote its Go backend.", ru: "Это Anilay, сообщество любителей аниме с чатом и голосовыми комнатами. akasymov писал там бэкенд на Go." },

@@ -2,7 +2,7 @@
 import { old } from "../north.mjs";
 
 const { TOWER } = old;
-import { blend, chance } from "../map-lib.mjs";
+import { blend } from "../map-lib.mjs";
 
 export default function tower(map) {
   lift(map);
@@ -40,26 +40,10 @@ function top(map) {
   map.fill([-10, 80, 31], [-7, 80, 33], (x, y, z) => (x === -10 || z !== 32 ? "dark_oak_planks" : "gold_block"));
   for (const z of [31, 33]) map.fill([-9, 81, z], [-7, 81, z], "dark_oak_fence");
   map.set(-7, 79, 32, "dark_oak_stairs[facing=east,half=top]"); map.set(-8, 79, 32, "dark_oak_fence");
-  // Contacts and fireworks on both sides of the door.
-  const [ex, ey, ez] = TOWER.elytra, [bx, by, bz] = TOWER.button, [lx, ly, lz] = TOWER.lectern;
-  map.set(lx, ly, lz, "lectern[facing=south,has_book=true]");
-  map.set(lx - 1, ly, lz - 1, "bookshelf"); map.set(lx - 1, ly + 1, lz - 1, "lantern"); map.set(lx, ly, lz - 1, "chiseled_bookshelf[facing=south]"); map.set(lx, ly + 1, lz - 1, "potted_red_tulip");
+  // Wings and fireworks on both sides of the door. The room itself: 42-study.mjs.
+  const [ex, ey, ez] = TOWER.elytra, [bx, by, bz] = TOWER.button;
   map.set(bx, by - 1, bz, "red_concrete"); map.set(bx, by, bz, "polished_blackstone_button[face=floor,facing=north]");
   for (const [x, z, h] of [[bx + 2, bz - 1, 1], [bx + 3, bz - 1, 2], [bx + 4, bz - 1, 1], [bx + 4, bz, 1]]) map.fill([x, 81, z], [x, 80 + h, z], (p, y, q) => `dispenser[facing=${y === 80 + h ? "up" : "south"}]`);
   map.set(bx + 3, 81, bz, "barrel[facing=up]"); 
   map.set(ex, ey, ez, "armor_stand[facing=south]"); map.set(ex, ey - 1, ez, "gold_block"); for (const [x, z] of [[ex - 1, ez], [ex, ez + 1], [ex + 1, ez], [ex, ez - 1]]) if (!map.name(x, ey, z)) map.set(x, ey, z, "purple_carpet");
-  // A place to live in: rugs, a telescope, a desk, beams with lanterns.
-  map.fill([-3, 81, 31], [0, 81, 35], (x, y, z) => (x === -3 || x === 0 || z === 31 || z === 35 ? "red_carpet" : "white_carpet"));
-  map.set(-5, 81, 37, "bookshelf"); map.fill([-4, 81, 37], [-1, 82, 37], (x, y, z) => (chance(x, y, z) < 0.8 ? "bookshelf" : "chiseled_bookshelf[facing=north]")); map.set(-5, 82, 37, "bookshelf");
-  map.set(-2, 81, 33, "dark_oak_fence"); map.set(-2, 82, 33, "dark_oak_pressure_plate"); map.set(-3, 81, 33, "dark_oak_stairs[facing=west]"); map.set(-1, 81, 33, "dark_oak_stairs[facing=east]");
-  for (let x = 9; x <= 12; x += 1) map.set(x, 81, 37, x === 9 ? "barrel[facing=north]" : "dark_oak_slab[type=top]");
-  map.set(10, 82, 37, "screen_code[facing=north]"); map.set(11, 82, 37, "screen_table[facing=north]"); map.set(12, 82, 37, "cup"); map.set(10, 81, 36, "dark_oak_stairs[facing=north]"); map.set(11, 81, 36, "dark_oak_stairs[facing=north]");
-  map.set(12, 81, 33, "stone_brick_wall"); map.set(12, 82, 33, "lightning_rod[facing=east]"); map.set(11, 82, 33, "lightning_rod[facing=east]"); // the telescope
-  map.set(12, 81, 30, "globe");
-  for (const z of [29, 35]) for (const x of [-3, 1, 7, 11]) {
-    let y = 83; while (y < 92 && !map.name(x, y, z)) y += 1;
-    for (let h = y - 1; h > 84; h -= 1) map.set(x, h, z, "iron_chain");
-    map.set(x, 84, z, "lantern[hanging=true]");
-  }
-  for (const [x, z] of [[-5, 27], [13, 27], [13, 37]]) { map.set(x, 81, z, "ochre_froglight"); map.set(x, 82, z, "spruce_slab"); }
 }

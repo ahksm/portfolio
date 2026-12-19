@@ -122,6 +122,7 @@ export const map = {
     dynamic.set(id, { id, at, states: Object.fromEntries(Object.entries(states).map(([name, state]) => [name, state === null ? -1 : paletteIndex(state)])), initial });
   },
   define,
+  model: (name) => models[`custom/${name}`], // a model defined before, to make another one out of it
   // A cloth of the game with patterns, [code, dye] as in src/banners.js, on a wall or across a corner (turn: degrees as the yaw of the game,
   // 315 looks south-east). off: how far behind the middle of its place it hangs, size: 1 is the banner of the game.
   banner(at, turn, base, patterns = [], { off, size } = {}) { banners.push({ at, turn, base, patterns: patterns.map(([p, c]) => ({ p, c })), wall: true, ...(off === undefined ? {} : { off }), ...(size ? { size } : {}) }); },

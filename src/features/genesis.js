@@ -7,6 +7,7 @@ import { pick } from "../lang.js";
 import { between } from "../mobs.js";
 import { GENESIS } from "../places.js";
 import { light } from "../sky.js";
+import { telescope } from "../telescope.js";
 
 const DAY = 72; // seconds
 const RANGE = 40; // blocks; beyond that nobody moves and nobody is drawn
@@ -27,7 +28,7 @@ const TEXT = {
   toSnow: say("going to see what fell down", "идёт посмотреть, что упало"), snow: say("touching the snow: it is cold", "трогает снег: он холодный"),
   gazelle: say("Gazelle", "Газель"), giraffe: say("Giraffe", "Жираф"),
   hearth: say("Cold stones and branches", "Холодные камни и ветки"), hearthUse: say("They have no fire yet. Nobody has shown them how.", "Огня у них ещё нет. Никто не показал, как его развести."),
-  scope: say("Telescope", "Подзорная труба"), scopeOn: say("Look around and click on people. Step away to stop.", "Смотрите по сторонам, жмите на людей. Шаг в сторону — убрать."),
+  scopeOn: say("Look around and click on people. Step away to stop.", "Смотрите по сторонам, жмите на людей. Шаг в сторону — убрать."),
   samples: say("Samples", "Образцы"), samplesUse: say("From below: a bone, flint, orange berries and red ones.", "Снизу: кость, кремень, ягоды оранжевые и красные."),
   skull: say("Skull of a gazelle", "Череп газели"), maps: say("Maps", "Карты"), mapsUse: say("The valley of the Omo river, East Africa.", "Долина реки Омо, Восточная Африка."),
   board: say("Why?", "Почему?")
@@ -463,22 +464,5 @@ function furniture(game) {
   interact.addBlock(mx, y + 1, mz + 11, { label: () => pick(TEXT.maps), use: tell(TEXT.mapsUse) });
   interact.addBlock(mx - 1, y, mz + 11, { label: () => "Genesis", use: () => game.open("projects", "genesis") });
 
-  // The telescope: the view gets narrow, the edge of the picture dark, until one steps away.
-  const ring = document.createElement("div");
-  ring.style.cssText = "position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;z-index:1;background:radial-gradient(circle at center,transparent 0 41vmin,#0b0805 43vmin)";
-  document.body.append(ring);
-  let from = null, zoom = 0, shown = 0;
-  const end = () => { if (!from) return; from = null; audio.play("item.armor.equip_generic"); };
-  interact.addBlock(...GENESIS.telescope, { label: () => pick(TEXT.scope), use() {
-    if (from) { end(); return; }
-    from = { x: player.pos.x, z: player.pos.z }; audio.play("item.armor.equip_generic"); gui.actionBar(pick(TEXT.scopeOn));
-  } });
-  const over = new THREE.Vector3(GENESIS.telescope[0] - 1.8, y + 1.4, mz); // the eye goes out over the rail
-  game.onFrame((delta) => {
-    if (from && (hypot(player.pos.x - from.x, player.pos.z - from.z) > 0.4 || gui.atTitle || gui.screen)) end();
-    zoom += ((from ? 1 : 0) - zoom) * min(1, delta * 9);
-    if (!from && zoom < 0.004) zoom = 0;
-    if (zoom) game.camera.position.lerp(over, zoom);
-    if (zoom !== shown) { shown = zoom; game.widen(-50 * zoom); ring.style.opacity = from ? 1 : 0; }
-  });
+  telescope(game, { block: GENESIS.telescope, eye: [GENESIS.telescope[0] - 1.8, y + 1.4, mz], on: TEXT.scopeOn }); // the eye goes out over the rail
 }

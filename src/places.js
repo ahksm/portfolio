@@ -15,7 +15,7 @@ export const WARPS = [
     name: { en: "Experience", ru: "Опыт работы" }, text: { en: "Hop in the minecart, it takes you past every place I've worked.", ru: "Садитесь в вагонетку: она едет мимо всех мест, где я работал." } },
   { id: "forge", section: "skills", icon: "diamond_pickaxe", feet: [19, 34.5, 4], yaw: 270,
     name: { en: "Skills", ru: "Навыки" }, text: { en: "A hall of ores in the cave. Every ore is a skill, mine any of them.", ru: "Зал с рудами в пещере. Каждая руда — навык, добывайте любую." } },
-  { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 30], yaw: 180,
+  { id: "tower", section: "contact", icon: "writable_book", feet: [4, 80.5, 29], yaw: 0,
     name: { en: "Contact", ru: "Контакты" }, text: { en: "At the top of the tower, next to the fireworks button and the elytra.", ru: "На вершине башни, там же кнопка салюта и элитры." } },
   { id: "commits", section: "github", icon: "diamond", feet: [22, 28.5, -13.2], yaw: 190, pitch: 8,
     name: { en: "Commits", ru: "Коммиты" }, text: { en: "A wall of ore: one block for every day on GitHub.", ru: "Стена из руды: каждый день на GitHub — один блок." } },
@@ -152,7 +152,10 @@ export const GUIDES = [
 export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [22, 28.5, -13.2], yaw: 190 };
 
 // The tower: the top platform, the elytra, the launch button and where rockets start.
-export const TOWER = { feet: [4, 80.5, 30], yaw: 180, elytra: [0, 81, 28], button: [6, 82, 28], lectern: [2, 81, 28], jump: [4, 80.5, 22], rockets: [[-6, 92, 22], [14, 92, 22], [4, 102, 32]] };
+export const TOWER = { feet: [4, 80.5, 30], yaw: 180, elytra: [0, 81, 28], button: [6, 82, 28], lectern: [4, 81, 35], telescope: [12, 82, 33], daruma: [11, 82, 37],
+  // The boards on the southern wall, as one sees them from left to right: { id, x: its western block }, two blocks wide, the lower one at y.
+  wall: { y: 82, z: 37, boards: [{ id: "telegram", x: 8 }, { id: "email", x: 5 }, { id: "github", x: 2 }, { id: "resume", x: -1 }] },
+  jump: [4, 80.5, 22], rockets: [[-6, 92, 22], [14, 92, 22], [4, 102, 32]] };
 
 // Twelve hidden presents: at = block of the chest, yaw = where its lock points.
 export const PRESENTS = [

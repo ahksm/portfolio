@@ -72,8 +72,8 @@ export const portfolio = {
       live: "https://montix.ai",
       tags: ["Next.js 16", "React 19", "TypeScript", "Tailwind 4", "Framer Motion", "fal.ai"],
       blurb: {
-        en: "A service where AI makes images and videos. It has a template marketplace, credits and subscriptions. I built the whole frontend, 19 pages: the studio, payments, the partner program and the admin panel. The design is black and gold, and the images and videos are generated through fal.ai.",
-        ru: "Сервис, где ИИ делает картинки и видео. Есть маркетплейс шаблонов, кредиты и подписки. Я сделал весь фронтенд, 19 страниц: студию, оплату, партнёрскую программу и админку. Дизайн чёрный с золотом, генерация идёт через fal.ai."
+        en: "A service where AI makes images and videos. It has a template marketplace, credits and subscriptions. I worked on its frontend: the studio, payments, the partner program and the admin panel; after me a colleague carried the frontend on. The design is black and gold, and the images and videos are generated through fal.ai.",
+        ru: "Сервис, где ИИ делает картинки и видео. Есть маркетплейс шаблонов, кредиты и подписки. Я работал над фронтендом: студия, оплата, партнёрская программа и админка; после меня фронтенд развивал коллега. Дизайн чёрный с золотом, генерация идёт через fal.ai."
       }
     },
     {

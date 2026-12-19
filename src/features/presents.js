@@ -24,7 +24,7 @@ const INSIDE = [
   { item: "item/cocoa_beans", en: "The ERP for Ayalito shows how much coffee is left in every machine.", ru: "В ERP для Ayalito видно, сколько кофе осталось в каждом автомате." },
   { item: "item/writable_book", en: "I wrote the Anilay chat from scratch, in Go.", ru: "Чат в Anilay я написал с нуля, на Go." },
   { item: "item/snowball", en: "There's a snowball range next door, you get thirty seconds to hit the targets.", ru: "Рядом снежный тир, там тридцать секунд кидаете снежки по мишеням." },
-  { item: "item/painting", en: "I built the whole frontend of Montix, all nineteen pages.", ru: "Я сделал весь фронтенд Montix, все девятнадцать страниц." },
+  { item: "item/painting", en: "Montix turns a few words into a picture or a video. I worked on its frontend.", ru: "Montix превращает пару слов в картинку или видео. Я работал над его фронтендом." },
   { item: "item/wooden_shovel", en: "Everybody's first house was made of dirt.", ru: "Первый дом у всех был из земли." },
   { item: "item/book", en: "I speak Uzbek, Russian and English.", ru: "Говорю по-узбекски, по-русски и по-английски." },
   { item: "block/rail", en: "I've been working for over four years, and the minecart gets through all of it in a minute and a half.", ru: "Работаю больше четырёх лет, а вагонетка проезжает всё это за полторы минуты." },

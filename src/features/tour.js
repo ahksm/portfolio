@@ -30,7 +30,7 @@ const HOUSE = {
   ayalito: { en: "This is Ayalito ERP, one system for a network of coffee machines: the warehouse, routes, service and accounting.", ru: "Это Ayalito ERP, одна система для сети кофейных автоматов: склад, маршруты, сервис и бухгалтерия." },
   genesis: { en: "This is Genesis, a simulation where people start from scratch. Its people live under the dome.", ru: "Это Genesis, симуляция, где люди начинают с нуля. Её люди живут под куполом." },
   anilay: { en: "This is Anilay, an anime community with chat and voice rooms. akasymov wrote its Go backend.", ru: "Это Anilay, сообщество любителей аниме с чатом и голосовыми комнатами. akasymov писал там бэкенд на Go." },
-  montix: { en: "This is Montix, a service where AI makes images and videos. akasymov built its whole frontend.", ru: "Это Montix, сервис, где ИИ делает картинки и видео. Весь фронтенд сделал akasymov." },
+  montix: { en: "This is Montix, a service where AI makes images and videos. akasymov worked on its frontend.", ru: "Это Montix, сервис, где ИИ делает картинки и видео. akasymov работал над его фронтендом." },
   ironlab: { en: "This is IronLab: the site, a CRM and a Telegram bot for a digital agency. akasymov built it all on his own.", ru: "Это IronLab: сайт, CRM и Telegram-бот для диджитал-агентства. akasymov сделал всё в одиночку." },
   smari: { en: "This is smari, akasymov's Telegram bot: send it a link and it sends back the video, the music or the photos.", ru: "Это smari, бот akasymov в Telegram: кидаете ссылку, он присылает видео, музыку или фото." },
   kartext: { en: "This is Kartext: from one photo of a product, an AI makes a listing for Uzum. The project is on hold.", ru: "Это Kartext: по одному фото товара ИИ собирает карточку для Uzum. Проект на паузе." },

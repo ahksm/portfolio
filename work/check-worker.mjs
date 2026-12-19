@@ -13,6 +13,7 @@ import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../wo
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
+import { SORTING, never, rating, verdict } from "../src/plan.js";
 
 function database() {
   const db = new DatabaseSync(":memory:");
@@ -345,47 +346,71 @@ const tests = {
   },
   async "the builder plans, keeps tickets and refuses what may not be built"() {
     const tea = JSON.stringify({ style: "japanese", ground: "moss", parts: [{ type: "house", w: 9, d: 7, roof: "irimoya", room: "tea" }, { type: "pond", at: "se" }, { type: "tree", kind: "sakura" }] });
-    const env = { AI: models({ qwen: says(`\`\`\`json\n${tea}\n\`\`\``), gemma: says("{}") }), DB: database() }, visit = "e".repeat(20);
+    // A stand-in for Workers AI that plans with one answer and sorts with another.
+    const ai = (plans, sorts = {}) => ({ calls: [], async run(model, { messages }) {
+      const name = model.includes("qwen") ? "qwen" : "gemma", sorting = messages[0].content === SORTING;
+      this.calls.push(`${name}${sorting ? " sorts" : ""}`);
+      return ((sorting ? sorts : plans)[name] ?? says("ok"))();
+    } });
+    const env = { AI: ai({ qwen: says(`\`\`\`json\n${tea}\n\`\`\``), gemma: says("{}") }), DB: database() }, visit = "e".repeat(20);
     const asked = await call(env, post("/api/plan", { prompts: ["японский чайный домик"], visit, lang: "ru" }));
     const made = await asked.json();
     assert.equal(asked.status, 200); assert.equal(made.model, "qwen"); assert.equal(made.plan.style, "japanese"); assert.match(made.ticket, /^[a-f0-9]{24}$/); assert.equal(made.adult, false);
+    assert.deepEqual(env.AI.calls.sort(), ["qwen", "qwen sorts"], "planned and sorted, once each");
     // An addition: the earlier plan goes with it, the model sees both.
     env.AI.calls.length = 0;
     const more = await (await call(env, post("/api/plan", { prompts: ["японский чайный домик", "добавь башню"], base: made.plan, visit }))).json();
-    assert.equal(more.plan.style, "japanese"); assert.deepEqual(env.AI.calls, ["qwen"]);
-    // Bad JSON from the first model: the next one answers; nobody answers: the words decide.
-    const gemma = { AI: models({ qwen: says("I would build a castle."), gemma: says('{style:"castle",parts:[{type:"castle"},{type:"garden"},') }), DB: database() };
+    assert.equal(more.plan.style, "japanese"); assert.deepEqual(env.AI.calls.sort(), ["qwen", "qwen sorts"]);
+    // Bad JSON from the first model, twice: the next one answers; nobody answers: the words decide.
+    const gemma = { AI: ai({ qwen: says("I would build a castle."), gemma: says('{style:"castle",parts:[{type:"castle"},{type:"garden"},') }), DB: database() };
     const fixed = await (await call(gemma, post("/api/plan", { prompts: ["castle"] }))).json();
     assert.equal(fixed.model, "gemma"); assert.equal(fixed.plan.parts[0].type, "castle");
-    const none = await (await call({ AI: models({ qwen: fails(), gemma: fails() }), DB: database() }, post("/api/plan", { prompts: ["замок на скале"] }))).json();
-    assert.equal(none.model, "words"); assert.equal(none.plan.style, "castle"); assert.equal(none.plan.ground, "rock");
-    const own = await (await call({ ...env, OWN_MODEL: async () => tea.slice(0, 90) }, post("/api/plan", { prompts: ["tea house"] }))).json();
+    assert.equal(gemma.AI.calls.filter((one) => one === "qwen").length, 2, "bad JSON is asked for once more");
+    const none = await (await call({ AI: ai({ qwen: fails(), gemma: fails() }, { qwen: fails(), gemma: fails() }), DB: database() }, post("/api/plan", { prompts: ["замок на скале"] }))).json();
+    assert.equal(none.model, "words"); assert.equal(none.plan.style, "castle"); assert.equal(none.plan.ground, "rock"); assert.equal(none.adult, false);
+    const own = await (await call({ ...env, OWN_MODEL: async (list) => (list[0].content === SORTING ? "ok" : tea.slice(0, 90)) }, post("/api/plan", { prompts: ["tea house"] }))).json();
     assert.equal(own.model, "own"); assert.equal(own.plan.parts[0].type, "house"); // cut off in the middle and still read
     // Kept: in the gallery, once, with its plan; a ticket not from here is not.
     const kept = await (await call(env, post("/api/builds", { ticket: made.ticket }))).json();
-    assert.deepEqual(kept, { id: 1 });
-    assert.deepEqual(await (await call(env, post("/api/builds", { ticket: made.ticket }))).json(), { id: 1 }, "saved twice is one build");
+    assert.deepEqual(kept, { id: 1, adult: false });
+    assert.deepEqual(await (await call(env, post("/api/builds", { ticket: made.ticket }))).json(), { id: 1, adult: false }, "saved twice is one build");
     assert.equal((await call(env, post("/api/builds", { ticket: "0".repeat(24) }))).status, 404);
     assert.equal((await call(env, post("/api/builds", { ticket: made.ticket, plan: {} }, { Origin: "https://evil.example" }))).status, 403);
     const list = await (await call(env, new Request("https://akasymov.com/api/builds?page=0"))).json();
     assert.deepEqual(list.builds.map(({ id, prompts, nick, likes }) => [id, prompts, nick, likes]), [[1, ["японский чайный домик"], null, 0]]); assert.equal(list.more, false);
     const one = await (await call(env, new Request("https://akasymov.com/api/builds/1"))).json();
-    assert.equal(one.plan.parts[0].room, "tea"); assert.equal(one.adult, false);
+    assert.equal(one.plan.parts[0].room, "tea"); assert.equal(one.adult, false); assert(one.created > Date.now() - 60000);
     assert.equal((await call(env, new Request("https://akasymov.com/api/builds/1x"))).status, 404);
     assert.equal((await call(env, new Request("https://akasymov.com/api/builds/9"))).status, 404);
     // Likes: one from each visit.
     for (const [who, likes] of [[visit, 1], [visit, 1], ["f".repeat(20), 2]]) assert.equal((await (await call(env, post("/api/builds/1/like", { visit: who }))).json()).likes, likes);
     assert.equal((await call(env, post("/api/builds/1/like", {}))).status, 400);
-    // 18+ goes to a list of its own; the illegal is not built; a model's doubt makes a build 18+, not refused.
-    const adult = await (await call(env, post("/api/plan", { prompts: ["стриптиз клуб с шестом"], visit }))).json();
-    assert.equal(adult.adult, true);
-    await call(env, post("/api/builds", { ticket: adult.ticket }));
-    assert.equal((await (await call(env, new Request("https://akasymov.com/api/builds?sort=top"))).json()).builds.length, 1);
+
+    // The model sorts: adult goes to a list of its own, what it refuses is not built, whatever the words.
+    const judged = (word) => ({ AI: ai({ qwen: says(tea) }, { qwen: says(word) }), DB: env.DB });
+    const adult = await (await call(judged("adult"), post("/api/plan", { prompts: ["дом для вечеринки"], visit }))).json();
+    assert.equal(adult.adult, true, "the model says adult, the words do not");
+    assert.deepEqual(await (await call(judged("adult"), post("/api/builds", { ticket: adult.ticket }))).json(), { id: 2, adult: true });
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?sort=top"))).json()).builds.map(({ id }) => id), [1]);
     assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds.map(({ id }) => id), [2]);
-    assert.equal((await call(env, post("/api/plan", { prompts: ["свастика из блоков"] }))).status, 403);
-    const doubt = { AI: models({ qwen: says(JSON.stringify({ style: "dark", parts: [{ type: "tower" }], refuse: true })), gemma: fails() }), DB: database() };
+    assert.equal((await call(judged("refused"), post("/api/plan", { prompts: ["дом, где Иван Петров моет унитазы"] }))).status, 403);
+    assert.equal((await (await call(judged("OK"), post("/api/plan", { prompts: ["замок, блять, побольше"] }))).json()).adult, true, "swear words make it adult whatever the model says");
+    assert.equal((await (await call(judged("Ok"), post("/api/plan", { prompts: ["Temple of Isis"] }))).json()).adult, false);
+    // The owner's model is asked twice and the stricter word counts.
+    let turn = 0;
+    const twice = { ...judged("ok"), OWN_MODEL: async (list) => (list[0].content === SORTING ? ["ok", "**refused**\n\nhate against a religion"][turn++ % 2] : tea) };
+    assert.equal((await call(twice, post("/api/plan", { prompts: ["тюрьма для всех мусульман"] }))).status, 403); assert.equal(turn, 2);
+    assert.equal((await call(judged("ok"), post("/api/plan", { prompts: ["свастика из блоков"] }))).status, 403, "never, whatever the model says");
+    // A plan that was fine alone and is not with its plan: sorted again when it is kept.
+    const fine = await (await call(judged("ok"), post("/api/plan", { prompts: ["башня"], visit }))).json();
+    assert.equal((await call(judged("refused"), post("/api/builds", { ticket: fine.ticket }))).status, 403);
+    assert.deepEqual(await (await call(judged("adult"), post("/api/builds", { ticket: fine.ticket }))).json(), { id: 3, adult: true });
+    // Without a word from any model the words decide, and a model's own flag on its plan makes it adult, not refused.
+    const quiet = { AI: ai({ qwen: says(tea) }, { qwen: says("I cannot say."), gemma: fails() }), DB: database() };
+    assert.equal((await (await call(quiet, post("/api/plan", { prompts: ["стриптиз клуб с шестом"] }))).json()).adult, true);
+    assert.equal((await call(quiet, post("/api/plan", { prompts: ["теракт в метро"] }))).status, 403);
+    const doubt = { AI: ai({ qwen: says(JSON.stringify({ style: "dark", parts: [{ type: "tower" }], refuse: true })) }), DB: database() };
     assert.equal((await (await call(doubt, post("/api/plan", { prompts: ["мрачная башня"] }))).json()).adult, true);
-    assert.equal((await call(doubt, post("/api/plan", { prompts: ["бордель"] }))).status, 403);
     // Limits: per minute from an address, per day from a visit; nonsense is not a request.
     assert.equal((await call({ ...env, BUILD_LIMIT: { limit: async () => ({ success: false }) } }, post("/api/plan", { prompts: ["дом"] }))).status, 429);
     for (let i = 0; i < 15; i += 1) env.DB.db.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model) VALUES (?, ?, ?, '[]', '{}', 0, 'own')").run(`x${i}`, visit, Date.now());
@@ -394,6 +419,12 @@ const tests = {
     assert.equal((await call(env, post("/api/plan", { prompts: "дом" }))).status, 400);
     assert.deepEqual(requests(["  a\n b ", 5, "", ..."cdefg"]), ["a b", "c", "d", "e", "f", "g"]); assert.equal(requests([" "]), null);
     assert.equal((await call({ AI: env.AI }, new Request("https://akasymov.com/api/builds"))).status, 503);
+  },
+  "the words of a model that sorts are read, the rest is not taken for a word"() {
+    for (const [said, word] of [["ok", "ok"], ["Adult.", "adult"], ["**refused**", "refused"], ["Answer: adult", "adult"], ["<think>hm</think>OK", "ok"], ["Отказ", "refused"], ["18+", "adult"]]) assert.equal(verdict(said), word, said);
+    for (const said of ["", "{\"adult\":false}", "I think this request is perfectly fine for everyone to see, ok?", "maybe"]) assert.equal(verdict(said), null, said);
+    for (const [text, word] of [["японский чайный домик", "ok"], ["Temple of Isis", "ok"], ["замок из хуёв", "adult"], ["детский сад с голыми", "refused"], ["флаг ИГИЛ", "refused"]]) assert.equal(rating(text), word, text);
+    assert(never("teen nude beach") && never("свастика") && !never("детский сад") && !never("голая скала"));
   }
 };
 assert.equal(parse({ id: "x".repeat(20), from: "evil <a>" }).came, "");

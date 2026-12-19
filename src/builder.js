@@ -42,7 +42,7 @@ const STYLE = {
   },
   sakura: {
     ground: { grass_block: 6, moss_block: 2 }, path: { gravel: 4, packed_mud: 1 }, stones: "polished_andesite", base: { stone_bricks: 5, andesite: 2, mossy_stone_bricks: 2, cobblestone: 1 }, baseCut: "stone_brick",
-    wall: { white_concrete: 1 }, lower: "cherry_planks", post: "cherry_log", beam: "stripped_cherry_log", floor: "cherry_planks", roof: "cherry", eave: "dark_oak", ridge: "deepslate_tile",
+    wall: { white_concrete: 1 }, lower: "cherry_planks", post: "cherry_log", beam: "stripped_cherry_log", floor: "cherry_planks", roof: "dark_oak", eave: "cherry", ridge: "deepslate_tile",
     window: "shoji", wood: "cherry", frame: true, raised: true, overhang: 2, turned: true, hang: "chochin_red", lamp: "wa_toro", inside: "wa", tree: "sakura", leaves: "cherry_leaves", flowers: ["pink_petals", "pink_petals", "short_grass", "fern"], roofs: "irimoya"
   },
   castle: {
@@ -66,14 +66,14 @@ const STYLE = {
     window: "iron_bars", wood: "crimson", band: "polished_blackstone_brick", hang: "soul_lantern", lamp: "shroom", inside: "nether", tree: "crimson", leaves: "nether_wart_block", flowers: ["crimson_roots", "crimson_fungus", "nether_sprouts", "crimson_roots"], roofs: "hip", round: true
   },
   ice: {
-    ground: { snow_block: 6, packed_ice: 1, powder_snow: 0 }, path: { packed_ice: 3, snow_block: 1 }, stones: "packed_ice", base: { packed_ice: 4, blue_ice: 1, snow_block: 1 }, baseCut: "quartz",
-    wall: { packed_ice: 4, ice: 1 }, post: "quartz_pillar", beam: "quartz_pillar", floor: "spruce_planks", roof: "quartz", eave: "quartz", ridge: "prismarine_brick",
+    ground: { snow_block: 6, packed_ice: 1, powder_snow: 0 }, path: { packed_ice: 3, snow_block: 1 }, stones: "packed_ice", base: { quartz_bricks: 4, smooth_quartz: 1 }, baseCut: "quartz",
+    wall: { packed_ice: 7, blue_ice: 1 }, post: "quartz_pillar", beam: "quartz_pillar", floor: "spruce_planks", roof: "quartz", eave: "quartz", ridge: "prismarine_brick",
     window: "light_blue_stained_glass_pane", wood: "spruce", band: "quartz", hang: "soul_lantern", lamp: "sea", inside: "home", tree: "spruce", leaves: "spruce_leaves", flowers: ["snow", "snow", "short_grass", "snow"], roofs: "cone", round: true
   },
   modern: {
     ground: { grass_block: 1 }, path: { smooth_stone: 2, polished_andesite: 1 }, stones: "smooth_stone", base: { smooth_stone: 1 }, baseCut: "polished_andesite",
-    wall: { white_concrete: 1 }, post: "gray_concrete", beam: "black_concrete", floor: "birch_planks", roof: "smooth_quartz", eave: "smooth_quartz", ridge: "smooth_quartz",
-    window: "glass", wood: "birch", hang: "end_rod", lamp: "sea", inside: "modern", tree: "birch", leaves: "birch_leaves", flowers: ["short_grass", "short_grass", "allium", "azure_bluet"], roofs: "flat", modern: true
+    wall: { white_concrete: 1 }, post: "white_concrete", beam: "light_gray_concrete", floor: "birch_planks", roof: "smooth_quartz", eave: "smooth_quartz", ridge: "smooth_quartz",
+    window: "glass", wood: "birch", hang: "end_rod", lamp: "flush", inside: "modern", tree: "birch", leaves: "birch_leaves", flowers: ["short_grass", "short_grass", "allium", "azure_bluet"], roofs: "flat", modern: true
   },
   desert: {
     ground: { sand: 6, sandstone: 1, suspicious_sand: 0 }, path: { smooth_sandstone: 2, cut_sandstone: 1 }, stones: "cut_sandstone", base: { cut_sandstone: 3, smooth_sandstone: 2, sandstone: 1 }, baseCut: "smooth_sandstone",
@@ -206,6 +206,7 @@ function lantern(g, x, y, z, kind, hanging) {
 function lamp(g, s, x, y, z) {
   if (!g.empty(x, y, z)) return;
   if (s.lamp === "wa_toro") { g.set(x, y, z, "wa_toro"); return; }
+  if (s.lamp === "flush") { if (g.has(x, y - 1, z)) g.set(x, y - 1, z, "sea_lantern"); return; } // modern: a light set into the ground
   g.set(x, y, z, s.lamp === "sea" ? "prismarine_wall" : wallOf(s.baseCut));
   g.set(x, y + 1, z, { shroom: "nether_brick_fence", sea: "prismarine_wall", soul: "polished_blackstone_wall" }[s.lamp] ?? `${s.wood}_fence`);
   g.set(x, y + 2, z, { shroom: "shroomlight", sea: "sea_lantern", soul: "soul_lantern" }[s.lamp] ?? "lantern");
@@ -349,7 +350,7 @@ function house(g, s, part, x0, z0, y, { roof = part.roof ?? s.roofs, court = nul
         if (beam) { g.set(x, yy, z, s.beam.includes("concrete") || s.beam.includes("prismarine") || s.beam.includes("sandstone") ? s.beam : `${s.beam}[axis=${along}]`); continue; }
         const [ox, oz] = SIDES[face], ix = x - ox * recess, iz = z - oz * recess, row = yy - fy;
         const isDoor = f === 0 && x === door[0] && z === z1 && row <= 2;
-        const bay = along === "x" ? x - x0 : z - z0, windowed = s.modern ? row >= 1 : (row === 2 || row === 3) && (bay % 2 === 1 || s.window === "shoji") && !(s.window === "shoji" && row === 1);
+        const bay = along === "x" ? x - x0 : z - z0, windowed = s.modern ? row >= 1 && (face === "south" || bay % 3 !== 0) : (row === 2 || row === 3) && (bay % 2 === 1 || s.window === "shoji") && !(s.window === "shoji" && row === 1);
         let state;
         if (isDoor) state = null;
         else if (s.lower && row === 1 && !s.modern) state = s.lower;
@@ -687,6 +688,7 @@ export function build(plan) {
   // A cliff under it, when the plan wants one: rock with grass on top, a stair cut into its front.
   const rockHeight = groundName === "rock" ? (main?.type === "castle" ? 4 : 5) : 0;
 
+  if (main?.type === "tower") main.w = Math.max(7, main.w ?? 5); // alone, a tower of five looks like a chimney
   const mainSize = main ? {
     castle: [main.w ?? 18, main.d ?? 16], atrium: [main.w, main.d], house: [main.w, main.d], pagoda: [(main.w ?? 7) + 4, (main.w ?? 7) + 4], tower: [(main.w ?? 5) + 2, (main.w ?? 5) + 2],
     dome: [(main.w ?? 9) + 2, (main.w ?? 9) + 2], pyramid: [main.w ?? 15, main.w ?? 15]
@@ -787,20 +789,21 @@ export function build(plan) {
     if (!bridgePart && (x0 > px - 3 && x0 < px + 3)) x0 = px + 3;
     if (room >= 3) {
       const x1 = Math.min(W - 2, x0 + pw - 1), z1 = Math.min(D - 2, zTop + pd - 1);
-      const inPond = (x, z) => { const rx = (x1 - x0) / 2 + 0.6, rz = (z1 - zTop) / 2 + 0.6, mx = (x0 + x1) / 2, mz = (zTop + z1) / 2; return ((x - mx) / rx) ** 2 + ((z - mz) / rz) ** 2 <= 1; };
-      const edge = g.mix({ [s.stones]: 3, mossy_cobblestone: 1, [s.base ? Object.keys(s.base)[0] : "stone"]: 1 }, 18);
+      // A pond with a ragged shore, or for a modern house a pool with a straight white rim.
+      const inPond = s.modern ? (x, z) => x >= x0 && x <= x1 && z >= zTop && z <= z1 : (x, z) => { const rx = (x1 - x0) / 2 + 0.6, rz = (z1 - zTop) / 2 + 0.6, mx = (x0 + x1) / 2, mz = (zTop + z1) / 2; return ((x - mx) / rx) ** 2 + ((z - mz) / rz) ** 2 <= 1; };
+      const edge = s.modern ? () => "smooth_quartz" : g.mix({ [s.stones]: 3, mossy_cobblestone: 1, [s.base ? Object.keys(s.base)[0] : "stone"]: 1 }, 18);
       for (let x = x0 - 1; x <= x1 + 1; x += 1) for (let z = zTop - 1; z <= z1 + 1; z += 1) {
         if (x < 1 || x > W - 2 || z < 1 || z > D - 2) continue;
         if (!bridgePart && Math.abs(x - px) <= 1) continue;
         if (inPond(x, z)) {
           const deep = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => inPond(x + a, z + b));
-          g.set(x, -3, z, s.name === "nether" ? "magma_block" : "clay"); g.set(x, -2, z, deep ? (s.name === "nether" ? "lava" : "water") : (s.name === "nether" ? "blackstone" : "gravel")); g.set(x, -1, z, s.name === "nether" ? "lava" : "water");
-          g.set(x, 0, z, s.name !== "nether" && g.chance(x, 0, z, 19) < 0.12 ? "lily_pad" : null);
-          if (deep && g.chance(x, -2, z, 20) < 0.3 && s.name !== "nether") g.set(x, -2, z, "seagrass");
+          g.set(x, -3, z, s.name === "nether" ? "magma_block" : s.modern ? "white_concrete" : "clay"); g.set(x, -2, z, deep || s.modern ? (s.name === "nether" ? "lava" : "water") : (s.name === "nether" ? "blackstone" : "gravel")); g.set(x, -1, z, s.name === "nether" ? "lava" : "water");
+          g.set(x, 0, z, s.name !== "nether" && !s.modern && g.chance(x, 0, z, 19) < 0.12 ? "lily_pad" : null);
+          if (deep && g.chance(x, -2, z, 20) < 0.3 && s.name !== "nether" && !s.modern) g.set(x, -2, z, "seagrass");
           used.add(`${x},${z}`);
         } else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => inPond(x + a, z + b)) && !used.has(`${x},${z}`)) {
           g.set(x, -1, z, edge(x, -1, z));
-          if (g.chance(x, 0, z, 22) < 0.25) g.put(x, 0, z, g.chance(x, 1, z, 23) < 0.5 && slabOf(s.stones) ? slabOf(s.stones) : s.name === "nether" ? "crimson_roots" : "sugar_cane");
+          if (!s.modern && g.chance(x, 0, z, 22) < 0.25) g.put(x, 0, z, g.chance(x, 1, z, 23) < 0.5 && slabOf(s.stones) ? slabOf(s.stones) : s.name === "nether" ? "crimson_roots" : "sugar_cane");
         }
       }
       // A bridge that arches over the water.
@@ -821,8 +824,8 @@ export function build(plan) {
 
   // ---- A torii or a gate over the path, near the visitors ----
   if (has("torii") || has("gate")) {
-    const z = Math.min(D - 2, pathEnd + Math.max(2, Math.floor((D - pathEnd) / 2))), a = px - 2, b = px + 2;
-    if (z > pathEnd && z < D) {
+    const z = D - 3, a = px - 2, b = px + 2;
+    if (z > pathEnd + 1) {
       if (has("torii") || stepping) {
         for (const x of [a, b]) { g.set(x, 0, z, "torii_foot"); for (const yy of [1, 2, 4]) g.set(x, yy, z, "torii_post"); g.set(x, 3, z, "torii_tie_post"); }
         for (let x = a + 1; x < b; x += 1) g.set(x, 3, z, "torii_tie");
@@ -868,6 +871,7 @@ export function build(plan) {
       if (!(x === 0 || z === 0 || x === W - 1 || z === D - 1) || Math.abs(x - px) <= 1 && z === D - 1) continue;
       if (g.has(x, 0, z)) continue;
       const corner = (x === 0 || x === W - 1) && (z === 0 || z === D - 1);
+      if (s.modern) { g.set(x, 0, z, "azalea_leaves"); continue; } // a clipped hedge, not a fence
       if (low) { g.set(x, 0, z, corner || (x + z) % 4 === 0 ? s.post : `${s.wood}_fence${x === 0 || x === W - 1 ? "[north=true,south=true]" : "[east=true,west=true]"}`); if (corner || (x + z) % 4 === 0) g.set(x, 1, z, `${slab(s.wood)}[type=bottom]`); }
       else if (z === D - 1) { g.set(x, 0, z, wall(x, 0, z)); if (x % 2 === 0) g.set(x, 1, z, `${slab(s.baseCut)}[type=bottom]`); } // the side one watches from stays low
       else { g.set(x, 0, z, wall(x, 0, z)); g.set(x, 1, z, wall(x, 1, z)); if ((x + z) % 2 === 0) g.set(x, 2, z, wall(x, 2, z)); }
@@ -877,15 +881,22 @@ export function build(plan) {
   // ---- Trees where there is room, the front corners first ----
   const trees = parts.filter((p) => p.type === "tree");
   const want = trees.length ? trees : main && main.type !== "castle" ? [{ kind: s.tree }] : [];
-  // The lectern looks in over the south-west corner: no tree stands right in front of it.
-  const spots = [[18, 18], [3, 4], [18, 4], [3, 11], [18, 11], [11, 3]];
-  const at = (p) => ({ sw: [3, 13], se: [18, 18], nw: [3, 3], ne: [18, 3], west: [3, 10], east: [18, 11], north: [11, 3], south: [16, 18], center: [11, 11] })[p.at];
+  // The lectern looks in over the south-west corner, towards the north-east: trees stand at the back and on the east side
+  // first, and in the south-west only when the plan asks for it there.
+  const spots = [[18, 4], [3, 3], [18, 18], [11, 2], [18, 11], [3, 10]];
+  // When a wide main building leaves none of those, any free column along the edges: the east and the back first, never the
+  // south-west quarter before the lectern.
+  const rest = [];
+  for (let x = 1; x < W - 1; x += 1) for (let z = 1; z < D - 1; z += 1) if (!(x < 9 && z > 11)) rest.push([x, z]);
+  rest.sort((a, b) => b[0] - b[1] * 0.5 - (a[0] - a[1] * 0.5));
+  const at = (p) => ({ sw: [3, 9], se: [18, 18], nw: [3, 3], ne: [18, 3], west: [3, 10], east: [18, 11], north: [11, 3], south: [16, 18], center: [11, 11] })[p.at];
   let t = 0;
   for (const p of want) {
-    const list = [at(p), ...spots, [19, 2], [2, 2], [3, 17], [19, 14]].filter(Boolean); // the last: when a big house leaves only the front
+    // The last ones, when a big house leaves only the corners; never the south-west front, right before the lectern.
+    const list = [at(p), ...spots, [19, 2], [2, 2], [19, 14], [19, 19], ...rest].filter(Boolean);
     for (const [x, z] of list) {
       const box = [x - 1, z - 1, x + 1, z + 1];
-      if (!free(...box) || g.get(x, -1, z)?.match(/water|lava/)) continue;
+      if (!free(...box) || g.has(x, 0, z) || g.get(x, -1, z)?.match(/water|lava/)) continue;
       take(...box); t += 1;
       const yy = rockHeight && x >= (mainBox?.x0 ?? 99) - 2 && x <= (mainBox?.x1 ?? -99) + 2 && z >= (mainBox?.z0 ?? 99) - 2 && z <= (mainBox?.z1 ?? -99) + 2 ? rockHeight : 0;
       tree(g, x, yy, z, p.kind ?? s.tree, t);

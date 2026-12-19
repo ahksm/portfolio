@@ -394,6 +394,7 @@ body { --h: calc(var(--px) * 20); }
 /* "Are you sure you want to open the following website?" */
 .menu-ask { margin: auto; padding: 0 calc(var(--px) * 8); max-width: 100%; text-align: center; }
 .menu-ask .address { margin-top: calc(var(--px) * 12); overflow-wrap: anywhere; }
+.menu-ask .adult-text { max-width: calc(var(--px) * 260); margin-inline: auto; } /* the question of src/adult.js */
 .menu-ask .address:has(+ .menu-buttons) { margin-bottom: calc(var(--px) * 20); }
 .menu-ask .warning { margin: calc(var(--px) * 12) 0 calc(var(--px) * 20); color: #fcc; text-shadow: var(--px) var(--px) 0 #3f3333; }
 .menu-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--px) * 4); }
@@ -1267,5 +1268,6 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .build-prompt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .build-by { color: #a0a0a0; text-shadow: var(--px) var(--px) 0 #282828; }
 .build-row .button { flex: none; width: auto; padding: 0 calc(var(--px) * 5); }
+.build-row .build-like { color: #ff8a8a; text-shadow: var(--px) var(--px) 0 #3f1f1f; } /* the heart of the likes */
 .build-more, .build-confirm .button { display: block; margin: calc(var(--px) * 4) auto; }
 .build-confirm { text-align: center; padding: calc(var(--px) * 8); }

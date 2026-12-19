@@ -3,6 +3,7 @@
 // they rise on the plot, in this visitor's world only. A build can be added to, cleared and saved; saved ones make the
 // gallery: a board beside the plot and a screen, with a tab of its own for builds asked for by adults.
 //   game.builder: { show(plan, { instant }), clear(), ask(text), open() }
+import { adult } from "../adult.js";
 import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
 import { BUILDS } from "../places.js";
@@ -15,13 +16,13 @@ const TEXT = {
   title: { en: "AI Builder", ru: "ИИ-строитель" },
   builder: { en: "Builder", ru: "Строитель" },
   use: { en: "Ask the AI to build something", ru: "Попросить ИИ построить" },
-  intro: { en: "Describe a build in a few words. The AI makes a plan and the plot builds it. You can add to it and save it to the gallery.", ru: "Опишите постройку в паре слов. ИИ составит план, площадка построит. Потом можно дополнить и сохранить в галерею." },
+  intro: { en: "Describe a build in a few words. The AI makes a plan, and the build rises on the plot. Then you can add to it and save it to the gallery.", ru: "Опишите постройку в паре слов. ИИ составит план, и она вырастет на площадке. Потом её можно дополнить и сохранить в галерею." },
   note: { en: "The plan is made by an AI, it can get things wrong.", ru: "План составляет ИИ, он может ошибаться." },
-  example: { en: "a Japanese tea house", ru: "японский чайный домик" },
-  build: { en: "Build", ru: "Построить" }, add: { en: "Add to it", ru: "Дополнить" }, clear: { en: "Clear", ru: "Убрать" },
+  example: { en: "a Japanese tea house", ru: "японский чайный домик" }, addition: { en: "e.g. add a bridge and lanterns", ru: "например: добавь мост и фонари" },
+  build: { en: "Build", ru: "Построить" }, add: { en: "Add to it", ru: "Дополнить" }, clear: { en: "Clear", ru: "Очистить" },
   save: { en: "Save", ru: "Сохранить" }, saved: { en: "Saved", ru: "Сохранено" }, gallery: { en: "Gallery", ru: "Галерея" },
-  thinking: { en: "The AI is making a plan...", ru: "ИИ составляет план..." }, building: { en: "Building...", ru: "Строю..." },
-  done: { en: "Done. Click the lectern to add to it or save it.", ru: "Готово. Нажмите на пюпитр, чтобы дополнить или сохранить." },
+  thinking: { en: "The AI is making a plan…", ru: "ИИ составляет план…" }, building: { en: "Building…", ru: "Строю…" },
+  done: { en: "Done. Open the lectern to add to it or save it.", ru: "Готово. Чтобы дополнить или сохранить, откройте кафедру." },
   words: { en: "The AI did not answer, so this is built from the words of the request.", ru: "ИИ не ответил, поэтому построено по словам запроса." },
   refused: { en: "I won't build that.", ru: "Такое строить не буду." },
   adult: { en: "This request is for adults: in the gallery it will be only in the 18+ tab.", ru: "Запрос для взрослых: в галерее он будет только во вкладке 18+." },
@@ -30,9 +31,10 @@ const TEXT = {
   offline: { en: "The server is not answering.", ru: "Сервер не отвечает." },
   unsaved: { en: "Built from the words alone, so it can't be saved. Try again in a minute.", ru: "Построено без ИИ, такое не сохранить. Попробуйте через минуту." },
   savedTo: { en: "Saved to the gallery.", ru: "Сохранено в галерею." },
+  savedAdult: { en: "Saved, in the 18+ tab of the gallery: the AI found it is for adults.", ru: "Сохранено во вкладку 18+: ИИ решил, что это для взрослых." },
   newest: { en: "New", ru: "Новые" }, best: { en: "Best", ru: "Лучшие" }, adults: { en: "18+", ru: "18+" },
-  ask18: { en: "These builds were asked for by adults. Are you 18 or older?", ru: "Здесь постройки по запросам для взрослых. Вам есть 18?" },
-  yes: { en: "Yes, show them", ru: "Да, показать" },
+  hidden: { en: "Builds the AI found to be for adults. They are hidden in this browser.", ru: "Постройки, которые ИИ счёл взрослыми. В этом браузере они скрыты." },
+  reveal: { en: "Show", ru: "Показать" },
   empty: { en: "Nothing here yet", ru: "Пока пусто" }, more: { en: "More", ru: "Ещё" },
   show: { en: "Build it", ru: "Построить" }, go: { en: "Continue", ru: "Продолжить" },
   guest: { en: "guest", ru: "гость" },
@@ -61,7 +63,7 @@ const floorsWord = (n) => (settings.lang === "ru" ? `${n} ${n === 1 ? "этаж"
 
 /** One line about a plan, e.g. "Japanese: house 9×7, irimoya roof, tea room; pond; cherry tree". */
 export function describe(plan) {
-  const parts = plan.parts.map((part) => {
+  const said = plan.parts.map((part) => {
     if (part.type === "tree") return word("tree", part.kind);
     const bits = [word("type", part.type)];
     if (part.type === "house" || part.type === "atrium") bits[0] += ` ${part.w}×${part.d}`;
@@ -70,6 +72,8 @@ export function describe(plan) {
     if (part.room) bits.push(word("room", part.room));
     return bits.join(", ");
   });
+  // The same thing twice is said once, with a count: "cherry tree ×2".
+  const parts = [...new Set(said)].map((one) => { const n = said.filter((other) => other === one).length; return n > 1 ? `${one} ×${n}` : one; });
   const style = word("style", plan.style), ground = plan.ground ? ` (${word("ground", plan.ground)})` : "";
   return `${style[0].toUpperCase()}${style.slice(1)}${ground}: ${parts.join("; ")}`;
 }
@@ -200,9 +204,10 @@ export function builder(game) {
     if (!state.ticket) { say(pick(TEXT.unsaved), "red"); return false; }
     if (state.saved) return true;
     const answer = await call("/api/builds", { ticket: state.ticket, parent: state.parent ?? undefined, key: who.key || undefined });
+    if (answer?.status === 403) { say(pick(TEXT.refused), "red"); return false; }
     if (answer?.status !== 200) { say(pick(answer?.status === 429 ? TEXT.slow : TEXT.offline), "red"); return false; }
     state.saved = answer.data.id;
-    say(pick(TEXT.savedTo), "green");
+    say(pick(answer.data.adult ? TEXT.savedAdult : TEXT.savedTo), "green");
     refresh(true);
     return true;
   }
@@ -214,7 +219,7 @@ export function builder(game) {
     gui.open("builder");
   }
   gui.addScreen("builder", ({ el, button }) => {
-    const input = el("input", { className: "text-field build-field", type: "text", maxLength: LENGTH, placeholder: pick(TEXT.example), autocomplete: "off", spellcheck: false, enterKeyHint: "send", ariaLabel: pick(TEXT.title) });
+    const input = el("input", { className: "text-field build-field", type: "text", maxLength: LENGTH, placeholder: pick(state.plan ? TEXT.addition : TEXT.example), autocomplete: "off", spellcheck: false, enterKeyHint: "send", ariaLabel: pick(TEXT.title) });
     const lines = [...state.prompts.map((text, i) => el("p", { className: "build-said", textContent: `${i ? "+ " : ""}${text}` }))];
     if (state.plan) lines.push(el("p", { className: "build-plan", textContent: describe(state.plan) }));
     const go = button(pick(state.plan ? TEXT.add : TEXT.build), () => submit(), { className: "half" });
@@ -244,7 +249,7 @@ export function builder(game) {
 
   // ---------- The gallery ----------
 
-  let tab = "new", grown = false; // grown: the visitor has said they are 18 or older, for this visit
+  let tab = "new";
   const lists = { new: [], top: [], adult: [] }, more = { new: true, top: true, adult: true };
   async function page(which, from = 0) {
     const query = which === "adult" ? "adult=1" : `sort=${which}`;
@@ -282,18 +287,19 @@ export function builder(game) {
         heart, button(pick(TEXT.show), () => { gui.close(); rebuild(one.id); }, { className: "build-go" }), button(pick(TEXT.go), () => { rebuild(one.id, { continued: true }).then(() => gui.open("builder")); }, { className: "build-go" }));
     };
     const fill = () => {
-      if (tab === "adult" && !grown) {
-        list.replaceChildren(el("div", { className: "build-confirm" }, el("p", { textContent: pick(TEXT.ask18) }), button(pick(TEXT.yes), () => { grown = true; fill(); page("adult").then(fill); }, { className: "half" })));
+      // What is for adults stays hidden until this browser has said yes once (src/adult.js); the gallery is drawn again after it.
+      if (tab === "adult" && !adult()) {
+        list.replaceChildren(el("div", { className: "build-confirm" }, el("p", { textContent: pick(TEXT.hidden) }), button(pick(TEXT.reveal), () => gui.askAdult(null), { className: "half" })));
         return;
       }
       const all = lists[tab];
       list.replaceChildren(...(all.length ? all.map(row) : [el("div", { className: "row stat" }, el("span", { textContent: pick(TEXT.empty) }))]),
         ...(more[tab] && all.length >= PAGE ? [button(pick(TEXT.more), () => page(tab, all.length).then(fill), { className: "build-more" })] : []));
     };
-    const tabs = [["new", TEXT.newest], ["top", TEXT.best], ["adult", TEXT.adults]].map(([id, words]) => button(pick(words), () => { tab = id; mark(); fill(); if (id !== "adult" || grown) page(id).then((ok) => { if (ok && gui.screen === "gallery") fill(); }); }, { className: "tab" }));
+    const tabs = [["new", TEXT.newest], ["top", TEXT.best], ["adult", TEXT.adults]].map(([id, words]) => button(pick(words), () => { tab = id; mark(); fill(); if (id !== "adult" || adult()) page(id).then((ok) => { if (ok && gui.screen === "gallery") fill(); }); }, { className: "tab" }));
     const mark = () => tabs.forEach((one, i) => one.setAttribute("aria-pressed", String(["new", "top", "adult"][i] === tab)));
     mark(); fill();
-    if (tab !== "adult" || grown) page(tab).then((ok) => { if (ok && gui.screen === "gallery") fill(); });
+    if (tab !== "adult" || adult()) page(tab).then((ok) => { if (ok && gui.screen === "gallery") fill(); });
     return [
       el("h2", { className: "menu-title", textContent: pick(TEXT.gallery) }),
       el("div", { className: "menu-tabs" }, ...tabs),
@@ -314,8 +320,8 @@ export function builder(game) {
     const { at: place, yaw, width, height } = BUILDS.board;
     board = game.signs.write({ at: place, yaw, width, height, pad: 0.12, lines: () => {
       const rows = lists.new.slice(0, 5).map((one) => {
-        const text = one.prompts[0].length > 26 ? `${one.prompts[0].slice(0, 25)}…` : one.prompts[0];
-        return { text: `${text} — ${one.nick ?? pick(TEXT.guest)}`, size: 0.62, color: "#ffffff" };
+        const text = one.prompts[0].length > 24 ? `${one.prompts[0].slice(0, 23)}…` : one.prompts[0];
+        return { text: `${text} — ${one.nick ?? pick(TEXT.guest)}`, size: 0.7, color: "#ffffff" };
       });
       return [{ text: pick(TEXT.board), size: 1.1, color: "#ffe27a", gap: 2 }, ...(rows.length ? rows : [{ text: pick(TEXT.empty), size: 0.7, color: "#8a94a8" }])];
     } });

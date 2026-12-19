@@ -27,6 +27,8 @@ export const WARPS = [
     name: { en: "Hot Spring", ru: "Горячий источник" }, text: { en: "Warm water at the edge of the island, with foxes sitting in it.", ru: "Тёплая вода на краю острова, в ней сидят лисы." } },
   { id: "cinema", icon: "painting", feet: [-17, 49.5, -40], yaw: 90,
     name: { en: "Cinema", ru: "Кинозал" }, text: { en: "My watchlist: anime, series and films I've watched, am watching or plan to watch.", ru: "Мой вотчлист: аниме, сериалы и фильмы — что посмотрел, что смотрю и что в планах." } },
+  { id: "builds", icon: "brick", feet: [27, 48.5, -38], yaw: 218, pitch: -10,
+    name: { en: "AI Builder", ru: "ИИ-строитель" }, text: { en: "Tell the AI what to build and watch it rise on an empty plot. You can save it to the gallery.", ru: "Скажите ИИ, что построить, и смотрите, как это вырастет на пустой площадке. Постройку можно сохранить в галерею." } },
   { id: "parkour", game: true, icon: "feather", feet: [-21.6, 53.1, 17], yaw: 90,
     name: { en: "Parkour", ru: "Паркур" }, text: { en: "Forty jumps along the edge of the island and over the roofs to the tower, against the clock.", ru: "Сорок прыжков по краю острова и крышам до самой башни, на время." } },
   { id: "dropper", game: true, icon: "water_bucket", feet: [1, 45.5, -40], yaw: 180,
@@ -150,7 +152,7 @@ export const GUIDES = [
   { at: [-3, 50, -11], arrows: [ // on the plaza, where the bridge of the spawn comes down
     { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "parkour", yaw: 90, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } },
     { to: "tntrun", yaw: 270, up: 2.3125, long: 1.9, words: { en: "TNT Run, commits", ru: "TNT Run, коммиты" } }, { to: "range", yaw: 180, up: 2.3125, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
-    { to: "cats", yaw: 315, up: 1.875, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } }
+    { to: "cats", yaw: 315, up: 1.875, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } }, { to: "builds", yaw: 225, up: 1.875, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }
   ] },
   { at: [14, 35, 1], arrows: [ // at the foot of the stair into the station
     { to: "mine", yaw: 90, up: 2.3125, long: 1.9, words: { en: "Cart: experience", ru: "Вагонетка: опыт" } }, { to: "forge", yaw: 270, up: 2.3125, long: 1.6, words: { en: "Skills", ru: "Навыки" } },
@@ -349,6 +351,7 @@ export const REGIONS = [
   { id: "spawn", from: [-5, 51, -2], to: [7, 60, 10], name: { en: "in the pavilion where visitors arrive", ru: "в павильоне, где появляются посетители" } },
   { id: "parkour", from: [-28, 53, 14], to: [-21, 58, 20], name: { en: "at the start of the parkour", ru: "на старте паркура" } },
   { id: "course", from: [-48, 56, -16], to: [-8, 82, 34], name: { en: "up on the parkour course", ru: "наверху, на трассе паркура" } },
+  { id: "builds", from: [24, 30, -62], to: [48, 72, -36], name: { en: "on the plot of the AI builder, off the north-east edge of the winter square", ru: "на площадке ИИ-строителя, у северо-восточного края зимней площади" } },
   { id: "square", from: [-10, 47, -33], to: [24, 64, -11], name: { en: "on the winter square with the New Year tree", ru: "на зимней площади с ёлкой" } },
   { id: "north", from: [-14, 47, -70], to: [24, 70, -34], name: { en: "in the northern quarter (anime club, igloo, snowball range)", ru: "в северном квартале (аниме-клуб, иглу, снежный тир)" } },
   { id: "plaza", from: [-18, 47, -10], to: [18, 62, 16], name: { en: "on the plaza in the middle of the island, among the houses of the projects", ru: "на площади в центре острова, среди домов проектов" } }
@@ -359,5 +362,5 @@ export const REGIONS = [
 // a build; the board of the gallery (middle of its face, facing west); where one stands to watch.
 export const BUILDS = {
   corner: [27, 48, -62], size: [22, 24, 22], lectern: [26, 49, -40],
-  board: { at: [35.49, 50, -38.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 49.5, -38], yaw: 215, pitch: -12 }
+  board: { at: [35.49, 50, -38.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 48.5, -38], yaw: 218, pitch: -10 }
 };

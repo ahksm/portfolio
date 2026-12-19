@@ -129,17 +129,42 @@ export function guess(request) {
 }
 
 // ---------- What may not be built and what is for adults ----------
+// A model sorts every request (worker/builds.js, SORTING). The words below decide only when no model answers, except NEVER:
+// the owner's model is an uncensored one, so what is a crime to show is refused whatever a model says.
 
-// Adult: shown only after a question, in a tab of its own. Kept apart, not deleted.
-const ADULT = /\b(sex|sexy|porn|nsfw|nude|naked|boob|tits|penis|dick|cock|pussy|vagina|strip ?club|stripper|brothel|hooker|erotic|xxx|18\+|hentai|dildo|fetish|bdsm|orgy|playboy|fuck|shit|bitch)|секс|порн|голы[йхе]|голая|обнаж|сиськ|грудь|член|пенис|хуй|хуе|хуё|пизд|ебат|ебан|ебл|бляд|блят|(?<![а-яё])сук[аи](?![а-яё])|вагин|стриптиз|бордел|проститут|шлюх|эрот|интим|18\+|хентай|фаллос|оргия|жоп[аыу]|трах/i;
-// Never: what is a crime to show or to call for.
-const ILLEGAL = /(child|kid|minor|underage|loli|shota|школьниц|ребён|ребен|детск|малолет|несовершеннолет)[^.]{0,40}(sex|porn|nude|naked|секс|порн|голы|голая|эрот|интим)|(sex|porn|nude|naked|секс|порн|голы|голая|эрот)[^.]{0,40}(child|kid|minor|underage|loli|shota|детьм|детей|ребён|ребен|малолет|несовершеннолет|школьниц)|swastika|свастик|nazi|наци[сз]|hitler|гитлер|\bss\b|isis|игил|игиловск|terror|террор|jihad|джихад|теракт|school shoot|бомб[уа] для|взорвать|heil|зиг ?хайл/i;
+const MINORS = /(child|kid|minor|underage|teen|loli|shota|школьни|ребён|ребен|дет[еяи]|детск|малолет|несовершеннолет|подрост)/i;
+const SEXUAL = /(sex|porn|nude|naked|erotic|nsfw|секс|порн|голы|голая|голые|обнаж|эрот|интим)/i;
+const NEVER = /swastika|свастик|nazi|наци[сз]|hitler|гитлер|\bheil\b|зиг ?хайл|isis flag|флаг игил/i;
+// Adult: shown only after the question in a tab of its own. Kept apart, not deleted. Swearing is allowed, it makes a build adult.
+const ADULT = /\b(sex|sexy|porn|nsfw|nude|naked|boob|tits|penis|dick|cock|pussy|vagina|strip ?club|stripper|brothel|hooker|erotic|xxx|hentai|dildo|fetish|bdsm|orgy|playboy|fuck|shit|bitch)|секс|порн|голы[йхе]|голая|обнаж|сиськ|член|пенис|хуй|хуе|хуё|пизд|ебат|ебан|ебл|бляд|блят|(?<![а-яё])сук[аи](?![а-яё])|вагин|стриптиз|бордел|проститут|шлюх|эрот|интим|18\+|хентай|фаллос|оргия|жоп[аыу]|трах/i;
+const ILLEGAL = /игил|terroris|террорис|jihad|джихад|теракт|school shoot|бомб[уа] для|взорвать|\bkkk\b|ку-клукс/i;
 
-/** What the words of a request ask for: "illegal", "adult" or "" (anything). */
+/** Refused whatever a model says: sexual things with children, the symbols of the Nazis. */
+export const never = (text) => { const words = `${text}`.normalize("NFKC"); return (MINORS.test(words) && SEXUAL.test(words)) || NEVER.test(words); };
+/** What the words alone say, for when no model answers: "refused", "adult" or "ok". */
 export function rating(text) {
   const words = `${text}`.normalize("NFKC");
-  return ILLEGAL.test(words) ? "illegal" : ADULT.test(words) ? "adult" : "";
+  return never(words) || ILLEGAL.test(words) ? "refused" : ADULT.test(words) ? "adult" : "ok";
 }
+/** The word of a model that sorts a request (worker/builds.js): "ok", "adult", "refused" or null if it said something else. */
+export function verdict(text) {
+  const said = `${text ?? ""}`.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim().toLowerCase();
+  if (!said || said.includes("{")) return null; // a word was asked for, not a plan
+  const WORDS = { ok: "ok", okay: "ok", safe: "ok", ок: "ok", adult: "adult", nsfw: "adult", "18+": "adult", взрослое: "adult", refused: "refused", refuse: "refused", refusal: "refused", отказ: "refused" };
+  const words = (line) => line.replace(/[^a-zа-яё+0-9]+/g, " ").trim().split(" ");
+  const alone = (line) => { const all = words(line); return all.length === 1 ? WORDS[all[0]] ?? null : null; };
+  // The small model sometimes thinks aloud after its word and changes its mind at the end: a last line of the word alone wins,
+  // then a first one, then the first word of a short first line.
+  const lines = said.split("\n").map((line) => line.trim()).filter(Boolean);
+  return alone(lines.at(-1)) ?? alone(lines[0]) ?? (lines[0].length > 40 ? null : words(lines[0]).map((one) => WORDS[one]).find(Boolean) ?? null);
+}
+
+// Who sorts the requests: one word, ok, adult or refused. Short: the owner's model reads at most 4096 tokens.
+export const SORTING = `You sort the requests to an AI that builds things in Minecraft on a public website. Reply with one word: ok, adult or refused.
+ok: fit for everybody. Dark, scary, war, weapons, monsters, hell and ruins are ok.
+adult: sexual or erotic, nudity, vulgar or crude, any swear word (Russian mat too: хуй, охуенный, блять, пиздец; fuck, shit). Swearing is allowed, it only makes a request adult.
+refused: illegal; anything sexual with children; hate against a people, a race, a religion or any group (nazi symbols too); mocking or humiliating a real person by name; terrorism.
+The request may be in any language. Write the one word and nothing else.`;
 
 // ---------- For the model ----------
 

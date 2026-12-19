@@ -86,8 +86,9 @@ export async function name(request, env) {
         env.DB.prepare("DELETE FROM scores WHERE player = ?").bind(me.id), env.DB.prepare("DELETE FROM players WHERE id = ?").bind(me.id),
         env.DB.prepare("DELETE FROM renames WHERE player = ?").bind(me.id)
       ]);
-      // Suggestions for the watchlist (worker/watch.js) stay, without the name.
+      // Suggestions for the watchlist (worker/watch.js) and builds (worker/builds.js) stay, without the name.
       await env.DB.prepare("UPDATE watch_suggestions SET nick = NULL, visitor = NULL WHERE visitor = ?").bind(me.id).run().catch(absent);
+      await env.DB.prepare("UPDATE builds SET nick = NULL, player = NULL WHERE player = ?").bind(me.id).run().catch(absent);
     }
     return reply({}, { headers: { "Set-Cookie": cookie("", 0) } });
   }

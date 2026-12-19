@@ -12,8 +12,9 @@ const OWN = "own", QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26
 // Qwen and Gemma together stay below the free 10,000 neurons a day: a reply costs about 125 with Qwen and 27 with Gemma.
 const DAILY = { qwen: 40, cloud: 200, all: 1500, visit: 120 };
 const PATIENCE = 4500, LIMIT = 13000; // ms: before Gemma is asked as well; before the visitor hears nothing more
+// Snow is the island's usual weather and goes without saying: named in every note, it was in a third of the answers.
 const NOW = [
-  { day: "it is day", sunset: "the sun is going down", night: "it is night" }, { clear: "clear sky", snow: "it snows", thunder: "a thunderstorm" },
+  { day: "it is day", sunset: "the sun is going down", night: "it is night" }, { clear: "clear sky, no snow", snow: "", thunder: "a thunderstorm" },
   { home: "you are at your place", follow: "you go along with the visitor", stay: "you wait where the visitor told you to", away: "you have gone away and hear the visitor from afar ([come] brings you back)", lead: "you are showing the visitor the way" }
 ];
 const HISTORY = 8, LENGTH = 300, HERE = 360; // characters of the note about the place: about 120 tokens of the 4096 of the own model
@@ -67,14 +68,14 @@ export function tidy(text, who, question, lang) {
   // Without stage directions: *turns away*.
   let line = plain(parts.join("\n\n").replace(/(?<!\*)\*[^*\n]*\s[^*\n]*\*(?!\*)[ \t]*(?=\n|$)/g, "")).replace(/(?<!\d)[*_`#]+(?=\S)|(?<=\S)[*`]+(?!\d)/g, "");
   line = line.replace(/^\((?=[^()]*\b(?:Russian|English|visitor|user|language|answer|reply)\b)[^()]*\)\s*/i, "");
-  for (const name of Object.values(PEOPLE[who].name)) if (line.startsWith(`${name}:`)) line = line.slice(name.length + 1).trim();
+  for (const name of Object.values(PEOPLE[who].name)) if (line.startsWith(`${name}:`) || (name.includes(" ") && line.startsWith(`${name} `) && /^\p{Lu}/u.test(line.slice(name.length + 1)))) line = line.slice(name.length + 1).trim();
   line = line.replace(/^["“«](.*)["”»]$/, "$1").replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, "");
   // Addresses that are not on the site are not to be trusted.
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   // Its instructions. The headings only in capitals: "here is what you can do" is an answer.
   if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters/i.test(line)) return "";
-  if (/\ba visitor (?:asks|asked|says|wants|writes|is)\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
+  if (/\ba visitor (?:asks|asked|says|wants|writes|is)\b|\b(?:asks|asked) for a joke\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
   line = line.replace(/\s*Answer in the language of the [^.]*\.?/gi, " ").replace(/ {2,}/g, " ").trim(); // the note before the message, said again
   // It thinks aloud, or says the question again and starts anew: what came before that can stay.
   const aloud = [/\b(?:let me (?:think|reconsider|redo|rethink|fix)|(?:wait|hmm|actually),? let me|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|I should|so the (?:natural )?(?:response|answer))\b|\blet me (?:check|count)[:.…]|\bthat'?s (?:one|two|three) (?:short )?sentences?\b|\bfits (?:the )?character\b|\bno brackets needed\b|\b(?:the character limit is|under) 180 characters|\btoo long\. (?:trim|shorter|cut)\b|(?<!\p{L})(?:нужно ответить|ответ должен)(?!\p{L})/iu.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);

@@ -10,7 +10,7 @@ import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
 import { settings } from "../settings.js";
 import { createWay } from "../way.js";
-import { hush, prime, speak } from "../speech.js";
+import { hush, prime, speak, speaking } from "../speech.js";
 import { tour } from "./tour.js";
 
 const NAME = { en: "Allay", ru: "Тихоня" };
@@ -44,18 +44,20 @@ export function companion(game) {
   const title = (one) => one.warp?.name ?? game.sections.find((s) => s.id === one.id).title;
   const AHEAD = 5; // blocks between the visitor and the allay on the way
   const way = createWay(world);
-  // Its words go to the chat, and are said aloud too where the browser can speak, the voice is on and no menu or page is
-  // open. The volume of the sounds applies to it.
+  // Its words go to the chat, and are said aloud too where there is a good voice (src/speech.js), the voice is on and no menu
+  // or page is open. The volume of the sounds applies to it.
   let quietAt = 0; // when it will have said its last words
   function say(text) {
     game.say(pick(NAME), text);
     quietAt = performance.now() + 1200 + text.length * 75;
-    if (settings.voice !== "off" && !game.gui.screen && !reader.open) speak(text, { lang: settings.lang, volume: game.audio.muted ? 0 : settings.sound, pitch: 1.3, rate: 1.05 });
+    if (settings.voice !== "off" && !game.gui.screen && !reader.open) speak(text, { audio: game.audio });
   }
   // Safari lets a page speak only after it has spoken in a click, and "Singleplayer" is one.
   game.on("entered", () => { if (settings.voice !== "off") prime(); });
   game.onFrame(() => {
-    if (quietAt && (game.gui.screen || reader.open || away || settings.voice === "off" || document.hidden)) { hush(); quietAt = 0; }
+    // Its answers in the chat (talk.js) are hushed by a menu, a page or the voice switched off as well, not by its being away.
+    const stop = game.gui.screen || reader.open || settings.voice === "off" || document.hidden;
+    if ((quietAt && (stop || away)) || (stop && speaking())) { hush(); quietAt = 0; }
     // It thinks only where it can be seen (entities.js): after a long teleport it would be left behind for good.
     if (!away && !gone && leaving <= 0 && mood !== "stay" && settings.allay !== "off" && pos.distanceTo(player.pos) > 40) { pos.copy(beside(side)); goal.copy(pos); speed.set(0, 0, 0); }
   });

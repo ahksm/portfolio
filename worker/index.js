@@ -8,6 +8,7 @@ import { OwnModel, line } from "./own.js";
 import { playlist, refresh } from "./playlist.js";
 export const PLAYLIST_CRON = "*/20 * * * *";
 import { pages as renames } from "./rename.js";
+import { forgetVoices, speak } from "./speak.js";
 import { talk } from "./talk.js";
 import { forget, visit } from "./visits.js";
 import { suggest, suggested, sweep, pages as watch } from "./watch.js";
@@ -67,7 +68,7 @@ export default {
       return request.method === "GET" ? suggested(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
     if (pathname === "/api/builds" || pathname.startsWith("/api/builds/")) return builds(request, env, ctx);
-    const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score, "/api/watch/suggest": suggest, "/api/plan": plan }[pathname];
+    const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score, "/api/watch/suggest": suggest, "/api/plan": plan, "/api/speak": speak }[pathname];
     if (post) {
       if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
       // Only from the pages of this site.
@@ -84,6 +85,6 @@ export default {
   },
   scheduled(controller, env, ctx) {
     if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env)); return; }
-    ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env)]));
+    ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env), forgetVoices(env)]));
   }
 };

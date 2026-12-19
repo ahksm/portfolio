@@ -62,7 +62,7 @@ export function talk(game) {
         talk.push({ me: false, text: answer + deeds.map((deed) => ` [${deed.join(" ")}]`).join("") });
         gui.chat(`<${name}> `, ...parts(answer));
         // The allay is the guide that speaks aloud (companion.js), so its written answers are spoken too.
-        if (who.id === "allay" && settings.voice !== "off" && !gui.screen) speak(answer.replace(/\/(tp|project) [a-z-]+/g, ""), { lang: settings.lang, volume: game.audio.muted ? 0 : settings.sound, pitch: 1.3, rate: 1.05 });
+        if (who.id === "allay" && settings.voice !== "off" && !gui.screen) speak(answer, { audio: game.audio });
         who.mob?.answer?.();
         const place = who.id === "allay" && answer.match(/\/tp ([a-z]+)/); // it does not only talk about a place, it flies there
         if (place) game.companion.follow(place[1]);

@@ -1,4 +1,4 @@
-// Tries the Worker's talk, visits, playlist, the owner's signed pages, the watchlist suggestions and what the AI makes of
+// Tries the Worker's talk, the allay's voice, visits, playlist, the owner's signed pages, the watchlist suggestions and what the AI makes of
 // nicknames in Node: the database is SQLite in memory, the models, Telegram and Yandex are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
@@ -18,6 +18,8 @@ import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
 import { SORTING, never, rating as sorted, verdict as sorting } from "../src/plan.js";
+import { DAILY, VOICES, forgetVoices } from "../worker/speak.js";
+import { languageOf, speakable } from "../src/speakable.js";
 
 function database() {
   const db = new DatabaseSync(":memory:");
@@ -693,6 +695,72 @@ const tests = {
     assert.equal((await call(env, post("/api/plan", { prompts: "дом" }))).status, 400);
     assert.deepEqual(requests(["  a\n b ", 5, "", ..."cdefg"]), ["a b", "c", "d", "e", "f", "g"]); assert.equal(requests([" "]), null);
     assert.equal((await call({ AI: env.AI }, new Request("https://akasymov.com/api/builds"))).status, 503);
+  },
+  "the allay's words are made ready for a voice"() {
+    const cases = [
+      ["Пойдёмте к коммитам, /tp commits 🎉 [lead commits]", "Пойдёмте к коммитам."],
+      ["**Важно**: пишите в Telegram @itskasy или на akasymov.com, https://t.me/itskasy", "Важно: пишите в Телеграм или на Акасымов."],
+      ["Портал в 2011-й. Зайдёте — и остров станет как Minecraft 2011 года.", "Портал в две тысячи одиннадцатый. Зайдёте — и остров станет как Майнкрафт две тысячи одиннадцатого года."],
+      ["к 2025 году, в 90-х, 90-е, в 1990 году", "К две тысячи двадцать пятому году, в девяностых, девяностые, в тысяча девятьсот девяностом году."],
+      ["Их 10 по острову, 21 неделя, 1 место, 40 прыжков; 2 бота, в 3 домах, до 50%, 50%", "Их десять по острову, двадцать одна неделя, одно место, сорок прыжков. 2 бота, в 3 домах, до 50%, пятьдесят процентов."],
+      ["Конечно! Вот что тут есть: - Sorevis - Ayalito - Genesis", "Конечно!"],
+      ["Sure! Here they are:\n1. Sorevis\n2. Ayalito", "Sure!"],
+      ["The portal to 2011, since 2005; 4 years, 1st place, 21st, the 1990s, 1,500 users, 3.5 stars, 50%, UTC+5.", "The portal to twenty eleven, since two thousand five. Four years, first place, twenty-first, the nineteen nineties, fifteen hundred users, three point five stars, fifty percent, UTC plus five."],
+      ["That's akasymov, the owner. Type /tp projects or visit sorevis.com/en!", "That's akasymov, the owner. Type or visit sorevis!"],
+      ["Salom! Bu orol akasymov tomonidan qurilgan.", ""], ["Сәлем, қалайсыз?", ""], ["🎉🎉", ""], ["1. Sorevis 2. Ayalito", ""]
+    ];
+    for (const [text, said] of cases) { const out = speakable(text); assert.equal(out, said, text); assert.equal(speakable(out, languageOf(text) ?? "en"), out, `again: ${out}`); }
+    const long = speakable(`Я Тихоня. ${"Очень длинное предложение, которое идёт и идёт, ".repeat(10)}и кончается.`);
+    assert.equal(long, "Я Тихоня.", "a few sentences, no more");
+  },
+  async "the allay's voice: voiced once, kept, limited"() {
+    const real = { caches: globalThis.caches, warn: console.warn };
+    const MP3 = new Uint8Array(3000).fill(7); MP3.set([0x49, 0x44, 0x33]);
+    const ai = (answer = () => new ReadableStream({ start(c) { c.enqueue(MP3); c.close(); } })) => ({ calls: [], async run(model, input) { this.calls.push([model, input]); return answer(); } });
+    const env = { AI: ai(), DB: database() };
+    const ask = (body, headers) => call(env, post("/api/speak", body, headers));
+    const fresh = () => { globalThis.caches = { default: edgeCache() }; };
+    try {
+      console.warn = () => {};
+      fresh();
+      assert.deepEqual([(await ask({ text: "Это Тихоня.", lang: "ru" })).status, env.AI.calls.length], [404, 0], "no Russian voice: the page uses the browser's");
+      const line = "The cat café. Give a cat a fish from the bowl and it will follow you. 🐟 /tp cats";
+      const first = await ask({ text: line, lang: "en" });
+      assert.equal(first.status, 200); assert.equal(first.headers.get("Content-Type"), "audio/mpeg");
+      assert.deepEqual(new Uint8Array(await first.arrayBuffer()), MP3);
+      assert.deepEqual(env.AI.calls, [[VOICES.en.model, { text: "The cat café. Give a cat a fish from the bowl and it will follow you.", speaker: "luna", encoding: "mp3" }]]);
+      const row = env.DB.db.prepare("SELECT lang, text, length(audio) AS size FROM voices").all();
+      assert.deepEqual(plain(row), [{ lang: "en", text: "The cat café. Give a cat a fish from the bowl and it will follow you.", size: 3000 }]);
+      // The same words again, written a little otherwise: from the data centre's cache, then from D1 in another one.
+      assert.deepEqual(new Uint8Array(await (await ask({ text: "The cat café.  Give a cat a fish from the bowl and it will follow you!!".replace("!!", "."), lang: "en" })).arrayBuffer()), MP3);
+      fresh();
+      assert.deepEqual(new Uint8Array(await (await ask({ text: line, lang: "en" })).arrayBuffer()), MP3);
+      assert.equal(env.AI.calls.length, 1, "voiced once");
+      // Limits: per address for new lines only, and a day's characters; what is kept is still given.
+      const limited = { ...env, SPEAK_LIMIT: { limit: async () => ({ success: false }) } };
+      assert.equal((await call(limited, post("/api/speak", { text: "Teleporting you to Sorevis.", lang: "en" }))).status, 429);
+      assert.equal((await call(limited, post("/api/speak", { text: line, lang: "en" }))).status, 200);
+      const said = env.DB.db.prepare("SELECT SUM(LENGTH(text)) AS n FROM voices").get().n; // room for 30 more characters today
+      env.DB.db.prepare("INSERT INTO voices (key, lang, text, audio, made, used) VALUES ('x', 'en', ?, x'00', ?, ?)").run("a".repeat(DAILY - said - 30), Date.now(), Date.now());
+      const enough = await ask({ text: "Teleporting you to the tower, the top of it, where the contacts are.", lang: "en" });
+      assert.deepEqual([enough.status, (await enough.json()).error], [429, "enough for today"]);
+      assert.equal((await ask({ text: "Teleporting you to Sorevis.", lang: "en" })).status, 200, "a short one still fits");
+      // Words that are not English, nothing to say, no Origin, no POST, a voice that answers with no audio.
+      assert.equal((await ask({ text: "Salom! Bu orol qurilgan.", lang: "en" })).status, 400);
+      assert.equal((await ask({ text: "🎉 /tp cats", lang: "en" })).status, 400);
+      assert.equal((await ask({ text: 5, lang: "en" })).status, 400);
+      assert.equal((await ask({ text: line, lang: "en" }, { Origin: "https://evil.example" })).status, 403);
+      assert.equal((await call(env, new Request("https://akasymov.com/api/speak"))).status, 405);
+      fresh();
+      const broken = { AI: ai(() => ({ error: "busy" })), DB: database() };
+      assert.equal((await call(broken, post("/api/speak", { text: line, lang: "en" }))).status, 503);
+      assert.equal(broken.DB.db.prepare("SELECT COUNT(*) AS n FROM voices").get().n, 0, "nothing kept that is not audio");
+      // Lines nobody has heard for three months go.
+      env.DB.db.prepare("UPDATE voices SET used = ? WHERE key = 'x'").run(Date.now() - 100 * 24 * 3600 * 1000);
+      await forgetVoices(env);
+      assert.deepEqual(env.DB.db.prepare("SELECT key FROM voices").all().map(({ key }) => key).includes("x"), false);
+      assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM voices").get().n, 2);
+    } finally { globalThis.caches = real.caches; console.warn = real.warn; }
   },
   "the words of a model that sorts are read, the rest is not taken for a word"() {
     for (const [said, word] of [["ok", "ok"], ["Adult.", "adult"], ["**refused**", "refused"], ["Answer: adult", "adult"], ["<think>hm</think>OK", "ok"], ["Отказ", "refused"], ["18+", "adult"]]) assert.equal(sorting(said), word, said);

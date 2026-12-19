@@ -869,7 +869,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   function glassBlock(type, i, x, y, z) {
     for (const f of GLASS_FACES) {
       const next = at(i + STEP[f.dir]);
-      if (next?.glass || next?.pane || next?.opaque) continue;
+      if (next?.glass || next?.opaque) continue; // a pane is a thin sheet: the face behind it is seen round it
       const same = (v, s) => cells[i + s * (v[0] + v[2] * sx + v[1] * layerSize)] === cells[i];
       const mask = (same(f.u, -1) ? 0 : 1) | (same(f.u, 1) ? 0 : 2) | (same(f.v, -1) ? 0 : 4) | (same(f.v, 1) ? 0 : 8);
       emit(f, type.ctm, type, x, y, z, 3, mask);
@@ -917,9 +917,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     const i = index(x, y, z), changed = overlay.get(i);
     return changed === undefined ? at(i) : changed;
   };
-  // Can an eye at a see the point b? Whole opaque blocks hide it, and so do stairs, slabs and doors where the line
-  // goes through their boxes; glass, leaves and furniture do not. The cells of a and b themselves do not count.
-  const sightBox = (type) => (type.sight ??= type.opaque ? 2 : type.stopsLight || /_door$|_trapdoor$/.test(type.name) ? 1 : 0);
+  // Can an eye at a see the point b? Whole opaque blocks hide it, and so do the boxes of stairs, slabs, doors, paper walls,
+  // windows, chests of drawers and every other part painted without holes that is wide in two directions. Glass, water,
+  // leaves, plants, fences and thin posts do not. The cells of a and b themselves do not count.
+  const wide = (box) => { const [p, q] = [box[3] - box[0], box[4] - box[1], box[5] - box[2]].sort((m, n) => n - m); return p >= 0.75 && q >= 0.45; };
+  const sightBox = (type) => (type.sight ??= type.opaque ? 2
+    : type.stopsLight || /_door$|_trapdoor$/.test(type.name) ? type.boxes
+    : type.glass || type.pane || type.fluid || type.leaves || isPlant(type.name) || /_fence$|_fence_gate$|_wall$/.test(type.name) || !type.quads.length ? 0
+    : type.quads.every((q) => layers.info.get(q.tex)?.alpha === "solid") ? type.boxes.filter(wide) : 0);
   function crosses(boxes, cell, a, d) {
     for (const box of boxes) {
       let near = 0, far = 1;
@@ -944,7 +949,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       const type = typeAt(cell[0], cell[1], cell[2]);
       if (!type) continue;
       const kind = sightBox(type);
-      if (kind === 2 || (kind === 1 && crosses(type.boxes, cell, a, d))) return false;
+      if (kind === 2 || (kind && kind.length && crosses(kind, cell, a, d))) return false;
     }
     return true;
   }

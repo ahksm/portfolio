@@ -57,16 +57,20 @@ export function createReader({ camera, renderer, sections, touch, hooks, sees = 
   // A tag shows only where its creature or place could be seen: not through walls, roofs or floors. Where two of them
   // would cross on the screen, the nearer one stays; towards the end of its range a tag fades.
   function shown(sprite) { for (let o = sprite.parent; o; o = o.parent) if (!o.visible) return false; return true; }
-  const eye = new THREE.Vector3(), foot = new THREE.Vector3();
+  const eye = new THREE.Vector3(), foot = new THREE.Vector3(), side = new THREE.Vector3();
   let clock = 0;
-  // Two lines from the eye: to the tag, lowered out of a ceiling it sticks in, and to the middle of what wears it.
+  // Lines from the eye to the middle and both ends of the tag, lowered out of a ceiling it sticks in, and to the middle of
+  // what wears it. One free line is enough: a tag half behind a corner stays.
   function inSight(tag) {
     const { x, y, z } = tag.sprite.getWorldPosition(eye), { x: ex, y: ey, z: ez } = camera.position;
+    // A point inside a wall is not seen either (the allay flies through them).
+    const open = (px, py, pz) => !opaqueAt(px, py, pz) && sees(ex, ey, ez, px, py, pz);
     let top = y;
     while (opaqueAt(x, top, z) && top > y - 2) top -= 0.5;
-    if (sees(ex, ey, ez, x, top, z)) return true;
+    side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(tag.sprite.scale.x * 0.4);
+    for (const s of [0, 1, -1]) if (open(x + side.x * s, top + side.y * s, z + side.z * s)) return true;
     tag.sprite.parent.getWorldPosition(foot);
-    return sees(ex, ey, ez, foot.x, foot.y + tag.y * 0.45, foot.z);
+    return open(foot.x, foot.y + tag.y * 0.45, foot.z);
   }
   function updateTags(delta) {
     clock += delta;
@@ -89,9 +93,14 @@ export function createReader({ camera, renderer, sections, touch, hooks, sees = 
     for (const tag of [...tags].sort((a, b) => a.distance - b.distance)) {
       const { sprite, box, distance, range } = tag;
       const near = box && !open && distance > 1.2 && distance < range && shown(sprite);
-      // Asked again every few frames, each tag at its own time; one that has just come near is asked at once.
-      if (!near) tag.look = 0;
-      else if (clock >= tag.look) { tag.seen = inSight(tag); tag.look = clock + 0.12 + Math.random() * 0.08; }
+      // Asked again every few frames, each tag at its own time; one that has just come near is asked at once. It goes
+      // only when two answers in a row say so, so that a line grazing the edge of a wall does not make it blink.
+      if (!near) { tag.look = 0; tag.seen = tag.missed = false; } else if (clock >= tag.look) {
+        const now = inSight(tag);
+        tag.seen = now || (tag.seen && !tag.missed);
+        tag.missed = !now;
+        tag.look = clock + 0.12 + Math.random() * 0.08;
+      }
       const free = near && tag.seen && !drawn.some((b) => box[0] < b[1] && box[1] > b[0] && box[2] < b[3] && box[3] > b[2]);
       if (free) drawn.push(box);
       const want = free ? Math.min(1, (range - distance) / Math.min(3, range * 0.25)) : 0;

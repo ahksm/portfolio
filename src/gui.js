@@ -723,8 +723,9 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   const playButton = $("#play-button");
   playButton.onclick = () => { click(); chose("game"); play(); };
-  // The two answers to the first question; the one taken last time comes first, the other is still a tap away.
-  $("#title-choice").classList.toggle("simple-first", lastChoice() === "simple");
+  // The two answers to the first question; the one taken last time comes first, the other is still a tap away. Moved in
+  // the page rather than by CSS, so that Tab goes in the order one sees.
+  if (lastChoice() === "simple") $("#title-choice").prepend($("#simple-button").parentNode);
   function worldState(text) {
     playButton.dataset.t = text;
     playButton.textContent = t(text);

@@ -295,7 +295,6 @@ body { --h: calc(var(--px) * 20); }
   width: var(--choice);
   margin: 0 calc((var(--px) * 200 - var(--choice)) / 2) calc(var(--px) * 3);
 }
-.title-choice.simple-first { flex-direction: row-reverse; } /* chosen last time (src/simple-view.js) */
 .choice { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--px); }
 .choice .button { width: 100%; }
 .choice-hint { max-width: 100%; padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); color: #e0e0e0; text-align: center; text-wrap: balance; }
@@ -959,19 +958,29 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 
 /* ---------- The way to the simple view (src/features/simple.js) ----------
    Top left, where apps keep the way back: clear of the hotbar, the chat, the thumbs, the buttons of the top edge, the
-   toasts at the right and the music at the bottom right. Above the menus, so that after Esc it is still where it was. */
+   toasts at the right and the music at the bottom right. Above the menus, so that after Esc it is still where it was.
+   The offer hangs right under the button, however many lines the button takes. */
 body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px) * 16); }
 .touch { --corner-top: max(6px, var(--top)); --corner-h: max(var(--px) * 16, 44px); }
 .beta { --corner-top: calc(var(--top) + var(--px) * 13); } /* under the name of the old version */
 @media (orientation: portrait) { .touch.beta { --corner-top: calc(var(--top) + var(--px) * 22); } } /* two lines there */
-.simple-corner {
-  --h: var(--corner-h);
+.simple-box {
   position: fixed;
   z-index: 52;
   top: var(--corner-top);
   left: calc(var(--left) + var(--px) * 2);
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--px) * 3);
+  pointer-events: none;
+}
+.simple-box > * { pointer-events: auto; }
+.simple-corner {
+  --h: var(--corner-h);
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: calc(var(--px) * 4);
   width: auto;
   max-width: calc(var(--cx) - var(--px) * 4);
@@ -980,17 +989,23 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 /* While the game holds the cursor a click cannot reach the button: the key that frees it. */
 .simple-corner kbd { display: none; padding: 0 var(--px); background: rgba(0, 0, 0, 0.45); color: #c8c8c8; font: inherit; text-shadow: var(--px) var(--px) 0 #282828; }
 .locked .simple-corner kbd { display: inline; }
-/* Left of the chat and pause buttons, which take 66px either side of the middle at most. */
-.touch .simple-corner { left: max(10px, var(--left)); max-width: calc(var(--cx) - 66px - max(10px, var(--left))); padding: 0 calc(var(--px) * 2); }
+/* Left of the chat and pause buttons, each 18 sprite pixels and 6px wide (src/touch.js). Where even that is too narrow,
+   an upright small phone, the words take two lines rather than lose their end. */
+.touch .simple-box { left: max(10px, var(--left)); }
+.touch .simple-corner {
+  height: auto;
+  min-height: var(--h);
+  max-width: calc(var(--cx) - var(--dot, 2px) * 18 - 12px - max(10px, var(--left)));
+  padding: var(--px) calc(var(--px) * 2);
+  line-height: calc(var(--px) * 8);
+  white-space: normal;
+  text-align: center;
+}
 /* Menus and the open chat of a phone have the screen to themselves; the pause menu has the same button. */
-.touch:is(.in-menu, .chatting) :is(.simple-corner, .simple-offer) { visibility: hidden; }
+.touch:is(.in-menu, .chatting) .simple-box { visibility: hidden; }
 
-/* Once a visit, to whoever seems lost: under the corner button, in the white of the game's tutorial hints. */
+/* Once a visit, to whoever seems lost, in the white of the game's tutorial hints. */
 .simple-offer {
-  position: fixed;
-  z-index: 53;
-  top: calc(var(--corner-top) + var(--corner-h) + var(--px) * 3);
-  left: calc(var(--left) + var(--px) * 2);
   width: min(var(--px) * 232, 100vw - var(--left) - var(--right) - var(--px) * 4); /* both buttons in one row where there is room */
   padding: calc(var(--px) * 4) calc(var(--px) * 5) calc(var(--px) * 5);
   border: calc(var(--px) * 3) solid transparent;
@@ -1006,7 +1021,8 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .simple-offer .text { margin: calc(var(--px) * 2) 0 calc(var(--px) * 6); }
 .simple-offer-buttons { display: flex; flex-wrap: wrap; gap: calc(var(--px) * 4); }
 .simple-offer .button { flex: 1 1 auto; width: auto; padding: 0 calc(var(--px) * 3); color: #fff; text-shadow: var(--px) var(--px) 0 #3f3f3f; }
-.touch .simple-offer { left: max(10px, var(--left)); width: min(var(--px) * 232, 100vw - 20px); }
+.touch .simple-offer { width: min(var(--px) * 232, 100vw - 20px); }
+.touch .simple-offer .button { --h: max(var(--px) * 20, 44px); } /* a finger */
 @media (prefers-reduced-motion: reduce) { .simple-offer { transition: none; } }
 
 /* ---------- The player of the music room (src/features/playlist.js) ----------
@@ -1213,6 +1229,9 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
   .menu[data-screen="advancements"] .menu-title,
   .adv-tab { display: none; }
 }
+/* The lowest windows (a small phone sideways) have no room for the line about the owner under the two answers and their
+   hints: it would cover the version and the credits. The simple view starts with it. */
+@media (max-height: 339px) { .title-about { display: none; } }
 
 /* A pause menu that would run off the window (gui.js marks it): the layout of low windows, and there without its heading. */
 .menu.tight .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
@@ -1235,7 +1254,6 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
   .title-buttons { width: var(--wide); }
   /* One answer above the other, each across the whole width. */
   .title-choice { --choice: var(--wide); flex-direction: column; gap: calc(var(--px) * 6); margin: 0 0 calc(var(--px) * 2); }
-  .title-choice.simple-first { flex-direction: column-reverse; }
   .title-buttons .half { width: calc(50% - var(--px) * 2); }
   /* The language beside the two shortest words, which still fit beside it. */
   .title-buttons .icon-button { position: relative; left: auto; }

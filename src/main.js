@@ -23,6 +23,7 @@ import { progress } from "./progress.js";
 import { createReader } from "./reader.js";
 import { onChange, setSetting, settings } from "./settings.js";
 import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
+import { lastChoice } from "./simple-view.js";
 import { stay } from "./stay.js";
 import { createTouch, onTap } from "./touch.js";
 import { who } from "./who.js";
@@ -406,9 +407,10 @@ function enterWorld() {
   emit("entered");
 }
 // After a reload: the place, and the game menu as after Esc; "Back to Game" goes on. Only for whoever has a name,
-// so that a new browser still meets the question about it first.
+// so that a new browser still meets the question about it first, and not for whoever left for the simple view: they
+// meet the title screen's question again, the simple view first.
 function resume() {
-  if (!place.saved || !who.name || !gui.atTitle) return false;
+  if (!place.saved || !who.name || !gui.atTitle || lastChoice() === "simple") return false;
   gui.close();
   playerView = null;
   place.put(place.saved);

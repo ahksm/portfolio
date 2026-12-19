@@ -14,8 +14,8 @@ const TEXT = {
     ru: ["Можно и без игры", "Проекты, опыт и контакты есть и на обычной странице."]
   },
   slow: {
-    en: ["The game is slow here", "This device struggles with it. Everything is also on one simple page."],
-    ru: ["Игре здесь тяжело", "Это устройство с ней не справляется. Всё то же есть на обычной странице."]
+    en: ["The game is slow here", "It is heavy for this device. Everything is also on one simple page."],
+    ru: ["Игра тормозит", "Для этого устройства она тяжёлая. Всё то же есть на обычной странице."]
   },
   go: { en: "Simple view", ru: "Посмотреть без игры" },
   stay: { en: "Keep playing", ru: "Играть дальше" }
@@ -41,8 +41,10 @@ export function simpleView(game) {
 
   // With the cursor caught by the game a click cannot reach it: the key that frees the cursor stands beside the word.
   const word = el("span"), key = el("kbd", { textContent: "Esc" });
-  const corner = el("a", { className: "button simple-corner", href: simplePage(), hidden: true, onclick: leave }, word, key);
-  document.body.append(corner);
+  const corner = el("a", { className: "button simple-corner", href: simplePage(), onclick: leave }, word, key);
+  // One column in the corner: the offer comes under the button, however many lines the button takes on a small phone.
+  const box = el("div", { className: "simple-box", hidden: true }, corner);
+  document.body.append(box);
   onChange("lang", () => {
     word.textContent = pick(TEXT.corner);
     corner.ariaLabel = pick(TEXT.cornerLabel);
@@ -105,7 +107,7 @@ export function simpleView(game) {
     }
     const self = { lang, close, tick };
     lang();
-    document.body.append(node);
+    box.append(node);
     requestAnimationFrame(() => node.classList.add("in"));
     game.audio.ui?.("toast");
     shown = self;
@@ -113,7 +115,7 @@ export function simpleView(game) {
   game.offerSimple = offer; // ("lost" | "slow"), for checks
 
   game.onFrame((delta) => {
-    corner.hidden = gui.atTitle;
+    box.hidden = gui.atTitle;
     if (gui.atTitle) return;
     // A menu takes the offer away; the pause menu has the same button.
     if (shown && (gui.screen || game.reader?.open || gui.box.open)) shown.close();

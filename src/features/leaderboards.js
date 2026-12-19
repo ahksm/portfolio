@@ -6,7 +6,7 @@ import { pick, t } from "../lang.js";
 import { TABLES } from "../places.js";
 import { progress } from "../progress.js";
 import { onChange } from "../settings.js";
-import { call, forget, recall, recalled, shape, take, who } from "../who.js";
+import { call, check, forget, onRenamed, recall, recalled, shape, take, who } from "../who.js";
 
 const GAMES = ["parkour", "dropper", "tntrun", "range"];
 const TEXT = {
@@ -24,7 +24,8 @@ const TEXT = {
   top: { en: "%s: best", ru: "%s: рекорды" },
   place: { en: "%n: place %s in the table", ru: "%n: вы на %s месте в таблице" },
   unnamed: { en: "To get into the table, choose a nickname: pause menu, Leaderboards.", ru: "Чтобы попасть в таблицу, придумайте ник: меню паузы, «Рекорды»." },
-  more: { en: "All leaderboards", ru: "Все рекорды" }
+  more: { en: "All leaderboards", ru: "Все рекорды" },
+  renamed: { en: "Your nickname has been changed to %s", ru: "Ваш ник изменён на %s" }
 };
 const WRONG = {
   shape: { en: "2 to 16 letters, digits or _", ru: "От 2 до 16 букв, цифр или _" },
@@ -182,8 +183,23 @@ export function leaderboards(game) {
   });
   function redraw() { for (const board of boards) board.redraw(); }
 
+  // ---------- A name changed by the owner ----------
+
+  // The page asks the server about once a minute while it is in sight; a new name is told in the chat, as a server
+  // would, and at the title screen as soon as the visitor goes in.
+  let untold = "";
+  const tell = (name) => gui.chat(span(pick(TEXT.renamed).replace("%s", name), "yellow"));
+  onRenamed((name) => {
+    if (gui.atTitle) untold = name; else tell(name);
+    refresh(true);
+  });
+  game.on("entered", () => { if (untold) { tell(untold); untold = ""; } });
+
   game.scores = { top, open, refresh };
   onChange("lang", redraw);
   game.on("entered", () => refresh());
-  if (!navigator.webdriver || window.askName) recall();
+  if (!navigator.webdriver || window.askName) {
+    recall();
+    window.setInterval(() => { if (who.key && document.visibilityState === "visible") check(); }, 60000);
+  }
 }

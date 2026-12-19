@@ -1,7 +1,8 @@
 // Who is playing: the name given at the first visit and a secret key that proves it is the same player
 // (worker/players.js). There is no playing without a name: it is asked for once and then remembered. The name is kept
 // in the browser's storage and in a cookie of this page, the key in the storage and in the server's cookie, so that a
-// browser which empties one of them still knows the visitor.
+// browser which empties one of them still knows the visitor. The owner may change a name (worker/rename.js): the server
+// then says when, and the page takes the new name.
 import { setPlayer } from "./lang.js";
 
 const KEY = "voxelPlayer", COOKIE = "voxelName", YEAR = 400 * 24 * 3600;
@@ -9,7 +10,8 @@ const fromCookie = () => { try { return decodeURIComponent(/(?:^|;\s*)voxelName=
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
 const saved = read();
 
-export const who = { name: saved.name || fromCookie(), key: saved.key ?? "" };
+// renamed: when the owner last changed the name, as the server has told; a newer time means a new name from him.
+export const who = { name: saved.name || fromCookie(), key: saved.key ?? "", renamed: Number(saved.renamed) || 0 };
 setPlayer(who.name);
 
 function keep(change) {
@@ -53,20 +55,34 @@ export async function take(name) {
 // Deletes the name and the results, here and on the server; false if the server has not answered.
 export async function forget() {
   if (who.key && (await call("/api/player", { forget: true, key: who.key }))?.status !== 200) return false;
-  keep({ name: "", key: "" });
+  keep({ name: "", key: "", renamed: 0 });
   return true;
 }
 
-// Once when the page opens: the server knows best what the name is (it knows the key from its cookie even when the
-// browser's storage was emptied). `recalled` is settled when it has answered or given up.
-async function ask() {
+const renames = new Set();
+/** fn(name, was) when the owner has changed the name. */
+export const onRenamed = (fn) => { renames.add(fn); };
+
+// The server knows best what the name is (it knows the key from its cookie even when the browser's storage was
+// emptied). Returns what it has said, or null without an answer.
+export async function check() {
   const answer = await call("/api/player", { key: who.key || undefined });
-  if (answer?.status !== 200) return;
-  if (answer.data.name) keep({ name: answer.data.name, key: answer.data.key });
-  else if (who.name) {
-    const reason = await take(who.name);
-    if (reason && reason !== "slow") keep({ name: "", key: "" }); // somebody else has it by now, or it is not allowed any more
+  if (answer?.status !== 200) return null;
+  const { name, key } = answer.data, renamed = Number(answer.data.renamed) || 0;
+  if (name) {
+    const was = who.name, news = renamed > who.renamed;
+    keep({ name, key, renamed: Math.max(renamed, who.renamed) });
+    if (news && was && was !== name) for (const fn of renames) fn(name, was);
   }
+  return answer.data;
+}
+
+// Once when the page opens. `recalled` is settled when the server has answered or given up.
+async function ask() {
+  const known = await check();
+  if (!known || known.name || !who.name) return;
+  const reason = await take(who.name);
+  if (reason && reason !== "slow") keep({ name: "", key: "" }); // somebody else has it by now, or it is not allowed any more
 }
 export let recalled = Promise.resolve();
 export const recall = () => (recalled = ask());

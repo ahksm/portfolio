@@ -172,6 +172,7 @@ export const progress = {
   memories: saved.memories ?? [], // keys of places.MEMORIES
   lucky: saved.lucky ?? [], // what has come out of the lucky blocks so far
   tutorialDone: saved.tutorialDone ?? false,
+  asked: saved.asked ?? false, // has been told that the villagers can be written to
   best: saved.best ?? {}, // mini-game -> the best result (src/games.js)
   stats: { time: 0, distance: 0, jumps: 0, falls: 0, links: 0, ...saved.stats }
 };

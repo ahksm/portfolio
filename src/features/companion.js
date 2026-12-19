@@ -10,6 +10,8 @@ import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
 import { settings } from "../settings.js";
 import { createWay } from "../way.js";
+import { hush, prime, speak } from "../speech.js";
+import { tour } from "./tour.js";
 
 const NAME = { en: "Allay", ru: "Тихоня" };
 const TEXT = {
@@ -17,7 +19,8 @@ const TEXT = {
   again: { en: (what) => `Teleporting you to ${what}.`, ru: (what) => `Телепортирую: «${what}».` },
   done: { en: "That's everything I wanted to show you. Have fun!", ru: "Это всё, что я хотела показать. Гуляйте!" },
   held: { en: "Whatever you hold, that's where I'll take you.", ru: "Что возьмёте в руки, туда и поведу." },
-  off: { en: "If I'm in the way, turn me off in the pause menu.", ru: "Если мешаю, отключите меня в меню паузы." }
+  off: { en: "If I'm in the way, turn me off in the pause menu, or just my voice in the options.", ru: "Если мешаю, отключите меня в меню паузы, а голос — в настройках." },
+  hello: { en: "I'm the allay, I'll show you around. Write in the chat where you want to go, and I'll take you there or teleport you.", ru: "Я Тихоня, покажу вам остров. Напишите в чат, куда хотите, — отведу или сразу перенесу." }
 };
 // In the order of a walk over the island; which project comes next depends on what has been read.
 const STOPS = [
@@ -41,6 +44,21 @@ export function companion(game) {
   const title = (one) => one.warp?.name ?? game.sections.find((s) => s.id === one.id).title;
   const AHEAD = 5; // blocks between the visitor and the allay on the way
   const way = createWay(world);
+  // Its words go to the chat, and are said aloud too where the browser can speak, the voice is on and no menu or page is
+  // open. The volume of the sounds applies to it.
+  let quietAt = 0; // when it will have said its last words
+  function say(text) {
+    game.say(pick(NAME), text);
+    quietAt = performance.now() + 1200 + text.length * 75;
+    if (settings.voice !== "off" && !game.gui.screen && !reader.open) speak(text, { lang: settings.lang, volume: game.audio.muted ? 0 : settings.sound, pitch: 1.3, rate: 1.05 });
+  }
+  // Safari lets a page speak only after it has spoken in a click, and "Singleplayer" is one.
+  game.on("entered", () => { if (settings.voice !== "off") prime(); });
+  game.onFrame(() => {
+    if (quietAt && (game.gui.screen || reader.open || away || settings.voice === "off" || document.hidden)) { hush(); quietAt = 0; }
+    // It thinks only where it can be seen (entities.js): after a long teleport it would be left behind for good.
+    if (!away && !gone && leaving <= 0 && mood !== "stay" && settings.allay !== "off" && pos.distanceTo(player.pos) > 40) { pos.copy(beside(side)); goal.copy(pos); speed.set(0, 0, 0); }
+  });
   let place = null, arrived = false, stayed = 0; // where the stop is, whether the visitor has been there, for how long
   let known = false; // the whole island has been looked at
   let wanted = null, taken = null; // the section whose thing is in the hand; the thing just taken and when
@@ -85,7 +103,7 @@ export function companion(game) {
     if (!away) {
       game.audio.play?.("allay_item_given", { at: pos.toArray(), volume: 0.6 });
       particles.burst("glitter", [pos.x, pos.y + 0.5, pos.z], { count: 6, spread: 0.3, color: [0.35, 0.85, 1] });
-      if (held && !said) { said = true; game.say(pick(NAME), pick(TEXT.held)); }
+      if (held && !said && performance.now() - jumpedAt > 1500) { said = true; say(pick(TEXT.held)); } // a teleport puts the thing of the place into the hand, the visitor has not taken it
     }
   }
   let said = false, last = game.held?.();
@@ -95,7 +113,8 @@ export function companion(game) {
     taken = { id: item?.warp?.section ?? null, at: performance.now() };
   });
   const shown = (id) => { if (STOPS.some((one) => one.id === id)) mark("shown", id); if (stop?.id === id && !arrived) { arrived = true; stayed = 0; } };
-  game.on("travelled", (warp) => { if (warp) shown(warp.section ?? warp.id); });
+  let jumpedAt = 0;
+  game.on("travelled", (warp) => { jumpedAt = performance.now(); if (warp) shown(warp.section ?? warp.id); });
   game.on("riding", (on) => { if (on) shown("experience"); });
   game.on("read", (section) => { if (section === wanted) wanted = null; const before = stop; choose(); if (before !== stop) { dance = 3; rest = 3; particles.burst("heart", [pos.x, pos.y + 0.8, pos.z], { count: 3, spread: 0.25 }); } });
 
@@ -106,12 +125,12 @@ export function companion(game) {
       game.audio.play?.("allay_item_given", { at: pos.toArray() });
       particles.burst("note", [pos.x, pos.y + 0.9, pos.z], { color: new THREE.Color().setHSL(Math.random(), 1, 0.5).toArray() });
       if (!stop && unread().length) { progress.shown.length = 0; choose(); } // asked for it: once more round what is still unread
-      if (!stop) { dance = 5; game.say(pick(NAME), pick(TEXT.done)); return; }
-      if (asked && performance.now() - asked < 8000) { asked = 0; game.say(pick(NAME), pick(TEXT.again)(pick(title(stop)))); game.travel?.to(warpOf(stop).id); return; }
+      if (!stop) { dance = 5; say(pick(TEXT.done)); return; }
+      if (asked && performance.now() - asked < 8000) { asked = 0; say(pick(TEXT.again)(pick(title(stop)))); game.travel?.to(warpOf(stop).id); return; }
       asked = performance.now();
       rest = 0;
-      game.say(pick(NAME), pick(TEXT.next)(pick(title(stop))));
-      if (!told) { told = true; game.say(pick(NAME), pick(TEXT.off)); }
+      say(pick(TEXT.next)(pick(title(stop))));
+      if (!told) { told = true; game.say(pick(NAME), pick(TEXT.off)); } // in the chat only: aloud it would cut off the line before
     }
   };
   let asked = 0, told = false;
@@ -240,8 +259,15 @@ export function companion(game) {
     hum -= delta;
     if (hum < 0) { hum = 14 + Math.random() * 22; game.audio.play?.(thing ? "allay_ambient_with_item" : "allay_ambient_without_item", { at: pos.toArray(), volume: 0.5 }); }
   };
+  let greeted = false;
+  const here = () => !away && !gone && leaving <= 0 && pos.distanceTo(player.pos) < 16;
   game.companion = Object.defineProperty(Object.assign(allay, { way, named: NAME, obey, lead: () => { rest = 0; },
+    /** says(text): a line of its own, in the chat and aloud; busy(ms): still saying the last one, or less than ms since; here(): beside the visitor. */
+    says: say, busy: (after = 0) => performance.now() < quietAt + after, here,
+    /** Its first words in a visit: what it can do when asked. */
+    greet: () => { if (greeted || !here()) return; greeted = true; say(pick(TEXT.hello)); },
     /** Leads to one of places.WARPS, whatever is in the hand. */
     follow: (id) => { const warp = WARPS.find((one) => one.id === id && !one.secret); if (warp) follow(warp.section ?? id, false); } }), "path", { get: () => path });
   Object.defineProperty(allay, "doing", { get: () => (gone || leaving > 0 ? "away" : mood === "stay" ? "stay" : stop && path && rest < 0 && !mood ? "lead" : "follow") });
+  tour(game); // what it tells at every place
 }

@@ -8,6 +8,7 @@ import { pick, t } from "../lang.js";
 import { TABLES } from "../places.js";
 import { progress } from "../progress.js";
 import { onChange, settings } from "../settings.js";
+import { chose, simplePage, SHORT } from "../simple-view.js";
 import { call, check, forget, onRenamed, recall, recalled, shape, take, who } from "../who.js";
 
 const GAMES = ["parkour", "dropper", "tntrun", "range"];
@@ -99,11 +100,18 @@ export function leaderboards(game) {
 
   let after = null; // what to do when there is an answer: to go into the world, or back to the screen before
   gui.addScreen("name", ({ el, button }) => {
+    const entrance = Boolean(after); // asked on the way into the world
     const first = !who.name, input = el("input", { className: "text-field", type: "text", maxLength: 16, value: who.refused ? "" : who.name, autocomplete: "nickname", spellcheck: false, enterKeyHint: "go", ariaLabel: pick(TEXT.change) });
     for (const name of ["autocapitalize", "autocorrect"]) input.setAttribute(name, "off");
     const problem = el("p", { className: "problem", role: "status" });
     const say = (reason) => { problem.textContent = reason ? pick(WRONG[reason]) : ""; };
-    const go = button(pick(first ? TEXT.go : TEXT.save), () => submit(), { className: first ? "" : "half" });
+    const go = button(pick(first ? TEXT.go : TEXT.save), () => submit(), { className: !first ? "half" : entrance ? "wide" : "" });
+    // Whoever pressed Play only to look is not made to invent a name: the plain page, or back to the title. A phone
+    // has no Esc, and the button in the corner of the game is not there yet.
+    const out = entrance ? [
+      el("a", { className: "button half", href: simplePage(), textContent: pick(SHORT), onclick: () => { game.audio.ui?.("click"); chose("simple"); gui.linkOpened(simplePage()); } }),
+      button(t("gui.back"), () => { after = null; gui.back(); }, { className: "half" })
+    ] : [];
     const leave = () => { const act = after; after = null; if (act) act(); else gui.back(); };
     async function submit() {
       if (go.disabled) return;
@@ -127,7 +135,7 @@ export function leaderboards(game) {
     }, { className: "half" });
     const form = el("form", { className: "menu-ask name-ask" },
       el("h2", { textContent: pick(first ? TEXT.ask : TEXT.change) }), input, problem, el("p", { className: "why", textContent: pick(TEXT.why) }),
-      el("div", { className: "menu-buttons" }, go, ...(first ? [] : [erase])));
+      el("div", { className: "menu-buttons" }, go, ...(first ? [] : [erase]), ...out));
     form.onsubmit = (event) => { event.preventDefault(); submit(); };
     input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
     queueMicrotask(() => { input.focus(); input.select(); });

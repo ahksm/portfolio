@@ -6,6 +6,8 @@ import { settings } from "./settings.js";
 const KEY = "voxelChoice"; // "game" or "simple"; index.html and the simple page write it too
 
 export const simplePage = () => (settings.lang === "ru" ? "/simple/" : "/en/simple/");
+// The short name of the way out, where a button has no room for more: the corner of the game, the nickname question.
+export const SHORT = { en: "Simple view", ru: "Без игры" };
 
 export function chose(choice) {
   try { localStorage.setItem(KEY, choice); } catch { /* private mode */ }

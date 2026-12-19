@@ -242,10 +242,12 @@ body { --h: calc(var(--px) * 20); }
 }
 
 /* The game pulses the splash between 1.7 and 1.8 times its size, once a second;
-   --fit shrinks long lines the same way the game does. */
+   --fit shrinks long lines the same way the game does. The two answers of the title start 12 GUI pixels higher than
+   the game's first button: in a window under 276 GUI pixels high the longest splash would reach them, so there it
+   rises by what it lacks. */
 .splash {
   position: absolute;
-  top: 73%;
+  top: calc(73% - max(0px, var(--px) * 69 - var(--cy) * 0.5));
   left: 98%;
   width: 0;
   display: flex;
@@ -286,9 +288,10 @@ body { --h: calc(var(--px) * 20); }
 }
 
 /* The first question, for people who do not play as well: two answers of the same weight, wider than the rest of the
-   menu, each with what it gives written under it. */
+   menu, each with what it gives written under it. Even 320 GUI pixels wide each answer has 154 for its hint, enough
+   for one line: a second one would push the line about the owner onto the version in a low window. */
 .title-choice {
-  --choice: min(var(--px) * 376, 100vw - var(--px) * 12);
+  --choice: min(var(--px) * 376, 100vw - var(--px) * 4);
   flex: none;
   display: flex;
   gap: calc(var(--px) * 8);
@@ -1005,6 +1008,9 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 }
 /* Menus and the open chat of a phone have the screen to themselves; the pause menu has the same button. */
 .touch:is(.in-menu, .chatting) .simple-box { visibility: hidden; }
+/* A phone held sideways gives a panel of the portfolio nearly the whole height (src/panels.js): the button would sit on
+   its title. It comes back with the panel's cross. */
+@media (orientation: landscape) and (max-height: 559px) { .touch.reading .simple-box { visibility: hidden; } }
 
 /* Once a visit, to whoever seems lost, in the white of the game's tutorial hints. */
 .simple-offer {
@@ -1350,7 +1356,10 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 /* ---------- The nickname and the tables (src/features/leaderboards.js) ---------- */
 
 .name-ask { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 6); width: min(var(--px) * 308, 100%); }
-.name-ask .menu-buttons { margin-top: calc(var(--px) * 6); }
+/* On the way in: the answer across the row, the simple view and the way back side by side under it. */
+.name-ask .menu-buttons { width: min(var(--px) * 200, 100%); margin-top: calc(var(--px) * 6); }
+.name-ask .menu-buttons .wide { width: 100%; }
+.name-ask .menu-buttons .half { width: calc(50% - var(--px) * 2); }
 .name-ask .problem { min-height: calc(var(--px) * 9); color: #ff5555; text-shadow: var(--px) var(--px) 0 #3f1515; }
 .name-ask .why { max-width: calc(var(--px) * 220); }
 .menu[data-screen="name"] { background: rgba(0, 0, 0, 0.55); }

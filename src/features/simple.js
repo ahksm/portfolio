@@ -4,10 +4,10 @@
 import { pick } from "../lang.js";
 import { progress } from "../progress.js";
 import { onChange } from "../settings.js";
-import { simplePage, chose } from "../simple-view.js";
+import { simplePage, chose, SHORT } from "../simple-view.js";
 
 const TEXT = {
-  corner: { en: "Simple view", ru: "Без игры" },
+  corner: SHORT,
   cornerLabel: { en: "Simple view: projects, experience and contacts on one page", ru: "Посмотреть без игры: проекты, опыт и контакты на одной странице" },
   lost: {
     en: ["You can skip the game", "Projects, experience and contacts are also on one simple page."],

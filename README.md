@@ -68,7 +68,7 @@ What the build does (`work/build-site.mjs`):
 | Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
 | The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
-| The ways to the simple mode: the two answers of the title screen, the link of the loading screen, the button in the top left corner, the offer to whoever seems lost | `#title-choice` and `#loading-simple` in `index.html`, `src/features/simple.js`; the last choice is kept by `src/simple-view.js` |
+| The ways to the simple mode: the two answers of the title screen, the link of the loading screen, the button in the top left corner, the offer to whoever seems lost, the button under the nickname question | `#title-choice` and `#loading-simple` in `index.html`, `src/features/simple.js`, the "name" screen in `src/features/leaderboards.js`; the last choice is kept by `src/simple-view.js` |
 | Who may crawl the site | `robots.txt` |
 | The watchlist: the cinema, `/watchlist`, the simple page | `data/watchlist.json` |
 

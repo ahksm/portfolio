@@ -591,6 +591,33 @@ const tests = {
       assert.equal((await call(env, open(await link(env, "watch", { id: 1, do: "delete" })))).status, 404);
     });
   },
+  async "the owner hears of every new build, quietly, and can take it down or move it"() {
+    const tea = JSON.stringify({ style: "japanese", ground: "moss", parts: [{ type: "house", w: 9, d: 7, roof: "irimoya", room: "tea" }] });
+    const ai = { async run(model, { messages }) { return { response: messages[0].content === SORTING ? "ok" : tea }; } };
+    await telegram(async (sent) => {
+      const env = { ...owner(), AI: ai }, { db } = env.DB;
+      const made = await (await call(env, post("/api/plan", { prompts: ["чайный <b>домик</b>"], lang: "ru" }))).json();
+      assert.deepEqual(await (await call(env, post("/api/builds", { ticket: made.ticket }))).json(), { id: 1, adult: false });
+      const told = sent.filter(([method]) => method === "sendMessage");
+      assert.equal(told.length, 1); const [, data] = told[0];
+      assert.equal(data.disable_notification, true, "without a sound");
+      assert.match(data.text, /Новая постройка в общей галерее[\s\S]*чайный &lt;b&gt;домик&lt;\/b&gt;/);
+      const buttons = Object.fromEntries(urls(data));
+      assert.deepEqual(Object.keys(buttons), ["Убрать", "В 18+"]);
+      const [shown, html] = await page(await call(env, open(buttons["В 18+"])));
+      assert.equal(shown, 200); assert.match(html, /<form method="post"/); assert.equal(db.prepare("SELECT adult FROM builds WHERE id = 1").get().adult, 0, "opening changes nothing");
+      await call(env, open(buttons["В 18+"], {}));
+      assert.equal(db.prepare("SELECT adult FROM builds WHERE id = 1").get().adult, 1);
+      assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds.map(({ id }) => id), [1]);
+      assert.equal((await call(env, open(buttons["Убрать"], {}, { Origin: "https://evil.example" }))).status, 403);
+      await call(env, open(buttons["Убрать"], {}));
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM builds").get().n, 0);
+      assert.equal((await call(env, new Request("https://akasymov.com/api/builds/1"))).status, 404);
+      assert.equal((await page(await call(env, open(buttons["Убрать"]))))[0], 404, "gone is gone");
+      const forged = new URL(buttons["Убрать"]); forged.searchParams.set("id", "2");
+      assert.equal((await call(env, open(forged.href))).status, 403, "the id is signed");
+    });
+  },
   async "the builder plans, keeps tickets and refuses what may not be built"() {
     const tea = JSON.stringify({ style: "japanese", ground: "moss", parts: [{ type: "house", w: 9, d: 7, roof: "irimoya", room: "tea" }, { type: "pond", at: "se" }, { type: "tree", kind: "sakura" }] });
     // A stand-in for Workers AI that plans with one answer and sorts with another.

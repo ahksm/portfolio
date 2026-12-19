@@ -12,6 +12,7 @@
 //   POST /api/builds/:id/like { visit?, key? }    -> { likes }
 // A plan is kept for a day as a ticket, so that only what a model or the guess has made gets into the gallery, never a plan
 // written by hand. The tables make themselves.
+import { escape, form, link, ready as telling, telegram, when } from "./admin.js";
 import { SORTING, clean, guess, messages, never, rating, read, verdict } from "../src/plan.js";
 import { own } from "./own.js";
 import { player } from "./players.js";
@@ -167,7 +168,9 @@ export async function builds(request, env, ctx) {
     const parent = Number.isInteger(asked.parent) && asked.parent > 0 ? asked.parent : null;
     const { meta } = await env.DB.prepare("INSERT INTO builds (prompts, plan, nick, player, created, adult, parent, model, ticket) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(made.prompts, made.plan, who?.name ?? null, who?.id ?? null, Date.now(), adult, parent, made.model, made.id).run();
-    return reply({ id: meta?.last_row_id ?? Number((await env.DB.prepare("SELECT id FROM builds WHERE ticket = ?").bind(made.id).first())?.id), adult: Boolean(adult) });
+    const id = meta?.last_row_id ?? Number((await env.DB.prepare("SELECT id FROM builds WHERE ticket = ?").bind(made.id).first())?.id);
+    if (telling(env) && id) ctx.waitUntil(tell(env, { id, prompts: made.prompts, nick: who?.name ?? null, adult, model: made.model }).catch(quiet));
+    return reply({ id, adult: Boolean(adult) });
   }
   const id = Number.parseInt(path[0], 10);
   if (!(id > 0) || String(id) !== path[0]) return reply({ error: "Not found" }, 404);
@@ -190,6 +193,48 @@ export async function builds(request, env, ctx) {
   }
   return POST || request.method === "GET" ? reply({ error: "Not found" }, 404) : new Response(null, { status: 405 });
 }
+
+// ---------- The owner hears of every build that goes into the gallery, and can take it down ----------
+// The models sort what is asked, but the owner's one is small and uncensored: whatever they let through, he sees it the
+// same minute, without a sound, with URL buttons to signed pages (worker/admin.js; the bot takes no updates).
+
+const asked = (one) => JSON.parse(one.prompts).join(" + ");
+const where = (one) => (one.adult ? "в галерее 18+" : "в общей галерее");
+export function notice(one) {
+  return [`<b>Новая постройка ${where(one)}</b>`, `«${escape(asked(one).slice(0, 600))}»`, `<i>${one.nick ? `От ${escape(one.nick)}` : "Без ника"}, модель: ${escape(NAMES[one.model] ?? one.model ?? "?")}</i>`].join("\n");
+}
+async function tell(env, one) {
+  const button = async (text, act) => ({ text, url: await link(env, "build", { id: one.id, do: act }) });
+  const row = await Promise.all([button("Убрать", "remove"), one.adult ? button("В общую", "ok") : button("В 18+", "adult")]);
+  return telegram(env, "sendMessage", { text: notice(one), parse_mode: "HTML", disable_notification: true, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [row] } });
+}
+
+const DO = { remove: "Убрать из галереи", adult: "Перенести в 18+", ok: "Перенести в общую галерею" };
+const card = (one) => `<div class="card"><b>«${escape(asked(one))}»</b><p class="muted">${one.nick ? `От ${escape(one.nick)}` : "Без ника"} · ${escape(when(one.created))} · ${Number(one.likes) || 0} ♥<br>Сейчас: ${where(one)}</p></div>`;
+const gone = { title: "Постройки нет", body: '<p class="card">Её уже убрали из галереи.</p>', status: 404 };
+const find = async (env, id) => (/^\d{1,12}$/.test(id ?? "") ? env.DB.prepare("SELECT * FROM builds WHERE id = ?").bind(Number(id)).first() : null);
+export const pages = {
+  build: {
+    async show(env, signed) {
+      await tables(env.DB);
+      const one = await find(env, signed.params.id), act = signed.params.do;
+      if (!one || !DO[act]) return gone;
+      const done = (act === "adult" && one.adult) || (act === "ok" && !one.adult);
+      return { title: `${DO[act]}?`, body: card(one) + (done ? '<p class="muted">Она уже там.</p>' : form(signed, "", DO[act], { danger: act === "remove" })) };
+    },
+    async act(env, signed) {
+      await tables(env.DB);
+      const one = await find(env, signed.params.id), act = signed.params.do;
+      if (!one || !DO[act]) return gone;
+      if (act === "remove") {
+        await env.DB.batch([env.DB.prepare("DELETE FROM likes WHERE build = ?").bind(one.id), env.DB.prepare("DELETE FROM builds WHERE id = ?").bind(one.id)]);
+        return { title: "Убрано", body: `<div class="card"><b>«${escape(asked(one))}»</b></div><p class="muted">Из галереи и с площадки пропадёт в течение минуты.</p>` };
+      }
+      const after = await env.DB.prepare("UPDATE builds SET adult = ? WHERE id = ? RETURNING *").bind(act === "adult" ? 1 : 0, one.id).first();
+      return { title: "Перенесено", body: card(after) };
+    }
+  }
+};
 
 /** Plans that were never kept go after a week; the daily counts need only today's. */
 export async function sweep(env) {

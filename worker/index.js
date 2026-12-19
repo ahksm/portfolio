@@ -1,7 +1,7 @@
 // The Worker behind the static site. Files are served without it; it runs only
 // for /api/..., for the owner's signed pages under /admin/... and for addresses that have no file.
 import { admin } from "./admin.js";
-import { builds, plan, sweep as sweepBuilds } from "./builds.js";
+import { builds, plan, sweep as sweepBuilds, pages as buildPages } from "./builds.js";
 import { collect, complete } from "./github.js";
 import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
@@ -75,7 +75,7 @@ export default {
       return post(request, env, ctx);
     }
     if (pathname.startsWith("/api/")) return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
-    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch });
+    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages });
     // The 404 page, without the year-long caching that _headers gives to /a/ and /src/.
     const page = await env.ASSETS.fetch(request);
     const headers = new Headers(page.headers);

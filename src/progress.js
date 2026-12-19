@@ -173,6 +173,7 @@ export const progress = {
   lucky: saved.lucky ?? [], // what has come out of the lucky blocks so far
   tutorialDone: saved.tutorialDone ?? false,
   best: saved.best ?? {}, // mini-game -> the best result (src/games.js)
+  splits: saved.splits ?? {}, // mini-game -> the clock at each checkpoint in the run of the best result
   stats: { time: 0, distance: 0, jumps: 0, falls: 0, links: 0, ...saved.stats }
 };
 

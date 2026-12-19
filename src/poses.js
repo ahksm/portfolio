@@ -522,6 +522,7 @@ export const KINDS = {
   allay: { skin: "allay/allay", shadow: 0.4, eyes: 0.4, reach: 0.9, glow: 0.8, blend: true, rig: ALLAY_RIG, pose: allayPose, box: [0.5, 0.7], pace: 4 },
   villager: { skin: "villager/none", size: 0.9375, shadow: 0.5, eyes: 1.62, reach: 1.6, rig: VILLAGER_RIG, pose: villagerPose, box: [0.75, 1.95], pace: 1.4 },
   player: { skin: "player", size: 0.9375, shadow: 0.5, eyes: 1.62, reach: 1.7, rig: PLAYER_RIG, pose: playerPose, box: [0.8, 1.85], pace: 4.3 },
+  ghost: { model: "player", skin: "steve", size: 0.9375, shadow: 0, eyes: 1.62, reach: 1.7, blend: true, rig: PLAYER_RIG, pose: playerPose, box: [0.8, 1.85], pace: 4.3 }, // the best run of the parkour, see through
   creeper: { skin: "creeper/creeper", shadow: 0.5, eyes: 1.4, reach: 1.5, rig: CREEPER_RIG, pose: creeperPose, box: [0.7, 1.7], pace: 1.6 },
   axolotl: { skin: "axolotl/lucy", size: 0.9, shadow: 0, eyes: 0.2, reach: 1, pose: axolotlPose, box: [0.9, 0.5], pace: 1 },
   bat: { skin: "bat/bat", shadow: 0.2, eyes: 0.4, reach: 0.9, rig: { loose: [] }, pose: batPose, box: [0.6, 0.7], pace: 3 },

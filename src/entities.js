@@ -374,7 +374,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     a[o + 16] = size[0]; a[o + 17] = size[1]; a[o + 18] = size[2]; a[o + 19] = mirror;
     a[o + 20] = entity.light[0]; a[o + 21] = entity.light[1]; a[o + 22] = glow; a[o + 23] = entity.hurt;
     const tint = (dyed && entity.dye) || entity.tint; // wool has a colour of its own
-    a[o + 24] = tint[0]; a[o + 25] = tint[1]; a[o + 26] = tint[2]; a[o + 27] = 1;
+    a[o + 24] = tint[0]; a[o + 25] = tint[1]; a[o + 26] = tint[2]; a[o + 27] = tint[3] ?? 1; // a fourth number: how much shows through, for those drawn with blend
     to.count += 1;
   }
   const jointMatrix = (out, v) => {

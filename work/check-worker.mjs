@@ -148,6 +148,18 @@ const tests = {
     assert.equal(tidy("Why does an allay carry a lantern? Someone has to find you. Too long. Trim. Why does an all", "allay", "tell me a joke", "en"), "Why does an allay carry a lantern? Someone has to find you.");
     assert.equal(tidy("Let me try. Up we go.", "allay", "can you jump?", "en"), "Let me try. Up we go.");
     assert.equal(tidy("smari fisherman Ha, you caught me.", "smari", "are you a bot?", "en"), "Ha, you caught me.");
+    assert.equal(tidy("(Рыбак из smari) Нормально, лёд держит.", "smari", "холодно тут", "ru"), "Нормально, лёд держит.");
+    assert.equal(tidy("/timestamp: 2026-01-26T09:14:22Z\n\n/timestamp: 2026-01-26T09:14:22Z", "sorevis", "teleport me to the cinema", "en"), "");
+    assert.equal(tidy("Да.", "allay", "ты тут?", "ru"), "Да.");
+    assert.equal(tidy('"nice snow today" — English. Short, easygoing reply. Keep it under 180 chars. "Good snow for fishing."', "smari", "nice snow today", "en"), "");
+    assert.equal(tidy("Warm answer, short, cheerful, in English. Oh, you know, just flying around.", "allay", "how's it going?", "en"), "Oh, you know, just flying around.");
+    assert.equal(tidy("Straight answer, no dodging. Yes, an AI plays me.", "smari", "are you a bot?", "en"), "Yes, an AI plays me.");
+    assert.equal(tidy("Short answer: no. Long answer: also no.", "smari", "can you code?", "en"), "Short answer: no. Long answer: also no.");
+    assert.equal(tidy("A fisherman's joke. Something light. Two fish walk up to me.", "smari", "tell me a joke", "en"), "Two fish walk up to me.");
+    assert.equal(tidy('I look over at the empty house, then back at the visitor. "They ask why I keep it empty."', "yours", "tell me a joke", "en"), "They ask why I keep it empty.");
+    assert.equal(tidy('Рыбак откладывает удочку, поворачивается к посетителю. "Приходит рыбак в библиотеку."', "smari", "расскажи анекдот", "ru"), "Приходит рыбак в библиотеку.");
+    assert.equal(tidy('"Hi there" is all you got? The house is behind me.', "yours", "hi there", "en"), '"Hi there" is all you got? The house is behind me.');
+    assert.equal(tidy("Посетителей тут мало, а ты дошёл.", "yours", "привет", "ru"), "Посетителей тут мало, а ты дошёл.");
     assert.equal(tidy("Сантехник Sorevis - это я.", "sorevis", "кто ты?", "ru"), "Сантехник Sorevis - это я.");
     assert.equal(tidy("\"Plenty of it. Keeps the boots wet.\" That's two short sentences, fits the character. No brackets needed.", "smari", "nice snow today", "en"), "Plenty of it. Keeps the boots wet.");
     assert.equal(tidy("Снега навалило,pipe не промерз ещё.", "sorevis", "привет", "ru"), "");

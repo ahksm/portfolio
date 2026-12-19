@@ -68,7 +68,16 @@ export function tidy(text, who, question, lang) {
   // Without stage directions: *turns away*.
   let line = plain(parts.join("\n\n").replace(/(?<!\*)\*[^*\n]*\s[^*\n]*\*(?!\*)[ \t]*(?=\n|$)/g, "")).replace(/(?<!\d)[*_`#]+(?=\S)|(?<=\S)[*`]+(?!\d)/g, "");
   line = line.replace(/^\((?=[^()]*\b(?:Russian|English|visitor|user|language|answer|reply)\b)[^()]*\)\s*/i, "");
-  for (const name of Object.values(PEOPLE[who].name)) if (line.startsWith(`${name}:`) || (name.includes(" ") && line.startsWith(`${name} `) && /^\p{Lu}/u.test(line.slice(name.length + 1)))) line = line.slice(name.length + 1).trim();
+  for (const name of Object.values(PEOPLE[who].name)) {
+    if (line.startsWith(`(${name})`)) line = line.slice(name.length + 2).trim();
+    else if (line.startsWith(`${name}:`) || (name.includes(" ") && line.startsWith(`${name} `) && /^\p{Lu}/u.test(line.slice(name.length + 1)))) line = line.slice(name.length + 1).trim();
+  }
+  // Its plan for the answer said first: "Warm answer, short, cheerful, in English.", "Straight answer, no dodging."; or a
+  // stage direction about the visitor before the words in quotes: "I look back at the visitor. "They ask why...""
+  line = line.replace(/^(?:[^.!?:]{0,60}\b(?:short|brief|warm|cheerful|straight|easygoing|calm|dry)\b[^.!?:]{0,30}\b(?:answer|reply|response)\b[^.!?:]*|(?:an? )?[\p{L}'’ ]{0,30}\bjoke\. (?:something|nothing) [\p{L} ]{0,20})\.\s+(?=\S)/iu, "")
+    .replace(/^[^"“«]*?(?:\bthe visitor\b|(?<!\p{L})(?:к|на) посетител\p{L}*)[^"“«]*?[.:]\s*["“«]([^"“”«»]+)["”»]?$/iu, "$1");
+  const quoted = /^["“«]([^"“”«»]+)["”»]\s*[—–-]\s*(?:in )?(?:English|Russian)\b/i.exec(line); // "nice snow today" — English. Short reply...
+  if (quoted && said(quoted[1])) return "";
   line = line.replace(/^["“«](.*)["”»]$/, "$1").replace(/\s*\p{Extended_Pictographic}\uFE0F?/gu, "");
   // Addresses that are not on the site are not to be trusted.
   line = line.replace(/https?:\/\/(www\.)?/g, "");
@@ -83,6 +92,7 @@ export function tidy(text, who, question, lang) {
   if (!/[.!?…)]$/.test(line) && aloud.length) line = line.slice(0, Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark))) + 1);
   if (/^(?:(?:the|this) )?(?:visitor|user)\b|^(?:визит[её]р|посетитель (?:задаёт|спрашивает|пишет|говорит|хочет))(?!\p{L})/iu.test(line)) return "";
   if (/^\([^()]*\)$/.test(line) || (question.length > 10 && said(line))) return ""; // only a stage direction, or the question said back
+  if (!/\p{L}/u.test(line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?|\S*\d\S*/g, ""))) return ""; // no word at all: "/timestamp: 2026-01-26T09:14:22Z"
   // In another language than the question.
   const words = line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?/g, ""), russian = /\p{Script=Cyrillic}{2}/u;
   if (russian.test(question) ? !russian.test(words) && (words.match(/(?<![\p{L}])[a-z]{2,}/gu) ?? []).length > 2 : lang === "en" && russian.test(words)) return "";

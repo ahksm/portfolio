@@ -3,7 +3,7 @@
 // while it is beside the visitor. The facts are those of places.js and portfolio.js, told by somebody else.
 // Called by companion.js.
 import { pick } from "../lang.js";
-import { CATS, COMMITS, FORGE, HOUSES, MINE, ONSEN, OWNER, PARKOUR, PORTAL, RANGE, TNTRUN, TOWER, WARPS } from "../places.js";
+import { BUILDS, CATS, COMMITS, FORGE, HOUSES, MINE, ONSEN, OWNER, PARKOUR, PORTAL, RANGE, TNTRUN, TOWER, WARPS } from "../places.js";
 
 const TEXT = {
   owner: { en: (tap) => `That's akasymov, the owner of the island. ${tap} him and he'll tell you about himself.`, ru: () => "Это akasymov, хозяин острова. Нажмите на него, и он расскажет о себе." },
@@ -20,6 +20,7 @@ const TEXT = {
   range: { en: "The snowball range: thirty seconds to hit the targets over the void.", ru: "Снежный тир: тридцать секунд, чтобы попасть снежками в мишени над пустотой." },
   lucky: { en: "A lucky block. There are ten around the island: break one and see what you get.", ru: "Лаки-блок. Их десять по всему острову: разбейте и посмотрите, что выпадет." },
   portal: { en: "The portal to 2011. Step through and the island looks like Minecraft did in 2011.", ru: "Портал в 2011-й. Зайдёте — и остров станет как Minecraft 2011 года." },
+  builds: { en: "The AI builder's plot. Write at the lectern what to build, and an AI plans it and builds it here.", ru: "Площадка ИИ-строителя. Напишите у кафедры, что построить, — ИИ составит план и построит здесь." },
   // At the first house of a visit: the villager there can be asked.
   ask: { en: "Ask the villager here about it, they answer in the chat.", ru: "Спросите о нём жителя рядом, он отвечает в чате." }
 };
@@ -54,7 +55,8 @@ const PLACES = [
   { id: "tntrun", at: [TNTRUN.start], far: 3 },
   { id: "range", at: [RANGE.feet] },
   { id: "lucky", at: [] }, // only by teleport: there are lucky blocks all over the island
-  { id: "portal", at: [PORTAL.feet] }
+  { id: "portal", at: [PORTAL.feet] },
+  { id: "builds", at: [W.builds, BUILDS.lectern] }
 ];
 
 export function tour(game) {

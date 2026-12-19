@@ -43,6 +43,7 @@ export async function rename(env, id, wanted, ctx) {
     throw failure;
   }
   await env.DB.prepare("UPDATE watch_suggestions SET nick = ? WHERE visitor = ?").bind(name, id).run().catch(absent);
+  await env.DB.prepare("UPDATE builds SET nick = ? WHERE player = ?").bind(name, id).run().catch(absent); // worker/builds.js
   return { name, was: row.name, rated };
 }
 

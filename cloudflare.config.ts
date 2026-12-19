@@ -20,7 +20,8 @@ export default defineConfig({
       TALK_LIMIT: bindings.rateLimit({ namespace: "7001", simple: { limit: 10, period: 60 } }), // from one address
       VISIT_LIMIT: bindings.rateLimit({ namespace: "7002", simple: { limit: 20, period: 60 } }),
       PLAYER_LIMIT: bindings.rateLimit({ namespace: "7003", simple: { limit: 40, period: 60 } }), // names and results
-      NICK_LIMIT: bindings.rateLimit({ namespace: "7020", simple: { limit: 8, period: 60 } }) // new names asked about to the AI (worker/players.js)
+      NICK_LIMIT: bindings.rateLimit({ namespace: "7020", simple: { limit: 8, period: 60 } }), // new names asked about to the AI (worker/players.js)
+      BUILD_LIMIT: bindings.rateLimit({ namespace: "7010", simple: { limit: 6, period: 60 } }) // plans of the AI builder (worker/builds.js)
     },
     exports: { OwnModel: exports.durableObject({ storage: "sqlite" }) }, // the line to a model of akasymov's own (worker/own.js)
     triggers: [triggers.scheduled({ schedule: "17 3 * * *" })] // old rows go

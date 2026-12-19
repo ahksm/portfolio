@@ -1034,6 +1034,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     dress(look) { texture.image.data = look ? layers.dressed(look) : today; texture.needsUpdate = true; },
     // What to give change() to bring a block back, and what a door or gate turns into (undefined: it does not move).
     stateAt: (x, y, z) => cells[index(x, y, z)], twinOf: (x, y, z) => twins.get(cells[index(x, y, z)]),
+    knows: (state) => stateOf(state) > 0, // a state change() can put: one of data.needs
     propsAt: (x, y, z) => typeAt(x, y, z)?.props ?? {},
     boxesOf: (state) => { const type = palette[stateOf(state) - 1]; return type?.solid ? type.boxes : []; },
     // The block at a place, e.g. "stone_bricks"; undefined for air.

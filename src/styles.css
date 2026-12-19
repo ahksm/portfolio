@@ -394,6 +394,7 @@ body { --h: calc(var(--px) * 20); }
 /* "Are you sure you want to open the following website?" */
 .menu-ask { margin: auto; padding: 0 calc(var(--px) * 8); max-width: 100%; text-align: center; }
 .menu-ask .address { margin-top: calc(var(--px) * 12); overflow-wrap: anywhere; }
+.menu-ask .adult-text { max-width: calc(var(--px) * 260); margin-inline: auto; } /* the question of src/adult.js */
 .menu-ask .address:has(+ .menu-buttons) { margin-bottom: calc(var(--px) * 20); }
 .menu-ask .warning { margin: calc(var(--px) * 12) 0 calc(var(--px) * 20); color: #fcc; text-shadow: var(--px) var(--px) 0 #3f3333; }
 .menu-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--px) * 4); }
@@ -1253,3 +1254,20 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .watch-word { display: none; }
   .watch-grid { grid-template-columns: 1fr; }
 }
+
+/* The AI builder: the screen at the lectern and the gallery (src/features/builder.js). */
+.build-ask { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 5); width: min(var(--px) * 320, 100%); }
+.build-ask .why { max-width: calc(var(--px) * 300); margin: 0; }
+.build-ask .build-note { color: #a0a0a0; text-shadow: var(--px) var(--px) 0 #282828; }
+.build-ask .text-field { width: min(var(--px) * 300, 100%); }
+.build-talk { width: min(var(--px) * 300, 100%); max-height: calc(var(--px) * 70); overflow-y: auto; padding: calc(var(--px) * 3) calc(var(--px) * 4); background: rgba(0, 0, 0, 0.44); text-align: left; }
+.build-talk p { margin: 0 0 calc(var(--px) * 2); overflow-wrap: anywhere; }
+.build-talk .build-plan { color: #ffd24a; text-shadow: var(--px) var(--px) 0 #3f3415; }
+.build-row { display: flex; align-items: center; gap: calc(var(--px) * 3); width: min(var(--px) * 320, 100% - var(--px) * 8); min-height: calc(var(--px) * 24); margin: 0 auto calc(var(--px) * 2); }
+.build-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.build-prompt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.build-by { color: #a0a0a0; text-shadow: var(--px) var(--px) 0 #282828; }
+.build-row .button { flex: none; width: auto; padding: 0 calc(var(--px) * 5); }
+.build-row .build-like { color: #ff8a8a; text-shadow: var(--px) var(--px) 0 #3f1f1f; } /* the heart of the likes */
+.build-more, .build-confirm .button { display: block; margin: calc(var(--px) * 4) auto; }
+.build-confirm { text-align: center; padding: calc(var(--px) * 8); }

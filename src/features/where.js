@@ -4,7 +4,7 @@
 // near: things and creatures with metres and side, sees: what is under the crosshair or "". Only what has a name of its own:
 // the game's ids of blocks ("jungle fence") came back in Russian answers as they were.
 import { pick } from "../lang.js";
-import { BELL, CAMPFIRES, CATS, COUNTDOWN, DROPPER, FISHING, FORGE, GENESIS, GUIDES, HOUSES, JUKEBOX, LUCKY, MINE, PORTAL, REGIONS, STAGE, STANDS, TABLES, TOWER, TREE, WARPS, stationOf } from "../places.js";
+import { BELL, BUILDS, CAMPFIRES, CATS, COUNTDOWN, DROPPER, FISHING, FORGE, GENESIS, GUIDES, HOUSES, JUKEBOX, LUCKY, MINE, PORTAL, REGIONS, STAGE, STANDS, TABLES, TOWER, TREE, WARPS, stationOf } from "../places.js";
 
 const T = (en, ru) => ({ en, ru });
 const FAR = 16, NEAR = 9, ALIVE = 8, BLOCKS = 6, MOST = 6, LONG = 320; // blocks: what can be seen from afar, small things, creatures, the room; things in the list; characters of the whole
@@ -46,6 +46,7 @@ export function where(game) {
     { at: TREE.at, far: true, name: () => T("the New Year tree", "новогодняя ёлка") },
     { at: COUNTDOWN.at, far: true, name: () => T("the countdown to New Year and akasymov's birthday", "часы до Нового года и дня рождения akasymov") },
     { at: BELL.at, far: true, name: () => T("a bell in a little belfry", "колокол на маленькой звоннице") },
+    { at: BUILDS.lectern, far: true, name: () => T("the lectern of the AI builder: write there what to build on the plot", "кафедра ИИ-строителя: там пишут, что построить на площадке") },
     { at: [12.5, 49, -15], far: true, name: () => T("a patch of ice in a bank of snow", "лёд в кольце из снега") }, // 84-square.mjs
     { at: JUKEBOX.at, name: () => T("a jukebox and a row of note blocks", "проигрыватель и ряд нотных блоков") },
     { at: STAGE.drum, name: () => T("the drum that changes the scene on the stage", "барабан, который меняет сцену") },

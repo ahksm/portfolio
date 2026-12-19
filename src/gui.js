@@ -1,5 +1,6 @@
 // The game interface in HTML: title screen, menus, HUD, toasts and chat. It knows
 // nothing about the 3D world; main.js passes in what the buttons should do.
+import { adult, setAdult } from "./adult.js";
 import { createChat, span } from "./chat.js";
 import { settings, setSetting, onChange } from "./settings.js";
 import { tooltip } from "./tooltip.js";
@@ -193,10 +194,12 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     return node;
   }
   const allayButton = (className) => cycle("allay", ["on", "off"], (v) => `${t("options.allay")}: ${t(`options.${v}`)}`, className);
-  // 18+ is off until the visitor has said they are 18 or older; off again in one tap.
-  const adultLabel = () => `${t("options.adult")}: ${t(settings.adult ? "options.on" : "options.off")}`;
+  // What visitors made for adults (src/adult.js): switched on only through the question, switched off at once.
+  let adultThen = null;
+  function askAdult(then) { adultThen = then; open("adult"); }
   function adultButton() {
-    const node = button(adultLabel(), () => { if (settings.adult) { setSetting("adult", false); node.textContent = adultLabel(); } else open("adult"); });
+    const label = () => `${t("options.adult")}: ${t(adult() ? "options.on" : "options.off")}`;
+    const node = button(label(), () => { if (adult()) { setAdult(false); node.textContent = label(); } else askAdult(null); });
     return node;
   }
   const snowButton = (className) => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`, className);
@@ -264,10 +267,6 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       ];
     },
 
-    adult: () => [el("div", { className: "menu-ask" },
-      el("h2", { textContent: t("adult.ask") }),
-      el("p", { className: "address", textContent: t("adult.text") }),
-      el("div", { className: "menu-buttons" }, button(t("adult.yes"), () => { setSetting("adult", true); back(); }, { className: "half" }), button(t("adult.no"), back, { className: "half" })))],
 
     quit: () => [el("div", { className: "menu-ask" },
       el("h2", { textContent: t("quit.ask") }),
@@ -283,6 +282,14 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         el("p", { className: "warning", textContent: t("link.warning") }),
         el("div", { className: "menu-buttons" }, button(t("link.open"), () => { back(); openLink(href); }, { className: "third" }), copy, button(t("gui.cancel"), back, { className: "third" })))];
     },
+
+    // Asked before anything made for adults is shown; a no is kept too, the options can change either.
+    adult: () => [el("div", { className: "menu-ask" },
+      el("h2", { textContent: t("adult.ask") }),
+      el("p", { className: "address adult-text", textContent: t("adult.text") }),
+      el("div", { className: "menu-buttons" },
+        button(t("adult.yes"), () => { const then = adultThen; adultThen = null; setAdult(true); back(); then?.(); }, { className: "half" }),
+        button(t("adult.no"), () => { adultThen = null; setAdult(false); back(); }, { className: "half" })))],
 
     // After /kill. The big letters everybody has seen too often.
     death: () => [el("div", { className: "menu-death" },
@@ -302,8 +309,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         snowButton(),
         allayButton(),
         cycle("voice", ["on", "off"], (v) => `${t("options.voice")}: ${t(`options.${v}`)}`),
-        ...nick().map(([label, run]) => button(label, run)),
         adultButton(),
+        ...nick().map(([label, run]) => button(label, run)),
         cycle("lang", ["en", "ru"], () => t("options.language")),
         opens("controls", t("options.controls")),
         fullScreenButton(),
@@ -778,6 +785,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     pauseButtons(fn) { extras = fn; },
     contactTrip(fn) { trip = fn; },
     nameButton(fn) { nick = () => [fn()]; },
+    askAdult, // (then): the question of src/adult.js; then() runs after a yes
     showItemName, actionBar, title: bigTitle, sidebar,
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get toasts() { return shown.filter(Boolean).length + waiting.length; },

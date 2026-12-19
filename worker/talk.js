@@ -95,18 +95,21 @@ async function ask(env, model, talk, again = model === OWN) { // the own one is 
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
-/** The first good answer. They are asked one after the other: the next one as soon as the one before has failed or takes too long. */
-export async function reply(env, talk, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
+/** The first good result of run(model). They are asked one after the other: the next one as soon as the one before has
+ * failed or takes too long. Also for other questions than talk (the plans of the builder, worker/builds.js). */
+export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
   const models = [env.OWN && OWN, qwen && QWEN, gemma && GEMMA].filter(Boolean), answers = [];
   let answered = false, turn = Promise.resolve();
   for (const model of models) {
     const before = turn;
-    const answer = before.then(() => { if (answered) throw new Error("not needed"); return ask(env, model, talk); }).then((said) => { answered = true; return said; });
+    const answer = before.then(() => { if (answered) throw new Error("not needed"); return run(model); }).then((made) => { answered = true; return made; });
     answers.push(answer);
     turn = Promise.race([before.then(() => wait(patience)), answer.catch(() => {})]);
   }
   return Promise.race([Promise.any(answers), wait(limit).then(() => { throw new Error("too slow"); })]);
 }
+/** The first good answer to a talk. */
+export const reply = (env, talk, options) => first(env, (model) => ask(env, model, talk), options);
 
 export async function talk(request, env, ctx) {
   const address = request.headers.get("CF-Connecting-IP") ?? "nobody";
@@ -135,18 +138,5 @@ export async function talk(request, env, ctx) {
   return Response.json({ text: said.line, deeds: said.deeds }, { headers: { "Cache-Control": "no-store" } });
 }
 
-// ---------- For other questions than talk: the plans of the builder (worker/builds.js) ----------
-
+// The names of the models, for worker/builds.js and worker/nick.js.
 export const MODELS = { own: OWN, qwen: QWEN, gemma: GEMMA };
-/** The first good result of run(model), asking the models in the same order and the same way as reply() does. */
-export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
-  const models = [env.OWN && OWN, qwen && QWEN, gemma && GEMMA].filter(Boolean), answers = [];
-  let answered = false, turn = Promise.resolve();
-  for (const model of models) {
-    const before = turn;
-    const answer = before.then(() => { if (answered) throw new Error("not needed"); return run(model); }).then((made) => { answered = true; return made; });
-    answers.push(answer);
-    turn = Promise.race([before.then(() => wait(patience)), answer.catch(() => {})]);
-  }
-  return Promise.race([Promise.any(answers), wait(limit).then(() => { throw new Error("too slow"); })]);
-}

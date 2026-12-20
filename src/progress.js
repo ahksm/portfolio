@@ -71,16 +71,13 @@ export const ADVANCEMENTS = [
   { id: "mine", parent: "ride", x: 2, y: 3, frame: "task", icon: "iron_pickaxe",
     title: { en: "Maxed Out", ru: "Вкачал всё" },
     text: { en: "Mine all eight skills", ru: "Добыть все восемь навыков" } },
-  { id: "hole", parent: "mine", x: 3, y: 3, frame: "task", icon: "iron_shovel",
-    title: { en: "There Was a Sign", ru: "Табличка же висела" },
-    text: { en: "Fall into the hole in the plaza", ru: "Провалиться в дыру на площади" } },
-  { id: "tower", parent: "hole", x: 4, y: 3, frame: "task", icon: "spyglass",
+  { id: "tower", parent: "mine", x: 3, y: 3, frame: "task", icon: "spyglass",
     title: { en: "I Can See My House from Here", ru: "Отсюда мой дом видно" },
     text: { en: "Get to the top of the tower", ru: "Подняться на вершину башни" } },
-  { id: "elytra", parent: "tower", x: 5, y: 3, frame: "goal", icon: "elytra",
+  { id: "elytra", parent: "tower", x: 4, y: 3, frame: "goal", icon: "elytra",
     title: { en: "Look, No Hands!", ru: "Смотри, без рук!" },
     text: { en: "Fly with elytra", ru: "Полетать на элитрах" } },
-  { id: "fireworks", parent: "elytra", x: 6, y: 3, frame: "task", icon: "firework_rocket",
+  { id: "fireworks", parent: "elytra", x: 5, y: 3, frame: "task", icon: "firework_rocket",
     title: { en: "What Does This Button Do?", ru: "А что делает эта кнопка?" },
     text: { en: "Launch the fireworks", ru: "Запустить салют" } },
 
@@ -125,13 +122,10 @@ export const ADVANCEMENTS = [
   { id: "command", parent: "root", x: 1, y: 6, frame: "task", icon: "comparator",
     title: { en: "Can I Have OP?", ru: "Дайте админку" },
     text: { en: "Run a command in the chat", ru: "Выполнить команду в чате" } },
-  { id: "nostalgia", parent: "command", x: 2, y: 6, frame: "goal", icon: "flint_and_steel",
-    title: { en: "It Was Better Back Then", ru: "Раньше было лучше" },
-    text: { en: "Enter the portal by the dirt hut", ru: "Войти в портал у домика из земли" } },
-  { id: "herobrine", parent: "nostalgia", x: 3, y: 6, frame: "challenge", icon: "ender_eye",
+  { id: "herobrine", parent: "command", x: 2, y: 6, frame: "challenge", icon: "ender_eye",
     title: { en: "I Swear I Saw Herobrine", ru: "Честно, я видел Херобрина" },
     text: { en: "Light the old shrine", ru: "Зажечь старое святилище" } },
-  { id: "memories", parent: "herobrine", x: 4, y: 6, frame: "challenge", icon: "clock_00",
+  { id: "memories", parent: "herobrine", x: 3, y: 6, frame: "challenge", icon: "clock_00",
     title: { en: "Been Playing Since Beta", ru: "Играю ещё с беты" },
     text: { en: "Find all the little scenes around the island", ru: "Найти все сценки на острове" } },
 
@@ -179,7 +173,6 @@ export const HINTS = {
   resume: { en: "The Résumé button in the menu, or its board in the tower room.", ru: "Кнопка «Резюме» в меню или доска в комнате на башне." },
   ride: { en: "Ride the minecart in the mine all the way to the last stop.", ru: "Проедьте на вагонетке в шахте до конечной." },
   mine: { en: "Mine all eight ores in the hall of skills, hotbar slot 4.", ru: "Добудьте все восемь руд в зале навыков, слот 4 хотбара." },
-  hole: { en: "Step into the hole in the plaza.", ru: "Шагните в дыру на площади." },
   tower: { en: "Climb the tower, or teleport with hotbar slot 5.", ru: "Поднимитесь на башню или телепортируйтесь слотом 5." },
   elytra: { en: "Take the elytra from the stand on the tower, jump off and fly 60 blocks.", ru: "Возьмите элитры со стойки на башне, прыгните и пролетите 60 блоков." },
   fireworks: { en: "Press the button on the table on the tower, or use the rocket from the hotbar.", ru: "Нажмите кнопку на столе на башне или используйте фейерверк из хотбара." },
@@ -196,7 +189,6 @@ export const HINTS = {
   tntrun: { en: "Play TNT Run to the end without leaving.", ru: "Сыграйте в TNT Run до конца, не выходя." },
   parkour: { en: "Reach the finish of the parkour. The start is in the compass.", ru: "Дойдите до финиша паркура. Старт есть в компасе." },
   command: { en: "Type any command in the chat, /help for one.", ru: "Введите в чате любую команду, например /help." },
-  nostalgia: { en: "Walk through the portal by the dirt hut. It is in the compass.", ru: "Пройдите через портал у домика из земли. Он есть в компасе." },
   herobrine: { en: "Deep under the island there is a place where a fire once burned.", ru: "Глубоко под островом есть место, где когда-то горел огонь." },
   memories: { en: "Small scenes from the game's past hide in corners of the island.", ru: "По закоулкам острова спрятаны сценки из прошлого игры." },
   night: { en: "Options, then Time: Night.", ru: "Настройки, затем «Время: Ночь»." },
@@ -215,7 +207,8 @@ function load() {
 
 const saved = load();
 export const progress = {
-  advancements: saved.advancements ?? {}, // id -> date
+  // id -> date; one taken off the island since (the hole, the portal to 2011) no longer counts
+  advancements: Object.fromEntries(Object.entries(saved.advancements ?? {}).filter(([id]) => ADVANCEMENTS.some((a) => a.id === id))),
   sections: saved.sections ?? [],
   shown: saved.shown ?? [], // sections the allay has led to, read or not
   projects: saved.projects ?? [],

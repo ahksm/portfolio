@@ -18,7 +18,6 @@ const KEEP = [
   [[COMMITS.at[0] - 3, COMMITS.at[1] - 3, COMMITS.at[2] - 1], [COMMITS.at[0] + 56, COMMITS.at[1] + 10, COMMITS.at[2] + 4]],
   [[TNTRUN.floors[0].from[0] - 3, 14, TNTRUN.floors[0].from[2] - 3], [TNTRUN.floors[0].to[0] + 2, 33, TNTRUN.floors[0].to[2] + 2]],
   [[MINE.lift[0] - 2, 1, MINE.lift[1] - 2], [MINE.lift[0] + 2, 48, MINE.lift[1] + 2]],
-  [[MINE.hole[0][0] - 1, 1, MINE.hole[0][2] - 1], [MINE.hole[1][0] + 1, 49, MINE.hole[1][2] + 1]],
   ...MINE.stations.map(({ set: [[a, b, c], [d, , f]], open }) => [[min(a, d) - (open === "west" ? 5 : 0), b, min(c, f) - (open === "north" ? 5 : 0)], [max(a, d) + (open === "east" ? 5 : 0), b + 7, max(c, f) + (open === "south" ? 5 : 0)]])
 ];
 export const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);

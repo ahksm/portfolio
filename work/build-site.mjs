@@ -47,7 +47,7 @@ for (const name of walk("assets/portfolio").filter((file) => !file.endsWith(".tx
 
 const from = "assets/minecraft";
 const to = `${out}/assets/minecraft`;
-if (!existsSync(`${from}/models/block-bundle.json`) || !existsSync(`${from}/sounds/sounds.json`) || !existsSync(`${from}/models/old.json`)) {
+if (!existsSync(`${from}/models/block-bundle.json`) || !existsSync(`${from}/sounds/sounds.json`)) {
   throw new Error(`${from} is empty or out of date: run "npm run fetch-assets" first`);
 }
 // Ship only the textures the site asks for, not the whole game.
@@ -107,7 +107,6 @@ for (const ref of refs) {
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
 cpSync(`${from}/models/entities.json`, `${to}/models/entities.json`);
-cpSync(`${from}/models/old.json`, `${to}/models/old.json`); // its pictures are textures/old/*.png
 cpSync(`${from}/font/minecraft.woff2`, `${to}/font/minecraft.woff2`);
 cpSync(`${from}/sounds`, `${to}/sounds`, { recursive: true });
 console.log(`textures: ${refs.size - absent.length} from ${from}${absent.length ? `, not found: ${absent.join(", ")}` : ""}`);

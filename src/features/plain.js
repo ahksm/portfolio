@@ -48,7 +48,7 @@ const RULES = [
 // The places of WARPS as people call them, the first that fits; and the words that ask to be led or teleported there.
 const PLACES = [
   ["dropper", words("дроп+ер", "drop+er")], ["parkour", words("паркур", "parkou?r")], ["tntrun", words("tnt", "тнт", "динамит")],
-  ["range", words("тир[уеа]?" + E, "мишен", "tir" + E, "range", "target")], ["lucky", words("лаки", "lucky")], ["portal", words("портал", "2011", "старые текстур", "portal", "old textures")],
+  ["range", words("тир[уеа]?" + E, "мишен", "tir" + E, "range", "target")], ["lucky", words("лаки", "lucky")]
   ["commits", words("коммит", "комит", "гитхаб", "github", "commit", "kommit")], ["forge", words("кузн", "навык", "руд[аыуе]", "skill", "forge", "kuzn", "navyk")],
   ["mine", words("шахт", "вагонет", "опыт", "shaxt", "shakht", "vagonet", "mine" + E, "minecart", "cart" + E, "experience")],
   ["tower", words("башн", "контакт", "элитр", "bashn", "kontakt", "tower", "contact", "elytra")],

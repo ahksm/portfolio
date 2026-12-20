@@ -203,7 +203,8 @@ call answers 4006 until midnight UTC. So every call of `env.AI` goes through `me
   pictures stay possible on a day of much talk;
 - a 4006 closes the day at once for everything, in the isolate and in the ledger (`kind = 'out'`), so nothing asks again;
 - an isolate reads the ledger at most every 30 seconds and adds its own calls meanwhile;
-- `/admin/home` says "ИИ сегодня: ~N из 10 000 нейронов: жители …, ники …, постройки …, картинки …", and when the day is closed.
+- `/admin/home` says "ИИ сегодня: ~N из 10 000 нейронов: жители …, ники …, постройки …, картинки …", and what has stopped asking
+  Workers AI until 05:00.
 
 The allay used to speak its lines aloud as well; the owner found the voice grating, so it writes in the chat only, and
 `/api/speak` is gone. The D1 table `voices` it left behind is not read any more.
@@ -314,7 +315,8 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
   has no name; 8 for all who send neither, together; 8 in any hour and 24 in all; 120 sorted requests; and the free share of
   Workers AI, see above. When the day is over the answer is 429 `{ error: "today", until }` (`mine: true` for the visitor's own
   share), and the page says when pictures come back in the visitor's own time: «Бесплатные рисунки на сегодня кончились. Снова
-  можно с 05:00». A failure that passes stays «Попробуйте через минуту».
+  можно с 05:00»; until then the lectern says it at once and does not take a request. A failure that passes stays «Попробуйте
+  через минуту».
 - The walls show the 3 newest general pictures (north-east) and the 3 most liked of the rest (north-west, over the screens); they
   load only when one is near the house. A frame opens its picture, and the picture the gallery (New, Best, 18+), with likes; so
   does the lectern. `GET /api/pictures?adult=1` lists the 18+ ones, which no other list has.

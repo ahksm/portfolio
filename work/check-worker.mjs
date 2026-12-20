@@ -1238,6 +1238,7 @@ const tests = {
       const panel = { ...owner(), DB: full.DB };
       const home = await page(await call(panel, open(await link(panel, "home", {}, { days: 30 }))));
       assert.match(home[1].replace(/\u00a0/g, " "), /ИИ сегодня: ~9 \d{3} из 10 000 нейронов: жители 7 000, ники 0, постройки 0, картинки 2 \d{3}\./);
+      assert.match(home[1], /До 05:00 жители, ники и постройки обходятся без ИИ Cloudflare: остаток оставлен для картин/);
       spend(full.DB.db, "out", 0); forgetSeen(full.DB);
       assert.match((await page(await call(panel, open(await link(panel, "home", {}, { days: 30 })))))[1], /Бесплатная доля на сегодня кончилась: ИИ Cloudflare отвечает отказом до 05:00/);
     } finally { console.warn = real; }

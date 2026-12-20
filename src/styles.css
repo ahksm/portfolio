@@ -1618,6 +1618,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .pic-meta .build-by { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .pic-meta .button { flex: none; width: auto; padding: 0 calc(var(--px) * 4); }
 .pic-empty, .pic-more, .pic-grid > .build-confirm { grid-column: 1 / -1; }
+.pic-shut { color: #ff5555; text-shadow: var(--px) var(--px) 0 #3f1515; }
 .pic-view { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 4); width: min(var(--px) * 300, 100%); }
 .pic-view p, .pic-view h2 { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
 .pic-view h2 { font: inherit; }

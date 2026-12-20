@@ -154,7 +154,7 @@ export function pictures(game) {
   const lists = { new: [], top: [], adult: [] }, more = { new: true, top: true, adult: true }, liked = new Set(); // the walls read new and top only
   const made = []; // the visitor's own new pictures: { picture, at }
   const images = new Map(); // id -> promise of the small picture, shared by the frames
-  const state = { busy: false, mine: null, viewing: null, living: true, tab: "new" };
+  const state = { busy: false, mine: null, viewing: null, living: true, tab: "new", closed: null }; // closed: { until, mine } after a "today" answer
 
   // ---------- The frames on the walls ----------
 
@@ -272,6 +272,8 @@ export function pictures(game) {
     if (answer?.status !== 200) {
       state.mine = null;
       gui.actionBar("");
+      // Until the share comes back the lectern says so at once, instead of letting the visitor write a request for nothing.
+      if (answer?.status === 429 && error === "today" && Number.isFinite(answer.data.until)) state.closed = { until: answer.data.until, mine: Boolean(answer.data.mine) };
       say(answer?.status === 429 && error === "today" ? pick(TEXT.today)(clock(answer.data.until), answer.data.mine)
         : pick(answer?.status === 403 ? (error === "explicit" ? TEXT.explicit : TEXT.refused) : answer?.status === 429 ? (TEXT[error] ?? TEXT.slow) : answer ? TEXT.busy : TEXT.offline), "red");
       dress();
@@ -323,10 +325,12 @@ export function pictures(game) {
   gui.addScreen("pictures", ({ el, button }) => {
     const examples = pick(TEXT.examples);
     const input = el("input", { className: "text-field build-field", type: "text", maxLength: LENGTH, placeholder: examples[Math.floor(Math.random() * examples.length)], autocomplete: "off", spellcheck: false, enterKeyHint: "send", ariaLabel: pick(TEXT.title) });
+    const shut = state.closed && Date.now() < state.closed.until ? pick(TEXT.today)(clock(state.closed.until), state.closed.mine) : null;
     const go = button(pick(state.busy ? TEXT.developing : TEXT.draw), () => submit(), { className: "half" });
-    go.disabled = state.busy;
+    go.disabled = state.busy || Boolean(shut);
     function submit() {
       const text = input.value.trim();
+      if (shut) return;
       if (!text) { input.focus(); return; }
       gui.close();
       if (!game.reader?.open && !game.isTouch) game.capturePointer();
@@ -337,7 +341,7 @@ export function pictures(game) {
     queueMicrotask(() => input.focus());
     return [el("div", { className: "menu-ask build-ask" },
       el("h2", { textContent: pick(TEXT.title) }),
-      el("p", { className: "why", textContent: pick(TEXT.intro) }),
+      el("p", { className: shut ? "why pic-shut" : "why", textContent: shut ?? pick(TEXT.intro) }),
       input,
       el("div", { className: "menu-buttons" }, go, button(pick(TEXT.gallery), () => gui.open("picture-gallery"), { className: "half" })),
       el("p", { className: "why build-note", textContent: pick(TEXT.note) }),

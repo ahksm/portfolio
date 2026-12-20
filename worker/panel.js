@@ -13,7 +13,7 @@
 // The bot takes no updates (worker/admin.js), so the link comes as a message with a URL button, never as a webhook.
 import { DOOR, escape, link, page, ready, tables as made, telegram, when } from "./admin.js";
 import { MODEL, hide, move, purge, tables, unhide } from "./builds.js";
-import { FREE, spentToday, tomorrow } from "./budget.js";
+import { FREE, LIMITS, spentToday, tomorrow } from "./budget.js";
 import { tables as pictureTables } from "./pictures.js";
 import { WATCH } from "./watch.js";
 
@@ -214,7 +214,11 @@ const AT = new Intl.DateTimeFormat("ru", { timeZone: "Asia/Tashkent", hour: "2-d
 const neurons = (n) => Math.round(n).toLocaleString("ru").replace(/\s/g, "\u00a0");
 export function budgetNote({ total, kinds, out }) {
   const parts = Object.entries(KINDS).map(([kind, name]) => `${name} ${neurons(kinds[kind] ?? 0)}`).join(", ");
-  const spent = out ? `<br><span class="bad">Бесплатная доля на сегодня кончилась: ИИ Cloudflare отвечает отказом до ${AT.format(tomorrow())}.</span>` : "";
+  // What has stopped asking Workers AI today (worker/budget.js LIMITS), so that a quiet villager is no surprise.
+  const until = AT.format(tomorrow());
+  const spent = out ? `<br><span class="bad">Бесплатная доля на сегодня кончилась: ИИ Cloudflare отвечает отказом до ${until}.</span>`
+    : total >= LIMITS.pictures ? `<br><span class="bad">До ${until} ИИ Cloudflare больше не спрашивается: ни жителями, ни для картин.</span>`
+      : total >= LIMITS.others ? `<br><span class="muted">До ${until} жители, ники и постройки обходятся без ИИ Cloudflare: остаток оставлен для картин.</span>` : "";
   return `<p class="card">ИИ сегодня: ~${neurons(total)} из ${neurons(FREE)} нейронов: ${parts}.${spent}</p>`;
 }
 

@@ -115,13 +115,15 @@ function lane(map) {
   trail(map, [[-2.6, -10.7], [-7, -10.4], [-10.8, -10.3], [-11, -5.5], [-12.4, -2], [-14, 1.5], [-14.2, 8], [-13.8, 14.6]], 49, 1.35, { stuff, edge, keep, salt: 443 });
 }
 
-// ---- The street on the east, from the bridge past IronLab to the ice, and its turn to the stairs of Genesis ----
+// ---- The street on the east: from the bridge past IronLab to the ice, its turn to the stairs of Genesis, and south to the wood ----
 // Warm brown under the snow: packed mud and mud bricks, gravel where the carts went, moss at the edges.
 function east(map) {
   const stuff = patches({ packed_mud: 3, mud_bricks: 2, coarse_dirt: 1, gravel: 1 }, 451), edge = patches({ coarse_dirt: 4, rooted_dirt: 2, gravel: 2 }, 452);
   const keep = (x, z) => x >= 13 && x <= 21 && z >= -13 && z <= 3;
   trail(map, [[15, 3.4], [14.6, -2], [15.2, -7], [14.8, -12.6]], 49, 1.3, { stuff, edge, keep, salt: 453 });
   trail(map, [[15.4, -4.6], [18, -6.6], [20.6, -7]], 49, 1.2, { stuff, edge, keep, salt: 454 });
+  // South of the bridge it goes on to the gate of the wood, past Ayalito and the free house.
+  trail(map, [[15, 5.6], [15.2, 9], [15.8, 12.4]], 49, 1.3, { stuff, edge, keep: (x, z) => x >= 13 && x <= 17 && z >= 5 && z <= 12, salt: 455 });
 }
 
 // ---- To the snowball range: the boardwalk on the rim behind the club ----
@@ -180,9 +182,9 @@ function wood(map) {
   for (const [x, y, z] of [[16, 52, 17], [16, 53, 17], [16, 52, 20], [16, 53, 20], [16, 52, 21]]) if (map.name(x, y, z) && !/leaf_litter/.test(map.name(x, y, z))) throw new Error(`the path is not free at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`);
 }
 
-// ---- The steps up to the parkour: the crown of a bush hung over them at head height; lanterns on the low wall beside them ----
+// ---- The steps up to the parkour: lanterns on the low wall beside them ----
+// The bush over the north edge of the steps stays: without it the way finder sends walkers along that edge, into the roof post at head height.
 function parkour(map) {
-  for (const x of [-19, -18]) for (const y of [53, 54]) if (/_leaves$/.test(map.name(x, y, 15) ?? "")) map.set(x, y, 15, null);
   for (const [x, y, z] of [[-17, 53, 18], [-20, 54, 18]]) {
     if (map.name(x, y, z) || !map.name(x, y - 1, z)) throw new Error(`no wall for a lantern at ${x}, ${y}, ${z}`);
     map.set(x, y, z, "lantern");

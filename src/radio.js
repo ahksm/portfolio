@@ -28,7 +28,12 @@ const TEXT = {
   yandex: say("Listen on Yandex Music", "Слушать в Яндекс Музыке"),
   credit: say("Previews:", "Фрагменты:"),
   none: say("no preview", "нет фрагмента"),
-  cannot: say("won't play in this browser", "не играет в этом браузере"), // a recording of the owner's own, Ogg on an old iPhone
+  // A recording of the owner's own that does not play: its kind of file in this browser (Ogg on an old iPhone), or it did not
+  // load (taken off the site while the visitor's list was older, or the network). The word in the row is short, so that the
+  // name stays; why is in the row's tooltip.
+  cannot: say("won't play", "не играет"),
+  format: say("This browser does not play this kind of file.", "Этот браузер не играет такой файл."),
+  failed: say("It could not be played.", "Не удалось включить."),
   list: say("Tracks", "Треки"),
   waiting: say("The list is on its way…", "Список загружается…"),
   away: say("The list did not load. It is on Yandex Music.", "Список не загрузился. Он есть в Яндекс Музыке."),
@@ -52,6 +57,8 @@ const saved = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}
 const probe = typeof Audio === "function" ? new Audio() : null;
 const can = { itunes: Boolean(probe?.canPlayType('audio/mp4; codecs="mp4a.40.2"')), deezer: Boolean(probe?.canPlayType("audio/mpeg")) };
 const plays = (type) => !probe || !type || Boolean(probe.canPlayType(type)); // the owner's recordings: Ogg, say, on an old iPhone
+// An empty picture for a missing cover: an <img> without a source shows the browser's broken-picture sign over the disc.
+const NONE = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 /**
  * radio(game, { link, local }) -> { show(), hide(), shown, records, setList(list, sounds, failed), setRecords(list), start(), stop(), on, redraw() }
@@ -69,9 +76,14 @@ export function radio(game, { link, local = (text) => text }) {
   let on = false, paused = true, shown = false, broken = new Set(), shuffle = Boolean(keep.shuffle), volume = Number.isFinite(keep.volume) ? keep.volume : 0.8;
   let note = "", element = null, gain = null, pausedByTab = false, want = "";
   let freed = false; // Tab gave the cursor to the buttons (below)
+  // The track that plays though its list no longer has it (the owner hid or deleted a recording meanwhile): it plays to its
+  // end, and `at` then stands just before the next track that is still there (follow()).
+  let held = null;
   const store = () => { try { localStorage.setItem(STORE, JSON.stringify({ volume, shuffle })); } catch { /* private mode */ } };
   const tracks = () => lists[playing];
-  const current = () => tracks()[order[at]];
+  const current = () => held ?? tracks()[order[at]];
+  // Before a list is replaced: the track that plays and the ones that were to come after it, for follow().
+  const place = () => ({ was: current(), after: [...order.slice(at + 1), ...order.slice(0, at + 1)].map((i) => tracks()[i]) });
   const playable = (track) => Boolean(track) && !broken.has(track.id) && (track.src ? plays(track.type) : Boolean(sounds[track.id] && can[sounds[track.id].from]));
   const source = (track) => track.src ?? (sounds[track.id].from === "itunes" ? sounds[track.id].url : `/api/playlist/preview/${encodeURIComponent(track.id)}`);
   const trackLink = (track) => (track.album ? `${site}/album/${encodeURIComponent(track.album)}/track/${encodeURIComponent(track.id)}` : link);
@@ -84,7 +96,7 @@ export function radio(game, { link, local = (text) => text }) {
     return b;
   };
   const anchor = (cls) => el("a", { className: cls, target: "_blank", rel: "noopener" });
-  const cover = (cls) => { const img = el("img", { className: cls, alt: "", decoding: "async", referrerPolicy: "no-referrer" }); img.addEventListener("error", () => { img.removeAttribute("src"); img.classList.add("blank"); }); return img; };
+  const cover = (cls) => { const img = el("img", { className: cls, alt: "", decoding: "async", referrerPolicy: "no-referrer", src: NONE }); img.addEventListener("error", () => { if (img.src !== NONE) { img.src = NONE; img.classList.add("blank"); } }); return img; };
 
   const panel = el("section", { className: "radio", hidden: true });
   const close = el("button", { type: "button", className: "radio-x" });
@@ -166,8 +178,8 @@ export function radio(game, { link, local = (text) => text }) {
     const track = current() ?? lists[view].find(playable);
     for (const img of [art, small.art]) {
       const src = track?.cover || "";
-      if (img.dataset.src !== src) { img.dataset.src = src; if (src) img.src = src; else img.removeAttribute("src"); }
-      img.classList.toggle("blank", !src);
+      // Only when it changes: a cover that failed to load stays blank (the error above) until another one comes.
+      if (img.dataset.src !== src) { img.dataset.src = src; img.src = src || NONE; img.classList.toggle("blank", !src); }
     }
     name.textContent = small.name.firstChild.textContent = track ? local(track.title) : pick(failedList ? TEXT.away : TEXT.waiting);
     who.textContent = small.who.firstChild.textContent = track ? local(track.artists) : "";
@@ -224,7 +236,8 @@ export function radio(game, { link, local = (text) => text }) {
           track.src && track.ms && playable(track) ? el("span", { className: "radio-row-len", textContent: clock(track.ms / 1000) }) : null,
           playable(track) ? null : el("span", { className: "radio-none", textContent: pick(track.src ? TEXT.cannot : TEXT.none) }));
         row.disabled = !playable(track);
-        if (row.disabled) row.title = pick(track.src ? TEXT.cannot : TEXT.none); // where the panel is narrow, the word is left out (src/styles.css)
+        // Where the panel is narrow, the word is left out (src/styles.css) and only this tooltip says it.
+        if (row.disabled) row.title = pick(!track.src ? TEXT.none : plays(track.type) ? TEXT.failed : TEXT.format);
         row.dataset.id = track.id;
         row.addEventListener("click", () => playTrack(tab, i));
         return el("li", {}, row);
@@ -317,7 +330,8 @@ export function radio(game, { link, local = (text) => text }) {
     if (!tracks().some(playable)) { if (on) { element?.pause(); paused = true; note = pick(TEXT.silent); freeGame(); redraw(); } return; }
     if (!order.length) reorder(false);
     if (!on && !auto && at < 0) { start(); return; }
-    let i = at;
+    let i = held && by < 0 ? at + 1 : at; // from a track no longer listed, back is the one that was before it
+    held = null;
     for (let n = 0; n < order.length; n += 1) { i = (i + by + order.length) % order.length; if (playable(tracks()[order[i]])) break; }
     at = i;
     if (element) element.currentTime = 0;
@@ -329,10 +343,12 @@ export function radio(game, { link, local = (text) => text }) {
     playing = tab;
     order = [];
     at = -1;
+    held = null;
   }
   function playTrack(tab, index) {
     if (!playable(lists[tab][index])) return;
     playFrom(tab);
+    held = null;
     if (!order.length) reorder(false);
     at = order.indexOf(index);
     if (element) element.currentTime = 0;
@@ -345,7 +361,7 @@ export function radio(game, { link, local = (text) => text }) {
     if (audio.muted) audio.setMuted(false); // whoever presses ▶ wants to hear it
     if (!on) playFrom(view); // stopped: ▶ plays the tab that is shown; paused: it goes on where it was
     if (!order.length) reorder(false);
-    if (at < 0 || !playable(current())) {
+    if (!held && (at < 0 || !playable(current()))) { // a held track is paused, and ▶ goes on with it
       at = order.findIndex((i) => playable(tracks()[i]));
       // Nothing to play yet: it starts when the list and its previews are here.
       if (at < 0) { want = asked ? "asked" : "room"; note = pick(TEXT.waiting); redraw(); return; }
@@ -374,14 +390,25 @@ export function radio(game, { link, local = (text) => text }) {
     on = false;
     paused = true;
     note = "";
+    if (held) { held = null; at = order.length ? (at + 1) % order.length : -1; } // ▶ then plays the next one still listed
     freeGame();
     redraw();
   }
-  // The list of the tab that plays has changed: a new order, the track that plays kept in it.
-  function follow() {
-    const was = current()?.id;
-    order = []; reorder(false);
-    at = was ? order.findIndex((i) => tracks()[i].id === was) : -1;
+  // The list of the tab that plays has changed (the owner reordered, hid or added recordings; the playlist changed): a new
+  // order, the track that plays kept in it. `then` is place(), read BEFORE the list was replaced: read after, the old place
+  // would point into the new list, at another track.
+  function follow({ was, after = [] } = {}) {
+    const ids = tracks().map(({ id }) => id);
+    held = null;
+    order = ids.map((_, i) => i);
+    at = was ? ids.indexOf(was.id) : -1;
+    if (was && at < 0 && on) {
+      // Gone from the list while it plays: it plays to its end, then the next of those after it that are still listed.
+      held = was;
+      const next = after.map(({ id }) => ids.indexOf(id)).find((i) => i >= 0);
+      at = (next ?? 0) - 1;
+    }
+    if (shuffle) reorder(!held);
   }
   function setView(tab) {
     if (tab === view || !lists[tab].length) return;
@@ -473,10 +500,11 @@ export function radio(game, { link, local = (text) => text }) {
     get records() { return lists.records.length; }, // the owner's own recordings on the site
     setList(next, previews, failed = false) {
       const changed = next && next.map(({ id }) => id).join() !== lists.playlist.map(({ id }) => id).join();
+      const then = changed && playing === "playlist" ? place() : null;
       if (next) lists.playlist = next;
       if (previews) sounds = previews;
       failedList = failed && !lists.playlist.length;
-      if (changed && playing === "playlist") follow();
+      if (then) follow(then);
       listed = "";
       if (want && tracks().some(playable) && (want === "asked" || shown)) { note = ""; start({ asked: want === "asked" }); }
       else if (want && tracks().length && sounds && !tracks().some(playable) && previews) { want = ""; note = pick(TEXT.silent); }
@@ -488,12 +516,15 @@ export function radio(game, { link, local = (text) => text }) {
       if (!Array.isArray(next)) return;
       const had = lists.records.length, mine = next.map(({ id, title, artist, ms, cover, src, type }) => ({ id: `own-${id}`, title, artists: artist, ms, cover, src, type }));
       const changed = mine.map(({ id, src }) => `${id}${src}`).join() !== lists.records.map(({ id, src }) => `${id}${src}`).join();
+      const then = changed && playing === "records" ? place() : null;
+      // A replaced file (another version in its address) gets another try, though the old one did not play.
+      for (const track of mine) if (broken.has(track.id) && !lists.records.some((old) => old.id === track.id && old.src === track.src)) broken.delete(track.id);
       lists.records = mine;
       if (!mine.length) {
         if (playing === "records") { stop(); playFrom("playlist"); }
         view = "playlist";
       } else if (!had && !on) { view = "records"; playFrom("records"); }
-      if (changed && playing === "records") follow();
+      if (changed && playing === "records") follow(then ?? {});
       listed = "";
     },
     show, hide, start, stop, pause, tick, redraw, level

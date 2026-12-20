@@ -1174,7 +1174,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .radio-row-cover.blank { visibility: hidden; }
 .radio-row:disabled .radio-row-cover { opacity: 0.45; filter: grayscale(1); }
 .radio-row-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.radio-none { flex: none; color: #6a6a6a; }
+.radio-none { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6a6a6a; } /* the name keeps the rest */
 .radio-row-len { flex: none; color: #8a8a8a; font-variant-numeric: tabular-nums; }
 .radio footer { flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 2px solid rgba(255, 255, 255, 0.12); }
 .radio-credit { color: #8a8a8a; }

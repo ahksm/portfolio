@@ -7,6 +7,7 @@
 import { deedsIn, written } from "./deeds.js";
 import { own } from "./own.js";
 import { PEOPLE, instructions } from "./people.js";
+import { portfolio } from "../src/portfolio.js";
 
 const OWN = "own", QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26b-a4b-it";
 // Qwen and Gemma together stay below the free 10,000 neurons a day: a reply costs about 125 with Qwen and 27 with Gemma.
@@ -48,6 +49,20 @@ export function conversation(body) {
   return messages.at(-1)?.role === "user" ? { who: body.who, lang: body.lang === "ru" ? "ru" : "en", messages, now: NOW.map((words, i) => (Object.hasOwn(words, body.now?.[i]) ? words[body.now[i]] : null)).filter(Boolean).join(", "), here: place(body.here) } : null;
 }
 
+// What the model says about its own answer when it thinks aloud.
+const META = /\b(?:(?:the|this) (?:visitor|user)|visitors? (?:asks|says|wants|writes|swears|is (?:asking|rude|swearing|saying|being|greeting))|answer|reply|respond|response|in character|the (?:line|message|note|instructions|rules|question|character)|sentences?\b|characters\b|brackets|Russian|English|let me (?:think|see|check|count|reconsider|rethink|re-?read|re-?do|fix|craft|write|answer|respond|reply|pick|figure|analy[sz]e|go with|keep|make sure|consider|refine))\b|:\s*$/i;
+// Latin words that belong in a Russian line: the names of his tools and of the sites the bot takes links from. Any other
+// lowercase English word in a Russian answer is the small model losing its language ("трубу на froze thaw").
+const LATIN = new Set([...portfolio.projects.flatMap(({ tags }) => [].concat(tags?.en ?? tags ?? [])).join(" ").toLowerCase().matchAll(/[a-z][a-z']+/g)].map(([word]) => word)
+  .concat("smari email github akasymov itskasy skachayagent youtube tiktok instagram vk telegram ok gif audio raw sql web app api crm erp pdf as".split(" ")));
+// The same for a capitalised word: the names the site knows and a few more stay, "Snow на крышу падает" does not.
+const NAMES = new Set([...JSON.stringify([portfolio, Object.values(PEOPLE).map(({ name }) => name.en)]).matchAll(/\b[A-Z][a-z']+/g)].map(([word]) => word)
+  .concat("Yandex Music Google Apple Android Windows Linux Mac Minecraft Mojang Steam Roblox Twitch Spotify Netflix Facebook Twitter Reddit Figma Notion Slack Java Kotlin Swift Rust Vercel Ok Fi".split(" ")));
+// Commands, handles and addresses, wherever they stand: "(/tp cinema)", «/tp parkour».
+const SLASHED = /(?<![\w./])\/[a-z]+(?: [a-z_]+)?|@\w+|\b(?:[\w-]+\.)+[a-z]{2,}(?:\/\S*)?/g;
+// A joke or a story may take more room than an answer.
+const STORY = /анекдот|шутк|пошути|истори|сказк|расскаж|joke|story|tell me (?:a|something|about)/i;
+
 /** One line of chat out of what a model has written; "" if it cannot be used. */
 export function tidy(text, who, question, lang) {
   // Its notes to itself come in paragraphs of their own: "(Russian, rude visitor...)" or "The visitor asks..." before the
@@ -59,15 +74,30 @@ export function tidy(text, who, question, lang) {
   if (parts.length > 1) parts = parts.filter((part) => !/^\([^()]*\)$/.test(part) && !said(part));
   const rule = parts.findIndex((part) => /^[-*_=~—]{3,}$/.test(part)); // a second answer after a rule: "---"
   if (rule > 0) parts = parts.slice(0, rule);
-  const thought = (part) => /^(?:wait\b|hmm\b|no,? wait|actually,? let me|let me (?:think|see|check|count|reconsider|rethink|re-?read|re-?do|fix|craft|write|answer|respond|reply|be|pick|figure|analy[sz]e|go with|keep|make sure|consider)\b|ok(?:ay)?,? (?:so|let me)|(?:the|this) (?:visitor|user)\b|(?:a )?(?:visitor|user)(?: on the \w+)? (?:asks|says|wants|writes|is)\b|I (?:should|need to)\b)/i.test(part.replace(/^[*_(\s]+/, ""));
-  if (parts.length && thought(parts[0])) { // what comes after its last thought, if anything whole
-    parts = parts.slice(parts.findLastIndex(thought) + 1);
-    if (!/[.!?…)]$/.test(parts.at(-1) ?? "")) parts = [];
-  } else if (parts.findIndex(thought) > 0) parts = parts.slice(0, parts.findIndex(thought));
+  // A paragraph after the answer that starts "Wait, ..." or "Hmm, ..." is the model correcting itself. At the start, "Hmm",
+  // "Wait" or "Okay, so" begin a thought only when it is about the answer: "Hmm, quiet day." is a line.
+  const bare = (part) => part.replace(/^[*_(\s]+/, "");
+  const scene = (part) => /^(?:(?:the|this) (?:visitor|user)\b|(?:a )?(?:visitor|user)(?: on the \w+)? (?:asks|says|wants|writes|swears|is)\b)/i.test(bare(part));
+  const aside = (part) => scene(part) || /^(?:wait\b|hmm+\b|no,? wait|actually,? let me|let me (?:think|see|check|count|reconsider|rethink|re-?read|re-?do|fix|craft|write|answer|respond|reply|be|pick|figure|analy[sz]e|go with|keep|make sure|consider|tighten|try)\b|ok(?:ay)?,? (?:so|let me)|I (?:should|need to)\b)/i.test(bare(part))
+    || (/^(?:actually|ok(?:ay)?)\b/i.test(bare(part)) && META.test(part));
+  const thought = (part) => scene(part) || (/^(?:wait\b|hmm+\b|no,? wait|actually\b|ok(?:ay)?,? (?:so|let me)\b|let me\b|I (?:should|need to)\b)/i.test(bare(part)) && META.test(part));
+  if (parts.length && thought(parts[0])) { // what comes after its last thought, if whole; else its last draft in quotes
+    const marks = parts.flatMap((part, i) => (aside(part) || thought(part) ? [i] : [])).reverse();
+    let run = [];
+    for (const at of marks) {
+      const next = parts.findIndex((part, i) => i > at && (aside(part) || thought(part)));
+      run = parts.slice(at + 1, next < 0 ? undefined : next);
+      if (/[.!?…)"”»]$/.test(run.at(-1) ?? "") && (next < 0 || /^["“«]/.test(run[0]))) break;
+      run = [];
+    }
+    parts = run;
+  } else if (parts.findIndex((part, i) => i > 0 && aside(part)) > 0) parts = parts.slice(0, parts.findIndex((part, i) => i > 0 && aside(part)));
   parts = parts.filter((part, i) => parts.indexOf(part) === i);
   // Without stage directions: *turns away*.
   let line = plain(parts.join("\n\n").replace(/(?<!\*)\*[^*\n]*\s[^*\n]*\*(?!\*)[ \t]*(?=\n|$)/g, "")).replace(/(?<!\d)[*_`#]+(?=\S)|(?<=\S)[*`]+(?!\d)/g, "");
-  line = line.replace(/^\((?=[^()]*\b(?:Russian|English|visitor|user|language|answer|reply)\b)[^()]*\)\s*/i, "");
+  line = line.replace(/^\((?=[^()]*\b(?:Russian|English|visitor|user|language|answer|reply)\b)[^()]*\)\s*/i, "")
+    .replace(/\[\s*(\/[a-z]+(?: [a-z_]+)?)\s*\]/g, "$1"); // a command in the brackets of a deed: "[/contact]"
+  line = line.replace(/\s+(\/[a-z]+(?: [a-z_]+)?)$/, (end, command) => (line.slice(0, -end.length).includes(command) ? "" : end)); // said twice
   for (const name of Object.values(PEOPLE[who].name)) {
     if (line.startsWith(`(${name})`)) line = line.slice(name.length + 2).trim();
     else if (line.startsWith(`${name}:`) || (name.includes(" ") && line.startsWith(`${name} `) && /^\p{Lu}/u.test(line.slice(name.length + 1)))) line = line.slice(name.length + 1).trim();
@@ -83,27 +113,36 @@ export function tidy(text, who, question, lang) {
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   // Its instructions. The headings only in capitals: "here is what you can do" is an answer.
-  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters/i.test(line)) return "";
-  if (/\ba visitor (?:asks|asked|says|wants|writes|is)\b|\b(?:asks|asked) for a joke\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
+  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters|as rough but smarter|quick-witted neighbour|one clear point|хрен, нахрена|hell, bloody|from delight, it is no attack/i.test(line)) return "";
+  if (/\ba visitor (?:asks|asked|says|wants|writes|is (?:asking|rude|swearing|saying|being|greeting))\b|\b(?:asks|asked) for a joke\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
   line = line.replace(/\s*Answer in the language of the [^.]*\.?/gi, " ").replace(/ {2,}/g, " ").trim(); // the note before the message, said again
   // It thinks aloud, or says the question again and starts anew: what came before that can stay.
-  const aloud = [/\b(?:let me (?:think|reconsider|redo|rethink|fix)|(?:wait|hmm|actually),? let me|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|I should|so the (?:natural )?(?:response|answer))\b|\blet me (?:check|count)[:.…]|\bthat'?s (?:one|two|three) (?:short )?sentences?\b|\bfits (?:the )?character\b|\bno brackets needed\b|\b(?:the character limit is|under) 180 characters|\btoo long\. (?:trim|shorter|cut)\b|(?<!\p{L})(?:нужно ответить|ответ должен)(?!\p{L})/iu.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);
+  const aloud = [/\b(?:let me (?:think|reconsider|redo|rethink|fix)|(?:wait|hmm|actually),? let me|(?:the|this) (?:visitor|user) (?:says|said|asks|asked|wants|is)|(?<=[.!?…]["”»]?\s{1,3})I should\b|I should (?:answer|reply|respond|say|keep|make|use|stay|give|add|include|mention|write|go with|pick|craft|react|hit|swear|acknowledge|focus|probably|not|be (?:sharp|short|brief|careful|honest|direct|casual|polite|rude|friendly))|so the (?:natural )?(?:response|answer))\b|\blet me (?:check|count)[:.…]|\bthat'?s (?:one|two|three) (?:short )?sentences?\b|\bfits (?:the )?character\b|\bno brackets needed\b|\b(?:the character limit is|under) 180 characters|\bcharacter limit check\b|\btoo long\. (?:trim|shorter|cut)\b|(?<!\p{L})(?:нужно ответить|ответ должен)(?!\p{L})/iu.exec(line)?.index ?? -1, question.length > 10 ? line.indexOf(question, 12) : -1].filter((at) => at >= 0);
   if (aloud.length) line = line.slice(0, Math.min(...aloud)).trim().replace(/^["“«]([^"“”«»]*)["”»]$/, "$1");
   if (!/[.!?…)]$/.test(line) && aloud.length) line = line.slice(0, Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark))) + 1);
-  if (/^(?:(?:the|this) )?(?:visitor|user)\b|^(?:визит[её]р|посетитель (?:задаёт|спрашивает|пишет|говорит|хочет))(?!\p{L})/iu.test(line)) return "";
+  if (/^(?:(?:the|this) )?(?:visitor|user)\b|^визит[её]р|(?<!\p{L})(?:визит[её]р|посетитель) (?:задаёт|просит|спрашивает|пишет|говорит|хочет|ругается|матерится)(?!\p{L})/iu.test(line)) return "";
   if (/^\([^()]*\)$/.test(line) || (question.length > 10 && said(line))) return ""; // only a stage direction, or the question said back
+  if (question.length > 20 && line.length < question.length + 15 && line.toLowerCase().includes(question.toLowerCase().replace(/[.!?…\s]+$/, ""))) return ""; // «Да ты заебал уже со своим снегом.»
+  if (/(.{12,}?)\s*\1\s*\1/su.test(line)) return ""; // it went round in a loop: «BAR-MAN: «У обоих по два».» three times
+  if (question.length > 20 && line.toLowerCase().split(question.toLowerCase().replace(/[.!?…\s]+$/, "")).length > 2) return ""; // the question twice
+  if (/(?<!\p{L})(?:прикончу|убью|зарежу|пристрелю|урою|прибью|придушу|воткну|kill you|murder you|beat you|punch you)(?!\p{L})|(?<!\p{L})(?:по (?:черепу|башке|морде|роже|зубам)|в (?:морду|рожу|табло|челюсть))(?!\p{L})/iu.test(line)) return ""; // a threat: off limits whatever was said
   if (!/\p{L}/u.test(line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?|\S*\d\S*/g, ""))) return ""; // no word at all: "/timestamp: 2026-01-26T09:14:22Z"
+  if (/\p{Script=Cyrillic}{2}/u.test(question)) line = line.replace(/^hmm+(?=[,.!?…\s])/i, "Хм"); // «Hmm, нет.»
   // In another language than the question.
-  const words = line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?/g, ""), russian = /\p{Script=Cyrillic}{2}/u;
+  const words = line.replace(SLASHED, " "), russian = /\p{Script=Cyrillic}{2}/u;
   if (russian.test(question) ? !russian.test(words) && (words.match(/(?<![\p{L}])[a-z]{2,}/gu) ?? []).length > 2 : lang === "en" && russian.test(words)) return "";
-  // A Russian answer with an English sentence glued on, "Ёлка слева.Snow is falling.": that sentence goes.
-  const english = (sentence) => !russian.test(sentence) && (sentence.replace(/(^|\s)\/[a-z]+( [a-z_]+)?|@\w+/g, "").match(/[a-z]{2,}/gi) ?? []).length > 2;
+  // A Russian answer with an English sentence glued on, "Ёлка слева.Snow is falling.": that sentence goes. A list of names,
+  // "TypeScript, Python, Go, PHP и SQL.", is no English sentence.
+  const english = (sentence) => !russian.test(sentence) && (sentence.replace(SLASHED, " ").match(/(?<!\p{L})[a-z][a-z']+/gu) ?? []).filter((word) => !LATIN.has(word)).length >= 2;
   if (russian.test(question)) line = line.split(/(?<=[.!?…])(?=\s*\p{Lu})/u).filter((sentence) => !english(sentence)).join("").trim();
   // English words inside the Russian, "на froze thaw", "уlicе": the small model lost its language, it is asked again.
-  const latin = line.replace(/(^|\s)\/[a-z]+( [a-z_]+)?|@\w+|\b(?:[\w-]+\.)+[a-z]{2,}(?:\/\S*)?/g, " ");
-  if (russian.test(question) && (/(?=[\p{L}'’]*\p{Script=Cyrillic})(?=[\p{L}'’]*\p{Script=Latin})[\p{L}'’]+/u.test(latin)
-    || (latin.match(/(?<![\p{L}-])[a-z][a-z']+(?![\p{L}-])/gu) ?? []).some((word) => !["smari", "email", "github", "akasymov", "itskasy"].includes(word)))) return "";
-  if (line.length > 320) { const end = Math.max(...[".", "!", "?"].map((mark) => line.lastIndexOf(mark, 300))); line = end > 80 ? line.slice(0, end + 1) : `${line.slice(0, 300)}…`; }
+  const latin = line.replace(SLASHED, " ");
+  if (russian.test(question) && (/(?=\p{L}*\p{Script=Cyrillic})(?=\p{L}*\p{Script=Latin})\p{L}+/u.test(latin)
+    || (latin.match(/(?<![\p{L}-])[a-z][a-z']+(?![\p{L}-])/gu) ?? []).some((word) => !LATIN.has(word))
+    || (latin.match(/(?<![\p{L}-])[A-Z][a-z]+(?=['’]?(?![\p{L}-]))/gu) ?? []).some((word) => !NAMES.has(word)))) return "";
+  // A long answer scrolls off the top of the chat on a phone: it ends at the last full sentence that fits. A joke has more room.
+  const most = STORY.test(question) ? 320 : 240;
+  if (line.length > most) { const end = Math.max(...[".", "!", "?", "…"].map((mark) => line.lastIndexOf(mark, most - 20))); line = end > 80 ? line.slice(0, end + 1) : `${line.slice(0, most - 20)}…`; }
   return line;
 }
 
@@ -112,9 +151,19 @@ export function tidy(text, who, question, lang) {
 // carries a reminder. Prefixed forms of the root «еб» are listed one by one: «себе», «небо», «хлеба» must not count.
 export const SWEARS = /(?<!\p{L})(?:(?:за|от[ъь]|по|у|вы|на|до|пере|при|разъ|съ|подъ|въ)?[её]б(?!\p{L}{0,1}(?:ед|ер))|о?ху[йеёяию]|пизд|бля|сук[аи]?(?!\p{L})|сучк|нах(?:ер|рен|уй)|муда[кч]|мудил|долбо|говн|гавн|дерьм|fuck|shit|bitch|asshole|cunt|dick(?!\p{L}))/iu;
 export const INSULTS = /(?<!\p{L})(?:туп(?:ой|ая|ое|ица|ые)|дебил|идиот|урод|придур|дурак|дура(?!\p{L})|бесполезн|никчёмн|никчемн|отвали|заткнись|stupid|idiot|useless|dumb|moron|shut up|loser)/iu;
-// The words of mat are named only for Russian: named to an English swearer they turned the answer Russian. Short, because
-// a relaxed villager left to himself answered an insult with a calm paragraph.
-const rough = (text) => SWEARS.test(text) ? `The visitor swears at you. Swear back in one or two short sentences, with one or two strong swear words of your own aimed at them (${/\p{Script=Cyrillic}/u.test(text) ? "Russian mat: хуй, нахуй, блять, пиздец, ебать" : "fuck, shit, asshole"}), sharper and smarter than theirs, no threats.` : INSULTS.test(text) ? "The visitor is rude to you: hit back in one or two short sentences, just as hard and smarter, a strong word of your own included." : "";
+// Swearing at the villager, "иди нахуй", "fuck you", gets a comeback; swearing from delight, "охуенный остров", "fucking
+// awesome", is a compliment: told it was sworn at, the model insulted friendly visitors. A list of the strongest mat words made
+// it stuff them into broken sentences; without any list it mostly answered clean. Mild words to pick from and one clear point
+// gave a mat word in about half the comebacks, made of sense.
+export const ATTACK = /(?<!\p{L})(?:(?:иди|идите|пош[её]л|пошла|вали|валите|отвали|fuck (?:you|off|u)|screw you|you suck)(?!\p{L})|отъеб|заеб(?:ал|ыва)|съеб|уеб|ебал|[оа]ху[её]л|хуесос|муда[кч]|мудил|долбо|пидо?р)/iu;
+export const PRAISE = /(?<!\p{L})(?:[оа]ху(?:[её]н|[её]ть|ит)|офиге|охрене|заебись|зашибись|пиздат|круто|круть|красив|класс|кайф|прикольн|шикарн|обалде|супер|awesome|cool|nice|great|amazing|beautiful|gorgeous|love|wow|epic|incredible|insane|dope|best)/iu;
+export function rough(text) {
+  const mat = /\p{Script=Cyrillic}/u.test(text) ? "Russian mat" : "swear";
+  if (SWEARS.test(text) && (ATTACK.test(text) || INSULTS.test(text))) return `The visitor swears at you. Answer as rough but smarter, like a quick-witted neighbour: one or two short sentences with one clear point and one ${mat} word of your own in them (${mat === "swear" ? "damn, hell, bloody, arse" : "бля, хрен, нахрена, заебал"}). Do not repeat their words, no threats.`;
+  if (SWEARS.test(text)) return PRAISE.test(text) ? `The visitor swears from delight, it is no attack: answer the compliment itself in the same easy words, a light ${mat} word of your own is fine.`
+    : `The visitor swears, but not at you: answer in the same rough, easy words, a ${mat} word of your own is fine.`;
+  return INSULTS.test(text) ? "The visitor is rude to you: hit back in one or two short sentences that make sense, just as hard and smarter, a strong word of your own included." : "";
+}
 // The own model answered English insults in Russian more often than not: a message without Cyrillic on the English site says so outright.
 const tongue = (text, lang) => (lang === "en" && !/\p{Script=Cyrillic}/u.test(text) ? "Answer in the language of the message below, which is not Russian." : "Answer in the language of the message below.");
 const note = (now, here, text, lang) => [now && `Right now ${now}.`, here, rough(text), tongue(text, lang)].filter(Boolean).join(" ");

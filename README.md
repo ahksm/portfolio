@@ -167,15 +167,19 @@ Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of argume
 ## Who answers
 
 Plain words in the chat go to whoever stands nearest, a villager or the allay. `/api/talk` (`worker/talk.js`) lets an AI
-model play them; what each of them knows comes from `src/portfolio.js`, how they talk is in `worker/people.js`. They chat
-like neighbours, not like an advert: his work, a link or `/hire` comes up when the visitor asks for it. `tidy()` in
-`worker/talk.js` keeps only the line itself: a model's notes to itself, stage directions or English words inside a Russian
-answer are dropped, or the model is asked again. They do things too: the model writes `[name]` or `[name word]` behind
-its line, `worker/deeds.js` lets through what this one may do, `src/features/deeds.js` does it, in the world of that
-visitor only; `[lead commits]` and `[tp commits]` take the visitor to a place of `/tp`, led by the allay or at once.
-With every question goes where the visitor is (`src/features/where.js`: the named boxes of `REGIONS` in `src/places.js`,
-what stands or walks near, what is under the crosshair), so that "where am I?" and "what is this?" have an answer.
-Without an answer from the server `src/features/plain.js` finds out from the words what was asked for.
+model play them; what each of them knows comes from `src/portfolio.js`, how they talk is in `worker/people.js`. They
+chat like neighbours, not like an advert: his work, a link or `/hire` comes up when the visitor asks for it, and "what
+is there to do?" gets two or three places with their `/tp`. Swearing at them gets a comeback that makes sense, with a
+mild word of their own (бля, хрен) to pick from; swearing from delight ("охуенный остров") is taken as the compliment it
+is (`rough()` in `worker/talk.js`). `tidy()` keeps only the line itself: a model's notes to itself, stage directions or
+English words inside a Russian answer are dropped, or the model is asked again; his tools, the sites smari takes links
+from and commands stay. A long answer ends at the last whole sentence within about 220 characters (a joke gets more), so
+that it fits the chat on a phone. They do things too: the model writes `[name]` or `[name word]` behind its line,
+`worker/deeds.js` lets through what this one may do, `src/features/deeds.js` does it, in the world of that visitor only;
+`[lead commits]` and `[tp commits]` take the visitor to a place of `/tp`, led by the allay or at once. With every
+question goes where the visitor is (`src/features/where.js`: the named boxes of `REGIONS` in `src/places.js`, what
+stands or walks near, what is under the crosshair), so that "where am I?" and "what is this?" have an answer. Without an
+answer from the server `src/features/plain.js` finds out from the words what was asked for.
 
 The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
 the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is

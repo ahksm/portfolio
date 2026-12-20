@@ -1,7 +1,7 @@
 // The panels of the portfolio and the name tags over people, animals and places.
 //
-// Both live on layer 1, which the renderer draws over the finished picture: no wall, fog
-// or tone curve gets between the text and the reader.
+// Both live on layer 1, which the renderer draws over the finished picture: no fog or tone curve gets between the
+// text and the reader. Walls do not either, so a tag asks the world itself whether it can be seen (sees()).
 import * as THREE from "three";
 import { drawPanel, nameTag, panelArt, panelSize } from "./panels.js";
 import { loadGithub } from "./github.js";
@@ -22,7 +22,8 @@ function canvasTexture(canvas) {
 
 // hooks: onToggle(section id | null), onPages(number of pages, 0 when closed),
 // onPage(section id, project slug | undefined), openLink(href), click(volume, pitch).
-export function createReader({ camera, renderer, sections, touch, hooks }) {
+// sees(ax, ay, az, bx, by, bz): whether nothing solid stands between two points; opaqueAt(x, y, z): a whole wall there.
+export function createReader({ camera, renderer, sections, touch, hooks, sees = () => true, opaqueAt = () => false }) {
   const raycaster = new THREE.Raycaster();
   raycaster.layers.enable(1);
   const root = new THREE.Group();
@@ -39,7 +40,7 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
     sprite.position.y = y;
     sprite.layers.set(1);
     parent.add(sprite);
-    const tag = { sprite, range, at: new THREE.Vector3(), size: [1, 1], box: null, distance: 0, draw() {
+    const tag = { sprite, y, range, at: new THREE.Vector3(), size: [1, 1], box: null, distance: 0, seen: false, look: 0, draw() {
       const { canvas, width, height } = draw(settings.lang);
       sprite.material.map?.dispose();
       sprite.material.map = canvasTexture(canvas);
@@ -53,10 +54,27 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
       remove() { tags.splice(tags.indexOf(tag), 1); sprite.removeFromParent(); sprite.material.map?.dispose(); sprite.material.dispose(); }
     };
   }
-  // Like the game, tags show through walls, but only nearby; where two of them would
-  // cross on the screen, the nearer one stays.
+  // A tag shows only where its creature or place could be seen: not through walls, roofs or floors. Where two of them
+  // would cross on the screen, the nearer one stays; towards the end of its range a tag fades.
   function shown(sprite) { for (let o = sprite.parent; o; o = o.parent) if (!o.visible) return false; return true; }
+  const eye = new THREE.Vector3(), foot = new THREE.Vector3(), side = new THREE.Vector3();
+  let clock = 0;
+  // Lines from the eye to the middle of the tag, lowered out of a ceiling it sticks in, and to the middle of what wears
+  // it: 2 if one of them is free. Else 1 if a line to an end of the tag is: enough to keep a tag half behind a corner,
+  // not to bring one in by the tip that peeks out under an eave (it would be drawn whole over the roof).
+  function inSight(tag) {
+    const { x, y, z } = tag.sprite.getWorldPosition(eye), { x: ex, y: ey, z: ez } = camera.position;
+    // A point inside a wall is not seen either (the allay flies through them).
+    const clear = (px, py, pz) => !opaqueAt(px, py, pz) && sees(ex, ey, ez, px, py, pz);
+    let top = y;
+    while (opaqueAt(x, top, z) && top > y - 2) top -= 0.5;
+    side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(tag.sprite.scale.x * 0.4);
+    tag.sprite.parent.getWorldPosition(foot);
+    if (clear(x, top, z) || clear(foot.x, foot.y + tag.y * 0.45, foot.z)) return 2;
+    return clear(x + side.x, top + side.y, z + side.z) || clear(x - side.x, top - side.y, z - side.z) ? 1 : 0;
+  }
   function updateTags(delta) {
+    clock += delta;
     const { fov, aspect } = camera, focal = 1 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
     for (const tag of tags) {
       tag.sprite.getWorldPosition(tag.at);
@@ -73,11 +91,22 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
       tag.box = depth > 0.3 ? [x - w, x + w, y - h, y + h] : null;
     }
     const drawn = [];
-    for (const { sprite, box, distance, range } of [...tags].sort((a, b) => a.distance - b.distance)) {
-      const free = box && !open && distance > 1.2 && distance < range && shown(sprite) && !drawn.some((b) => box[0] < b[1] && box[1] > b[0] && box[2] < b[3] && box[3] > b[2]);
+    for (const tag of [...tags].sort((a, b) => a.distance - b.distance)) {
+      const { sprite, box, distance, range } = tag;
+      const near = box && !open && distance > 1.2 && distance < range && shown(sprite);
+      // Asked again every few frames, each tag at its own time; one that has just come near is asked at once. It goes
+      // only when two answers in a row say so, so that a line grazing the edge of a wall does not make it blink.
+      if (!near) { tag.look = 0; tag.seen = tag.missed = false; } else if (clock >= tag.look) {
+        const now = inSight(tag);
+        tag.seen = now === 2 || (tag.seen && (now === 1 || !tag.missed));
+        tag.missed = !now;
+        tag.look = clock + 0.12 + Math.random() * 0.08;
+      }
+      const free = near && tag.seen && !drawn.some((b) => box[0] < b[1] && box[1] > b[0] && box[2] < b[3] && box[3] > b[2]);
       if (free) drawn.push(box);
+      const want = free ? Math.min(1, (range - distance) / Math.min(3, range * 0.25)) : 0;
       const { material } = sprite;
-      material.opacity += ((free ? 1 : 0) - material.opacity) * Math.min(1, delta * 12);
+      material.opacity += (want - material.opacity) * Math.min(1, delta * 12);
       sprite.visible = material.opacity > 0.02;
     }
   }

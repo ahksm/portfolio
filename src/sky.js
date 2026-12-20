@@ -121,6 +121,9 @@ void main() {
   vec4 worldPosition = modelMatrix * vec4(p, 1.0);
   vWorld = worldPosition.xyz;
   gl_Position = projectionMatrix * viewMatrix * worldPosition;
+  // Models are pulled towards the eye by a few steps of the depth buffer (world.js, lean()): the same number of steps
+  // is a hair near and more far away, just as the depth buffer itself gets coarser, so they win at every distance.
+  gl_Position.z -= (1.0 - aTint.a) * 255.0 * 2.4e-7 * gl_Position.w;
   vec3 transformedNormal = normalize(normalMatrix * normal);
   #include <shadowmap_vertex>
 }`;

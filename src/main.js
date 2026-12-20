@@ -285,7 +285,7 @@ face(SPAWN.yaw);
 
 // ---- Panels, things that can be used, and the features ----
 const reader = createReader({
-  camera, renderer, sections: SECTIONS, touch: IS_TOUCH,
+  camera, renderer, sections: SECTIONS, touch: IS_TOUCH, sees: world.sees, opaqueAt: world.opaqueAt,
   hooks: {
     // As with every screen of the game, reading frees the cursor and closing takes it back.
     onToggle(id) { if (id) releasePointer(); else if (!player.touchActive && !gui.screen) capturePointer(); },

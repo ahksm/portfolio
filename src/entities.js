@@ -251,7 +251,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     geometry.setAttribute("aHeight", new THREE.InterleavedBufferAttribute(buffer, 1, 8));
     geometry.instanceCount = 0;
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { uMap: { value: shadowMap } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+      uniforms: { uMap: { value: shadowMap } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -24, // more than models are pulled forward (sky.js)
       vertexShader: `attribute vec4 aRect, aRound; attribute float aHeight; varying vec2 vUv; varying float vAlpha;
         void main() { vec2 p = mix(aRect.xy, aRect.zw, position.xz); vUv = (p - aRound.xy) / aRound.z * 0.5 + 0.5; vAlpha = aRound.w;
           gl_Position = projectionMatrix * viewMatrix * vec4(p.x, aHeight, p.y, 1.0); }`,

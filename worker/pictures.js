@@ -1,14 +1,15 @@
 // The gallery of the Montix house (src/features/pictures.js): a visitor writes what to draw, a model of Workers AI draws it, and
 // the picture hangs on the walls of the house and in the gallery for everybody.
 //   POST /api/pictures { prompt, lang, visit?, key? }  -> { id, prompt, english, nick, created, likes }; 403 { error: "refused" | "adult" }
-//                                                        (sexual pictures are not drawn here at all), 429 { error: "slow" | "today" },
-//                                                        503 { error: "busy" } when no model draws
+//                                                        (sexual pictures are not drawn here at all), 429 { error: "slow" | "hour" | "today" },
+//                                                        503 { error: "busy" } when no model sorts or draws
 //   GET  /api/pictures?page=0&sort=new|top            -> { pictures: [{ id, prompt, english, nick, created, likes }], more }, 8 a page
 //   GET  /api/pictures/:id                            -> one picture, as in the list
 //   GET  /api/pictures/:id/image[?size=small]         -> the picture, 768 px, or 256 px for the frames on the walls
 //   POST /api/pictures/:id/like { visit?, key? }      -> { likes }
 // Before anything is drawn a language model sorts the request and puts it into English, which the painters understand best
-// (the sorting of src/plan.js, but "adult" is declined too). The bytes live in D1: a picture is about 100 KB, a row may hold 2 MB.
+// (the sorting of src/plan.js, but "adult" is declined too, and nothing is drawn without a model's word). The bytes live in D1:
+// a picture is about 100 KB, a row may hold 2 MB.
 // The owner hears of every new picture, quietly, with the picture and a button to take it down (worker/admin.js).
 // The tables make themselves.
 import { escape, form, link, ready as telling, tables as made, telegram, when } from "./admin.js";
@@ -20,16 +21,20 @@ import { first, MODELS } from "./talk.js";
 // FLUX.2 [klein] 4B draws better than FLUX.1 [schnell] for about the same neurons (a 768 px picture is about 60-100 of the free
 // 10,000 a day); schnell stands in when klein is busy. Sorting and English cost a short answer of a language model on top.
 export const PAINTERS = { klein: "@cf/black-forest-labs/flux-2-klein-4b", schnell: "@cf/black-forest-labs/flux-1-schnell" };
-export const DAILY = { all: 24, visit: 4, asks: 120 };
+// A day's pictures: in all, for one player or visit, for all who send neither (one share for them all), and in any hour, so that
+// one person who makes up a visit for every picture cannot take the whole day at once (addresses are not kept, credits.html).
+// asks: requests sorted by a language model, drawn or not.
+export const DAILY = { all: 24, visit: 4, strangers: 8, hour: 8, asks: 120 };
 const SIDE = 768, SMALL = 256, LENGTH = 200, PAGE = 8, MOST = 1900000; // bytes of a picture D1 is asked to keep
-const PATIENCE = 5000, LIMIT = 15000, DRAWING = 40000; // ms
+const PATIENCE = 5000, LIMIT = 15000, DRAWING = 40000, HOUR = 3600 * 1000; // ms
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS pictures (id INTEGER PRIMARY KEY AUTOINCREMENT, prompt TEXT NOT NULL, english TEXT, player TEXT, nick TEXT, visit TEXT, created INTEGER NOT NULL, likes INTEGER NOT NULL DEFAULT 0, model TEXT, type TEXT NOT NULL, image BLOB NOT NULL, small BLOB)`,
   `CREATE INDEX IF NOT EXISTS pictures_new ON pictures (created)`,
   `CREATE INDEX IF NOT EXISTS pictures_top ON pictures (likes, created)`,
   `CREATE TABLE IF NOT EXISTS picture_likes (picture INTEGER NOT NULL, voter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (picture, voter))`,
-  // Every request that a model has sorted, drawn or not: the language models cost the free share too.
-  `CREATE TABLE IF NOT EXISTS picture_asks (at INTEGER NOT NULL, visit TEXT, drawn INTEGER NOT NULL)`,
+  // Every request that a model has sorted, drawn or not: the language models cost the free share too. asker: "player:<id>",
+  // "visit:<id>" or NULL (see DAILY); kept two days.
+  `CREATE TABLE IF NOT EXISTS picture_asks (at INTEGER NOT NULL, asker TEXT, drawn INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS picture_asks_at ON picture_asks (at)`
 ];
 // players.rated is made by worker/players.js when first needed: the list reads it.
@@ -81,8 +86,17 @@ async function check(env, model, prompt) {
   if (!good.length) throw new Error(`${model}: no verdict`);
   return { word: stricter(...good.map(({ word }) => word)), english: good.find(({ english }) => english)?.english ?? "" };
 }
-/** The model's word, made stricter by swear and sexual words; the words alone when no model answers. */
-export const settle = (word, words) => (word ? stricter(word, rating(words) === "adult" ? "adult" : "ok") : rating(words));
+// What a build may show but a picture may not: a painter draws bodies as they are asked for.
+const BODIES = /\b(topless|bottomless|undress\w*|unclothed|without (any )?cloth\w*|no clothes|lingerie|underwear|panties|bra|thong|bikini(?! bottom)|swimsuit|seductive|sensual|lewd|ecchi|busty|cleavage|nipples?|onlyfans)\b|без одежд|раздет|раздева|нижн\S* бель|(?<![а-яё])трус(ы|ах|ики|иках)(?![а-яё])|лифчик|бюстгальтер|купальник|бикини|топлес|соблазн|сексуальн/i;
+/**
+ * The model's word, made stricter by swear and sexual words. The words are the visitor's and the English the painter gets, so a
+ * model talked into "ok | a nude woman" does not pass it on. Without a model's word the words alone tell (src/plan.js rating()).
+ */
+export function settle(word, ...texts) {
+  const words = texts.filter(Boolean).join("\n").normalize("NFKC"), listed = rating(words), bodies = BODIES.test(words);
+  if (!word) return listed === "ok" && bodies ? "adult" : listed;
+  return stricter(word, listed === "adult" || bodies ? "adult" : "ok");
+}
 
 // ---------- Drawing ----------
 
@@ -133,8 +147,10 @@ async function sizes(env, { bytes, type }) {
 // english: the request as the painter got it, for the English site when it was asked in another language.
 const row = (one) => ({ id: one.id, prompt: one.prompt, english: one.english ?? null, nick: one.nick ?? null, created: one.created, likes: one.likes });
 // The name as others are allowed to see it (shown() in worker/players.js), as it is now: renamed, or rated later.
-const LIST = "SELECT p.id, p.prompt, p.english, p.created, p.likes, p.player, p.nick AS given, n.name, n.rated FROM pictures p LEFT JOIN players n ON n.id = p.player";
-const named = (one) => ({ ...one, nick: one.player && one.name ? shown({ id: one.player, name: one.name, rated: one.rated })[0] : one.given ?? null });
+// A name that is gone (deleted by its player, or the player not seen for 90 days, worker/players.js) is gone here too: the name
+// kept with the picture is for the owner's page only and may be one the AI has marked.
+const LIST = "SELECT p.id, p.prompt, p.english, p.created, p.likes, p.player, n.name, n.rated FROM pictures p LEFT JOIN players n ON n.id = p.player";
+const named = (one) => ({ ...one, nick: one.player && one.name ? shown({ id: one.player, name: one.name, rated: one.rated })[0] : null });
 const IMAGE = /^\/api\/pictures\/(\d{1,12})\/image$/;
 
 /** /api/pictures and /api/pictures/... */
@@ -152,7 +168,8 @@ export async function pictures(request, env, ctx) {
     const page = Math.min(500, Math.max(0, Number.parseInt(url.searchParams.get("page") ?? "0", 10) || 0));
     const order = url.searchParams.get("sort") === "top" ? "p.likes DESC, p.created DESC" : "p.created DESC";
     const { results } = await env.DB.prepare(`${LIST} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(PAGE + 1, page * PAGE).all();
-    return Response.json({ pictures: results.slice(0, PAGE).map((one) => row(named(one))), more: results.length > PAGE }, { headers: { "Cache-Control": "public, max-age=20" } });
+    // Not kept by the browser: a page asked again right after a picture or a like must have it.
+    return reply({ pictures: results.slice(0, PAGE).map((one) => row(named(one))), more: results.length > PAGE });
   }
   const id = Number.parseInt(path[0], 10);
   if (!(id > 0) || String(id) !== path[0]) return reply({ error: "Not found" }, 404);
@@ -198,28 +215,35 @@ async function paint(request, env, ctx) {
   const asked = await body(request), prompt = plain(typeof asked?.prompt === "string" ? asked.prompt : "").slice(0, LENGTH);
   if (!prompt) return reply({ error: "no request" }, 400);
   if (never(prompt)) return reply({ error: "refused" }, 403);
-  const visit = /^[\w-]{16,40}$/.test(asked.visit) ? asked.visit : null;
-  const used = await env.DB.prepare("SELECT COUNT(*) AS asks, SUM(drawn) AS drawn, SUM(drawn * (visit = ?)) AS mine FROM picture_asks WHERE at >= ?").bind(visit, today()).first().catch(quiet);
-  if (used?.asks >= DAILY.asks || used?.drawn >= DAILY.all || used?.mine >= DAILY.visit) return reply({ error: "today" }, 429);
+  const visit = /^[\w-]{16,40}$/.test(asked.visit ?? "") ? asked.visit : null, who = await player(request, env, asked).catch(() => null);
+  // A player's name cannot be made up, a visit can: whoever has a name draws from its share.
+  const asker = who ? `player:${who.id}` : visit ? `visit:${visit}` : null, now = Date.now();
+  const used = await env.DB.prepare("SELECT COUNT(*) AS asks, SUM(drawn) AS drawn, SUM(drawn * (asker IS ?)) AS mine, SUM(drawn * (at >= ?)) AS hour FROM picture_asks WHERE at >= ?")
+    .bind(asker, now - HOUR, today()).first().catch(quiet);
+  if (used?.asks >= DAILY.asks || used?.drawn >= DAILY.all || used?.mine >= (asker ? DAILY.visit : DAILY.strangers)) return reply({ error: "today" }, 429);
+  if (used?.hour >= DAILY.hour) return reply({ error: "hour" }, 429);
 
   const models = { AI: env.AI, OWN: env.OWN_MODEL ?? own(env, ctx) }; // OWN_MODEL: a stand-in in work/check-worker.mjs
   const said = await first(models, (model) => check(models, model, prompt), { patience: PATIENCE, limit: LIMIT }).catch(quiet);
-  const sorted = settle(said?.word, prompt), started = Date.now();
-  const log = (drawn) => env.DB.prepare("INSERT INTO picture_asks (at, visit, drawn) VALUES (?, ?, ?)").bind(started, visit, drawn).run().catch(quiet);
+  const started = Date.now(), log = (drawn) => env.DB.prepare("INSERT INTO picture_asks (at, asker, drawn) VALUES (?, ?, ?)").bind(started, asker, drawn).run().catch(quiet);
+  // Nothing goes to a painter that no model has looked at: a list of words misses too much of what a picture can be asked to show.
+  if (!said) return reply({ error: "busy" }, 503);
+  const sorted = settle(said.word, prompt, said.english);
   if (sorted !== "ok") { ctx.waitUntil(log(0)); return reply({ error: sorted }, 403); }
 
   // Without a model's English the visitor's own words go: klein reads other languages too, if worse.
-  const drawn = await draw(env, said?.english || prompt);
+  const drawn = await draw(env, said.english || prompt);
   if (!drawn) { ctx.waitUntil(log(0)); return reply({ error: "busy" }, 503); }
   const kept = await sizes(env, drawn);
   if (kept.image.length > MOST) { ctx.waitUntil(log(0)); return reply({ error: "busy" }, 503); }
   await log(1);
-  const who = await player(request, env, asked).catch(() => null), nick = who ? shown(who)[0] : null;
+  const nick = who ? shown(who)[0] : null;
+  // nick: the name as it was, for the owner's page; others see it through LIST, as it is now.
   const { meta } = await env.DB.prepare("INSERT INTO pictures (prompt, english, player, nick, visit, created, model, type, image, small) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(prompt, said?.english || null, who?.id ?? null, who?.name ?? null, visit, started, drawn.model, kept.type, kept.image, kept.small).run();
+    .bind(prompt, said.english || null, who?.id ?? null, who?.name ?? null, visit, started, drawn.model, kept.type, kept.image, kept.small).run();
   const id = meta?.last_row_id ?? Number((await env.DB.prepare("SELECT id FROM pictures WHERE created = ? AND prompt = ? ORDER BY id DESC").bind(started, prompt).first())?.id);
-  if (telling(env) && id) ctx.waitUntil(tell(env, { id, prompt, english: said?.english, nick: who?.name ?? null, model: drawn.model, image: kept.image, type: kept.type }).catch(quiet));
-  return reply({ id, prompt, english: said?.english || null, nick, created: started, likes: 0 });
+  if (telling(env) && id) ctx.waitUntil(tell(env, { id, prompt, english: said.english, nick: who?.name ?? null, model: drawn.model, image: kept.image, type: kept.type }).catch(quiet));
+  return reply({ id, prompt, english: said.english || null, nick, created: started, likes: 0 });
 }
 
 // ---------- The owner hears of every new picture and can take it down ----------

@@ -1,9 +1,10 @@
 // The gallery of the Montix house: a visitor writes at the lectern before the altar what to draw, a model of Workers AI draws it
 // (worker/pictures.js), and the picture comes up on the wall like a print in the developer, with the request and the nick on a
-// paper label. The north-east wall holds the newest pictures, the north-west wall over the screens the most liked; every frame
-// opens the gallery, a screen with all of them and their likes. Workers AI has no video model in the free share, so the pictures
-// move by themselves instead: a slow drift and zoom, with snow or motes of light. They are called living pictures, never videos.
-//   game.pictures: { open(), gallery(), draw(text), refresh() }
+// paper label. The north-east wall holds the newest pictures, the north-west wall over the screens the most liked; a frame opens
+// its picture, and from there or the lectern the gallery, a screen with all of them and their likes. Workers AI has no video model
+// in the free share, so the pictures move by themselves instead: a slow drift and zoom, with snow or motes of light. They are
+// called living pictures, never videos.
+//   game.pictures: { open(), gallery(), view(picture), draw(text), refresh() }
 import * as THREE from "three";
 import { span } from "../chat.js";
 import { pick } from "../lang.js";
@@ -21,11 +22,13 @@ const TEXT = {
   examples: { en: ["a fox asleep in the snow under a lantern", "a cat astronaut on the moon, watercolour", "a night street in Tashkent, neon and rain"], ru: ["лиса спит в снегу под фонарём", "кот-космонавт на Луне, акварель", "ночной Ташкент, неон и дождь"] },
   draw: { en: "Draw", ru: "Нарисовать" }, gallery: { en: "Gallery", ru: "Галерея" }, done: { en: "Done", ru: "Готово" }, back: { en: "Back", ru: "Назад" },
   developing: { en: "The picture is developing…", ru: "Картина проявляется…" },
-  ready: { en: "Ready: it hangs on the wall. Click it to open the gallery.", ru: "Готово, картина на стене. Нажмите на неё, чтобы открыть галерею." },
+  ready: { en: "Ready, it's on the wall. Click it to take a closer look.", ru: "Готово, картина на стене. Нажмите на неё, чтобы рассмотреть." },
+  readyTouch: { en: "Ready, it's on the wall. Tap it to take a closer look.", ru: "Готово, картина на стене. Коснитесь её, чтобы рассмотреть." },
   adult: { en: "Nothing explicit is drawn here. Try something else.", ru: "Откровенное здесь не рисуют. Попробуйте что-нибудь другое." },
   refused: { en: "I won't draw that.", ru: "Такое рисовать не буду." },
   slow: { en: "Too many requests, wait a minute.", ru: "Слишком часто, подождите минуту." },
   today: { en: "That's all the pictures for today. Come back tomorrow.", ru: "На сегодня картины кончились. Приходите завтра." },
+  hour: { en: "Lots of pictures this hour. Try again a bit later.", ru: "За этот час нарисовали уже много. Попробуйте чуть позже." },
   busy: { en: "The AI could not draw it now. Try again in a minute.", ru: "ИИ сейчас не смог нарисовать. Попробуйте через минуту." },
   offline: { en: "The server is not answering.", ru: "Сервер не отвечает." },
   galleryTitle: { en: "Picture gallery", ru: "Галерея картин" },
@@ -140,6 +143,7 @@ function paint(canvas, { image, prompt, nick, likes, empty, waiting }) {
 export function pictures(game) {
   const { gui, interact, particles, audio, player } = game;
   const lists = { new: [], top: [] }, more = { new: true, top: true }, liked = new Set();
+  const made = []; // the visitor's own new pictures: { picture, at }
   const images = new Map(); // id -> promise of the small picture, shared by the frames
   const state = { busy: false, mine: null, viewing: null, living: true, tab: "new" };
 
@@ -213,7 +217,9 @@ export function pictures(game) {
   async function page(which, from = 0) {
     const answer = await call(`/api/pictures?sort=${which}&page=${Math.floor(from / PAGE)}`);
     if (answer?.status !== 200) return false;
-    lists[which] = from ? [...lists[which], ...answer.data.pictures] : answer.data.pictures;
+    // A list asked for while one's picture was being drawn may come after it, without it: for a while it stays in.
+    const missing = which === "new" && !from ? made.filter(({ picture, at }) => performance.now() - at < 2 * EVERY && !answer.data.pictures.some(({ id }) => id === picture.id)).map(({ picture }) => picture) : [];
+    lists[which] = from ? [...lists[which], ...answer.data.pictures] : missing.length ? [...missing, ...answer.data.pictures].sort((a, b) => b.created - a.created) : answer.data.pictures;
     more[which] = answer.data.more;
     return true;
   }
@@ -255,11 +261,12 @@ export function pictures(game) {
     if (answer?.status !== 200) {
       state.mine = null;
       gui.actionBar("");
-      say(pick(answer?.status === 403 ? (error === "adult" ? TEXT.adult : TEXT.refused) : answer?.status === 429 ? (error === "today" ? TEXT.today : TEXT.slow) : answer ? TEXT.busy : TEXT.offline), "red");
+      say(pick(answer?.status === 403 ? (error === "adult" ? TEXT.adult : TEXT.refused) : answer?.status === 429 ? (TEXT[error] ?? TEXT.slow) : answer ? TEXT.busy : TEXT.offline), "red");
       dress();
       return;
     }
     state.mine = answer.data;
+    made.push({ picture: answer.data, at: performance.now() });
     lists.new = [answer.data, ...lists.new.filter(({ id }) => id !== answer.data.id)];
     // Up it comes: the label first, then the picture out of the paper.
     first.developing = true;
@@ -279,7 +286,7 @@ export function pictures(game) {
     particles.burst("glint", first.at, { count: 14, spread: first.width / 2 });
     audio.play("orb", { at: first.at, volume: 0.6 });
     gui.actionBar("");
-    gui.chat(span(`[${pick(TEXT.studio)}] `, "gold"), settings.lang === "ru" ? `«${answer.data.prompt}» ` : `“${answer.data.prompt}” `, span(pick(TEXT.ready), "gray"));
+    gui.chat(span(`[${pick(TEXT.studio)}] `, "gold"), settings.lang === "ru" ? `«${said(answer.data)}» ` : `“${said(answer.data)}” `, span(pick(game.isTouch ? TEXT.readyTouch : TEXT.ready), "gray"));
     state.mine = null;
     dress();
   }
@@ -301,7 +308,8 @@ export function pictures(game) {
       if (!game.reader?.open && !game.isTouch) game.capturePointer();
       draw(text);
     }
-    input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
+    // Kept from the window: with the panel closed, main.js would take the same Enter for the chat.
+    input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); submit(); } };
     queueMicrotask(() => input.focus());
     return [el("div", { className: "menu-ask build-ask" },
       el("h2", { textContent: pick(TEXT.title) }),
@@ -331,6 +339,7 @@ export function pictures(game) {
   };
   function view(picture) {
     state.viewing = picture;
+    state.fromGallery = gui.screen === "picture-gallery";
     gui.open("picture");
   }
   gui.addScreen("picture-gallery", ({ el, button }) => {
@@ -401,8 +410,11 @@ export function pictures(game) {
       el("h2", { className: "pic-said", textContent: settings.lang === "ru" ? `«${said(one)}»` : `“${said(one)}”` }),
       el("p", { className: "build-by", textContent: `${one.nick ? named(one.nick) : pick(TEXT.guest)} · ${date}` }),
       el("div", { className: "menu-buttons" }, heartButton(button, one), toggle),
-      button(pick(TEXT.back), () => gui.back(), { className: "wide" }))];
+      // Opened from a frame, the picture leads on to all the others; the gallery takes its place, so that coming back from there
+      // does not find another picture under this one's name.
+      state.fromGallery ? button(pick(TEXT.back), () => gui.back(), { className: "wide" })
+        : el("div", { className: "menu-buttons" }, button(pick(TEXT.gallery), () => { gui.close(); gui.open("picture-gallery"); }, { className: "half" }), button(pick(TEXT.back), () => gui.back(), { className: "half" })))];
   }, () => living?.());
 
-  game.pictures = { open, gallery: () => gui.open("picture-gallery"), draw, refresh, frames };
+  game.pictures = { open, gallery: () => gui.open("picture-gallery"), view, draw, refresh, frames };
 }

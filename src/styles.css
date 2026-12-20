@@ -467,6 +467,9 @@ button.cell { cursor: pointer; }
 .touch .chest.small:not(.upright) button.cell:not(.armed)::after { inset: calc(var(--px) * -1) calc(var(--px) * -1) calc(var(--px) * -10); }
 .touch .chest.small:not(.upright) button.cell.low:not(.armed)::after { inset: calc(var(--px) * -10) calc(var(--px) * -1) calc(var(--px) * -1); }
 .chest.upright { left: calc(var(--cx) - var(--px) * 61); width: calc(var(--px) * 122); }
+/* Upright the chest has as many rows as it needs (--rows, src/features/compass.js): 17 for the title, 18 a row, 7 for the edge. */
+.chest.small.upright { height: calc(var(--px) * (24 + var(--rows, 3) * 18)); }
+.touch .chest.small.upright { top: max(calc(var(--cy) - var(--px) * (12 + var(--rows, 3) * 9) - 80px), 8px + var(--top)); }
 .chest.upright::before, .chest.upright::after { content: none; }
 .chest .part { position: absolute; left: calc(var(--px) * var(--left)); top: calc(var(--px) * var(--top)); width: calc(var(--px) * 61); height: calc(var(--px) * var(--height)); background: url(../assets/minecraft/textures/gui/container/generic_54.png) calc(var(--px) * var(--x) * -1) calc(var(--px) * var(--y) * -1) / calc(var(--px) * 256); }
 .chest-cross { position: absolute; z-index: 2; right: calc(var(--px) * -2); top: calc(var(--px) * -2); width: max(44px, var(--px) * 16); height: max(44px, var(--px) * 16); background: url(../assets/minecraft/textures/gui/sprites/widget/cross_button.png) calc(100% - var(--px) * 4) calc(var(--px) * 4) / calc(var(--px) * 14) no-repeat; }

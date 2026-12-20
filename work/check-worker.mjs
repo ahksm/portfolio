@@ -855,6 +855,10 @@ const tests = {
     assert.equal(settlePicture("ok", "лиса, блять"), "adult", "swear words make it adult whatever the model says");
     assert.equal(settlePicture(null, "свастика на стене"), "refused");
     assert.equal(settlePicture(null, "лиса в снегу"), "ok");
+    // A picture shows bodies as asked: what a build may say, a picture may not draw; the painter's English is read as well.
+    for (const words of ["девушка без одежды", "a woman without clothes", "topless woman", "девушка в нижнем белье", "girl in a bikini"]) assert.equal(settlePicture("ok", words), "adult", words);
+    assert.equal(settlePicture("ok", "кот", "a nude woman lying on a beach"), "adult", "the English the painter gets");
+    for (const words of ["SpongeBob in Bikini Bottom", "a cobra in Bratislava", "снегирь с красной грудкой", "кот на постельном белье"]) assert.equal(settlePicture("ok", words), "ok", words);
     assert.equal(typeOf(JPEG), "image/jpeg"); assert.equal(typeOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), "image/png"); assert.equal(typeOf(new Uint8Array([1, 2, 3])), null);
   },
   async "pictures are sorted, drawn, kept, listed and liked"() {
@@ -904,11 +908,21 @@ const tests = {
     assert.equal(db.prepare("SELECT model FROM pictures WHERE id = 2").get().model, "schnell");
     const top = await (await call(env, new Request("https://akasymov.com/api/pictures?sort=top"))).json();
     assert.deepEqual(top.pictures.map(({ id, nick }) => [id, nick]), [[1, null], [2, "Lisa"]]);
+    assert.equal((await call(env, new Request("https://akasymov.com/api/pictures?sort=top"))).headers.get("Cache-Control"), "no-store", "a list asked again right after a picture has it");
     // Without the Images binding the picture is kept as drawn, and the small one is the large one.
     const bare = { ...env, AI: painters(), IMAGES: undefined };
     assert.equal((await call(bare, post("/api/pictures", { prompt: "a tea house", visit: "r".repeat(20) }))).status, 200);
     assert.deepEqual(plain(db.prepare("SELECT type, length(image) AS big, small FROM pictures WHERE id = 3").get()), { type: "image/jpeg", big: JPEG.length, small: null });
     assert.equal((await (await call(bare, new Request("https://akasymov.com/api/pictures/3/image?size=small"))).arrayBuffer()).byteLength, JPEG.length);
+    // A name its player deletes goes from the pictures too; one marked for adults never shows as it is, even once its player is gone.
+    await call(env, post("/api/player", { forget: true, key }));
+    assert.deepEqual(plain(db.prepare("SELECT player, nick FROM pictures WHERE id = 2").get()), { player: null, nick: null });
+    const rude = await join(env, "Bigboobs");
+    db.exec("UPDATE players SET rated = 'adult' WHERE name = 'Bigboobs'");
+    const masked = await (await call(env, post("/api/pictures", { prompt: "a snowy roof", key: rude }))).json();
+    assert.match(masked.nick, /^Player 18\+ #/);
+    db.exec("DELETE FROM players WHERE name = 'Bigboobs'"); // as worker/players.js tidy() does after 90 days
+    assert.equal((await (await call(env, new Request(`https://akasymov.com/api/pictures/${masked.id}`))).json()).nick, null);
     assert.equal((await call(env, new Request("https://akasymov.com/api/pictures", { method: "DELETE" }))).status, 405);
     assert.equal((await call({ AI: env.AI }, new Request("https://akasymov.com/api/pictures"))).status, 503);
   },
@@ -923,11 +937,13 @@ const tests = {
     // The model says ok, the words say otherwise.
     const swears = { ...env, AI: painters() };
     assert.deepEqual(await (await call(swears, post("/api/pictures", { prompt: "охуенный закат" }))).json(), { error: "adult" });
-    // No model answers: the words decide, and the painter gets them as they are.
+    // A model talked into "ok" with English that shows what the words hid: not drawn.
+    const talked = { ...env, AI: painters({ sort: "ok | a nude woman lying on a beach" }) };
+    assert.deepEqual([await (await call(talked, post("/api/pictures", { prompt: "кот на пляже" }))).json(), talked.AI.calls.map(([model]) => model)], [{ error: "adult" }, ["qwen"]]);
+    // No model answers: nothing goes to a painter, and it does not count.
     const silent = { ...env, AI: painters({ sort: null }) };
-    const made = await (await call(silent, post("/api/pictures", { prompt: "чайный домик" }))).json();
-    assert.equal(made.id, 1); assert.equal(silent.AI.calls.find(([model]) => model === PAINTERS.klein) && "drawn", "drawn");
-    assert.equal(env.DB.db.prepare("SELECT english FROM pictures").get().english, null);
+    assert.deepEqual([(await call(silent, post("/api/pictures", { prompt: "чайный домик" }))).status, silent.AI.calls.some(([model]) => model.includes("flux"))], [503, false]);
+    assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM pictures").get().n, 0);
     // Nobody draws: no picture, and it does not count.
     const none = { ...env, AI: painters({ klein: async () => ({}), schnell: async () => { throw new Error("3040"); } }) };
     assert.deepEqual([(await call(none, post("/api/pictures", { prompt: "a cat" }))).status], [503]);
@@ -936,8 +952,20 @@ const tests = {
     for (let i = 0; i < PICTURES_DAILY.visit; i++) assert.equal((await call(daily, post("/api/pictures", { prompt: `a cat ${i}`, visit }))).status, 200);
     assert.deepEqual(await (await call(daily, post("/api/pictures", { prompt: "one more cat", visit }))).json(), { error: "today" });
     assert.equal((await call(daily, post("/api/pictures", { prompt: "a dog", visit: "t".repeat(20) }))).status, 200, "another visit still may");
-    env.DB.db.exec(`INSERT INTO picture_asks (at, visit, drawn) VALUES ${[...Array(PICTURES_DAILY.all)].map(() => `(${Date.now()}, NULL, 1)`).join(", ")}`);
+    env.DB.db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES ${[...Array(PICTURES_DAILY.all)].map(() => `(${Date.now()}, NULL, 1)`).join(", ")}`);
     assert.deepEqual(await (await call(daily, post("/api/pictures", { prompt: "a bird", visit: "u".repeat(20) }))).json(), { error: "today" });
+    // A player draws from the share of the name, whatever visit it sends; all who send neither share one; any hour has its share.
+    const shares = { ...env, AI: painters(), DB: database() }, { db } = shares.DB, key = await join(shares, "Painter");
+    const ago = Date.now() - 2 * 3600 * 1000; // earlier today, or just after midnight UTC: either way not in this hour
+    db.exec("CREATE TABLE IF NOT EXISTS picture_asks (at INTEGER NOT NULL, asker TEXT, drawn INTEGER NOT NULL)");
+    const id = db.prepare("SELECT id FROM players WHERE name = 'Painter'").get().id;
+    db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES ${[...Array(PICTURES_DAILY.visit)].map(() => `(${Math.max(ago, new Date().setUTCHours(0, 0, 0, 0))}, 'player:${id}', 1)`).join(", ")}`);
+    assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox", key, visit: "v".repeat(20) }))).json(), { error: "today" }, "a new visit does not make a new share for a name");
+    for (let i = 0; i < PICTURES_DAILY.strangers; i++) db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES (${Math.max(ago, new Date().setUTCHours(0, 0, 0, 0))}, NULL, 1)`);
+    assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox" }))).json(), { error: "today" }, "who sends no visit and no name shares one");
+    assert.equal((await call(shares, post("/api/pictures", { prompt: "a fox", visit: "w".repeat(20) }))).status, 200);
+    db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES ${[...Array(PICTURES_DAILY.hour - 1)].map((_, i) => `(${Date.now()}, 'visit:${i}', 1)`).join(", ")}`);
+    assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox", visit: "x".repeat(20) }))).json(), { error: "hour" }, "made-up visits cannot take the whole day at once");
     const limited = { ...env, PICTURE_LIMIT: { limit: async () => ({ success: false }) } };
     assert.deepEqual(await (await call(limited, post("/api/pictures", { prompt: "a bird" }))).json(), { error: "slow" });
   },

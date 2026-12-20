@@ -257,14 +257,19 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
 `src/features/pictures.js`, the Worker `worker/pictures.js`, the frames and the lectern `PICTURES` in `src/places.js`.
 
 - A language model sorts the request and puts it into English (`SORTING`): `refused` and `adult` are not drawn, the visitor
-  gets one short line. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1 [schnell] stands in when klein does not answer.
+  gets one short line. The words of `src/plan.js` and a stricter list for bodies (`BODIES`: underwear, topless...) read both the
+  visitor's words and the English, so a model talked into "ok" does not pass a nude through; without a model's word nothing is
+  drawn. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1 [schnell] stands in when klein does not answer.
 - The bytes live in D1 (table `pictures`, made by the Worker), 768 px and 256 px for the walls. `IMAGES` (the Images
   binding; its free plan transforms 5,000 a month and never bills) makes them JPEG; without it the original is kept.
   Images are cached at the edge for a day.
-- Limits: 3 a minute from one address (`PICTURE_LIMIT`, namespace 7040), 4 a day from one visit, 24 a day in all, and
-  120 sorted requests a day, because the AI's free share is the talk's as well.
+- Limits: 3 a minute from one address (`PICTURE_LIMIT`, namespace 7040); a day 4 for one player, or for one visit of whoever
+  has no name; 8 for all who send neither, together; 8 in any hour and 24 in all; and 120 sorted requests, because the AI's free
+  share is the talk's as well. Addresses are not kept, so a visit can be made up: the hour's share stops one person from taking
+  the whole day at once.
 - The walls show the 3 newest pictures (north-east) and the 3 most liked of the rest (north-west, over the screens); they
-  load only when one is near the house. A frame opens its picture; the lectern has a button to the gallery, with likes.
+  load only when one is near the house. A frame opens its picture, and the picture the gallery, with likes; so does the lectern.
+- A name deleted by its player (or gone after 90 days) goes from the pictures too; one marked 18+ shows as "Player 18+ #tag".
 - There are no videos: a picture may be shown as a "living picture", slow drift and snow or light in the browser.
 - The owner gets every new picture quietly in Telegram with a "Убрать" button (a signed link, see above).
 

@@ -39,10 +39,11 @@ export default function montix(map) {
   put(-28, 52, -17, "cup_vase"); put(-28, 50, -15, "tansu_drawers[facing=east]"); put(-28, 51, -15, "cup_dyes_b[facing=east]");
   put(-27, 50, -18, "tansu_doors[facing=east]"); put(-27, 51, -18, "cup_brushes"); 
 
-  // ---- Where the gold was: tubs of dye on the old stones, the wet cloth over a pole ----
+  // ---- Where the gold was: tubs of dye on the old stones, the wet cloth over a pole: short, under the beam, so that it does not
+  // hide the pictures of the visitors on the wall behind from the door ----
   map.fill([-22, 51, -19], [-18, 54, -14], (x, y, z) => (/purple/.test(map.name(x, y, z) ?? "") ? null : undefined));
   for (const [x, z, what] of [[-21, -18, "vat_indigo"], [-19, -18, "vat_teal[facing=east]"], [-21, -16, "vat_plum[facing=west]"], [-19, -16, "vat_rust"], [-20, -18, "smooth_stone_slab"], [-20, -16, "smooth_stone_slab"], [-21, -17, "smooth_stone_slab"], [-19, -17, "smooth_stone_slab"], [-20, -17, "smooth_stone"]]) put(x, 50, z, what);
-  [["indigo", -21], ["plum", -20], ["teal", -19]].forEach(([dye, x]) => { put(x, 54, -17, `cloth_banner_silk_${dye}_top`); put(x, 53, -17, `cloth_banner_silk_${dye}`); put(x, 52, -17, `cloth_banner_silk_${dye}_end`); });
+  [["indigo", -21], ["plum", -20], ["teal", -19]].forEach(([dye, x]) => put(x, 54, -17, `cloth_banner_silk_${dye}_short`));
   for (const x of [-22, -18]) put(x, 54, -17, "string_bamboo");
   put(-20, 51, -17, "cup_dyes_c"); put(-20, 51, -15, "cup_towels");
 

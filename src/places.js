@@ -29,7 +29,7 @@ export const WARPS = [
     name: { en: "Music Room", ru: "Музыкальная комната" }, text: { en: "Tracks I like, from my Yandex Music playlist.", ru: "Треки, которые мне нравятся, из моего плейлиста в Яндекс Музыке." } },
   { id: "cinema", icon: "painting", feet: [-17, 49.5, -40], yaw: 90,
     name: { en: "Cinema", ru: "Кинозал" }, text: { en: "My watchlist: anime, series and films I've watched, am watching or plan to watch.", ru: "Мой вотчлист: аниме, сериалы и фильмы — что посмотрел, что смотрю и что в планах." } },
-  { id: "montix", icon: "glow_item_frame", feet: [-13, 49.5, -13], yaw: 155, pitch: -6,
+  { id: "montix", icon: "brush", feet: [-13, 49.5, -13], yaw: 155, pitch: -6,
     name: { en: "AI Pictures", ru: "ИИ-картины" }, text: { en: "Write at the lectern in the Montix house what to draw, and the picture hangs on its wall.", ru: "Напишите на кафедре в доме Montix, что нарисовать, и картина повиснет на стене." } },
   { id: "builds", icon: "brick", feet: [27, 48.5, -38], yaw: 218, pitch: -10,
     name: { en: "AI Builder", ru: "ИИ-строитель" }, text: { en: "Tell the AI what to build and watch it rise on an empty plot. You can save it to the gallery.", ru: "Скажите ИИ, что построить, и смотрите, как это вырастет на пустой площадке. Постройку можно сохранить в галерею." } },

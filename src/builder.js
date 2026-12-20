@@ -677,7 +677,7 @@ const MATTER = {
   yellow: ["yellow_concrete", "bamboo"], gold: ["gold_block", "bamboo"], lime: ["lime_concrete"], green: ["green_concrete"], leaves: ["oak_leaves"], sky: ["light_blue_concrete"], blue: ["blue_concrete"],
   cyan: ["prismarine_bricks", "prismarine_brick"], purple: ["purpur_block", "purpur"], magenta: ["magenta_concrete"], brown: ["spruce_planks", "spruce"], wood: ["oak_planks", "oak"],
   dark_wood: ["dark_oak_planks", "dark_oak"], black: ["polished_blackstone", "polished_blackstone"], gray: ["stone", "stone"], stone: ["stone_bricks", "stone_brick"],
-  dark: ["polished_deepslate", "polished_deepslate"], sand: ["smooth_sandstone", "smooth_sandstone"], terracotta: ["terracotta", "polished_granite"], brick: ["bricks", "brick"], copper: ["cut_copper", "cut_copper"],
+  dark: ["polished_deepslate", "polished_deepslate"], sand: ["smooth_sandstone", "smooth_sandstone"], terracotta: ["terracotta", "polished_granite"], brick: ["bricks", "brick"], copper: ["cut_copper", "cut_copper"], patina: ["oxidized_cut_copper", "oxidized_cut_copper"],
   iron: ["iron_block", "smooth_quartz"], diamond: ["diamond_block"], emerald: ["emerald_block"], glass: ["glass"], ice: ["packed_ice"], obsidian: ["obsidian"], glow: ["sea_lantern"], lamp: ["shroomlight"],
   neon: ["pearlescent_froglight"], neon_green: ["verdant_froglight"]
 };
@@ -725,8 +725,10 @@ function solid(one, offset, thin = 0.5) {
       if (t < -0.5 || t > long + 0.5) return false;
       return p[0] ** 2 + p[1] ** 2 + p[2] ** 2 - t * t <= radius(t) ** 2;
     };
-    const r = Math.max(fat(r1), r2 + pad) + 0.5;
-    made = { test, lo: [0, 1, 2].map((i) => Math.min(a[i], b[i]) - r), hi: [0, 1, 2].map((i) => Math.max(a[i], b[i]) + r) };
+    // The box round it: its ends reach half a block on along its line, its round side as far as it is thick across.
+    const R = Math.max(fat(r1) + slant, Math.max(r1, r2) + pad, 0.55, thin * 0.8), side = (i) => R * Math.sqrt(Math.max(0, 1 - u[i] ** 2));
+    const lo = [0, 1, 2].map((i) => Math.min(a[i] - 0.5 * u[i], b[i] + 0.5 * u[i]) - side(i)), hi = [0, 1, 2].map((i) => Math.max(a[i] - 0.5 * u[i], b[i] + 0.5 * u[i]) + side(i));
+    made = { test, lo, hi };
   } else {
     // A ring round its axis, or an arc: the half of one over its middle, standing as an arch.
     const centre = at(0), R = v[3], r = fat(v[4]), axis = one.axis ?? (kind === "arc" ? "z" : "y"), arc = kind === "arc";
@@ -754,7 +756,10 @@ export function carve(part, room, least = 0, fallback = "stone") {
       own.push(made); solids.push(made);
       if (one.pair) solids.push({ test: (x, y, z) => made.test(-x, y, z), lo: [-made.hi[0], made.lo[1], made.lo[2]], hi: [-made.lo[0], made.hi[1], made.hi[2]], m: made.m, ring: made.ring });
     }
-    return solids;
+    // y counts up from the ground: a few shapes wholly under it are left out (flames under a rocket, drawn to y -3, made it
+    // stand on a thin pillar of fire). When most of a sculpture is under 0, its model counted from another zero: it is lifted.
+    const under = (one) => one.hi[1] <= 0.25, all = solids.filter((one) => one.m !== "air"), deep = all.filter(under).length;
+    return deep && deep * 3 <= all.length ? solids.filter((one) => !under(one)) : solids;
   };
   let solids = solidsOf(0.5);
   const full = solids.filter(({ m }) => m !== "air");
@@ -1278,8 +1283,12 @@ export function build(given) {
   // ---- A wall or fence around the plot, open at the path ----
   if (has("wall")) {
     const wall = g.mix(s.frame ? s.base : s.wall, 25), low = !s.round && !["castle", "dark", "nether"].includes(s.name);
+    // The lectern looks in along its west side from the south-west corner: a wall there, three blocks from the eye, hid the
+    // lower half of a horse or a car. Round a sculpture it stands only at the back and on the east side, behind it; round
+    // anything else it leaves that corner open.
+    const open = (x, z) => (lead ? x === 0 || z === D - 1 : (x === 0 && z >= D - 7) || (z === D - 1 && x <= 6));
     for (let x = 0; x < W; x += 1) for (let z = 0; z < D; z += 1) {
-      if (!(x === 0 || z === 0 || x === W - 1 || z === D - 1) || Math.abs(x - px) <= 1 && z === D - 1) continue;
+      if (!(x === 0 || z === 0 || x === W - 1 || z === D - 1) || Math.abs(x - px) <= 1 && z === D - 1 || open(x, z)) continue;
       if (g.has(x, 0, z)) continue;
       const corner = (x === 0 || x === W - 1) && (z === 0 || z === D - 1);
       if (s.modern) { g.set(x, 0, z, "azalea_leaves"); continue; } // a clipped hedge, not a fence

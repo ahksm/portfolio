@@ -817,6 +817,19 @@ const tests = {
     assert.deepEqual(plain(silent.DB.db.prepare("SELECT visit, plan, model FROM plans").all()), [{ visit, plan: "null", model: "none" }]);
     const failed = silent.DB.db.prepare("SELECT id FROM plans").get().id;
     assert.equal((await call(silent, post("/api/builds", { ticket: failed }))).status, 404, "a try without a plan is never kept");
+    // Every answer asked of the cloud counts towards its day, a plan or not: the try above took one of each, and a model
+    // that cuts its answers twice spends two. Qwen's ten of the day spent, it is not asked any more.
+    assert.deepEqual(plain(silent.DB.db.prepare("SELECT qwen, gemma FROM plans").all()), [{ qwen: 1, gemma: 1 }]);
+    const spending = { AI: ai({ qwen: async () => cut, gemma: says(tea) }), DB: database() };
+    for (let i = 0; i < 5; i += 1) assert.equal((await (await call(spending, post("/api/plan", { prompts: ["дракон"] }))).json()).model, "gemma");
+    assert.deepEqual(plain(spending.DB.db.prepare("SELECT SUM(qwen) AS qwen, SUM(gemma) AS gemma FROM plans").get()), { qwen: 10, gemma: 5 });
+    spending.AI.calls.length = 0;
+    assert.equal((await (await call(spending, post("/api/plan", { prompts: ["дракон"] }))).json()).model, "gemma");
+    assert.equal(spending.AI.calls.filter((one) => one === "qwen").length, 0, "qwen's share of the day is spent");
+    // A whole plan with an apostrophe in a word is used as it is: «Noah's ark» got "no plan" from a mending meant for 'quotes'.
+    const ark = JSON.stringify({ style: "ocean", parts: [{ type: "sculpture", what: "Noah's ark", shapes: [{ n: "the captain's cabin", box: [-3, 0, -6, 3, 4, 6], m: "wood" }] }] });
+    const afloat = await call({ AI: ai({ qwen: says(ark) }), DB: database() }, post("/api/plan", { prompts: ["Noah's ark"] }));
+    assert.equal(afloat.status, 200); assert.equal((await afloat.json()).plan.parts[0].shapes[0].n, "the captain s cabin");
     // Limits: per minute from an address, per day from a visit; nonsense is not a request.
     assert.equal((await call({ ...env, BUILD_LIMIT: { limit: async () => ({ success: false }) } }, post("/api/plan", { prompts: ["дом"] }))).status, 429);
     for (let i = 0; i < 15; i += 1) env.DB.db.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model) VALUES (?, ?, ?, '[]', '{}', 0, 'own')").run(`x${i}`, visit, Date.now());
@@ -943,6 +956,13 @@ const tests = {
     assert.equal(unfinished("I cannot build that."), false); assert.equal(readPlan("I cannot build that."), null);
     assert.deepEqual(readPlan('<think>{</think>```json\n{style:"x",parts:[{type:"house",},],}\n```'), { style: "x", parts: [{ type: "house" }] });
     assert.equal(unfinished('{"what":"a } in a word"'), true, "braces in words do not count");
+    const sleigh = { parts: [{ type: "sculpture", what: "Santa's sleigh", shapes: [{ box: [0, 0, 0, 4, 2, 8] }] }] };
+    assert.deepEqual(readPlan(`Here it is: ${JSON.stringify(sleigh)}`), sleigh, "an apostrophe in a word is no slip");
+    assert.deepEqual(readPlan("{'parts':[{'type':'house'}]}"), { parts: [{ type: "house" }] }, "quotes of the other kind are");
+    // Over the limits the first part and the newest stay: a snowman added after a tree and three gifts was left out.
+    const many = cleanPlan({ parts: ["tree", "gift", "gift", "gift", "snowman"].map((what) => ({ type: "sculpture", what, shapes: [{ ball: [0, 2, 0, 2] }] })) });
+    assert.deepEqual(many.parts.map(({ what }) => what), ["tree", "gift", "snowman"]);
+    assert.match(planMessages(["ёлка", "добавь снеговика"], before).at(-1).content, /^Change it: добавь снеговика\n.*"same":N/);
     // The plans kept in the gallery before still show: catalogue shapes, rude ones, things the builder no longer knows.
     const old = [
       { style: "japanese", ground: "moss", parts: [{ type: "sculpture", shapes: [{ rod: [0, 2, 0, 0, 12, 0, 2.5] }, { egg: [0, 13, 0, 3, 2.5, 3], m: "pink" }, { ball: [2.5, 2, 1, 2.5], pair: true }], m: "skin" }, { type: "lanterns" }, { type: "torii" }, { type: "tree", kind: "sakura", at: "nw" }] },
@@ -951,6 +971,13 @@ const tests = {
     ];
     for (const one of old) { const again = cleanPlan(JSON.parse(JSON.stringify(one))); assert(again && buildPlan(again).length > 100, JSON.stringify(one).slice(0, 60)); }
     assert.deepEqual(cleanPlan(old[2]).parts.map(({ type }) => type), ["pond"], "a part without its shapes is left out"); assert.equal(cleanPlan({ parts: [{ type: "sculpture", thing: "cat" }] }), null);
+    // y counts from the ground: flames drawn under a rocket are left out, and its base stands on the plinth. A sculpture
+    // drawn mostly under 0 was counted from another zero: it is lifted whole.
+    const rocket = carve({ shapes: [{ box: [-3, 0, -3, 3, 1, 3], m: "stone" }, { rod: [0, 2, 0, 0, 14, 0, 2], m: "white" }, { cone: [0, -0.5, 0, 0, -3, 0, 1, 0], m: "orange" }] }, { w: 20, d: 20, h: 23 });
+    assert(rocket.blocks.filter(([, y, , state]) => y === 0 && /stone_brick/.test(state)).length >= 20, "the base on the ground");
+    assert(!rocket.blocks.some(([, , , state]) => /orange|resin/.test(state)), "no flames under it");
+    const sunk = carve({ shapes: [{ box: [-2, -8, -2, 2, -1, 2], m: "red" }, { ball: [0, -9, 0, 1], m: "white" }] }, { w: 20, d: 20, h: 23 });
+    assert(sunk.h >= 8 && sunk.blocks.some(([, , , state]) => /quartz/.test(state)), "drawn under 0, lifted whole");
     // Pairs are mirrored, and a shape smaller than a block still leaves one: the eyes of a small moose.
     const twins = carve({ shapes: [{ box: [-1, 0, -1, 1, 4, 1] }, { ball: [4, 2, 0, 1], pair: true }] }, { w: 20, d: 20, h: 20 });
     const xs = twins.blocks.map(([x]) => x); assert(Math.min(...xs) <= -4 && Math.max(...xs) >= 4, "both of a pair");

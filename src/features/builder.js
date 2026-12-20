@@ -86,6 +86,7 @@ const NEAR = 64; // blocks: the plot builds itself for whoever comes this close
 const KEY = "voxelBuild", KEEP = 12 * 3600e3;
 const LENGTH = 200; // letters of a request
 const PAGE = 8;
+const DEGREES = 180 / Math.PI; // in a radian
 
 export function builder(game) {
   const { world, gui, interact, particles, audio, player } = game;
@@ -112,8 +113,27 @@ export function builder(game) {
     placed = [];
   }
 
-  /** Puts a plan on the plot: at once, or block by block over a few seconds. */
-  function show(plan, { instant = false, done } = {}) {
+  /**
+   * Where one watches a build from: the spot by the lectern, turned to the build and looking up as far as its top needs
+   * (a sculpture 22 blocks high lost its head above the frame at the fixed 10°). [yaw, pitch] in degrees, as game.warp takes.
+   */
+  function watch(list) {
+    const [fx, fy, fz] = BUILDS.view.feet, eye = fy + 1.62;
+    let sx = 0, sz = 0, n = 0, up = 0;
+    for (const { at: [x, y, z], to } of list) {
+      if (!to || y < cy + 2) continue; // the ground and the plinth do not count
+      sx += x; sz += z; n += 1;
+      up = Math.max(up, Math.atan2(y + 1 - eye, Math.max(1, Math.hypot(x + 0.5 - fx, z + 0.5 - fz) - 0.7)));
+    }
+    if (!n) return [BUILDS.view.yaw, BUILDS.view.pitch];
+    const yaw = (DEGREES * Math.atan2(-(sx / n + 0.5 - fx), sz / n + 0.5 - fz) + 360) % 360;
+    // The top within the frame with a little sky over it, the foot still in it: no more than 28° up.
+    const half = (game.camera?.fov ?? 72) / 2;
+    return [yaw, -Math.max(-BUILDS.view.pitch, Math.min(28, DEGREES * up - half + 6))];
+  }
+
+  /** Puts a plan on the plot: at once, or block by block over a few seconds. look: turn whoever asked at the lectern to it. */
+  function show(plan, { instant = false, done, look = false } = {}) {
     clear();
     const list = [];
     for (const [x, y, z, name] of build(plan)) {
@@ -124,9 +144,11 @@ export function builder(game) {
       list.push({ at: cell, to: to === null ? 0 : to });
       placed.push(key);
     }
-    // Whoever stands on the plot is moved to where one watches from, so that nothing is built around them.
-    const { x, y, z } = player.pos;
-    if (inPlot(Math.round(x), Math.round(y), Math.round(z)) && z < cz + D - 0.5) game.warp(BUILDS.view.feet, BUILDS.view.yaw, BUILDS.view.pitch);
+    // Whoever stands on the plot is moved to where one watches from, so that nothing is built around them; whoever has just
+    // asked at the lectern is turned to the build there.
+    const { x, y, z } = player.pos, [fx, fy, fz] = BUILDS.view.feet;
+    const asked = look && Math.hypot(x - fx, z - fz) < 5 && Math.abs(y - fy) < 3;
+    if ((inPlot(Math.round(x), Math.round(y), Math.round(z)) && z < cz + D - 0.5) || asked) game.warp(BUILDS.view.feet, ...watch(list));
     if (instant) { game.changeBlocks(list); done?.(); return; }
     // Lamps go last and all at once: every light that changes makes the world light its corner again.
     const lamps = list.filter(({ to }) => typeof to === "string" && /lantern|torch|andon|chochin|toro_|shroomlight|glowstone|end_rod|campfire|furnace|smoker|candle|sea_pickle|froglight|lava|magma/.test(to));
@@ -199,10 +221,15 @@ export function builder(game) {
     if (!words || state.busy) return;
     const prompts = [...(state.plan ? state.prompts : []), words];
     state.busy = true;
-    gui.actionBar(pick(TEXT.thinking));
-    // A plan of many shapes takes the AI half a minute and more: the builder keeps thinking aloud, and says it still works.
+    gui.actionBar(pick(TEXT.thinking), true);
+    // A plan of many shapes takes the AI half a minute and more: the builder keeps thinking aloud, and the line stays on the
+    // screen all the while (on its own it is a flash of two seconds), said again if something else took its place.
     const started = performance.now();
-    const thinking = window.setInterval(() => { mason?.think(); if (performance.now() - started > 15000) gui.actionBar(pick(TEXT.still)); }, 500);
+    let ticks = 0;
+    const thinking = window.setInterval(() => {
+      mason?.think();
+      if ((ticks += 1) % 4 === 0) gui.actionBar(pick(performance.now() - started > 15000 ? TEXT.still : TEXT.thinking), true);
+    }, 500);
     mason?.think();
     const answer = await call("/api/plan", { prompts, base: state.plan, lang: settings.lang, visit: game.talk?.visit ?? null }, 90000);
     window.clearInterval(thinking);
@@ -220,7 +247,7 @@ export function builder(game) {
     gui.chat(span(`[${pick(TEXT.builder)}] `, "gold"), describe(plan));
     if (state.adult) say(pick(TEXT.adult), "yellow");
     gui.actionBar(pick(TEXT.building));
-    show(plan, { done: () => { gui.actionBar(pick(TEXT.done)); game.emit("built", plan); } });
+    show(plan, { look: true, done: () => { gui.actionBar(pick(TEXT.done)); game.emit("built", plan); } });
   }
 
   async function save() {

@@ -18,7 +18,8 @@ import { own } from "./own.js";
 import { player } from "./players.js";
 import { first, MODELS } from "./talk.js";
 
-// Plans cost more of the free share than lines of talk: a few cloud ones a day, the own model as many as it likes.
+// Plans cost more of the free share than lines of talk: a few cloud answers a day, the own model as many as it likes. The
+// cloud is counted by the answers asked of it, a plan or not (one plan may take two: whole, then brief).
 const DAILY = { qwen: 10, cloud: 30, all: 400, visit: 15, saves: 20 };
 const PATIENCE = 6000, LIMIT = 22000; // ms: the sorting, a word
 // A plan of twenty shapes is 500 tokens and more. The cloud models get room for all of it at once; the owner's model writes
@@ -34,9 +35,13 @@ const TABLES = [
   `CREATE INDEX IF NOT EXISTS builds_top ON builds (adult, likes, created)`,
   `CREATE TABLE IF NOT EXISTS likes (build INTEGER NOT NULL, voter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (build, voter))`
 ];
+// plans.qwen and plans.gemma, how many answers a request took of each cloud model, came later: added here, once per database
+// and isolate; "duplicate column" means they are there already.
+const COLUMNS = ["ALTER TABLE plans ADD COLUMN qwen INTEGER NOT NULL DEFAULT 0", "ALTER TABLE plans ADD COLUMN gemma INTEGER NOT NULL DEFAULT 0"];
 const ready = new WeakMap(); // database -> its tables are there: once in the life of an isolate
 function tables(db) {
-  if (!ready.has(db)) ready.set(db, db.batch(TABLES.map((sql) => db.prepare(sql))).catch((error) => { ready.delete(db); throw error; }));
+  const added = (sql) => db.prepare(sql).run().catch((error) => { if (!/duplicate column/i.test(error.message)) throw error; });
+  if (!ready.has(db)) ready.set(db, db.batch(TABLES.map((sql) => db.prepare(sql))).then(() => Promise.all(COLUMNS.map(added))).catch((error) => { ready.delete(db); throw error; }));
   return ready.get(db);
 }
 
@@ -69,6 +74,7 @@ const ask = async (env, model, list, options) => {
  */
 async function write(env, model, list, turns = TURNS) {
   if (model !== MODELS.own) {
+    if (env.spent) env.spent[NAMES[model]] += 1; // counted before it answers: a late or failed answer costs the share too
     const result = await env.AI.run(model, { messages: list, chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: ROOM, temperature: 0.4 });
     const choice = result?.choices?.[0], said = choice?.message?.content ?? result?.response;
     if (said && typeof said === "object") return { text: said, cut: false }; // a model that hands the JSON over already read
@@ -90,6 +96,7 @@ async function write(env, model, list, turns = TURNS) {
  */
 async function draw(env, model, prompts, base) {
   for (const brief of [false, true]) {
+    if (brief && env.done) break; // another model has given the plan meanwhile: no more of the share is spent
     const said = await write(env, model, messages(prompts, base, { brief }), brief ? 3 : TURNS);
     const raw = said.cut ? null : typeof said.text === "object" ? said.text : read(said.text);
     const plan = raw && clean(keep(raw, base), prompts);
@@ -121,11 +128,13 @@ const today = () => new Date().setUTCHours(0, 0, 0, 0); // the free share is cou
 /** What is left of today's share: which models may be asked, and whether this visit may ask at all. */
 async function share(env, visit) {
   if (env.DB) await tables(env.DB).catch((error) => console.warn("builds:", error.message));
-  const used = await env.DB?.prepare("SELECT COUNT(*) AS \"all\", SUM(model = 'qwen') AS qwen, SUM(model IN ('qwen', 'gemma')) AS cloud, SUM(visit = ?) AS visit FROM plans WHERE at >= ?").bind(visit, today()).first()
+  // A row from before the counts holds one answer of the model that made its plan.
+  const used = await env.DB?.prepare("SELECT COUNT(*) AS \"all\", SUM(MAX(qwen, model = 'qwen')) AS qwen, SUM(MAX(qwen + gemma, model IN ('qwen', 'gemma'))) AS cloud, SUM(visit = ?) AS visit FROM plans WHERE at >= ?").bind(visit, today()).first()
     .catch((error) => { console.warn("builds:", error.message); return null; });
   return { over: used?.all >= DAILY.all || used?.visit >= DAILY.visit, qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) };
 }
-const modelsOf = (env, ctx) => ({ AI: env.AI, OWN: env.OWN_MODEL ?? own(env, ctx) }); // OWN_MODEL: a stand-in in work/check-worker.mjs
+// OWN_MODEL: a stand-in in work/check-worker.mjs. spent: the answers asked of each cloud model while drawing.
+const modelsOf = (env, ctx) => ({ AI: env.AI, OWN: env.OWN_MODEL ?? own(env, ctx), spent: { qwen: 0, gemma: 0 } });
 const quiet = (error) => { console.warn("builds:", error.errors?.map((e) => e.message).join("; ") ?? error.message); return null; };
 
 /** POST /api/plan */
@@ -144,13 +153,14 @@ export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIM
   const models = modelsOf(env, ctx), options = { qwen: left.qwen, gemma: left.gemma, patience, limit };
   const sorting = first(models, (model) => sort(models, model, prompts, null), options).catch(quiet);
   const made = await first(models, (model) => draw(models, model, prompts, base), { ...options, ...drawing }).catch(quiet);
+  models.done = true;
   // A model that flags its own plan makes it adult at least: the small ones flag too often to refuse on that. So do crude
   // words (clean() in src/plan.js), whatever a model has sorted or drawn.
   const sorted = settle(await sorting, words);
   if (sorted === "refused") return reply({ error: "refused" }, 403);
   const ticket = ticketOf(), keeping = (plan, adult, model) => {
-    if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(ticket, visit, Date.now(), JSON.stringify(prompts), JSON.stringify(plan), adult ? 1 : 0, model).run().catch(quiet));
+    if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model, qwen, gemma) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(ticket, visit, Date.now(), JSON.stringify(prompts), JSON.stringify(plan), adult ? 1 : 0, model, models.spent.qwen, models.spent.gemma).run().catch(quiet));
   };
   // Nothing whole from any model: nothing is built, and the visitor is told so. The try counts towards the day all the same.
   if (!made) { keeping(null, sorted === "adult", "none"); return reply({ error: "no plan" }, 503); }

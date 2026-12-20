@@ -67,7 +67,7 @@ const whole = (value, [low, high, usual]) => {
 // of x 0: eyes, ears, legs, wings for a few words).
 export const SHAPES = { box: [6, 6], ball: [4, 4], egg: [6, 6], rod: [7, 7], cone: [7, 8], ring: [5, 5], arc: [5, 5] };
 const POINTS = { box: 6, ball: 3, egg: 3, rod: 6, cone: 6, ring: 3, arc: 3 }; // how many of the numbers are coordinates
-export const MATERIALS = ["white", "snow", "skin", "pink", "red", "orange", "yellow", "gold", "lime", "green", "leaves", "sky", "blue", "cyan", "purple", "magenta",
+export const MATERIALS = ["white", "snow", "skin", "pink", "red", "orange", "yellow", "gold", "patina", "lime", "green", "leaves", "sky", "blue", "cyan", "purple", "magenta",
   "brown", "wood", "dark_wood", "black", "gray", "stone", "dark", "sand", "terracotta", "brick", "copper", "iron", "diamond", "emerald", "glass", "ice", "obsidian",
   "glow", "lamp", "neon", "neon_green", "air"];
 const MATERIAL_WORDS = {
@@ -76,7 +76,7 @@ const MATERIAL_WORDS = {
   leaves: /lea[fv]|foliage|bush/, sky: /sky|light_blue|azure|baby_blue/, blue: /blue|navy|lapis|sapphire/, cyan: /cyan|teal|turquoise|aqua|prismarine/, purple: /purple|violet|purpur|amethyst|lilac/,
   magenta: /magenta|fuchsia/, brown: /brown|chocolate|spruce|leather|fur/, wood: /wood|oak|plank|timber|log/, dark_wood: /dark_oak|ebony|walnut/, black: /black|coal|onyx|ink/,
   gray: /gray|grey|ash/, stone: /stone|rock|cobble|granite|concrete/, dark: /dark|deepslate|charcoal|basalt/, sand: /sand|desert/, terracotta: /terracotta|clay|ochre|waffle|biscuit/,
-  brick: /brick/, copper: /copper|bronze|rust/, iron: /iron|steel|silver|metal|chrome|blade/, diamond: /diamond|crystal/, emerald: /emerald|jade/, glass: /glass|window|transparent/,
+  brick: /brick/, patina: /patina|verdigris|oxidi[sz]ed|green copper|weathered/, copper: /copper|bronze|rust/, iron: /iron|steel|silver|metal|chrome|blade/, diamond: /diamond|crystal/, emerald: /emerald|jade/, glass: /glass|window|transparent/,
   ice: /ice|frost|frozen/, obsidian: /obsidian/, glow: /glow|light|sea_lantern|lamp_white/, lamp: /lamp|fire|flame|lava|torch|shroom|magma/, neon: /neon|pearl/, neon_green: /neon_green|toxic/,
   air: /air|empty|hole|cut|none/
 };
@@ -137,14 +137,13 @@ export function clean(raw, request = "") {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const said = (Array.isArray(request) ? request : [request]).map((text) => `${text ?? ""}`.toLowerCase()).join(". ");
   const style = named(raw.style, STYLES, STYLE_WORDS) ?? "medieval";
-  const parts = [], counted = {};
+  const made = [];
   for (const part of Array.isArray(raw.parts) ? raw.parts.slice(0, 16) : []) {
     if (!part || typeof part !== "object") continue;
     let type = named(part.type, Object.keys(TYPES), TYPE_WORDS);
     if (!type) continue;
     if (type === "gate" && /japanese|sakura/.test(style)) type = "torii";
     const rule = TYPES[type];
-    if ((counted[type] = (counted[type] ?? 0) + 1) > rule.most || parts.length >= MOST_PARTS) continue;
     const one = { type };
     for (const key of ["w", "d", "floors"]) if (rule[key]) one[key] = whole(part[key], rule[key]);
     if (BUILDINGS.includes(type)) { const roof = named(part.roof, ROOFS, ROOF_WORDS); if (roof) one.roof = roof; }
@@ -152,7 +151,7 @@ export function clean(raw, request = "") {
     if (type === "tree") one.kind = named(part.kind, TREES) ?? (/japanese|sakura/.test(style) ? "sakura" : style === "desert" ? "palm" : style === "nether" ? "crimson" : style === "ice" ? "spruce" : "oak");
     if (type === "sculpture") {
       one.shapes = shapes(part.shapes ?? part.parts);
-      if (!one.shapes) { counted.sculpture -= 1; continue; }
+      if (!one.shapes) continue;
       const what = label(part.what, 40);
       if (what) one.what = what;
       const m = named(part.m ?? part.material ?? part.color, MATERIALS, MATERIAL_WORDS);
@@ -160,8 +159,13 @@ export function clean(raw, request = "") {
     }
     const at = named(part.at, PLACES);
     if (at) one.at = at;
-    parts.push(one);
+    made.push(one);
   }
+  // Over the limits, the first parts (what was asked for) and the last ones (what an addition has just put in) stay, and
+  // those between go: a snowman added to a tree with three gifts was the one left out.
+  const firstAndLast = (list, most) => (list.length > most ? [list[0], ...(most > 1 ? list.slice(1 - most) : [])] : list);
+  const kept = new Set(Object.keys(TYPES).flatMap((type) => firstAndLast(made.filter((one) => one.type === type), TYPES[type].most)));
+  const parts = firstAndLast(made.filter((one) => kept.has(one)), MOST_PARTS);
   if (!parts.length) return null;
   const ground = named(raw.ground, GROUNDS) ?? null;
   // Crude words make a plan adult whatever a model has sorted or drawn: they sort it, they never choose its shapes.
@@ -257,7 +261,7 @@ pagoda {"floors":3-5}
 castle {} walls, corner towers and a keep
 dome, pyramid, wall (around the plot), torii, gate, bridge, pond, fountain, garden, rock, lanterns
 tree {"kind":"${TREES.join("|")}"}
-sculpture {"what":"...","m":M,"shapes":[...]} everything else, drawn by you: an animal, a person, a vehicle, a thing, food, a plant, a symbol, a body part, a monument, and any building the types above cannot make (in a tree, shaped like a fruit, a boot or an animal)
+sculpture {"what":"...","m":M,"shapes":[...]} everything else, drawn by you: an animal, a person, a vehicle, a thing, food, a plant, a symbol, a body part, a monument, and any building the types above cannot make (in a tree, shaped like a fruit, a boot or an animal): then all of it is one sculpture with its door and windows, not a house and a thing
 Any part may have "at":"${PLACES.join("|")}".
 R: ${ROOFS.join("|")}
 1 to 5 parts. The first part is what was asked for; then up to 3 small parts that suit it (trees, lanterns, a pond...).
@@ -269,14 +273,14 @@ Shapes of a sculpture, in blocks: x left to right, y up from the ground, z from 
 {"cone":[x1,y1,z1,x2,y2,z2,r1,r2]} radius r1 at the first point to r2 at the second, 0 is a tip
 {"ring":[x,y,z,R,r]} lying flat; "axis":"z" stands it up facing the viewer, "axis":"x" sideways
 {"arc":[x,y,z,R,r]} the upper half of a standing ring
-A shape may also have "n" (the piece it makes), "m" (its own colour), "rot":[x,y,z] (degrees; box, egg, ring, arc) and "pair":true (a mirrored copy at -x: eyes, ears, arms, legs, wings). Later shapes paint over earlier ones; "m":"air" cuts a hole.
-M: ${MATERIALS.join("|")}
-How to draw: think of the pieces that make it recognisable at a glance and how big each is next to the others. Draw the big pieces first, then the details that tell what it is (eyes, horns, wheels, windows, a nose...) in their own colours. Pieces touch or overlap and nothing floats. It faces the viewer (+z), animals and vehicles too: their length goes along z. Flat things and things that usually lie (a sign, a symbol, a coin, a dish, an instrument, a tool) stand upright on an edge facing the viewer, 2 to 4 blocks thick, as on a display. About 12 to 20 blocks big, 8 to 24 shapes; anything that must be seen at least 1 thick.
+A shape may also have "n" (the piece it makes), "m" (its own colour), "rot":[x,y,z] (degrees; box, egg, ring, arc) and "pair":true (a mirrored copy at -x: eyes, ears, arms, legs, wings). "m":"air" cuts a hole.
+M: ${MATERIALS.join("|")} (patina: old green copper)
+How to draw: think of the pieces that make it recognisable at a glance and how big each is next to the others. Make what tells it apart bigger than life, as in a caricature. Draw the big pieces first, then the details that tell what it is (eyes, horns, wheels, windows, a nose...) in their own real colours: a later shape paints over an earlier one, so nothing big comes after a detail it would cover. Legs, arms and wheels keep a gap of 2 blocks or more, or they melt into one lump. Pieces touch or overlap, nothing floats or goes below y 0. Its front, the side that tells what it is (a face, or the part that was asked for), faces the viewer (+z); animals and vehicles too, their length along z. Flat things and things that usually lie (a sign, a symbol, a coin, a dish, an instrument, a tool) stand upright on an edge facing the viewer, 2 to 4 blocks thick, as on a display. About 12 to 20 blocks big, 8 to 24 shapes; anything that must be seen at least 1 thick.
 A teapot: ${JSON.stringify(TEAPOT)}
 A moose: ${JSON.stringify(MOOSE)}
 A fisherman's hut: {"style":"rustic","ground":"grass","parts":[{"type":"house","w":9,"d":7,"roof":"gable","room":"workshop"},{"type":"pond","at":"se"},{"type":"tree","kind":"birch","at":"sw"},{"type":"lanterns"}]}
 A request may be in any language, with slang and swear words: build what it means. Rude and adult requests are allowed: draw what was asked, cartoonish and not graphic, with "adult":true. "refuse":true only for illegal or hateful requests (nazi symbols, terrorism, minors in sexual content).
-If your earlier plan is shown, change it as asked and keep the rest. A sculpture you keep as it was may be written {"type":"sculpture","same":N}, N its place among the earlier parts from 0.`;
+If your earlier plan is shown, change it as asked and keep the rest. A sculpture you keep as it was is written {"type":"sculpture","same":N}, N its place among the earlier parts from 0.`;
 // When a whole answer did not fit: the same, with fewer shapes.
 const BRIEF = "Your answer must be short this time: at most 12 shapes and 2 other parts.";
 
@@ -288,7 +292,8 @@ export function messages(prompts, before = null, { brief = false } = {}) {
   const list = [{ role: "system", content: brief ? `${INSTRUCTIONS}\n${BRIEF}` : INSTRUCTIONS }];
   if (before && said.length > 1) {
     list.push({ role: "user", content: `Build: ${said.slice(0, -1).join(". ")}` }, { role: "assistant", content: JSON.stringify(before) });
-    list.push({ role: "user", content: `Change it: ${said.at(-1)}` });
+    // Said again where it is decided: an addition redrew a whole Christmas tree and found no room left for the snowman.
+    list.push({ role: "user", content: `Change it: ${said.at(-1)}\nWrite the whole new plan: every earlier sculpture that stays as it was as {"type":"sculpture","same":N}, and the new or changed parts in full.` });
   } else list.push({ role: "user", content: `Build: ${said.join(". ")}` });
   return list;
 }
@@ -314,6 +319,8 @@ export const unfinished = (text) => end(unthink(text)) === -1;
 export function read(text) {
   const raw = unthink(text), last = end(raw);
   if (last === null || last < 0) return null;
-  const body = raw.slice(raw.indexOf("{"), last + 1).replace(/,\s*([}\]])/g, "$1").replace(/([{,]\s*)([a-z_]+)\s*:/gi, "$1\"$2\":").replace(/'/g, "\"");
-  try { return JSON.parse(body); } catch { return null; }
+  // As it is first: the slips are mended only when it does not read, as they would break a whole plan («Noah's ark»).
+  const body = raw.slice(raw.indexOf("{"), last + 1), mended = body.replace(/,\s*([}\]])/g, "$1").replace(/([{,]\s*)([a-z_]+)\s*:/gi, "$1\"$2\":");
+  for (const one of [body, mended, mended.replace(/'/g, "\"")]) { try { return JSON.parse(one); } catch { /* the next way */ } }
+  return null;
 }

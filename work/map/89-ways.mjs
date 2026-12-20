@@ -3,6 +3,11 @@
 // work/check-props.mjs and work/check-ways.mjs measure the room; the stalls and lanterns of the square are in 84-square.mjs,
 // the lantern path to the hot spring in 87-garden.mjs. The ground of the cinema and of its booth is 89-cinema.mjs's.
 import { bench, chance } from "../map-lib.mjs";
+import { stand } from "./01-street.mjs";
+
+const SIDES = ["down", "up", "north", "south", "west", "east"];
+const box = (from, to, texture) => ({ from, to, faces: Object.fromEntries(SIDES.map((side) => [side, { texture: `#${texture}` }])) });
+const turned = (element, angle) => ({ ...element, rotation: { origin: [8, 0, 8], axis: "y", angle } });
 
 // What a way may be laid over: earth, snow and loose stone, never the floor or the wall of a house.
 const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|rooted_dirt|snow_block|moss_block|gravel|clay|mud|packed_mud|stone|andesite|polished_andesite|cobblestone|mossy_cobblestone|tuff|smooth_stone|diorite|polished_diorite|granite|cyan_terracotta|cracked_stone_bricks)$/;
@@ -40,7 +45,6 @@ const lay = (map, x, y, z, state) => { map.set(x, y, z, state); if (SOFT.test(ma
 // Swept: no snow on it. Over y 52 the world keeps only what says so bare (src/world.js), so the stone says warm=true there.
 const pave = (map, x, y, z, state) => { lay(map, x, y, z, y < 53 ? state : /\]$/.test(state) ? state.replace(/\]$/, ",warm=true]") : `${state}[warm=true]`); map.sweep(x, z); };
 const PETALS = ["north", "east", "south", "west"];
-const petals = (x, z, salt) => `pink_petals[flower_amount=${1 + Math.floor(chance(x, 3, z, salt) * 4)},facing=${PETALS[Math.floor(chance(x, 4, z, salt) * 4)]}]`;
 // A stone lantern of the garden's kind (87-garden.mjs): a post of wall and the head with the light.
 const toro = (map, x, y, z) => { map.set(x, y, z, "andesite_wall"); map.set(x, y + 1, z, "toro_head"); };
 // Things beside a way go only where nothing stands yet; a mistake in a list of places stops the build.
@@ -51,17 +55,77 @@ const room = (map, x, z, y, what, high = 2) => {
   return h + 1;
 };
 
-// Stepping stones: flat stones one after another, now a little to the left, now to the right, snow between them.
-// stone(x, y, z) is the stone of a place; keep(x, z) says where the way may be laid; on the snow beside it petals may lie.
-function stepping(map, points, y, { stone, keep = () => true, every = 1.7, size = 0.95, petal = 0, salt = 0 }) {
-  for (const [x, z, d, t, s] of band(points, 2.2)) {
-    if (!keep(x, z)) continue;
-    const h = ground(map, x, z, y);
-    if (h === null) continue;
-    const k = Math.round(t / every), off = (k % 2 ? 0.55 : -0.55) + (chance(k, 7, 0, salt) - 0.5) * 0.4;
-    if (Math.hypot(t - k * every, s - off) < size + (chance(x, h, z, salt) - 0.5) * 0.3) pave(map, x, h, z, stone(x, h, z));
-    else if (petal && d > 1 && chance(x, 5, z, salt + 1) < petal && map.name(x, h, z) === "grass_block") { map.set(x, h, z, "snow_block"); map.set(x, h + 1, z, petals(x, z, salt + 2)); }
+// ---- What the game has no block for. Models face south (towards +z); [facing=...] turns them. ----
+// A stepping stone lies on the snow: every one brings its own patch of snow, as deep as the snow the world lays round it, and
+// stands out of it. A whole block of stone sank below the snow and looked like a hole. They are carpets: one walks over them
+// as over the snow.
+// How deep the snow lies on open ground there, 2 or 4 pixels: src/world.js decides it with this noise (copied, it is not
+// exported); with the same depth no edge shows round a stone.
+function noise(x, z, scale) {
+  const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const fx = x / scale, fz = z / scale, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
+  const a = hash(ix, iz) * (1 - u) + hash(ix + 1, iz) * u, b = hash(ix, iz + 1) * (1 - u) + hash(ix + 1, iz + 1) * u;
+  return a * (1 - v) + b * v;
+}
+const deep = (x, z) => (noise(x, z, 5) > 0.55 ? "_deep" : "");
+const STONES = {
+  a: ["polished_andesite", (y) => [box([2.4, 0, 3.2], [13.6, y + 2.4, 12.8], "stone"), box([3.6, 0, 2], [12.4, y + 2.2, 14], "stone")]],
+  b: ["andesite", (y) => [turned(box([1.2, 0, 4.6], [14.8, y + 2.2, 11.4], "stone"), 22.5), turned(box([2.6, 0, 3.4], [13.4, y + 2, 12.6], "stone"), 22.5)]],
+  c: ["smooth_stone", (y) => [box([1.4, 0, 1.6], [9.6, y + 2.4, 9.4], "stone"), box([2.2, 0, 1], [8.8, y + 2.2, 10], "stone"), box([9.4, 0, 9.6], [14.6, y + 1.8, 14.4], "stone")]],
+  d: ["polished_andesite", (y) => [box([1.6, 0, 2.4], [14.4, y + 2.4, 13.6], "stone"), box([2.8, 0, 1.4], [13.2, y + 2.2, 14.6], "stone")]]
+};
+// A few petals fallen from a cherry: on the snow (three ways of lying), and on a stone.
+const PETAL = (x, z, y, texture) => box([x, y, z], [x + 1.4, y + 0.3, z + 1.2], texture);
+const FALLEN = {
+  a: [[2, 3, "pink"], [6.4, 1.6, "pale"], [11, 6.4, "pink"], [4.6, 12, "pink"]],
+  b: [[12.4, 2.6, "pink"], [3.6, 7, "pink"], [8.6, 9.4, "pale"], [13, 13.2, "pink"], [6.2, 14, "pink"]],
+  c: [[7.4, 4, "pink"], [2.6, 11.4, "pale"], [10.6, 12, "pink"]]
+};
+function models(map) {
+  const colours = { snow: "block/snow", pink: "block/pink_concrete_powder", pale: "block/white_wool" };
+  for (const [suffix, y] of [["", 2], ["_deep", 4]]) {
+    const snow = box([0, 0, 0], [16, y, 16], "snow");
+    for (const [kind, [stone, parts]] of Object.entries(STONES)) map.define(`ny_tobi_${kind}${suffix}_carpet`, { textures: { ...colours, stone: `block/${stone}` }, elements: [snow, ...parts(y), ...(kind === "d" ? FALLEN.a.map(([x, z, t]) => PETAL(x + 1, z + 1, y + 2.4, t)) : [])] });
+    for (const [kind, petals] of Object.entries(FALLEN)) map.define(`ny_petals_${kind}${suffix}_carpet`, { textures: colours, elements: [snow, ...petals.map(([x, z, t]) => PETAL(x, z, y, t))] });
   }
+  // A little shrine by the road for the god of the place, on a stone: a house of boards with a tiled roof full of snow, dark
+  // inside with a round mirror, a rope of straw and paper over the opening.
+  const step = (y, z0, z1, x0 = 1, x1 = 15) => [box([x0, y, z0], [x1, y + 1.2, z1], "tile"), box([x0 + 0.2, y + 1.2, z0 + 0.2], [x1 - 0.2, y + 1.7, z1 - 0.2], "snow")];
+  map.define("ny_hokora", { textures: { boards: "block/spruce_planks", dark: "block/dark_oak_planks", tile: "block/deepslate_tiles", snow: "block/snow", straw: "block/hay_block_side", white: "block/white_wool", inside: "block/black_concrete", gold: "block/gold_block" }, elements: [
+    box([2.5, 0, 3], [13.5, 1.2, 14], "dark"), box([3.5, 1.2, 4], [12.5, 9.6, 12.6], "boards"), box([5, 1.2, 12.6], [11, 8.2, 12.8], "inside"), box([7, 3, 12.7], [9, 5, 12.9], "gold"),
+    box([3, 1.2, 12.4], [4.2, 9.6, 13.6], "dark"), box([11.8, 1.2, 12.4], [13, 9.6, 13.6], "dark"), box([2.6, 8.8, 12.4], [13.4, 9.8, 13.8], "dark"),
+    box([4, 7.6, 13.6], [12, 8.3, 14.2], "straw"), box([5.6, 5.8, 13.9], [6.4, 7.6, 14.1], "white"), box([9.6, 5.8, 13.9], [10.4, 7.6, 14.1], "white"),
+    ...step(9.6, 1, 15.8), ...step(10.8, 3, 13.8, 1.4, 14.6), ...step(12, 5, 11.8, 1.8, 14.2), box([1.6, 13.2, 6.8], [14.4, 14.4, 10], "dark"), box([2, 14.4, 7.2], [14, 14.9, 9.6], "snow")
+  ] });
+}
+
+const fallen = (x, z, salt) => `ny_petals_${"abc"[Math.floor(chance(x, 12, z, salt) * 3)]}${deep(x, z)}_carpet[facing=${PETALS[Math.floor(chance(x, 13, z, salt) * 4)]}]`;
+
+// Stepping stones: one in every block along the line, now a little to the left, now to the right, each a stone of its own
+// with snow round it. keep(x, z) says where they may lie; petal: how many of the blocks beside them get fallen petals.
+function stepping(map, points, y, { keep = () => true, petal = 0, salt = 0 }) {
+  const kinds = Object.keys(STONES).filter((k) => k !== "d"), turns = ["north", "east", "south", "west"], laid = new Set();
+  let total = 0;
+  const legs = points.slice(1).map((b, i) => { const a = points[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]); total += long; return [a, b, long]; });
+  for (let t = 0, k = 0; t <= total + 0.01; t += 0.8, k += 1) {
+    let left = t, leg = legs[0];
+    for (const l of legs) { leg = l; if (left <= l[2]) break; left -= l[2]; }
+    const [[x0, z0], [x1, z1], long] = leg, f = Math.min(1, left / long), dx = (x1 - x0) / long, dz = (z1 - z0) / long;
+    const side = (k % 2 ? 0.34 : -0.34) + (chance(k, 7, 0, salt) - 0.5) * 0.2;
+    const x = Math.round(x0 + (x1 - x0) * f - dz * side), z = Math.round(z0 + (z1 - z0) * f + dx * side);
+    if (laid.has(`${x},${z}`) || !keep(x, z)) continue;
+    const h = ground(map, x, z, y);
+    if (h === null || map.name(x, h + 1, z)) continue;
+    laid.add(`${x},${z}`);
+    const kind = petal && chance(x, 8, z, salt) < petal * 0.5 ? "d" : kinds[Math.floor(chance(x, 6, z, salt) * kinds.length)];
+    stand(map, x, h + 1, z, `ny_tobi_${kind}${deep(x, z)}_carpet[facing=${turns[Math.floor(chance(x, 9, z, salt) * 4)]}]`);
+  }
+  if (petal) for (const [x, z, d] of band(points, 2.2)) {
+    if (d < 0.8 || laid.has(`${x},${z}`) || !keep(x, z) || chance(x, 5, z, salt + 1) > petal) continue;
+    const h = ground(map, x, z, y);
+    if (h !== null && !map.name(x, h + 1, z) && /grass_block|snow_block/.test(map.name(x, h, z))) stand(map, x, h + 1, z, fallen(x, z, salt));
+  }
+  return laid.size;
 }
 
 // A trodden path: swept in the middle, frayed into the snow at its edges, where moss and stones show through.
@@ -69,6 +133,9 @@ function stepping(map, points, y, { stone, keep = () => true, every = 1.7, size 
 function trail(map, points, y, r, { stuff, edge = stuff, keep = () => true, salt = 0 }) {
   for (const [x, z, d] of band(points, r + 0.7)) {
     if (!keep(x, z)) continue;
+    // A lamp hidden in the snow (glowstone under a white carpet) showed as a white tile in the middle of the stones; the
+    // lanterns beside the way give the light now.
+    if (map.name(x, y, z) === "glowstone" && map.name(x, y + 1, z) === "white_carpet") { map.set(x, y + 1, z, null); map.set(x, y, z, "snow_block"); }
     const h = ground(map, x, z, y);
     if (h === null) continue;
     const fray = chance(x, 9, z, salt);
@@ -77,7 +144,37 @@ function trail(map, points, y, r, { stuff, edge = stuff, keep = () => true, salt
   }
 }
 
+// Lanterns along a way, one every `every` blocks, now on the left, now on the right: on top of the low garden walls (two blocks
+// high, so not a step of the way) that line the streets, where they light the way and take nothing of it.
+const WALL = /lantern|chochin|toro|fence|_wall$|glass|pane|leaves|slab|stairs|door|carpet|banner|sign|^(ny|wa|cup|light|string|bulb|roof|kanban|stand)_/;
+function lanterns(map, points, y, every, salt) {
+  const legs = points.slice(1).map((b, i) => [points[i], b, Math.hypot(b[0] - points[i][0], b[1] - points[i][1])]), total = legs.reduce((s, l) => s + l[2], 0), hung = [];
+  const stone = (x, h, z) => { const n = map.name(x, h, z); return Boolean(n) && !WALL.test(n) && !SOFT.test(n); };
+  for (let t = every / 2, k = 0; t < total; t += every, k += 1) {
+    let left = t, leg = legs[0];
+    for (const l of legs) { leg = l; if (left <= l[2]) break; left -= l[2]; }
+    const [[x0, z0], [x1, z1], long] = leg, px = x0 + ((x1 - x0) * left) / long, pz = z0 + ((z1 - z0) * left) / long;
+    const [nx, nz] = [-(z1 - z0) / long, (x1 - x0) / long], first = (k + Math.floor(chance(k, 1, 0, salt) * 2)) % 2 ? 1 : -1;
+    for (const side of [first, -first]) {
+      const [sx, sz] = Math.abs(nx) >= Math.abs(nz) ? [Math.sign(nx * side), 0] : [0, Math.sign(nz * side)];
+      let [x, z] = [Math.round(px), Math.round(pz)], done = false;
+      for (let d = 0; d < 5; d += 1, x += sx, z += sz) {
+        const there = map.name(x, y + 1, z);
+        if (!there || SOFT.test(there) || /carpet/.test(there)) continue;
+        // The first thing beside the way: a wall one or two blocks high with room on top, or nothing for us.
+        let top = y + 1;
+        while (top < y + 3 && stone(x, top + 1, z)) top += 1;
+        if (top > y + 1 && stone(x, top, z) && !map.name(x, top + 1, z) && !hung.some(([a, b]) => Math.hypot(a - x, b - z) < 3)) { map.set(x, top + 1, z, "lantern"); hung.push([x, z]); done = true; }
+        break;
+      }
+      if (done) break;
+    }
+  }
+  return hung;
+}
+
 export default function ways(map) {
+  models(map);
   cinema(map);
   alley(map);
   lane(map);
@@ -86,17 +183,28 @@ export default function ways(map) {
   genesis(map);
   wood(map);
   parkour(map);
+  rest(map);
 }
 
-// ---- West from the way to the club, the cinema: stepping stones in the snow, stone lanterns at the turns ----
-// From the street to the booth, then between the back of the sweet wine stall and the bank up to the cinema's door. The yard
-// of the booth (x -12..-8, z -28..-23) and what is north of z -33 are the cinema's own (89-cinema.mjs).
+// ---- West from the way to the club, the cinema: stepping stones in the snow, low stone lanterns at the turns ----
+// Where people go: off the way to the club past the front of the fisherman's stall, between his post box and the glass case of
+// smari (84-square.mjs keeps three blocks there), past the rice cakes to the booth; then from the booth between the back of
+// the sweet wine stall and the bank, under the cherry, to the cinema. The yard of the booth (x -12..-8, z -28..-23) and what
+// is north of z -33 are the cinema's own (89-cinema.mjs): the stones stop at their edges.
 function cinema(map) {
-  const stone = patches({ polished_andesite: 5, smooth_stone: 2, andesite: 2 }, 401), booth = (x, z) => !(x >= -12 && x <= -8 && z >= -28 && z <= -23);
-  stepping(map, [[-1.6, -25.8], [-7.4, -26.6]], 49, { stone, keep: (x, z) => x <= -2 && x >= -7 && booth(x, z), every: 1.9, size: 0.8, petal: 0.3, salt: 402 });
-  stepping(map, [[-10.6, -28.4], [-11, -32.6]], 49, { stone, keep: (x, z) => z >= -32 && booth(x, z), every: 1.8, size: 0.8, petal: 0.25, salt: 404 });
-  // Lanterns at the corners, out of the way: where the path leaves the street, and on the bank across from the stall's back.
-  for (const [x, z] of [[-3, -28], [-14, -30]]) toro(map, x, room(map, x, z, 49, "a lantern"), z);
+  const theirs = (x, z) => (x >= -12 && x <= -8 && z >= -28 && z <= -23) || z < -32;
+  const square = stepping(map, [[-2.6, -14.2], [-3.4, -17.6], [-5.6, -20.6], [-6.6, -23.4], [-7.4, -25.6]], 49, { keep: (x, z) => !theirs(x, z) && x <= -2, salt: 402 });
+  const bank = stepping(map, [[-9.4, -29.2], [-10.8, -30.8], [-11.6, -32.6]], 49, { keep: (x, z) => !theirs(x, z), petal: 0.45, salt: 404 });
+  if (square < 9 || bank < 3) throw new Error(`the stones to the cinema did not find their ground: ${square} and ${bank}`);
+  // Low lanterns that look at the snow: where the stones leave the square for the booth, and on the bank across from the
+  // stall's back (that one stands on a post, as before).
+  stand(map, -5, room(map, -5, -24, 49, "a lantern", 1), -24, "toro_low");
+  toro(map, -14, room(map, -14, -30, 49, "a lantern"), -30);
+  // Petals blown from the cherry over the bank, along its foot.
+  for (let z = -32; z <= -28; z += 1) for (const x of [-14, -13]) {
+    if (chance(x, 11, z, 405) > 0.55 || map.name(x, 50, z) || !/grass_block|snow_block/.test(map.name(x, 49, z) ?? "")) continue;
+    stand(map, x, 50, z, fallen(x, z, 405));
+  }
 }
 
 // ---- From the street to the gate of the snowball range: a trodden earth path under the crown of the New Year tree ----
@@ -112,19 +220,27 @@ function alley(map) {
 function lane(map) {
   const stuff = patches({ polished_andesite: 3, andesite: 3, cobblestone: 2, stone: 1, gravel: 1 }, 441), edge = patches({ mossy_cobblestone: 3, cobblestone: 2, stone: 1 }, 442);
   const keep = (x, z) => x >= -16 && x <= -2 && z >= -12 && z <= 15;
-  trail(map, [[-2.6, -10.7], [-7, -10.4], [-10.8, -10.3], [-11, -5.5], [-12.4, -2], [-14, 1.5], [-14.2, 8], [-13.8, 14.6]], 49, 1.35, { stuff, edge, keep, salt: 443 });
+  trail(map, WEST, 49, 1.35, { stuff, edge, keep, salt: 443 });
+  lanterns(map, WEST, 49, 5.5, 446);
 }
+const WEST = [[-2.6, -10.7], [-7, -10.4], [-10.8, -10.3], [-11, -5.5], [-12.4, -2], [-14, 1.5], [-14.2, 8], [-13.8, 14.6]];
 
 // ---- The street on the east: from the bridge past IronLab to the ice, its turn to the stairs of Genesis, and south to the wood ----
 // Warm brown under the snow: packed mud and mud bricks, gravel where the carts went, moss at the edges.
+// The snowman and his two snow houses (10-plaza.mjs) keep a ring of snow: the street goes by on their west, the turn to the
+// stairs on their south, so that they stand beside both and not as an island between them.
 function east(map) {
   const stuff = patches({ packed_mud: 3, mud_bricks: 2, coarse_dirt: 1, gravel: 1 }, 451), edge = patches({ coarse_dirt: 4, rooted_dirt: 2, gravel: 2 }, 452);
-  const keep = (x, z) => x >= 13 && x <= 21 && z >= -13 && z <= 3;
-  trail(map, [[15, 3.4], [14.6, -2], [15.2, -7], [14.8, -12.6]], 49, 1.3, { stuff, edge, keep, salt: 453 });
-  trail(map, [[15.4, -4.6], [18, -6.6], [20.6, -7]], 49, 1.2, { stuff, edge, keep, salt: 454 });
+  const snowman = (x, z) => x >= 16 && x <= 18 && z >= -8 && z <= -5;
+  if (map.name(16, 50, -7) !== "ny_snowman") throw new Error("the snowman is not where the street goes round him");
+  const keep = (x, z) => x >= 13 && x <= 21 && z >= -13 && z <= 3 && !snowman(x, z);
+  trail(map, EAST, 49, 1.2, { stuff, edge, keep, salt: 453 });
+  trail(map, [[15.2, -3.2], [18.4, -3.9], [20.8, -6.8]], 49, 1.1, { stuff, edge, keep, salt: 454 });
   // South of the bridge it goes on to the gate of the wood, past Ayalito and the free house.
   trail(map, [[15, 5.6], [15.2, 9], [15.8, 12.4]], 49, 1.3, { stuff, edge, keep: (x, z) => x >= 13 && x <= 17 && z >= 5 && z <= 12, salt: 455 });
+  lanterns(map, [...EAST].reverse().concat([[15.2, 9], [15.8, 12.4]]), 49, 5.5, 456);
 }
+const EAST = [[15, 3.4], [14.6, -2], [14.4, -7], [14.8, -12.6]];
 
 // ---- To the snowball range: the boardwalk on the rim behind the club ----
 function range(map) {
@@ -134,6 +250,10 @@ function range(map) {
   step(8, 50, -40, [9, 50, -40]);
   map.set(8, 50, -41, "spruce_planks"); step(8, 51, -41, [9, 51, -41]);
   for (const [x, y, z] of [[8, 52, -39], [8, 52, -40], [8, 53, -40], [8, 52, -41], [8, 53, -41]]) if (map.name(x, y, z)) throw new Error(`no room on the steps at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`);
+  // Where that third lane begins, under the gate, stood a pillar of two stones over a hole, and beside it a stone at the height
+  // of a head over a gap: the floor goes on under the pillar, and the bank beside it is whole.
+  if (map.name(8, 50, -38) !== "cracked_stone_bricks" || map.name(8, 49, -38)) throw new Error("the foot of the steps has changed");
+  map.set(8, 49, -38, "polished_andesite"); map.set(8, 50, -38, null); map.set(8, 51, -38, null); map.set(7, 50, -38, "stone_bricks");
   // Planks along the rail, a beam at their edge, old stones against the club's wall; swept, so that the boards show.
   const stones = patches({ andesite: 3, cobblestone: 2, mossy_cobblestone: 2, gravel: 1, stone: 1 }, 411);
   for (let z = -51; z <= -42; z += 1) for (let x = 7; x <= 10; x += 1) {
@@ -189,4 +309,19 @@ function parkour(map) {
     if (map.name(x, y, z) || !map.name(x, y - 1, z)) throw new Error(`no wall for a lantern at ${x}, ${y}, ${z}`);
     map.set(x, y, z, "lantern");
   }
+}
+
+// ---- Places to stop on the way, in the bays beside it, never in its three blocks ----
+function rest(map) {
+  const put = (x, z, what, y = 49, high = 1) => stand(map, x, room(map, x, z, y, what, high), z, what);
+  // On the west street, against Montix's wall where the street turns: a red bench with a pot of azalea, and a post box at the
+  // corner across.
+  put(-13, -5, "ny_bench_left[facing=east]"); put(-13, -4, "ny_bench_right[facing=east]"); put(-13, -3, "potted_azalea_bush");
+  put(-8, -8, "ny_postbox[facing=west]");
+  // On the east street: a bench that looks at the ice, and at the foot of the stairs of Genesis a small shrine on a stone,
+  // a low lantern before it and a snowy shrub beside it.
+  put(12, -10, "ny_bench_left[facing=west]"); put(12, -9, "ny_bench_right[facing=west]");
+  const y = room(map, 21, -10, 49, "the shrine", 2);
+  map.set(21, y, -10, "chiseled_stone_bricks"); map.set(21, y + 1, -10, "ny_hokora[facing=west]");
+  put(20, -11, "toro_low"); put(21, -11, "spruce_leaves[persistent=true]");
 }

@@ -75,19 +75,22 @@ export function view(game) {
     else { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ"); shot.rotation.set(-e.x, e.y + Math.PI, 0, "YXZ"); }
     if (shot.fov !== camera.fov || shot.aspect !== camera.aspect) { shot.fov = camera.fov; shot.aspect = camera.aspect; shot.updateProjectionMatrix(); }
     shot.updateMatrixWorld();
-    if (far > 0.6 && !player.noclip && !player.vehicle?.hide) pose(delta); else hide(); // the camera in the head, a spectator, asleep
+    // Too close, the back of the head would fill the picture, the face from a little further; a spectator has no body,
+    // and the one asleep is not shown in bed.
+    if (far > (mode === 1 ? 1 : 0.6) && !player.noclip && !player.vehicle?.hide) pose(delta); else hide();
     return shot;
   }
 
   // ---- Keys: F5 changes the view while one plays; on the title screen and in menus the browser may reload ----
 
-  const playing = () => document.pointerLockElement === renderer.domElement && !gui.screen && !gui.box.open;
+  // Whether a key is the game's: F5 or F1 alone, while the pointer is caught and no menu or chat is open.
+  const takes = (event) => (event.code === "F5" || event.code === "F1") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
+    document.pointerLockElement === renderer.domElement && !gui.screen && !gui.box.open;
   let bare = false; // F1: no HUD, no hand
   window.addEventListener("keydown", (event) => {
-    if (event.code !== "F5" && event.code !== "F1") return;
-    if (!playing() || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (!takes(event)) return;
     event.preventDefault();
-    event.stopImmediatePropagation(); // not a reload: main.js need not get ready for one
+    event.stopImmediatePropagation();
     if (event.repeat) return;
     if (event.code === "F5") set(mode + 1);
     else { bare = !bare; document.body.classList.toggle("hud-off", bare); }
@@ -172,7 +175,7 @@ export function view(game) {
   }
 
   game.view = {
-    place, cycle: () => set(mode + 1),
+    place, takes, cycle: () => set(mode + 1),
     get mode() { return VIEWS[mode]; }, set mode(name) { if (VIEWS.includes(name)) set(VIEWS.indexOf(name)); },
     get body() { return body; }, get bare() { return bare; }, get distance() { return mode ? far : 0; }
   };

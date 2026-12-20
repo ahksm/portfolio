@@ -660,6 +660,7 @@ let ctrlTold = false;
 let reloading = false;
 window.addEventListener("keydown", (event) => {
   if (event.code !== "F5" && !((event.ctrlKey || event.metaKey) && event.code === "KeyR")) return;
+  if (game.view?.takes(event)) return; // F5 while one plays changes the view (src/features/view.js)
   reloading = true;
   setTimeout(() => { reloading = false; }, 1000); // a reload that did not happen does not turn off the Ctrl+W question
 }, true);

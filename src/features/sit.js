@@ -67,7 +67,9 @@ export function sit(game) {
     const vehicle = {
       seat: new THREE.Vector3(...place.feet), yaw: place.yaw ?? lookNow().yaw, locked: true, rest: true,
       tick({ jump, sneak }) {
-        if (!jump && !sneak) rested = true;
+        const up = jump || sneak || player.wantJump; // a short tap of Space falls between two ticks: main.js keeps it
+        player.wantJump = false;
+        if (!up) rested = true;
         else if (rested) player.dismount();
       },
       exit: () => standingPlace(x, y, z, place, from)
@@ -107,7 +109,7 @@ export function sit(game) {
     if (!seated) return;
     seated = null;
     turn = null;
-    touch.setRiding?.(false);
+    if (!game.ride?.on) touch.setRiding?.(false); // the cart that took the visitor away keeps its own buttons
     document.querySelector("#touch-ui")?.classList.remove("seated");
     document.body.classList.remove("seated");
     keys.delete("Space"); player.wantJump = false; // the key that got up does not jump as well

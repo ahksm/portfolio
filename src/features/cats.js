@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { pick } from "../lang.js";
 import { between, oneOf } from "../mobs.js";
 import { light } from "../sky.js";
-import { ANIMALS, CATS, HOUSES, OWNER, SPAWN, TREE } from "../places.js";
+import { ANIMALS, CATS } from "../places.js";
 
 const KEY = "voxelCats";
 const COLLAR = "#b02e26";
@@ -78,11 +78,18 @@ export function cats(game) {
   }
   const floor = () => { for (let i = 0; i < 12; i += 1) { const p = mobs.floorNear(cx + between(-4, 4), cy, cz + between(-4, 4), 1); if (p) return p; } return mobs.nearest(CATS.feet, 6) ?? CATS.feet; };
 
-  const roamers = ANIMALS.filter(({ kind }) => kind === "cat");
-  const outside = {
-    tree: () => [TREE.at[0] + 3, TREE.at[1] - 0.5, TREE.at[2] + 4], owner: () => [OWNER.feet[0] + 2, OWNER.feet[1], OWNER.feet[2] + 1],
-    houses: () => HOUSES[0].door.feet, spawn: () => [SPAWN.feet[0] + 2, SPAWN.feet[1], SPAWN.feet[2] - 4]
-  };
+  // The cats that live outside: their homes are in places.ANIMALS, their cosy places are found around them, out of the way.
+  const homes = Object.fromEntries(ANIMALS.filter(({ kind }) => kind === "cat").map((home) => [home.cat, home]));
+  function cosyAround([hx, hy, hz], roam) {
+    const found = [];
+    for (let x = Math.round(hx - roam); x <= hx + roam; x += 1) for (let z = Math.round(hz - roam); z <= hz + roam; z += 1) for (let y = Math.round(hy) - 1; y <= hy + 2; y += 1) {
+      const name = world.nameAt(x, y, z) ?? "";
+      if (!COSY.test(name) || /_stairs$|stones/.test(name) || Math.hypot(x - hx, z - hz) > roam) continue; // stepping stones are a way
+      const feet = mobs.standAt(x, y + 1, z) ?? mobs.standAt(x, y, z);
+      if (feet !== null && mobs.restful(x, feet, z, 0) > 0 && !found.some((s) => Math.hypot(s.feet[0] - x, s.feet[2] - z) < 1.1)) found.push({ feet: [x, feet, z], yaw: between(0, 360), cat: null });
+    }
+    return found;
+  }
 
   // ---------- Skins ----------
 
@@ -118,10 +125,11 @@ export function cats(game) {
 
   class Cat extends mobs.Mob {
     constructor(who) {
-      const inside = who.where === "cafe", walker = /tree|houses/.test(who.where) ? roamers.shift() : null;
-      const feet = who.feet ?? (inside ? floor() : walker?.feet ?? outside[who.where]());
-      super(who.kitten ? "kitten" : "cat", { skin: `cat/${who.coat}${who.kitten ? "_baby" : ""}`, feet, yaw: between(0, 360), roam: inside ? 4.5 : walker?.roam ?? 5, range: inside ? 30 : 48 });
+      const inside = who.where === "cafe", home = homes[who.where];
+      const feet = who.feet ?? (inside ? floor() : home?.feet ?? CATS.feet);
+      super(who.kitten ? "kitten" : "cat", { skin: `cat/${who.coat}${who.kitten ? "_baby" : ""}`, feet, yaw: home?.yaw ?? between(0, 360), roam: inside ? 4.5 : home?.roam ?? 5, range: inside ? 30 : 48 });
       this.who = who;
+      this.spots = inside ? spots : home ? cosyAround(home.feet, this.roam + 1) : [];
       this.coat = this.body.skin;
       this.body.seed = who.id.length * 1.7 + who.id.charCodeAt(0); // everyone flicks their tail in their own time
       this.befriend(friends.has(who.id));
@@ -205,7 +213,7 @@ export function cats(game) {
       }
       if (this.friend && !this.ordered) this.follow(far, delta);
       else if (fish && far < 10 && this.doing !== "flee" && !this.ordered) this.beg(far);
-      else if (this.doing === "walk" || this.doing === "flee") { if (!this.path) this.arrive(); } else if (this.left < 0) this.next(night);
+      else if (this.doing === "walk" || this.doing === "flee") { if (!this.path) this.arrive(); } else if (!this.ordered && this.purr <= 0 && this.doing !== "eat" && this.makeRoom(delta)) { this.leaveSpot(); this.doing = "walk"; } else if (this.left < 0) this.next(night);
 
       // Eyes: at the visitor, as cats do, for longer than is comfortable.
       const stare = far < 7 && !asleep && !/curl|groom|stretch|eat/.test(this.doing);
@@ -226,21 +234,31 @@ export function cats(game) {
     next(night) {
       const dice = Math.random();
       if (this.doing === "curl" || this.doing === "loaf") { this.do("stretch", 1.8); return; } // always, after a nap
+      const outside = this.who.where !== "cafe";
+      if (outside) this.cornered();
+      if (outside && this.away) { if (this.homeward()) this.doing = "walk"; else this.do("sit", between(3, 6)); return; } // back from a longer walk or out of a hollow
       if (this.doing === "stretch" || dice < 0.22) { this.wander(); return; }
-      if (this.spot || this.who.where !== "cafe") this.do(dice < 0.4 ? "groom" : dice < (night ? 0.95 : 0.6) ? "curl" : dice < 0.75 ? "loaf" : dice < 0.87 ? "lie" : "sit", between(8, 24));
+      // Outside a cat stays only where it is out of everybody's way (mobs.restful), else it looks for a better place.
+      const settled = this.spot || (outside && mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall) >= 1);
+      if (settled) this.do(dice < 0.4 ? "groom" : dice < (night ? 0.95 : 0.6) ? "curl" : dice < 0.75 ? "loaf" : dice < 0.87 ? "lie" : "sit", between(8, 24));
+      else if (this.who.where !== "cafe") this.wander();
       else if (dice < 0.5) this.do("groom", between(4, 9));
       else if (dice < 0.62) this.hunt();
       else this.wander();
     }
-    // To a free cosy place, to another cat, or just somewhere.
+    // To a free cosy place, one of the three with most room around them (eleven cats in one room are not one heap), or
+    // somewhere in its circle; outside now and then farther.
     wander() {
       this.leaveSpot();
-      const free = this.who.where === "cafe" ? spots.filter((s) => !s.cat && Math.abs(s.feet[1] - this.base) < 3.2) : [];
-      if (free.length && Math.random() < 0.75) {
-        const spot = oneOf(free), [x, y, z] = spot.feet;
-        if (this.go({ x, y, z }, { near: 0.4, free: true })) { this.spot = spot; spot.cat = this; this.doing = "walk"; return; }
+      const free = this.spots.filter((s) => !s.cat && Math.abs(s.feet[1] - this.base) < 3.2 && !mobs.taken(...s.feet, this, 0.2))
+        .map((spot) => ({ spot, room: Math.min(mobs.space(...spot.feet, this), 4) + Math.random() })).sort((a, b) => b.room - a.room);
+      if (free.length && Math.random() < (this.who.where === "cafe" ? 0.75 : 0.5)) {
+        const { spot } = oneOf(free.slice(0, 3)), [x, y, z] = spot.feet;
+        // Outside, only a place it can come home from inside its circle (not down into a hollow).
+        if (this.go({ x, y, z }, { near: 0.4, free: true, whole: true }) && (this.who.where === "cafe" || this.wayBack())) { this.spot = spot; spot.cat = this; this.doing = "walk"; return; }
+        this.stop();
       }
-      if (this.stroll()) this.doing = "walk"; else this.do("sit", between(3, 8));
+      if (this.stroll({ outing: this.who.where === "cafe" ? 0 : 0.1 })) this.doing = "walk"; else this.do("sit", between(3, 8));
     }
     // After a kitten or a rabbit: low, low, and then very fast.
     hunt() {
@@ -253,7 +271,9 @@ export function cats(game) {
     }
     arrive() {
       if (this.spot) { const [x, y, z] = this.spot.feet; if (Math.hypot(this.pos.x - x, this.base - y, this.pos.z - z) < 0.6) { this.wantYaw = mobs.facing(this.spot.yaw ?? 0); this.do(oneOf(["sit", "loaf", "curl", "curl", "lie"]), between(12, 40)); return; } this.leaveSpot(); }
-      this.do(oneOf(["sit", "sit", "groom", "loaf"]), between(4, 12));
+      // Outside, only a short stop where it does not belong: out of its circle (on its way home) or on the ice.
+      const stay = this.who.where === "cafe" || (!this.away && mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall) > 0);
+      this.do(oneOf(["sit", "sit", "groom", "loaf"]), stay ? between(4, 12) : between(1, 2.5));
     }
     // Everybody loves you when you have fish.
     beg(far) {
@@ -333,8 +353,11 @@ export function cats(game) {
   // ---------- Everybody in ----------
 
   const herd = CAST.map((who) => new Cat(who)).filter((cat) => { if (cat.lost) cat.remove(); return !cat.lost; });
-  for (const cat of herd) { // most of them are already comfortable when the visitor comes
-    const spot = cat.who.where === "cafe" && !cat.friend && spots.find((s) => !s.cat);
+  // Most of them are already comfortable when the visitor comes, each on the free place farthest from the others.
+  const apart = (s) => Math.min(9, ...spots.filter((t) => t.cat).map((t) => Math.hypot(t.feet[0] - s.feet[0], (t.feet[1] - s.feet[1]) * 1.5, t.feet[2] - s.feet[2])));
+  for (const cat of herd) {
+    if (cat.who.where !== "cafe" || cat.friend) continue;
+    const spot = spots.filter((s) => !s.cat).map((s) => ({ s, room: apart(s) + Math.random() * 0.5 })).sort((a, b) => b.room - a.room)[0]?.s;
     if (!spot) continue;
     spot.cat = cat; cat.spot = spot;
     cat.place(...spot.feet); cat.body.yaw = cat.wantYaw = mobs.facing(spot.yaw ?? 0);

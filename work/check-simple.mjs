@@ -3,9 +3,10 @@
 // the English page has no Cyrillic, robots.txt lets the AI crawlers in. usage: node work/check-simple.mjs [folder]
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { portfolio } from "../src/portfolio.js";
-import { rootJsonLd, SITE, writeSimpleSite } from "./simple-site.mjs";
+import { DEEP_LINKS, RENDERS, rootJsonLd, SITE, widthsOf, writeSimpleSite } from "./simple-site.mjs";
 
 const out = process.argv[2] ?? mkdtempSync(join(tmpdir(), "simple-"));
 const base = "/a/test";
@@ -33,13 +34,13 @@ const BLOCK = new Set(["address", "article", "aside", "div", "dl", "figure", "fo
 function wellFormed(name, html) {
   const stack = [];
   const text = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, "<$1></$1>");
-  for (const [, close, tag] of text.matchAll(/<(\/?)([a-zA-Z][\w-]*)[^>]*>/g)) {
+  for (const [, close, tag, closed] of text.matchAll(/<(\/?)([a-zA-Z][\w-]*)[^>]*?(\/?)>/g)) {
     const lower = tag.toLowerCase();
     if (lower === "html" && !close && stack.length) fail(name, "a second <html>");
     if (close) {
       const open = stack.pop();
       if (open !== lower) { fail(name, `</${lower}> closes <${open}>`); return; }
-    } else if (!VOID.has(lower)) {
+    } else if (!VOID.has(lower) && !closed) { // the shapes of an <svg> close themselves: <path ... />
       if (BLOCK.has(lower) && stack.at(-1) === "p") fail(name, `<${lower}> inside <p>`);
       stack.push(lower);
     }
@@ -97,6 +98,7 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   // Every address of this site leads to a file.
   for (const [, href] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) if (!exists(href)) fail(name, `${href} is missing`);
   for (const [, href] of html.matchAll(/url\((\/[^)]+)\)/g)) if (!exists(href)) fail(name, `${href} is missing`);
+  for (const [, set] of html.matchAll(/srcset="([^"]*)"/g)) for (const [href] of set.split(", ").map((part) => part.split(" "))) if (href.startsWith("/") && !exists(href)) fail(name, `${href} is missing`);
   // The watchlist, right before the contacts: every title of data/watchlist.json with its poster and link.
   const watch = /<section id="watchlist"[\s\S]*?<\/section>(?=\s*<section id="contact")/.exec(html)?.[0] ?? "";
   if (!watch) fail(name, "the watchlist is not right before the contacts");
@@ -106,6 +108,32 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   if (!watch.includes('referrerpolicy="no-referrer"')) fail(name, "posters send the referrer");
   try { new Function(/<script>([\s\S]*?)<\/script>/.exec(watch)?.[1] ?? "throw 0"); } catch (error) { fail(name, `the watchlist script: ${error.message ?? "none"}`); }
   for (const project of portfolio.projects) if (!html.includes(`id="${project.slug}"`)) fail(name, `no project ${project.slug}`);
+  // One clear way into the game at the top, in the first screen, and one at the bottom; none elsewhere.
+  const games = [...html.matchAll(/<a class="button world" href="\/">/g)].map(({ index }) => index);
+  const main = html.indexOf('<main'), about = html.indexOf('<section id="about"'), footer = html.indexOf("<footer");
+  if (games.length !== 2 || !(games[0] > main && games[0] < about) || !(games[1] > footer)) fail(name, "not one button into the game in the first screen and one in the footer");
+  // A walk on the island leads to a place that the game knows (src/features/travel.js).
+  for (const [, id] of html.matchAll(/href="\/#tp=([^"]*)"/g)) if (!DEEP_LINKS.includes(id)) fail(name, `/#tp=${id} is no place of the game`);
+  // Headings go down one step at a time, so that a screen reader's outline has no holes.
+  let level = 0;
+  for (const [, tag] of html.replace(/<script\b[\s\S]*?<\/script>/g, "").matchAll(/<h([1-6])\b/g)) {
+    if (+tag > level + 1) fail(name, `<h${tag}> after <h${level}>`);
+    level = +tag;
+  }
+  // The colours of :root are set nowhere else: the hero once named its width --text, and its buttons lost their borders.
+  const css = (/<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), [...body.matchAll(/(--[\w-]+)\s*:/g)].map(([, prop]) => prop)]);
+  const palette = new Set(blocks.filter(([selector]) => selector === ":root").flatMap(([, props]) => props));
+  if (!palette.has("--text")) fail(name, "no colours in :root");
+  for (const [selector, props] of blocks) if (selector !== ":root") for (const prop of props) if (palette.has(prop)) fail(name, `"${selector}" sets ${prop}, a colour of :root`);
+  // The first screen: the page, the font and the picture of the island that a wide screen takes, compressed as they are sent.
+  const hero = /<img class="bg" src="([^"]+)"/.exec(html)?.[1] ?? "";
+  const font = /<link rel="preload" href="([^"]+)" as="font"/.exec(html)?.[1] ?? "";
+  if (!hero || !font) fail(name, "no picture of the island or no font in the first screen");
+  else {
+    const weight = gzipSync(html).length + statSync(`${out}${font}`).size + statSync(`${out}${hero}`).size;
+    if (weight > 300 * 1024) fail(name, `the first screen weighs ${Math.round(weight / 1024)} KB`);
+  }
   if (lang === "en") {
     const shown = html.replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<style\b[\s\S]*?<\/style>/g, "");
     const cyrillic = /.{0,30}[\u0400-\u04ff].{0,30}/.exec(shown);
@@ -119,6 +147,12 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   if (graph.filter((item) => /CreativeWork|SoftwareSourceCode/.test(item["@type"])).length !== portfolio.projects.length) fail(name, "not every project in JSON-LD");
   if (!graph.some((item) => item["@type"] === "ProfilePage" && item.mainEntity?.["@id"] === person?.["@id"])) fail(name, "no ProfilePage of the Person");
   for (const item of graph) for (const key of ["url", "image"]) if (item[key] && !/^https:\/\//.test(item[key])) fail(name, `${item["@id"]} ${key} is not absolute`);
+}
+
+// Every render of the island is there, in every size the page asks for.
+for (const name of RENDERS) {
+  if (!existsSync(`work/simple-pictures/${name}.webp`)) fail("work/simple-pictures", `${name}.webp is missing`);
+  for (const width of widthsOf(name)) if (!existsSync(`${out}/simple/pictures/${name}-${width}.webp`)) fail("simple/pictures", `${name}-${width}.webp was not made`);
 }
 
 try { JSON.parse(/>([\s\S]*)<\/script>/.exec(rootJsonLd())[1]); } catch (error) { fail("index.html", `JSON-LD: ${error.message}`); }

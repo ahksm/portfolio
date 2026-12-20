@@ -6,6 +6,7 @@
 // The owner sees the real name, with "(18+)" if the AI has marked it as one for adults (worker/nick.js).
 import { portfolio } from "../src/portfolio.js";
 import { link } from "./admin.js";
+import { warm } from "./own.js";
 import { PEOPLE } from "./people.js";
 import { fold, player, rate, rating } from "./players.js";
 
@@ -124,6 +125,9 @@ export async function visit(request, env, ctx) {
   } catch { /* not ours */ }
   if (own) { ctx.waitUntil(mine(env, own).catch((error) => console.warn("visit:", error.message))); return done(); }
   if (!body) return done();
+  // Somebody is here: the owner's computer loads its model now, so that their first question to a villager finds it ready
+  // (at most every 5 minutes, worker/own.js).
+  ctx.waitUntil(warm(env, ctx));
 
   const now = Date.now(), { cf = {} } = request;
   ctx.waitUntil((async () => {

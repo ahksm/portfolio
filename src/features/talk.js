@@ -12,7 +12,8 @@ const TEXT = {
   notice: { en: "The villagers are played by an AI, so they can get things wrong. akasymov can read these chats.", ru: "За жителей отвечает ИИ, он может ошибаться. Переписку видит akasymov." },
 };
 const NEAR = 6; // blocks
-const KEPT = 8, PATIENCE = 15000;
+// ms: the server gives the owner's model 20 s and the cloud up to 30 s in all (worker/talk.js); the "..." line shows meanwhile.
+const KEPT = 8, PATIENCE = 33000;
 
 export function talk(game) {
   const { gui, player, mobs } = game;

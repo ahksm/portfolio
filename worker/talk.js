@@ -10,9 +10,11 @@ import { PEOPLE, instructions } from "./people.js";
 import { portfolio } from "../src/portfolio.js";
 
 const OWN = "own", QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26b-a4b-it";
-// Qwen and Gemma together stay below the free 10,000 neurons a day: a reply costs about 125 with Qwen and 27 with Gemma.
+// Qwen and Gemma together stay below the free 10,000 neurons a day: a reply costs about 155 with Qwen and 32 with Gemma.
 const DAILY = { qwen: 40, cloud: 200, all: 1500, visit: 120 };
-const PATIENCE = 4500, LIMIT = 13000; // ms: before Gemma is asked as well; before the visitor hears nothing more
+// ms: before Gemma is asked as well; before the visitor hears nothing more (the page waits 33 s, src/features/talk.js);
+// the own model alone, before the cloud is asked (the computer drops a question it cannot answer in time, worker/own.js)
+const PATIENCE = 4500, LIMIT = 30000, OWN_ALONE = 20000;
 // Snow is the island's usual weather and goes without saying: named in every note, it was in a third of the answers.
 const NOW = [
   { day: "it is day", sunset: "the sun is going down", night: "it is night" }, { clear: "clear sky, no snow", snow: "", thunder: "a thunderstorm" },
@@ -187,15 +189,17 @@ async function ask(env, model, talk, again = model === OWN) { // the own one is 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 /** The first good result of run(model). They are asked one after the other: the next one as soon as the one before has
- * failed or takes too long. Also for other questions than talk (the plans of the builder, worker/builds.js). */
-export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
+ * failed or takes too long. own: ms the own model has alone before the cloud is asked (it is free; a line that is down
+ * fails at once), patience: ms each cloud model has before the next. Also for other questions than talk (the plans of
+ * the builder, worker/builds.js). */
+export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT, own = Math.max(patience, Math.round(limit * 2 / 3)) } = {}) {
   const models = [env.OWN && OWN, qwen && QWEN, gemma && GEMMA].filter(Boolean), answers = [];
   let answered = false, turn = Promise.resolve();
   for (const model of models) {
     const before = turn;
     const answer = before.then(() => { if (answered) throw new Error("not needed"); return run(model); }).then((made) => { answered = true; return made; });
     answers.push(answer);
-    turn = Promise.race([before.then(() => wait(patience)), answer.catch(() => {})]);
+    turn = Promise.race([before.then(() => wait(model === OWN ? own : patience)), answer.catch(() => {})]);
   }
   return Promise.race([Promise.any(answers), wait(limit).then(() => { throw new Error("too slow"); })]);
 }
@@ -218,7 +222,7 @@ export async function talk(request, env, ctx) {
 
   const started = Date.now();
   let said;
-  try { said = await reply({ AI: env.AI, OWN: own(env, ctx) }, asked, { qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) }); }
+  try { said = await reply({ AI: env.AI, OWN: own(env, ctx, "talk") }, asked, { own: OWN_ALONE, qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) }); }
   catch (error) {
     console.warn("talk:", error.errors?.map((e) => e.message).join("; ") ?? error.message);
     return sorry("nobody answers", 503);

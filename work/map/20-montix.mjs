@@ -3,6 +3,7 @@
 // which was of gold, the stones are left; cloth is dyed there.
 import { tatami } from "./01-wa.mjs";
 import { chance } from "../map-lib.mjs";
+import { PICTURES } from "../../src/places.js";
 
 const [BLACK, RED, BLUE, GREY, PINK, YELLOW, SKY, ORANGE, WHITE] = [0, 1, 4, 7, 9, 11, 12, 14, 15]; // dyes
 const STAGES = [
@@ -48,14 +49,16 @@ export default function montix(map) {
   // ---- The far corner: an easel with a half painted picture, prints drying over it ----
   put(-20, 50, -25, "easel[facing=south]"); put(-20, 50, -24, "stool"); put(-21, 50, -24, "cup_dyes_b"); put(-19, 50, -24, "cup_spots"); put(-21, 50, -23, "cup_spots[facing=east]");
   const dry = (y, z, from, names) => names.forEach((name, i) => put(from + i, y, z, name ? `string_print_${name}` : "string_bare"));
-  dry(53, -24, -21, ["mountain", null, "wave", "sketch", null, "moon", "crane"]);
   dry(53, -13, -22, ["crane", "sketch", null, "mountain", "wave"]);
 
-  // ---- The other wall: finished work on scrolls ----
-  put(-16, 52, -25, "cloth_banner_scroll_mountain[facing=south]"); put(-14, 52, -23, "cloth_banner_scroll_branch[facing=south]");
+  // ---- The other wall: the pictures of the visitors hang there in frames (src/features/pictures.js); the line of prints that
+  // dried across this end of the room went to make room for them ----
   put(-16, 50, -25, "tansu_drawers[facing=south]"); put(-16, 51, -25, null); put(-17, 50, -26, "andon");
   put(-14, 50, -23, "bonsai[facing=south]"); put(-13, 50, -22, "tansu_doors[facing=south]"); put(-13, 51, -22, "cup_tea[facing=south]");
   put(-12, 50, -19, "loom[facing=west]"); put(-12, 51, -19, "cup_towels[facing=west]");
+
+  // ---- Where one asks for a picture: a lectern before the altar, its reader facing the wall of pictures ----
+  { const [x, y, z] = PICTURES.lectern; put(x, y, z, "lectern[facing=south,has_book=true]"); }
 
   // ---- The store at the narrow end ----
   for (const x of [-22, -21, -20]) { put(x, 50, -11, "scroll_rack[facing=north]"); if (x !== -20) put(x, 51, -11, "scroll_rack[facing=north]"); }

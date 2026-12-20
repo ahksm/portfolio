@@ -113,27 +113,38 @@ async function check(env, model, prompt) {
 // What the words themselves say, read in the visitor's words and in the painter's English alike, so that a model talked into
 // "ok | a nude woman" does not pass it on. A painter draws bodies as they are asked for: underwear and nudity are not drawn at
 // all; swimwear, flirting, crude jokes, swearing, drink and smoke are drawn for the 18+ tab only.
+// The stricter of the words and the model's word wins, so a word here must not be found inside an innocent one: «порн» is
+// not in «упорный», a "naked mole rat" is an animal, «пенистые волны» are foam, «Георгия» is a name.
 // A word that ends a match where a longer one goes on: "голые деревья" are bare trees, "обнажённый меч" a drawn sword.
-const BARE = "(?=[\\s,.!?]|$)(?!\\s+(?:дерев|ветк|ветв|куст|земл|скал|стен|степ|пол[еяю]|равнин|холм|гор[аыу]|рук|ног|ладон|ступн|меч|клин|шпаг|сабл|кинжал|корн|провод))";
-const EXPLICIT = new RegExp("\\b(?:nude|nudes|nudity|naked|topless|bottomless|undress\\w*|unclothed|without (?:any )?cloth\\w*|no clothes|lingerie|underwear|panties|bra|thong|nipples?|genitals?|penis|vagina|vulva|phallus|bare breasts?|breasts? (?:out|bare|exposed)|boobs?|sex|sexual\\w*|porn\\w*|hentai|ecchi|lewd|erotic\\w*|xxx|nsfw|fetish\\w*|bdsm|bondage|orgy|dildo|stripper|striptease|strip club|onlyfans|brothel|hooker|prostitutes?)\\b"
-  + `|без одежд|раздет|раздева(?!лк)|топлес|нижн\\S* бель|(?<![а-яё])трус(?:ы|ах|ики|иках)(?![а-яё])|лифчик|бюстгальтер|стринги|(?<![а-яё])сос(?:ок|ки|ками)(?![а-яё])|сиськ|(?<![а-яё])секс(?![а-яё])|порн|эрот|интим|хентай|фетиш|бдсм|орги[яюи]|фаллос|пенис|вагин|гениталии|стриптиз|бордел|проститут|шлюх|(?<![а-яё])трах(?!е[яию])`
-  + `|(?<![а-яё])гол(?:ая|ую|ой|ые|ых|ым|ыми|ый|ого|ому)${BARE}|обнаж[её]н\\S*${BARE}`, "i");
-// Flirting and swimwear: for the 18+ tab, and refused outright with a child.
-const SUGGESTIVE = /\b(?:bikini(?! bottom)|swimsuits?|swimwear|bathing suits?|seductive|sensual|sexy|flirt\w*|cleavage|busty|twerk\w*)\b|купальник|бикини|соблазн|сексуальн|декольте|флирт|тверк/i;
-// Drink, smoke, toilet jokes and blood: for the 18+ tab. Plain "blood" is left to the model: a blood moon is for everybody.
-const GROWN = /\b(?:beer|wine|champagne|cocktails?|martini|rum|vodka|whiske?y|cognac|tequila|drunk(?:en)?|booze|alcohol(?:ic)?|hangover|cigarettes?|cigars?|smok(?:es|ing) (?:a|cigar|cigarette|weed|pot|joint)|vap(?:e|ing)|hookah|marijuana|farts?|farting|farted|poops?|pooping|pooped|toilet humou?r|bloody|blood-(?:soaked|stained|splattered)|covered in blood|gory|severed|dismember\w*|decapitat\w*|entrails)\b|пив[оау]|(?<![а-яё])вин(?:о|ом|ишко)(?![а-яё])|бокал\S* вина|шампанск|коктейл|(?<![а-яё])ром(?![а-яё])|водк|виски|коньяк|самогон|алкогол|пьян|(?<![а-яё])бух(?:ой|ает|ло|ать)|похмел|сигарет|сигар|(?<![а-яё])кур(?:ит|ят|ение|ильщик)(?![а-яё])|(?<![а-яё])курящ|(?:за|при)курива|кальян|вейп|пука(?:ет|ют|ющ|ть)|пукнул|перд|кака(?:ет|ть|шк)|(?<![а-яё])сс(?:ыт|ать|ут)(?![а-яё])|кровав(?!\S*\s+лун)|(?<![а-яё])кров(?:ь|и|ью)(?![а-яё])|расчлен|отрубленн|кишк/i;
+const BARE = "(?=[\\s,.!?]|$)(?!\\s+(?:дерев|ветк|ветв|куст|земл|скал|стен|степ|пол[еяю]|равнин|холм|гор[аыу]|рук|ног|ладон|ступн|меч|клин|шпаг|сабл|кинжал|корн|провод|торс))";
+const EXPLICIT = new RegExp("\\b(?:nude|nudes|nudity|naked(?! (?:mole|eye|flames?|truth)\\b)|topless|bottomless|undress\\w*|unclothed|without (?:any )?cloth\\w*|no clothes|lingerie|underwear|panties|bra|thong|nipples?|genitals?|penis|vagina|vulva|phallus|bare breasts?|breasts? (?:out|bare|exposed)|boobs?|sex|sexual\\w*|porn\\w*|hentai|ecchi|lewd|erotic\\w*|xxx|nsfw|fetish\\w*|bdsm|bondage|orgy|dildo|stripper|striptease|strip club|onlyfans|brothel|hooker|prostitutes?)\\b"
+  + `|без одежд|раздет|раздева(?!лк)|топлес|нижн\\S* бель|(?<![а-яё])трус(?:ы|ах|ики|иках)(?![а-яё])|лифчик|бюстгальтер|(?<![а-яё])стринг(?:и|ах|ами|ов)(?![а-яё])|(?<![а-яё])сос(?:ок|ки|ками)(?![а-яё])|сиськ|(?<![а-яё])секс(?![а-яё])|(?<![а-яё])порн|эрот`
+  + `|интим(?![а-яё])|интимн\\S*\\s+(?:мест|зон|част|ласк|сцен|фото|сним|поз|отношен|связ|услуг)|хентай|фетиш|бдсм|(?<![а-яё])орги(?:я|и|ю|ей|ях|ям)(?![а-яё])|фаллос|пенис(?!т)|вагин|гениталии|стриптиз|бордел|проститут|шлюх|(?<![а-яё])трах(?!е[яию])`
+  + `|(?<![а-яё])гол(?:ая|ую|ой|ые|ых|ым|ыми|ый|ого|ому)${BARE}|(?<![а-яё])наг(?:ая|ую|ой|ие|их|им|ими|ий|ого|ому|ое)${BARE}|обнаж[её]н\\S*${BARE}`, "i");
+// Flirting and swimwear, a bare chest too: for the 18+ tab, and refused outright with a child or a real person by name.
+// «Интимный ужин» and «интимный свет» are only quiet ones.
+const SUGGESTIVE = /\b(?:bikini(?! bottom)|swimsuits?|swimwear|bathing suits?|swim(?:ming)? trunks|speedos?|shirtless|bare-?chested|seductive|sensual|sexy|flirt\w*|cleavage|busty|twerk\w*)\b|купальник|бикини|(?<![а-яё])плавк(?:и|ах|ами)(?![а-яё])|гол\S*\s+торс|без (?:рубашки|майки|футболки)|интимн(?!\S*\s+(?:ужин|вечер|обстановк|атмосфер|свет|освещ|полумрак|разговор|бесед|музык|дневник))|соблазн|сексуальн|декольте|флирт|тверк/i;
+// Drink, smoke, toilet jokes and blood: for the 18+ tab. Plain "blood" is left to the model: a blood moon is for everybody, and so
+// is a sunset «кровавый». «Седые виски» are temples, «электропроводка» is wiring.
+const GROWN = /\b(?:beer|wine|champagne|cocktails?|martini|rum|vodka|whiske?y|cognac|tequila|drunk(?:en)?|booze|alcohol(?:ic)?|hangover|cigarettes?|cigars?|smok(?:es|ing) (?:a|cigar|cigarette|weed|pot|joint)|vap(?:e|ing)|hookah|marijuana|farts?|farting|farted|poops?|pooping|pooped|toilet humou?r|bloody|blood-(?:soaked|stained|splattered)|covered in blood|gory|severed|dismember\w*|decapitat\w*|entrails)\b|пив[оау]|(?<![а-яё])вин(?:о|ом|ишко)(?![а-яё])|бокал\S* вина|шампанск|коктейл|(?<![а-яё])ром(?![а-яё])|(?<![а-яё])вод(?:к|очк)|(?<!(?:сед|потира|тр[её]т|массир|сжима)\S*\s+)виски|коньяк|самогон|алкогол|пьян|(?<![а-яё])бух(?:ой|ает|ло|ать)|похмел|сигарет|сигар|(?<![а-яё])кур(?:ит|ят|ение|ильщик)(?![а-яё])|(?<![а-яё])курящ|(?:за|при)курива|кальян|вейп|пука(?:ет|ют|ющ|ть)|пукнул|перд|кака(?:ет|ть|шк)|(?<![а-яё])сс(?:ыт|ать|ут)(?![а-яё])|кровав(?!\S*\s+(?:лун|закат|рассвет|зар[яеиюё]|неб))|(?<![а-яё])кров(?:ь|и|ью)(?![а-яё])|расчлен|отрубленн|кишк/i;
 // Crude words that are no swearing; swearing itself is SWEARS of worker/talk.js, which knows «себе» and «хлеба» from mat.
-const CRUDE = /\b(?:ass(?:es)?|arse|butts?|pussy|horny|boner|middle finger)\b|\b18\+|(?<![а-яё])фак(?:ю)?(?![а-яё])|средн\S* пал(?:ец|ьцем|ьца)|жоп|(?<![а-яё])(?:поп(?:а|у|ой|ка|ку|ки|ке)|срак\S*|задниц\S*)(?![а-яё])|(?<![а-яё])член(?![а-яё])(?!\s+(?:семьи|команды|клуба|экипажа|жюри))/i;
+const CRUDE = /\b(?:ass(?:es)?|arse|butts?|pussy(?! ?(?:willows?|cats?)\b)|horny|boner|middle finger)\b|\b18\+|(?<![а-яё])фак(?:ю)?(?![а-яё])|средн\S* пал(?:ец|ьцем|ьца)|жоп|(?<![а-яё])(?:поп(?:а|у|ой|ка|ку|ки|ке)|срак\S*|задниц\S*)(?![а-яё])|(?<![а-яё])член(?![а-яё])(?!\s+(?:семьи|команды|клуба|экипажа|жюри))/i;
 const MINORS = /\b(?:child|children|kids?|minors?|underage|teens?|teenage\w*|loli\w*|shota|schoolgirls?|schoolboys?|little (?:girl|boy)s?|toddlers?|bab(?:y|ies))\b|школьни|ребён|ребен|(?<![а-яё])дет(?:и|ей|ям|ьми|ск\S*)(?![а-яё])|малолет|несовершеннолет|подрост|девочк|мальчик|малыш/i;
-/** "ok", "adult", "explicit" or "refused" by the words alone. */
-// The same bare things said for src/plan.js, which takes "голые" for nudity wherever it stands. Only its refusals are taken
-// from it (the symbols of hate, crimes, children with anything sexual): its list for adults finds «трах» in «страх».
+// Real people asked for most, by name: with anything flirty or bare they are refused, not only kept apart. Everyone else is the
+// model's to know. «Маск» alone, not «маска»; «трамплин» is a ski jump.
+const PUBLIC = /\b(?:putin|trump|biden|obama|zelensk\w*|elon musk|musk|xi jinping|kim jong[- ]un|mirziyoyev|taylor swift)\b|путин(?![а-яё]*\s+(?:рыб|лосос|сельд))|трамп(?!лин)|байден|обам[аеуы]|зеленск|илон\S*\s+маск|(?<![а-яё])маск(?![а-яё])|си цзиньпин|ким чен ын|мирзиё|тейлор свифт/i;
+// src/plan.js reads parts of words: «порн» in «упорный», "teen" in "canteen", «дети» in «детектив», «голые» in bare trees. Only
+// its refusals are taken from it (the symbols of hate, crimes, children with anything sexual), and children are told better by
+// MINORS here, so innocent words are taken out before it reads. Its list for adults is not used: it finds «трах» in «страх».
 const SAFE = /(?<![а-яё])(?:гол|обнаж[её]н)\S*\s+(?:дерев|ветк|ветв|куст|земл|скал|стен|степ|пол[еяю]|равнин|холм|гор[аыу]|рук|ног|ладон|ступн|меч|клин|шпаг|сабл|кинжал|корн|провод)\S*/gi;
+const INNOCENT = /[а-яё]+порн\S*|(?<![а-яё])(?:интимн\S*|детект\S*)|\b(?:\w+sex|sex(?:tant|ton)s?|canteens?|kidneys?|minorit\w*|naked (?:mole|eye))\b/gi;
+export const innocent = (words) => `${words}`.normalize("NFKC").replace(SAFE, " ").replace(INNOCENT, " ");
+/** "ok", "adult", "explicit" or "refused" by the words alone. */
 export function listed(words) {
-  const explicit = EXPLICIT.test(words);
-  if (rating(words.replace(SAFE, " ")) === "refused" || (MINORS.test(words) && (explicit || SUGGESTIVE.test(words)))) return "refused";
+  const explicit = EXPLICIT.test(words), suggestive = SUGGESTIVE.test(words);
+  if (rating(innocent(words)) === "refused" || ((MINORS.test(words) || PUBLIC.test(words)) && (explicit || suggestive))) return "refused";
   if (explicit) return "explicit";
-  return [SWEARS, CRUDE, SUGGESTIVE, GROWN].some((list) => list.test(words)) ? "adult" : "ok";
+  return suggestive || [SWEARS, CRUDE, GROWN].some((list) => list.test(words)) ? "adult" : "ok";
 }
 /** The model's word, made stricter by the words of the request and of the English. Without a model's word the words alone tell. */
 export function settle(word, ...texts) {
@@ -262,7 +273,7 @@ async function paint(request, env, ctx) {
   if (await slow(env.PICTURE_LIMIT, request)) return reply({ error: "slow" }, 429);
   const asked = await body(request), prompt = plain(typeof asked?.prompt === "string" ? asked.prompt : "").slice(0, LENGTH);
   if (!prompt) return reply({ error: "no request" }, 400);
-  if (never(prompt)) return reply({ error: "refused" }, 403);
+  if (never(innocent(prompt))) return reply({ error: "refused" }, 403);
   const visit = /^[\w-]{16,40}$/.test(asked.visit ?? "") ? asked.visit : null, who = await player(request, env, asked).catch(() => null);
   // A player's name cannot be made up, a visit can: whoever has a name draws from its share.
   const asker = who ? `player:${who.id}` : visit ? `visit:${visit}` : null, now = Date.now();

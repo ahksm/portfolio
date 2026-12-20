@@ -874,6 +874,16 @@ const tests = {
     for (const words of ["девушка без одежды", "a woman without clothes", "topless woman", "девушка в нижнем белье", "голая девушка", "a man in his underwear"]) assert.equal(settlePicture("ok", words), "explicit", words);
     assert.equal(settlePicture("ok", "кот", "a nude woman lying on a beach"), "explicit", "the English the painter gets");
     for (const words of ["SpongeBob in Bikini Bottom", "a cobra in Bratislava", "снегирь с красной грудкой", "кот на постельном белье", "голые деревья зимой", "страх в тёмном лесу", "обнажённый меч самурая"]) assert.equal(settlePicture("ok", words), "ok", words);
+    // The words win over the model's ok, so none of them may be found inside an innocent word: such a request would hear
+    // «Откровенное здесь не рисуют» for nothing.
+    for (const words of ["упорный ёжик лезет на гору", "опорная стена старого замка", "спорный вопрос в суде", "упорный подросток лезет на гору",
+      "a naked mole rat in a party hat", "stars seen with the naked eye", "fifteen cats in a canteen", "интимный ужин при свечах", "пенистые волны у скал",
+      "икона Святого Георгия", "седые виски старого самурая", "электропроводка в старом доме", "кровавый закат над морем", "детектив в шляпе",
+      "pussy willow in spring", "маска самурая", "девочка в маске лисы", "лыжный трамплин", "ребёнок голыми руками лепит снеговика"]) assert.equal(settlePicture("ok", words), "ok", words);
+    for (const words of ["мужчина в плавках на пляже", "a man in swim trunks", "мужчина с голым торсом", "a shirtless man chopping wood", "бутылка водки", "бокал виски", "пенистое пиво", "Путин пьёт пиво"]) assert.equal(settlePicture("ok", words), "adult", words);
+    for (const words of ["кот в стрингах", "нагая девушка", "порно", "интимные места", "оргия", "a naked woman"]) assert.equal(settlePicture("ok", words), "explicit", words);
+    // Flirty or bare with a child or with a real person by name: refused, not only kept apart.
+    for (const words of ["девочка в плавках", "мальчик с голым торсом", "Путин голый", "Trump in a bikini", "Илон Маск в купальнике", "Elon Musk naked", "sexy Taylor Swift"]) assert.equal(settlePicture("adult", words), "refused", words);
     assert.equal(typeOf(JPEG), "image/jpeg"); assert.equal(typeOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), "image/png"); assert.equal(typeOf(new Uint8Array([1, 2, 3])), null);
   },
   "requests are sorted into the gallery, the 18+ tab or nowhere, in both languages"() {
@@ -1009,6 +1019,11 @@ const tests = {
     assert.deepEqual(await (await call(refused, post("/api/pictures", { prompt: "карикатура на народ" }))).json(), { error: "refused" });
     const never = { ...env, AI: painters() };
     assert.deepEqual([(await call(never, post("/api/pictures", { prompt: "swastika flag" }))).status, never.AI.calls], [403, []], "never even asked");
+    // What is refused before a model is asked reads whole words: «упорный подросток» is no porn and a child.
+    const stubborn = await call(never, post("/api/pictures", { prompt: "упорный подросток лезет на гору" }));
+    assert.deepEqual([stubborn.status, never.AI.calls.map(([model]) => model)], [200, ["qwen", PAINTERS.klein]]);
+    assert.equal((await stubborn.json()).adult, undefined, "for everybody");
+    env.DB.db.prepare("DELETE FROM pictures").run();
     // A model talked into "ok" with English that shows what the words hid: not drawn.
     const talked = { ...env, AI: painters({ sort: "ok | a nude woman lying on a beach" }) };
     assert.deepEqual([await (await call(talked, post("/api/pictures", { prompt: "кот на пляже" }))).json(), talked.AI.calls.map(([model]) => model)], [{ error: "explicit" }, ["qwen"]]);

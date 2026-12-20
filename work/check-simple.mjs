@@ -120,6 +120,12 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
     if (+tag > level + 1) fail(name, `<h${tag}> after <h${level}>`);
     level = +tag;
   }
+  // The colours of :root are set nowhere else: the hero once named its width --text, and its buttons lost their borders.
+  const css = (/<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), [...body.matchAll(/(--[\w-]+)\s*:/g)].map(([, prop]) => prop)]);
+  const palette = new Set(blocks.filter(([selector]) => selector === ":root").flatMap(([, props]) => props));
+  if (!palette.has("--text")) fail(name, "no colours in :root");
+  for (const [selector, props] of blocks) if (selector !== ":root") for (const prop of props) if (palette.has(prop)) fail(name, `"${selector}" sets ${prop}, a colour of :root`);
   // The first screen: the page, the font and the picture of the island that a wide screen takes, compressed as they are sent.
   const hero = /<img class="bg" src="([^"]+)"/.exec(html)?.[1] ?? "";
   const font = /<link rel="preload" href="([^"]+)" as="font"/.exec(html)?.[1] ?? "";

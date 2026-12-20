@@ -41,10 +41,10 @@ export function travel(game) {
   game.travel = { to: go, isNear, warps: WARPS };
 
   // An address like /#tp=genesis (the simple page links to them): once in the world, straight there. Only a place of /tp
-  // or the door of a project's house; anything else is ignored. The address is cleaned at once, so a reload stays put.
+  // or the door (or view) of a project's house; anything else is ignored. The address is cleaned at once, so a reload stays put.
   const asked = /^#tp=([a-z]+)$/.exec(window.location.hash)?.[1];
   const house = HOUSES.find(({ project }) => project === asked && project !== "yours");
-  let wanted = WARPS.find((w) => w.id === asked && !w.secret) ?? (house && { ...house.door, id: house.project, name: game.portfolio?.projects.find(({ slug }) => slug === asked)?.title });
+  let wanted = WARPS.find((w) => w.id === asked && !w.secret) ?? (house && { ...(house.view ?? house.door), id: house.project, name: game.portfolio?.projects.find(({ slug }) => slug === asked)?.title });
   if (asked) window.history.replaceState(null, "", window.location.pathname + window.location.search);
   game.on("entered", () => { if (wanted) { go(wanted); wanted = null; } });
 

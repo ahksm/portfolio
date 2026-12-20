@@ -58,7 +58,7 @@ What the build does (`work/build-site.mjs`):
 | What | Where |
 | --- | --- |
 | Name, projects, skills, experience, contacts | `src/portfolio.js` |
-| Screenshot of a project | `assets/portfolio/<slug>.png`, 3:2 |
+| Screenshot of a project | `assets/portfolio/<slug>.png`, 3:2; for the English simple page `<slug>-en.png` if there is one (`smari-en.png` is drawn by `work/build-smari-card.py`), otherwise a screenshot listed in `RUSSIAN_PICTURES` of `work/simple-site.mjs` is marked "Screenshot in Russian" |
 | Résumé | `assets/portfolio/resume.pdf`, published as `/resume.pdf` |
 | The sections that can be opened | `SECTIONS` in `src/main.js` |
 | Places one can teleport to: hotbar, compass, `/tp`, and `/#tp=<id>` in the address (a place or a project's house; the simple page links to them) | `WARPS` in `src/places.js` |

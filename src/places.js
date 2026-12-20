@@ -58,7 +58,8 @@ export const TREE = { at: [12, 50, -27], star: [12, 66, -27] };
 export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, back: [1, 59, -12.51] };
 
 // One house for every project of src/portfolio.js: where the villager stands, the blank board for
-// the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives.
+// the sign (at: the middle of its face, width and height in blocks, yaw it faces), where a visitor arrives
+// (door; view: where /#tp=<project> puts one instead, if the door is too close to the house to see it).
 // A glass case before every house but that of Genesis, which is one itself: what the project is about, in miniature, three blocks
 // wide and two deep. at: the block in the middle of its back row, face: where one stands to look into it.
 // Each stands beside a street, its back to a wall and its front to where people come from: none in a passage, a gate or a shop front.
@@ -75,7 +76,7 @@ export const HOUSES = [
   { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } }, // a stall on the northern square
   { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
   { project: "ironlab", villager: { feet: [17, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
-  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 } },
+  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 }, view: { feet: [-11, 49.5, 10.5], yaw: 0, pitch: -8 } },
   { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 55, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } },
   { project: "genesis", villager: { feet: [40, 55.5, -17.4], yaw: 75 }, sign: { at: [40.49, 59, -13], width: 5, height: 1, yaw: 90 }, door: { feet: [38, 55.5, -13], yaw: 270 } }
 ];

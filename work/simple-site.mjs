@@ -60,6 +60,7 @@ const TEXT = {
   resumeShort: { en: "Résumé", ru: "Резюме" },
   was: { en: "formerly %s", ru: "раньше %s" },
   picture: { en: "Picture of %s", ru: "Картинка проекта %s" },
+  inRussian: { en: "Screenshot in Russian", ru: "Скриншот на русском" }, // shown on the English page only
   sections: { en: "Sections", ru: "Разделы" },
   language: { en: "Language", ru: "Язык" },
   other: { en: "In Russian", ru: "In English" }, // the English page shows no Cyrillic
@@ -97,6 +98,10 @@ export const SERVICES = {
 // The picture of a project in assets/portfolio/, whatever its format; null if there is none.
 export const pictureSource = (slug) => ["png", "jpg", "jpeg", "webp"].map((type) => `assets/portfolio/${slug}.${type}`)
   .find((file) => existsSync(here(file))) ?? null;
+// The English page takes <slug>-en where there is one (smari-en.png, from work/build-smari-card.py). The real screenshots of
+// these projects have Russian writing big enough to read and no English version, so it says so on them.
+const RUSSIAN_PICTURES = ["sorevis", "smari", "kartext", "ironlab"];
+const shotOf = (slug, lang) => (lang === "en" && pictureSource(`${slug}-en`) ? `${slug}-en` : slug);
 
 // A value of portfolio.js in one language: { en, ru } or the same for both.
 const of = (value, lang) => (value && typeof value === "object" && !Array.isArray(value) && lang in value ? value[lang] : value);
@@ -184,6 +189,9 @@ export const TEXTURES = [...new Set([...Object.values(ICONS), ...ORE_ITEMS, GROU
 // Every render of work/simple-pictures/ and the widths the build makes of it.
 // hero-*-close: the island near, 4:3, for phones and most desktops; hero-*-wide: with the sky around it, for very wide screens.
 export const RENDERS = [...["day", "night"].flatMap((time) => [`hero-${time}-wide`, `hero-${time}-close`]), ...PLACES.flatMap((place) => (place.one ? [placePicture(place)] : LANGS.map((lang) => placePicture(place, lang))))];
+// A phone held sideways and other low screens, where the island is a strip: the wide render shows all of it there, and
+// weighs less than the near one would at that width.
+const LOW = "(max-width: 1000px) and (max-height: 500px) and (orientation: landscape)";
 export const widthsOf = (name) => (name.endsWith("-wide") ? [1280, 1920, 2400] : name.endsWith("-close") ? [600, 900, 1200, 1800] : [480, 720, 960]);
 const PROJECT_WIDTHS = [720, 1080]; // the pictures of the projects, 3:2
 
@@ -250,6 +258,10 @@ h1, h2, .mc { font-family: "Minecraft", ui-monospace, monospace; font-weight: no
 .home img { display: block; image-rendering: pixelated; }
 .toc { display: flex; gap: 2px; margin: 0 0 0 auto; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .toc::-webkit-scrollbar { display: none; }
+/* The page's script marks the side where links are hidden, which then fades out: a word cut short looked like a mistake. */
+.toc.left, .toc.right { --l: 0px; --r: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+.toc.left { --l: 24px; }
+.toc.right { --r: 32px; }
 .toc a, .langs a { display: block; padding: 7px 11px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 15px; white-space: nowrap; }
 .toc a:hover, .langs a:hover { color: var(--text); background: var(--chip); }
 .toc a[aria-current], .langs a[aria-current] { color: var(--text); background: var(--chip); font-weight: 600; }
@@ -258,13 +270,14 @@ h1, h2, .mc { font-family: "Minecraft", ui-monospace, monospace; font-weight: no
 
 /* ---- The island and who he is ---- */
 /* The words on the left on the page's own colour, the island in a box beside them that starts where the words end, with a
-   soft seam: words over the picture were hard to read wherever the island reached under them. */
-.hero { --left: max(24px, 50% - 560px); --text: 580px; position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(500px, 42vw, 700px); overflow: hidden; }
-.hero picture { position: absolute; top: 0; right: 0; bottom: 0; left: calc(var(--left) + var(--text) - 40px); z-index: -1; background: #b9cfe6; }
+   soft seam: words over the picture were hard to read wherever the island reached under them. --copy is the width of the
+   words; it must not be called --text, the colour of the text, which the buttons inside take for their border. */
+.hero { --left: max(24px, 50% - 560px); --copy: 580px; position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(500px, 42vw, 700px); overflow: hidden; }
+.hero picture { position: absolute; top: 0; right: 0; bottom: 0; left: calc(var(--left) + var(--copy) - 40px); z-index: -1; background: #b9cfe6; }
 .hero .bg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
 .hero picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(var(--veil)) 0, rgb(var(--veil) / .6) 50px, rgb(var(--veil) / 0) 170px); }
 .hero-text { width: 100%; padding-block: 56px 64px; }
-.hero-text > * { max-width: var(--text); }
+.hero-text > * { max-width: var(--copy); }
 .kicker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 20px; padding: 6px 12px; background: var(--surface); border: 2px solid var(--line); font-size: 15px; color: var(--muted); }
 .kicker .open { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }
 .kicker .open::before { content: ""; width: 8px; height: 8px; background: #3bb54a; box-shadow: 0 0 0 3px rgb(59 181 74 / .25); }
@@ -316,6 +329,7 @@ h3 { line-height: 1.3; }
 .project { display: flex; flex-direction: column; overflow: hidden; }
 .shot { position: relative; aspect-ratio: 3 / 2; background: var(--chip); border-bottom: 1px solid var(--line); }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shot .note { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 6px; background: rgb(16 20 28 / .8); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.4; }
 .flag { position: absolute; top: 14px; left: 14px; padding: 5px 10px 6px; background: #1d1d22; color: #ffd24a; font: 16px/1.25 "Minecraft", ui-monospace, monospace; }
 .project .body { display: flex; flex-direction: column; flex: 1; padding: 22px 24px 24px; }
 .project .meta { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
@@ -383,13 +397,18 @@ h3 { line-height: 1.3; }
 /* As on the game's screen: the icon in colour, the frame says whether it is earned. */
 .adv::before { content: ""; position: absolute; inset: 10px; background: var(--i) center / contain no-repeat; image-rendering: pixelated; }
 ${["task", "goal", "challenge"].map((frame) => `.adv.${frame} { background-image: url(${tex(FRAME(frame, false))}); }\n.adv.${frame}.done { background-image: url(${tex(FRAME(frame, true))}); }`).join("\n")}
-/* A tooltip as the game draws one. */
-.adv .tip { position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 3; width: max-content; max-width: 240px; padding: 8px 10px; background: rgb(16 0 16 / .94); border: 2px solid #2d0a6b; color: #fff; font-size: 14px; line-height: 1.35; opacity: 0; transform: translateX(calc(-50% + var(--shift, 0px))); pointer-events: none; transition: opacity .12s; }
+/* The badge is a button, so that the keyboard reaches its tooltip too; its words are the tooltip's. */
+.adv button { position: absolute; inset: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: help; }
+/* A tooltip as the game draws one. Hidden, it is one pixel big, as screen readers still read it: a full-size invisible one
+   near the edge made the whole page wider than the window. The page's script opens one already moved inside, by left: a
+   change of transform alone left the page as wide as the tooltip before the move in Chrome on phones. */
+.adv .tip { position: absolute; bottom: calc(100% + 6px); left: 50%; z-index: 3; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; text-align: left; pointer-events: none; }
+.adv.open .tip { width: max-content; max-width: 240px; height: auto; overflow: visible; clip-path: none; white-space: normal; padding: 8px 10px; background: rgb(16 0 16 / .94); border: 2px solid #2d0a6b; color: #fff; font-size: 14px; line-height: 1.35; left: calc(50% + var(--shift, 0px)); transform: translateX(-50%); animation: tip .12s ease-out; }
+@keyframes tip { from { opacity: 0; } }
 .adv .tip strong { display: block; margin-bottom: 2px; font: 16px/1.25 "Minecraft", ui-monospace, monospace; }
 .adv .tip span { display: block; color: #80ff20; }
 .adv.challenge .tip span { color: #e08bff; }
 .adv .tip em { display: block; color: #aaa; font-style: normal; }
-.adv:hover .tip, .adv.open .tip { opacity: 1; }
 
 /* ---- The watchlist: a wall of posters ---- */
 .watch-filters p { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
@@ -445,7 +464,7 @@ footer { margin-top: 104px; }
   .kicker .open::before { background: #80ff20; box-shadow: 0 0 0 3px rgb(128 255 32 / .2); }
 }
 @media (max-width: 1279px) {
-  .hero { --text: 440px; min-height: 500px; }
+  .hero { --copy: 440px; min-height: 500px; }
   h1 { font-size: 40px; }
   .lead { font-size: 18px; }
 }
@@ -453,7 +472,9 @@ footer { margin-top: 104px; }
   /* The picture above, the words below it; the way into the game sits on the picture, so that it is in the first screen
      of the smallest phone too. */
   .hero { display: block; min-height: 0; }
-  .hero picture { position: relative; display: block; left: 0; aspect-ratio: 16 / 10; }
+  /* A phone held sideways is low: the picture leaves room for the name under it. The width is set, or the ratio would
+     narrow the picture along with its height. */
+  .hero picture { position: relative; display: block; left: 0; width: 100%; aspect-ratio: 16 / 10; max-height: max(150px, 100vh - 190px); max-height: max(150px, 100svh - 190px); }
   .hero picture::after { background: linear-gradient(180deg, rgb(var(--veil) / 0) 72%, rgb(var(--veil)) 100%); }
   .hero-text { position: relative; padding-block: 8px 40px; }
   .hero-text > * { max-width: 640px; }
@@ -464,13 +485,15 @@ footer { margin-top: 104px; }
   .contacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .about, .island-more { grid-template-columns: minmax(0, 1fr); }
+  /* Room for every section in the bar of a tablet: the favicon alone leads home. */
+  .home span { display: none; }
+  .toc a { padding: 7px 8px; }
 }
 @media (max-width: 720px) {
   body { font-size: 16px; }
   .wrap { padding: 0 18px; }
   .nav .wrap { gap: 8px; height: 54px; padding-right: 10px; }
-  .home span { display: none; }
-  .toc { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 16px), transparent); padding: 0 8px; }
+  .toc { padding: 0 8px; }
   .toc a { padding: 6px 9px; font-size: 14px; }
   .langs { padding-left: 6px; }
   .langs a { padding: 6px 7px; font-size: 14px; }
@@ -499,9 +522,17 @@ footer { margin-top: 104px; }
   .contact { flex-direction: row; align-items: center; padding: 18px; }
   .foot .world { margin-left: 0; }
 }
+@media ${LOW} {
+  .hero .bg { object-position: 50% 35%; }
+}
+@media (max-width: 1000px) and (max-height: 500px) {
+  .kicker { margin-bottom: 12px; }
+  h1 { font-size: 32px; margin-bottom: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .card, .button, .watch .poster { transition: none; }
+  .adv.open .tip { animation: none; }
   .card[data-tilt]:hover, .watch a:hover .poster { transform: none; }
 }
 @media print {
@@ -531,7 +562,9 @@ function page(lang, { font, tex, picture, island, resume, date }) {
     const one = ABOUT[item.slug] ? of(ABOUT[item.slug], lang) : "";
     const live = item.live && !item.paused ? item.live : "";
     const house = DEEP_LINKS.includes(item.slug);
-    const shot = picture(item.slug) ? `<img src="${esc(picture(item.slug))}" srcset="${PROJECT_WIDTHS.map((width) => `${esc(picture(item.slug, width))} ${width}w`).join(", ")}" sizes="(max-width: 720px) 100vw, (max-width: 1168px) 50vw, 560px" width="720" height="480" loading="lazy" decoding="async" alt="${esc(t("picture").replace("%s", item.title))}">` : "";
+    const file = shotOf(item.slug, lang), russian = lang === "en" && file === item.slug && RUSSIAN_PICTURES.includes(item.slug);
+    const alt = t("picture").replace("%s", item.title) + (russian ? ` (${t("inRussian").toLowerCase()})` : "");
+    const shot = picture(file) ? `<img src="${esc(picture(file))}" srcset="${PROJECT_WIDTHS.map((width) => `${esc(picture(file, width))} ${width}w`).join(", ")}" sizes="(max-width: 720px) 100vw, (max-width: 1168px) 50vw, 560px" width="720" height="480" loading="lazy" decoding="async" alt="${esc(alt)}">${russian ? `<span class="note" aria-hidden="true">${esc(t("inRussian"))}</span>` : ""}` : "";
     return `
         <article class="card project" id="${item.slug}" data-tilt>
           <div class="shot">${shot}${item.paused ? `<span class="flag">${esc(t("paused"))}</span>` : ""}</div>
@@ -581,7 +614,7 @@ function page(lang, { font, tex, picture, island, resume, date }) {
     person(lang),
     website,
     { "@type": "ProfilePage", "@id": `${url}#page`, url, name: t("title"), description: t("description"), inLanguage: lang, dateModified: date, isPartOf: { "@id": `${SITE}/#website` }, mainEntity: { "@id": `${SITE}/#person` } },
-    ...portfolio.projects.map((item) => project(item, lang, picture(item.slug) && `${SITE}${picture(item.slug)}`))
+    ...portfolio.projects.map((item) => project(item, lang, picture(shotOf(item.slug, lang)) && `${SITE}${picture(shotOf(item.slug, lang))}`))
   ];
   // What the little script says and needs, in this page's language only.
   const words = { level: t("level"), local: t("local"), more: t("more"), ...Object.fromEntries(Object.keys(CLOCK).map((key) => [key, c(key)])) };
@@ -640,6 +673,8 @@ function page(lang, { font, tex, picture, island, resume, date }) {
   <main id="main">
     <section class="hero" id="top" aria-labelledby="name">
       <picture>
+        <source media="${LOW} and (prefers-color-scheme: dark)" srcset="${esc(set(nightWide))}" sizes="100vw" width="2400" height="1000">
+        <source media="${LOW}" srcset="${esc(set(dayWide))}" sizes="100vw" width="2400" height="1000">
         <source media="(min-width: 2200px) and (prefers-color-scheme: dark)" srcset="${esc(set(nightWide))}" sizes="calc(50vw + 60px)" width="2400" height="1000">
         <source media="(min-width: 2200px)" srcset="${esc(set(dayWide))}" sizes="calc(50vw + 60px)" width="2400" height="1000">
         <source media="(prefers-color-scheme: dark)" srcset="${esc(set(nightClose))}" sizes="${closeSizes}">
@@ -792,33 +827,46 @@ const PAGE_SCRIPT = `
   $("[data-advs]").hidden = false;
   const badges = () => {
     for (const one of [...earned, ...advancements.filter(({ id }) => !got[id])]) {
-      const li = document.createElement("li"), tip = document.createElement("span");
+      const li = document.createElement("li"), button = document.createElement("button"), tip = document.createElement("span");
       li.className = "adv " + one.frame + (got[one.id] ? " done" : "");
       li.style.setProperty("--i", "url(" + one.icon + ")");
+      button.type = "button";
       tip.className = "tip";
       for (const [tag, text] of [["strong", one.title], ["span", one.text], ...(got[one.id] ? [["em", say.done]] : [])]) {
         const part = document.createElement(tag);
         part.textContent = text;
         tip.append(part);
       }
-      li.append(tip);
+      button.append(tip);
+      li.append(button);
       list.append(li);
     }
   };
   const near = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { near.disconnect(); badges(); } }, { rootMargin: "800px 0px" });
   near.observe(list);
-  // A tooltip stays inside the window; a tap shows one on a phone.
-  const fit = (li) => {
-    const tip = li.querySelector(".tip"), box = tip.getBoundingClientRect(), room = document.documentElement.clientWidth - 8;
-    const shift = parseFloat(tip.style.getPropertyValue("--shift")) || 0, x = box.left - shift, right = x + box.width;
-    tip.style.setProperty("--shift", (x < 8 ? 8 - x : right > room ? room - right : 0) + "px");
+  // One tooltip at a time, on hover, on focus or on a tap; it opens already moved inside the window.
+  const open = (li) => {
+    for (const other of list.children) if (other !== li) other.classList.remove("open");
+    if (!li || li.classList.contains("open")) return;
+    const tip = li.querySelector(".tip");
+    tip.style.setProperty("--shift", "0px");
+    li.classList.add("open");
+    const box = tip.getBoundingClientRect(), room = document.documentElement.clientWidth - 8;
+    tip.style.setProperty("--shift", (box.left < 8 ? 8 - box.left : box.right > room ? room - box.right : 0) + "px");
   };
-  list.addEventListener("pointerover", (event) => { const li = event.target.closest(".adv"); if (li) fit(li); });
+  let pointer = "", wasOpen = false;
+  list.addEventListener("pointerover", (event) => { if (event.pointerType === "mouse") open(event.target.closest(".adv")); });
+  list.addEventListener("pointerleave", (event) => { if (event.pointerType === "mouse") open(null); });
+  list.addEventListener("pointerdown", (event) => { pointer = event.pointerType; wasOpen = !!event.target.closest(".adv.open"); });
+  list.addEventListener("focusin", (event) => open(event.target.closest(".adv")));
+  list.addEventListener("focusout", (event) => { if (!list.contains(event.relatedTarget)) open(null); });
+  list.addEventListener("keydown", (event) => { if (event.key === "Escape") open(null); });
   list.addEventListener("click", (event) => {
     const li = event.target.closest(".adv");
-    for (const other of list.children) other.classList.toggle("open", other === li && !other.classList.contains("open"));
-    if (li) fit(li);
+    if (!li || (event.detail && pointer === "mouse")) return; // the mouse has hover; detail 0 is a key
+    open(event.detail ? (wasOpen ? null : li) : li.classList.contains("open") ? null : li); // a second tap closes it
   });
+  document.addEventListener("pointerdown", (event) => { if (!list.contains(event.target)) open(null); }); // a tap elsewhere
 
   // The section in view, marked in the bar; on a phone the bar scrolls to it.
   const toc = $(".toc"), marks = new Map($$(".toc a").map((a) => [a.hash.slice(1), a]));
@@ -833,6 +881,15 @@ const PAGE_SCRIPT = `
     }
   }, { rootMargin: "-40% 0px -55% 0px" });
   for (const id of marks.keys()) { const section = document.getElementById(id); if (section) seen.observe(section); }
+  // Where links are hidden past an edge of the bar, that edge fades out (CSS .toc.left, .toc.right).
+  const edges = () => {
+    toc.classList.toggle("left", toc.scrollLeft > 1);
+    toc.classList.toggle("right", toc.scrollLeft + toc.clientWidth < toc.scrollWidth - 1);
+  };
+  toc.addEventListener("scroll", edges, { passive: true });
+  addEventListener("resize", edges);
+  edges();
+  document.fonts?.ready.then(edges); // the name beside the bar changes its width when the game's font comes
 
   // On a phone a long story of a project is cut after a few lines, with a button for the rest; the text stays in the page.
   if (matchMedia("(max-width: 720px)").matches) {
@@ -1093,7 +1150,7 @@ export async function writeSimpleSite(out, base) {
   const island = (name, width) => `${folder}/${name}-${width}.webp`;
   const tex = (path) => `${base}/minecraft/textures/${path}.png`;
   mkdirSync(`${out}${folder}`, { recursive: true });
-  for (const { slug } of portfolio.projects) {
+  for (const slug of portfolio.projects.flatMap(({ slug }) => [slug, `${slug}-en`])) {
     if (!pictureSource(slug)) continue;
     for (const width of PROJECT_WIDTHS) await sharp(here(pictureSource(slug))).resize({ width, height: width * 2 / 3, fit: "cover" }).webp({ quality: 78 }).toFile(`${out}${picture(slug, width)}`);
   }

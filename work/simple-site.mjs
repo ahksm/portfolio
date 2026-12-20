@@ -181,8 +181,9 @@ export const DEEP_LINKS = [...WARPS.filter((warp) => !warp.secret).map(({ id }) 
 export const TEXTURES = [...new Set([...Object.values(ICONS), ...ORE_ITEMS, GROUND, ...XP, ...PLACES.map(({ icon }) => icon),
   ...["task", "goal", "challenge"].flatMap((frame) => [FRAME(frame, true), FRAME(frame, false)]), ...ADVANCEMENTS.map(({ icon }) => itemPath(icon))])];
 // Every render of work/simple-pictures/ and the widths the build makes of it.
-export const RENDERS = [...["day", "night"].flatMap((time) => [`hero-${time}-wide`, `hero-${time}-phone`]), ...PLACES.flatMap((place) => (place.one ? [placePicture(place)] : LANGS.map((lang) => placePicture(place, lang))))];
-export const widthsOf = (name) => (name.endsWith("-wide") ? [1280, 1920, 2400] : name.endsWith("-phone") ? [600, 900, 1200] : [480, 720, 960]);
+// hero-*-close: the island near, 4:3, for phones and most desktops; hero-*-wide: with the sky around it, for very wide screens.
+export const RENDERS = [...["day", "night"].flatMap((time) => [`hero-${time}-wide`, `hero-${time}-close`]), ...PLACES.flatMap((place) => (place.one ? [placePicture(place)] : LANGS.map((lang) => placePicture(place, lang))))];
+export const widthsOf = (name) => (name.endsWith("-wide") ? [1280, 1920, 2400] : name.endsWith("-close") ? [600, 900, 1200] : [480, 720, 960]);
 const PROJECT_WIDTHS = [720, 1080]; // the pictures of the projects, 3:2
 
 // The clock of the island and the level, in the words of src/features/signs.js and src/panels.js.
@@ -255,12 +256,14 @@ h1, h2, .mc { font-family: "Minecraft", ui-monospace, monospace; font-weight: no
 .langs a { padding: 7px 9px; font-weight: 600; }
 
 /* ---- The island and who he is ---- */
-.hero { position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(480px, 42vw, 700px); overflow: hidden; background: #b9cfe6; }
-.hero picture, .hero .bg { position: absolute; inset: 0; z-index: -2; }
-.hero .bg { width: 100%; height: 100%; object-fit: cover; object-position: 70% 45%; }
-.hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(var(--veil) / .95) 0%, rgb(var(--veil) / .8) 32%, rgb(var(--veil) / 0) 60%); }
+/* The words on the left on the page's own colour, the island in a box beside them that starts where the words end, with a
+   soft seam: words over the picture were hard to read wherever the island reached under them. */
+.hero { --left: max(24px, 50% - 560px); --text: 540px; position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(500px, 42vw, 700px); overflow: hidden; }
+.hero picture { position: absolute; top: 0; right: 0; bottom: 0; left: calc(var(--left) + var(--text) - 40px); z-index: -1; background: #b9cfe6; }
+.hero .bg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.hero picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(var(--veil)) 0, rgb(var(--veil) / .6) 50px, rgb(var(--veil) / 0) 170px); }
 .hero-text { width: 100%; padding-block: 56px 64px; }
-.hero-text > * { max-width: 580px; }
+.hero-text > * { max-width: var(--text); }
 .kicker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 20px; padding: 6px 12px; background: var(--surface); border: 2px solid var(--line); font-size: 15px; color: var(--muted); }
 .kicker .open { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; }
 .kicker .open::before { content: ""; width: 8px; height: 8px; background: #3bb54a; box-shadow: 0 0 0 3px rgb(59 181 74 / .25); }
@@ -269,7 +272,7 @@ h1 { font-size: 48px; line-height: 1.15; margin: 0 0 18px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 /* The way into the game, with what it is beside it. */
 .play { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 18px 0 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
-.play span { flex: 1 1 220px; }
+.play span { flex: 1 1 200px; max-width: 300px; }
 /* A row of snowy grass under the picture and over the footer. */
 .ground { height: 32px; background: url(${tex(GROUND)}) 0 0 / 32px 32px repeat-x; image-rendering: pixelated; }
 
@@ -431,11 +434,28 @@ footer { margin-top: 104px; }
 .foot .world { margin-left: auto; }
 
 @media (prefers-color-scheme: dark) {
-  .hero { background: #14213d; }
+  .hero picture { background: #14213d; }
   .ground { filter: brightness(.5) saturate(.8); }
   .kicker .open::before { background: #80ff20; box-shadow: 0 0 0 3px rgb(128 255 32 / .2); }
 }
+@media (min-width: 2200px) {
+  .hero .bg { object-position: 85% 45%; } /* the wide picture has its sky on the left: the island is on its right */
+}
+@media (max-width: 1279px) {
+  .hero { --text: 440px; min-height: 500px; }
+  h1 { font-size: 40px; }
+  .lead { font-size: 18px; }
+}
 @media (max-width: 1000px) {
+  /* The picture above, the words below it; the way into the game sits on the picture, so that it is in the first screen
+     of the smallest phone too. */
+  .hero { display: block; min-height: 0; }
+  .hero picture { position: relative; display: block; left: 0; aspect-ratio: 16 / 10; }
+  .hero picture::after { background: linear-gradient(180deg, rgb(var(--veil) / 0) 72%, rgb(var(--veil)) 100%); }
+  .hero-text { position: relative; padding-block: 8px 40px; }
+  .hero-text > * { max-width: 640px; }
+  .play { margin-top: 14px; }
+  .play .world { position: absolute; top: -68px; left: 24px; }
   .skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .contacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -451,13 +471,11 @@ footer { margin-top: 104px; }
   .toc a { padding: 6px 9px; font-size: 14px; }
   .langs { padding-left: 6px; }
   .langs a { padding: 6px 7px; font-size: 14px; }
-  /* The picture above, the words below it. */
-  .hero { display: block; min-height: 0; background: none; }
-  .hero picture { position: relative; display: block; aspect-ratio: 4 / 3; }
-  .hero::before { bottom: auto; height: 75vw; background: linear-gradient(180deg, rgb(var(--veil) / 0) 62%, var(--bg) 100%); }
   .hero-text { padding-block: 4px 36px; }
-  h1 { font-size: 32px; }
-  .lead { font-size: 18px; margin-bottom: 24px; }
+  .play .world { left: 18px; top: -64px; }
+  .kicker { margin-bottom: 14px; padding: 5px 10px; font-size: 14px; }
+  h1 { font-size: 32px; margin-bottom: 12px; }
+  .lead { font-size: 17px; margin-bottom: 20px; }
   .actions .button { flex: 1 1 auto; }
   .section { padding-top: 72px; }
   h2 { font-size: 24px; gap: 12px; }
@@ -484,7 +502,7 @@ footer { margin-top: 104px; }
   .card[data-tilt]:hover, .watch a:hover .poster { transform: none; }
 }
 @media print {
-  .nav, .hero picture, .hero::before, .ground, .actions, .play, .walk, #island, .watch-filters, .watch-suggest, .watch-more, footer { display: none !important; }
+  .nav, .hero picture, .ground, .actions, .play, .walk, #island, .watch-filters, .watch-suggest, .watch-more, footer { display: none !important; }
   body { font-size: 11pt; background: #fff; color: #000; }
   .card { box-shadow: none; }
   .section { padding-top: 24px; }
@@ -565,7 +583,9 @@ function page(lang, { font, tex, picture, island, resume, date }) {
   // What the little script says and needs, in this page's language only.
   const words = { level: t("level"), local: t("local"), ...Object.fromEntries(Object.keys(CLOCK).map((key) => [key, c(key)])) };
   const advancements = ADVANCEMENTS.map(({ id, frame, icon: item, title, text }) => ({ id, frame, icon: tex(itemPath(item)), title: of(title, lang), text: of(text, lang) }));
-  const [dayWide, dayPhone, nightWide, nightPhone] = ["day-wide", "day-phone", "night-wide", "night-phone"].map((name) => `hero-${name}`);
+  const [dayWide, dayClose, nightWide, nightClose] = ["day-wide", "day-close", "night-wide", "night-close"].map((name) => `hero-${name}`);
+  // How wide the box of the island is: the whole width when stacked, otherwise what the words leave (see .hero in CSS).
+  const closeSizes = "(max-width: 1000px) 100vw, (max-width: 1279px) calc(100vw - 424px), calc(50vw + 60px)";
   const values = { WORDS: words, LANG: lang, BORN: portfolio.born, ADVANCEMENTS: advancements };
   const script = PAGE_SCRIPT.replace(/\b(WORDS|LANG|BORN|ADVANCEMENTS)\b/g, (name) => JSON.stringify(values[name]).replace(/</g, "\\u003c"));
 
@@ -617,10 +637,10 @@ function page(lang, { font, tex, picture, island, resume, date }) {
   <main id="main">
     <section class="hero" id="top" aria-labelledby="name">
       <picture>
-        <source media="(max-width: 720px) and (prefers-color-scheme: dark)" srcset="${esc(set(nightPhone))}" sizes="100vw" width="1200" height="900">
-        <source media="(max-width: 720px)" srcset="${esc(set(dayPhone))}" sizes="100vw" width="1200" height="900">
-        <source media="(prefers-color-scheme: dark)" srcset="${esc(set(nightWide))}" sizes="100vw">
-        <img class="bg" src="${esc(island(dayWide, 1920))}" srcset="${esc(set(dayWide))}" sizes="100vw" width="2400" height="1000" fetchpriority="high" alt="${esc(t("heroAlt"))}">
+        <source media="(min-width: 2200px) and (prefers-color-scheme: dark)" srcset="${esc(set(nightWide))}" sizes="calc(50vw + 60px)" width="2400" height="1000">
+        <source media="(min-width: 2200px)" srcset="${esc(set(dayWide))}" sizes="calc(50vw + 60px)" width="2400" height="1000">
+        <source media="(prefers-color-scheme: dark)" srcset="${esc(set(nightClose))}" sizes="${closeSizes}">
+        <img class="bg" src="${esc(island(dayClose, 1200))}" srcset="${esc(set(dayClose))}" sizes="${closeSizes}" width="1200" height="900" fetchpriority="high" alt="${esc(t("heroAlt"))}">
       </picture>
       <div class="hero-text wrap">
         <p class="kicker"><span>${esc(of(portfolio.role, lang))} · ${esc(t("where"))}</span><span class="open">${esc(t("open"))}</span></p>
@@ -707,7 +727,7 @@ ${watchlist(lang, heading)}
       ${heading("contact")}
       <p class="contact-text">${esc(t("contactText"))}</p>
       <ul class="contacts">${contacts.map(([kind, label, href, value], i) => `
-        <li><a class="card contact${i ? "" : " main"}" href="${esc(href)}"${href.startsWith("http") ? ' rel="noopener"' : ""} data-tilt>${svg(kind)}<span><strong>${esc(label)}</strong><span class="value">${esc(value)}</span></span></a></li>`).join("")}
+        <li><a class="card contact${i ? "" : " main"}" href="${esc(href)}"${href.startsWith("http") ? ' rel="noopener"' : ""} data-tilt>${svg(kind)}<span><strong>${esc(label)}</strong><span class="value">${esc(value).replace("@", "<wbr>@")}</span></span></a></li>`).join("")}
       </ul>
       <p class="local muted" data-local hidden></p>
     </section>

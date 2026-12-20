@@ -1,26 +1,31 @@
 // The AI builder of the plot north-east of the winter square (src/features/builder.js) and the gallery of what it built.
 //   POST /api/plan { prompts: [text, ...], base?, lang, visit? } -> { ticket, plan, adult, model }
 //        prompts: the first request and every addition; base: the plan they add to. A model writes the plan in the language
-//        of src/plan.js; without an answer it is guessed from the words (model "words"). At the same time a model sorts the
-//        request (SORTING in src/plan.js): ok, adult or refused. 403 { error: "refused" } for what is not built at all,
-//        429 { error: "slow" | "today" }.
+//        of src/plan.js and draws every sculpture itself; nothing is built from a ready shape. At the same time a model sorts
+//        the request (SORTING in src/plan.js): ok, adult or refused. 403 { error: "refused" } for what is not built at all,
+//        503 { error: "no plan" } when no model gave a whole plan, 429 { error: "slow" | "today" }.
 //   POST /api/builds { ticket, parent?, key? }    keeps a plan in the gallery -> { id, adult }; the request and the plan are sorted
 //                                                 once more, a refused one is not kept (403)
 //   GET  /api/builds?page=0&sort=new|top          the gallery, 8 a page -> { builds: [{ id, prompts, nick, created, likes }], more }
 //   GET  /api/builds?page=0&adult=1               only the builds for adults; never in the other lists
 //   GET  /api/builds/:id                          one build with its plan -> { id, prompts, plan, nick, created, likes, adult, parent }
 //   POST /api/builds/:id/like { visit?, key? }    -> { likes }
-// A plan is kept for a day as a ticket, so that only what a model or the guess has made gets into the gallery, never a plan
-// written by hand. The tables make themselves.
+// A plan is kept for a day as a ticket, so that only what a model has made gets into the gallery, never a plan written by
+// hand. The tables make themselves.
 import { escape, form, link, ready as telling, telegram, when } from "./admin.js";
-import { SORTING, clean, guess, messages, never, rating, read, verdict } from "../src/plan.js";
+import { SORTING, clean, keep, messages, never, rating, read, unfinished, verdict } from "../src/plan.js";
 import { own } from "./own.js";
 import { player } from "./players.js";
 import { first, MODELS } from "./talk.js";
 
-// Plans cost more of the free share than lines of talk: a few cloud ones a day, the own model as many as it likes.
+// Plans cost more of the free share than lines of talk: a few cloud answers a day, the own model as many as it likes. The
+// cloud is counted by the answers asked of it, a plan or not (one plan may take two: whole, then brief).
 const DAILY = { qwen: 10, cloud: 30, all: 400, visit: 15, saves: 20 };
-const PATIENCE = 6000, LIMIT = 22000; // ms: a plan is longer than a line of talk
+const PATIENCE = 6000, LIMIT = 22000; // ms: the sorting, a word
+// A plan of twenty shapes is 500 tokens and more. The cloud models get room for all of it at once; the owner's model writes
+// 160 tokens an answer (its line on his computer), about 3.5 seconds, and is asked to go on where it stopped. It is free and
+// the cloud's share is small, so it is given the time for that before the next model is asked.
+const ROOM = 1800, TURNS = 6, DRAWING = { patience: 30000, limit: 80000 };
 const PAGE = 8, KEPT = 24 * 3600 * 1000, PROMPTS = 6, LENGTH = 200;
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS plans (id TEXT PRIMARY KEY, visit TEXT, at INTEGER NOT NULL, prompts TEXT NOT NULL, plan TEXT NOT NULL, adult INTEGER NOT NULL, model TEXT NOT NULL)`,
@@ -30,9 +35,13 @@ const TABLES = [
   `CREATE INDEX IF NOT EXISTS builds_top ON builds (adult, likes, created)`,
   `CREATE TABLE IF NOT EXISTS likes (build INTEGER NOT NULL, voter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (build, voter))`
 ];
+// plans.qwen and plans.gemma, how many answers a request took of each cloud model, came later: added here, once per database
+// and isolate; "duplicate column" means they are there already.
+const COLUMNS = ["ALTER TABLE plans ADD COLUMN qwen INTEGER NOT NULL DEFAULT 0", "ALTER TABLE plans ADD COLUMN gemma INTEGER NOT NULL DEFAULT 0"];
 const ready = new WeakMap(); // database -> its tables are there: once in the life of an isolate
 function tables(db) {
-  if (!ready.has(db)) ready.set(db, db.batch(TABLES.map((sql) => db.prepare(sql))).catch((error) => { ready.delete(db); throw error; }));
+  const added = (sql) => db.prepare(sql).run().catch((error) => { if (!/duplicate column/i.test(error.message)) throw error; });
+  if (!ready.has(db)) ready.set(db, db.batch(TABLES.map((sql) => db.prepare(sql))).then(() => Promise.all(COLUMNS.map(added))).catch((error) => { ready.delete(db); throw error; }));
   return ready.get(db);
 }
 
@@ -59,14 +68,41 @@ const ask = async (env, model, list, options) => {
   return result?.choices?.[0]?.message?.content ?? result?.response;
 };
 
-/** A plan from one model: the raw text, read and checked; throws when there is nothing to build from it. */
-async function draw(env, model, prompts, base, again = true) {
-  const said = await ask(env, model, messages(prompts, base), { max_completion_tokens: 320, temperature: 0.4 });
-  const raw = typeof said === "object" && said ? said : read(said);
-  const plan = raw && clean(raw, prompts);
-  if (!plan && again) return draw(env, model, prompts, base, false); // one more try for bad JSON
-  if (!plan) throw new Error(`${model}: no plan`);
-  return { plan, model };
+/**
+ * What a model writes for a plan and whether it was cut off: { text, cut }. The owner's model goes on from where it stopped,
+ * its own words given back to it as the start of its answer, up to `turns` answers; a cloud model has one answer of ROOM tokens.
+ */
+async function write(env, model, list, turns = TURNS) {
+  if (model !== MODELS.own) {
+    if (env.spent) env.spent[NAMES[model]] += 1; // counted before it answers: a late or failed answer costs the share too
+    const result = await env.AI.run(model, { messages: list, chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: ROOM, temperature: 0.4 });
+    const choice = result?.choices?.[0], said = choice?.message?.content ?? result?.response;
+    if (said && typeof said === "object") return { text: said, cut: false }; // a model that hands the JSON over already read
+    const text = `${said ?? ""}`;
+    return { text, cut: choice?.finish_reason === "length" || unfinished(text) };
+  }
+  let text = "";
+  for (let turn = 0; turn < turns; turn += 1) {
+    text += await env.OWN(turn ? [...list, { role: "assistant", content: text }] : list);
+    if (!unfinished(text)) return { text, cut: false };
+  }
+  return { text, cut: true };
+}
+
+/**
+ * A plan from one model, read and checked; throws when there is nothing to build from it. A cut answer is never used in
+ * part (half a dragon, or a body without its head, is worse than none): the model is asked once more, for a shorter plan,
+ * and then the next model is.
+ */
+async function draw(env, model, prompts, base) {
+  for (const brief of [false, true]) {
+    if (brief && env.done) break; // another model has given the plan meanwhile: no more of the share is spent
+    const said = await write(env, model, messages(prompts, base, { brief }), brief ? 3 : TURNS);
+    const raw = said.cut ? null : typeof said.text === "object" ? said.text : read(said.text);
+    const plan = raw && clean(keep(raw, base), prompts);
+    if (plan) return { plan, model };
+  }
+  throw new Error(`${model}: no plan`);
 }
 
 const STRICT = ["ok", "adult", "refused"];
@@ -92,15 +128,17 @@ const today = () => new Date().setUTCHours(0, 0, 0, 0); // the free share is cou
 /** What is left of today's share: which models may be asked, and whether this visit may ask at all. */
 async function share(env, visit) {
   if (env.DB) await tables(env.DB).catch((error) => console.warn("builds:", error.message));
-  const used = await env.DB?.prepare("SELECT COUNT(*) AS \"all\", SUM(model = 'qwen') AS qwen, SUM(model IN ('qwen', 'gemma')) AS cloud, SUM(visit = ?) AS visit FROM plans WHERE at >= ?").bind(visit, today()).first()
+  // A row from before the counts holds one answer of the model that made its plan.
+  const used = await env.DB?.prepare("SELECT COUNT(*) AS \"all\", SUM(MAX(qwen, model = 'qwen')) AS qwen, SUM(MAX(qwen + gemma, model IN ('qwen', 'gemma'))) AS cloud, SUM(visit = ?) AS visit FROM plans WHERE at >= ?").bind(visit, today()).first()
     .catch((error) => { console.warn("builds:", error.message); return null; });
   return { over: used?.all >= DAILY.all || used?.visit >= DAILY.visit, qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) };
 }
-const modelsOf = (env, ctx) => ({ AI: env.AI, OWN: env.OWN_MODEL ?? own(env, ctx) }); // OWN_MODEL: a stand-in in work/check-worker.mjs
+// OWN_MODEL: a stand-in in work/check-worker.mjs. spent: the answers asked of each cloud model while drawing.
+const modelsOf = (env, ctx) => ({ AI: env.AI, OWN: env.OWN_MODEL ?? own(env, ctx), spent: { qwen: 0, gemma: 0 } });
 const quiet = (error) => { console.warn("builds:", error.errors?.map((e) => e.message).join("; ") ?? error.message); return null; };
 
 /** POST /api/plan */
-export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIMIT } = {}) {
+export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIMIT, drawing = DRAWING } = {}) {
   if (await slow(env.BUILD_LIMIT, request)) return reply({ error: "slow" }, 429);
   const asked = await body(request), prompts = requests(asked?.prompts);
   if (!prompts) return reply({ error: "no request" }, 400);
@@ -114,17 +152,22 @@ export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIM
   // The plan and the sorting at once: the sorting is a word, it comes first and does not keep the visitor waiting.
   const models = modelsOf(env, ctx), options = { qwen: left.qwen, gemma: left.gemma, patience, limit };
   const sorting = first(models, (model) => sort(models, model, prompts, null), options).catch(quiet);
-  let made = await first(models, (model) => draw(models, model, prompts, base), options).catch(quiet);
-  made ??= { plan: guess(words), model: "words" };
-  // A model that flags its own plan makes it adult at least: the small ones flag too often to refuse on that. So does a
-  // crude thing the words have chosen (clean() in src/plan.js), whatever a model has sorted.
+  const made = await first(models, (model) => draw(models, model, prompts, base), { ...options, ...drawing }).catch(quiet);
+  models.done = true;
+  // A model that flags its own plan makes it adult at least: the small ones flag too often to refuse on that. So do crude
+  // words (clean() in src/plan.js), whatever a model has sorted or drawn.
   const sorted = settle(await sorting, words);
   if (sorted === "refused") return reply({ error: "refused" }, 403);
+  const ticket = ticketOf(), keeping = (plan, adult, model) => {
+    if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model, qwen, gemma) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(ticket, visit, Date.now(), JSON.stringify(prompts), JSON.stringify(plan), adult ? 1 : 0, model, models.spent.qwen, models.spent.gemma).run().catch(quiet));
+  };
+  // Nothing whole from any model: nothing is built, and the visitor is told so. The try counts towards the day all the same.
+  if (!made) { keeping(null, sorted === "adult", "none"); return reply({ error: "no plan" }, 503); }
   const adult = sorted === "adult" || Boolean(made.plan.adult) || Boolean(made.plan.refuse);
   const { adult: _a, refuse: _r, ...kept } = made.plan;
-  const ticket = ticketOf(), model = NAMES[made.model] ?? "words";
-  if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(ticket, visit, Date.now(), JSON.stringify(prompts), JSON.stringify(kept), adult ? 1 : 0, model).run().catch(quiet));
+  const model = NAMES[made.model];
+  keeping(kept, adult, model);
   return reply({ ticket: env.DB ? ticket : null, plan: kept, adult, model });
 }
 
@@ -153,7 +196,7 @@ export async function builds(request, env, ctx) {
     if (await slow(env.PLAYER_LIMIT, request)) return reply({ error: "slow" }, 429);
     const asked = await body(request);
     if (!/^[a-f0-9]{24}$/.test(asked?.ticket ?? "")) return reply({ error: "no ticket" }, 400);
-    const made = await env.DB.prepare("SELECT * FROM plans WHERE id = ? AND at >= ?").bind(asked.ticket, Date.now() - KEPT).first();
+    const made = await env.DB.prepare("SELECT * FROM plans WHERE id = ? AND at >= ? AND model <> 'none'").bind(asked.ticket, Date.now() - KEPT).first();
     if (!made) return reply({ error: "no ticket" }, 404);
     const saved = await env.DB.prepare("SELECT id, adult FROM builds WHERE ticket = ?").bind(asked.ticket).first();
     if (saved) return reply({ id: saved.id, adult: Boolean(saved.adult) });

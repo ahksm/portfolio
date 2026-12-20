@@ -8,7 +8,7 @@ import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
 import { BUILDS } from "../places.js";
 import { build } from "../builder.js";
-import { clean, guess } from "../plan.js";
+import { clean } from "../plan.js";
 import { settings } from "../settings.js";
 import { call, who } from "../who.js";
 
@@ -21,15 +21,16 @@ const TEXT = {
   example: { en: "a Japanese tea house", ru: "японский чайный домик" }, addition: { en: "e.g. add a bridge and lanterns", ru: "например: добавь мост и фонари" },
   build: { en: "Build", ru: "Построить" }, add: { en: "Add to it", ru: "Дополнить" }, clear: { en: "Clear", ru: "Очистить" },
   save: { en: "Save", ru: "Сохранить" }, saved: { en: "Saved", ru: "Сохранено" }, gallery: { en: "Gallery", ru: "Галерея" },
-  thinking: { en: "The AI is making a plan…", ru: "ИИ составляет план…" }, building: { en: "Building…", ru: "Строю…" },
+  thinking: { en: "The AI is making a plan…", ru: "ИИ составляет план…" }, still: { en: "The AI is still drawing it…", ru: "ИИ ещё рисует…" },
+  building: { en: "Building…", ru: "Строю…" },
   done: { en: "Done. Open the lectern to add to it or save it.", ru: "Готово. Чтобы дополнить или сохранить, откройте кафедру." },
-  words: { en: "The AI did not answer, so this is built from the words of the request.", ru: "ИИ не ответил, поэтому построено по словам запроса." },
+  failed: { en: "The AI couldn't draw that this time. Try again, or describe it differently.", ru: "У ИИ не вышло это нарисовать. Попробуйте ещё раз или опишите иначе." },
   refused: { en: "I won't build that.", ru: "Такое строить не буду." },
   adult: { en: "This request is for adults: in the gallery it will be only in the 18+ tab.", ru: "Запрос для взрослых: в галерее он будет только во вкладке 18+." },
   slow: { en: "Too many requests, wait a minute.", ru: "Слишком часто, подождите минуту." },
   today: { en: "The AI has done enough for today. Come back tomorrow.", ru: "На сегодня запросы к ИИ кончились. Приходите завтра." },
   offline: { en: "The server is not answering.", ru: "Сервер не отвечает." },
-  unsaved: { en: "Built from the words alone, so it can't be saved. Try again in a minute.", ru: "Построено без ИИ, такое не сохранить. Попробуйте через минуту." },
+  unsaved: { en: "This build can't be saved right now. Try again in a minute.", ru: "Эту постройку сейчас не сохранить. Попробуйте через минуту." },
   savedTo: { en: "Saved to the gallery.", ru: "Сохранено в галерею." },
   savedAdult: { en: "Saved, in the 18+ tab of the gallery: the AI found it is for adults.", ru: "Сохранено во вкладку 18+: ИИ решил, что это для взрослых." },
   newest: { en: "New", ru: "Новые" }, best: { en: "Best", ru: "Лучшие" }, adults: { en: "18+", ru: "18+" },
@@ -85,6 +86,7 @@ const NEAR = 64; // blocks: the plot builds itself for whoever comes this close
 const KEY = "voxelBuild", KEEP = 12 * 3600e3;
 const LENGTH = 200; // letters of a request
 const PAGE = 8;
+const DEGREES = 180 / Math.PI; // in a radian
 
 export function builder(game) {
   const { world, gui, interact, particles, audio, player } = game;
@@ -111,8 +113,27 @@ export function builder(game) {
     placed = [];
   }
 
-  /** Puts a plan on the plot: at once, or block by block over a few seconds. */
-  function show(plan, { instant = false, done } = {}) {
+  /**
+   * Where one watches a build from: the spot by the lectern, turned to the build and looking up as far as its top needs
+   * (a sculpture 22 blocks high lost its head above the frame at the fixed 10°). [yaw, pitch] in degrees, as game.warp takes.
+   */
+  function watch(list) {
+    const [fx, fy, fz] = BUILDS.view.feet, eye = fy + 1.62;
+    let sx = 0, sz = 0, n = 0, up = 0;
+    for (const { at: [x, y, z], to } of list) {
+      if (!to || y < cy + 2) continue; // the ground and the plinth do not count
+      sx += x; sz += z; n += 1;
+      up = Math.max(up, Math.atan2(y + 1 - eye, Math.max(1, Math.hypot(x + 0.5 - fx, z + 0.5 - fz) - 0.7)));
+    }
+    if (!n) return [BUILDS.view.yaw, BUILDS.view.pitch];
+    const yaw = (DEGREES * Math.atan2(-(sx / n + 0.5 - fx), sz / n + 0.5 - fz) + 360) % 360;
+    // The top within the frame with a little sky over it, the foot still in it: no more than 28° up.
+    const half = (game.camera?.fov ?? 72) / 2;
+    return [yaw, -Math.max(-BUILDS.view.pitch, Math.min(28, DEGREES * up - half + 6))];
+  }
+
+  /** Puts a plan on the plot: at once, or block by block over a few seconds. look: turn whoever asked at the lectern to it. */
+  function show(plan, { instant = false, done, look = false } = {}) {
     clear();
     const list = [];
     for (const [x, y, z, name] of build(plan)) {
@@ -123,9 +144,11 @@ export function builder(game) {
       list.push({ at: cell, to: to === null ? 0 : to });
       placed.push(key);
     }
-    // Whoever stands on the plot is moved to where one watches from, so that nothing is built around them.
-    const { x, y, z } = player.pos;
-    if (inPlot(Math.round(x), Math.round(y), Math.round(z)) && z < cz + D - 0.5) game.warp(BUILDS.view.feet, BUILDS.view.yaw, BUILDS.view.pitch);
+    // Whoever stands on the plot is moved to where one watches from, so that nothing is built around them; whoever has just
+    // asked at the lectern is turned to the build there.
+    const { x, y, z } = player.pos, [fx, fy, fz] = BUILDS.view.feet;
+    const asked = look && Math.hypot(x - fx, z - fz) < 5 && Math.abs(y - fy) < 3;
+    if ((inPlot(Math.round(x), Math.round(y), Math.round(z)) && z < cz + D - 0.5) || asked) game.warp(BUILDS.view.feet, ...watch(list));
     if (instant) { game.changeBlocks(list); done?.(); return; }
     // Lamps go last and all at once: every light that changes makes the world light its corner again.
     const lamps = list.filter(({ to }) => typeof to === "string" && /lantern|torch|andon|chochin|toro_|shroomlight|glowstone|end_rod|campfire|furnace|smoker|candle|sea_pickle|froglight|lava|magma/.test(to));
@@ -198,27 +221,33 @@ export function builder(game) {
     if (!words || state.busy) return;
     const prompts = [...(state.plan ? state.prompts : []), words];
     state.busy = true;
-    gui.actionBar(pick(TEXT.thinking));
-    const thinking = window.setInterval(() => mason?.think(), 500);
+    gui.actionBar(pick(TEXT.thinking), true);
+    // A plan of many shapes takes the AI half a minute and more: the builder keeps thinking aloud, and the line stays on the
+    // screen all the while (on its own it is a flash of two seconds), said again if something else took its place.
+    const started = performance.now();
+    let ticks = 0;
+    const thinking = window.setInterval(() => {
+      mason?.think();
+      if ((ticks += 1) % 4 === 0) gui.actionBar(pick(performance.now() - started > 15000 ? TEXT.still : TEXT.thinking), true);
+    }, 500);
     mason?.think();
-    const answer = await call("/api/plan", { prompts, base: state.plan, lang: settings.lang, visit: game.talk?.visit ?? null }, 30000);
+    const answer = await call("/api/plan", { prompts, base: state.plan, lang: settings.lang, visit: game.talk?.visit ?? null }, 90000);
     window.clearInterval(thinking);
     state.busy = false;
     const error = answer?.data?.error;
     if (answer?.status === 403 || error === "refused") { say(pick(TEXT.refused), "red"); gui.actionBar(""); return; }
     if (answer?.status === 429) { say(pick(error === "today" ? TEXT.today : TEXT.slow), "red"); gui.actionBar(""); return; }
-    let plan = answer?.status === 200 ? clean(answer.data.plan, prompts) : null;
-    const ticket = plan ? answer.data.ticket ?? null : null;
-    if (!plan) plan = guess(prompts.join(". "));
-    if (!plan) { say(pick(TEXT.offline), "red"); return; }
-    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer?.data?.model ?? null, adult: Boolean(answer?.data?.adult || plan.adult) });
+    // Nothing is built that the AI has not drawn: no plan, an honest line, and what stood there stays.
+    const plan = answer?.status === 200 ? clean(answer.data.plan, prompts) : null;
+    if (!plan) { say(pick(error === "no plan" ? TEXT.failed : TEXT.offline), "red"); gui.actionBar(""); return; }
+    const ticket = answer.data.ticket ?? null;
+    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer.data.model ?? null, adult: Boolean(answer.data.adult || plan.adult) });
     standing = plan;
     remember(); // kept before it rises: a reload while it is building finds it whole
     gui.chat(span(`[${pick(TEXT.builder)}] `, "gold"), describe(plan));
-    if (!ticket || state.model === "words") say(pick(TEXT.words));
     if (state.adult) say(pick(TEXT.adult), "yellow");
     gui.actionBar(pick(TEXT.building));
-    show(plan, { done: () => { gui.actionBar(pick(TEXT.done)); game.emit("built", plan); } });
+    show(plan, { look: true, done: () => { gui.actionBar(pick(TEXT.done)); game.emit("built", plan); } });
   }
 
   async function save() {

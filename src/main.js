@@ -509,24 +509,17 @@ function showCard(full = false) {
   const item = HOTBAR[selected], card = item?.card?.();
   if (card && (full || !explained.has(item))) { explained.add(item); gui.card(item.label(), card.text, card.hint, 4500); } else { gui.hideCard(); gui.showItemName(item?.label() ?? ""); }
 }
-function pressSlot(index) {
+// A tap on a slot takes the thing into the hand; on a phone a second tap on the slot already in the hand uses it.
+function pressSlot(index, tapped = IS_TOUCH) {
   if (gui.screen) return;
-  if (HOTBAR[index]?.instant) useSlot(index); else selectSlot(index);
+  const item = HOTBAR[index];
+  if (item?.instant || (tapped && index === selected && item && !item.hold && item.action)) useSlot(index); else selectSlot(index);
 }
 function useSlot(index, at) {
   if (gui.screen || !HOTBAR[index]) return;
   HOTBAR[index].use(at);
   hand.swing();
   emit("used", HOTBAR[index]);
-}
-// The phone's button for the thing in the hand, for what is not thrown with a tap on the world.
-const useButton = Object.assign(document.createElement("button"), { type: "button", className: "button touch-use", hidden: true });
-onTap(useButton, () => useSlot(selected));
-document.querySelector("#touch-ui").append(useButton);
-function offerUse() {
-  const item = HOTBAR[selected], word = IS_TOUCH && item && !item.hold && !item.instant ? item.action?.() ?? null : null;
-  if (useButton.hidden !== !word) useButton.hidden = !word;
-  if (word && useButton.textContent !== word) useButton.textContent = word;
 }
 
 // The thing in the hand.
@@ -630,7 +623,7 @@ window.addEventListener("keydown", (event) => {
     // not a shortcut of ours
   } else if (/^Digit[1-9]$/.test(code)) {
     const index = Number(code.at(-1)) - 1;
-    if (index < HOTBAR.length) pressSlot(index);
+    if (index < HOTBAR.length) pressSlot(index, false);
   } else if (MENU_KEYS[code]) {
     gui.open(MENU_KEYS[code]);
   } else if (code === "KeyM") {
@@ -806,7 +799,6 @@ function animate() {
   if (gui.atTitle) titleCamera(time); else player.update(delta);
   runAll(game.frames, delta, time);
   hand.update(delta, !gui.atTitle && !reader.open && !player.noclip, player.onGround && Math.hypot(player.vel.x, player.vel.z) > 0.03 && game.playing());
-  offerUse();
   game.blocks.update(delta);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();

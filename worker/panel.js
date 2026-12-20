@@ -208,14 +208,16 @@ export const pages = {
   home: {
     async show(env, signed) {
       await Promise.all([tables(env.DB), made(env, WATCH)]);
-      const [builds, waiting, players] = await Promise.all([
+      const [builds, waiting, players, records] = await Promise.all([
         env.DB.prepare("SELECT COALESCE(SUM(removed IS NULL AND adult = 0), 0) AS gallery, COALESCE(SUM(removed IS NULL AND adult = 1), 0) AS adult, COALESCE(SUM(removed IS NOT NULL), 0) AS hidden FROM builds").first(),
         env.DB.prepare("SELECT COUNT(*) AS n FROM watch_suggestions WHERE status = 'pending'").first(),
-        env.DB.prepare("SELECT COUNT(*) AS n FROM players").first().catch(() => null)
+        env.DB.prepare("SELECT COUNT(*) AS n FROM players").first().catch(() => null),
+        env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(hidden = 0), 0) AS shown FROM recordings").first().catch(() => null) // made on /admin/music (worker/music.js)
       ]);
       const go = (action) => link(env, action, {}, { until: signed.until });
       const rows = [
         [await go("builds"), "Постройки ИИ", `в галерее ${builds.gallery}, 18+ ${builds.adult}, скрыто ${builds.hidden}`],
+        [await go("music"), "Мои записи", records?.n ? `в плеере ${records.shown} из ${records.n}` : "загрузить"],
         [await go("players"), "Ники игроков", players ? `всего ${players.n}` : ""],
         [await go("nicks"), "Разобрать ники ИИ", ""],
         [await go("suggestions"), "Предложения в вотчлист", waiting.n ? `ждут решения: ${waiting.n}` : "новых нет"]

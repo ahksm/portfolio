@@ -1,8 +1,9 @@
 // The music room under the south-eastern cherry (work/map/91-records.mjs). Two boards show the owner's Yandex Music playlist,
 // read from /api/playlist (worker/playlist.js), which follows it on Yandex: a track the owner adds or takes out shows up here
 // within minutes. Inside, the player of src/radio.js slides out and plays 30-second previews of the tracks from Apple and
-// Deezer (worker/previews.js), because Yandex's own player plays only to whoever is logged in to Yandex. The player goes on
-// when the visitor leaves the room, as a small one in the lower right corner.
+// Deezer (worker/previews.js), because Yandex's own player plays only to whoever is logged in to Yandex, and, on a tab of
+// their own before it, the owner's own recordings in full (/api/music, worker/music.js). The player goes on when the visitor
+// leaves the room, as a small one in the lower right corner.
 import { pick } from "../lang.js";
 import { portfolio } from "../portfolio.js";
 import { RECORDS } from "../places.js";
@@ -29,7 +30,8 @@ const TEXT = {
   waiting: say("The list is on its way…", "Список загружается…"),
   away: say("The list did not load", "Список не загрузился"),
   use: say("Use the player", "К плееру"),
-  again: say("Play the playlist", "Включить плейлист")
+  again: say("Play the playlist", "Включить плейлист"),
+  music: say("Play the music", "Включить музыку") // when the owner's own recordings come first
 };
 
 // The English site writes Russian names in Latin letters.
@@ -64,13 +66,14 @@ export function playlist(game) {
   };
   async function load() {
     asked = Date.now();
-    const [next, sounds] = await Promise.all([json("/api/playlist", "./assets/playlist.json"), json("/api/playlist/previews", "./assets/previews.json")]);
+    const [next, sounds, mine] = await Promise.all([json("/api/playlist", "./assets/playlist.json"), json("/api/playlist/previews", "./assets/previews.json"), json("/api/music")]);
     if (Array.isArray(next?.tracks)) {
       const changed = !list || next.revision !== list.revision || next.tracks.map(({ id }) => id).join() !== list.tracks.map(({ id }) => id).join();
       list = next; failed = false;
       if (page * PAGE >= list.tracks.length) page = 0;
       if (changed) redraw();
     } else if (!list) { failed = true; redraw(); }
+    sound.setRecords(Array.isArray(mine) ? mine : null); // none on npm start, where no Worker answers
     sound.setList(list?.tracks ?? null, sounds?.tracks && typeof sounds.tracks === "object" ? sounds.tracks : null, failed);
   }
 
@@ -118,9 +121,10 @@ export function playlist(game) {
 
   // ---- The player (src/radio.js): the panel slides in while the visitor is inside; the sound goes on outside ----
   const sound = radio(game, { link: LINK, local });
+  game.recordings = () => sound.records; // what the residents may say of the room (src/features/where.js)
 
   // The record player: the panel back after it was hidden, or the cursor for its buttons.
-  interact.addBlock(...RECORDS.turntable, { label: () => pick(sound.shown ? TEXT.use : TEXT.again), use() {
+  interact.addBlock(...RECORDS.turntable, { label: () => pick(sound.shown ? TEXT.use : sound.records ? TEXT.music : TEXT.again), use() {
     audio.play("block.wooden_button.click_on", { at: RECORDS.turntable, volume: 0.5 });
     if (!sound.shown) { sound.show(); if (!sound.playing) sound.start(); return; }
     if (!game.isTouch) game.releasePointer();

@@ -2,7 +2,7 @@
 // to build, a model writes a plan (worker/builds.js, the language of src/plan.js), src/builder.js turns it into blocks and
 // they rise on the plot, in this visitor's world only. A build can be added to, cleared and saved; saved ones make the
 // gallery: a board beside the plot and a screen, with a tab of its own for builds asked for by adults.
-//   game.builder: { show(plan, { instant }), clear(), ask(text), open() }
+//   game.builder: { show(plan, { instant }), clear(), ask(text), open(), restore() }; the last build of a visitor is kept in localStorage
 import { adult } from "../adult.js";
 import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
@@ -51,7 +51,7 @@ const WORDS = {
   type: {
     house: ["house", "дом"], atrium: ["house round a court", "дом с внутренним двором"], tower: ["tower", "башня"], pagoda: ["pagoda", "пагода"], castle: ["castle", "замок"], dome: ["dome", "купол"],
     pyramid: ["pyramid", "пирамида"], wall: ["wall round it", "ограда"], torii: ["torii gate", "тории"], gate: ["gate", "ворота"], bridge: ["bridge", "мост"], pond: ["pond", "пруд"],
-    fountain: ["fountain", "фонтан"], garden: ["garden", "сад"], rock: ["cliff", "скала"], lanterns: ["lanterns", "фонари"], tree: ["tree", "дерево"]
+    fountain: ["fountain", "фонтан"], garden: ["garden", "сад"], rock: ["cliff", "скала"], lanterns: ["lanterns", "фонари"], tree: ["tree", "дерево"], sculpture: ["sculpture", "скульптура"]
   },
   tree: { sakura: ["cherry tree", "сакура"], oak: ["oak", "дуб"], spruce: ["spruce", "ель"], birch: ["birch", "берёза"], palm: ["palm", "пальма"], pine: ["pine", "сосна"], crimson: ["crimson fungus", "багровый гриб"] },
   roof: { gable: ["gable roof", "двускатная крыша"], hip: ["hip roof", "вальмовая крыша"], irimoya: ["irimoya roof", "крыша иримоя"], pagoda: ["tiered roof", "ярусная крыша"], dome: ["dome", "купол"], flat: ["flat roof", "плоская крыша"], cone: ["pointed roof", "островерхая крыша"], battlement: ["battlements", "зубцы"] },
@@ -81,6 +81,8 @@ export function describe(plan) {
 // What the plot shows to whoever comes first, if the gallery cannot be asked.
 const SHOWCASE = { style: "japanese", ground: "moss", parts: [{ type: "house", w: 11, d: 7, floors: 1, roof: "irimoya", room: "tea" }, { type: "pond", w: 6, d: 4, at: "se" }, { type: "tree", kind: "sakura", at: "sw" }, { type: "lanterns" }, { type: "torii" }] };
 const NEAR = 64; // blocks: the plot builds itself for whoever comes this close
+// The build of this visitor outlives a reload: it stands there again, whole, and can still be saved (a ticket lasts a day).
+const KEY = "voxelBuild", KEEP = 12 * 3600e3;
 const LENGTH = 200; // letters of a request
 const PAGE = 8;
 
@@ -172,6 +174,23 @@ export function builder(game) {
 
   const say = (text, color = "gray") => gui.chat(span(text, color));
   const fresh = () => Object.assign(state, { prompts: [], plan: null, ticket: null, parent: null, model: null, saved: null, adult: false });
+  let standing = null; // the plan on the plot now, from the visitor or the gallery
+  function remember() {
+    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), standing, prompts: state.prompts, plan: state.plan, ticket: state.ticket, parent: state.parent, model: state.model, saved: state.saved, adult: state.adult, shown: state.shown })); } catch { /* private mode: it stands until the page closes */ }
+  }
+  function forget() { standing = null; try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
+  /** The build that stood here before a reload, if it is from the last hours: put back at once. */
+  function restore() {
+    let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(KEY)); } catch { /* nothing kept */ }
+    const plan = kept && Date.now() - kept.at < KEEP ? clean(kept.standing) : null;
+    if (!plan) return false;
+    const mine = kept.plan ? clean(kept.plan) : null;
+    Object.assign(state, { prompts: mine ? kept.prompts ?? [] : [], plan: mine, ticket: mine ? kept.ticket ?? null : null, parent: kept.parent ?? null, model: kept.model ?? null, saved: kept.saved ?? null, adult: Boolean(kept.adult), shown: kept.shown ?? null });
+    standing = plan;
+    show(plan, { instant: true });
+    return true;
+  }
 
   /** A request from the visitor: a new build, or one more wish for the one that stands. */
   async function ask(text) {
@@ -188,11 +207,13 @@ export function builder(game) {
     const error = answer?.data?.error;
     if (answer?.status === 403 || error === "refused") { say(pick(TEXT.refused), "red"); gui.actionBar(""); return; }
     if (answer?.status === 429) { say(pick(error === "today" ? TEXT.today : TEXT.slow), "red"); gui.actionBar(""); return; }
-    let plan = answer?.status === 200 ? clean(answer.data.plan, prompts.join(". ")) : null;
+    let plan = answer?.status === 200 ? clean(answer.data.plan, prompts) : null;
     const ticket = plan ? answer.data.ticket ?? null : null;
     if (!plan) plan = guess(prompts.join(". "));
     if (!plan) { say(pick(TEXT.offline), "red"); return; }
-    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer?.data?.model ?? null, adult: Boolean(answer?.data?.adult) });
+    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer?.data?.model ?? null, adult: Boolean(answer?.data?.adult || plan.adult) });
+    standing = plan;
+    remember(); // kept before it rises: a reload while it is building finds it whole
     gui.chat(span(`[${pick(TEXT.builder)}] `, "gold"), describe(plan));
     if (!ticket || state.model === "words") say(pick(TEXT.words));
     if (state.adult) say(pick(TEXT.adult), "yellow");
@@ -207,6 +228,7 @@ export function builder(game) {
     if (answer?.status === 403) { say(pick(TEXT.refused), "red"); return false; }
     if (answer?.status !== 200) { say(pick(answer?.status === 429 ? TEXT.slow : TEXT.offline), "red"); return false; }
     state.saved = answer.data.id;
+    remember();
     say(pick(answer.data.adult ? TEXT.savedAdult : TEXT.savedTo), "green");
     refresh(true);
     return true;
@@ -233,7 +255,7 @@ export function builder(game) {
     input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
     const keep = button(pick(state.saved ? TEXT.saved : TEXT.save), async () => { keep.disabled = true; if (await save()) keep.textContent = pick(TEXT.saved); else keep.disabled = false; }, { className: "half" });
     keep.disabled = !state.plan || Boolean(state.saved);
-    const away = button(pick(TEXT.clear), () => { clear(); fresh(); gui.back(); }, { className: "half" });
+    const away = button(pick(TEXT.clear), () => { clear(); fresh(); forget(); gui.back(); }, { className: "half" });
     away.disabled = !placed.length;
     queueMicrotask(() => input.focus());
     return [el("div", { className: "menu-ask build-ask" },
@@ -268,6 +290,8 @@ export function builder(game) {
     fresh();
     if (continued) Object.assign(state, { prompts: answer.data.prompts, plan, parent: answer.data.id, adult: Boolean(answer.data.adult) });
     state.shown = answer.data.id;
+    standing = plan;
+    remember();
     gui.chat(span(`[${pick(TEXT.builder)}] `, "gold"), pick(TEXT.from).replace("%s", answer.data.prompts.join(" + ")));
     show(plan);
   }
@@ -336,6 +360,7 @@ export function builder(game) {
     const { x, z } = player.pos;
     if (Math.hypot(x - (cx + W / 2), z - (cz + D / 2)) > NEAR) return;
     started = true;
+    if (restore()) { refresh(true); return; }
     refresh(true).then(async () => {
       if (placed.length || state.plan) return;
       const best = await call("/api/builds?sort=top&page=0");
@@ -346,5 +371,5 @@ export function builder(game) {
     });
   });
 
-  game.builder = { show, clear, ask, open, save, describe, get state() { return state; } };
+  game.builder = { show, clear, ask, open, save, describe, restore, get state() { return state; } };
 }

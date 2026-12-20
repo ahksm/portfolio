@@ -63,7 +63,7 @@ const ask = async (env, model, list, options) => {
 async function draw(env, model, prompts, base, again = true) {
   const said = await ask(env, model, messages(prompts, base), { max_completion_tokens: 320, temperature: 0.4 });
   const raw = typeof said === "object" && said ? said : read(said);
-  const plan = raw && clean(raw, prompts.join(". "));
+  const plan = raw && clean(raw, prompts);
   if (!plan && again) return draw(env, model, prompts, base, false); // one more try for bad JSON
   if (!plan) throw new Error(`${model}: no plan`);
   return { plan, model };
@@ -116,7 +116,8 @@ export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIM
   const sorting = first(models, (model) => sort(models, model, prompts, null), options).catch(quiet);
   let made = await first(models, (model) => draw(models, model, prompts, base), options).catch(quiet);
   made ??= { plan: guess(words), model: "words" };
-  // A model that flags its own plan makes it adult at least: the small ones flag too often to refuse on that.
+  // A model that flags its own plan makes it adult at least: the small ones flag too often to refuse on that. So does a
+  // crude thing the words have chosen (clean() in src/plan.js), whatever a model has sorted.
   const sorted = settle(await sorting, words);
   if (sorted === "refused") return reply({ error: "refused" }, 403);
   const adult = sorted === "adult" || Boolean(made.plan.adult) || Boolean(made.plan.refuse);

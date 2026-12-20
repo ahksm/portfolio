@@ -1,6 +1,7 @@
 // Tries the owner's own recordings (worker/music.js) in Node: the page /admin/music that uploads, edits, hides, orders and
-// deletes them, and /api/music that lists and plays them. The database is SQLite in memory, R2 a stand-in in memory, nothing
-// goes to the network. node work/check-worker.mjs runs these too.
+// deletes them, links them to the tracks of his playlist (worker/match.js finds which) and puts them in its order, and
+// /api/music that lists and plays them; and that the player of the music room plays nothing else. The database is SQLite in
+// memory, R2 a stand-in in memory, nothing goes to the network. node work/check-worker.mjs runs these too.
 // Usage: node work/check-music.mjs
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -8,7 +9,8 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { link } from "../worker/admin.js";
 import worker from "../worker/index.js";
-import { LARGEST, drawing, kind, span } from "../worker/music.js";
+import { best, fold, prepare, remaining, search } from "../worker/match.js";
+import { LARGEST, arranged, drawing, kind, span } from "../worker/music.js";
 
 // The Workers runtime's stream of a known length, which R2 needs: it fails when more or fewer bytes come than were promised.
 globalThis.FixedLengthStream ??= class extends TransformStream {
@@ -70,7 +72,10 @@ export function bucket() {
 }
 
 const TOKEN = "123456:stand-in", SITE = "https://akasymov.com";
-const owner = () => ({ DB: database(), MUSIC: bucket(), TELEGRAM_TOKEN: TOKEN, TELEGRAM_CHAT: "1" });
+// The owner's playlist as the build keeps it (assets/playlist.json), 122 tracks in the order of Yandex Music.
+const PLAYLIST = JSON.parse(readFileSync(new URL("../assets/playlist.json", import.meta.url), "utf8")), TRACKS = PLAYLIST.tracks;
+const assets = { fetch: async (url) => (new URL(url).pathname === "/assets/playlist.json" ? Response.json(PLAYLIST) : new Response(null, { status: 404 })) };
+const owner = () => ({ DB: database(), MUSIC: bucket(), TELEGRAM_TOKEN: TOKEN, TELEGRAM_CHAT: "1", ASSETS: assets });
 async function call(env, request) { const waits = [], answer = await worker.fetch(request, env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits); return answer; }
 const get = (env, path, headers = {}) => call(env, new Request(`${SITE}${path}`, { headers }));
 const listed = async (env) => (await (await get(env, "/api/music")).json());
@@ -112,6 +117,176 @@ async function upload(env, file, meta = {}) {
 const read = async (response) => new Uint8Array(await response.arrayBuffer());
 
 export const tests = {
+  "the matcher finds a playlist track by its name, with or without the artist, a cover word or a version"() {
+    const all = prepare(TRACKS), find = (title, artist = "") => best({ title, artist }, all), at = (n) => TRACKS[n - 1].id;
+    assert.equal(all.length, 122);
+    // Every title of the playlist finds its own track; with the artist, even the two names the playlist has twice.
+    const twice = new Set(["The Waves", "Unholy"]);
+    for (const track of TRACKS) {
+      assert.equal(find(track.title, track.artists).id, track.id, `${track.title} — ${track.artists}`);
+      if (!twice.has(track.title)) assert.equal(find(track.title).id, track.id, track.title);
+    }
+    for (const title of twice) { const { id, suggestions } = find(title); assert.equal(id, null, `${title} is not sure`); assert.equal(suggestions.filter((one) => one.score === 1).length, 2, title); }
+    // A cover word, a version, the artist before or after, a track number, a typo, the other alphabet.
+    for (const [title, n] of [["Killer, Baby (кавер)", 1], ["Killer Baby cover", 1], ["Alfie Castley - Killer, Baby (Sped Up)", 1], ["akasymov — Killer, Baby", 1],
+      ["Killer, Baby (Sped Up) [cover by akasymov]", 1], ["01. Chandelier", 61], ["Chandelir", 61], ["Парфюмер (кавер)", 51], ["Parfumer", 51], ["Prekrasnoe daleko", 59],
+      ["Okhota na lisitsu - Green Apelsin", 58], ["Thunder Imagine Dragons", 34], ["Imagine Dragons - Thunder", 34], ["MONTAGEM RUGADA slowed cover", 60],
+      ["Carol of the Bells", 110], ["Takedown", 72], ["Humanity", 11], ["Lose My Mind feat. Doja Cat", 37], ["Warriors", 121], ["Someone You Love", 25], ["Deja vu", 27], ["La Campanella - Liszt", 109]]) {
+      assert.equal(find(title).id, at(n), `${title} -> ${TRACKS[n - 1].title}`);
+    }
+    assert.equal(find("The Waves", "Giant Rooks, Solann").id, at(4), "the artist tells the two apart");
+    assert.equal(find("Unholy", "Simply Three").id, at(42));
+    // One of two artists is enough when the other track of that name has neither ("Badscandal, Nito-Onna").
+    assert.equal(find("Unholy", "Badscandal").id, at(122)); assert.equal(find("Unholy", "Nito-Onna").id, at(122)); assert.equal(find("Badscandal - Unholy").id, at(122));
+    assert.equal(find("The Waves", "Giant Rooks").id, null, "Giant Rooks sing both");
+    // Files numbered as the playlist goes: "34 Thunder", "05 Chandelier", "01 - …", every title of it.
+    TRACKS.forEach((track, i) => { if (!twice.has(track.title)) assert.equal(find(`${String(i + 1).padStart(2, "0")} ${track.title}`).id, track.id, `numbered ${track.title}`); });
+    for (const [title, n] of [["34 Thunder", 34], ["05 Chandelier", 61], ["5 Chandelier (cover)", 61], ["56 2003", 56], ["2003", 56], ["03 - Golden", 75]]) assert.equal(find(title).id, at(n), title);
+    // A number and a space may be the name itself: the name as it is wins over the same name without its number.
+    const rings = prepare([{ id: "a", title: "7 Rings", artists: "Ariana Grande" }, { id: "b", title: "Rings", artists: "Somebody" }]);
+    assert.equal(best({ title: "7 Rings" }, rings).id, "a"); assert.equal(best({ title: "Rings" }, rings).id, "b"); assert.equal(best({ title: "12 Rings" }, rings).id, "b");
+    assert.equal(find("12 qwerty").id, null);
+    // Not sure: nothing linked, the closest ones offered.
+    const both = find("Montagem Rugada");
+    assert.equal(both.id, null); assert.deepEqual(both.suggestions.slice(0, 2).map(({ id }) => id).sort(), [at(49), at(60)].sort());
+    assert.equal(find("Presto").id, null); assert.equal(find("Presto").suggestions[0].id, at(118));
+    for (const nonsense of ["Qwerty zxcvb asdf", "Мой новый трек", "test tone 440", "", "Gols"]) assert.equal(find(nonsense).id, null, nonsense);
+    assert.deepEqual(find("Qwerty zxcvb asdf").suggestions, [], "nothing close: nothing offered");
+    // A sure track that has another recording is not taken.
+    const taken = best({ title: "Chandelier" }, all, { taken: new Map([[at(61), 7]]) });
+    assert.equal(taken.id, null); assert.equal(taken.taken, at(61));
+    assert.equal(best({ title: "Chandelier" }, all, { taken: new Map([[at(61), 7]]), self: 7 }).id, at(61), "its own track is not taken");
+    assert.equal(fold("Прекрасное далёко"), "prekrasnoe daleko"); assert.equal(fold("Déjà Vu"), "deja vu");
+    // The picker's search: words of the title or the artist, either alphabet.
+    assert.deepEqual(search("green apelsin", all).map(({ id }) => id), [51, 52, 58, 113].map(at));
+    assert.deepEqual(search("lisitsu", all).map(({ id }) => id), [at(58)]);
+    assert.equal(search("", all).length, 122);
+  },
+  "what is left to record: the tracks of the playlist without a recording, hidden ones counted"() {
+    assert.equal(remaining([], TRACKS).length, 122);
+    const left = remaining([{ track: TRACKS[0].id }, { track: TRACKS[5].id, hidden: true }, { track: null }, { track: "gone" }], TRACKS);
+    assert.equal(left.length, 120); assert(!left.some(({ id }) => id === TRACKS[0].id || id === TRACKS[5].id));
+    assert.deepEqual(left.slice(0, 2).map(({ id }) => id), [TRACKS[1].id, TRACKS[2].id], "in the playlist's order");
+  },
+  async "recordings follow the playlist's order unless set by hand, and «Как в плейлисте» brings it back"() {
+    const env = owner();
+    await signed(env);
+    const at = (n) => TRACKS[n - 1].id;
+    const order = async () => (await listed(env)).map(({ title }) => title);
+    const page = async () => { const [, data] = await answerOf(await call(env, send("sort", { json: {} }))); return data; };
+    // Uploaded out of order: three linked, two without a track.
+    const loose1 = (await upload(env, MP3, { title: "Loose one" })).id;
+    await upload(env, FLAC, { title: "Fifty", track: at(50) });
+    await upload(env, M4A, { title: "Three", track: at(3) });
+    const loose2 = (await upload(env, OGG, { title: "Loose two" })).id;
+    const ten = await upload(env, WAV, { title: "Ten", track: at(10) });
+    assert.equal(ten.linked, at(10)); assert.equal(ten.hand, false);
+    assert.deepEqual(await order(), ["Three", "Ten", "Fifty", "Loose one", "Loose two"], "linked by their place in the playlist, the rest in the order they came");
+    assert.deepEqual(ten.list.map(({ title }) => title), await order(), "the page lists them as the room plays them");
+    assert.deepEqual(arranged([{ id: 2, track: "b" }, { id: 1, track: null }, { id: 3, track: "a" }], [{ id: "a" }, { id: "b" }], false).map(({ id }) => id), [3, 2, 1]);
+    // By hand: the order the owner set, and a new recording of a track goes to its place in the playlist among them.
+    const three = (await listed(env)).find(({ title }) => title === "Three").id;
+    const [status, moved] = await answerOf(await call(env, send("order", { json: { ids: [loose2, three] } })));
+    assert.equal(status, 200); assert.equal(moved.hand, true);
+    assert.deepEqual(await order(), ["Loose two", "Three", "Ten", "Fifty", "Loose one"]);
+    await upload(env, AAC, { title: "Twenty", track: at(20) });
+    assert.deepEqual(await order(), ["Loose two", "Three", "Ten", "Twenty", "Fifty", "Loose one"], "between Ten and Fifty");
+    await call(env, send("link", { json: { id: loose1, track: at(1) } }));
+    assert.deepEqual(await order(), ["Loose two", "Loose one", "Three", "Ten", "Twenty", "Fifty"], "linked to the first track: before Three");
+    // Back to the playlist's order.
+    const back = await page();
+    assert.equal(back.hand, false);
+    assert.deepEqual(await order(), ["Loose one", "Three", "Ten", "Twenty", "Fifty", "Loose two"]);
+    assert.deepEqual(back.list.map(({ title }) => title), await order());
+    // The order follows the playlist when the owner changes it on Yandex Music.
+    const changed = { ...PLAYLIST, fetched: new Date(Date.now() + 1000).toISOString(), tracks: [TRACKS[49], ...TRACKS.filter((_, i) => i !== 49)] };
+    env.DB.db.prepare("INSERT INTO kept (name, at, data) VALUES ('playlist', 1, ?)").run(JSON.stringify(changed));
+    assert.deepEqual(await order(), ["Fifty", "Loose one", "Three", "Ten", "Twenty", "Loose two"]);
+  },
+  async "a track has one recording; another is warned, refused or takes it over only when asked"() {
+    const env = owner();
+    await signed(env);
+    const at = (n) => TRACKS[n - 1].id, row = async (id) => env.DB.db.prepare("SELECT track FROM recordings WHERE id = ?").get(id).track;
+    const first = await upload(env, MP3, { title: "Chandelier", track: at(61) });
+    assert.equal(first.linked, at(61)); assert.equal(first.taken, false);
+    // A second upload of the same track comes without it, and says so.
+    const second = await upload(env, FLAC, { title: "Chandelier (take 2)", track: at(61) });
+    assert.equal(second.linked, null); assert.equal(second.taken, true); assert.equal(await row(second.id), null);
+    // Linking it: refused with the other's title; with move, taken over.
+    let [status, data] = await answerOf(await call(env, send("link", { json: { id: second.id, track: at(61) } })));
+    assert.equal(status, 409); assert.equal(data.error, "taken"); assert.match(data.text, /уже есть запись «Chandelier»/); assert.equal(data.other, first.id);
+    [status, data] = await answerOf(await call(env, send("link", { json: { id: second.id, track: at(61), move: true } })));
+    assert.equal(status, 200); assert.equal(await row(second.id), at(61)); assert.equal(await row(first.id), null);
+    // An upload that is told to take it over.
+    const third = await upload(env, M4A, { title: "Chandelier, final", track: at(61), move: true });
+    assert.equal(third.linked, at(61)); assert.equal(await row(second.id), null);
+    // The database itself keeps one recording a track.
+    assert.throws(() => env.DB.db.prepare("UPDATE recordings SET track = ? WHERE id = ?").run(at(61), first.id), /UNIQUE/);
+    // Nonsense: no such track, a wrong id, a track that is not a string.
+    assert.equal((await call(env, send("link", { json: { id: first.id, track: "999999999" } }))).status, 400);
+    assert.equal((await call(env, send("link", { json: { id: 999, track: at(2) } }))).status, 404);
+    assert.equal((await call(env, send("link", { json: { id: first.id, track: 61 } }))).status, 400);
+    const unknown = await upload(env, OGG, { title: "Nothing", track: "999999999" });
+    assert.equal(unknown.linked, null); assert.equal(unknown.taken, false, "a track that is not in the playlist is no track");
+    // Unlinking.
+    await call(env, send("link", { json: { id: third.id, track: null } }));
+    assert.equal(await row(third.id), null);
+    // Pairs found again by the page: only free tracks for recordings without one; one track is taken once.
+    [status, data] = await answerOf(await call(env, send("match", { json: { pairs: [[first.id, at(61)], [second.id, at(61)], [third.id, at(2)], [unknown.id, "999999999"], [12345, at(3)]] } })));
+    assert.equal(status, 200); assert.equal(data.linked, 2);
+    assert.equal(await row(first.id), at(61)); assert.equal(await row(second.id), null); assert.equal(await row(third.id), at(2)); assert.equal(await row(unknown.id), null);
+    [status, data] = await answerOf(await call(env, send("match", { json: { pairs: [[second.id, at(2)]] } })));
+    assert.equal(data.linked, 0, "a recording with a track keeps it; a taken track stays with its recording");
+    assert.equal((await call(env, send("match", { json: { pairs: "1,2" } }))).status, 400);
+  },
+  async "a recording of a track shows the track's cover until it has its own, and may take the track's title"() {
+    const env = owner();
+    await signed(env);
+    const killer = TRACKS[0];
+    const { id } = await upload(env, MP3, { title: "Killer, Baby (кавер)", track: killer.id });
+    let [one] = await listed(env);
+    assert.equal(one.cover, killer.cover); assert.match(one.cover, /^https:\/\/avatars\.yandex\.net\//);
+    assert.deepEqual(Object.keys(one).sort(), ["artist", "cover", "id", "ms", "src", "title", "type"], "nothing more goes out");
+    await call(env, send("cover", { id, body: JPEG }));
+    [one] = await listed(env);
+    assert.match(one.cover, new RegExp(`^/api/music/${id}/cover\\?v=`), "its own cover first");
+    const [, page] = await answerOf(await call(env, send("uncover", { json: { id } })));
+    assert.equal(page.list[0].cover, null, "the page tells its own cover from the track's"); assert.equal(page.list[0].track, killer.id);
+    // An empty title of a recording of a track is the track's; of a recording without one, still refused.
+    assert.equal((await call(env, send("edit", { json: { id, title: "", artist: "akasymov" } }))).status, 200);
+    [one] = await listed(env);
+    assert.equal(one.title, killer.title); assert.equal(one.artist, "akasymov");
+    const bare = (await upload(env, FLAC, { title: "Bare" })).id;
+    assert.equal((await call(env, send("edit", { json: { id: bare, title: "" } }))).status, 400);
+    // An upload without a title but with a track takes the track's title.
+    const named = await upload(env, OGG, { title: "", track: TRACKS[1].id });
+    assert.equal(named.list.find((row) => row.id === named.id).title, TRACKS[1].title);
+  },
+  async "the page knows the playlist, runs the matcher and shows the covers of Yandex Music"() {
+    const env = owner(), url = await signed(env);
+    const answer = await call(env, new Request(url)), html = await answer.text(), policy = answer.headers.get("Content-Security-Policy");
+    assert.match(policy, /img-src 'self' blob: https:\/\/avatars\.yandex\.net/);
+    assert.match(html, /Осталось записать|left-count/); assert.match(html, /"playlist":\[\{"id":"158502913"/);
+    const nonce = /script-src 'nonce-([^']+)'/.exec(policy)?.[1];
+    const script = html.slice(html.indexOf(`<script nonce="${nonce}">`) + `<script nonce="${nonce}">`.length, html.lastIndexOf("</script>"));
+    assert.doesNotThrow(() => new Function(script)); assert.match(script, /function matching\(\)/);
+    // An old table, from before the column of the track, gets it.
+    const old = { ...owner(), DB: database() };
+    old.DB.db.exec(`CREATE TABLE recordings (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
+      bytes INTEGER NOT NULL, type TEXT NOT NULL, file TEXT NOT NULL, cover TEXT, position INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL)`);
+    old.DB.db.prepare("INSERT INTO recordings (title, bytes, type, file, position, added) VALUES ('Old', 1, 'audio/mpeg', 'audio/x', 1, 1)").run();
+    assert.equal((await call(old, new Request(await signed(old)))).status, 200);
+    assert(old.DB.db.prepare("PRAGMA table_info(recordings)").all().some(({ name }) => name === "track"));
+    assert.deepEqual((await listed(old)).map(({ title }) => title), ["Old"]);
+  },
+  "the player plays only the owner's recordings: no playlist tab, no previews, the way to Yandex Music kept"() {
+    const radio = readFileSync(new URL("../src/radio.js", import.meta.url), "utf8"), room = readFileSync(new URL("../src/features/playlist.js", import.meta.url), "utf8");
+    for (const [name, text] of [["src/radio.js", radio], ["src/features/playlist.js", room]]) {
+      for (const gone of [/preview/i, /itunes|deezer/i, /radio-tab/, /"Плейлист"/, /Фрагмент/, /30 секунд|30 seconds/, /setList/]) assert.doesNotMatch(text, gone, `${name}: ${gone}`);
+    }
+    assert.match(radio, /Слушать в Яндекс Музыке/); assert.match(radio, /Здесь будут мои записи\. Пока можно послушать плейлист в Яндекс Музыке\./);
+    assert.match(room, /\/api\/music/);
+  },
   "a recording is known by its first bytes, never by its name"() {
     assert.equal(kind(MP3), "audio/mpeg"); assert.equal(kind(FRAMES), "audio/mpeg"); assert.equal(kind(FLAC), "audio/flac"); assert.equal(kind(M4A), "audio/mp4");
     assert.equal(kind(OGG), "audio/ogg"); assert.equal(kind(WAV), "audio/wav"); assert.equal(kind(AAC), "audio/aac");

@@ -48,11 +48,6 @@ const LEVELS = [
   ["entity.player.*", 1], ["entity.*", 1, 0.8, 1.2]
 ].map(([names, volume, low = 1, high = low]) => ({ names: new RegExp(`^(${names.replace(/\.(?!\*)/g, "\\.").replace(/\.\*/g, ".*")})$`), volume, low, high }));
 const PLAIN = { volume: 1, low: 1, high: 1 };
-// In the portal to childhood some things sound as they used to.
-const CLASSIC = {
-  "entity.player.hurt": "classic.player.hurt", "block.chest.open": "classic.chest.open", "block.chest.close": "classic.chest.close",
-  "block.wooden_door.open": "classic.door.open", "block.wooden_door.close": "classic.door.close"
-};
 const INSTRUMENTS = ["harp", "basedrum", "snare", "hat", "bass", "flute", "bell", "guitar", "chime", "xylophone", "iron_xylophone", "cow_bell", "didgeridoo", "bit", "banjo", "pling"];
 
 const simple = (name) => name.replace(/^minecraft:/, "").replace(/[.:\-/ ]/g, "_").toLowerCase();
@@ -63,7 +58,6 @@ export class AudioEngine {
   constructor() {
     this.muted = readMuted();
     this.context = null; // created by the first click
-    this.classic = false;
     this.files = []; // { pack, offset, length, loop }
     this.events = {};
     this.names = new Map(); // simple name -> event
@@ -169,9 +163,7 @@ export class AudioEngine {
 
   // The event behind a name, or undefined.
   find(name) {
-    const event = SHORT[name] ?? (this.events[name] ? name : this.names.get(simple(name)));
-    const classic = this.classic && CLASSIC[event];
-    return classic && this.events[classic] ? classic : event;
+    return SHORT[name] ?? (this.events[name] ? name : this.names.get(simple(name)));
   }
   has(name) { return Boolean(this.events[this.find(name)]); }
 
@@ -193,7 +185,10 @@ export class AudioEngine {
       const limiter = context.createDynamicsCompressor();
       for (const [key, value] of Object.entries({ threshold: -8, knee: 6, ratio: 12, attack: 0.002, release: 0.2 })) limiter[key].value = value;
       this.limited = gain(0.75);
-      this.worldBus.connect(limiter).connect(this.limited).connect(this.soundGain);
+      this.muffle = context.createBiquadFilter(); // open, but under water (setMuffled)
+      this.muffle.type = "lowpass";
+      this.muffle.frequency.value = 22000;
+      this.worldBus.connect(this.muffle).connect(limiter).connect(this.limited).connect(this.soundGain);
       this.menuBus.connect(this.soundGain);
       this.soundGain.connect(context.destination);
       this.musicGain.connect(context.destination);
@@ -254,6 +249,11 @@ export class AudioEngine {
     this.placed = this.context.currentTime;
     for (const voice of this.voices) if (voice.at) voice.place(0.04);
     this.music.place();
+  }
+
+  // Under water the world sounds dull: everything but the interface and the music (src/features/inside.js).
+  setMuffled(on) {
+    if (this.muffle) this.muffle.frequency.setTargetAtTime(on ? 700 : 22000, this.context.currentTime, 0.08);
   }
 
   // Echo of caves and halls, 0..1.

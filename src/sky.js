@@ -17,6 +17,7 @@ export const light = {
   uFine: { value: 1 }, // 0: shadows from 4 places of their map instead of 25, for phones (setQuality in main.js)
   uCave: { value: 0 }, // 1 deep underground, where the distance is dark instead of bright
   uVision: { value: 0 }, // 1 with the night vision of the game
+  uMedium: { value: new THREE.Vector4() }, // the eyes under water, in lava or in powder snow (src/features/inside.js): its colour, w how thick, 0 in the air
   // Under the dome of Genesis hangs a lamp of its own (src/features/genesis.js). uDome: the middle of the savanna, w: 1 once it is there;
   // uDomeLamp: where the lamp is; uCrowns: the trees that give shade, x, height, z and half their width.
   uDome: { value: new THREE.Vector4() }, uDomeLamp: { value: new THREE.Vector3(0, 1, 0) }, uDomeSun: v3(), uDomeSky: v3(),
@@ -41,6 +42,7 @@ const COLORS = ["uSunColor", "uSkyLight", "uGroundLight", "uLampColor", "uZenith
 export const SKY_GLSL = /* glsl */`
 uniform vec3 uSunDir, uSunColor, uSkyLight, uGroundLight, uLampColor, uZenith, uHorizon, uGlow, uFlash;
 uniform float uTime, uNight, uFog, uCave, uVision;
+uniform vec4 uMedium;
 vec3 skyColor(vec3 d) {
   float h = max(1.0 - max(d.y, 0.0), 0.0); // not a hair below 0: pow() of that is no number, and the bloom makes a blot of it
   vec3 c = mix(uHorizon, uZenith, 1.0 - h * h * h);
@@ -50,6 +52,7 @@ vec3 skyColor(vec3 d) {
 }
 vec3 applyFog(vec3 c, vec3 toPoint) {
   float dist = length(toPoint);
+  if (uMedium.w > 0.0) return mix(c, uMedium.rgb, 1.0 - exp(-dist * uMedium.w)); // a few blocks of water, one of lava
   float f = 1.0 - exp(-pow(dist * uFog, 1.35));
   if (f < 0.004) return c; // not to be seen
   return mix(c, mix(skyColor(toPoint / max(dist, 1e-3)), mix(vec3(0.008, 0.011, 0.02), vec3(0.16, 0.18, 0.22), uVision), uCave), f);
@@ -187,7 +190,7 @@ void main() {
   vec3 tone = mix(vec3(1.0), vec3(0.75, 0.82, 1.1), uNight * step(lamp, sky));
   vec3 c = albedo * level * l.w * mix(0.35, 1.0, ao) * tone;
   c = mix(c, albedo, step(0.9, vEmit));
-  gl_FragColor = vec4(mix(c, uHorizon, smoothstep(140.0, 420.0, length(toPoint))), tex.a);
+  gl_FragColor = vec4(uMedium.w > 0.0 ? applyFog(c, toPoint) : mix(c, uHorizon, smoothstep(140.0, 420.0, length(toPoint))), tex.a);
   #else
   vec3 n = normalize(vNormal);
   if (dot(n, toPoint) > 0.0) n = -n;
@@ -271,6 +274,11 @@ function skyDome(sunTexture, moonTexture) {
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = skyColor(d);
+        if (uMedium.w > 0.0) { // from under water there is no sky, only the water
+          gl_FragColor = vec4(uMedium.rgb, 1.0);
+          #include <colorspace_fragment>
+          return;
+        }
         if (uNight > 0.01 && d.y > -0.1) {
           vec3 cell = floor(d * 150.0);
           float star = step(0.9975, hash(cell)) * (0.5 + 0.5 * sin(uTime * 2.0 + hash(cell + 3.0) * 40.0));
@@ -355,7 +363,7 @@ function cloudLayer(map, y, offset, opacity) {
         vec3 c = uSkyLight * 0.75 + uGroundLight * 0.25 + uSunColor * (0.16 + 0.2 * max(dot(vNormal, uSunDir), 0.0));
         c *= 0.86 + 0.14 * vNormal.y;
         float fade = 1.0 - smoothstep(160.0, 340.0, dist);
-        if (fade < 0.01) discard;
+        if (fade < 0.01 || uMedium.w > 0.0) discard;
         gl_FragColor = vec4(mix(skyColor(to / dist), c, fade), uOpacity * fade);
         #include <colorspace_fragment>
       }`

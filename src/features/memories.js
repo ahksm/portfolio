@@ -1,4 +1,4 @@
-// Small things everybody who played remembers: a hole straight down, a farm of three by three, a rainbow sheep,
+// Small things everybody who played remembers: a cobblestone generator, a farm of three by three, a rainbow sheep,
 // a button nobody should press. work/map/86-nostalgia.mjs builds them, places.MEMORIES says where they are.
 // Every one answers to a click, and whatever flies apart comes back.
 import { pick } from "../lang.js";
@@ -10,11 +10,6 @@ import { chestSkin } from "./presents.js";
 const TEXT = {
   found: { en: "Memories: %n of %m", ru: "Воспоминания: %n из %m" },
   all: { en: "You found all the memories. Did you play in 2011 too?", ru: "Вы нашли все воспоминания. Тоже играли в 2011-м?" },
-
-  holeLabel: { en: "A Hole", ru: "Яма" },
-  holeSign: { en: ["Never dig", "straight down", "(I did)"], ru: ["Никогда не копай", "под себя", "(я копал)"] },
-  holeLow: { en: ["Told you", "Ladder's here"], ru: ["Я же говорил", "Лестница тут"] },
-  holeClick: { en: ["That's rule number one in Minecraft.", "Rule number two: never dig straight up either."], ru: ["В Майнкрафте это правило номер один.", "Правило номер два: над собой тоже не копай."] },
 
   generator: { en: "Cobblestone Generator", ru: "Генератор булыжника" },
   cobble: {
@@ -92,6 +87,7 @@ const COUNT = Object.keys(M).length;
 export function memories(game) {
   const { interact, world, player, audio, gui, particles, entities, mobs, signs } = game;
   if (!entities || !mobs) return;
+  progress.memories = progress.memories.filter((id) => id in M); // the hole straight down is gone from the island
   const told = new Map();
   // The lines of a thing one after the other.
   const say = (lines, n) => {
@@ -143,23 +139,15 @@ export function memories(game) {
   });
   const readable = (sign, id, name, lines) => interact.addBlock(...sign.slice(0, 3), { label: label(name), use() { audio.play("click", { volume: 0.4, pitch: 0.8 }); say(lines); remember(id); } });
 
-  hole(); generator(); field(); cake(); farm(); booth(); tnt(); chest(); tree(); diamond(); night(); notch(); bed(); disc(); pillar();
+  generator(); field(); cake(); farm(); booth(); tnt(); chest(); tree(); diamond(); night(); notch(); bed(); disc(); pillar();
 
   // ---------- Blocks ----------
 
-  function hole() {
-    const { sign, bottom: [x, y, z] } = M.hole;
-    board(sign, TEXT.holeSign, ["#ff7a5c", "#ff7a5c", "#b8c4d8"]);
-    signs?.write({ at: [x, y + 1.1, z - 0.5], width: 0.9, height: 0.45, yaw: 0, pad: 0.02, lines: () => pick(TEXT.holeLow).map((text) => ({ text, color: "#ffb04a" })) });
-    readable(sign, "hole", TEXT.holeLabel, TEXT.holeClick);
-    // Whoever tries it out remembers it, too.
-    game.on("landed", () => { const { pos } = player; if (Math.hypot(pos.x - x, pos.z - z) < 0.6 && Math.abs(pos.y - y) < 1.2) remember("hole"); });
-  }
-
   function generator() {
-    const { cobble: at, lava } = M.generator, [x, y, z] = at;
+    const { cobble: at, lava, fence } = M.generator, [x, y, z] = at;
     let mined = 0, growing = false;
-    interact.addBlock(...at, {
+    // The fence before it counts too: one aims at the cobblestone past its post (work/map/86-nostalgia.mjs).
+    for (const where of [at, fence]) interact.addBlock(...where, {
       label: label(TEXT.generator),
       use() {
         if (growing) return;

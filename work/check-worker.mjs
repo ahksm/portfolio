@@ -1,4 +1,4 @@
-// Tries the Worker's talk, the allay's voice, visits, playlist and its previews, the owner's signed pages, the watchlist suggestions and what the AI makes of
+// Tries the Worker's talk, the allay's voice, visits, the playlist, the owner's signed pages, the watchlist suggestions and what the AI makes of
 // nicknames in Node: the database is SQLite in memory, the models, Telegram and Yandex are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
@@ -12,7 +12,6 @@ import { PEOPLE, instructions } from "../worker/people.js";
 import { CLASSES, classify, listed, question, verdict } from "../worker/nick.js";
 import { fold, rating } from "../worker/players.js";
 import { APIS, FRESH, RETRY, cover, newest, slim, stored } from "../worker/playlist.js";
-import { AGAIN, best, fold as folded, fromDeezer, fromItunes, match, matchMany, merge, slimmed, title } from "../worker/previews.js";
 import { PLAYLIST_CRON } from "../worker/index.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, rough, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
@@ -135,9 +134,6 @@ const scoresOf = async (env, query = "") => (await (await call(env, new Request(
 
 // A real answer of Yandex Music, cut short and without the account of the owner (work/fixtures/).
 const SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/yandex-playlist.json", import.meta.url), "utf8"));
-// Real answers of the iTunes Search API and of Deezer, cut short (work/fixtures/).
-const ITUNES_SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/itunes-search.json", import.meta.url), "utf8"));
-const DEEZER_SAMPLE = JSON.parse(readFileSync(new URL("./fixtures/deezer-search.json", import.meta.url), "utf8"));
 // The data centre's cache of a Worker: answers kept as they were put.
 const edgeCache = () => { const kept = new Map(); return { async match(key) { return kept.get(String(key))?.clone(); }, async put(key, response) { kept.set(String(key), response.clone()); } }; };
 
@@ -559,104 +555,16 @@ const tests = {
       assert.equal((await call({}, new Request("https://akasymov.com/api/playlist", { method: "POST" }))).status, 405);
     } finally { globalThis.fetch = real.fetch; globalThis.caches = real.caches; Date.now = real.now; console.warn = real.warn; }
   },
-  "a preview is the same song: name, artist, version and length agree"() {
-    const killer = { id: "158502913", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620 };
-    const apple = ITUNES_SAMPLE.results.map((r) => ({ from: "itunes", url: r.previewUrl, name: r.trackName, by: r.artistName, ms: r.trackTimeMillis }));
-    assert.equal(best(killer, apple)?.name, "Killer, Baby (sped up)", "not the slowed one, not the original");
-    assert.equal(best({ ...killer, title: "Killer, Baby", ms: 166760 }, apple)?.name, "Killer, Baby");
-    assert.equal(best({ ...killer, title: "Killer, Baby (Live)" }, apple), null, "no live take among them");
-    assert.equal(best({ ...killer, artists: "Somebody Else" }, apple), null, "another artist");
-    assert.equal(best({ ...killer, title: "Killer, Baby", ms: 230000 }, apple), null, "a minute longer is another recording");
-    const eyes = { id: "55178295", title: "Can't Take My Eyes Off Of You", artists: "Engelbert Humperdinck", ms: 214000 };
-    const deezer = DEEZER_SAMPLE.data.map((r) => ({ from: "deezer", ref: String(r.id), name: r.title, by: r.artist.name, ms: r.duration * 1000 }));
-    const found = best(eyes, deezer);
-    assert.equal(found?.by, "Engelbert Humperdinck"); assert.doesNotMatch(found.name, /live/i);
-    // What makes another recording, and what does not.
-    const marks = (text) => [...title(text).marks].sort().join();
-    assert.equal(marks("Golden Brown (Slowed Down Version)"), "slowed"); assert.equal(marks("Dusk Till Dawn (Radio Edit)"), "");
-    assert.equal(marks("HUMANITY - ALBUM VERSION"), ""); assert.equal(marks("Deathwood (Remi̇x)"), "remix"); assert.equal(marks("Hurra die Welt geht unter (Live)"), "live");
-    assert.equal(marks("Warriors (из фильма «Дивергент, глава 2: Инсургент»)"), ""); assert.equal(marks("How You Like That (Japan Version)"), "language");
-    assert.equal(marks("MONTAGEM RUGADA (Hardstyle Remix)"), "hardstyle,remix"); assert.equal(marks("Missing Piece (with Davide Dalmonte)"), "");
-    assert.equal(folded("Марк Аврельев"), folded("Mark Avrelev")); assert.equal(folded("Déjà Vu"), "deja vu");
-    assert(title("A.Vivaldi - Presto").names.includes("a vivaldi presto"));
-    // Guests: another set of them is another take; a track of one artist takes the guests a catalogue names.
-    const enemy = { title: "Ma Meilleure Ennemie ft. Coldplay", artists: "Stromae, Pomme, Coldplay", ms: 171000 };
-    assert.equal(best(enemy, [{ name: "Ma Meilleure Ennemie (feat. Elyanna)", by: "Stromae & Pomme", ms: 171000 }]), null, "with other guests");
-    assert.equal(best(enemy, [{ name: "Ma Meilleure Ennemie (feat. Coldplay)", by: "Stromae & Pomme", ms: 171000 }])?.by, "Stromae & Pomme");
-    assert(best({ title: "Broken Angel", artists: "Arash, Helena", ms: 1 }, [{ name: "Broken Angel (feat. Helena)", by: "Arash", ms: 1 }]));
-    assert(best({ title: "Sway With Me", artists: "GALXARA", ms: 1 }, [{ name: "Sway With Me (feat. Somebody)", by: "GALXARA", ms: 1 }]));
-  },
-  async "previews are asked for gently: a refusing catalogue is skipped, a silent one leaves the track for later"() {
-    const track = { id: "158502913", title: "Killer, Baby (Sped Up)", artists: "Alfie Castley", ms: 148620 }, asked = [];
-    const stub = (answers) => async (url) => { const host = new URL(url).hostname; asked.push(host); const a = answers[host]; return typeof a === "function" ? a(url) : a; };
-    const itunes = () => Response.json(ITUNES_SAMPLE), deezer = () => Response.json(DEEZER_SAMPLE);
-    assert.equal((await match(stub({ "itunes.apple.com": itunes, "api.deezer.com": deezer }), track)).from, "itunes"); assert.deepEqual(asked, ["itunes.apple.com"]);
-    asked.length = 0;
-    const away = new Set(), busy = () => new Response("", { status: 429 });
-    const none = await match(stub({ "itunes.apple.com": busy, "api.deezer.com": deezer }), track, { away }).catch((error) => error);
-    assert(none instanceof Error && /itunes: status 429/.test(none.message), "a refusal is not a miss"); assert(away.has("itunes"));
-    const eyes = { id: "55178295", title: "Can't Take My Eyes Off Of You", artists: "Engelbert Humperdinck", ms: 214000 };
-    const hit = await match(stub({ "itunes.apple.com": busy, "api.deezer.com": deezer }), eyes, { away });
-    assert.equal(hit.from, "deezer"); assert.equal(hit.ref, "2576211"); assert(!hit.url, "a signed address is not kept");
-    assert.equal((await match(stub({ "itunes.apple.com": () => Response.json({ results: [] }), "api.deezer.com": () => Response.json({ data: [] }) }), track)).from, "", "nothing sure: no preview");
-    // The search words: the first artist and the name without brackets.
-    const urls = []; await fromItunes(async (url) => { urls.push(url); return Response.json({ results: [] }); }, track); await fromDeezer(async (url) => { urls.push(url); return Response.json({ data: [] }); }, track);
-    assert.equal(new URL(urls[0]).searchParams.get("term"), "Alfie Castley Killer, Baby"); assert.equal(new URL(urls[1]).searchParams.get("q"), 'artist:"Alfie Castley" track:"Killer, Baby"');
-    // Many: only what has no answer, a miss again after two weeks, and the round ends when both catalogues refuse.
-    const known = { 1: { from: "itunes", url: "x", at: 1 }, 2: { from: "", at: Date.now() }, 3: { from: "", at: Date.now() - AGAIN - 1 } };
-    const looked = []; const round = await matchMany(async (url) => { looked.push(url); return new Response("", { status: 403 }); }, [1, 2, 3, 4, 5].map((id) => ({ id: String(id), title: "x", artists: "y", ms: 1 })), known);
-    assert.equal(round.looked, 1, "after the first refusals of both, nothing more is asked"); assert.equal(looked.length, 2); assert.equal(known[3].at < Date.now() - AGAIN, true, "kept as it was");
-    // The build's answers and D1's together.
-    const all = merge({ a: { from: "itunes", url: "u1", at: 5 }, b: { from: "", at: 9 }, c: { from: "deezer", ref: "7", at: 1 } }, { a: { from: "", at: 10 }, b: { from: "itunes", url: "u2", at: 2 }, c: { from: "itunes", url: "u3", at: 3 } });
-    assert.deepEqual([all.a.url, all.b.url, all.c.url], ["u1", "u2", "u3"]);
-    assert.deepEqual(slimmed({ a: { from: "itunes", url: "https://audio-ssl.itunes.apple.com/x/y.m4a", at: 1, name: "n" }, b: { from: "deezer", ref: "12", at: 1 }, c: { from: "" }, d: { from: "itunes", url: "https://evil.example/x.m4a" } }),
-      { a: { from: "itunes", url: "https://audio-ssl.itunes.apple.com/x/y.m4a" }, b: { from: "deezer" } });
-  },
-  async "the Worker gives the previews, looks for new tracks a few at a time and leads to a Deezer preview"() {
-    const real = { fetch: globalThis.fetch, caches: globalThis.caches, warn: console.warn }, asked = [];
-    const list = { ...slim(SAMPLE.result), fetched: "2026-12-19T10:00:00.000Z" }, [first, second] = list.tracks;
-    const snapshot = { matched: "2026-12-19T10:00:00.000Z", tracks: { [first.id]: { from: "itunes", url: ITUNES_SAMPLE.results[2].previewUrl, at: 1 }, [second.id]: { from: "", at: Date.now() } } };
-    const assets = { fetch: async (url) => ({ "/assets/playlist.json": Response.json(list), "/assets/previews.json": Response.json(snapshot) }[new URL(url).pathname] ?? new Response(null, { status: 404 })) };
-    let deezerTrack = () => Response.json({ id: 2576211, preview: "https://cdnt-preview.dzcdn.net/api/1/1/e/c/e/0/ece.mp3?hdnea=exp=1~hmac=ab" });
-    globalThis.fetch = async (url) => {
-      asked.push(String(url));
-      const { hostname, pathname } = new URL(url);
-      if (hostname === "itunes.apple.com") return Response.json({ results: [] });
-      if (pathname.startsWith("/track/")) return deezerTrack();
-      return Response.json(DEEZER_SAMPLE);
-    };
-    console.warn = () => {};
-    globalThis.caches = { default: edgeCache() };
-    const env = { DB: database(), ASSETS: assets };
+  async "the music room asks nothing of Apple or Deezer: no previews, and the cron renews only the playlist"() {
+    const real = globalThis.fetch, asked = [];
+    globalThis.fetch = async (url) => { asked.push(String(url)); return Response.json(SAMPLE); };
     try {
-      const response = await call(env, new Request("https://akasymov.com/api/playlist/previews")), body = await response.json();
-      assert.equal(response.status, 200);
-      assert.deepEqual(body.tracks[first.id], { from: "itunes", url: ITUNES_SAMPLE.results[2].previewUrl }); assert(!(second.id in body.tracks), "a miss is not listed");
-      assert.equal(body.looking, 4, "four tracks still to be looked for");
-      const kept = env.DB.db.prepare("SELECT id, data FROM previews").all();
-      assert.equal(kept.length, 4, "the first batch, kept in D1"); assert(kept.every(({ data }) => JSON.parse(data).from === ""), "Deezer's answer is not these songs");
-      assert(asked.length <= 4 * 3, `at most three questions a track: ${asked.length}`);
-      // The next visitor within two minutes: the cache answers, nothing is asked.
-      const before = asked.length;
-      await call(env, new Request("https://akasymov.com/api/playlist/previews")); assert.equal(asked.length, before);
-      // To the sound: Apple's address at once, Deezer's signed one asked for and kept for ten minutes.
-      env.DB.db.prepare("INSERT INTO previews (id, at, data) VALUES (?, ?, ?)").run(second.id, Date.now(), JSON.stringify({ from: "deezer", ref: "2576211", at: Date.now() }));
-      const go = async (id) => call(env, new Request(`https://akasymov.com/api/playlist/preview/${id}`));
-      let r = await go(first.id); assert.equal(r.status, 302); assert.equal(r.headers.get("Location"), ITUNES_SAMPLE.results[2].previewUrl);
-      r = await go(second.id); assert.equal(r.status, 302); assert.match(r.headers.get("Location"), /^https:\/\/cdnt-preview\.dzcdn\.net\//);
-      assert.equal(asked.filter((url) => url.endsWith("/track/2576211")).length, 1);
-      r = await go(second.id); assert.equal(r.status, 302); assert.equal(asked.filter((url) => url.endsWith("/track/2576211")).length, 1, "kept, not asked again");
-      assert.equal((await go("999")).status, 404); assert.equal((await go("1;drop")).status, 404); assert.equal((await go("..%2Fadmin")).status, 404);
-      globalThis.caches = { default: edgeCache() };
-      deezerTrack = () => Response.json({ preview: "https://evil.example/x.mp3" }); assert.equal((await go(second.id)).status, 502);
-      deezerTrack = () => new Response("", { status: 429 }); assert.equal((await go(second.id)).status, 502);
-      assert.equal((await call(env, new Request("https://akasymov.com/api/playlist/previews", { method: "POST" }))).status, 405);
-      // The cron: the playlist, then a few tracks.
-      env.DB.db.prepare("UPDATE kept SET at = 0 WHERE name = 'previews'").run();
-      const waits = [], count = asked.length;
+      for (const path of ["/api/playlist/previews", "/api/playlist/preview/158502913"]) assert.equal((await call({}, new Request(`https://akasymov.com${path}`))).status, 404, path);
+      const env = { DB: database() }, waits = [];
       await worker.scheduled({ cron: PLAYLIST_CRON }, env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
-      assert(asked.length > count + 1, "the cron looks for tracks after the playlist");
-    } finally { globalThis.fetch = real.fetch; globalThis.caches = real.caches; console.warn = real.warn; }
+      assert.deepEqual(asked.map((url) => new URL(url).hostname), ["api.music.yandex.net"]);
+      assert.equal((await stored(env)).count, 6);
+    } finally { globalThis.fetch = real; }
   },
   async "a data centre Yandex turns away gets the list another one or the build fetched"() {
     const real = { fetch: globalThis.fetch, caches: globalThis.caches, warn: console.warn };
@@ -734,7 +642,7 @@ const tests = {
       const [shown, html] = await page(await call(env, open(rename)));
       assert.equal(shown, 200); assert.match(html, /Troll_1[\s\S]*<form method="post"[\s\S]*name="name"/);
       assert.equal(db.prepare("SELECT name FROM players WHERE id = ?").get(id).name, "Troll_1", "opening the page changes nothing");
-      for (const [name, says] of [["Nice_2", /уже у другого/], ["a", /от 2 до 16/i], ["x<b>", /от 2 до 16/i], ["Admin_7", /занят сервером/], ["Nigga_1", /не пропускает/], ["Troll_1", /и так его/]]) {
+      for (const [name, says] of [["Nice_2", /уже у другого/], ["nice 2", /уже у другого/], ["   ", /хотя бы один/], ["\u202E\u200B", /хотя бы один/], ["x".repeat(33), /не больше 32/], ["Troll_1", /и так его/]]) {
         const [status, text] = await page(await call(env, open(rename, { name })));
         assert.equal(status, 422, name); assert.match(text, says, name);
       }
@@ -766,6 +674,33 @@ const tests = {
       assert.equal(db.prepare("SELECT COUNT(*) AS n FROM renames").get().n, 0);
       assert.deepEqual(plain(db.prepare("SELECT nick, visitor FROM watch_suggestions").get()), { nick: null, visitor: null });
       assert.equal((await call(env, open(rename))).status, 404);
+    });
+  },
+  async "the owner may give any name but another player's"() {
+    await telegram(async () => {
+      const env = owner(), { db } = env.DB, key = await join(env, "Troll_1"), id = idOf(key);
+      db.prepare("INSERT INTO scores (player, game, result, at) VALUES (?, 'parkour', 900, 1)").run(id);
+      const rename = await link(env, "rename", { p: id });
+      const [form, html] = await page(await call(env, open(rename)));
+      assert.equal(form, 200); assert.doesNotMatch(html, /pattern=|minlength=/); assert.match(html, /до 32 знаков/);
+      const named = () => db.prepare("SELECT name, rated FROM players WHERE id = ?").get(id);
+      // Spaces, any letters, emoji, one letter, the server's words, markup (escaped), a name the AI would refuse.
+      for (const [given, kept] of [["  Вася   Пупкин 🎸 ", "Вася Пупкин 🎸"], ["a", "a"], ["Admin_7", "Admin_7"], ["x<b>", "x<b>"], ["a\u202Eb\u200Bc", "a b c"], ["🙂".repeat(32), "🙂".repeat(32)]]) {
+        const [status, text] = await page(await call(env, open(rename, { name: given })));
+        assert.equal(status, 200, given); assert.equal(named().name, kept, given);
+        if (kept === "x<b>") assert.match(text, /→ <b>x&lt;b&gt;<\/b>/);
+      }
+      const [status] = await page(await call(env, open(rename, { name: "Nigga_1" })));
+      assert.equal(status, 200, "a rude name is the owner's decision");
+      assert.deepEqual(plain(named()), { name: "Nigga_1", rated: "adult" }, "shown only to adults, not refused");
+      const top = (await (await call(env, new Request("https://akasymov.com/api/scores"))).json()).parkour;
+      assert.match(top[0][0], /^Player 18\+ #/, "masked in the tables for everyone else");
+      // The visitor's page asks once a minute: the AI does not overrule the owner afterwards.
+      for (let i = 0; i < 3; i += 1) assert.equal((await (await call(env, post("/api/player", { key }))).json()).refused, undefined);
+      assert.equal(named().rated, "adult");
+      // A visitor still may not take such a name for himself, nor the old one.
+      assert.equal((await call(env, post("/api/player", { name: "Вася Пупкин" }))).status, 422);
+      assert.equal((await call(env, post("/api/player", { name: "Troll_1" }))).status, 422);
     });
   },
   async "the list of nicknames opens a rename page for each"() {

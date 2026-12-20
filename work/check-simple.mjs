@@ -1,12 +1,18 @@
 // Builds the simple mode into a temporary folder the way work/build-site.mjs does and checks what search engines,
-// AI assistants and link previews will read: the HTML is well formed, every address leads to a file, JSON-LD parses,
-// the English page has no Cyrillic, robots.txt lets the AI crawlers in. usage: node work/check-simple.mjs [folder]
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+// AI assistants and link previews will read and what a visitor gets: the HTML is well formed, every address leads to a
+// file, JSON-LD parses, the English page has no Cyrillic, every way into the game leads to a place the game knows and
+// wears its pixel font, the first screen is light, robots.txt lets the AI crawlers in; and, where Playwright is found, that
+// no width from 320 to 2560 px gets a page wider than the window.
+// usage: node work/check-simple.mjs [folder]. Playwright: the package playwright-core or playwright of the project, or of
+// the folder in PLAYWRIGHT; a browser of its own or the one in CHROMIUM.
+import { createReadStream, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { gzipSync } from "node:zlib";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { portfolio } from "../src/portfolio.js";
-import { DEEP_LINKS, RENDERS, rootJsonLd, SITE, widthsOf, writeSimpleSite } from "./simple-site.mjs";
+import { CUTS, DEEP_LINKS, FONTS, RENDERS, rootJsonLd, SITE, widthsOf, writeSimpleSite } from "./simple-site.mjs";
 
 const out = process.argv[2] ?? mkdtempSync(join(tmpdir(), "simple-"));
 const base = "/a/test";
@@ -16,11 +22,12 @@ cpSync("assets/minecraft/font/minecraft.woff2", `${out}${base}/minecraft/font/mi
 for (const name of ["og.jpg", "favicon.svg"]) cpSync(`assets/${name}`, `${out}/assets/${name}`);
 cpSync("assets/portfolio/resume.pdf", `${out}/resume.pdf`);
 cpSync("robots.txt", `${out}/robots.txt`);
-cpSync("index.html", `${out}/index.html`); // the game, where "Open the island" leads
+cpSync("index.html", `${out}/index.html`); // the game, where every door leads
+cpSync("credits.html", `${out}/credits.html`);
 const files = await writeSimpleSite(out, base);
 const watchlist = JSON.parse(readFileSync("data/watchlist.json", "utf8"));
 
-const problems = [];
+const problems = [], weights = [];
 const fail = (where, what) => problems.push(`${where}: ${what}`);
 const read = (name) => readFileSync(`${out}/${name}`, "utf8");
 const exists = (path) => {
@@ -49,6 +56,79 @@ function wellFormed(name, html) {
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
   for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) fail(name, `id "${id}" twice`);
   for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) if (!ids.includes(id)) fail(name, `#${id} leads nowhere`);
+}
+
+// Pixel means door. Walks the tags: an element of class "pix" must be a link into the game or inside one, and a link
+// into the game (/ or /#tp=) must wear it, as the door in the name and the island do through their labels.
+function doors(html) {
+  const problems = [], stack = [];
+  const text = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, "<$1></$1>");
+  for (const [whole, close, tag, attributes] of text.matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*?)\/?>/g)) {
+    const lower = tag.toLowerCase();
+    if (close) {
+      const open = stack.pop();
+      if (open?.tag === "a" && open.game && !open.pix) problems.push(`a way into the game without the pixel font: ${open.whole.slice(0, 90)}`);
+      continue;
+    }
+    if (VOID.has(lower) || whole.endsWith("/>")) continue;
+    const href = /\shref="([^"]*)"/.exec(attributes)?.[1];
+    const pix = /\sclass="[^"]*\bpix\b/.test(attributes);
+    const game = lower === "a" && (href === "/" || href?.startsWith("/#tp="));
+    if (pix) {
+      const link = game ? null : stack.findLast((open) => open.tag === "a");
+      if (!game && !link?.game) problems.push(`the pixel font outside a way into the game: ${whole.slice(0, 90)}`);
+      if (link) link.pix = true;
+    }
+    stack.push({ tag: lower, game, pix, whole });
+  }
+  return problems;
+}
+
+// No width from a small phone to a big screen gets a page wider than its window, in either language. Needs Playwright.
+async function layout() {
+  const require = createRequire(join(process.env.PLAYWRIGHT ?? process.cwd(), "noop.js"));
+  let chromium = null;
+  for (const name of ["playwright-core", "playwright"]) { try { ({ chromium } = require(name)); break; } catch { /* the next */ } }
+  if (!chromium) { console.log("layout not checked: no Playwright (set PLAYWRIGHT to a folder that has playwright-core)"); return; }
+  const TYPES = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".pdf": "application/pdf" };
+  const server = createServer((request, response) => {
+    let file = `${out}${decodeURI(request.url.split(/[?#]/)[0])}`;
+    if (existsSync(file) && statSync(file).isDirectory()) file += "index.html";
+    if (!existsSync(file)) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream" });
+    createReadStream(file).pipe(response);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const browser = await chromium.launch({ headless: true, ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) }).catch((error) => { console.log(`layout not checked: ${error.message.split("\n")[0]}`); return null; });
+  if (browser) {
+    for (const path of ["/simple/", "/en/simple/"]) {
+      for (const width of [320, 360, 390, 414, 600, 768, 820, 1024, 1280, 1440, 1920, 2560]) {
+        const phone = width < 1000;
+        const context = await browser.newContext({ viewport: { width, height: phone ? 800 : 1000 }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+        const page = await context.newPage();
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort()); // pictures of other sites play no part here
+        await page.goto(`http://127.0.0.1:${server.address().port}${path}`, { waitUntil: "load" });
+        const wide = await page.evaluate(() => {
+          const window = document.documentElement.clientWidth, offenders = [];
+          for (const element of document.querySelectorAll("body *")) {
+            const box = element.getBoundingClientRect();
+            if (!box.width || (box.right <= window + 0.5 && box.left >= -0.5)) continue;
+            let clipped = false;
+            for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(parent).overflowX)) { clipped = true; break; }
+            if (!clipped) offenders.push(`${element.tagName.toLowerCase()}${element.className ? `.${String(element.className).split(" ").join(".")}` : ""}`);
+          }
+          return { page: Math.max(document.documentElement.scrollWidth, innerWidth), window, offenders: offenders.slice(0, 3) };
+        });
+        if (wide.page > wide.window + 1 || wide.offenders.length) fail(`${path} at ${width}px`, `the page is ${wide.page}px wide in a window of ${wide.window}px ${wide.offenders.join(", ")}`);
+        for (const error of errors) fail(`${path} at ${width}px`, `script: ${error}`);
+        await context.close();
+      }
+    }
+    await browser.close();
+  }
+  server.close();
 }
 
 // The list itself, which the owner edits by hand: one title per line, known values, watching, then planned, then watched.
@@ -99,21 +179,30 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   for (const [, href] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) if (!exists(href)) fail(name, `${href} is missing`);
   for (const [, href] of html.matchAll(/url\((\/[^)]+)\)/g)) if (!exists(href)) fail(name, `${href} is missing`);
   for (const [, set] of html.matchAll(/srcset="([^"]*)"/g)) for (const [href] of set.split(", ").map((part) => part.split(" "))) if (href.startsWith("/") && !exists(href)) fail(name, `${href} is missing`);
-  // The watchlist, right before the contacts: every title of data/watchlist.json with its poster and link.
+  // The watchlist, right before the contacts: every title of data/watchlist.json with its link, a poster for those watched now.
   const watch = /<section id="watchlist"[\s\S]*?<\/section>(?=\s*<section id="contact")/.exec(html)?.[0] ?? "";
   if (!watch) fail(name, "the watchlist is not right before the contacts");
   for (const item of watchlist) {
-    if (!watch.includes(`href="${item.link}"`) || !watch.includes(`src="${item.poster}"`)) fail(name, `the watchlist has no ${item.id}`);
+    if (!watch.includes(`href="${item.link}"`)) fail(name, `the watchlist has no ${item.id}`);
+    if (item.status === "watching" && !watch.includes(`src="${item.poster}"`)) fail(name, `no poster of ${item.id}, watched now`);
   }
   if (!watch.includes('referrerpolicy="no-referrer"')) fail(name, "posters send the referrer");
-  try { new Function(/<script>([\s\S]*?)<\/script>/.exec(watch)?.[1] ?? "throw 0"); } catch (error) { fail(name, `the watchlist script: ${error.message ?? "none"}`); }
+  for (const [img] of html.matchAll(/<img\b[^>]*src="https:[^>]*>/g)) if (!img.includes('referrerpolicy="no-referrer"')) fail(name, `a picture of another site gets the referrer: ${img.slice(0, 80)}`);
+  // The page's own scripts compile.
+  for (const [, code] of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) try { new Function(code); } catch (error) { fail(name, `script: ${error.message}`); }
   for (const project of portfolio.projects) if (!html.includes(`id="${project.slug}"`)) fail(name, `no project ${project.slug}`);
-  // One clear way into the game at the top, in the first screen, and one at the bottom; none elsewhere.
-  const games = [...html.matchAll(/<a class="button world" href="\/">/g)].map(({ index }) => index);
-  const main = html.indexOf('<main'), about = html.indexOf('<section id="about"'), footer = html.indexOf("<footer");
-  if (games.length !== 2 || !(games[0] > main && games[0] < about) || !(games[1] > footer)) fail(name, "not one button into the game in the first screen and one in the footer");
+  // Ways into the game. The first screen has the door in the name and the button in the bar, both saying it; the footer
+  // ends with one. Pixel means door: whatever wears the game's font is a link into the game or inside one, and every
+  // link into the game wears it.
+  const sayGame = lang === "ru" ? "Открыть игру" : "Open the game";
+  const hero = /<header class="mast">[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+  if (!/<a class="door" href="\/"/.test(hero) || !hero.includes(`${sayGame}</span></a>`)) fail(name, `no "${sayGame}" in the first screen`);
+  const footer = html.slice(html.indexOf("<footer"));
+  if (!/<a class="gate pix" href="\/">/.test(footer)) fail(name, "no way into the game in the footer");
+  for (const problem of doors(html)) fail(name, problem);
   // A walk on the island leads to a place that the game knows (src/features/travel.js).
   for (const [, id] of html.matchAll(/href="\/#tp=([^"]*)"/g)) if (!DEEP_LINKS.includes(id)) fail(name, `/#tp=${id} is no place of the game`);
+  for (const [, href] of html.matchAll(/href="(\/#[^"]*)"/g)) if (!/^\/#tp=[\w-]+$/.test(href)) fail(name, `${href} is no address of the game`);
   // Headings go down one step at a time, so that a screen reader's outline has no holes.
   let level = 0;
   for (const [, tag] of html.replace(/<script\b[\s\S]*?<\/script>/g, "").matchAll(/<h([1-6])\b/g)) {
@@ -124,19 +213,27 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   const css = (/<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
   const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), [...body.matchAll(/(--[\w-]+)\s*:/g)].map(([, prop]) => prop)]);
   const palette = new Set(blocks.filter(([selector]) => selector === ":root").flatMap(([, props]) => props));
-  if (!palette.has("--text")) fail(name, "no colours in :root");
+  if (!palette.has("--ink") || !palette.has("--paper")) fail(name, "no colours in :root");
   for (const [selector, props] of blocks) if (selector !== ":root") for (const prop of props) if (palette.has(prop)) fail(name, `"${selector}" sets ${prop}, a colour of :root`);
-  // The first screen: the page, the font and the picture of the island that a wide screen takes, compressed as they are sent.
-  const hero = /<img class="bg" src="([^"]+)"/.exec(html)?.[1] ?? "";
-  const font = /<link rel="preload" href="([^"]+)" as="font"/.exec(html)?.[1] ?? "";
-  if (!hero || !font) fail(name, "no picture of the island or no font in the first screen");
+  // The first screen, compressed as it is sent: the page, the fonts this language can ask for (the game's pixel font too),
+  // the biggest picture of the door in the name and the block of grass.
+  const preload = /<link rel="preload" href="([^"]+)" as="font"/.exec(html)?.[1] ?? "";
+  const door = /<a class="door"[\s\S]*?<\/a>/.exec(html)?.[0] ?? "";
+  const doorPictures = [...door.matchAll(/srcset="([^"]*)"/g)].flatMap(([, set]) => set.split(", ").map((part) => part.split(" ")[0]));
+  const faces = [...css.matchAll(/url\((\/[^)]+\.woff2)\)/g)].map(([, href]) => href).filter((href) => lang === "ru" || !href.includes("-cyr"));
+  const grass = /--grass: url\(([^)]+)\)/.exec(css)?.[1];
+  if (!preload || !doorPictures.length || !grass) fail(name, "no font, no door picture or no grass in the first screen");
+  else if (!faces.includes(preload)) fail(name, `the preloaded font ${preload} is not one of the page`);
   else {
-    const weight = gzipSync(html).length + statSync(`${out}${font}`).size + statSync(`${out}${hero}`).size;
+    const size = (href) => (exists(href) ? statSync(`${out}${href}`).size : 0);
+    const biggest = Math.max(...doorPictures.map(size));
+    const weight = gzipSync(html).length + faces.reduce((sum, href) => sum + size(href), 0) + biggest + size(grass);
     if (weight > 300 * 1024) fail(name, `the first screen weighs ${Math.round(weight / 1024)} KB`);
+    weights.push(`${name} ${Math.round(weight / 1024)} KB (page ${Math.round(gzipSync(html).length / 1024)} KB gzip)`);
   }
+  // Not a letter of Cyrillic on the English page: not in the text, the alt texts, the JSON-LD or the script's words.
   if (lang === "en") {
-    const shown = html.replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<style\b[\s\S]*?<\/style>/g, "");
-    const cyrillic = /.{0,30}[\u0400-\u04ff].{0,30}/.exec(shown);
+    const cyrillic = /.{0,30}[\u0400-\u04ff].{0,30}/.exec(html);
     if (cyrillic) fail(name, `Cyrillic: ${cyrillic[0]}`);
   }
   const data = jsonLd(name, html);
@@ -149,10 +246,17 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   for (const item of graph) for (const key of ["url", "image"]) if (item[key] && !/^https:\/\//.test(item[key])) fail(name, `${item["@id"]} ${key} is not absolute`);
 }
 
-// Every render of the island is there, in every size the page asks for.
-for (const name of RENDERS) {
-  if (!existsSync(`work/simple-pictures/${name}.webp`)) fail("work/simple-pictures", `${name}.webp is missing`);
+// Every render of the island is there, in every size the page asks for, and every piece cut out of one; every font.
+for (const name of [...RENDERS, ...Object.keys(CUTS)]) {
+  const source = CUTS[name]?.from ?? name;
+  if (!existsSync(`work/simple-pictures/${source}.webp`)) fail("work/simple-pictures", `${source}.webp is missing`);
   for (const width of widthsOf(name)) if (!existsSync(`${out}/simple/pictures/${name}-${width}.webp`)) fail("simple/pictures", `${name}-${width}.webp was not made`);
+}
+for (const name of FONTS) if (!existsSync(`assets/fonts/${name}.woff2`)) fail("assets/fonts", `${name}.woff2 is missing`);
+// The fonts' licences are named where the site names its authors.
+const credits = readFileSync("credits.html", "utf8");
+for (const [font, file] of [["Noto Serif Display", "NotoSerifDisplay-OFL.txt"], ["Geist", "Geist-OFL.txt"]]) {
+  if (!credits.includes(font) || !credits.includes(`/assets/licenses/${file}`) || !existsSync(`assets/licenses/${file}`)) fail("credits.html", `no licence of ${font}`);
 }
 
 try { JSON.parse(/>([\s\S]*)<\/script>/.exec(rootJsonLd())[1]); } catch (error) { fail("index.html", `JSON-LD: ${error.message}`); }
@@ -175,7 +279,9 @@ for (const bot of ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Clau
 }
 if (!robots.includes(`Sitemap: ${SITE}/sitemap.xml`)) fail("robots.txt", "no Sitemap");
 
+await layout();
 console.log(`${files.length} files in ${out}`);
+console.log(`first screen: ${weights.join(", ")}`);
 if (!process.argv[2]) rmSync(out, { recursive: true, force: true });
 if (problems.length) { console.log(problems.join("\n")); process.exit(1); }
 console.log("the simple mode is fine");

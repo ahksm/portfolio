@@ -63,6 +63,7 @@ function walls(map) {
   const { y, z, boards } = TOWER.wall;
   for (let x = -2; x <= 10; x += 1) map.set(x, F, z, "wa_tansu[facing=north]");
   for (const { id, x } of boards) map.set(x + 1, y, z, `wa_post_${id}[facing=north]`);
+  map.fill([1, y + 2, z + 1], [5, y + 2, z + 1], (a, b, c) => map.name(a, b, c) ?? "stone_bricks"); // the word over the boards (src/features/study.js) hangs on it
   for (const x of [1, 7]) map.fill([x, y, z], [x, y + 1, z], "wa_post[facing=north]");
   map.fill([4, y, z], [4, y + 1, z], "wa_shelf_letters[facing=north]");
   map.fill([-5, F, z], [-3, F + 2, z], "bookshelf"); map.set(-4, F + 1, z, "chiseled_bookshelf[facing=north]"); map.set(-2, y, z, "wa_shelf_books[facing=north]"); map.set(-2, y + 1, z, "wa_post[facing=north]"); map.fill([W, F, z], [W, F + 2, z], "wa_post[facing=north]");

@@ -2,7 +2,7 @@
 // portfolio. Taken into the hand, one says what is there; used (the right button, or the
 // button over the hotbar on a phone), it takes the visitor to the place, and there it opens the section.
 import { pick, t } from "../lang.js";
-import { HOUSES, MINE, TOWER, WARPS } from "../places.js";
+import { HOUSES, TOWER, WARPS } from "../places.js";
 import { progress } from "../progress.js";
 import { settings } from "../settings.js";
 
@@ -48,12 +48,10 @@ export function travel(game) {
   if (asked) window.history.replaceState(null, "", window.location.pathname + window.location.search);
   game.on("entered", () => { if (wanted) { go(wanted); wanted = null; } });
 
-  // Two advancements for getting somewhere: to the top of the tower, and through the hole in the plaza.
-  const [from, to] = MINE.hole;
+  // An advancement for getting somewhere: to the top of the tower.
   game.onTick(() => {
     const { x, y, z } = player.pos;
     if (Math.abs(y - TOWER.feet[1]) < 2 && Math.hypot(x - TOWER.feet[0], z - TOWER.feet[2]) < 7) gui.award("tower");
-    if (!player.flying && y < from[1] - 1.5 && y > from[1] - 6 && x > from[0] - 0.5 && x < to[0] + 0.5 && z > from[2] - 0.5 && z < to[2] + 0.5) gui.award("hole");
   });
 
   const hint = (name) => t(`travel.${name}${game.isTouch ? ".touch" : ""}`);

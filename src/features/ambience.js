@@ -96,8 +96,9 @@ export function ambience(game) {
     if (ticks % 5 === 0) { measure(); lookAround(); audio.setSpace(space); }
 
     const { pos, vel } = player;
+    // Under water is where the camera is (inside.js, so F5 counts too); the head only before it has started.
     const head = world.nameAt(Math.round(pos.x), Math.round(pos.y + 1.6), Math.round(pos.z)) ?? "";
-    const wet = /^(water|bubble_column|kelp|seagrass)/.test(head);
+    const wet = game.inside ? game.inside.now === "water" : /^(water|bubble_column|kelp|seagrass)/.test(head);
     if (wet !== under) { under = wet; audio.play(under ? "underwater_enter" : "underwater_exit"); }
     level("underwater", "ambient.underwater.loop", under ? 0.65 : 0);
 

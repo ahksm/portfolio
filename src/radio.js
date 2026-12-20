@@ -186,7 +186,11 @@ export function radio(game, { link, local = (text) => text }) {
     listed = key;
     if (fresh) {
       list.replaceChildren(...tracks.map((track, i) => {
-        const row = el("button", { type: "button", className: "radio-row" }, el("span", { className: "radio-n", textContent: String(i + 1) }),
+        // A small cover in every row, loaded when the row scrolls into sight (100x100 is Yandex's smaller size of the same picture).
+        const thumb = cover("radio-row-cover");
+        thumb.loading = "lazy";
+        if (track.cover) thumb.src = track.cover.replace("/200x200", "/100x100"); else thumb.classList.add("blank");
+        const row = el("button", { type: "button", className: "radio-row" }, el("span", { className: "radio-n", textContent: String(i + 1) }), thumb,
           el("span", { className: "radio-row-name", textContent: local(track.artists ? `${track.title} — ${track.artists}` : track.title) }),
           playable(track) ? null : el("span", { className: "radio-none", textContent: pick(TEXT.none) }));
         row.disabled = !playable(track);

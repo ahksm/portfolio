@@ -1143,6 +1143,10 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .radio-row.now .radio-n::before { content: "♪ "; }
 .radio-row:disabled { color: #6a6a6a; cursor: default; background: none; }
 .radio-n { flex: none; min-width: 2.2em; color: #777; text-align: right; }
+.radio-row { align-items: center; }
+.radio-row-cover { flex: none; width: 32px; height: 32px; object-fit: cover; background: #1a1a1a; box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a3a3a; }
+.radio-row-cover.blank { visibility: hidden; }
+.radio-row:disabled .radio-row-cover { opacity: 0.45; filter: grayscale(1); }
 .radio-row-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .radio-none { flex: none; color: #6a6a6a; }
 .radio footer { flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 2px solid rgba(255, 255, 255, 0.12); }

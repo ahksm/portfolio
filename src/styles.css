@@ -467,6 +467,9 @@ button.cell { cursor: pointer; }
 .touch .chest.small:not(.upright) button.cell:not(.armed)::after { inset: calc(var(--px) * -1) calc(var(--px) * -1) calc(var(--px) * -10); }
 .touch .chest.small:not(.upright) button.cell.low:not(.armed)::after { inset: calc(var(--px) * -10) calc(var(--px) * -1) calc(var(--px) * -1); }
 .chest.upright { left: calc(var(--cx) - var(--px) * 61); width: calc(var(--px) * 122); }
+/* Upright the chest has as many rows as it needs (--rows, src/features/compass.js): 17 for the title, 18 a row, 7 for the edge. */
+.chest.small.upright { height: calc(var(--px) * (24 + var(--rows, 3) * 18)); }
+.touch .chest.small.upright { top: max(calc(var(--cy) - var(--px) * (12 + var(--rows, 3) * 9) - 80px), 8px + var(--top)); }
 .chest.upright::before, .chest.upright::after { content: none; }
 .chest .part { position: absolute; left: calc(var(--px) * var(--left)); top: calc(var(--px) * var(--top)); width: calc(var(--px) * 61); height: calc(var(--px) * var(--height)); background: url(../assets/minecraft/textures/gui/container/generic_54.png) calc(var(--px) * var(--x) * -1) calc(var(--px) * var(--y) * -1) / calc(var(--px) * 256); }
 .chest-cross { position: absolute; z-index: 2; right: calc(var(--px) * -2); top: calc(var(--px) * -2); width: max(44px, var(--px) * 16); height: max(44px, var(--px) * 16); background: url(../assets/minecraft/textures/gui/sprites/widget/cross_button.png) calc(100% - var(--px) * 4) calc(var(--px) * 4) / calc(var(--px) * 14) no-repeat; }
@@ -1576,3 +1579,24 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .build-row .build-like { color: #ff8a8a; text-shadow: var(--px) var(--px) 0 #3f1f1f; } /* the heart of the likes */
 .build-more, .build-confirm .button { display: block; margin: calc(var(--px) * 4) auto; }
 .build-confirm { text-align: center; padding: calc(var(--px) * 8); }
+
+/* The pictures of the Montix house (src/features/pictures.js): a grid of small ones, and one large, living or still. */
+.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--px) * 74), 1fr)); gap: calc(var(--px) * 3); width: min(var(--px) * 400, 100%); padding: calc(var(--px) * 4); align-content: start; }
+.pic-card { display: flex; flex-direction: column; gap: calc(var(--px) * 2); min-width: 0; padding: calc(var(--px) * 2); background: rgba(0, 0, 0, 0.44); }
+.pic-thumb { display: block; padding: 0; border: calc(var(--px) * 2) solid #3a2817; background: #dbd1bd; cursor: pointer; aspect-ratio: 1; }
+.pic-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pic-thumb:hover, .pic-thumb:focus-visible { border-color: #ffffa0; outline: none; }
+.pic-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-align: left; min-height: 2.4em; }
+.pic-meta { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--px) * 2); min-width: 0; }
+.pic-meta .build-by { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.pic-meta .button { flex: none; width: auto; padding: 0 calc(var(--px) * 4); }
+.pic-empty, .pic-more { grid-column: 1 / -1; }
+.pic-view { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 4); width: min(var(--px) * 300, 100%); }
+.pic-view p, .pic-view h2 { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pic-view h2 { font: inherit; }
+.pic-large { position: relative; overflow: hidden; width: min(var(--px) * 220, 100%, 52vh); aspect-ratio: 1; border: calc(var(--px) * 3) solid #3a2817; background: #dbd1bd; }
+.pic-large img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pic-large.living img { animation: pic-drift 26s ease-in-out infinite alternate; }
+.pic-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@keyframes pic-drift { from { transform: scale(1.02) translate(0.8%, 0.6%); } to { transform: scale(1.09) translate(-1.2%, -0.8%); } }
+@media (prefers-reduced-motion: reduce) { .pic-large.living img { animation: none; } }

@@ -159,7 +159,7 @@ export default function wa(map) {
   define("brush_rack", [box([0, 12.6, 0], [16, 13.8, 3], "dark"), ...[[1, 0, "ink"], [3.6, 1.6, "linen"], [6.2, -1, "ink"], [8.8, 2, "rust"], [11.4, 0.4, "linen"], [13.8, 2.6, "ink"]].flatMap(([x, y, tip]) => [box([x + 0.4, y + 4, 1.2], [x + 1.2, 12.6, 2], "oak"), box([x, y + 2.8, 0.9], [x + 1.6, y + 4.2, 2.3], "black"), box([x + 0.1, y, 1], [x + 1.5, y + 2.8, 2.2], tip)])]);
   define("scroll_rack", [box([0, 0, 0], [16, 16, 1], "dark"), box([0, 0, 1], [1, 16, 12], "dark"), box([15, 0, 1], [16, 16, 12], "dark"), ...[0, 5.2, 10.4, 15].map((y) => box([1, y, 1], [15, y + 1, 12], "dark")),
     ...[[1.6, 1], [5, 1], [8.4, 1], [3.2, 6.2], [6.6, 6.2], [11.4, 6.2], [1.6, 11.4], [8, 11.4], [11.4, 11.4]].flatMap(([x, y], i) => [box([x, y, 2], [x + 3, y + 3, 12 + ((i * 5) % 3) * 0.6], i % 4 === 2 ? "linen" : "paper"), box([x + 1, y + 1, 11], [x + 2, y + 2, 13.8 + ((i * 5) % 3) * 0.6], "dark"), box([x - 0.05, y - 0.05, 7], [x + 3.05, y + 3.05, 8], ["red", "indigo", "moss"][i % 3])])]);
-  // Tubs of dye, and the cloth that has been in them, three blocks long over a pole of bamboo.
+  // Tubs of dye, and the cloth that has been in them, three blocks long (or one, _short) over a pole of bamboo.
   for (const [name, colour] of [["indigo", "indigo"], ["plum", "plum"], ["teal", "teal"], ["rust", "rust"]]) define(`vat_${name}`, [
     box([1, 0, 1], [15, 1, 15], "spruce"), box([0.6, 0, 0.6], [15.4, 15, 2.2], "spruce"), box([0.6, 0, 13.8], [15.4, 15, 15.4], "spruce"), box([0.6, 0, 2.2], [2.2, 15, 13.8], "spruce"), box([13.8, 0, 2.2], [15.4, 15, 13.8], "spruce"), box([2.2, 1, 2.2], [13.8, 14, 13.8], colour), ...[[[0.4, 15, 0.4], [15.6, 16, 2]], [[0.4, 15, 14], [15.6, 16, 15.6]], [[0.4, 15, 2], [2, 16, 14]], [[14, 15, 2], [15.6, 16, 14]]].map(([a, b]) => box(a, b, "oak")),
     ...[2.4, 10.4].map((y) => box([0.2, y, 0.2], [15.8, y + 1.2, 15.8], "black")), ...(name === "plum" || name === "teal" ? [turned(box([7, 13.6, 3], [8, 14.6, 23], "oak"), "x", -22.5, [8, 14, 8])] : [])
@@ -169,6 +169,8 @@ export default function wa(map) {
     define(`cloth_banner_silk_${name}_top`, [box([0, 12.4, 7.1], [16, 14.2, 8.9], "bamboo"), silk(1.6, 12.8, colour, 0, 14.6), silk(1.6, 12.8, colour, 4, 14.6, 8.4), box([1.6, 14.2, 7.7], [14.4, 14.8, 8.9], colour)]);
     define(`cloth_banner_silk_${name}`, [silk(1.6, 12.8, colour, 0, 16), ...[[3, 11], [8.6, 12.6], [5.6, 6], [11, 5], [3.4, 1.4], [8.4, 1]].map(([x, y]) => box([x, y, 7.55], [x + 1.7, y + 1.7, 8.35], mark))]);
     define(`cloth_banner_silk_${name}_end`, [silk(1.6, 12.8, colour, 1, 16), box([1.6, 4.6, 7.6], [14.4, 5.6, 8.3], mark), box([1.6, 2.2, 7.6], [14.4, 3.8, 8.3], mark)]);
+    // One block long, pole and hem in one: for a room where a long cloth would hide what hangs behind it.
+    define(`cloth_banner_silk_${name}_short`, [box([0, 12.4, 7.1], [16, 14.2, 8.9], "bamboo"), silk(1.6, 12.8, colour, 1, 14.6), silk(1.6, 12.8, colour, 6, 14.6, 8.4), box([1.6, 14.2, 7.7], [14.4, 14.8, 8.9], colour), box([1.6, 4.6, 7.6], [14.4, 5.6, 8.3], mark), box([1.6, 2.2, 7.6], [14.4, 3.8, 8.3], mark)]);
   }
   define("string_bamboo", [box([0, 12.4, 7.1], [16, 14.2, 8.9], "bamboo"), box([7, 12.2, 6.9], [7.8, 14.4, 9.1], "oak")]);
   // Pictures as flat pieces of colour, [x, y, width, height, colour], 0..12 wide and 0..10 high: the mountain, the wave, the bridge in rain, the moon.

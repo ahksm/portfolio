@@ -57,6 +57,7 @@ const PLACES = [
   ["garden", words("источник", "онсен", "лис", "горяч", "сад[уае]?" + E, "onsen", "hot spring", "spring", "garden", "fox")],
   ["spawn", words("спавн", "спаун", "начал[оау]" + E, "spawn")],
   ["owner", words("ёлк", "елк", "akasym", "акасым", "касым", "хозя", "автор", "владел", "yolk", "tree", "owner")],
+  ["montix", words("картин", "рису", "рисова", "нарису", "нарисова", "монтикс", "kartin", "risu", "risova", "montix", "pictures?", "drawing", "draw" + E, "paint")],
   ["projects", words("проект", "дом(?:а|ам|ов|ик|ики)?" + E, "площад", "proekt", "project", "houses", "plaza")]
 ];
 // What a place is called in a line where the name of its section would sound odd ("Teleport: About Me").

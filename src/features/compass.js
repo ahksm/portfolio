@@ -90,14 +90,17 @@ export function compass(game) {
     const place = (warp) => ({ icon: warp.icon, lines: () => about(warp), run: () => go(warp.id) });
     const random = { icon: "ender_pearl", lines: () => [{ text: pick(TEXT.random), colour: "pink" }, { text: pick(TEXT.randomText) }, { text: pick(isTouch ? TEXT.goTouch : TEXT.go), colour: "yellow" }], run: () => go("random") };
     const games = WARPS.filter((w) => w.game).map(place), quiet = WARPS.filter((w) => !w.section && !w.game && !w.secret && w.id !== "spawn").map(place); // places that are just nice
-    if (upright) [...WARPS.filter((w) => w.section).map(place), place(WARPS.find((w) => w.id === "spawn")), ...quiet, random, ...games].forEach((cell, i) => cells.set(i, cell));
+    const column = upright ? [...WARPS.filter((w) => w.section).map(place), place(WARPS.find((w) => w.id === "spawn")), ...quiet, random, ...games] : [];
+    // Six in a row leave too few cells in three rows for every place: upright, the chest grows a row (the game's picture has six).
+    const rows = upright ? Math.min(6, Math.max(3, Math.ceil(column.length / wide))) : 3;
+    if (upright) column.forEach((cell, i) => cells.set(i, cell));
     else {
       PORTFOLIO.forEach((id, i) => cells.set(1 + i, place(WARPS.find((w) => w.id === id))));
       games.slice(0, 8).forEach((cell, i) => cells.set(18 + [0, 1, 2, 3, 5, 6, 7, 8][i], cell));
       quiet.forEach((cell, i) => cells.set(13 + i, cell));
       cells.set(22, random);
     }
-    const size = upright ? 18 : 27; // of the chest
+    const size = rows * wide; // of the chest
     for (let i = 0; i < size; i += 1) if (!cells.has(i)) cells.set(i, { icon: "block/gray_stained_glass", pane: true });
     game.things?.pocket.forEach(({ id, count }, i) => cells.set(27 + i, { icon: ITEMS[id].icon, count, lines: () => [{ text: pick(ITEMS[id]), colour: "white" }, { text: pick(TEXT.carry) }] }));
     game.hotbar.forEach((thing, i) => {
@@ -107,10 +110,11 @@ export function compass(game) {
     });
 
     const grid = el("div", { className: `chest ${small ? "small" : ""} ${upright ? "upright" : ""}` }, el("h2", { textContent: pick(TEXT.title) }), small ? "" : el("p", { textContent: pick(TEXT.inventory) }));
+    grid.style.setProperty("--rows", rows);
     const show = (cell, node, event) => { if (cell.lines) tooltip.show(cell.lines(), event ? { x: event.clientX, y: event.clientY } : node, small && grid); };
     for (let i = 0; i < (small ? size : isTouch ? 54 : 63); i += 1) {
       const cell = cells.get(i), name = cell?.lines?.().slice(0, 2).map(({ text }) => text).join(". ") ?? "";
-      const row = Math.floor(i / wide), top = row < 3 ? 18 + row * 18 : row < 6 ? 86 + (row - 3) * 18 - 1 : 143; // as in the picture: 3 rows, the bag, the hotbar
+      const row = Math.floor(i / wide), top = upright || row < 3 ? 18 + row * 18 : row < 6 ? 86 + (row - 3) * 18 - 1 : 143; // as in the picture: 3 rows, the bag, the hotbar
       // Cells without a use are there for the eye only.
       const node = el(cell?.run ? "button" : "span", { className: `cell ${cell?.pane ? "pane" : row === 2 ? "low" : ""}`, ...(cell?.run ? { type: "button", ariaLabel: name } : {}) });
       node.style.setProperty("--x", 8 + (i % wide) * 18); node.style.setProperty("--y", top);
@@ -144,10 +148,11 @@ export function compass(game) {
     grid.tabIndex = -1;
     if (isTouch) {
       // As large as the screen allows, with whole pixels.
-      const dots = window.devicePixelRatio || 1, scale = Math.min(3, (window.innerWidth - 8) / (upright ? 123 : 177), (window.innerHeight - 24) / (small ? 78 : 168));
+      const dots = window.devicePixelRatio || 1, scale = Math.min(3, (window.innerWidth - 8) / (upright ? 123 : 177), (window.innerHeight - 24) / (upright ? 24 + rows * 18 : small ? 78 : 168));
       grid.style.setProperty("--px", `${Math.floor(scale * dots) / dots}px`);
       // The picture of the game has nine cells in a row; its two ends make a chest of six.
-      if (upright) for (const [left, top, height, x, y] of [[0, 0, 71, 0, 0], [61, 0, 71, 115, 0], [0, 71, 7, 0, 215], [61, 71, 7, 115, 215]]) {
+      const deep = 17 + rows * 18; // the title and the rows, then the lower edge of the picture
+      if (upright) for (const [left, top, height, x, y] of [[0, 0, deep, 0, 0], [61, 0, deep, 115, 0], [0, deep, 7, 0, 215], [61, deep, 7, 115, 215]]) {
         const part = el("i", { className: "part" });
         for (const [name, value] of Object.entries({ left, top, height, x, y })) part.style.setProperty(`--${name}`, value);
         grid.prepend(part);

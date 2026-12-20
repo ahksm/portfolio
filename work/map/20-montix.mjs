@@ -3,6 +3,7 @@
 // which was of gold, the stones are left; cloth is dyed there.
 import { tatami } from "./01-wa.mjs";
 import { chance } from "../map-lib.mjs";
+import { PICTURES } from "../../src/places.js";
 
 const [BLACK, RED, BLUE, GREY, PINK, YELLOW, SKY, ORANGE, WHITE] = [0, 1, 4, 7, 9, 11, 12, 14, 15]; // dyes
 const STAGES = [
@@ -38,24 +39,27 @@ export default function montix(map) {
   put(-28, 52, -17, "cup_vase"); put(-28, 50, -15, "tansu_drawers[facing=east]"); put(-28, 51, -15, "cup_dyes_b[facing=east]");
   put(-27, 50, -18, "tansu_doors[facing=east]"); put(-27, 51, -18, "cup_brushes"); 
 
-  // ---- Where the gold was: tubs of dye on the old stones, the wet cloth over a pole ----
+  // ---- Where the gold was: tubs of dye on the old stones, the wet cloth over a pole: short, under the beam, so that it does not
+  // hide the pictures of the visitors on the wall behind from the door ----
   map.fill([-22, 51, -19], [-18, 54, -14], (x, y, z) => (/purple/.test(map.name(x, y, z) ?? "") ? null : undefined));
   for (const [x, z, what] of [[-21, -18, "vat_indigo"], [-19, -18, "vat_teal[facing=east]"], [-21, -16, "vat_plum[facing=west]"], [-19, -16, "vat_rust"], [-20, -18, "smooth_stone_slab"], [-20, -16, "smooth_stone_slab"], [-21, -17, "smooth_stone_slab"], [-19, -17, "smooth_stone_slab"], [-20, -17, "smooth_stone"]]) put(x, 50, z, what);
-  [["indigo", -21], ["plum", -20], ["teal", -19]].forEach(([dye, x]) => { put(x, 54, -17, `cloth_banner_silk_${dye}_top`); put(x, 53, -17, `cloth_banner_silk_${dye}`); put(x, 52, -17, `cloth_banner_silk_${dye}_end`); });
+  [["indigo", -21], ["plum", -20], ["teal", -19]].forEach(([dye, x]) => put(x, 54, -17, `cloth_banner_silk_${dye}_short`));
   for (const x of [-22, -18]) put(x, 54, -17, "string_bamboo");
   put(-20, 51, -17, "cup_dyes_c"); put(-20, 51, -15, "cup_towels");
 
   // ---- The far corner: an easel with a half painted picture, prints drying over it ----
   put(-20, 50, -25, "easel[facing=south]"); put(-20, 50, -24, "stool"); put(-21, 50, -24, "cup_dyes_b"); put(-19, 50, -24, "cup_spots"); put(-21, 50, -23, "cup_spots[facing=east]");
   const dry = (y, z, from, names) => names.forEach((name, i) => put(from + i, y, z, name ? `string_print_${name}` : "string_bare"));
-  dry(53, -24, -21, ["mountain", null, "wave", "sketch", null, "moon", "crane"]);
   dry(53, -13, -22, ["crane", "sketch", null, "mountain", "wave"]);
 
-  // ---- The other wall: finished work on scrolls ----
-  put(-16, 52, -25, "cloth_banner_scroll_mountain[facing=south]"); put(-14, 52, -23, "cloth_banner_scroll_branch[facing=south]");
+  // ---- The other wall: the pictures of the visitors hang there in frames (src/features/pictures.js); the line of prints that
+  // dried across this end of the room went to make room for them ----
   put(-16, 50, -25, "tansu_drawers[facing=south]"); put(-16, 51, -25, null); put(-17, 50, -26, "andon");
   put(-14, 50, -23, "bonsai[facing=south]"); put(-13, 50, -22, "tansu_doors[facing=south]"); put(-13, 51, -22, "cup_tea[facing=south]");
   put(-12, 50, -19, "loom[facing=west]"); put(-12, 51, -19, "cup_towels[facing=west]");
+
+  // ---- Where one asks for a picture: a lectern before the altar, its reader facing the wall of pictures ----
+  { const [x, y, z] = PICTURES.lectern; put(x, y, z, "lectern[facing=south,has_book=true]"); }
 
   // ---- The store at the narrow end ----
   for (const x of [-22, -21, -20]) { put(x, 50, -11, "scroll_rack[facing=north]"); if (x !== -20) put(x, 51, -11, "scroll_rack[facing=north]"); }

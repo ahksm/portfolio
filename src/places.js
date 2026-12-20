@@ -144,8 +144,6 @@ export const stationOf = (portfolio, { job, project }) => {
 // The signs that warn of the hole: block and the side one reads them from.
 export const NOTICES = [[-12, 50, 12, "north"], [-12, 50, 14, "west"]];
 
-// The straight way down from the plaza to the station (work/map/88-descent.mjs): a small board nailed to the beam of its gate.
-export const DESCENT = { feet: [2, 49.5, -9], sign: { at: [3.38, 54, -9], width: 1.6, height: 0.5, yaw: 90 } };
 // Signposts where the ways part, as they stand in a street: a post with arrows and a lamp on top (work/map/88-guides.mjs).
 // at: the block of the post's foot. Every arrow: to: a place of WARPS, yaw: where its point looks (0 south, 90 west, 180 north,
 // 270 east, or half way between), up: its lower edge above the ground, long: from the middle of the post to the point.

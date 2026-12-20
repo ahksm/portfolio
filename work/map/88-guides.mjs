@@ -1,8 +1,8 @@
 // Signposts where the ways part, as they stand in a street: a slim post in a foot of stone, arrows of wood that point where
 // one goes, a small paper lamp under a roof on top. GUIDES in src/places.js says where and what; src/features/guides.js writes
-// on both faces of every arrow and makes it lead there. Also the small board nailed to the gate over the stair into the mine.
+// on both faces of every arrow and makes it lead there.
 // Names decide behaviour (src/world.js): guide_ lets the snow through, guide_sign_ is walked through and not aimed at, guide_lamp_ shines.
-import { ARROW, DESCENT, GUIDES } from "../../src/places.js";
+import { ARROW, GUIDES } from "../../src/places.js";
 
 const SIDES = ["down", "up", "north", "south", "west", "east"];
 const T = { post: "stripped_dark_oak_log", roof: "dark_oak_planks", board: "stripped_spruce_log", stone: "polished_andesite", paper: "bone_block_side", snow: "snow" };
@@ -88,11 +88,5 @@ export default function guides(map) {
     for (const { cell, parts } of arrows.values()) put("guide_sign", cell, parts);
   }
 
-  // ---- The board over the stair into the mine: nailed to the west face of the beam of its gate, in a dark frame ----
-  const { at: [bx, by, bz], width, height } = DESCENT.sign, beam = Math.round(bx) + 0.5, w = width / 2 + 1.5 * P, h = height / 2 + 1.5 * P;
-  put("guide_sign", [Math.round(bx), Math.round(by), Math.round(bz)], [
-    { from: [beam - P, by - h, bz - w], to: [beam, by + h, bz + w], texture: "post" },
-    { from: [beam - 2 * P, by - h + P, bz - w + P], to: [beam - P, by + h - P, bz + w - P], texture: "board", along: "z" }
-  ]);
   console.log(`  ${GUIDES.length} signposts with ${GUIDES.reduce((n, g) => n + g.arrows.length, 0)} arrows`);
 }

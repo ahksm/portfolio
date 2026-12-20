@@ -33,13 +33,13 @@ const BLOCK = new Set(["address", "article", "aside", "div", "dl", "figure", "fo
 function wellFormed(name, html) {
   const stack = [];
   const text = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, "<$1></$1>");
-  for (const [, close, tag] of text.matchAll(/<(\/?)([a-zA-Z][\w-]*)[^>]*>/g)) {
+  for (const [, close, tag, closed] of text.matchAll(/<(\/?)([a-zA-Z][\w-]*)[^>]*?(\/?)>/g)) {
     const lower = tag.toLowerCase();
     if (lower === "html" && !close && stack.length) fail(name, "a second <html>");
     if (close) {
       const open = stack.pop();
       if (open !== lower) { fail(name, `</${lower}> closes <${open}>`); return; }
-    } else if (!VOID.has(lower)) {
+    } else if (!VOID.has(lower) && !closed) { // the shapes of an <svg> close themselves: <path ... />
       if (BLOCK.has(lower) && stack.at(-1) === "p") fail(name, `<${lower}> inside <p>`);
       stack.push(lower);
     }

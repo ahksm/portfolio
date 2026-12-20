@@ -34,7 +34,9 @@ const MADE = { "/simple/": "simple/index.html", "/en/simple/": "en/simple/index.
 async function made(path) {
   const { pictureSource, simpleFiles } = await import(`./work/simple-site.mjs?${Date.now()}`);
   const picture = (slug) => (pictureSource(slug) ? `/${pictureSource(slug)}` : "");
-  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", picture, resume: "/assets/portfolio/resume.pdf" })[path];
+  const island = (name) => `/work/simple-pictures/${name}.webp`; // one size of every render: the build makes the others
+  const tex = (path) => `/assets/minecraft/textures/${path}.png`;
+  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", tex, picture, island, resume: "/assets/portfolio/resume.pdf" })[path];
 }
 
 createServer((request, response) => {

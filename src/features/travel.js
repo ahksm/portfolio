@@ -2,7 +2,7 @@
 // portfolio. Taken into the hand, one says what is there; used (the right button, or the
 // button over the hotbar on a phone), it takes the visitor to the place, and there it opens the section.
 import { pick, t } from "../lang.js";
-import { MINE, TOWER, WARPS } from "../places.js";
+import { HOUSES, MINE, TOWER, WARPS } from "../places.js";
 import { progress } from "../progress.js";
 import { settings } from "../settings.js";
 
@@ -39,6 +39,14 @@ export function travel(game) {
     if (slot >= 0) game.selectSlot(slot); else gui.title("", pick(warp.name), { in: 4, stay: 45, out: 12 });
   }
   game.travel = { to: go, isNear, warps: WARPS };
+
+  // An address like /#tp=genesis (the simple page links to them): once in the world, straight there. Only a place of /tp
+  // or the door of a project's house; anything else is ignored. The address is cleaned at once, so a reload stays put.
+  const asked = /^#tp=([a-z]+)$/.exec(window.location.hash)?.[1];
+  const house = HOUSES.find(({ project }) => project === asked && project !== "yours");
+  let wanted = WARPS.find((w) => w.id === asked && !w.secret) ?? (house && { ...house.door, id: house.project, name: game.portfolio?.projects.find(({ slug }) => slug === asked)?.title });
+  if (asked) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  game.on("entered", () => { if (wanted) { go(wanted); wanted = null; } });
 
   // Two advancements for getting somewhere: to the top of the tower, and through the hole in the plaza.
   const [from, to] = MINE.hole;

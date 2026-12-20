@@ -212,26 +212,40 @@ export function watchlist(game) {
   mesh.visible = false;
   game.hang(mesh, screen.at[1]);
 
-  // The beam of the projector, from the port of the booth to the screen: faint light that adds itself to what is behind it,
-  // brighter at the lens, a little unsteady as a lamp in a projector is.
+  // The beam of the projector, from the port of the booth to the screen: faint warm light that adds itself to what is behind
+  // it. Each of the four sides fades towards its edges and the whole towards the screen, so that it reads as light in dusty
+  // air and not as a sheet of glass; it trembles a little, as the lamp of a projector does.
   const beam = (() => {
-    const [lx, ly, lz] = lens, half = [screen.width / 2, screen.height / 2], x = screen.at[0] + 0.03, r = 0.07;
-    const near = [[ly - r, lz - r], [ly - r, lz + r], [ly + r, lz + r], [ly + r, lz - r]].map(([y, z]) => [lx, y, z]);
+    const [lx, ly, lz] = lens, half = [screen.width / 2, screen.height / 2], x = screen.at[0] + 0.03, r = 0.06;
+    const near = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([v, h]) => [lx, ly + v * r, lz + h * r]);
     const far = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([v, h]) => [x, screen.at[1] + v * half[1], screen.at[2] + h * half[0]]);
-    const position = [], color = [], lit = [0.11, 0.1, 0.08], dim = [0.022, 0.02, 0.016];
+    const position = [], spot = []; // spot: across a side 0..1, along the beam 0 at the lens .. 1 at the screen
     for (let i = 0; i < 4; i += 1) {
       const j = (i + 1) % 4;
-      for (const [p, c] of [[near[i], lit], [far[i], dim], [far[j], dim], [near[i], lit], [far[j], dim], [near[j], lit]]) { position.push(...p); color.push(...c); }
+      for (const [p, s] of [[near[i], [0, 0]], [far[i], [0, 1]], [far[j], [1, 1]], [near[i], [0, 0]], [far[j], [1, 1]], [near[j], [1, 0]]]) { position.push(...p); spot.push(...s); }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
-    const cone = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    geometry.setAttribute("spot", new THREE.Float32BufferAttribute(spot, 2));
+    const cone = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+      uniforms: { strength: { value: 1 } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */`
+        attribute vec2 spot; varying vec2 vSpot;
+        void main() { vSpot = spot; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */`
+        uniform float strength; varying vec2 vSpot;
+        void main() {
+          float across = sin(3.14159 * vSpot.x), along = mix(1.0, 0.18, sqrt(vSpot.y));
+          gl_FragColor = vec4(vec3(1.0, 0.9, 0.72) * 0.07 * strength * across * across * along, 1.0);
+          #include <colorspace_fragment>
+        }`
+    }));
     cone.visible = false;
     cone.renderOrder = 3;
     return game.hang(cone, ly);
   })();
-  game.onFrame?.(() => { if (beam.visible) beam.material.opacity = 0.85 + Math.sin(performance.now() / 47) * 0.05 + Math.sin(performance.now() / 113) * 0.06; });
+  game.onFrame?.(() => { if (beam.visible) beam.material.uniforms.strength.value = 0.9 + Math.sin(performance.now() / 47) * 0.04 + Math.sin(performance.now() / 113) * 0.06; });
 
   // Posters in their frames: on the front and on the wall to the lane what is being watched, in the lobby what is planned.
   // A poster's picture is used where its site lets a page paint it (CORS); else one is drawn in the game's letters. Under it a

@@ -226,6 +226,12 @@ function hall(map) {
   // Beams across the ceiling, lamps on both long walls over the walk before the stage and between the first two rows.
   for (const z of [north + 2, south - 2]) for (let x = STAGE + 1; x < ROWS[2]; x += 1) put(x, TOP, z, "stripped_dark_oak_log[axis=x]");
   for (const x of [STAGE + 1, ROWS[1] - 1]) { put(x, FLOOR + 4, north, "wa_chochin_sconce[facing=south]"); put(x, FLOOR + 4, south, "wa_chochin_sconce[facing=north]"); }
+  // Drapes on the long walls, as in a theatre: a valance under the ceiling from the stage to the booth, curtains between the
+  // lamps. All above the head, also on the aisle and the highest row.
+  for (const [z, facing] of [[north, "south"], [south, "north"]]) {
+    for (let x = STAGE + 1; x < ROWS[2]; x += 1) put(x, TOP - 1, z, `cloth_banner_valance_rust[facing=${facing}]`);
+    for (const x of [STAGE + 2, ROWS[1]]) for (let y = FLOOR + 4; y < TOP - 1; y += 1) put(x, y, z, `cloth_banner_curtain_rust${y === FLOOR + 4 ? "_hem" : ""}[facing=${facing}]`);
+  }
   put(X1 - 1, FLOOR + 4, AISLE[1], "wa_shoji_lit_exit[facing=west]"); // over the exit, inside
 }
 
@@ -242,6 +248,7 @@ function booth(map) {
   // Inside: the projector at the port, reels and tins of film, a stool, a lamp.
   put(front + 1, BOOTH + 1, pz, "wa_projector[facing=west]");
   put(front + 1, BOOTH + 1, pz - 2, "wa_reel[facing=west]"); put(front + 1, BOOTH + 1, pz + 2, "wa_reel[facing=west]");
+  put(front + 1, TOP, pz, "lantern[hanging=true]"); // over the projector
   put(X1 - 1, BOOTH + 1, pz - 1, "cup_film_cans"); put(X1 - 1, BOOTH + 1, pz + 1, "wa_stool"); put(X1 - 1, BOOTH + 1, south, "wa_andon");
 }
 
@@ -267,6 +274,21 @@ function lobby(map) {
   // A clock on the wall, lanterns under the ceiling.
   put(X1 - 1, FLOOR + 4, Z1 - 1, "wa_clock_a[facing=west]");
   for (const [x, z] of [[X0 + 3, WALL + 1], [DOOR0, Z1], [DOOR1, WALL + 1]]) put(x, LOBBY - 1, z, "wa_chochin_red");
+  // So that the small lobby is not a dark box: oak under the feet, a ceiling of light boards between dark battens (a beam over
+  // the step into the porch), light panels on the walls above the head, where they cover no door, poster or thing.
+  const inside = (x, z) => z > WALL && z < FRONT && (z < Z1 ? x > X0 && x < X1 : x > PX0 && x < PX1);
+  const WALLS = /^(dark_oak_planks|stripped_dark_oak_log|mud_bricks|andesite)/;
+  const AWAY = [[0, -1, "south"], [0, 1, "north"], [-1, 0, "east"], [1, 0, "west"]]; // where the wall is, where a panel on it faces
+  for (let x = X0 + 1; x < X1; x += 1) for (let z = WALL + 1; z < FRONT; z += 1) {
+    if (!inside(x, z)) continue;
+    put(x, FLOOR, z, "oak_planks");
+    put(x, LOBBY, z, z === Z1 ? "stripped_dark_oak_log[axis=x]" : (x - X0) % 3 === 0 ? "stripped_dark_oak_log[axis=z]" : "birch_planks");
+    for (let y = FLOOR + 3; y <= FLOOR + 4; y += 1) {
+      if (map.name(x, y, z) || /^board_/.test(map.name(x, y - 1, z) ?? "")) continue;
+      const wall = AWAY.find(([dx, dz]) => !inside(x + dx, z + dz) && WALLS.test(map.name(x + dx, y, z + dz) ?? ""));
+      if (wall) put(x, y, z, `wa_panel_light[facing=${wall[2]}]`);
+    }
+  }
 }
 
 // ---- The yard: level with the floor, stepping stones to the door, the cherry with a bench and a stone lantern under it ----

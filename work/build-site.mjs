@@ -79,7 +79,7 @@ for (const [, dir, start] of source.matchAll(/`((?:block|item|gui|entity|environ
 for (const [, kind, name] of source.matchAll(/["'`](block|item):(\w+)["'`]/g)) refs.add(`${kind}/${name}`);
 for (const [, path] of [source, css, ...Object.values(pages)].join("\n").matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
 for (const file of readdirSync(`${from}/textures/entity/banner`)) refs.add(`entity/banner/${file.replace(/\.png$/, "")}`);
-for (const path of SIMPLE_TEXTURES) refs.add(path); // the item icons, frames and ground of the simple page
+for (const path of SIMPLE_TEXTURES) refs.add(path); // the block of snowy grass on the simple page's doors
 
 const absent = [];
 for (const ref of refs) {

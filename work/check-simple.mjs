@@ -98,6 +98,7 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   // Every address of this site leads to a file.
   for (const [, href] of html.matchAll(/(?:href|src)="(\/[^"]*)"/g)) if (!exists(href)) fail(name, `${href} is missing`);
   for (const [, href] of html.matchAll(/url\((\/[^)]+)\)/g)) if (!exists(href)) fail(name, `${href} is missing`);
+  for (const [, set] of html.matchAll(/srcset="([^"]*)"/g)) for (const [href] of set.split(", ").map((part) => part.split(" "))) if (href.startsWith("/") && !exists(href)) fail(name, `${href} is missing`);
   // The watchlist, right before the contacts: every title of data/watchlist.json with its poster and link.
   const watch = /<section id="watchlist"[\s\S]*?<\/section>(?=\s*<section id="contact")/.exec(html)?.[0] ?? "";
   if (!watch) fail(name, "the watchlist is not right before the contacts");

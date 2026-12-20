@@ -183,7 +183,7 @@ export const TEXTURES = [...new Set([...Object.values(ICONS), ...ORE_ITEMS, GROU
 // Every render of work/simple-pictures/ and the widths the build makes of it.
 // hero-*-close: the island near, 4:3, for phones and most desktops; hero-*-wide: with the sky around it, for very wide screens.
 export const RENDERS = [...["day", "night"].flatMap((time) => [`hero-${time}-wide`, `hero-${time}-close`]), ...PLACES.flatMap((place) => (place.one ? [placePicture(place)] : LANGS.map((lang) => placePicture(place, lang))))];
-export const widthsOf = (name) => (name.endsWith("-wide") ? [1280, 1920, 2400] : name.endsWith("-close") ? [600, 900, 1200] : [480, 720, 960]);
+export const widthsOf = (name) => (name.endsWith("-wide") ? [1280, 1920, 2400] : name.endsWith("-close") ? [600, 900, 1200, 1800] : [480, 720, 960]);
 const PROJECT_WIDTHS = [720, 1080]; // the pictures of the projects, 3:2
 
 // The clock of the island and the level, in the words of src/features/signs.js and src/panels.js.
@@ -258,7 +258,7 @@ h1, h2, .mc { font-family: "Minecraft", ui-monospace, monospace; font-weight: no
 /* ---- The island and who he is ---- */
 /* The words on the left on the page's own colour, the island in a box beside them that starts where the words end, with a
    soft seam: words over the picture were hard to read wherever the island reached under them. */
-.hero { --left: max(24px, 50% - 560px); --text: 540px; position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(500px, 42vw, 700px); overflow: hidden; }
+.hero { --left: max(24px, 50% - 560px); --text: 580px; position: relative; isolation: isolate; display: flex; align-items: center; min-height: clamp(500px, 42vw, 700px); overflow: hidden; }
 .hero picture { position: absolute; top: 0; right: 0; bottom: 0; left: calc(var(--left) + var(--text) - 40px); z-index: -1; background: #b9cfe6; }
 .hero .bg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
 .hero picture::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(var(--veil)) 0, rgb(var(--veil) / .6) 50px, rgb(var(--veil) / 0) 170px); }

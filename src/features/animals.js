@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { between, oneOf } from "../mobs.js";
-import { ANIMALS, HOUSES, PORTAL } from "../places.js";
+import { ANIMALS } from "../places.js";
 import { light } from "../sky.js";
 
 // names: one after another for every animal of the kind; says: after a click.
@@ -21,15 +21,14 @@ const ABOUT = {
 };
 const SOUNDS = { fox: "fox_ambient", wolf: "wolf_ambient", parrot: "parrot_ambient", polar_bear: "polar_bear_ambient", polar_bear_baby: "polar_bear_ambient_baby", snow_golem: null, rabbit: "rabbit_ambient", bat: "bat_ambient", axolotl: "axolotl_idle_water", creeper: null };
 const SKINS = { rabbit: ["rabbit/white", "rabbit/white_splotched", "rabbit/brown", "rabbit/salt"], parrot: ["parrot/red_blue", "parrot/blue", "parrot/green", "parrot/yellow_blue", "parrot/grey"], wolf: ["wolf/wolf_snowy", "wolf/wolf_ashen"], axolotl: ["axolotl/lucy", "axolotl/cyan", "axolotl/blue"] };
-// Who lives where if places.ANIMALS does not know the kind yet: in front of one of the houses, so many blocks aside.
-const near = (project, x, z, roam = 4) => { const { feet } = HOUSES.find((h) => h.project === project).door; return { feet: [feet[0] + x, feet[1], feet[2] + z], roam }; };
-const MORE = [
-  { kind: "wolf", ...near("ironlab", -3, 2, 5) }, { kind: "wolf_baby", ...near("ironlab", -2, 3, 4) },
-  { kind: "rabbit", ...near("montix", 4, 4) }, { kind: "rabbit", ...near("montix", 5, 5) }, { kind: "rabbit_baby", ...near("montix", 5, 4) },
-  { kind: "parrot", ...near("yours", -4, 0, 3) }, { kind: "parrot", ...near("yours", -5, 1, 3) },
-  { kind: "polar_bear", ...near("ayalito", -3, -5, 3) }, { kind: "polar_bear_baby", ...near("ayalito", -4, -4, 3) },
-  { kind: "creeper", feet: [PORTAL.feet[0] - 4, PORTAL.feet[1], PORTAL.feet[2]], roam: 3 } // not in the face of those who come out of the portal
-];
+// What a kind does when it stays a while, and how often; at night those that can, sleep. TIME: seconds, from and to.
+const REST = {
+  fox: [["sleep", 3], ["sit", 3], ["idle", 2]], wolf: [["sit", 3], ["sleep", 2], ["idle", 2]], wolf_baby: [["sit", 2], ["idle", 2]],
+  rabbit: [["idle", 3], ["alert", 2], ["sleep", 1]], rabbit_baby: [["idle", 3], ["sleep", 1]], parrot: [["sit", 3], ["idle", 2]],
+  polar_bear: [["idle", 3], ["sleep", 2]], polar_bear_baby: [["idle", 1]], snow_golem: [["idle", 1]], creeper: [["idle", 1]]
+};
+const TIME = { sit: [8, 24], sleep: [20, 50], idle: [4, 12], alert: [3, 8] };
+const weighted = (list) => { let dice = Math.random() * list.reduce((sum, [, w]) => sum + w, 0); for (const [what, w] of list) if ((dice -= w) < 0) return what; return list[0][0]; };
 
 export function animals(game) {
   const { mobs, entities, particles, player, gui, world } = game;
@@ -40,7 +39,6 @@ export function animals(game) {
   const places = ANIMALS.filter(({ kind }) => kind !== "cat" && (ABOUT[kind] || /^(fox|wolf|rabbit)_baby$/.test(kind)));
   const lake = places.filter(({ kind }) => kind === "axolotl");
   if (lake.length === 1) places.push(...[1, -1].map((x) => ({ ...lake[0], feet: [lake[0].feet[0] + x, lake[0].feet[1], lake[0].feet[2]] }))); // nobody swims alone
-  places.push(...MORE.filter(({ kind }) => !places.some((p) => p.kind === kind)));
 
   class Animal extends mobs.Mob {
     constructor(where) {
@@ -97,7 +95,8 @@ export function animals(game) {
 
       if (/^(fox|rabbit)$/.test(family) && !visitor.calm && !visitor.away && far < 6 && this.wary > 0 && this.doing !== "flee") {
         if (this.flee(visitor.pos)) { this.doing = "flee"; this.left = 4; this.wary = -3; }
-      } else if (this.doing === "walk" || this.doing === "flee") { if (!this.path) this.do("idle", between(1, 5)); } else if (this.doing !== "pounce" && this.left < 0) this.next(night, far);
+      } else if (this.doing === "walk" || this.doing === "flee") { if (!this.path) this.do("idle", between(1, 5)); } else if (this.doing !== "pounce" && this.love <= 0 && this.makeRoom(delta)) this.doing = "walk";
+      else if (this.doing !== "pounce" && this.left < 0) this.next(night, far);
       if (asleep && far < 2.5 && !player.sneaking && this.love < 0) this.do("idle", 4); // woke it up
       if (this[family]) this[family](delta, far);
 
@@ -110,12 +109,18 @@ export function animals(game) {
       if (doing === "alert") this.body.alertAt = Math.min(1, (this.body.alertAt ?? 0) + delta * 0.8); else this.body.alertAt = 0;
       if (asleep && family !== "rabbit" && Math.random() < delta * 0.35 && far < 12) particles.burst("poof", [pos.x, pos.y + 0.6, pos.z], { count: 1, spread: 0.1, speed: 0.01, size: 0.4 });
     }
+    // Stays a while, if this is a place for it (not stairs, a doorway or the middle of a street), or goes somewhere: mostly
+    // within its circle, now and then by day a longer walk, and back.
     next(night, far) {
-      const { family } = this, dice = Math.random();
-      const rest = { fox: "sleep", wolf: "sit", rabbit: "alert", parrot: "idle", polar_bear: "sit", snow_golem: "idle", creeper: "idle" }[family];
-      if (family === "fox" && dice < 0.3 && far < 30) { this.do("stalk", 1.6); this.target = null; return; }
-      if (dice < (night && /fox|wolf|bear|rabbit/.test(family) ? 0.75 : 0.35)) { this.do(night && family !== "fox" ? "sleep" : rest, between(8, night ? 40 : 18)); return; }
-      if (this.stroll()) this.doing = "walk"; else this.do("idle", between(2, 5));
+      const { family, kind } = this, dice = Math.random(), rests = REST[kind] ?? REST[family], sleeps = rests.some(([what]) => what === "sleep");
+      if (family === "fox" && dice < 0.2 && far < 30) { this.do("stalk", 1.6); this.target = null; return; }
+      const here = mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall);
+      if (here > 0 && dice < (night && sleeps ? 0.8 : here >= 1 ? 0.55 : 0.25)) {
+        const what = night && sleeps && Math.random() < 0.85 ? "sleep" : weighted(rests), [from, to] = TIME[what];
+        this.do(what, between(from, to) * (night ? 1.5 : 1));
+        return;
+      }
+      if (this.stroll({ outing: night || /snow_golem|creeper|parrot/.test(family) ? 0 : 0.12 })) this.doing = "walk"; else this.do("idle", between(2, 5)); // snowmen and the like keep to their place
     }
 
     // ----- What only this kind does -----

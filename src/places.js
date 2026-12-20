@@ -198,17 +198,31 @@ export const PRESENTS = [
   { at: [-2, 29, 34], yaw: 180 } // by the shrine
 ];
 
-// Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
+// Where the animals live: { kind, feet, yaw, roam (blocks around feet they keep to) }. Each has a home of its own, out of the
+// ways people take, at least seven blocks from the next (a young one beside its mother): a herd standing in one place looks
+// like a pile. The names go by the order of a kind in this list (src/features/animals.js), hence the comments.
+// still: stays where it is, here in the water; name: instead of the next one of its kind; cat: which cat of src/features/cats.js.
 export const ANIMALS = [
-  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [-12, 49.5, -28], yaw: 90, roam: 3 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
-  { kind: "snow_golem", feet: [8, 49.5, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
-  { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [17, 48.5, -36], yaw: 120, roam: 3 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
-  { kind: "wolf", feet: [-14, 49.5, -12], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
-  { kind: "parrot", feet: [8, 49.5, 14], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
+  { kind: "fox", feet: [32, 54.5, 24], yaw: 230, roam: 4 }, // Alice: the lawn above the hot spring
+  { kind: "fox", feet: [-17, 51.63, -29], yaw: 90, roam: 4 }, // Patrick: west of the square, the chicken of the memories has the corner
+  { kind: "fox", feet: [15, 52.5, -43], yaw: 180, roam: 4 }, // Spark: the snow by the igloo
+  { kind: "snow_golem", feet: [7, 49.63, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -55], yaw: 180, roam: 2 }, // on the square, at the range
+  { kind: "rabbit", feet: [48, 47.63, 4], yaw: 0, roam: 3 }, // Fluff: the meadow under the eastern houses
+  { kind: "rabbit", feet: [-9, 53.5, 29], yaw: 120, roam: 4 }, // Snowflake: the grass west of the cat café
+  { kind: "rabbit", feet: [18, 49.5, -33], yaw: 200, roam: 3 }, // Ears: by the wheat
+  { kind: "wolf", feet: [-18, 51.5, -7], yaw: 60, roam: 3 }, // Sharik: the lawn of the western plaza
+  { kind: "wolf", feet: [4, 51.5, 38], yaw: 90, roam: 4 }, // Tuzik: the meadow under the tower
+  { kind: "parrot", feet: [-20, 54.5, 35], yaw: 0, roam: 2 }, // Kesha, in the music pavilion
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 },
-  // In the hot spring and beside it. still: stays where it is, here in the water; name: instead of the next one of its kind.
   { kind: "fox", feet: [46.2, 48.86, 20.6], yaw: 100, still: true, name: { en: "Yuki", ru: "Юки" } }, { kind: "fox_baby", feet: [45.3, 48.98, 19.5], yaw: 70, still: true, name: { en: "Kon", ru: "Кон" } },
-  { kind: "rabbit", feet: [44, 49.5, 27], yaw: 200, roam: 2.5 }
+  { kind: "rabbit", feet: [44, 49.5, 27], yaw: 200, roam: 2.5 }, // Carrot, beside the hot spring
+  { kind: "wolf_baby", feet: [1, 51.5, 38], yaw: 120, roam: 3 }, // Bobik, beside Tuzik
+  { kind: "rabbit_baby", feet: [45, 47.5, 0], yaw: 30, roam: 3 }, // beside Fluff
+  { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square
+  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the portal
+  // The cats that do not live in the café.
+  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [9, 49.5, -13], yaw: 200, roam: 2.5 },
+  { kind: "cat", cat: "houses", feet: [4, 51.5, 23], yaw: 0, roam: 4 }, { kind: "cat", cat: "spawn", feet: [6, 50.5, -3], yaw: 300, roam: 4 }
 ];
 
 // The hot spring in the south-east, built by work/map/87-garden.mjs: the bamboo that tips over (one of map.dynamic()).
@@ -314,7 +328,7 @@ export const MEMORIES = {
   generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [6, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
+  sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-7, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
   booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },

@@ -68,24 +68,31 @@ export function matching() {
 
   // ---- One recording against one track ----
   const prepare = (tracks) => (tracks ?? []).filter((track) => track?.id && track.title).map((track) => ({ track, name: parse(track.title), people: people(track.artists) }));
-  // The ways a recording's name may be read: as it is; "Artist - Title" and "Title - Artist" of a file name; without "01. ".
+  // The ways a recording's name may be read: as it is; "Artist - Title" and "Title - Artist" of a file name; without the
+  // track number of "01. Title" or "01 Title". A number and a space only may be part of the name ("7 Rings"), so that
+  // reading costs a little: the name as it is wins when the playlist has both.
   function readings({ title, artist }) {
-    const raw = String(title ?? "").trim(), out = [{ title: raw, artist }];
-    const numberless = raw.replace(/^\d{1,3}\s*[.\-_)]\s*(?=\S)/, "");
-    if (numberless !== raw) out.push({ title: numberless, artist });
-    for (const name of new Set([raw, numberless])) {
+    const raw = String(title ?? "").trim(), out = [{ title: raw, artist, cost: 0 }];
+    const marked = /^\d{1,3}\s*[.\-_)]\s*(?=\S)/.test(raw), numberless = raw.replace(/^\d{1,3}(?:\s*[.\-_)]\s*|\s+)(?=\S)/, "");
+    const cost = numberless === raw || marked ? 0 : 0.04;
+    if (numberless !== raw) out.push({ title: numberless, artist, cost });
+    for (const [name, paid] of new Map([[numberless, cost], [raw, 0]])) {
       const parts = name.split(/\s+[-–—]\s+/);
       for (let i = 1; i < parts.length; i += 1) {
         const left = parts.slice(0, i).join(" - "), right = parts.slice(i).join(" - ");
-        out.push({ title: right, artist: artist || left }, { title: left, artist: artist || right });
+        out.push({ title: right, artist: artist || left, cost: paid }, { title: left, artist: artist || right, cost: paid });
       }
     }
     return out.map((one) => ({ ...one, name: parse(one.title), people: people(one.artist) }));
   }
+  // The same artists: the most. Every name the recording gives found among the track's ("Badscandal" of "Badscandal,
+  // Nito-Onna"): half of it, enough to tell apart two tracks of one name, and still less than all of them ("The Waves" is
+  // by "Giant Rooks, Solann" and by "Giant Rooks, Solann, Rundfunk-Tanzorchester Ehrenfeld"). Some of them: a little.
   function artistBonus(ours, theirs) {
     if (!ours.length || !theirs.length) return 0;
     const found = ours.filter((name) => theirs.some((other) => name === other || near(name, other) >= 0.85)).length;
     if (found === ours.length && found === theirs.length) return 0.08;
+    if (found === ours.length) return 0.04;
     return (0.04 * found) / Math.max(ours.length, theirs.length);
   }
   function score(reading, one) {
@@ -106,7 +113,7 @@ export function matching() {
   /** The track of a recording: id when sure and free; taken: the sure one already has another recording; the three best to offer. */
   function best(recording, prepared, { taken = new Map(), self = null } = {}) {
     const reads = readings(recording);
-    const scored = prepared.map((one) => ({ id: one.track.id, score: Math.max(...reads.map((reading) => score(reading, one))) })).sort((a, b) => b.score - a.score);
+    const scored = prepared.map((one) => ({ id: one.track.id, score: Math.max(...reads.map((reading) => score(reading, one) - reading.cost)) })).sort((a, b) => b.score - a.score);
     const [top, second] = scored;
     const sure = Boolean(top) && top.score >= SURE && top.score - (second?.score ?? 0) >= MARGIN - 1e-9;
     const owner = sure ? taken.get(top.id) : undefined, free = sure && (owner === undefined || owner === self);

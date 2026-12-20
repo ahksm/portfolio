@@ -136,6 +136,16 @@ export const tests = {
     }
     assert.equal(find("The Waves", "Giant Rooks, Solann").id, at(4), "the artist tells the two apart");
     assert.equal(find("Unholy", "Simply Three").id, at(42));
+    // One of two artists is enough when the other track of that name has neither ("Badscandal, Nito-Onna").
+    assert.equal(find("Unholy", "Badscandal").id, at(122)); assert.equal(find("Unholy", "Nito-Onna").id, at(122)); assert.equal(find("Badscandal - Unholy").id, at(122));
+    assert.equal(find("The Waves", "Giant Rooks").id, null, "Giant Rooks sing both");
+    // Files numbered as the playlist goes: "34 Thunder", "05 Chandelier", "01 - …", every title of it.
+    TRACKS.forEach((track, i) => { if (!twice.has(track.title)) assert.equal(find(`${String(i + 1).padStart(2, "0")} ${track.title}`).id, track.id, `numbered ${track.title}`); });
+    for (const [title, n] of [["34 Thunder", 34], ["05 Chandelier", 61], ["5 Chandelier (cover)", 61], ["56 2003", 56], ["2003", 56], ["03 - Golden", 75]]) assert.equal(find(title).id, at(n), title);
+    // A number and a space may be the name itself: the name as it is wins over the same name without its number.
+    const rings = prepare([{ id: "a", title: "7 Rings", artists: "Ariana Grande" }, { id: "b", title: "Rings", artists: "Somebody" }]);
+    assert.equal(best({ title: "7 Rings" }, rings).id, "a"); assert.equal(best({ title: "Rings" }, rings).id, "b"); assert.equal(best({ title: "12 Rings" }, rings).id, "b");
+    assert.equal(find("12 qwerty").id, null);
     // Not sure: nothing linked, the closest ones offered.
     const both = find("Montagem Rugada");
     assert.equal(both.id, null); assert.deepEqual(both.suggestions.slice(0, 2).map(({ id }) => id).sort(), [at(49), at(60)].sort());

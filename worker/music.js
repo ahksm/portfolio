@@ -750,10 +750,12 @@ function page({ list, hand, playlist, largest, ready }, match) {
     open.addEventListener("click", () => { picking = picking === self ? null : self; query = ""; redrawPicker(); });
     if (track) box.append(el("div", { className: "thing" }, thumb(track), el("div", { className: "what" }, el("span", { className: "muted", textContent: `№ ${number.get(track.id)} в плейлисте` }), el("b", { textContent: named(track) })), open));
     else {
-      const lines = [current ? "Этого трека в плейлисте больше нет." : "Пары в плейлисте нет."];
-      if (guess?.taken) lines.push(`Похоже на «${byId.get(guess.taken)?.title}», но у него уже есть запись «${holderOf(guess.taken, self)}».`);
-      box.append(el("div", { className: "thing" }, el("p", { className: "muted what", textContent: lines.join(" ") }), open));
       const offers = (guess?.suggestions ?? []).filter(({ id }) => byId.has(id));
+      // Why there is none: the track is someone else's, or several tracks fit as well (one name, no artist to tell them apart).
+      const lines = [current ? "Этого трека в плейлисте больше нет." : "Пары в плейлисте нет."];
+      if (guess?.taken) lines.push(`Похоже на «${byId.get(guess.taken)?.title}», но у него уже есть запись «${holderOf(guess.taken, self)}». Чтобы пара перешла сюда, выберите трек.`);
+      else if (offers.filter(({ score }) => score >= match.SURE).length > 1) lines.push("Подходят несколько треков с таким названием: выберите нужный.");
+      box.append(el("div", { className: "thing" }, el("p", { className: "muted what", textContent: lines.join(" ") }), open));
       if (offers.length) {
         box.append(el("p", { className: "muted", textContent: "Похоже на:" }), el("div", { className: "offers" }, ...offers.map(({ id, score }) => {
           const b = el("button", { type: "button" }, thumb(byId.get(id)), el("span", { textContent: `${named(byId.get(id))} · ${Math.round(score * 100)} %` }));
@@ -772,7 +774,10 @@ function page({ list, hand, playlist, largest, ready }, match) {
   // Files are read one at a time, so that fifty of them do not take the phone's memory at once; each card shows at once.
   let reading = Promise.resolve();
   function add(file) {
-    const item = { file, type: "", title: file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim(), artist: "", ms: 0, cover: null, state: "reading", track: null, chosen: false, move: false };
+    // named: the title the file name gives. A title from the name follows the pair (the track's title) until one is typed;
+    // one from the tags stays.
+    const named = file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+    const item = { file, type: "", named, title: named, typed: false, tagged: false, artist: "", ms: 0, cover: null, state: "reading", track: null, chosen: false, move: false };
     queue.push(item);
     draw(item);
     item.read = reading = reading.then(() => fill(item)).catch(() => { item.state = "ready"; draw(item); });
@@ -784,7 +789,7 @@ function page({ list, hand, playlist, largest, ready }, match) {
     if (!item.problem && queue.includes(item)) {
       const [found, ms] = await Promise.all([tags(file, item.type), duration(file)]);
       item.ms = ms || found.ms || 0; // the browser's own measure first; the file's header where it cannot play the file
-      if (found.title) item.title = found.title.slice(0, 200);
+      if (found.title) { item.title = found.title.slice(0, 200); item.tagged = true; }
       if (found.artist) item.artist = found.artist.slice(0, 200);
       if (found.picture) item.cover = await square(found.picture);
     }
@@ -797,19 +802,31 @@ function page({ list, hand, playlist, largest, ready }, match) {
     const open = queue.filter((item) => !item.chosen && !item.problem && item.state !== "reading");
     for (const item of open) item.track = null;
     for (const item of open) {
-      item.guess = match.best({ title: item.title, artist: item.artist }, tracks, { taken: new Map([...holders()].map(([track, one]) => [track, one.owner])), self: item });
+      item.guess = match.best({ title: given(item), artist: item.artist }, tracks, { taken: new Map([...holders()].map(([track, one]) => [track, one.owner])), self: item });
       item.track = item.guess.id;
     }
-    for (const item of queue) drawPair(item);
+    for (const item of queue) { follow(item); drawPair(item); }
   }
+  // What the file calls itself: the typed title, the tags' one, or the name of the file.
+  const given = (item) => ((item.typed || item.tagged) && item.title.trim()) || item.named;
+  function follow(item) {
+    const track = item.track && byId.get(item.track);
+    if (item.field) item.field.placeholder = track ? track.title : "Название";
+    if (item.typed || item.tagged) return;
+    item.title = track ? track.title : item.named;
+    if (item.field && item.field.value !== item.title) item.field.value = item.title;
+  }
+  // The same file on the site already: of the same size, and of the same name or the track this one is sure of.
+  const twin = (item) => list.find((row) => row.bytes === item.file.size && (match.fold(row.title) === match.fold(given(item)) || (item.guess?.taken && row.track === item.guess.taken)));
   let later = 0;
   const soon = () => { clearTimeout(later); later = setTimeout(guessAll, 300); };
   function drawPair(item) {
     if (!item.pair) return;
     const note = item.move && item.track && holderOf(item.track, item) ? el("p", { className: "bad", textContent: `У этого трека уже есть запись «${holderOf(item.track, item)}»: при загрузке пара перейдёт к новой.` }) : null;
+    const same = item.problem || item.state === "reading" ? null : twin(item);
     item.pair.replaceChildren(...(item.problem || item.state === "reading" ? [] : [pairLine(item, item.track, item.chosen ? null : item.guess, (track, other) => {
       item.track = track?.id ?? null; item.chosen = true; item.move = Boolean(track && other); picking = null; query = ""; guessAll();
-    }), note].filter(Boolean)));
+    }), note, same ? el("p", { className: "bad", textContent: `Такой же файл уже есть на сайте: «${same.title}». Если он не нужен второй раз, уберите его отсюда.` }) : null].filter(Boolean)));
   }
   function draw(item) {
     const card = item.card ?? (item.card = el("div", { className: "card" }));
@@ -819,9 +836,9 @@ function page({ list, hand, playlist, largest, ready }, match) {
     pic.lastChild.hidden = Boolean(item.cover);
     pic.classList.toggle("has", Boolean(item.cover));
     pic.addEventListener("click", () => choose("image/*", async (file) => { const cover = await square(file); if (cover) { item.cover = cover; draw(item); } else tell("Эту картинку не получилось открыть."); }));
-    const title = el("input", { value: item.title, placeholder: "Название", maxLength: 200, ariaLabel: "Название" });
+    const title = item.field = el("input", { value: item.title, placeholder: "Название", maxLength: 200, ariaLabel: "Название" });
     const artist = el("input", { value: item.artist, placeholder: "Исполнитель", maxLength: 200, ariaLabel: "Исполнитель" });
-    title.addEventListener("input", () => { item.title = title.value; soon(); });
+    title.addEventListener("input", () => { item.title = title.value; item.typed = true; soon(); });
     artist.addEventListener("input", () => { item.artist = artist.value; soon(); });
     const facts = item.state === "reading" ? "Читаю файл…" : [clock(item.ms), megabytes(item.file.size), NAMES[item.type]].filter(Boolean).join(" · ");
     const remove = el("button", { type: "button", textContent: "Убрать" });
@@ -838,6 +855,7 @@ function page({ list, hand, playlist, largest, ready }, match) {
       busy ? null : el("div", { className: "row" }, remove)
     ].filter(Boolean));
     for (const input of card.querySelectorAll("input, button")) input.disabled = busy;
+    follow(item);
     drawPair(item);
     if (!card.isConnected) $("queue").append(card);
     buttons();
@@ -863,7 +881,7 @@ function page({ list, hand, playlist, largest, ready }, match) {
       tried.add(item);
       await item.read; // its tags and its pair first
       if (!queue.includes(item) || item.problem) continue;
-      if (!item.title.trim()) item.title = item.file.name.replace(/\.[^.]+$/, "");
+      if (!item.title.trim()) item.title = byId.get(item.track)?.title ?? item.named;
       item.state = "sending"; item.error = "";
       going.hidden = false;
       going.textContent = `Загружается ${tried.size} из ${tried.size + queue.filter((one) => !one.problem && !tried.has(one)).length}: «${item.title}»`;
@@ -875,7 +893,9 @@ function page({ list, hand, playlist, largest, ready }, match) {
         const covered = await send("cover", { id: answer.data.id, body: item.cover });
         if (covered.error) item.coverError = covered.error; else after = covered.data;
       }
-      sent.push({ title: item.title, linked: answer.data.linked, taken: answer.data.taken, cover: item.coverError });
+      // taken: its track had a recording, so it came without a pair; the page knew it already (no track sent) or the server
+      // found it (another page took the track meanwhile).
+      sent.push({ title: item.title, linked: answer.data.linked, taken: answer.data.taken || (!item.chosen && !item.track && Boolean(item.guess?.taken)), cover: item.coverError });
       queue.splice(queue.indexOf(item), 1);
       paint(item.card.querySelector("img") ?? el("img"), null);
       item.card.remove();
@@ -890,7 +910,7 @@ function page({ list, hand, playlist, largest, ready }, match) {
     words.push(failed.length ? `Загружено ${sent.length} из ${sent.length + failed.length}.` : `Загружено: ${sent.length}.`);
     if (sent.length) words.push(`С парой в плейлисте: ${linked}, без пары: ${sent.length - linked}.`);
     const taken = sent.filter((one) => one.taken);
-    if (taken.length) words.push(`Трек уже был занят другой записью: ${taken.map((one) => `«${one.title}»`).join(", ")}; пару можно выбрать в списке.`);
+    if (taken.length) words.push(`${taken.length === 1 ? `«${taken[0].title}» без пары: у её трека уже есть запись.` : `Без пары, потому что у их треков уже есть записи: ${taken.map((one) => `«${one.title}»`).join(", ")}.`} Пару можно перенести в карточке записи, а лишнюю запись удалить.`);
     const covers = sent.filter((one) => one.cover);
     if (covers.length) words.push(`Без обложки остались: ${covers.map((one) => `«${one.title}»`).join(", ")}.`);
     if (failed.length) words.push(`Не загрузились: ${failed.map((one) => `«${one.title}»`).join(", ")}. Причина в карточке, «Загрузить» попробует ещё раз.`);

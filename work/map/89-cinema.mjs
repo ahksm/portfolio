@@ -1,31 +1,46 @@
-// The cinema of the watchlist: a small closed room between Montix and Anilay, built where the island had a notch over the
-// void, on a body of rock of its own. Timber and plaster outside, a low roof; inside a screen on the west wall, three rows
-// of cushions that rise to the back, a projector, popcorn. The picture on the screen and the words on the board over the
-// door are drawn by src/features/watchlist.js. Coordinates: CINEMA in src/places.js.
+// The cinema of the watchlist: a small picture house of a snowy Japanese village between Montix and Anilay, built where the
+// island had a notch over the void, on a body of rock of its own. Its front looks south, onto a yard under the cherry: a porch
+// under a tiled roof, the board of the watchlist with bulbs that blink, red noren in the doorway, posters of what is being
+// watched, the ticket window. Inside, the lobby (popcorn, a drinks machine, a snack counter, a bench, bamboo, a red runner)
+// and, through a curtained door, the hall: the screen on the west wall between drawn curtains over a stage, three rows of red
+// seats that rise to the back, the aisle along the lobby wall that ends at the exit to the lane, lamps on the walls, and over
+// the back row the projection booth with its port (a ladder goes up). The screen, the board, the posters and the beam of the
+// projector are drawn by src/features/watchlist.js. Coordinates: CINEMA in src/places.js.
 import { CINEMA } from "../../src/places.js";
 import { chance } from "../map-lib.mjs";
-import { kanban } from "./01-furniture-wa.mjs";
 
 const [[X0, FLOOR, Z0], [X1, ROOF, Z1]] = CINEMA.box;
+const [[PX0], [PX1, FRONT]] = CINEMA.porch; // the porch: its west and east walls (x), its front wall (z)
+const [DOOR0, DOOR1] = CINEMA.door;
+const WALL = -40; // between the hall (north of it) and the lobby
+const LOBBY = 55; // the ceiling of the lobby and of the porch
+const TOP = ROOF - 1; // the last row of the walls
 const ROCK = ["stone", "andesite", "stone", "tuff", "cobblestone"];
 const rock = (x, y, z) => ROCK[Math.floor(chance(x, y, z, 241) * ROCK.length)];
-const DOOR = CINEMA.door.z;
-const SEATS = [-45, -42]; // the rows of cushions take the north part of the room, the aisle from the door the south part
+const TREE = /^spruce_wood$/; // the trunk of the cherry leans over the south-west corner: nothing is built through it
+// The hall: the stage, the walk before it, three rows of seats, each with room for the knees before it and half a block higher
+// than the one in front, the walk at the back under the booth. x of every row; the aisle runs along the lobby wall.
+const STAGE = X0 + 1, ROWS = [-22, -20, -18], SEATS = [Z0 + 1, WALL - 3], AISLE = [WALL - 2, WALL - 1];
+const BOOTH = 54; // the floor of the projection booth, over the third row and the walk behind it
 
 export default function cinema(map) {
   models(map);
   ground(map);
   walls(map);
-  roof(map);
-  room(map);
+  roofs(map);
+  hall(map);
+  booth(map);
+  lobby(map);
+  yard(map);
   console.log("  the cinema of the watchlist");
 }
 
 // ---- Things the game has no block for. Models face south; [facing=...] turns them. ----
+const SIDES = ["down", "up", "north", "south", "west", "east"];
+const box = (from, to, texture, sides = SIDES) => ({ from, to, faces: Object.fromEntries(sides.map((side) => [side, { texture: `#${texture}` }])) });
 function models(map) {
-  const SIDES = ["down", "up", "north", "south", "west", "east"];
-  const box = (from, to, texture) => ({ from, to, faces: Object.fromEntries(SIDES.map((side) => [side, { texture: `#${texture}` }])) });
   const make = (name, textures, elements) => map.define(name, { textures: Object.fromEntries(Object.entries(textures).map(([k, v]) => [k, `block/${v}`])), elements });
+  const lower = (elements) => elements.map((e) => ({ ...e, from: [e.from[0], e.from[1] - 8, e.from[2]], to: [e.to[0], e.to[1] - 8, e.to[2]] }));
   // A reel of film standing on its edge: a disc of steel with three holes, the film wound round the hub.
   const disc = (z0, z1, texture) => [box([2, 5, z0], [14, 13, z1], texture), box([5, 2, z0], [11, 16, z1], texture), box([3, 3, z0], [13, 15, z1], texture)];
   make("wa_reel", { steel: "iron_block", film: "black_concrete", hole: "polished_blackstone", foot: "dark_oak_planks" }, [
@@ -51,15 +66,63 @@ function models(map) {
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => box([0.5 + i * 1.875, 12, 12.6], [0.5 + (i + 1) * 1.875, 15.4, 14.6], i % 2 ? "white" : "red")),
     box([0, 15, 0.5], [16, 16.4, 15], "white")
   ]);
+  // A seat of the hall: red cloth on a dark frame, armrests on both sides, the back to the north. cushion_ is walked through
+  // (PASSABLE in src/world.js), so that nobody gets caught between the rows; _low stands on a slab.
+  const seat = [
+    box([3.4, 0, 5], [12.6, 4.4, 11], "frame"), box([2, 4.4, 3.6], [14, 7.6, 14.4], "cloth"), box([2.6, 7.6, 4.2], [13.4, 8.2, 13.8], "cloth", ["up"]),
+    box([2, 4, 0.6], [14, 18, 3.6], "cloth"), box([1.6, 3.4, 0], [14.4, 18.6, 0.8], "frame"), box([2.4, 18, 0.8], [13.6, 18.6, 3.2], "frame"),
+    ...[0, 14].flatMap((x) => [box([x, 0, 1.2], [x + 2, 10, 12.4], "frame"), box([x - 0.2, 10, 1], [x + 2.2, 11, 13.6], "wood")])
+  ];
+  const cloth = { cloth: "red_wool", frame: "dark_oak_planks", wood: "stripped_dark_oak_log" };
+  make("cushion_cinema", cloth, seat); make("cushion_cinema_low", cloth, lower(seat));
+  // The projector: a dark body on a foot, the lens to the front, two reels on arms over it.
+  const reel = (z, y, r, t) => [box([8 - r, y - r * 0.42, z], [8 + r, y + r * 0.42, z + 1.2], t), box([8 - r * 0.42, y - r, z], [8 + r * 0.42, y + r, z + 1.2], t), box([8 - r * 0.74, y - r * 0.74, z], [8 + r * 0.74, y + r * 0.74, z + 1.2], t)];
+  make("wa_projector", { body: "black_terracotta", soot: "polished_deepslate", steel: "iron_block", film: "black_concrete", lens: "sea_lantern", foot: "dark_oak_planks" }, [
+    box([3, 0, 2], [13, 2, 14], "foot"), box([6, 2, 6], [10, 4, 10], "soot"), box([4, 4, 2.5], [12, 11, 13], "body"), box([4.6, 11, 3], [11.4, 12, 12.4], "soot"),
+    box([6.2, 5.6, 13], [9.8, 9.2, 16.4], "steel"), box([6.8, 6.2, 16.4], [9.2, 8.6, 16.6], "lens"),
+    box([7.4, 12, 9.4], [8.6, 15, 10.6], "soot"), box([7.4, 12, 4.4], [8.6, 14, 5.6], "soot"),
+    ...reel(9.4, 19, 5, "steel"), ...reel(9.2, 19, 2.2, "film"), ...reel(4.4, 18, 4.4, "steel"), ...reel(4.2, 18, 2, "film")
+  ]);
+  // A lamp on the wall: a bracket of dark wood and a little lantern of paper. wa_chochin_ glows (src/world.js).
+  make("wa_chochin_sconce", { wood: "dark_oak_planks", paper: "sandstone_top", rim: "black_terracotta" }, [
+    box([6.4, 5, 0], [9.6, 13, 0.8], "wood"), box([7.4, 10.4, 0.8], [8.6, 11.4, 6.8], "wood"),
+    box([5.4, 3.4, 3.4], [10.6, 9.8, 8.6], "paper"), box([4.8, 4.4, 2.8], [11.2, 8.8, 9.2], "paper"),
+    box([5.6, 9.8, 3.6], [10.4, 10.4, 8.4], "rim"), box([5.6, 2.8, 3.6], [10.4, 3.4, 8.4], "rim")
+  ]);
+  // The sign over the exit, green with a white figure that runs out of a door: no words, so it reads in any language. It glows
+  // as a lit paper screen does (wa_shoji_lit in src/world.js).
+  make("wa_shoji_lit_exit", { green: "lime_concrete", white: "white_concrete", rim: "green_concrete" }, [
+    box([1, 4.4, 0], [15, 11.6, 1.6], "rim"), box([1.6, 5, 1.6], [14.4, 11, 1.7], "green", ["south"]),
+    ...[[3, 5.6, 0.6, 4.8], [3, 10, 3.4, 0.6], [5.8, 5.6, 0.6, 4.8], // the door
+      [9, 9, 1.4, 1.4], [8.4, 7.2, 1.2, 1.8], [7.4, 7.8, 1, 0.6], [9.6, 7.8, 1.2, 0.6], [7.6, 5.6, 0.9, 1.8], [9.4, 6, 0.9, 1.4], [10.2, 5.6, 1, 0.6], // the runner
+      [11.6, 8, 2, 0.5], [12.8, 7.4, 0.5, 1.7]].map(([x, y, w, h]) => box([x, y, 1.7], [x + w, y + h, 1.8], "white", ["south"])) // the arrow
+  ]);
+  // Bulbs of the board over the door, two to a block on little sockets. bulb_ blinks, each block in its own rhythm (src/world.js).
+  for (const [name, glass] of [["gold", "yellow_concrete"], ["white", "white_concrete"]]) make(`bulb_marquee_${name}`, { glass, cap: "dark_oak_planks" }, [4, 12].flatMap((x) => [
+    box([x - 0.9, 6.2, 0], [x + 0.9, 8, 0.8], "cap"), box([x - 1.3, 5.8, 0.8], [x + 1.3, 8.4, 3.2], "glass"), box([x - 0.9, 5.4, 1.2], [x + 0.9, 8.8, 2.8], "glass")
+  ]));
+  // The frame of a poster on a wall, with a little hood over it; the picture is drawn by src/features/watchlist.js.
+  // board_ is walked through, so a frame never stands in anybody's way.
+  make("board_poster", { wood: "dark_oak_planks", back: "black_concrete", brass: "raw_gold_block" }, [
+    box([1.2, 1.6, 0], [14.8, 24.4, 0.6], "back"),
+    box([0.5, 23.8, 0], [15.5, 25, 1.4], "wood"), box([0.5, 1, 0], [15.5, 2.2, 1.4], "wood"), box([0.5, 2.2, 0], [1.7, 23.8, 1.4], "wood"), box([14.3, 2.2, 0], [15.5, 23.8, 1.4], "wood"),
+    box([2, 25, 0], [14, 25.8, 2.6], "wood"), box([5, 24.4, 2], [11, 25, 2.6], "brass")
+  ]);
+  // The ticket window in the front wall: a frame, paper over a small opening, a shelf outside to put the money on. It glows a
+  // little, as the room behind it is lit.
+  make("wa_shoji_lit_ticket", { wood: "dark_oak_planks", log: "stripped_dark_oak_log", paper: "bone_block_side", shelf: "stripped_oak_log" }, [
+    box([0, 0, 6], [16, 5.4, 16], "wood"), box([0, 5.4, 6], [2.4, 16, 16], "log"), box([13.6, 5.4, 6], [16, 16, 16], "log"), box([2.4, 13.6, 6], [13.6, 16, 16], "log"),
+    box([1, 5, 15], [15, 6, 19.4], "shelf"), box([2.4, 9.2, 10], [13.6, 13.6, 10.6], "paper"),
+    ...[2.4, 7.4, 12.6].map((x) => box([x, 9.2, 10.6], [x + 1, 13.6, 11.2], "wood")), box([2.4, 11, 10.6], [13.6, 11.6, 11.2], "wood"), box([2.4, 8.6, 10], [13.6, 9.2, 11.2], "wood")
+  ]);
 }
 
 // ---- A body of rock below, as under the rest of the island: deepest in the middle, a lip of stones round its edge ----
 function ground(map) {
   const edge = (x, z) => Math.min(x - X0, X1 - x, z - Z0, Z1 - z); // 0 under the walls
-  let body = 0;
   for (let x = X0; x <= X1; x += 1) for (let z = Z0; z <= Z1; z += 1) {
     const deep = Math.round(2 + edge(x, z) * 1.7 + chance(x >> 1, 7, z >> 1, 242) * 2.5);
-    for (let y = FLOOR - 1; y >= FLOOR - 1 - deep; y -= 1) if (!map.name(x, y, z)) { map.set(x, y, z, rock(x, y, z)); body += 1; }
+    for (let y = FLOOR - 1; y >= FLOOR - 1 - deep; y -= 1) if (!map.name(x, y, z)) map.set(x, y, z, rock(x, y, z));
   }
   // Where the island is not right beside it: a few stones under the edge, so that the room does not stand on a box.
   for (let x = X0 - 1; x <= X1; x += 1) for (let z = Z0 - 1; z <= Z1; z += 1) {
@@ -68,74 +131,157 @@ function ground(map) {
     if (lip < 0.35) continue;
     for (let y = FLOOR - 1; y >= FLOOR - 1 - Math.round(lip * 2.4); y -= 1) if (!map.name(x, y, z)) map.set(x, y, z, y === FLOOR - 1 && lip > 0.8 ? "grass_block" : rock(x, y, z));
   }
-  // The gap in the ground between the room and the cherry: a strip of grass before the south wall.
-  for (let x = -18; x <= X1; x += 1) {
-    if (!map.name(x, FLOOR - 1, Z1 + 1)) map.set(x, FLOOR - 1, Z1 + 1, "grass_block");
-    if (!map.name(x, FLOOR - 2, Z1 + 1)) map.set(x, FLOOR - 2, Z1 + 1, "dirt");
-  }
-  return body;
 }
 
-// ---- Walls: a stone footing, dark boards, plaster above, posts and a beam of dark timber ----
+// ---- Walls: a footing of stone, dark boards, a beam, plaster above it, posts of dark timber ----
 function walls(map) {
-  const outer = (x, z) => x === X0 || x === X1 || z === Z0 || z === Z1;
-  const post = (x, z) => (x === X0 || x === X1) && (z === Z0 || z === Z1) || ((z === Z0 || z === Z1) && x === -20) || (x === X1 && (z === DOOR[0] - 1 || z === DOOR[1] + 1));
+  const along = (x, z) => (z === Z0 || z === Z1 || z === FRONT || z === WALL ? "x" : "z");
+  const post = (x, z) => ((x === X0 || x === X1) && (z === Z0 || z === Z1 || z === WALL || (z - Z0) % 4 === 0)) || ((z === Z0 || z === Z1) && (x - X0) % 5 === 0) || ((x === PX0 || x === PX1) && (z === FRONT || z === Z1));
+  const course = (x, y, z) => (post(x, z) ? "stripped_dark_oak_log" : y === FLOOR + 1 ? "andesite" : y === FLOOR + 5 || y === TOP ? `stripped_dark_oak_log[axis=${along(x, z)}]` : y <= FLOOR + 4 ? "dark_oak_planks" : "mud_bricks");
+  // The box of the hall and the lobby; its south wall is open where the porch is.
   for (let x = X0; x <= X1; x += 1) for (let z = Z0; z <= Z1; z += 1) {
-    map.set(x, FLOOR, z, outer(x, z) ? "polished_andesite" : "dark_oak_planks");
-    for (let y = FLOOR + 1; y < ROOF; y += 1) {
-      if (!outer(x, z)) { map.set(x, y, z, null); continue; }
-      const along = z === Z0 || z === Z1 ? "x" : "z";
-      map.set(x, y, z, post(x, z) ? "stripped_dark_oak_log" : y === FLOOR + 1 ? "andesite" : y === ROOF - 1 ? `stripped_dark_oak_log[axis=${along}]` : y <= FLOOR + 4 ? "dark_oak_planks" : "mud_bricks");
+    map.set(x, FLOOR, z, "dark_oak_planks");
+    for (let y = FLOOR + 1; y <= TOP; y += 1) {
+      const outer = x === X0 || x === X1 || z === Z0 || z === Z1;
+      if (!outer || (z === Z1 && x > PX0 && x < PX1 && y < LOBBY)) { map.set(x, y, z, null); continue; }
+      if (!TREE.test(map.name(x, y, z) ?? "")) map.set(x, y, z, course(x, y, z));
     }
   }
-  // The door: three wide and three high, a red curtain over its top as before a shop (above the head, so that
-  // work/check-ways.mjs, which counts banners as walls, sees the way in), the name of the place over it.
-  for (let z = DOOR[0]; z <= DOOR[1]; z += 1) {
-    map.set(X1, FLOOR + 1, z, null); map.set(X1, FLOOR + 2, z, null);
-    map.set(X1, FLOOR + 3, z, `noren_wa_red${z === -40 ? "_mark" : ""}_banner[facing=east]`);
-    if (!map.name(X1 + 1, FLOOR, z)) map.set(X1 + 1, FLOOR, z, "grass_block"); // the lane before it
+  // The porch: walls up to the ceiling of the lobby, its front on the yard.
+  for (let x = PX0; x <= PX1; x += 1) for (let z = Z1 + 1; z <= FRONT; z += 1) {
+    map.set(x, FLOOR, z, "dark_oak_planks");
+    for (let y = FLOOR + 1; y < LOBBY; y += 1) map.set(x, y, z, x === PX0 || x === PX1 || z === FRONT ? course(x, y, z) : null);
   }
-  // The board keeps the posts beside it; a little roof over the lane shelters it and its lanterns.
-  kanban(map, CINEMA.sign, { lamp: "wa_chochin_red", roof: false, ends: false });
-  for (let z = DOOR[0] - 1; z <= DOOR[1] + 1; z += 1) map.set(X1 + 1, Math.round(CINEMA.sign.at[1]) + 1, z, "dark_oak_stairs[facing=west]");
+  // Between the hall and the lobby: boards, a beam, boards again.
+  for (let x = X0 + 1; x < X1; x += 1) for (let y = FLOOR + 1; y <= TOP; y += 1) map.set(x, y, WALL, y === FLOOR + 5 || y === TOP ? "stripped_dark_oak_log[axis=x]" : "dark_oak_planks");
+  // The front door: two wide and three high, red noren over its top (above the head, so that work/check-ways.mjs, which counts
+  // banners as walls, sees the way in), a sill of stone.
+  for (let x = DOOR0; x <= DOOR1; x += 1) {
+    for (let y = FLOOR + 1; y <= FLOOR + 3; y += 1) map.set(x, y, FRONT, null);
+    map.set(x, FLOOR + 3, FRONT, `noren_wa_red${x === DOOR0 ? "_mark" : ""}_banner[facing=south]`);
+    map.set(x, FLOOR, FRONT, "polished_andesite");
+  }
+  // The board of the watchlist over it (its words come from src/features/watchlist.js), bulbs under it and at its ends that
+  // blink like the lights of an old picture house (bulb_ in src/world.js), lanterns at the corners of the porch roof.
+  const [sx, sy] = CINEMA.sign.at, half = (CINEMA.sign.width - 1) / 2, y = Math.round(sy);
+  for (let x = Math.round(sx - half); x <= Math.round(sx + half); x += 1) map.set(x, y, FRONT, "stripped_dark_oak_log[axis=x]");
+  for (let x = PX0 + 1; x < PX1; x += 1) map.set(x, y - 1, FRONT + 1, `bulb_marquee_${x % 2 ? "gold" : "white"}[facing=south]`);
+  for (const x of [PX0, PX1]) map.set(x, y, FRONT + 1, "bulb_marquee_gold[facing=south]");
+  for (const x of [PX0 - 1, PX1 + 1]) map.set(x, y, FRONT + 1, "wa_chochin_red");
+  // The ticket window beside the door, and the frames of the posters: on the front, on the wall to the lane, in the lobby.
+  map.set(PX1 - 1, FLOOR + 2, FRONT, "wa_shoji_lit_ticket[facing=south]");
+  for (const { at: [x, , z], yaw } of CINEMA.posters) map.set(Math.round(x + (yaw === 270 ? 0.5 : 0)), FLOOR + 2, Math.round(z + (yaw === 0 ? 0.5 : 0)), `board_poster[facing=${yaw === 270 ? "east" : "south"}]`);
+  // The exit of the hall to the lane, a step down; noren over it too, and the ground before it made level.
+  const { x: ex, z: [ez0, ez1] } = CINEMA.exit;
+  for (let z = ez0; z <= ez1; z += 1) {
+    for (let h = FLOOR + 1; h <= FLOOR + 3; h += 1) map.set(ex, h, z, null);
+    map.set(ex, FLOOR + 3, z, "noren_wa_indigo_banner[facing=east]");
+    if (!map.name(ex + 1, FLOOR - 1, z)) map.set(ex + 1, FLOOR - 1, z, "dirt");
+    map.set(ex + 1, FLOOR, z, "grass_block");
+    for (let h = FLOOR + 1; h <= FLOOR + 2; h += 1) map.set(ex + 1, h, z, null);
+  }
 }
 
-// ---- A low roof of dark wood: eaves all round, two steps in, flat on top under the cherry ----
-function roof(map) {
+// ---- Roofs of dark tiles: the hall's in three steps under the cherry, the porch's lower, from its eaves up to the hall ----
+function roofs(map) {
   const corner = { "-1,-1": ["south", "outer_left"], "1,-1": ["south", "outer_right"], "-1,1": ["north", "outer_right"], "1,1": ["north", "outer_left"] };
+  const put = (x, y, z, state) => { if (!TREE.test(map.name(x, y, z) ?? "")) map.set(x, y, z, state); };
   for (let k = 0; k <= 2; k += 1) {
     const a = X0 - 1 + k, b = X1 + 1 - k, c = Z0 - 1 + k, d = Z1 + 1 - k, y = ROOF + k;
     for (let x = a; x <= b; x += 1) for (let z = c; z <= d; z += 1) {
       const sx = x === a ? -1 : x === b ? 1 : 0, sz = z === c ? -1 : z === d ? 1 : 0;
-      if (sx && sz) { const [facing, shape] = corner[`${sx},${sz}`]; map.set(x, y, z, `dark_oak_stairs[facing=${facing},shape=${shape}]`); continue; }
-      if (sx || sz) { map.set(x, y, z, `dark_oak_stairs[facing=${sz < 0 ? "south" : sz > 0 ? "north" : sx < 0 ? "east" : "west"}]`); continue; }
-      map.set(x, y, z, k === 2 ? "dark_oak_slab" : "dark_oak_planks");
+      if (sx && sz) { const [facing, shape] = corner[`${sx},${sz}`]; put(x, y, z, `deepslate_tile_stairs[facing=${facing},shape=${shape}]`); continue; }
+      if (sx || sz) { put(x, y, z, `deepslate_tile_stairs[facing=${sz < 0 ? "south" : sz > 0 ? "north" : sx < 0 ? "east" : "west"}]`); continue; }
+      put(x, y, z, k === 2 ? "deepslate_tile_slab" : "dark_oak_planks");
     }
   }
+  // The porch: three rows of tiles from the eaves over the yard up to the wall of the hall, a block wider than the porch on
+  // both sides; under them the beam over the front, the ceiling of the porch and boards in what is left.
+  for (let x = PX0 - 1; x <= PX1 + 1; x += 1) for (let i = 0; i < 3; i += 1) put(x, LOBBY + i, FRONT + 1 - i, "deepslate_tile_stairs[facing=north]");
+  for (let x = PX0; x <= PX1; x += 1) {
+    put(x, LOBBY, FRONT, "stripped_dark_oak_log[axis=x]");
+    for (let y = LOBBY; y <= LOBBY + 1; y += 1) put(x, y, FRONT - 1, "dark_oak_planks");
+  }
+  // Over the part of the lobby inside the walls of the hall: its ceiling, and boards up to the roof.
+  for (let x = X0 + 1; x < X1; x += 1) for (let z = WALL + 1; z < Z1; z += 1) for (let y = LOBBY; y <= TOP; y += 1) map.set(x, y, z, "dark_oak_planks");
 }
 
-// ---- Inside ----
-function room(map) {
+// ---- The hall ----
+function hall(map) {
   const put = (x, y, z, state) => map.set(x, y, z, state);
-  const [north, south] = [Z0 + 1, Z1 - 1];
-  // The stage under the screen, a valance over it and the curtain drawn aside at both ends.
-  for (let z = north; z <= south; z += 1) { put(X0 + 1, FLOOR + 1, z, "stage_edge[facing=east]"); put(X0 + 1, ROOF - 1, z, "cloth_banner_valance_rust[facing=east]"); }
-  for (const z of [north, south]) for (let y = FLOOR + 2; y < ROOF - 1; y += 1) put(X0 + 1, y, z, `cloth_banner_curtain_rust${y === FLOOR + 2 ? "_hem" : ""}[facing=east]`);
-  // Three rows of cushions, each a step higher than the one before.
-  for (let x = -20; x <= X1 - 1; x += 1) for (let z = SEATS[0]; z <= SEATS[1]; z += 1) { put(x, FLOOR + 1, z, "dark_oak_planks"); if (x >= -18) put(x, FLOOR + 2, z, "dark_oak_planks"); }
-  for (const [x, y] of [[-21, FLOOR + 1], [-19, FLOOR + 2], [-17, FLOOR + 3]]) for (let z = SEATS[0]; z <= SEATS[1]; z += 1) put(x, y, z, `cushion_wa_${(x + z) % 3 ? "red" : "ochre"}`);
-  // On the step before each row: popcorn and tea.
-  for (const [x, y, z, thing] of [[-22, FLOOR + 1, -44, "cup_popcorn"], [-22, FLOOR + 1, -42, "cup_popcorn"], [-20, FLOOR + 2, -45, "cup_popcorn"], [-20, FLOOR + 2, -43, "cup_wa_tea"], [-18, FLOOR + 3, -44, "cup_popcorn"], [-18, FLOOR + 3, -42, "cup_popcorn"]]) put(x, y, z, thing);
-  // The projector at the back, aimed at the screen; reels and tins beside it and in the front corner.
-  put(X1 - 1, FLOOR + 3, -43, "wa_camera[facing=west]");
-  put(X1 - 1, FLOOR + 3, -45, "wa_reel[facing=west]"); put(X1 - 1, FLOOR + 3, -44, "cup_film_cans");
-  put(X0 + 2, FLOOR + 1, north, "wa_reel[facing=east]"); put(X0 + 2, FLOOR + 1, north + 1, "cup_film_cans");
-  // A red carpet from the door to the stage, the popcorn machine by the door.
-  for (let x = X0 + 2; x <= X1 - 1; x += 1) for (let z = DOOR[0]; z <= south; z += 1) put(x, FLOOR + 1, z, "red_carpet");
-  put(X1 - 1, FLOOR + 1, south, "wa_vending_popcorn_low[facing=north]"); put(X1 - 1, FLOOR + 2, south, "wa_vending_popcorn_top[facing=north]");
-  // Red lanterns under the ceiling, two plain ones between them and paper lamps in two corners: no corner of the room is
-  // dark enough for work/find-voids.mjs to take it for a cavity and fill it.
-  for (const [x, z] of [[-22, -40], [-17, -40], [-20, -44]]) put(x, ROOF - 1, z, "wa_chochin_red");
-  for (const [x, z] of [[-23, -42], [-18, -42]]) put(x, ROOF - 1, z, "lantern[hanging=true]");
-  put(X0 + 2, FLOOR + 1, south, "wa_andon"); put(X1 - 1, FLOOR + 3, -42, "wa_andon");
+  const [north, south] = [Z0 + 1, WALL - 1];
+  // The floor rises by half a block from row to row: slabs under the second, blocks under the third and the walk behind it.
+  const rise = (x) => (x <= ROWS[0] ? 0 : x <= ROWS[1] ? 1 : 2);
+  for (let x = ROWS[0] + 1; x < X1; x += 1) for (let z = north; z <= south; z += 1) put(x, FLOOR + 1, z, rise(x) === 1 ? "dark_oak_slab" : "dark_oak_planks");
+  for (const z of AISLE) put(X1 - 1, FLOOR + 1, z, "dark_oak_stairs[facing=west]"); // the step down to the exit
+  // Red cloth on the walk before the stage and along the aisle where it is level.
+  for (let x = STAGE + 1; x <= ROWS[0]; x += 1) for (let z = north; z <= south; z += 1) if (x === STAGE + 1 || AISLE.includes(z)) put(x, FLOOR + 1, z, "red_carpet");
+  for (let x = ROWS[1] + 1; x < X1 - 1; x += 1) for (const z of AISLE) put(x, FLOOR + 2, z, "red_carpet");
+  // Five seats in each row, facing the screen.
+  for (const x of ROWS) for (let z = SEATS[0]; z <= SEATS[1]; z += 1) put(x, FLOOR + 1 + (rise(x) ? 1 : 0), z, rise(x) === 1 ? "cushion_cinema_low[facing=west]" : "cushion_cinema[facing=west]");
+  // The stage under the screen, a valance over it and the curtain drawn aside at both ends: the curtain covers the outer block
+  // of the picture on each side (src/features/watchlist.js keeps its letters between them).
+  for (let z = north; z <= south; z += 1) { put(STAGE, FLOOR + 1, z, "stage_edge[facing=east]"); put(STAGE, TOP, z, "cloth_banner_valance_rust[facing=east]"); }
+  for (const z of [north, south]) for (let y = FLOOR + 2; y < TOP; y += 1) put(STAGE, y, z, `cloth_banner_curtain_rust${y === FLOOR + 2 ? "_hem" : ""}[facing=east]`);
+  // Beams across the ceiling, lamps on both long walls over the walk before the stage and between the first two rows.
+  for (const z of [north + 2, south - 2]) for (let x = STAGE + 1; x < ROWS[2]; x += 1) put(x, TOP, z, "stripped_dark_oak_log[axis=x]");
+  for (const x of [STAGE + 1, ROWS[1] - 1]) { put(x, FLOOR + 4, north, "wa_chochin_sconce[facing=south]"); put(x, FLOOR + 4, south, "wa_chochin_sconce[facing=north]"); }
+  put(X1 - 1, FLOOR + 4, AISLE[1], "wa_shoji_lit_exit[facing=west]"); // over the exit, inside
+}
+
+// ---- The projection booth over the back of the hall: a floor on a beam, a front wall with the port, a ladder up ----
+function booth(map) {
+  const put = (x, y, z, state) => map.set(x, y, z, state);
+  const [north, south] = [Z0 + 1, WALL - 1], front = ROWS[2], pz = CINEMA.lens[2];
+  for (let x = front; x < X1; x += 1) for (let z = north; z <= south; z += 1) put(x, BOOTH, z, x === front ? "stripped_dark_oak_log[axis=z]" : "dark_oak_planks");
+  for (let z = north; z <= south; z += 1) for (let y = BOOTH + 1; y <= TOP; y += 1) {
+    if (z === pz && y === BOOTH + 1) { put(front, y, z, null); continue; } // the port the picture is thrown through
+    put(front, y, z, (z === pz - 2 || z === pz + 2) && y === BOOTH + 2 ? "wa_koshi[facing=west]" : y === TOP ? "stripped_dark_oak_log[axis=z]" : "dark_oak_planks");
+  }
+  for (let y = FLOOR + 2; y <= BOOTH + 1; y += 1) put(X1 - 1, y, north, "ladder[facing=south]"); // through a hole in the floor
+  // Inside: the projector at the port, reels and tins of film, a stool, a lamp.
+  put(front + 1, BOOTH + 1, pz, "wa_projector[facing=west]");
+  put(front + 1, BOOTH + 1, pz - 2, "wa_reel[facing=west]"); put(front + 1, BOOTH + 1, pz + 2, "wa_reel[facing=west]");
+  put(X1 - 1, BOOTH + 1, pz - 1, "cup_film_cans"); put(X1 - 1, BOOTH + 1, pz + 1, "wa_stool"); put(X1 - 1, BOOTH + 1, south, "wa_andon");
+}
+
+// ---- The lobby ----
+function lobby(map) {
+  const put = (x, y, z, state) => map.set(x, y, z, state);
+  const hallDoor = [ROWS[1] - 1, ROWS[1]];
+  // The doorway into the hall, at the aisle, a dark curtain over its top.
+  for (const x of hallDoor) { for (let y = FLOOR + 1; y <= FLOOR + 2; y += 1) put(x, y, WALL, null); put(x, FLOOR + 3, WALL, "cloth_banner_curtain_black[facing=south]"); }
+  // A red runner from the front door to the hall.
+  for (let z = Z1 - 1; z < FRONT; z += 1) for (let x = DOOR0; x <= DOOR1; x += 1) put(x, FLOOR + 1, z, "red_carpet");
+  for (let x = hallDoor[0]; x < DOOR0; x += 1) for (let z = WALL + 1; z <= WALL + 2; z += 1) put(x, FLOOR + 1, z, "red_carpet");
+  // The corner of popcorn and tea: two machines against the west wall, the counter with snacks, shelves over it.
+  put(X0 + 1, FLOOR + 1, WALL + 1, "wa_vending_popcorn_low[facing=east]"); put(X0 + 1, FLOOR + 2, WALL + 1, "wa_vending_popcorn_top[facing=east]");
+  put(X0 + 1, FLOOR + 1, Z1 - 1, "wa_vending_red_low[facing=east]"); put(X0 + 1, FLOOR + 2, Z1 - 1, "wa_vending_red_top[facing=east]");
+  for (const x of [X0 + 2, X0 + 3]) put(x, FLOOR + 1, Z1 - 1, "wa_bar[facing=north]");
+  put(X0 + 2, FLOOR + 2, Z1 - 1, "cup_popcorn"); put(X0 + 3, FLOOR + 2, Z1 - 1, "cup_wa_mikan");
+  put(X0 + 2, FLOOR + 3, Z1 - 1, "wa_shelf_jars[facing=north]"); put(X0 + 3, FLOOR + 3, Z1 - 1, "wa_shelf_tins[facing=north]");
+  // In the porch: a bench along its west wall, bamboo in pots, the desk behind the ticket window and the cashier's stool.
+  put(PX0 + 1, FLOOR + 1, Z1, "ny_bench_right[facing=east]"); put(PX0 + 1, FLOOR + 1, FRONT - 1, "ny_bench_left[facing=east]");
+  put(DOOR0 - 1, FLOOR + 1, FRONT - 1, "potted_bamboo"); put(X1 - 1, FLOOR + 1, WALL + 1, "potted_bamboo");
+  put(PX1 - 1, FLOOR + 1, FRONT - 1, "wa_bar[facing=south]"); put(PX1 - 1, FLOOR + 2, FRONT - 1, "cup_wa_ledger[facing=north]"); put(PX1 - 1, FLOOR + 1, Z1, "wa_stool");
+  // A clock on the wall, lanterns under the ceiling.
+  put(X1 - 1, FLOOR + 4, Z1 - 1, "wa_clock_a[facing=west]");
+  for (const [x, z] of [[X0 + 3, WALL + 1], [DOOR0, Z1], [DOOR1, WALL + 1]]) put(x, LOBBY - 1, z, "wa_chochin_red");
+}
+
+// ---- The yard: level with the floor, stepping stones to the door, the cherry with a bench and a stone lantern under it ----
+function yard(map) {
+  const south = FRONT + 2, west = X0 + 1, east = PX1 + 1;
+  for (let x = west; x <= east; x += 1) for (let z = Z1 + 1; z <= south; z += 1) {
+    if (x >= PX0 && x <= PX1 && z <= FRONT) continue; // the porch
+    if (TREE.test(map.name(x, FLOOR, z) ?? "")) continue; // a root of the cherry
+    for (let y = FLOOR - 2; y < FLOOR; y += 1) if (!map.name(x, y, z)) map.set(x, y, z, "dirt");
+    map.set(x, FLOOR, z, z === south ? "polished_andesite" : "grass_block");
+    for (let y = FLOOR + 1; y <= FLOOR + 3; y += 1) { const n = map.name(x, y, z); if (n && !TREE.test(n) && !/^(bulb|wa_chochin|board_)/.test(n)) map.set(x, y, z, null); }
+  }
+  for (let x = DOOR0; x <= east; x += 1) map.set(x, FLOOR + 1, FRONT + 1, "ny_stones_carpet"); // from the lane to the door
+  // Under the cherry: a bench with its back to the wall of the hall, a stone lantern, petals on the snow.
+  ["left", "mid", "right"].forEach((part, i) => map.set(west + i, FLOOR + 1, Z1 + 1, `ny_bench_${part}[facing=south]`));
+  map.set(west, FLOOR + 1, south, "wa_toro");
+  for (const [x, z, n] of [[west, Z1 + 2, 3], [west + 1, Z1 + 2, 2], [PX0, south, 2]]) if (!map.name(x, FLOOR + 1, z)) map.set(x, FLOOR + 1, z, `pink_petals[flower_amount=${n},facing=east]`);
 }

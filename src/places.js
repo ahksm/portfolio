@@ -27,7 +27,7 @@ export const WARPS = [
     name: { en: "Hot Spring", ru: "Горячий источник" }, text: { en: "Warm water at the edge of the island, with foxes sitting in it.", ru: "Тёплая вода на краю острова, в ней сидят лисы." } },
   { id: "playlist", icon: "music_disc_cat", feet: [26, 55.5, 35], yaw: 0,
     name: { en: "Music Room", ru: "Музыкальная комната" }, text: { en: "Tracks I like, from my Yandex Music playlist.", ru: "Треки, которые мне нравятся, из моего плейлиста в Яндекс Музыке." } },
-  { id: "cinema", icon: "painting", feet: [-17, 49.5, -40], yaw: 90,
+  { id: "cinema", icon: "painting", feet: [-17, 50.5, -44], yaw: 90,
     name: { en: "Cinema", ru: "Кинозал" }, text: { en: "My watchlist: anime, series and films I've watched, am watching or plan to watch.", ru: "Мой вотчлист: аниме, сериалы и фильмы — что посмотрел, что смотрю и что в планах." } },
   { id: "builds", icon: "brick", feet: [27, 48.5, -38], yaw: 218, pitch: -10,
     name: { en: "AI Builder", ru: "ИИ-строитель" }, text: { en: "Tell the AI what to build and watch it rise on an empty plot. You can save it to the gallery.", ru: "Скажите ИИ, что построить, и смотрите, как это вырастет на пустой площадке. Постройку можно сохранить в галерею." } },
@@ -256,13 +256,23 @@ export const STAGE = {
     { "-3,53,-49": "kotatsu_fruit[facing=south]", "-2,53,-49": "kotatsu_bare[facing=west]", "-2,53,-48": "kotatsu_snacks[facing=north]", "-3,53,-48": "kotatsu_tea[facing=east]", "-4,53,-49": "cushion_indigo", "-1,53,-48": "cushion_ochre", "1,53,-49": "andon", "-5,53,-49": "manga_a[facing=south]", "-5,54,-49": "bonsai[facing=south]", "0,53,-48": "cup_manga" } // winter at home
   ]
 };
-// The cinema of the watchlist (work/map/89-cinema.mjs, src/features/watchlist.js): a closed room between Montix and Anilay, the
-// door on the lane along Anilay's west wall. box: the outside corners; screen: the picture on the west wall; sign: the board over the door.
+// The cinema of the watchlist (work/map/89-cinema.mjs, src/features/watchlist.js) between Montix and Anilay: the hall and the
+// lobby under one roof (box: outside corners, floor and roof), the porch of the entrance in front of it to the south (porch: its
+// outside corners, the front wall at the second z, door: the x of the doorway), the exit of the hall to the lane (exit: x, z
+// of the opening). screen: the picture on the west wall; sign: the board over the door; tickets: the plaque over the ticket
+// window beside it; posters: the middle of each picture in its frame and where it faces, now: what is being watched, else what
+// is planned; lens: where the beam of the projector starts. feet, yaw: at the back of the hall (the warp of the same name).
 export const CINEMA = {
-  box: [[-25, 49, -46], [-15, 58, -38]], door: { x: -15, z: [-41, -39] },
-  screen: { at: [-24.49, 53.6, -42], width: 7, height: 5, yaw: 270 },
-  sign: { at: [-14.49, 53, -40], width: 3, height: 1, yaw: 270 },
-  feet: [-17, 49.5, -40], yaw: 90
+  box: [[-25, 49, -48], [-15, 58, -37]], porch: [[-21, -37], [-15, -35]], door: [-18, -17], exit: { x: -15, z: [-42, -41] },
+  screen: { at: [-24.49, 53.6, -44], width: 7, height: 5, yaw: 270 },
+  sign: { at: [-17.5, 54, -34.47], width: 4, height: 1, yaw: 0 }, tickets: { at: [-16, 52.22, -34.47], width: 0.86, height: 0.4, yaw: 0 },
+  posters: [
+    { at: [-20, 51.31, -34.455], yaw: 0, now: true }, { at: [-19, 51.31, -34.455], yaw: 0, now: true },
+    { at: [-14.455, 51.31, -36], yaw: 270, now: true }, { at: [-14.455, 51.31, -38], yaw: 270, now: true },
+    { at: [-18, 51.31, -39.455], yaw: 0, now: false }, { at: [-17, 51.31, -39.455], yaw: 0, now: false }
+  ],
+  lens: [-18.45, 55.4, -44],
+  feet: [-17, 50.5, -44], yaw: 90
 };
 // Every campfire and where it burns: smoke, crackle, warm hands.
 export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-2, 53, 33]];
@@ -342,6 +352,9 @@ export const REGIONS = [
   { id: "tower", from: [-7, 58, 26], to: [13, 79, 38], name: { en: "inside the tower, on the way up", ru: "внутри башни, на подъёме" } },
   { id: "cats", from: [-4, 52, 28], to: [12, 57, 36], name: { en: "in the cat café in the foot of the tower", ru: "в котокафе у подножия башни" } },
   { id: "sorevis", house: true, from: [-37, 49, -13], to: [-19, 63, 13], name: { en: "inside the Sorevis house, an old barbershop", ru: "внутри дома Sorevis, старой парикмахерской" } },
+  ...[[[-24, 49, -47], [-16, 57, -37]], [[-20, 49, -36], [-16, 54, -36]]].map(([from, to]) => ({ id: "cinema", from, to, name: { en: "inside the cinema of the watchlist, between the Montix and Anilay houses", ru: "внутри кинозала вотчлиста, между домами Montix и Anilay" } })), // the hall and the lobby; the porch
+  { id: "cinemayard", from: [-26, 47, -49], to: [-13, 62, -32], name: { en: "by the cinema of the watchlist, between the Montix and Anilay houses", ru: "у кинозала вотчлиста, между домами Montix и Anilay" } },
+  { id: "booth", from: [-10, 49, -25], to: [-10, 52, -25], name: { en: "in the wooden outhouse by the winter square", ru: "в деревянном туалете у зимней площади" } },
   { id: "montix", house: true, from: [-36, 49, -27], to: [-11, 58, -14], name: { en: "inside the Montix house, a print studio", ru: "внутри дома Montix, студии гравюр" } },
   { id: "ironlab", house: true, from: [23, 49, -1], to: [33, 53, 12], name: { en: "inside the IronLab house, a dojo in the cellar", ru: "внутри дома IronLab, додзё в подвале" } },
   { id: "ayalito", house: true, from: [18, 54, -1], to: [44, 63, 21], name: { en: "inside the Ayalito house, a coffee house with a storeroom", ru: "внутри дома Ayalito, кофейни со складом" } },

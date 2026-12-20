@@ -68,15 +68,58 @@ export default function nostalgia(map) {
     map.set(x, y + 2, z, "wall_torch[facing=south]");
     sign(M.cake.sign);
   }
-  // One by one, two high, a door: occupied.
+  // A little outhouse of the village, one by one inside, a door: occupied. Boards below, plaster above, posts of dark timber,
+  // a roof of tiles with wide eaves that holds the snow, a round window to the south, a lantern by the door, a stone basin
+  // with a ladle to wash the hands, a stepping stone, bamboo. The words over the door are written by src/features/memories.js.
   function booth() {
-    const [x, y, z] = M.booth.door;
-    ground([x - 1, y - 2, z - 2], [x + 2, y - 1, z + 2], "dirt");
-    map.fill([x, y - 1, z - 1], [x + 2, y - 1, z + 1], "spruce_planks");
-    map.fill([x, y, z - 1], [x + 2, y + 2, z + 1], (a, b, c) => (c === z && a < x + 2 && b < y + 2 ? null : a !== x + 1 && c !== z ? "spruce_log" : "spruce_planks"));
-    map.fill([x - 1, y + 3, z - 1], [x + 2, y + 3, z + 1], "spruce_slab");
-    map.fill([x - 1, y, z - 1], [x - 1, y + 2, z + 1], (a, b, c) => (SOFT.test(map.name(a, b, c) ?? "") ? null : undefined));
+    const [x, y, z] = M.booth.door, [w, e, n, s] = [x, x + 2, z - 1, z + 1], top = y + 3;
+    const side = (a, c) => (a === w || a === e) && (c === n || c === s);
+    const SIDES = ["down", "up", "north", "south", "west", "east"];
+    const box = (from, to, texture, sides = SIDES) => ({ from, to, faces: Object.fromEntries(sides.map((f) => [f, { texture: `#${texture}` }])) });
+    // The round window: a disc of paper behind a bamboo lattice in a ring of dark wood, set in a block of the plaster.
+    const moon = [];
+    for (let v = 0; v < 16; v += 2) {
+      const d = v + 1 - 8, r = 6.5, half = Math.abs(d) < r ? Math.round(Math.sqrt(r * r - d * d) * 2) / 2 : 0;
+      if (!half) { moon.push(box([0, v, 0], [16, v + 2, 16], "wall")); continue; }
+      moon.push(box([0, v, 0], [8 - half - 1, v + 2, 16], "wall"), box([8 + half + 1, v, 0], [16, v + 2, 16], "wall"));
+      moon.push(box([8 - half - 1, v, 3], [8 - half, v + 2, 13], "wood"), box([8 + half, v, 3], [8 + half + 1, v + 2, 13], "wood"));
+      moon.push(box([8 - half, v, 7.6], [8 + half, v + 2, 8.4], "paper", ["north", "south"]));
+    }
+    moon.push(box([1, 2, 3], [15, 3, 13], "wood", ["up", "north", "south"]), box([1.5, 13, 3], [14.5, 14, 13], "wood", ["down", "north", "south"]));
+    for (const at of [5.2, 10]) moon.push(box([at, 2.6, 8.4], [at + 0.8, 13.4, 9.2], "bamboo"), box([at, 2.6, 6.8], [at + 0.8, 13.4, 7.6], "bamboo"));
+    moon.push(box([2, 7.6, 8.4], [14, 8.4, 9.2], "bamboo"), box([2, 7.6, 6.8], [14, 8.4, 7.6], "bamboo"));
+    map.define("wa_window_moon", { textures: { wall: "block/sandstone_top", wood: "block/stripped_dark_oak_log", paper: "block/bone_block_side", bamboo: "block/stripped_bamboo_block" }, elements: moon });
+
+    ground([w - 1, y - 3, n - 1], [e + 1, y - 1, s + 1], "dirt");
+    map.fill([w, y - 1, n], [e, y - 1, s], (a, _, c) => (side(a, c) ? "cobblestone" : a === w || a === e || c === n || c === s ? "andesite" : "spruce_planks"));
+    map.fill([w, y, n], [e, top, s], (a, b, c) => {
+      if (a === x + 1 && c === z) return null; // inside
+      if (side(a, c)) return "stripped_dark_oak_log";
+      if (b === top) return `stripped_dark_oak_log[axis=${c === n || c === s ? "x" : "z"}]`;
+      if (a === x && c === z) return b === y + 2 ? "stripped_dark_oak_log[axis=z]" : undefined; // the door, the lintel over it
+      return b === y ? "spruce_planks" : "smooth_sandstone";
+    });
+    map.set(x + 1, y + 1, s, "wa_window_moon[facing=south]");
     for (const half of ["lower", "upper"]) map.set(x, y + (half === "upper" ? 1 : 0), z, `spruce_door[facing=east,half=${half},hinge=left,open=false]`);
+    // A hipped roof of dark tiles: eaves a block out all round, a second ring, a ridge cap.
+    const corner = { "-1,-1": ["south", "outer_left"], "1,-1": ["south", "outer_right"], "-1,1": ["north", "outer_right"], "1,1": ["north", "outer_left"] };
+    for (let k = 0; k <= 1; k += 1) {
+      const a0 = w - 1 + k, a1 = e + 1 - k, c0 = n - 1 + k, c1 = s + 1 - k, h = top + 1 + k;
+      for (let a = a0; a <= a1; a += 1) for (let c = c0; c <= c1; c += 1) {
+        const sx = a === a0 ? -1 : a === a1 ? 1 : 0, sz = c === c0 ? -1 : c === c1 ? 1 : 0;
+        if (sx && sz) { const [facing, shape] = corner[`${sx},${sz}`]; map.set(a, h, c, `deepslate_tile_stairs[facing=${facing},shape=${shape}]`); }
+        else if (sx || sz) map.set(a, h, c, `deepslate_tile_stairs[facing=${sz < 0 ? "south" : sz > 0 ? "north" : sx < 0 ? "east" : "west"}]`);
+        else map.set(a, h, c, "dark_oak_planks");
+      }
+    }
+    map.set(x + 1, top + 3, z, "deepslate_tile_slab");
+    // Before the door: the plants of the hill cleared, a stepping stone, the basin with its ladle, a lantern under the eaves,
+    // bamboo at the corner.
+    map.fill([w - 1, y, n], [w - 1, y + 2, s], (a, b, c) => (SOFT.test(map.name(a, b, c) ?? "") ? null : undefined));
+    map.set(w - 1, y, z, "ny_stones_carpet");
+    map.set(w - 1, y, n, "wa_tsukubai[facing=east]");
+    map.set(w - 1, top, s, "wa_chochin_paper");
+    map.set(w - 1, y, s, "potted_bamboo");
   }
   // Please do not press.
   function tnt() {

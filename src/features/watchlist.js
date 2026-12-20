@@ -34,7 +34,8 @@ const TEXT = {
   // On the screen of the cinema.
   now: { en: "Watching now", ru: "Смотрю сейчас" }, andMore: { en: "and %s more", ru: "и ещё %s" },
   totals: { en: "Watched %s · planned %n", ru: "Посмотрел %s · в планах %n" },
-  click: { en: "Click to open the whole list", ru: "Нажмите, чтобы открыть весь список" }, tap: { en: "Tap to open the whole list", ru: "Коснитесь, чтобы открыть весь список" }
+  click: { en: "Click to open the whole list", ru: "Нажмите, чтобы открыть весь список" }, tap: { en: "Tap to open the whole list", ru: "Коснитесь, чтобы открыть весь список" },
+  tickets: { en: "Tickets", ru: "Касса" } // over the ticket window
 };
 const WRONG = {
   title: { en: "A title is needed: up to 120 characters, no links", ru: "Нужно название: до 120 знаков, без ссылок" },
@@ -44,6 +45,7 @@ const WRONG = {
   offline: { en: "The server is not answering", ru: "Сервер не отвечает" }
 };
 const STATUSES = ["watching", "planned", "watched"], TYPES = ["anime", "series", "film"];
+const POSTER = { width: 12.6 / 16, height: 21.6 / 16 }; // the opening of a frame of work/map/89-cinema.mjs, in blocks
 const MARK = { watching: "▶️", planned: "⏰", watched: "✅" };
 const CYRILLIC = /[\u0400-\u04ff]/;
 
@@ -187,11 +189,14 @@ export function watchlist(game) {
 
   // ---------- The cinema ----------
 
-  const { screen, sign } = CINEMA, room = new THREE.Vector3(...screen.at);
-  // The board over the door.
+  const { screen, sign, posters, lens } = CINEMA, room = new THREE.Vector3(...screen.at);
+  // The board over the door, and the plaque over the ticket window beside it.
   game.signs?.write({ ...sign, pad: 0.06, lines: () => [{ text: pick(TEXT.name), size: 1.5, color: "#ffe27a", grow: true }, { text: pick(TEXT.kinds), color: "#ffffff" }] });
+  game.signs?.write({ ...CINEMA.tickets, pad: 0.04, lines: () => [{ text: pick(TEXT.tickets), color: "#ffe27a" }] });
   const sized = (yaw, width, height) => (yaw % 180 ? [0.3, height, width] : [width, height, 0.3]);
-  for (const { at, width, height, yaw } of [screen, sign]) interact.addTarget({ at, size: sized(yaw, width, height), reach: 14, label: () => pick(TEXT.open), use: open });
+  for (const { at, width, height, yaw } of [screen, sign, ...posters.map((p) => ({ ...p, width: POSTER.width, height: POSTER.height }))]) {
+    interact.addTarget({ at, size: sized(yaw, width, height), reach: 14, label: () => pick(TEXT.open), use: open });
+  }
 
   // The screen: what is on now, in the game's letters, as a projector would throw it. Drawn once the visitor comes near.
   const UNIT = 32, SCALE = 4; // letter pixels to a block, canvas pixels to a letter pixel
@@ -206,6 +211,98 @@ export function watchlist(game) {
   mesh.rotation.y = -turn;
   mesh.visible = false;
   game.hang(mesh, screen.at[1]);
+
+  // The beam of the projector, from the port of the booth to the screen: faint light that adds itself to what is behind it,
+  // brighter at the lens, a little unsteady as a lamp in a projector is.
+  const beam = (() => {
+    const [lx, ly, lz] = lens, half = [screen.width / 2, screen.height / 2], x = screen.at[0] + 0.03, r = 0.07;
+    const near = [[ly - r, lz - r], [ly - r, lz + r], [ly + r, lz + r], [ly + r, lz - r]].map(([y, z]) => [lx, y, z]);
+    const far = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([v, h]) => [x, screen.at[1] + v * half[1], screen.at[2] + h * half[0]]);
+    const position = [], color = [], lit = [0.11, 0.1, 0.08], dim = [0.022, 0.02, 0.016];
+    for (let i = 0; i < 4; i += 1) {
+      const j = (i + 1) % 4;
+      for (const [p, c] of [[near[i], lit], [far[i], dim], [far[j], dim], [near[i], lit], [far[j], dim], [near[j], lit]]) { position.push(...p); color.push(...c); }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+    const cone = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    cone.visible = false;
+    cone.renderOrder = 3;
+    return game.hang(cone, ly);
+  })();
+  game.onFrame?.(() => { if (beam.visible) beam.material.opacity = 0.85 + Math.sin(performance.now() / 47) * 0.05 + Math.sin(performance.now() / 113) * 0.06; });
+
+  // Posters in their frames: on the front and on the wall to the lane what is being watched, in the lobby what is planned.
+  // A poster's picture is used where its site lets a page paint it (CORS); else one is drawn in the game's letters. Under it a
+  // band says which list it is from.
+  const PX = 24; // canvas pixels to a pixel of the frame's model
+  // The hosts that send CORS headers (checked in December 2026); shikimori does not, and asking it only fills the console.
+  const PAINTABLE = /^https:\/\/(image\.tmdb\.org|m\.media-amazon\.com)\//;
+  const frames = posters.map(({ at, yaw, now }) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(POSTER.width * 16 * PX), height: Math.round(POSTER.height * 16 * PX) });
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(POSTER.width, POSTER.height), new THREE.MeshBasicMaterial({ map: texture, color: 0xe8e8e8, toneMapped: false }));
+    plane.position.set(...at);
+    plane.rotation.y = -THREE.MathUtils.degToRad(yaw);
+    plane.visible = false;
+    game.hang(plane, at[1]);
+    return { canvas, texture, plane, now, item: null, picture: null };
+  });
+  const COLORS = { anime: ["#2a2350", "#6b3f8f"], series: ["#13343a", "#2f6f6a"], film: ["#3a1416", "#8a3b2a"] };
+  function paint(frame) {
+    const { canvas, item, picture, now } = frame, ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height, band = Math.round(h * 0.13), art = h - band, u = w / 64;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (picture) {
+      const k = Math.max(w / picture.width, art / picture.height), pw = picture.width * k, ph = picture.height * k;
+      ctx.drawImage(picture, (w - pw) / 2, (art - ph) / 2, pw, ph);
+    } else {
+      const [top, bottom] = COLORS[item.type] ?? COLORS.film, sky = ctx.createLinearGradient(0, 0, 0, art);
+      sky.addColorStop(0, top); sky.addColorStop(1, bottom);
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, art);
+      ctx.fillStyle = "rgba(255, 226, 122, 0.85)"; ctx.beginPath(); ctx.arc(w * 0.68, art * 0.3, w * 0.17, 0, Math.PI * 2); ctx.fill(); // a moon over hills
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)"; ctx.beginPath(); ctx.moveTo(0, art * 0.62); ctx.lineTo(w * 0.3, art * 0.48); ctx.lineTo(w * 0.62, art * 0.6); ctx.lineTo(w, art * 0.5); ctx.lineTo(w, art); ctx.lineTo(0, art); ctx.fill();
+      // The kind and the year at the top; the title below, as large as it fits in up to four lines.
+      ctx.textBaseline = "alphabetic"; ctx.textAlign = "center";
+      const words = nameOf(item).split(/\s+/), wrap = (size) => {
+        ctx.font = `${8 * size * u}px Minecraft`;
+        const lines = [];
+        for (const word of words) { const last = lines.at(-1); if (last && ctx.measureText(`${last} ${word}`).width <= w * 0.86) lines[lines.length - 1] = `${last} ${word}`; else lines.push(word); }
+        return lines;
+      };
+      let size = 1.6, lines = wrap(size);
+      while (size > 0.7 && (lines.length > 4 || lines.some((line) => ctx.measureText(line).width > w * 0.86))) { size -= 0.1; lines = wrap(size); }
+      const step = 10 * size * u, y0 = art * 0.66 + (art * 0.3 - step * lines.length) / 2 + step * 0.8;
+      lines.forEach((line, i) => { ctx.fillStyle = "#000000b0"; ctx.fillText(line, w / 2 + size * u, y0 + i * step + size * u); ctx.fillStyle = "#ffffff"; ctx.fillText(line, w / 2, y0 + i * step); });
+      ctx.font = `${8 * 0.8 * u}px Minecraft`; ctx.fillStyle = "#ffe27a";
+      ctx.fillText([pick(TEXT.one[item.type] ?? TEXT.one.film), item.year].filter(Boolean).join(" · "), w / 2, art * 0.16);
+      ctx.textAlign = "start";
+    }
+    ctx.fillStyle = "#141418"; ctx.fillRect(0, art, w, band);
+    ctx.font = `${8 * 1.1 * u}px Minecraft`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = now ? "#ffd24a" : "#9ad0ff";
+    ctx.fillText(pick(now ? TEXT.watching : TEXT.planned), w / 2, art + band / 2 + u * 0.5);
+    ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+    frame.texture.needsUpdate = true;
+    frame.plane.visible = true;
+  }
+  function hangPosters() {
+    const lists = { true: items.filter((item) => item.status === "watching"), false: items.filter((item) => item.status === "planned") }, taken = { true: 0, false: 0 };
+    for (const frame of frames) {
+      const item = lists[frame.now][taken[frame.now]++];
+      if (!item) { frame.plane.visible = false; continue; }
+      if (frame.item !== item) {
+        frame.item = item; frame.picture = null;
+        const picture = new Image();
+        picture.crossOrigin = "anonymous"; picture.referrerPolicy = "no-referrer"; picture.decoding = "async";
+        picture.onload = () => { if (frame.item === item) { frame.picture = picture; paint(frame); } };
+        if (PAINTABLE.test(item.poster ?? "")) picture.src = item.poster;
+      }
+      paint(frame);
+    }
+  }
 
   function draw() {
     if (!items) return;
@@ -244,7 +341,8 @@ export function watchlist(game) {
     write([[fill(TEXT.totals, many("watched"), many("planned")), "#a0a0a0"]], H - 22, 0.875);
     write([[pick(isTouch ? TEXT.tap : TEXT.click), "#ffff55"]], H - 10, 0.875);
     texture.needsUpdate = true;
-    mesh.visible = true;
+    mesh.visible = beam.visible = true;
+    hangPosters();
   }
   let asked = false, again = 0; // after a failure: when to try again
   game.onTick(() => {

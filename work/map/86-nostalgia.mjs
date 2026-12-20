@@ -70,8 +70,8 @@ export default function nostalgia(map) {
   }
   // A little outhouse of the village, one by one inside, a door: occupied. Low and squat under a hipped roof of tiles with wide
   // eaves, all of it white with snow. Boards below, plaster above, posts and a beam of dark timber; a round window on the side
-  // of the lane; before the door the stone to step out of one's geta, the basin with its ladle and a towel
-  // over it, a lantern under the eaves, bamboo. The words over the door are written by src/features/memories.js.
+  // of the lane; before the door the stone to step out of one's geta, the basin with its ladle and a towel over it, a lantern
+  // under the eaves, bamboo. The words over the door are written by src/features/memories.js.
   function booth() {
     const [x, y, z] = M.booth.door, [w, e, n, s] = [x, x + 2, z - 1, z + 1], top = y + 2;
     const side = (a, c) => (a === w || a === e) && (c === n || c === s);

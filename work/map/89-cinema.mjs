@@ -1,10 +1,10 @@
 // The cinema of the watchlist: a small picture house of a snowy Japanese village between Montix and Anilay, built where the
 // island had a notch over the void, on a body of rock of its own. Its front looks south, onto a yard under the cherry: a porch
 // under a tiled roof, the board of the watchlist with bulbs that blink, red noren in the doorway, posters of what is being
-// watched, the ticket window. Inside, the lobby (popcorn, a drinks machine, a snack counter, a bench, bamboo, a red runner)
-// and, through a curtained door, the hall: the screen on the west wall between drawn curtains over a stage, three rows of red
-// seats that rise to the back, the aisle along the lobby wall that ends at the exit to the lane, lamps on the walls, and over
-// the back row the projection booth with its port (a ladder goes up). The screen, the board, the posters and the beam of the
+// watched, the ticket window. Inside, the lobby (popcorn, a drinks machine, a snack counter, a bench, bamboo, a red runner,
+// light boards above the head) and, through a curtained door, the hall: the screen on the west wall between drawn curtains
+// over a stage, three rows of red seats that rise to the back, the aisle along the lobby wall that ends at the exit to the
+// lane, lamps and drapes on the walls, and over the back row the projection booth with its port (a ladder goes up). The screen, the board, the posters and the beam of the
 // projector are drawn by src/features/watchlist.js. Coordinates: CINEMA in src/places.js.
 import { CINEMA } from "../../src/places.js";
 import { chance } from "../map-lib.mjs";

@@ -355,6 +355,7 @@ export const REGIONS = [
   ...[[[-24, 49, -47], [-16, 57, -37]], [[-20, 49, -36], [-16, 54, -36]]].map(([from, to]) => ({ id: "cinema", from, to, name: { en: "inside the cinema of the watchlist, between the Montix and Anilay houses", ru: "внутри кинозала вотчлиста, между домами Montix и Anilay" } })), // the hall and the lobby; the porch
   { id: "cinemayard", from: [-26, 47, -49], to: [-13, 62, -32], name: { en: "by the cinema of the watchlist, between the Montix and Anilay houses", ru: "у кинозала вотчлиста, между домами Montix и Anilay" } },
   { id: "booth", from: [-10, 49, -25], to: [-10, 52, -25], name: { en: "in the wooden outhouse by the winter square", ru: "в деревянном туалете у зимней площади" } },
+  { id: "boothdoor", from: [-13, 49, -27], to: [-12, 54, -24], name: { en: "by the wooden outhouse at the west edge of the winter square", ru: "у деревянного туалета на западном краю зимней площади" } }, // in the box of Montix, outside its walls
   { id: "montix", house: true, from: [-36, 49, -27], to: [-11, 58, -14], name: { en: "inside the Montix house, a print studio", ru: "внутри дома Montix, студии гравюр" } },
   { id: "ironlab", house: true, from: [23, 49, -1], to: [33, 53, 12], name: { en: "inside the IronLab house, a dojo in the cellar", ru: "внутри дома IronLab, додзё в подвале" } },
   { id: "ayalito", house: true, from: [18, 54, -1], to: [44, 63, 21], name: { en: "inside the Ayalito house, a coffee house with a storeroom", ru: "внутри дома Ayalito, кофейни со складом" } },

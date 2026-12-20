@@ -81,6 +81,7 @@ export default function ways(map) {
   cinema(map);
   alley(map);
   lane(map);
+  east(map);
   range(map);
   genesis(map);
   wood(map);
@@ -92,8 +93,8 @@ export default function ways(map) {
 // of the booth (x -12..-8, z -28..-23) and what is north of z -33 are the cinema's own (89-cinema.mjs).
 function cinema(map) {
   const stone = patches({ polished_andesite: 5, smooth_stone: 2, andesite: 2 }, 401), booth = (x, z) => !(x >= -12 && x <= -8 && z >= -28 && z <= -23);
-  stepping(map, [[-1.6, -25.8], [-7.4, -26.6]], 49, { stone, keep: (x, z) => x <= -2 && x >= -7 && booth(x, z), petal: 0.3, salt: 402 });
-  stepping(map, [[-10.6, -28.4], [-11, -32.6]], 49, { stone, keep: (x, z) => z >= -32 && booth(x, z), every: 1.6, petal: 0.25, salt: 404 });
+  stepping(map, [[-1.6, -25.8], [-7.4, -26.6]], 49, { stone, keep: (x, z) => x <= -2 && x >= -7 && booth(x, z), every: 1.9, size: 0.8, petal: 0.3, salt: 402 });
+  stepping(map, [[-10.6, -28.4], [-11, -32.6]], 49, { stone, keep: (x, z) => z >= -32 && booth(x, z), every: 1.8, size: 0.8, petal: 0.25, salt: 404 });
   // Lanterns at the corners, out of the way: where the path leaves the street, and on the bank across from the stall's back.
   for (const [x, z] of [[-3, -28], [-14, -30]]) toro(map, x, room(map, x, z, 49, "a lantern"), z);
 }
@@ -101,16 +102,26 @@ function cinema(map) {
 // ---- From the street to the gate of the snowball range: a trodden earth path under the crown of the New Year tree ----
 // Earth and path blocks, swept, frayed into the snow where moss shows; a bench in the bay facing the tree.
 function alley(map) {
-  const stuff = patches({ dirt_path: 4, coarse_dirt: 3, packed_mud: 2, gravel: 1 }, 431), edge = patches({ moss_block: 2, coarse_dirt: 2, mossy_cobblestone: 1 }, 432);
+  const stuff = patches({ dirt_path: 4, coarse_dirt: 3, packed_mud: 2, gravel: 1 }, 431), edge = patches({ coarse_dirt: 3, moss_block: 1, mossy_cobblestone: 2 }, 432);
   trail(map, [[4.5, -27.2], [7.6, -29.2], [8, -33], [8.3, -35.4], [9, -36.4]], 49, 1.3, { stuff, edge, keep: (x, z) => x >= 4 && z <= -27 && z >= -36, salt: 433 });
   bench(map, [10, room(map, 10, -32, 49, "the bench"), -32], [11, -32], "north");
 }
 
-// ---- The street on the west, from Montix past Sorevis to Kartext and the parkour: a lane shovelled through the snow ----
+// ---- From the plaza to Montix, then the street on the west past Sorevis to Kartext and the parkour: a lane shovelled through the snow ----
 // Old stones of every kind, the lane swinging a little from side to side, snow banked at its ragged edges.
 function lane(map) {
-  const stuff = patches({ polished_andesite: 3, andesite: 3, cobblestone: 2, stone: 1, gravel: 1 }, 441), edge = patches({ mossy_cobblestone: 3, cobblestone: 1, moss_block: 1 }, 442);
-  trail(map, [[-13.5, -9.5], [-13.9, -4], [-13.2, 2], [-13.7, 8], [-13.3, 14.6]], 49, 1.35, { stuff, edge, keep: (x, z) => x >= -16 && x <= -11 && z >= -10 && z <= 15, salt: 443 });
+  const stuff = patches({ polished_andesite: 3, andesite: 3, cobblestone: 2, stone: 1, gravel: 1 }, 441), edge = patches({ mossy_cobblestone: 3, cobblestone: 2, stone: 1 }, 442);
+  const keep = (x, z) => x >= -16 && x <= -2 && z >= -12 && z <= 15;
+  trail(map, [[-2.6, -10.7], [-7, -10.4], [-10.8, -10.3], [-11, -5.5], [-12.4, -2], [-14, 1.5], [-14.2, 8], [-13.8, 14.6]], 49, 1.35, { stuff, edge, keep, salt: 443 });
+}
+
+// ---- The street on the east, from the bridge past IronLab to the ice, and its turn to the stairs of Genesis ----
+// Warm brown under the snow: packed mud and mud bricks, gravel where the carts went, moss at the edges.
+function east(map) {
+  const stuff = patches({ packed_mud: 3, mud_bricks: 2, coarse_dirt: 1, gravel: 1 }, 451), edge = patches({ coarse_dirt: 4, rooted_dirt: 2, gravel: 2 }, 452);
+  const keep = (x, z) => x >= 13 && x <= 21 && z >= -13 && z <= 3;
+  trail(map, [[15, 3.4], [14.6, -2], [15.2, -7], [14.8, -12.6]], 49, 1.3, { stuff, edge, keep, salt: 453 });
+  trail(map, [[15.4, -4.6], [18, -6.6], [20.6, -7]], 49, 1.2, { stuff, edge, keep, salt: 454 });
 }
 
 // ---- To the snowball range: the boardwalk on the rim behind the club ----

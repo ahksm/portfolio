@@ -115,7 +115,9 @@ export const tests = {
   "a recording is known by its first bytes, never by its name"() {
     assert.equal(kind(MP3), "audio/mpeg"); assert.equal(kind(FRAMES), "audio/mpeg"); assert.equal(kind(FLAC), "audio/flac"); assert.equal(kind(M4A), "audio/mp4");
     assert.equal(kind(OGG), "audio/ogg"); assert.equal(kind(WAV), "audio/wav"); assert.equal(kind(AAC), "audio/aac");
-    for (const other of [JPEG, PNG, bytes("<!DOCTYPE html><html>"), bytes("PK\x03\x04", filler(20)), bytes("RIFF", [0, 0, 0, 0], "AVI LIST"), bytes([0xff, 0xff, 0xff, 0xff], filler(20)), bytes([0xff, 0xfb, 0xf0, 0x64], filler(20)), bytes("ID")]) assert.equal(kind(other), "", String(other.subarray(0, 8)));
+    for (const other of [JPEG, PNG, bytes("<!DOCTYPE html><html>"), bytes("PK\x03\x04", filler(20)), bytes("RIFF", [0, 0, 0, 0], "AVI LIST"), bytes([0xff, 0xff, 0xff, 0xff], filler(20)), bytes([0xff, 0xfb, 0xf0, 0x64], filler(20)), bytes("ID"),
+      bytes([0, 0, 0, 0x18], "ftypheic", filler(20)), bytes([0, 0, 0, 0x18], "ftypmif1", filler(20)), bytes([0, 0, 0, 0x1c], "ftypavif", filler(20))]) assert.equal(kind(other), "", String(other.subarray(0, 12)));
+    assert.equal(kind(bytes([0, 0, 0, 0x1c], "ftypisom", filler(20))), "audio/mp4"); // what ffmpeg writes into an .m4a
     assert.equal(drawing(JPEG), "image/jpeg"); assert.equal(drawing(PNG), "image/png"); assert.equal(drawing(MP3), "");
   },
   "a range is read as HTTP has it"() {
@@ -158,7 +160,13 @@ export const tests = {
     // Fewer bytes than promised (the connection broke): nothing is kept.
     assert.equal((await call(env, send("upload", { body: MP3, length: MP3.length + 500, meta: { title: "x" } }))).status, 400);
     // No length, no title, no idea what to do.
-    assert.equal((await call(env, new Request(address, { method: "POST", body: new Blob([MP3]).stream(), duplex: "half", headers: { "X-Music": "upload", "X-Meta": encodeURIComponent('{"title":"x"}'), Origin: SITE } }))).status, 411);
+    const streamed = (headers) => new Request(address, { method: "POST", body: new Blob([MP3]).stream(), duplex: "half", headers: { "X-Music": "upload", "X-Meta": encodeURIComponent('{"title":"x"}'), Origin: SITE, ...headers } });
+    assert.equal((await call(env, streamed({}))).status, 411);
+    // A browser that streams without Content-Length: the length the page said, held to it.
+    for (const wrong of [MP3.length - 1, MP3.length + 1, "1e3", "-5"]) assert.equal((await call(env, streamed({ "X-Size": String(wrong) }))).status, typeof wrong === "number" ? 400 : 411, String(wrong));
+    assert.equal(env.MUSIC.kept.size, 0);
+    assert.equal((await call(env, streamed({ "X-Size": String(MP3.length) }))).status, 200);
+    env.MUSIC.kept.clear(); env.DB.db.exec("DELETE FROM recordings");
     assert.equal((await call(env, send("upload", { body: MP3, meta: { title: "  " } }))).status, 400);
     assert.equal((await call(env, send("upload", { body: MP3 }))).status, 400);
     assert.equal((await call(env, send("toString", { body: MP3 }))).status, 400);

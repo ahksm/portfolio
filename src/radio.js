@@ -28,6 +28,7 @@ const TEXT = {
   yandex: say("Listen on Yandex Music", "Слушать в Яндекс Музыке"),
   credit: say("Previews:", "Фрагменты:"),
   none: say("no preview", "нет фрагмента"),
+  cannot: say("won't play in this browser", "не играет в этом браузере"), // a recording of the owner's own, Ogg on an old iPhone
   list: say("Tracks", "Треки"),
   waiting: say("The list is on its way…", "Список загружается…"),
   away: say("The list did not load. It is on Yandex Music.", "Список не загрузился. Он есть в Яндекс Музыке."),
@@ -53,7 +54,7 @@ const can = { itunes: Boolean(probe?.canPlayType('audio/mp4; codecs="mp4a.40.2"'
 const plays = (type) => !probe || !type || Boolean(probe.canPlayType(type)); // the owner's recordings: Ogg, say, on an old iPhone
 
 /**
- * radio(game, { link, local }) -> { show(), hide(), shown, setList(list, sounds, failed), setRecords(list), start(), stop(), on, redraw() }
+ * radio(game, { link, local }) -> { show(), hide(), shown, records, setList(list, sounds, failed), setRecords(list), start(), stop(), on, redraw() }
  * link: the playlist on Yandex Music; local(text): a name as the site's language writes it.
  */
 export function radio(game, { link, local = (text) => text }) {
@@ -220,10 +221,10 @@ export function radio(game, { link, local = (text) => text }) {
         if (track.cover) thumb.src = track.cover.replace("/200x200", "/100x100"); else thumb.classList.add("blank");
         const row = el("button", { type: "button", className: "radio-row" }, el("span", { className: "radio-n", textContent: String(i + 1) }), thumb,
           el("span", { className: "radio-row-name", textContent: local(track.artists ? `${track.title} — ${track.artists}` : track.title) }),
-          track.src && track.ms ? el("span", { className: "radio-row-len", textContent: clock(track.ms / 1000) }) : null,
-          playable(track) || track.src ? null : el("span", { className: "radio-none", textContent: pick(TEXT.none) }));
+          track.src && track.ms && playable(track) ? el("span", { className: "radio-row-len", textContent: clock(track.ms / 1000) }) : null,
+          playable(track) ? null : el("span", { className: "radio-none", textContent: pick(track.src ? TEXT.cannot : TEXT.none) }));
         row.disabled = !playable(track);
-        if (row.disabled) row.title = pick(TEXT.none); // where the panel is narrow, the word is left out (src/styles.css)
+        if (row.disabled) row.title = pick(track.src ? TEXT.cannot : TEXT.none); // where the panel is narrow, the word is left out (src/styles.css)
         row.dataset.id = track.id;
         row.addEventListener("click", () => playTrack(tab, i));
         return el("li", {}, row);
@@ -469,6 +470,7 @@ export function radio(game, { link, local = (text) => text }) {
     get on() { return on; },
     get playing() { return on && !paused; },
     get shown() { return shown; },
+    get records() { return lists.records.length; }, // the owner's own recordings on the site
     setList(next, previews, failed = false) {
       const changed = next && next.map(({ id }) => id).join() !== lists.playlist.map(({ id }) => id).join();
       if (next) lists.playlist = next;

@@ -27,13 +27,14 @@ export const RECORDINGS = [
 // ---------- What a file is, by its first bytes ----------
 
 const ascii = (bytes, from, to) => String.fromCharCode(...bytes.subarray(from, to));
+const PICTURES = /^(hei|hev|mif|msf|avi[fsco]|crx)/; // brands of ISO files that hold pictures, not sound
 /** The audio type of a file from its first 12 bytes, or "" when it is none of those the page takes. */
 export function kind(bytes) {
   if (bytes.length < 12) return "";
   if (ascii(bytes, 0, 3) === "ID3") return "audio/mpeg";
   if (ascii(bytes, 0, 4) === "OggS") return "audio/ogg";
   if (ascii(bytes, 0, 4) === "fLaC") return "audio/flac";
-  if (ascii(bytes, 4, 8) === "ftyp") return "audio/mp4";
+  if (ascii(bytes, 4, 8) === "ftyp") return PICTURES.test(ascii(bytes, 8, 12)) ? "" : "audio/mp4"; // a phone's HEIC or AVIF photo is an ftyp too
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WAVE") return "audio/wav";
   if (bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0) return "audio/aac"; // ADTS: the frame sync of AAC, layer 00
   // An MPEG audio frame: 11 bits of sync, a version and a layer that exist, a bitrate and a sample rate that exist.
@@ -151,10 +152,11 @@ function meta(request) {
 }
 
 // The body goes into R2 as it comes: its first bytes are read to know what it is, the rest is piped by the runtime.
-// accept(bytes) -> a type or "". Returns { type, bytes } or { error }.
+// accept(bytes) -> a type or "". Returns { type, bytes } or { error }. The length is Content-Length, or X-Size, which the page
+// sends too, for a browser that streams without one; either way FixedLengthStream refuses a body of another length.
 async function store(env, request, folder, most, accept) {
-  const size = Number(request.headers.get("Content-Length"));
-  if (!request.headers.has("Content-Length") || !Number.isSafeInteger(size) || !request.body) return { error: "length" };
+  const said = request.headers.get("Content-Length") ?? request.headers.get("X-Size"), size = Number(said);
+  if (!said || !/^\d{1,12}$/.test(said.trim()) || !Number.isSafeInteger(size) || !request.body) return { error: "length" };
   if (size > most) return { error: "big" };
   const reader = request.body.getReader();
   let head = new Uint8Array(0);
@@ -276,14 +278,15 @@ const OPS = {
 
 const FORMATS = "audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.wav";
 const STYLE = `<style>
-.rights { font-weight: 600; }
+main { padding-bottom: 120px; } /* the last buttons can be scrolled up from under a line at the bottom (.said) */
 .pick { position: relative; display: block; text-align: center; font-weight: 600; padding: 13px; border-radius: 12px; background: #2e7d32; color: #fff; cursor: pointer; margin: 0 0 8px; }
 .pick input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .pick:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 h2 { font-size: 18px; margin: 26px 0 10px; }
 .thing { display: flex; gap: 12px; align-items: center; }
 .art { flex: none; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--line); }
-button.art { padding: 0; margin: 0; overflow: hidden; border: 1px dashed var(--muted); background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.2; }
+button.art { padding: 0; margin: 0; overflow: hidden; border: 1px dashed var(--muted); background: var(--bg); color: var(--muted); font-size: 10px; font-weight: 400; line-height: 1.1; white-space: nowrap; }
+button.art b { display: block; font-size: 22px; font-weight: 400; line-height: 1; }
 button.art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 button.art img[hidden] { display: none; }
 button.art.has { border-style: solid; border-color: transparent; }
@@ -298,6 +301,7 @@ span.art { display: flex; align-items: center; justify-content: center; color: v
 .row button, .step button { width: auto; margin: 0; padding: 9px 14px; font-weight: 500; background: var(--bg); color: var(--fg); border: 1px solid var(--line); }
 .row button.bad { background: none; color: var(--bad); border-color: var(--bad); }
 .row button.go { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+.row button.bad.sure { background: #c62828; color: #fff; border-color: #c62828; }
 #list { margin: 0; }
 #list > li { display: block; padding: 0; border: 0; }
 .track { padding: 10px 12px; margin-bottom: 8px; }
@@ -324,7 +328,7 @@ export const pages = {
       return {
         title: "Мои записи",
         body: STYLE
-          + `<p class="card rights">Загружайте только свои записи или те, на которые у вас есть права.</p>`
+          + `<p class="card">Загружайте только свои записи или те, на которые у вас есть права.</p>`
           + (env.MUSIC ? "" : `<p class="card bad">${escape(WRONG.storage[1])}</p>`)
           + `<label class="pick">Выбрать файлы<input id="files" type="file" multiple accept="${FORMATS}"></label>`
           + `<p class="muted">MP3, M4A, AAC, OGG, Opus или FLAC, до 60 МБ каждый. WAV тоже можно, но он большой: тот же трек в MP3 или M4A меньше в 5–10 раз. Название, исполнитель и обложка берутся из файла, всё можно поправить.</p>`
@@ -366,6 +370,7 @@ function page({ list, largest, ready }) {
       if (id) xhr.setRequestHeader("X-Id", String(id));
       if (meta) xhr.setRequestHeader("X-Meta", encodeURIComponent(JSON.stringify(meta)));
       if (json) xhr.setRequestHeader("Content-Type", "application/json");
+      if (body instanceof Blob) xhr.setRequestHeader("X-Size", String(body.size));
       xhr.responseType = op === "picture" ? "blob" : "json";
       if (progress) xhr.upload.onprogress = (event) => event.lengthComputable && progress(event.loaded / event.total);
       xhr.onload = () => {
@@ -401,7 +406,7 @@ function page({ list, largest, ready }) {
     if (ascii(b, 0, 3) === "ID3") return "audio/mpeg";
     if (ascii(b, 0, 4) === "OggS") return "audio/ogg";
     if (ascii(b, 0, 4) === "fLaC") return "audio/flac";
-    if (ascii(b, 4, 8) === "ftyp") return "audio/mp4";
+    if (ascii(b, 4, 8) === "ftyp") return /^(hei|hev|mif|msf|avi[fsco]|crx)/.test(ascii(b, 8, 12)) ? "" : "audio/mp4";
     if (ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 12) === "WAVE") return "audio/wav";
     if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return "audio/aac";
     if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0 && (b[1] & 0x18) !== 0x08 && (b[1] & 0x06) && b[2] >> 4 !== 15 && (b[2] & 0x0c) !== 0x0c) return "audio/mpeg";
@@ -589,7 +594,7 @@ function page({ list, largest, ready }) {
   function draw(item) {
     const card = item.card ?? (item.card = el("div", { className: "card" }));
     const pic = el("button", { type: "button", className: "art", title: "Обложка" }), img = el("img", { alt: "" });
-    pic.append(img, el("span", { textContent: "обложка" }));
+    pic.append(img, el("span", {}, el("b", { textContent: "+" }), "обложка"));
     paint(img, item.cover);
     pic.lastChild.hidden = Boolean(item.cover);
     pic.classList.toggle("has", Boolean(item.cover));
@@ -725,8 +730,15 @@ function page({ list, largest, ready }) {
       swap.disabled = false; progress.hidden = true;
       if (sent.error) tell(sent.error); else { tell(`Файл «${one.title}» заменён.`, false); show(sent.data.list); }
     }));
+    // Asked again on the button itself, not in a line at the bottom, which would lie over it on a phone: confirm() is
+    // answered "no" without a word by some in-app browsers.
     const remove = el("button", { type: "button", className: "bad", textContent: "Удалить" });
-    remove.addEventListener("click", () => { if (confirm(`Удалить «${one.title}»? Файл и обложка удалятся насовсем.`)) change("delete", { id: one.id }, remove); });
+    let sure = 0;
+    remove.addEventListener("click", () => {
+      if (sure) { clearTimeout(sure); sure = 0; change("delete", { id: one.id }, remove); return; }
+      remove.textContent = "Удалить насовсем?"; remove.classList.add("sure");
+      sure = setTimeout(() => { sure = 0; remove.textContent = "Удалить"; remove.classList.remove("sure"); }, 6000);
+    });
     return el("div", { className: "edit" },
       el("label", { htmlFor: title.id, textContent: "Название" }), title, el("label", { htmlFor: artist.id, textContent: "Исполнитель" }), artist,
       el("div", { className: "row" }, save, picture, bare, swap, remove), progress);

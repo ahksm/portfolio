@@ -30,7 +30,8 @@ const TEXT = {
   waiting: say("The list is on its way…", "Список загружается…"),
   away: say("The list did not load", "Список не загрузился"),
   use: say("Use the player", "К плееру"),
-  again: say("Play the playlist", "Включить плейлист")
+  again: say("Play the playlist", "Включить плейлист"),
+  music: say("Play the music", "Включить музыку") // when the owner's own recordings come first
 };
 
 // The English site writes Russian names in Latin letters.
@@ -120,9 +121,10 @@ export function playlist(game) {
 
   // ---- The player (src/radio.js): the panel slides in while the visitor is inside; the sound goes on outside ----
   const sound = radio(game, { link: LINK, local });
+  game.recordings = () => sound.records; // what the residents may say of the room (src/features/where.js)
 
   // The record player: the panel back after it was hidden, or the cursor for its buttons.
-  interact.addBlock(...RECORDS.turntable, { label: () => pick(sound.shown ? TEXT.use : TEXT.again), use() {
+  interact.addBlock(...RECORDS.turntable, { label: () => pick(sound.shown ? TEXT.use : sound.records ? TEXT.music : TEXT.again), use() {
     audio.play("block.wooden_button.click_on", { at: RECORDS.turntable, volume: 0.5 });
     if (!sound.shown) { sound.show(); if (!sound.playing) sound.start(); return; }
     if (!game.isTouch) game.releasePointer();

@@ -327,6 +327,17 @@ minutes, so for Deezer only the number of the track is kept and `GET /api/playli
 The sound itself comes to the browser from Apple and Deezer; the site keeps none of it. `work/fixtures/itunes-search.json` and
 `deezer-search.json` are real answers of both, cut short.
 
+The owner's own recordings play in full, on a tab of their own before the playlist («Мои записи» / "My recordings", shown
+first); without any, the panel is the playlist's alone. He uploads them on `/admin/music` (`worker/music.js`, a signed page
+like the others): MP3, M4A/AAC, OGG/Opus, FLAC or WAV, up to 60 MB a file, as the Worker takes bodies up to 100 MB. The page
+reads the title, the artist, the cover and the length from the file before it goes, and lets him edit, order (arrows, or
+dragging on a computer), hide, replace and delete. Every change is a POST to the signed address; an upload is the file itself
+as the body, refused by the signature before a byte is read and by its first bytes, not its name, and streamed into R2
+(`MUSIC`, the bucket `akasymov-music`). What is known of them is the D1 table `recordings`, made by the Worker.
+`GET /api/music` lists the visible ones, `GET /api/music/<id>?v=<version>` plays one with Range and `GET /api/music/<id>/cover`
+is its picture; the version changes with the file, so a replaced file is fetched again. `node work/check-music.mjs` (run by
+`check-worker.mjs` too) tries all of it with D1 and R2 in memory.
+
 ## Licences
 
 See `credits.html`. The site is a personal, non-commercial page and is not connected with Mojang or Microsoft.

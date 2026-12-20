@@ -22,7 +22,7 @@ import { known as colourKnown, sketch } from "../src/sketch.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
 import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, brief, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
-import { LIMITS, PRICES, estimate, forgetSeen, spentToday, tomorrow } from "../worker/budget.js";
+import { LIMITS, PRICES, estimate, forgetSeen, spentToday, tomorrow, usedUp } from "../worker/budget.js";
 import { build as buildPlan, carve, states as buildStates } from "../src/builder.js";
 import { tests as music } from "./check-music.mjs"; // the owner's own recordings (worker/music.js)
 
@@ -1190,6 +1190,9 @@ const tests = {
   async "the ledger counts every call, the talk stops at 7,000 neurons, the pictures at 9,500"() {
     const real = console.warn; console.warn = () => {};
     try {
+      // What says the day's share is gone, and what is only a busy moment.
+      for (const said of ["4006: you have used up your daily free allocation of 10,000 neurons", "AiError: 4006", "Free allocation used up for today"]) assert(usedUp(new Error(said)), said);
+      for (const said of ["3040: Capacity temporarily exceeded", "3036: Account limited", "too slow", "40060 bytes"]) assert(!usedUp(new Error(said)), said);
       // The price list in code: a picture of klein is 4 tiles, schnell 4 tiles and 6 steps, a language model by its tokens.
       assert.equal(estimate(PAINTERS.klein), 4 * PRICES[PAINTERS.klein].tile);
       assert.equal(estimate(PAINTERS.schnell, { prompt: "x", steps: 6 }), 4 * 4.8 + 6 * 9.6);

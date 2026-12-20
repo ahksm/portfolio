@@ -33,7 +33,7 @@ const OUT = "out";
 export const dayOf = (ms = Date.now()) => new Date(ms).setUTCHours(0, 0, 0, 0);
 export const tomorrow = (ms = Date.now()) => dayOf(ms) + 864e5;
 /** Whether an error of Workers AI says the day's free share is used up (4006), or our own mark of it. */
-export const usedUp = (error) => Boolean(error?.today) || /\b4006\b|daily free allocation|used up your daily/i.test(`${error?.message ?? error ?? ""}`);
+export const usedUp = (error) => Boolean(error?.today) || /\b4006\b|daily free allocation|\bused up\b/i.test(`${error?.message ?? error ?? ""}`);
 
 const tokens = (text) => Math.ceil(`${text ?? ""}`.length / 3); // Cyrillic and JSON take more tokens than English: 3 characters each
 const said = (result) => result?.choices?.[0]?.message?.content ?? result?.response ?? "";

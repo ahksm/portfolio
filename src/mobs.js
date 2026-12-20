@@ -246,7 +246,7 @@ export function createMobs(game) {
     // farther, and straight home when it is outside its circle. Only a way that gets there whole: a creature that cannot
     // reach a place does not walk up to the nearest wall and stand there.
     stroll({ outing = 0, ...options } = {}) {
-      const { home, roam, pos } = this, away = Math.hypot(pos.x - home.x, pos.z - home.z) > roam + 1, far = !away && Math.random() < outing;
+      const { home, roam, pos, away } = this, far = !away && Math.random() < outing;
       const found = [];
       for (let i = 0; i < 12 && found.length < 5; i += 1) {
         const a = Math.random() * Math.PI * 2, r = away ? Math.random() * roam * 0.6 : far ? between(roam + 2, roam * 2 + 5) : Math.sqrt(Math.random()) * roam;

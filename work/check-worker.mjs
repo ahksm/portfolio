@@ -18,6 +18,7 @@ import { INSULTS, SWEARS, conversation, place, prompt, reply, rough, tidy } from
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
+import { known as colourKnown, sketch } from "../worker/sketch.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
 import { build as buildPlan, carve, states as buildStates } from "../src/builder.js";
@@ -77,6 +78,13 @@ const judge = (verdicts = {}, { model = "both" } = {}) => ({
 // The owner's model on its line (worker/own.js), as the Worker sees it: answer(messages) -> its text.
 const line = (answer) => ({ waitUntil() {}, exports: { OwnModel: { getByName: () => ({ fetch: async (url, { body }) => new Response(await answer(JSON.parse(body))) }) } } });
 async function callWith(env, request, ctx = {}) { const waits = [], answer = await worker.fetch(request, env, { ...ctx, waitUntil: (p) => waits.push(p) }); await Promise.all(waits); return answer; }
+// Builds as the gallery keeps them, written straight into the table (the tables make themselves on the first question).
+const TEA = { style: "japanese", ground: "moss", parts: [{ type: "house", w: 9, d: 7, roof: "irimoya", room: "tea" }, { type: "pond", at: "se" }] };
+async function store(env, rows) {
+  await call(env, new Request("https://akasymov.com/api/builds"));
+  const add = env.DB.db.prepare("INSERT INTO builds (prompts, plan, nick, created, adult, model, ticket, removed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  for (const [i, one] of rows.entries()) add.run(JSON.stringify(one.prompts), JSON.stringify(one.plan ?? TEA), one.nick ?? null, one.created ?? Date.now() - (rows.length - i) * 60000, one.adult ? 1 : 0, one.model ?? "qwen", one.ticket ?? null, one.removed ? Date.now() : null);
+}
 const scoresOf = async (env, query = "") => (await (await call(env, new Request(`https://akasymov.com/api/scores${query}`))).json());
 
 // A real answer of Yandex Music, cut short and without the account of the owner (work/fixtures/).
@@ -550,7 +558,7 @@ const tests = {
       const nonce = /script-src 'nonce-([^']+)'/.exec(answer.headers.get("Content-Security-Policy"))?.[1];
       assert(nonce && html.includes(`<script nonce="${nonce}">`), "the filter may run, nothing else");
       assert.equal((await call(env, open(await link(env, "players"), {}))).status, 405, "a list does nothing");
-      assert.equal(answer.headers.get("Referrer-Policy"), "no-referrer"); assert.equal(answer.headers.get("Cache-Control"), "no-store");
+      assert.equal(answer.headers.get("Referrer-Policy"), "same-origin", "the signature stays on the site, and a form still says where it comes from"); assert.equal(answer.headers.get("Cache-Control"), "no-store");
       const links = [...html.matchAll(/href="([^"]+\/admin\/rename[^"]+)"/g)].map(([, href]) => href.replace(/&amp;/g, "&"));
       assert.equal(links.length, 3);
       for (const href of links) assert.equal((await opened(env, new URL(href))).action, "rename");
@@ -802,20 +810,202 @@ const tests = {
       assert.equal(data.disable_notification, true, "without a sound");
       assert.match(data.text, /Новая постройка в общей галерее[\s\S]*чайный &lt;b&gt;домик&lt;\/b&gt;/);
       const buttons = Object.fromEntries(urls(data));
-      assert.deepEqual(Object.keys(buttons), ["Убрать", "В 18+"]);
+      assert.deepEqual(Object.keys(buttons), ["Убрать", "В 18+", "Все постройки"]);
+      const all = await opened(env, new URL(buttons["Все постройки"]));
+      assert.equal(all.action, "builds"); assert(Math.abs((all.until * 1000 - Date.now()) / 864e5 - 30) < 0.1, "the list's link lasts 30 days");
       const [shown, html] = await page(await call(env, open(buttons["В 18+"])));
       assert.equal(shown, 200); assert.match(html, /<form method="post"/); assert.equal(db.prepare("SELECT adult FROM builds WHERE id = 1").get().adult, 0, "opening changes nothing");
+      assert.match(html, /href="https:\/\/akasymov\.com\/admin\/home\?until=\d+&amp;sig=[\w-]+">Админка</, "every page leads to the panel");
       await call(env, open(buttons["В 18+"], {}));
       assert.equal(db.prepare("SELECT adult FROM builds WHERE id = 1").get().adult, 1);
       assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds.map(({ id }) => id), [1]);
       assert.equal((await call(env, open(buttons["Убрать"], {}, { Origin: "https://evil.example" }))).status, 403);
       await call(env, open(buttons["Убрать"], {}));
-      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM builds").get().n, 0);
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM builds WHERE removed IS NOT NULL").get().n, 1, "taken down, kept to be put back");
       assert.equal((await call(env, new Request("https://akasymov.com/api/builds/1"))).status, 404);
-      assert.equal((await page(await call(env, open(buttons["Убрать"]))))[0], 404, "gone is gone");
+      assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds, []);
+      assert.match((await page(await call(env, open(buttons["Убрать"]))))[1], /уже убрана/);
+      assert.equal((await call(env, post("/api/builds", { ticket: made.ticket }))).status, 403, "saved again, it does not come back");
       const forged = new URL(buttons["Убрать"]); forged.searchParams.set("id", "2");
       assert.equal((await call(env, open(forged.href))).status, 403, "the id is signed");
     });
+  },
+  async "the owner's list of builds: tabs, search, pages of 50, a picture of each"() {
+    await telegram(async (sent) => {
+      const env = owner(), { db } = env.DB;
+      await store(env, [
+        { prompts: ["Японский чайный домик", "добавь мост"], nick: "Ann_1" }, { prompts: ["замок, блять"], adult: true, model: "own" },
+        { prompts: ["башня"], nick: "Вася_2", removed: true }, { prompts: ["домик у пруда"], model: "gemma" }
+      ]);
+      const home = await call(env, open(await link(env, "home", {}, { days: 30 }))), menu = await home.text();
+      assert.equal(home.status, 200); assert.match(menu, /в галерее 2, 18\+ 1, скрыто 1/);
+      const links = Object.fromEntries([...menu.matchAll(/href="(https:\/\/akasymov\.com\/admin\/([a-z]+)\?[^"]+)"/g)].map(([, href, action]) => [action, href.replace(/&amp;/g, "&")]));
+      assert.deepEqual(Object.keys(links).sort(), ["builds", "nicks", "players", "suggestions"]);
+      for (const href of Object.values(links)) assert.equal((await call(env, open(href))).status, 200, href);
+      const rowsOf = (html) => [...html.matchAll(/<div class="card build" id="b(\d+)">/g)].map(([, id]) => Number(id));
+      const [status, html] = await page(await call(env, open(links.builds)));
+      assert.equal(status, 200);
+      assert.deepEqual(rowsOf(html), [4, 3, 2, 1], "every build, the newest first, hidden ones too");
+      assert.match(html, /«Японский чайный домик \+ добавь мост»[\s\S]*от Ann_1 · [^<]* · ♥ 0 · модель: Qwen/);
+      assert.match(html, /№2 <span class="tag adult">18\+<\/span>[\s\S]*модель: своя модель/);
+      assert.match(html, /№3 <span class="tag hidden">скрыта<\/span>[\s\S]*убрана [\s\S]*value="restore"[\s\S]*value="purge"/);
+      assert.match(html, />Все 4<[\s\S]*>Общая 2<[\s\S]*>18\+ 1<[\s\S]*>Скрытые 1</);
+      // The tabs.
+      const tab = (name) => html.match(new RegExp(`href="([^"]+)"[^>]*>${name} \\d`))[1].replace(/&amp;/g, "&");
+      for (const [name, ids] of [["Общая", [4, 1]], ["18\\+", [2]], ["Скрытые", [3]]]) assert.deepEqual(rowsOf(await (await call(env, open(tab(name)))).text()), ids, name);
+      // The picture of each, from the plan, by the builder's own code.
+      const pictures = [...html.matchAll(/<img src="([^"]+)"/g)].map(([, href]) => href.replace(/&amp;/g, "&"));
+      assert.equal(pictures.length, 4); assert.equal((await opened(env, new URL(pictures[0]))).action, "sketch");
+      const picture = await call(env, open(pictures[0]));
+      assert.equal(picture.status, 200); assert.match(picture.headers.get("Content-Type"), /^image\/svg\+xml/); assert.match(picture.headers.get("Cache-Control"), /^private/);
+      const svg = await picture.text();
+      assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 \d+ [\d.]+"/); assert(svg.length > 2000 && svg.length < 60000, svg.length);
+      assert.doesNotMatch(svg, /<script|on\w+=|href/i, "nothing in a picture runs or leads anywhere");
+      assert.match((await call(env, open(links.builds))).headers.get("Content-Security-Policy"), /img-src 'self'/);
+      // Search: words in any letters, a nickname, a number.
+      const find = async (q, from = links.builds) => {
+        const asked = await call(env, open(from, { do: "find", q }));
+        assert.equal(asked.status, 303);
+        return rowsOf(await (await call(env, open(asked.headers.get("Location")))).text());
+      };
+      assert.deepEqual(await find("ДОМИК"), [4, 1]); assert.deepEqual(await find("Домик у"), [4]); assert.deepEqual(await find("вася"), [3]);
+      assert.deepEqual(await find("ann_1"), [1]); assert.deepEqual(await find("№2"), [2]); assert.deepEqual(await find("100%"), []);
+      assert.deepEqual(await find("башня", tab("Общая")), [3], "a search looks in every tab");
+      const narrowed = await (await call(env, open((await call(env, open(links.builds, { do: "find", q: "домик" }))).headers.get("Location")))).text();
+      const inTab = narrowed.match(/href="([^"]+)"[^>]*>18\+ (\d+)</);
+      assert.equal(inTab[2], "0"); assert.match((await opened(env, new URL(inTab[1].replace(/&amp;/g, "&")))).params.q, /^домик$/, "its tabs keep the words");
+      // Pages of 50.
+      await store(env, [...Array(56)].map((_, i) => ({ prompts: [`дом ${i}`], created: Date.now() - 864e5 * 2 - i * 1000 })));
+      const first = await (await call(env, open(links.builds))).text();
+      assert.equal(rowsOf(first).length, 50); assert.deepEqual(rowsOf(first).slice(0, 4), [4, 3, 2, 1]);
+      const next = first.match(/href="([^"]+)">Старее →/)[1].replace(/&amp;/g, "&");
+      const second = await (await call(env, open(next))).text();
+      assert.equal(rowsOf(second).length, 10); assert.match(second, /← Новее/); assert.doesNotMatch(second, /Старее →/);
+      assert.equal(sent.length, 0, "the list tells the bot nothing");
+      // A picture of a build that is not there any more.
+      assert.equal((await call(env, open(await link(env, "sketch", { id: 999 })))).status, 404);
+      db.prepare("UPDATE builds SET plan = 'not json' WHERE id = 4").run();
+      assert.equal((await call(env, open(await link(env, "sketch", { id: 4 })))).status, 200, "a broken plan is an empty picture, not an error");
+    });
+  },
+  async "taken down, a build is gone from everything a visitor sees; it comes back, or goes for good"() {
+    await telegram(async () => {
+      const env = owner(), { db } = env.DB, visit = "v".repeat(20);
+      await store(env, [{ prompts: ["сакура"] }, { prompts: ["пагода"], ticket: "a".repeat(24) }, { prompts: ["замок"] }, { prompts: ["пруд"] }, { prompts: ["шутка"], adult: true }]);
+      db.prepare("INSERT INTO plans (id, visit, at, prompts, plan, adult, model) VALUES (?, ?, ?, ?, ?, 0, 'qwen')").run("a".repeat(24), visit, Date.now(), '["пагода"]', JSON.stringify(TEA));
+      await call(env, post("/api/builds/2/like", { visit }));
+      const list = await link(env, "builds", {}, { days: 30 });
+      const gallery = async (query = "") => (await (await call(env, new Request(`https://akasymov.com/api/builds${query}`))).json()).builds.map(({ id }) => id);
+      const one = async (id) => (await call(env, new Request(`https://akasymov.com/api/builds/${id}`))).status;
+      assert.deepEqual(await gallery(), [4, 3, 2, 1]); assert.deepEqual(await gallery("?sort=top"), [2, 4, 3, 1]);
+      // Taking down asks first.
+      const [asking, question] = await page(await call(env, open(list, { do: "remove", id: "2" })));
+      assert.equal(asking, 200); assert.match(question, /Убрать 1 постройку\?[\s\S]*«пагода»[\s\S]*name="sure" value="1"[\s\S]*Отмена/);
+      assert.equal(db.prepare("SELECT removed FROM builds WHERE id = 2").get().removed, null, "asking changes nothing");
+      assert.equal((await call(env, open(list, { do: "remove", id: "2", sure: "1" }, { Origin: "https://evil.example" }))).status, 403);
+      const [done, after] = await page(await call(env, open(list, { do: "remove", id: "2", sure: "1" })));
+      assert.equal(done, 200); assert.match(after, /Убрано из галереи: 1[\s\S]*value="restore"/);
+      // Gone from the gallery and its best ones (the plot shows the best one), from its own address, from likes.
+      assert.deepEqual(await gallery(), [4, 3, 1]); assert.deepEqual(await gallery("?sort=top"), [4, 3, 1]); assert.equal(await one(2), 404);
+      assert.equal((await call(env, post("/api/builds/2/like", { visit: "w".repeat(20) }))).status, 404);
+      assert.equal((await call(env, post("/api/builds", { ticket: "a".repeat(24) }))).status, 403, "its ticket does not bring it back");
+      // Back, with its like.
+      await call(env, open(list, { do: "restore", id: "2" }));
+      assert.deepEqual(await gallery("?sort=top"), [2, 4, 3, 1]); assert.equal(await one(2), 200);
+      // 18+ and back.
+      await call(env, open(list, { do: "adult", id: "3" }));
+      assert.deepEqual(await gallery(), [4, 2, 1]); assert.deepEqual(await gallery("?adult=1"), [5, 3]);
+      await call(env, open(list, { do: "ok", id: "3" }));
+      assert.deepEqual(await gallery("?adult=1"), [5]);
+      // Several at once: ticked, asked, taken down.
+      const [, many] = await page(await call(env, open(list, new URLSearchParams([["do", "remove"], ["id", "1"], ["id", "3"], ["id", "5"], ["id", "x"], ["id", "99"]]))));
+      assert.match(many, /Убрать 3 постройки\?/);
+      await call(env, open(list, new URLSearchParams([["do", "remove"], ["id", "1"], ["id", "3"], ["id", "5"], ["sure", "1"]])));
+      assert.deepEqual(await gallery(), [4, 2]); assert.deepEqual(await gallery("?adult=1"), []);
+      assert.match((await page(await call(env, open(list, { do: "remove" }))))[1], /Ничего не отмечено/);
+      // For good: only what is taken down, asked first; the row, its likes and its ticket go.
+      assert.match((await page(await call(env, open(list, { do: "purge", id: "2" }))))[1], /только скрытые/);
+      assert.match((await page(await call(env, open(list, { do: "purge", id: "2", sure: "1" }))))[1], /только скрытые/);
+      assert.equal(await one(2), 200, "a build in the gallery is not deleted for good, even when sure");
+      await call(env, open(list, { do: "remove", id: "2", sure: "1" }));
+      assert.match((await page(await call(env, open(list, { do: "purge", id: "2" }))))[1], /Удалить навсегда 1 постройку\?[\s\S]*Вернуть её будет нельзя/);
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM builds WHERE id = 2").get().n, 1, "asking deletes nothing");
+      await call(env, open(list, { do: "purge", id: "2", sure: "1" }));
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM builds WHERE id = 2").get().n, 0);
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM likes WHERE build = 2").get().n, 0);
+      assert.deepEqual(plain(db.prepare("SELECT prompts, plan, model FROM plans WHERE id = ?").get("a".repeat(24))), { prompts: "[]", plan: "null", model: "none" });
+      assert.equal((await call(env, post("/api/builds", { ticket: "a".repeat(24) }))).status, 404, "its ticket cannot be saved again");
+      await call(env, open(list, new URLSearchParams([["do", "purge"], ["id", "1"], ["id", "3"], ["sure", "1"]])));
+      assert.deepEqual(db.prepare("SELECT id FROM builds ORDER BY id").all().map(({ id }) => id), [4, 5]);
+      assert.equal((await call(env, open(await link(env, "sketch", { id: 2 })))).status, 404);
+    });
+  },
+  async "a wrong, changed or old link shows nothing of the builds and changes nothing"() {
+    const env = owner(), { db } = env.DB;
+    await store(env, [{ prompts: ["секретный дом"] }]);
+    const good = await link(env, "builds", {}, { days: 30 }), picture = await link(env, "sketch", { id: 1 });
+    const stale = await link(env, "builds", {}, { until: Math.floor(Date.now() / 1000) - 1 });
+    const bad = [good.replace(/sig=./, (head) => `sig=${head.endsWith("A") ? "B" : "A"}`), good.replace("/builds?", "/build?"), good.replace(/until=\d+/, (u) => `until=${Number(u.slice(6)) + 3600}`),
+      `${good}&show=hidden`, good.replace(/&sig=.*$/, ""), "https://akasymov.com/admin/builds", picture.replace("id=1", "id=2"), stale];
+    for (const href of bad) {
+      for (const form of [null, { do: "remove", id: "1", sure: "1" }, { do: "purge", id: "1", sure: "1" }]) {
+        const answer = await call({ ...env, TELEGRAM_TOKEN: TOKEN }, open(href, form)), text = await answer.text();
+        assert([403, 410].includes(answer.status), `${href}: ${answer.status}`);
+        assert.doesNotMatch(text, /секретный|<img|svg/, href);
+      }
+    }
+    assert.equal((await call(env, open(stale))).status, 410);
+    assert.match(await (await call(env, open(stale))).text(), /устарела[\s\S]*<form method="post" action="\/admin"><button type="submit">Прислать ссылку в Telegram/);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM builds WHERE removed IS NULL").get().n, 1, "nothing was taken down");
+    assert.equal((await call({ DB: env.DB }, open(good))).status, 403, "without the bot's token nothing is signed");
+    assert.equal((await call(env, open(good, { do: "remove", id: "1", sure: "1" }, { Origin: "https://evil.example" }))).status, 403);
+  },
+  async "/admin sends the owner one link, and no more than one a minute"() {
+    await telegram(async (sent) => {
+      const env = owner(), { db } = env.DB, door = (headers) => call(env, open("https://akasymov.com/admin", {}, headers));
+      const [shown, html] = await page(await call(env, open("https://akasymov.com/admin")));
+      assert.equal(shown, 200); assert.match(html, /Прислать ссылку в Telegram/); assert.doesNotMatch(html, /href=|sig=/, "nothing but the button");
+      assert.equal((await call(env, open("https://akasymov.com/admin/"))).status, 200);
+      assert.equal(sent.length, 0, "opening sends nothing");
+      const said = await (await door()).text();
+      assert.match(said, /Если вы владелец сайта, ссылка на вход уже у вас в Telegram/);
+      assert.equal(sent.length, 1); const [method, message] = sent[0];
+      assert.equal(method, "sendMessage"); assert.equal(message.chat_id, "1");
+      const [[text, href]] = urls(message), signed = await opened(env, new URL(href));
+      assert.equal(text, "Открыть админку"); assert.equal(signed.action, "home"); assert(Math.abs((signed.until * 1000 - Date.now()) / 864e5 - 30) < 0.1);
+      assert.equal((await call(env, open(href))).status, 200);
+      // Again at once, from here or anywhere: the same words, no second message.
+      for (const ip of ["192.0.2.1", "198.51.100.7"]) assert.equal(await (await door({ "CF-Connecting-IP": ip })).text().then((t) => t.replace(/nonce-[^']+|nonce="[^"]+"/g, "")), said.replace(/nonce-[^']+|nonce="[^"]+"/g, ""));
+      assert.equal(sent.length, 1);
+      // A minute later, another; ten a day at most.
+      for (let i = 0; i < 12; i += 1) { db.prepare("UPDATE admin_links SET at = at - 61000").run(); await door(); }
+      assert.equal(sent.length, 10);
+      // The limit per address, another site's form, a failed message.
+      const limited = { ...owner(), ADMIN_LIMIT: { limit: async () => ({ success: false }) } };
+      assert.match(await (await call(limited, open("https://akasymov.com/admin", {}))).text(), /Если вы владелец сайта/);
+      assert.equal((await door({ Origin: "https://evil.example" })).status, 403);
+      assert.equal(sent.length, 10);
+      const quiet = owner();
+      globalThis.fetch = async (url, { body }) => { sent.push([url.split("/").at(-1), JSON.parse(body)]); return Response.json({ ok: false, description: "Forbidden: bot was blocked by the user" }); };
+      await call(quiet, open("https://akasymov.com/admin", {}));
+      assert.equal(quiet.DB.db.prepare("SELECT COUNT(*) AS n FROM admin_links").get().n, 0, "a message that did not go does not count");
+      assert.equal((await call({ DB: database() }, open("https://akasymov.com/admin", {}))).status, 200, "without the bot: the same page, nothing sent");
+      assert.equal(sent.filter(([name]) => name !== "sendMessage").length, 0);
+    });
+  },
+  "the Worker never reads the bot's updates"() {
+    for (const file of readdirSync(new URL("../worker/", import.meta.url)).filter((name) => name.endsWith(".js"))) {
+      // Comments may say why (another program reads them); the code may not ask for them.
+      const code = readFileSync(new URL(`../worker/${file}`, import.meta.url), "utf8").replace(/(^|\s)\/\/.*$/gm, "$1");
+      assert.doesNotMatch(code, /getUpdates|setWebhook|deleteWebhook|answerCallbackQuery|callback_data/, file);
+    }
+  },
+  "the picture knows the colour of every block the builder places"() {
+    const unknown = [...new Set(buildStates().filter((state) => !colourKnown(state)))];
+    assert.deepEqual(unknown, []);
+    const svg = sketch(TEA);
+    assert.match(svg, /^<svg[^>]+>[\s\S]*<\/svg>$/); assert(svg.length < 40000, svg.length);
+    assert.equal(sketch({ style: "japanese", parts: [] }).startsWith("<svg"), true);
   },
   async "the builder plans, keeps tickets and refuses what may not be built"() {
     const tea = JSON.stringify({ style: "japanese", ground: "moss", parts: [{ type: "house", w: 9, d: 7, roof: "irimoya", room: "tea" }, { type: "pond", at: "se" }, { type: "tree", kind: "sakura" }] });

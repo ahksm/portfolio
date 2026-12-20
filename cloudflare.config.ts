@@ -22,7 +22,8 @@ export default defineConfig({
       PLAYER_LIMIT: bindings.rateLimit({ namespace: "7003", simple: { limit: 40, period: 60 } }), // names and results
       NICK_LIMIT: bindings.rateLimit({ namespace: "7020", simple: { limit: 8, period: 60 } }), // new names asked about to the AI (worker/players.js)
       BUILD_LIMIT: bindings.rateLimit({ namespace: "7010", simple: { limit: 6, period: 60 } }), // plans of the AI builder (worker/builds.js)
-      SPEAK_LIMIT: bindings.rateLimit({ namespace: "7030", simple: { limit: 12, period: 60 } }) // new lines for the allay's voice (worker/speak.js)
+      SPEAK_LIMIT: bindings.rateLimit({ namespace: "7030", simple: { limit: 12, period: 60 } }), // new lines for the allay's voice (worker/speak.js)
+      ADMIN_LIMIT: bindings.rateLimit({ namespace: "7040", simple: { limit: 3, period: 60 } }) // "send me a link" on /admin (worker/panel.js)
     },
     exports: { OwnModel: exports.durableObject({ storage: "sqlite" }) }, // the line to a model of akasymov's own (worker/own.js)
     triggers: [triggers.scheduled({ schedule: "17 3 * * *" }), triggers.scheduled({ schedule: "*/20 * * * *" })] // old rows go; the playlist (worker/playlist.js)

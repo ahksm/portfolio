@@ -164,14 +164,14 @@ const itemPath = (icon) => (icon.includes("/") ? icon : `item/${icon}`);
 // place-<id>.webp where no writing is in sight) and a link that opens the game there (/#tp=<id>, src/features/travel.js).
 // Name and text are those of WARPS in src/places.js; Genesis is a house, not a place of /tp.
 const PLACES = [
-  { id: "owner", icon: "item/name_tag", alt: { en: "akasymov in a Santa hat by the New Year tree on the plaza", ru: "akasymov в новогодней шапке у ёлки на площади" } },
+  { id: "owner", icon: "item/name_tag", alt: { en: "akasymov in a Santa hat on the snowy plaza by the New Year tree", ru: "akasymov в новогодней шапке на заснеженной площади у ёлки" } },
   { id: "projects", icon: "item/item_frame", alt: { en: "The Sorevis house with its sign, a villager and a glass case", ru: "Дом Sorevis с вывеской, житель и стеклянная витрина" } },
   { id: "mine", icon: "item/minecart", alt: { en: "A station of the mine: the Ayalito sign over a small office", ru: "Станция шахты: вывеска Ayalito над маленьким офисом" } },
   { id: "forge", icon: "item/diamond_pickaxe", alt: { en: "A hall of ores with copper lamps and boards with the skills", ru: "Зал с рудами, медными лампами и досками с навыками" } },
   { id: "genesis", icon: "item/spyglass", one: true, name: "Genesis",
     text: { en: "A simulation where people start from scratch. Its small world is under the glass dome.", ru: "Симуляция, где люди начинают с нуля. Её маленький мир — под стеклянным куполом." },
     alt: { en: "A savanna with a river under a glass dome, seen from the gallery", ru: "Саванна с рекой под стеклянным куполом, вид с галереи" } },
-  { id: "tower", icon: "item/writable_book", alt: { en: "A room at the top of the tower with boards for Telegram, email, GitHub and the résumé", ru: "Комната на вершине башни: доски Telegram, почты, GitHub и резюме" } }
+  { id: "tower", icon: "item/writable_book", alt: { en: "The contact room at the top of the tower: boards for Telegram, email, GitHub and the résumé", ru: "Комната контактов на вершине башни: доски Telegram, почты, GitHub и резюме" } }
 ];
 const placePicture = (place, lang) => (place.one ? `place-${place.id}` : `place-${place.id}-${lang}`);
 // Where /#tp=<id> may lead: the places of /tp that are no secret, and the doors of the projects' houses.
@@ -806,7 +806,7 @@ const PAGE_SCRIPT = `
       const a = marks.get(entry.target.id);
       if (!a) continue;
       a.setAttribute("aria-current", "true");
-      if (toc.scrollWidth > toc.clientWidth) toc.scrollTo({ left: a.offsetLeft - 24, behavior: "smooth" });
+      if (toc.scrollWidth > toc.clientWidth) toc.scrollTo({ left: a.offsetLeft - toc.offsetLeft - 16, behavior: "smooth" }); // both counted from the bar
     }
   }, { rootMargin: "-40% 0px -55% 0px" });
   for (const id of marks.keys()) { const section = document.getElementById(id); if (section) seen.observe(section); }

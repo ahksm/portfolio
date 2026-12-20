@@ -49,7 +49,7 @@ What the build does (`work/build-site.mjs`):
   change. The code keeps saying `./assets/…`; the build rewrites it and stops if an address is missed;
 - turns the pictures in `assets/portfolio/` into WebP, so replacing a PNG is enough;
 - saves a snapshot of the public GitHub activity for when GitHub does not answer;
-- writes the simple mode (`work/simple-site.mjs`): the portfolio as one plain page without the game, `/simple/` in Russian
+- writes the simple mode (`work/simple-site.mjs`): the portfolio as one page without the game, `/simple/` in Russian
   and `/en/simple/` in English, and for search engines and AI assistants `/llms.txt`, `/llms-full.txt` and `/sitemap.xml`.
   `npm start` makes them on every request; `node work/check-simple.mjs` builds them into a temporary folder and checks them.
 
@@ -61,13 +61,14 @@ What the build does (`work/build-site.mjs`):
 | Screenshot of a project | `assets/portfolio/<slug>.png`, 3:2 |
 | Résumé | `assets/portfolio/resume.pdf`, published as `/resume.pdf` |
 | The sections that can be opened | `SECTIONS` in `src/main.js` |
-| Places one can teleport to: hotbar, compass, `/tp` | `WARPS` in `src/places.js` |
+| Places one can teleport to: hotbar, compass, `/tp`, and `/#tp=<id>` in the address (a place or a project's house; the simple page links to them) | `WARPS` in `src/places.js` |
 | What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
 | What the allay tells, aloud and in the chat, where the visitor arrives | `TEXT` and `HOUSE` in `src/features/tour.js` |
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
 | Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
 | The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
+| Pictures of the island on the simple page | `work/simple-pictures/`: renders of the game, `hero-*` wide and for phones, by day and by night, and `place-*` for every place of `PLACES` in `work/simple-site.mjs` (`-ru`/`-en` where writing is in sight); the build makes the sizes |
 | The ways to the simple mode: the two answers of the title screen, the link of the loading screen, the button in the top left corner, the offer to whoever seems lost, the button under the nickname question | `#title-choice` and `#loading-simple` in `index.html`, `src/features/simple.js`, the "name" screen in `src/features/leaderboards.js`; the last choice is kept by `src/simple-view.js` |
 | Who may crawl the site | `robots.txt` |
 | The watchlist: the cinema, `/watchlist`, the simple page | `data/watchlist.json` |

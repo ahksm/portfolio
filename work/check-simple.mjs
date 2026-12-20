@@ -3,9 +3,10 @@
 // the English page has no Cyrillic, robots.txt lets the AI crawlers in. usage: node work/check-simple.mjs [folder]
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { portfolio } from "../src/portfolio.js";
-import { rootJsonLd, SITE, writeSimpleSite } from "./simple-site.mjs";
+import { DEEP_LINKS, RENDERS, rootJsonLd, SITE, widthsOf, writeSimpleSite } from "./simple-site.mjs";
 
 const out = process.argv[2] ?? mkdtempSync(join(tmpdir(), "simple-"));
 const base = "/a/test";
@@ -106,6 +107,26 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   if (!watch.includes('referrerpolicy="no-referrer"')) fail(name, "posters send the referrer");
   try { new Function(/<script>([\s\S]*?)<\/script>/.exec(watch)?.[1] ?? "throw 0"); } catch (error) { fail(name, `the watchlist script: ${error.message ?? "none"}`); }
   for (const project of portfolio.projects) if (!html.includes(`id="${project.slug}"`)) fail(name, `no project ${project.slug}`);
+  // One clear way into the game at the top, in the first screen, and one at the bottom; none elsewhere.
+  const games = [...html.matchAll(/<a class="button world" href="\/">/g)].map(({ index }) => index);
+  const main = html.indexOf('<main'), about = html.indexOf('<section id="about"'), footer = html.indexOf("<footer");
+  if (games.length !== 2 || !(games[0] > main && games[0] < about) || !(games[1] > footer)) fail(name, "not one button into the game in the first screen and one in the footer");
+  // A walk on the island leads to a place that the game knows (src/features/travel.js).
+  for (const [, id] of html.matchAll(/href="\/#tp=([^"]*)"/g)) if (!DEEP_LINKS.includes(id)) fail(name, `/#tp=${id} is no place of the game`);
+  // Headings go down one step at a time, so that a screen reader's outline has no holes.
+  let level = 0;
+  for (const [, tag] of html.replace(/<script\b[\s\S]*?<\/script>/g, "").matchAll(/<h([1-6])\b/g)) {
+    if (+tag > level + 1) fail(name, `<h${tag}> after <h${level}>`);
+    level = +tag;
+  }
+  // The first screen: the page, the font and the picture of the island that a wide screen takes, compressed as they are sent.
+  const hero = /<img class="bg" src="([^"]+)"/.exec(html)?.[1] ?? "";
+  const font = /<link rel="preload" href="([^"]+)" as="font"/.exec(html)?.[1] ?? "";
+  if (!hero || !font) fail(name, "no picture of the island or no font in the first screen");
+  else {
+    const weight = gzipSync(html).length + statSync(`${out}${font}`).size + statSync(`${out}${hero}`).size;
+    if (weight > 300 * 1024) fail(name, `the first screen weighs ${Math.round(weight / 1024)} KB`);
+  }
   if (lang === "en") {
     const shown = html.replace(/<script\b[\s\S]*?<\/script>/g, "").replace(/<style\b[\s\S]*?<\/style>/g, "");
     const cyrillic = /.{0,30}[\u0400-\u04ff].{0,30}/.exec(shown);
@@ -119,6 +140,12 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   if (graph.filter((item) => /CreativeWork|SoftwareSourceCode/.test(item["@type"])).length !== portfolio.projects.length) fail(name, "not every project in JSON-LD");
   if (!graph.some((item) => item["@type"] === "ProfilePage" && item.mainEntity?.["@id"] === person?.["@id"])) fail(name, "no ProfilePage of the Person");
   for (const item of graph) for (const key of ["url", "image"]) if (item[key] && !/^https:\/\//.test(item[key])) fail(name, `${item["@id"]} ${key} is not absolute`);
+}
+
+// Every render of the island is there, in every size the page asks for.
+for (const name of RENDERS) {
+  if (!existsSync(`work/simple-pictures/${name}.webp`)) fail("work/simple-pictures", `${name}.webp is missing`);
+  for (const width of widthsOf(name)) if (!existsSync(`${out}/simple/pictures/${name}-${width}.webp`)) fail("simple/pictures", `${name}-${width}.webp was not made`);
 }
 
 try { JSON.parse(/>([\s\S]*)<\/script>/.exec(rootJsonLd())[1]); } catch (error) { fail("index.html", `JSON-LD: ${error.message}`); }

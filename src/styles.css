@@ -1577,7 +1577,8 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .pic-meta .button { flex: none; width: auto; padding: 0 calc(var(--px) * 4); }
 .pic-empty, .pic-more { grid-column: 1 / -1; }
 .pic-view { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 4); width: min(var(--px) * 300, 100%); }
-.pic-view p { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pic-view p, .pic-view h2 { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pic-view h2 { font: inherit; }
 .pic-large { position: relative; overflow: hidden; width: min(var(--px) * 220, 100%, 52vh); aspect-ratio: 1; border: calc(var(--px) * 3) solid #3a2817; background: #dbd1bd; }
 .pic-large img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pic-large.living img { animation: pic-drift 26s ease-in-out infinite alternate; }

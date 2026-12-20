@@ -251,6 +251,23 @@ Before every house stands a case with the project in miniature: where, `STANDS` 
 `work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
 their own in `src/features/genesis.js`.
 
+## The Montix pictures
+
+In the Montix house a visitor writes at the lectern before the altar what to draw (`/tp montix`). The client is
+`src/features/pictures.js`, the Worker `worker/pictures.js`, the frames and the lectern `PICTURES` in `src/places.js`.
+
+- A language model sorts the request and puts it into English (`SORTING`): `refused` and `adult` are not drawn, the visitor
+  gets one short line. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1 [schnell] stands in when klein does not answer.
+- The bytes live in D1 (table `pictures`, made by the Worker), 768 px and 256 px for the walls. `IMAGES` (the Images
+  binding; its free plan transforms 5,000 a month and never bills) makes them JPEG; without it the original is kept.
+  Images are cached at the edge for a day.
+- Limits: 3 a minute from one address (`PICTURE_LIMIT`, namespace 7040), 4 a day from one visit, 24 a day in all, and
+  120 sorted requests a day, because the AI's free share is the talk's as well.
+- The walls show the 3 newest pictures (north-east) and the 3 most liked of the rest (north-west, over the screens); they
+  load only when one is near the house. A frame opens its picture; the lectern has a button to the gallery, with likes.
+- There are no videos: a picture may be shown as a "living picture", slow drift and snow or light in the browser.
+- The owner gets every new picture quietly in Telegram with a "Убрать" button (a signed link, see above).
+
 ## The mine
 
 `work/map/89-grotto.mjs` grows the lush caves by the rules of the game's own world generation: moss patches on floor and

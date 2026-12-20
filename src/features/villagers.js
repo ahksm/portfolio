@@ -32,8 +32,8 @@ const PEOPLE = {
   montix: {
     skin: "villager/cartographer", name: { en: "Montix film director", ru: "Режиссёр Montix" },
     says: {
-      en: ["Describe a picture and Montix will draw it.", "We make videos too, they just take a little longer."],
-      ru: ["Опишите картинку словами, и Montix её нарисует.", "Видео тоже делаем, только их ждать чуть дольше."]
+      en: ["Write at the lectern by the altar what to draw, and the picture hangs on that wall.", "Here pictures only come to life. Real videos Montix makes on its site."],
+      ru: ["Напишите на кафедре у алтаря, что нарисовать, и картина повиснет на той стене.", "Здесь картины только оживают. Настоящие видео Montix делает на своём сайте."]
     }
   },
   ironlab: {

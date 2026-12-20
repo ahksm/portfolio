@@ -36,7 +36,8 @@ const TEXT = {
   look: { en: "Open the picture", ru: "Открыть картину" },
   blank: { en: ["Your picture", "can hang here"], ru: ["Здесь может", "висеть ваша картина"] },
   ask: { en: "Ask at the lectern", ru: "Попросите у кафедры" },
-  waiting: { en: "developing…", ru: "проявляется…" }
+  waiting: { en: "developing…", ru: "проявляется…" },
+  untitled: { en: "Untitled", ru: "Без названия" }
 };
 const LENGTH = 200, PAGE = 8, NEAR = 26, EVERY = 60000; // letters of a request; pictures a page; blocks; ms between looks at the walls
 const MIDDLE = [-19, 52, -21]; // of the room
@@ -172,7 +173,7 @@ export function pictures(game) {
     frame.picture = waiting ? null : picture;
     const image = picture?.id ? await small(picture.id).catch(() => null) : null;
     if (frame.shown !== mark) return; // something else came meanwhile
-    paint(frame.canvas, { image, prompt: picture?.prompt, nick: picture?.nick && named(picture.nick), likes: picture?.likes, empty: !picture, waiting });
+    paint(frame.canvas, { image, prompt: picture && said(picture), nick: picture?.nick && named(picture.nick), likes: picture?.likes, empty: !picture, waiting });
     frame.texture.needsUpdate = true;
     frame.uniforms.uWait.value = waiting ? 1 : 0;
     frame.uniforms.uLive.value = image ? 1 : 0;
@@ -190,6 +191,9 @@ export function pictures(game) {
     }
     return images.get(id);
   }
+  // What was asked, in the language of the page: the English site shows the English the painter got for a request in Russian,
+  // and "Untitled" when no model sorted it, rather than Cyrillic.
+  const said = (one) => (settings.lang !== "ru" && /\p{Script=Cyrillic}/u.test(one.prompt) ? one.english || pick(TEXT.untitled) : one.prompt);
   // "Player 18+ #tag" and "Player #tag" of worker/players.js in the language of the page.
   const named = (nick) => (settings.lang === "ru" ? nick.replace(/^Player( 18\+)? #/, "Игрок$1 #") : nick);
 
@@ -275,7 +279,7 @@ export function pictures(game) {
     particles.burst("glint", first.at, { count: 14, spread: first.width / 2 });
     audio.play("orb", { at: first.at, volume: 0.6 });
     gui.actionBar("");
-    gui.chat(span(`[${pick(TEXT.studio)}] `, "gold"), `«${answer.data.prompt}» `, span(pick(TEXT.ready), "gray"));
+    gui.chat(span(`[${pick(TEXT.studio)}] `, "gold"), settings.lang === "ru" ? `«${answer.data.prompt}» ` : `“${answer.data.prompt}” `, span(pick(TEXT.ready), "gray"));
     state.mine = null;
     dress();
   }
@@ -332,9 +336,9 @@ export function pictures(game) {
   gui.addScreen("picture-gallery", ({ el, button }) => {
     const list = el("div", { className: "scroll pic-grid", tabIndex: 0 });
     const card = (one) => el("div", { className: "pic-card" },
-      el("button", { type: "button", className: "pic-thumb", ariaLabel: one.prompt, onclick: () => view(one) },
+      el("button", { type: "button", className: "pic-thumb", ariaLabel: said(one), onclick: () => view(one) },
         el("img", { src: `/api/pictures/${one.id}/image?size=small`, alt: "", loading: "lazy", decoding: "async" })),
-      el("span", { className: "pic-prompt", textContent: one.prompt, title: one.prompt }),
+      el("span", { className: "pic-prompt", textContent: said(one), title: said(one) }),
       el("div", { className: "pic-meta" }, el("span", { className: "build-by", textContent: one.nick ? named(one.nick) : pick(TEXT.guest) }), heartButton(button, one)));
     const fill = () => {
       const all = lists[state.tab];
@@ -357,6 +361,7 @@ export function pictures(game) {
   let living = null;
   function bringToLife(box, kind) {
     living?.();
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return; // still, as the visitor's system asks
     const canvas = el2("canvas", "pic-motes"), ctx = canvas.getContext("2d"), motes = [];
     box.append(canvas);
     let frame = 0, last = performance.now();
@@ -383,7 +388,7 @@ export function pictures(game) {
   gui.addScreen("picture", ({ el, button }) => {
     const one = state.viewing;
     if (!one) return [];
-    const box = el("div", { className: "pic-large" }, el("img", { src: `/api/pictures/${one.id}/image`, alt: one.prompt, decoding: "async" }));
+    const box = el("div", { className: "pic-large" }, el("img", { src: `/api/pictures/${one.id}/image`, alt: said(one), decoding: "async" }));
     const toggle = button(pick(state.living ? TEXT.still : TEXT.living), () => {
       state.living = !state.living;
       toggle.textContent = pick(state.living ? TEXT.still : TEXT.living);
@@ -393,7 +398,7 @@ export function pictures(game) {
     const date = new Date(one.created).toLocaleDateString(settings.lang === "ru" ? "ru" : "en", { day: "numeric", month: "long" });
     return [el("div", { className: "menu-ask pic-view" },
       box,
-      el("p", { className: "pic-said", textContent: `«${one.prompt}»` }),
+      el("h2", { className: "pic-said", textContent: settings.lang === "ru" ? `«${said(one)}»` : `“${said(one)}”` }),
       el("p", { className: "build-by", textContent: `${one.nick ? named(one.nick) : pick(TEXT.guest)} · ${date}` }),
       el("div", { className: "menu-buttons" }, heartButton(button, one), toggle),
       button(pick(TEXT.back), () => gui.back(), { className: "wide" }))];

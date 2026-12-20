@@ -862,7 +862,7 @@ const tests = {
     const asked = await call(env, post("/api/pictures", { prompt: "  лиса  спит в снегу ", visit, lang: "ru" }));
     const made = await asked.json();
     assert.equal(asked.status, 200, JSON.stringify(made));
-    assert.deepEqual([made.id, made.prompt, made.nick, made.likes], [1, "лиса спит в снегу", null, 0]);
+    assert.deepEqual([made.id, made.prompt, made.english, made.nick, made.likes], [1, "лиса спит в снегу", "a fox asleep in the snow", null, 0]);
     assert.deepEqual(env.AI.calls.map(([model]) => model), ["qwen", PAINTERS.klein], "sorted first, then drawn");
     const form = env.AI.calls[1][1].multipart;
     assert.match(form.contentType, /^multipart\/form-data; boundary=/);
@@ -886,7 +886,7 @@ const tests = {
     assert.equal((await call(env, new Request("https://akasymov.com/api/pictures/1x/image"))).status, 404);
     // The list and one picture.
     const list = await (await call(env, new Request("https://akasymov.com/api/pictures?page=0"))).json();
-    assert.deepEqual(list, { pictures: [{ id: 1, prompt: "лиса спит в снегу", nick: null, created: made.created, likes: 0 }], more: false });
+    assert.deepEqual(list, { pictures: [{ id: 1, prompt: "лиса спит в снегу", english: "a fox asleep in the snow", nick: null, created: made.created, likes: 0 }], more: false });
     assert.deepEqual(await (await call(env, new Request("https://akasymov.com/api/pictures/1"))).json(), list.pictures[0]);
     // Likes: one from each visit.
     for (const [who, likes] of [[visit, 1], [visit, 1], ["q".repeat(20), 2]]) assert.equal((await (await call(env, post("/api/pictures/1/like", { visit: who }))).json()).likes, likes);

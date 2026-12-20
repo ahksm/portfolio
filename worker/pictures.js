@@ -1,9 +1,9 @@
 // The gallery of the Montix house (src/features/pictures.js): a visitor writes what to draw, a model of Workers AI draws it, and
 // the picture hangs on the walls of the house and in the gallery for everybody.
-//   POST /api/pictures { prompt, lang, visit?, key? }  -> { id, prompt, nick, created, likes }; 403 { error: "refused" | "adult" }
+//   POST /api/pictures { prompt, lang, visit?, key? }  -> { id, prompt, english, nick, created, likes }; 403 { error: "refused" | "adult" }
 //                                                        (sexual pictures are not drawn here at all), 429 { error: "slow" | "today" },
 //                                                        503 { error: "busy" } when no model draws
-//   GET  /api/pictures?page=0&sort=new|top            -> { pictures: [{ id, prompt, nick, created, likes }], more }, 8 a page
+//   GET  /api/pictures?page=0&sort=new|top            -> { pictures: [{ id, prompt, english, nick, created, likes }], more }, 8 a page
 //   GET  /api/pictures/:id                            -> one picture, as in the list
 //   GET  /api/pictures/:id/image[?size=small]         -> the picture, 768 px, or 256 px for the frames on the walls
 //   POST /api/pictures/:id/like { visit?, key? }      -> { likes }
@@ -130,9 +130,10 @@ async function sizes(env, { bytes, type }) {
 
 // ---------- The answers ----------
 
-const row = (one) => ({ id: one.id, prompt: one.prompt, nick: one.nick ?? null, created: one.created, likes: one.likes });
+// english: the request as the painter got it, for the English site when it was asked in another language.
+const row = (one) => ({ id: one.id, prompt: one.prompt, english: one.english ?? null, nick: one.nick ?? null, created: one.created, likes: one.likes });
 // The name as others are allowed to see it (shown() in worker/players.js), as it is now: renamed, or rated later.
-const LIST = "SELECT p.id, p.prompt, p.created, p.likes, p.player, p.nick AS given, n.name, n.rated FROM pictures p LEFT JOIN players n ON n.id = p.player";
+const LIST = "SELECT p.id, p.prompt, p.english, p.created, p.likes, p.player, p.nick AS given, n.name, n.rated FROM pictures p LEFT JOIN players n ON n.id = p.player";
 const named = (one) => ({ ...one, nick: one.player && one.name ? shown({ id: one.player, name: one.name, rated: one.rated })[0] : one.given ?? null });
 const IMAGE = /^\/api\/pictures\/(\d{1,12})\/image$/;
 
@@ -218,7 +219,7 @@ async function paint(request, env, ctx) {
     .bind(prompt, said?.english || null, who?.id ?? null, who?.name ?? null, visit, started, drawn.model, kept.type, kept.image, kept.small).run();
   const id = meta?.last_row_id ?? Number((await env.DB.prepare("SELECT id FROM pictures WHERE created = ? AND prompt = ? ORDER BY id DESC").bind(started, prompt).first())?.id);
   if (telling(env) && id) ctx.waitUntil(tell(env, { id, prompt, english: said?.english, nick: who?.name ?? null, model: drawn.model, image: kept.image, type: kept.type }).catch(quiet));
-  return reply({ id, prompt, nick, created: started, likes: 0 });
+  return reply({ id, prompt, english: said?.english || null, nick, created: started, likes: 0 });
 }
 
 // ---------- The owner hears of every new picture and can take it down ----------

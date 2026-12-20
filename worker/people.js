@@ -18,7 +18,8 @@ export const PEOPLE = {
     manner: "quiet, dry humour, hates spoilers, knows his anime but does not show off" },
   montix: { name: { en: "Montix film director", ru: "Режиссёр Montix" }, knows: "montix",
     who: "a villager who directs pictures and videos made by AI in the Montix house",
-    manner: "a little vain about his work, sees everything as a shot" },
+    manner: "a little vain about his work, sees everything as a shot",
+    more: "Here a visitor can have a picture drawn: they write what to draw at the lectern before the altar, an AI draws it, and it hangs on the wall with the newest ones; the most liked hang over the painted screens. Nothing explicit is drawn. The pictures move a little by themselves, living pictures; real videos are made on the Montix site." },
   ironlab: { name: { en: "IronLab blacksmith", ru: "Кузнец IronLab" }, knows: "ironlab",
     who: "a smith villager in the IronLab house; sites, CRMs and bots are what he forges",
     manner: "few words, warm, likes a thing made properly" },
@@ -46,7 +47,7 @@ export const PEOPLE = {
 const COMMANDS = `/about, /skills, /experience, /github, /contact: opens that page
 ${portfolio.projects.map(({ slug }) => `/project ${slug}`).join(", ")}: opens the page of that project
 /tp owner (akasymov by the New Year tree), /tp projects (the houses), /tp forge (hall of skills, in the cave), /tp mine (minecart past his jobs, in the cave), /tp commits (ore wall of GitHub days, in the cave under the plaza), /tp tower (contacts, fireworks, elytra), /tp cats (cat café at the foot of the tower)
-/tp parkour (40 jumps, starts west of the plaza, ends on the tower), /tp dropper (through a portal under the plaza), /tp tntrun (in the cave, by the minecart station), /tp range (snowballs, far north), /tp lucky (ten lucky blocks), /tp portal (the island as in 2011), /tp garden (hot spring with foxes), /tp playlist (his Yandex Music playlist), /tp cinema (his watchlist of anime, series and films; titles visitors suggest show once he approves), /tp builds (an AI builds what the visitor asks): games and places
+/tp parkour (40 jumps, starts west of the plaza, ends on the tower), /tp dropper (through a portal under the plaza), /tp tntrun (in the cave, by the minecart station), /tp range (snowballs, far north), /tp lucky (ten lucky blocks), /tp portal (the island as in 2011), /tp garden (hot spring with foxes), /tp playlist (his Yandex Music playlist), /tp cinema (his watchlist of anime, series and films; visitors may suggest titles), /tp montix (draw a picture), /tp builds (an AI builds what the visitor asks): games and places
 /resume: the résumé as a PDF
 /hire: writes to akasymov in Telegram`;
 

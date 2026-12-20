@@ -4,7 +4,7 @@
 // near: things and creatures with metres and side, sees: what is under the crosshair or "". Only what has a name of its own:
 // the game's ids of blocks ("jungle fence") came back in Russian answers as they were.
 import { pick } from "../lang.js";
-import { BELL, BUILDS, CAMPFIRES, CATS, CINEMA, COUNTDOWN, DROPPER, FISHING, FORGE, GENESIS, GUIDES, HOUSES, JUKEBOX, LUCKY, MEMORIES, MINE, PORTAL, REGIONS, STAGE, STANDS, TABLES, TOWER, TREE, WARPS, stationOf } from "../places.js";
+import { BELL, BUILDS, CAMPFIRES, CATS, CINEMA, COUNTDOWN, DROPPER, FISHING, FORGE, GENESIS, GUIDES, HOUSES, JUKEBOX, LUCKY, MEMORIES, MINE, REGIONS, STAGE, STANDS, TABLES, TOWER, TREE, WARPS, stationOf } from "../places.js";
 
 const T = (en, ru) => ({ en, ru });
 const RECORDED = T("in the music room by the hot spring, where akasymov's own recordings play; the wall lists his Yandex Music playlist, which plays on Yandex Music", "в музыкальной комнате у горячего источника, где играют записи самого akasymov; на стене список его плейлиста, а слушать плейлист можно в Яндекс Музыке");
@@ -63,10 +63,8 @@ export function where(game) {
     ...GUIDES.map(({ at }) => ({ at, name: () => T("a signpost", "указатель") })),
     ...Object.entries(TABLES).map(([id, { at }]) => ({ at, name: () => T(`the board of best results of ${warp(id)?.name.en ?? id}`, `доска рекордов: ${warp(id)?.name.ru ?? id}`) })),
     { at: MINE.board.feet, name: () => T("the minecart past his jobs", "вагонетка мимо мест его работы") },
-    { at: PORTAL.from, far: true, name: () => T("the portal to 2011 (old textures)", "портал в 2011-й (старые текстуры)") },
     { at: DROPPER.gate.film[0], far: true, name: () => T("the portal to the dropper", "портал в дроппер") },
     { at: CATS.bowl, name: () => T("a bowl of fish for the cats", "миска с рыбой для кошек") },
-    { at: MINE.hole[0], name: () => T("a hole in the plaza", "дыра в площади") },
     { at: GENESIS.telescope, name: () => T("the telescope of Genesis", "телескоп Genesis") },
     { at: TOWER.elytra, name: () => T("elytra", "элитры") },
     { at: TOWER.button, name: () => T("the button of the fireworks", "кнопка салюта") },

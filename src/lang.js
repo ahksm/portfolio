@@ -6,7 +6,6 @@ const STRINGS = {
   en: {
     "page.title": "Abdurakhman Kasymov — Full-Stack Engineer",
     "title.version": "Portfolio 1.21.10 (Vibecoded)",
-    "title.version.old": "Portfolio Beta 1.7.3",
     "title.credits": "Not by Mojang. Credits",
     "title.loading": "Loading terrain...",
     "title.failed": "World Failed to Load. Retry",
@@ -45,6 +44,10 @@ const STRINGS = {
     "death.score": "Score",
     "death.respawn": "Respawn",
     "death.title_screen": "Title Screen",
+    "death.attack.lava": "%s tried to swim in lava",
+    "death.attack.inFire": "%s went up in flames",
+    "death.attack.onFire": "%s burned to death",
+    "death.attack.hotFloor": "%s discovered the floor was lava",
     "gui.advancements": "Advancements",
     "adv.done": "Done: %s",
     "gui.stats": "Statistics",
@@ -192,7 +195,6 @@ const STRINGS = {
     "toast.task": "Advancement Made!",
     "toast.goal": "Goal Reached!",
     "toast.challenge": "Challenge Complete!",
-    "toast.old": "Achievement get!",
 
     "bar.resume": "Click to continue",
     "bar.ctrl": "Ctrl+W closes the tab. Sprint with R, or press F11 first",
@@ -214,7 +216,6 @@ const STRINGS = {
   ru: {
     "page.title": "Абдурахман Касымов — Full-Stack инженер",
     "title.version": "Portfolio 1.21.10 (навайбкожено)",
-    "title.version.old": "Portfolio Beta 1.7.3",
     "title.credits": "Не от Mojang. Титры",
     "title.loading": "Загрузка территории...",
     "title.failed": "Мир не загрузился. Повторить",
@@ -253,6 +254,10 @@ const STRINGS = {
     "death.score": "Счёт",
     "death.respawn": "Возродиться",
     "death.title_screen": "Главное меню",
+    "death.attack.lava": "%s решил поплавать в лаве",
+    "death.attack.inFire": "%s сгорел в огне",
+    "death.attack.onFire": "%s сгорел заживо",
+    "death.attack.hotFloor": "%s обнаружил, что пол — это лава",
     "gui.advancements": "Достижения",
     "adv.done": "Получено: %s",
     "gui.stats": "Статистика",
@@ -400,7 +405,6 @@ const STRINGS = {
     "toast.task": "Новое достижение!",
     "toast.goal": "Цель достигнута!",
     "toast.challenge": "Испытание завершено!",
-    "toast.old": "Достижение получено!",
 
     "bar.resume": "Кликните, чтобы продолжить",
     "bar.ctrl": "Ctrl+W закроет вкладку. Бегите на R или сначала нажмите F11",
@@ -441,7 +445,7 @@ export function pick(value) {
 export const SPLASHES = {
   en: [
     "Made in Tashkent!", "It's night, everyone sleep!", "Also try Minecraft!", "Now with snow!",
-    "Fifteen cats!", "Mind the hole!", "Removed Herobrine!", "Never dig straight down!",
+    "Fifteen cats!", "Removed Herobrine!", "Never dig straight down!",
     "Diamonds on layer 12!", "Who took my diamonds?", "Just like 2011!", "Creeper behind you!",
     "No pay to win!", "The admin is online!", "Five more minutes, Mom!", "DMs are open!",
     "100% free, no virus!", "No Java needed!", "100 likes for part two!", "Lend me a diamond!",
@@ -450,7 +454,7 @@ export const SPLASHES = {
   ],
   ru: [
     "Сделано в Ташкенте!", "Ночь, все спать!", "Сыграйте и в Minecraft!", "Теперь со снегом!",
-    "Пятнадцать кошек!", "Осторожно, дыра!", "Херобрин удалён!", "Не копай под себя!",
+    "Пятнадцать кошек!", "Херобрин удалён!", "Не копай под себя!",
     "Алмазы на 12-й высоте!", "Кто взял мои алмазы?", "Как в 2011-м!", "Сзади крипер!",
     "Без доната!", "Админ в сети!", "Мам, ещё пять минут!", "Пишите в личку!",
     "Без регистрации и СМС!", "Java ставить не надо!", "100 лайков — и вторая серия!", "Дай алмаз, потом верну!",

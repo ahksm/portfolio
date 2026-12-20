@@ -175,26 +175,8 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     context.imageSmoothingEnabled = false;
     draw(context, (other, x = 0, y = 0) => context.drawImage(sheet, ...places[other], x, y, places[other][2], places[other][3]));
     context.restore();
-    today.delete(name); dressUp(name);
     texture.needsUpdate = true;
     return name;
-  }
-  // Another look for the same places: look(name) gives [picture, x, y, w, h] or nothing; null brings today's back.
-  const today = new Map(); // name -> its pixels of now
-  let look = null;
-  function dressUp(name) {
-    const from = look?.(name), to = places[name], context = sheet.getContext("2d");
-    if (!from || from[3] !== to[2] || from[4] !== to[3]) return;
-    today.set(name, context.getImageData(...to));
-    context.clearRect(...to);
-    context.drawImage(...from, ...to);
-  }
-  function dress(other) {
-    for (const [name, pixels] of today) sheet.getContext("2d").putImageData(pixels, places[name][0], places[name][1]);
-    today.clear();
-    look = other;
-    Object.keys(places).forEach(dressUp);
-    texture.needsUpdate = true;
   }
   // Puts a texture of the game into the picture, e.g. "item/snowball". Resolves to its place [x, y, w, h].
   const loaded = new Map();
@@ -486,7 +468,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
   return {
     /** kind: a key of KINDS in poses.js; options: { skin, feet: [x, y, z], yaw (degrees as in the game), size, shadow, glow, tint, range (blocks) }. */
     add: (kind, options) => new Entity(kind, options),
-    all, update, paint, dress, picture, blockSkin, itemCubes, places, texture, groundTop, animations: data.animations,
+    all, update, paint, picture, blockSkin, itemCubes, places, texture, groundTop, animations: data.animations,
     stats: () => ({ creatures: [...all].filter((e) => e.seen).length, boxes: solid.count + glassy.count, shadows: spots.count })
   };
 }

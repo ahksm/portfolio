@@ -445,7 +445,7 @@ const CHEST = [
 ];
 const chestPose = (p, e) => { const k = 1 - (1 - (e.open ?? 0)) ** 3; p.lid.rx = -k * HALF; if (e.scale) p.all.v[6] = e.scale; };
 
-// ---------- The farm (src/features/nostalgia.js) ----------
+// ---------- The farm (src/features/memories.js) ----------
 
 const trot = (p, e) => { p.leg0.rx = p.leg3.rx = swing(e); p.leg1.rx = p.leg2.rx = swing(e, 1.4, PI); };
 function sheepPose(p, e) {

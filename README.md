@@ -99,7 +99,7 @@ Keep the lines in the order watching, planned, watched, then run `node work/chec
 | `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
 | `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
 | `src/particles.js` | the game's particles, fireworks included |
-| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `hole.js`, `birthday.js`; what one remembers: `nostalgia.js` (the portal to the old textures), `herobrine.js` (the shrine), `memories.js` (18 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `birthday.js`, `health.js` (hearts, fire, lava, death), `inside.js` (the view from under water, in lava or powder snow); what one remembers: `herobrine.js` (the shrine), `memories.js` (17 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
 | `src/speech.js`, `src/speakable.js` | the allay's voice, see below; what of a line is said aloud and how |
@@ -312,12 +312,21 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
 ceiling, clay pools, azaleas with their roots, cave vines, spore blossoms, dripstone, glow lichen. `89-miners.mjs` lays the
 trodden ways and puts down what the miners use; the shapes are in `01-furniture-mine.mjs`.
 
-## The old look
+## Hearts, lava, water
 
-Behind the portal the world wears the textures of Beta 1.7.3. `npm run fetch-assets` takes them from Mojang: the pack
-"Programmer Art", and the wool of the old client, which the pack no longer has. `work/bundle-old.mjs` packs them into
-`textures/old/` and `models/old.json`; the page loads them when somebody walks through. Nothing is rebuilt: `dress()` in
-`src/world.js` and `src/entities.js` swaps the pixels.
+`src/features/health.js` gives the visitor the ten hearts of survival, with the game's numbers: lava takes 4 points every half
+second and sets them on fire, a fire block 1 every half second, burning 1 a second for 8 seconds after, a magma block 1 every
+half second unless one sneaks (not under water: the bubble lift of the tower ends on magma). Water puts the fire out. Whoever is not hurt for 3 seconds gets a point back every 2. At nothing
+left the death screen says what it was, and "Respawn" takes them to the last place they stood on with nothing hot within two
+blocks (the spawn at first). Creative and spectator mode, flight, a minecart or a seat, and the mini-games keep everyone
+unhurt. In lava one moves slowly, as in the game, and walking back against the edge lifts one out (`wade()` in
+`src/player.js`), no jump needed. Nobody walks into lava or fire by mistake: `work/map/92-hot.mjs` puts a low wall wherever one
+more step from a place one can walk to would go into it (the rules are in `work/hot.mjs`), and `node work/check-lava.mjs`
+checks the built world from the spawn and every warp. By the hall of skills the diamond stands out in the pool and a wall
+runs along the way (`work/map/86-nostalgia.mjs`).
+`src/features/inside.js` looks at where the camera is (behind the head with F5): under water the fog of `src/sky.js`
+(`uMedium`) closes in to a few blocks of blue and sounds go dull, in lava to about one block of orange, in powder snow to two of
+white. `node work/check-signs.mjs` lists every sign, board and banner with nothing to hang or stand on.
 
 ## Sounds and music
 

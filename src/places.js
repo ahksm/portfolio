@@ -43,8 +43,6 @@ export const WARPS = [
     name: { en: "Snowball Range", ru: "Снежный тир" }, text: { en: "Throw snowballs at targets over the void. You have thirty seconds.", ru: "Кидаете снежки по мишеням над пустотой, на всё тридцать секунд." } },
   { id: "lucky", game: true, icon: "gold_nugget", feet: [11, 49.5, 11], yaw: 45,
     name: { en: "Lucky Blocks", ru: "Лаки-блоки" }, text: { en: "Ten of them around the island. Break one and see what you get.", ru: "Десять штук по всему острову. Разбейте и посмотрите, что выпадет." } },
-  { id: "portal", game: true, icon: "flint_and_steel", feet: [20, 51.5, 25], yaw: 270,
-    name: { en: "Portal to 2011", ru: "Портал в 2011-й" }, text: { en: "Step through and the island looks like Minecraft did in 2011.", ru: "Зайдёте в портал — и остров станет как в Minecraft 2011 года." } },
   { id: "shrine", game: true, secret: true, icon: "redstone", feet: [-5, 28.5, 33], yaw: 0,
     name: { en: "???", ru: "???" }, text: { en: "There is nothing here.", ru: "Здесь ничего нет." } }
 ];
@@ -133,8 +131,7 @@ export const MINE = {
   ],
   entrance: { feet: [19, 49.5, -15], yaw: 270 }, // before the gate in the north-east, the way down on foot
   exit: { feet: [5, 49.5, 17], yaw: 90 },
-  lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
-  hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza
+  lift: [-10, 9] // x and z of the column of bubbles from the lake up to the plaza
 };
 
 // What is told at a station: { company, role, dates, bullets, page: what to open }.
@@ -143,9 +140,6 @@ export const stationOf = (portfolio, { job, project }) => {
   const { title, role, ride } = portfolio.projects.find(({ slug }) => slug === project);
   return { company: title, role, bullets: ride, page: ["projects", project] };
 };
-
-// The signs that warn of the hole: block and the side one reads them from.
-export const NOTICES = [[-12, 50, 12, "north"], [-12, 50, 14, "west"]];
 
 // Signposts where the ways part, as they stand in a street: a post with arrows and a lamp on top (work/map/88-guides.mjs).
 // at: the block of the post's foot. Every arrow: to: a place of WARPS, yaw: where its point looks (0 south, 90 west, 180 north,
@@ -220,7 +214,7 @@ export const ANIMALS = [
   { kind: "wolf_baby", feet: [1, 51.5, 38], yaw: 120, roam: 3 }, // Bobik, beside Tuzik
   { kind: "rabbit_baby", feet: [45, 47.5, 0], yaw: 30, roam: 3 }, // beside Fluff
   { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square
-  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the portal
+  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the dirt hut
   // The cats that do not live in the café.
   // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
   { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [5, 49.5, -12], yaw: 200, roam: 2 },
@@ -330,15 +324,12 @@ export const CATS = {
     { feet: [11, 53.56, 30], yaw: 90 }, { feet: [11, 54.56, 31], yaw: 90 }, { feet: [11, 55.56, 33], yaw: 90 }, { feet: [10, 53, 31], yaw: 140 }, { feet: [8, 52.65, 30], yaw: 270 }
   ]
 };
-// The portal to childhood (old textures): corners of the opening, and where one comes out.
-export const PORTAL = { from: [23, 52, 25], to: [23, 54, 26], feet: [21, 51.5, 25], yaw: 90 };
 // The shrine of old horror stories: the block to light.
 export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
 // Small things everybody who played remembers (src/features/memories.js); built by work/map/86-nostalgia.mjs.
-// A block as [x, y, z]; signs as in NOTICES: the block and the side one reads them from; feet and roam as in ANIMALS.
+// A block as [x, y, z]; signs: the block and the side one reads them from; feet and roam as in ANIMALS.
 export const MEMORIES = {
-  hole: { top: [9, 49, -33], bottom: [9, 44, -33], sign: [9, 50, -34, "south"] }, // never dig straight down
-  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
+  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8], fence: [15, 35, 7] }, // the fence keeps feet off the cobblestone beside the lava
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
   sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-7, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
@@ -346,7 +337,7 @@ export const MEMORIES = {
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },
   tree: [28, 50, -34], // the log that hangs in the air
-  diamond: [18, 35, 7],
+  diamond: [18, 35, 9], // out in the lava, behind the wall along the way
   night: { dirt: [28, 52, 25], torch: [29, 53, 25] }, // a hole in the hill, 1 x 2
   notch: [2, 52, 38],
   bed: [[26, 52, 28], [27, 52, 28]],
@@ -392,7 +383,7 @@ export const REGIONS = [
   { id: "range", from: [-2, 50, -60], to: [10, 58, -50], name: { en: "at the snowball range at the north end", ru: "в снежном тире на северном краю" } },
   { id: "garden", from: [34, 45, 14], to: [50, 58, 32], name: { en: "at the hot spring with the foxes", ru: "у горячего источника с лисами" } },
   { id: "records", from: [21, 55, 33], to: [31, 63, 43], name: { en: "in the music room by the hot spring, where the wall lists akasymov's Yandex Music playlist and a button opens it on Yandex Music; his own recordings will play here", ru: "в музыкальной комнате у горячего источника, где на стене список плейлиста akasymov из Яндекс Музыки, а кнопка открывает его в Яндекс Музыке; здесь будут играть его записи" } },
-  { id: "portal", from: [18, 50, 22], to: [25, 56, 28], name: { en: "by the portal to 2011", ru: "у портала в 2011-й" } },
+  { id: "hut", from: [16, 50, 16], to: [29, 57, 29], name: { en: "by the dirt hut in the wood south-east of the plaza", ru: "у домика из земли в роще к юго-востоку от площади" } },
   { id: "spawn", from: [-5, 51, -2], to: [7, 60, 10], name: { en: "in the pavilion where visitors arrive", ru: "в павильоне, где появляются посетители" } },
   { id: "parkour", from: [-28, 53, 14], to: [-21, 58, 20], name: { en: "at the start of the parkour", ru: "на старте паркура" } },
   { id: "course", from: [-48, 56, -16], to: [-8, 82, 34], name: { en: "up on the parkour course", ru: "наверху, на трассе паркура" } },

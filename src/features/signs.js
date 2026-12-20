@@ -1,5 +1,5 @@
 // Writing on the walls: names of the houses, stations of the mine, the clock that counts down to New Year
-// and to the owner's birthday, the warnings by the hole. One texture per board, letters only, so the wood behind them stays the wall's own.
+// and to the owner's birthday. One texture per board, letters only, so the wood behind them stays the wall's own.
 //
 //   const board = game.signs.write({ at, width, height, yaw, lines: () => [{ text, size, color }, ...], pad })
 //   board.redraw() after lines() would return something else; board.remove()
@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { pick } from "../lang.js";
 import { age, newYear, split } from "../age.js";
-import { COUNTDOWN, HOUSES, MINE, NOTICES, stationOf } from "../places.js";
+import { COUNTDOWN, HOUSES, MINE, stationOf } from "../places.js";
 import { onChange, settings } from "../settings.js";
 import { light, SKY_GLSL } from "../sky.js";
 import { panelArt } from "../panels.js";
@@ -38,13 +38,7 @@ const TEXT = {
   zone: { en: "Tashkent time, UTC+5", ru: "по Ташкенту, UTC+5" },
   turned: { en: "akasymov is %s today", ru: "akasymov сегодня %s" },
   levelUp: { en: "Level %s", ru: "Уровень %s" },
-  level: { en: "akasymov turned %s", ru: "akasymov исполнилось %s" },
-  // By the hole in the plaza.
-  holes: [
-    { en: ["CAUTION", "hole in", "the ground"], ru: ["ОСТОРОЖНО", "дыра", "в полу"] },
-    { en: ["Go on, jump,", "there's a", "lake below"], ru: ["Можно", "прыгать,", "там озеро"] }
-  ],
-  hole: { en: "A hole", ru: "Дыра" }
+  level: { en: "akasymov turned %s", ru: "akasymov исполнилось %s" }
 };
 
 const PIXEL = 5; // of the picture per pixel of the font
@@ -147,12 +141,6 @@ export async function signs(game) {
     write({ ...sign, pad: 0.14, lines: () => [{ text: pick(company), size: 2, color: "#ffe27a", grow: true }, ...[role, dates].filter(Boolean).map((line, i) => ({ text: pick(line), color: i ? "#b8c4d8" : "#ffffff" }))] });
     interact.addTarget({ at: sign.at, size: sized(sign.yaw, sign.width, sign.height), reach: 12, label: () => pick(TEXT.read).replace("%s", pick(company)), use: () => game.open(...page) });
   }
-
-  // ---- The hole ----
-  NOTICES.forEach(([x, y, z, side], i) => {
-    const yaw = { south: 0, west: 90, north: 180, east: 270 }[side];
-    write({ at: [x, y + 0.83 - 0.5, z], width: 1, height: 0.5, yaw, off: 0.052, pad: 0.015, lines: () => pick(TEXT.holes[i]).map((text, n) => ({ text, color: n ? "#ffffff" : "#ff7a5c" })) });
-  });
 
   // ---- The clock on the gate: New Year, and the owner's birthday ----
   const many = (words, n) => pick(words)[new Intl.PluralRules(settings.lang).select(n)];

@@ -4,7 +4,7 @@
 // the New Year tree are laid as streets: paving in a pattern, kerbs, banks of shovelled snow, lights at a steady step.
 // work/check-props.mjs and work/check-ways.mjs measure the room; the stalls and lanterns of the square are in 84-square.mjs,
 // the lantern path to the hot spring in 87-garden.mjs. The ground of the cinema and of its booth is 89-cinema.mjs's.
-import { HOUSES, STANDS } from "../../src/places.js";
+import { HOUSES, OWNER, STANDS } from "../../src/places.js";
 import { bench, chance } from "../map-lib.mjs";
 import { lampPost, stand } from "./01-street.mjs";
 
@@ -50,6 +50,9 @@ const pave = (map, x, y, z, state) => { lay(map, x, y, z, y < 53 ? state : /\]$/
 const PETALS = ["north", "east", "south", "west"];
 // A stone lantern of the garden's kind (87-garden.mjs): a post of wall and the head with the light.
 const toro = (map, x, y, z) => { map.set(x, y, z, "andesite_wall"); map.set(x, y + 1, z, "toro_head"); };
+// The tall one of shrine approaches: a carved foot, a post and the head, as high as a man, so that the line of them shows the
+// street from its far end.
+const ishidoro = (map, x, y, z) => { stand(map, x, y, z, "chiseled_stone_bricks"); map.set(x, y + 1, z, "andesite_wall"); map.set(x, y + 2, z, "toro_head"); };
 // Things beside a way go only where nothing stands yet; a mistake in a list of places stops the build.
 const free = (map, x, y, z, high = 2) => { for (let h = 0; h < high; h += 1) if (map.name(x, y + h, z) && !SOFT.test(map.name(x, y + h, z))) return false; return true; };
 const room = (map, x, z, y, what, high = 2) => {
@@ -150,14 +153,16 @@ function garden(map, points, y, { keep = () => true, salt = 0 }) {
   return laid;
 }
 
+// A lamp hidden in the snow (glowstone under a white carpet) showed as a white tile in the middle of the stones; the lanterns
+// beside the way give the light now.
+const unlamp = (map, x, y, z) => { for (const h of [y, y - 1]) if (map.name(x, h, z) === "glowstone" && map.name(x, h + 1, z) === "white_carpet") { map.set(x, h + 1, z, null); map.set(x, h, z, "snow_block"); } };
+
 // A trodden path: swept in the middle, frayed into the snow at its edges, where moss and stones show through.
 // stuff(x, y, z) is the ground of a place; r is half the width; keep(x, z) says where it may be laid.
 function trail(map, points, y, r, { stuff, edge = stuff, keep = () => true, salt = 0 }) {
   for (const [x, z, d] of band(points, r + 0.7)) {
     if (!keep(x, z)) continue;
-    // A lamp hidden in the snow (glowstone under a white carpet) showed as a white tile in the middle of the stones; the
-    // lanterns beside the way give the light now.
-    if (map.name(x, y, z) === "glowstone" && map.name(x, y + 1, z) === "white_carpet") { map.set(x, y + 1, z, null); map.set(x, y, z, "snow_block"); }
+    unlamp(map, x, y, z);
     const h = ground(map, x, z, y);
     if (h === null) continue;
     const fray = chance(x, 9, z, salt);
@@ -208,6 +213,20 @@ export default function ways(map) {
   ring(map);
   streets(map);
   tree(map);
+  bridges(map);
+}
+
+// ---- Where the four bridges of the pavilion come down: a lantern on each end post of the rails ----
+// The floor and the rails of the pavilion hide the streets below it; from the top of a bridge its two lanterns show where the
+// street begins. A stone lantern head was tried first: on the west and east bridges it hid the clock from the doors of Sorevis
+// and Ayalito (work/check-views.mjs). The small lantern of the game hides less, but the north post of the west bridge stands
+// right before the eyes of whoever comes out of Sorevis and looks up at the clock: that post keeps its pot.
+function bridges(map) {
+  const ENDS = [[-1, -8], [3, -8], [-1, 16], [3, 16], [13, 2], [13, 6], [-11, 6]];
+  for (const [x, z] of ENDS) {
+    if (map.name(x, 52, z) !== "potted_azalea_bush" || map.name(x, 51, z) !== "red_terracotta") throw new Error(`the end post of a bridge has changed at ${x}, ${z}: ${map.name(x, 52, z)} on ${map.name(x, 51, z)}`);
+    map.set(x, 52, z, "lantern");
+  }
 }
 
 // ---- West from the way to the club, the cinema: stepping stones in the snow, low stone lanterns at the turns ----
@@ -306,15 +325,26 @@ function genesis(map) {
 }
 
 // ---- To the portal, the hot spring and the music: the path through the wood between the free house and the hut ----
-// It was two blocks wide with a gap beside it; the gap is filled and the path is three: earth, needles and gravel, swept,
-// leaves blown to its edges.
+// It was two blocks wide with a gap beside it; the gap is filled and the path is three. It was earth and needles like the
+// ground of the wood round it, and nobody saw a path; now it is laid with rounds sawn from logs, set in a bed of needles
+// now two to a row, now one in the middle, leaves blown into the gaps.
 function wood(map) {
-  const earth = patches({ coarse_dirt: 4, podzol: 3, rooted_dirt: 1, gravel: 2, packed_mud: 1 }, 421);
+  const earth = patches({ coarse_dirt: 4, podzol: 3, rooted_dirt: 1, gravel: 2, packed_mud: 1 }, 421), mulch = patches({ podzol: 3, coarse_dirt: 2, rooted_dirt: 1 }, 423);
+  const ROUNDS = ["spruce_log", "spruce_log", "oak_log", "birch_log", "dark_oak_log"];
   for (let z = 16; z <= 22; z += 1) {
     for (const y of [49, 50]) if (!map.name(16, y, z) || /^ladder/.test(map.name(16, y, z))) map.set(16, y, z, "dirt");
     if (z === 16) { map.set(16, 51, z, map.name(17, 51, 16) === "spruce_stairs" ? "spruce_stairs[facing=south]" : earth(16, 51, z)); continue; }
     if (!map.name(16, 51, z) || GROUND.test(map.name(16, 51, z))) lay(map, 16, 51, z, `${earth(16, 51, z)}[warm=true]`);
   }
+  let rounds = 0;
+  for (let z = 17; z <= 24; z += 1) for (let x = 16; x <= 18; x += 1) {
+    if (!GROUND.test(map.name(x, 51, z) ?? "") || map.name(x, 52, z) && !/leaf_litter/.test(map.name(x, 52, z))) continue;
+    const round = z % 2 ? x === 17 : x !== 17;
+    map.set(x, 52, z, null);
+    map.set(x, 51, z, round ? `${ROUNDS[Math.floor(chance(x, 8, z, 424) * ROUNDS.length)]}[axis=y]` : mulch(x, 51, z)); map.sweep(x, z);
+    rounds += round;
+  }
+  if (rounds < 9) throw new Error(`the log rounds of the wood path found ${rounds} places`);
   for (let z = 14; z <= 24; z += 1) for (const x of [16, 18]) {
     const y = z < 16 ? 50 : 51;
     if (map.name(x, y + 1, z) || !GROUND.test(map.name(x, y, z) ?? "") || chance(x, 5, z, 422) > 0.35) continue;
@@ -352,18 +382,23 @@ function rest(map) {
 // paving in a pattern, a kerb half a block high where it meets the snow, the snow shovelled off it into ragged banks beyond the
 // kerb, and lights at a steady step, now on the left, now on the right. The kerb stops wherever something else meets the street:
 // a door, a square, another path, a thing that stands there.
-// points: its middle line; r: half its width; stuff(x, z, along, across): the stone of a place; kerb: [stone, slab] or null.
-// Before a door and before a glass case people stop and turn: no kerb and no bank of snow there.
+// points: its middle line; r: half its width; stuff(x, z, along, across): the stone of a place; kerb: [stone, slab] or null;
+// gap(x, z): where it opens into a square, with nothing along its edge.
+// Before a door and before a glass case people stop and turn, and where a villager or the owner stands he stands on the ground:
+// no kerb, no bank of snow and no lamp there.
 const FRONTS = [...HOUSES.map((h) => h.door.feet), ...STANDS.map(({ at: [x, , z], face: [a, b] }) => [x + a * 2, 0, z + b * 2])];
-const front = (x, z) => FRONTS.some(([fx, , fz]) => Math.hypot(x - fx, z - fz) < 2.6);
+const PEOPLE = [...HOUSES.map((h) => h.villager.feet), OWNER.feet];
+const front = (x, z) => FRONTS.some(([fx, , fz]) => Math.hypot(x - fx, z - fz) < 2.6) || PEOPLE.some(([px, , pz]) => Math.hypot(x - px, z - pz) < 1.8);
+const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 // A block or a New Year decoration (map.name sees the decorations only inside map.festive).
 const taken = (map, x, y, z) => { let n = map.name(x, y, z); if (!n) map.festive(() => { n = map.name(x, y, z); }); return n; };
 // What a street may be laid over besides the ground of the paths: the stones the old streets were laid with.
 const LAID = /^(stone_bricks|mossy_stone_bricks|mud_bricks|polished_tuff|tuff_bricks|polished_deepslate|cobbled_deepslate|smooth_stone)$/;
 const streetGround = (map, x, z, y) => [y, y - 1, y + 1].find((h) => (GROUND.test(map.name(x, h, z) ?? "") || LAID.test(map.name(x, h, z) ?? "")) && [1, 2].every((k) => !map.name(x, h + k, z) || SOFT.test(map.name(x, h + k, z)))) ?? null;
-function street(map, points, { y = 49, r, stuff, kerb = null, light = null, every = 6, keep = () => true, salt }) {
+function street(map, points, { y = 49, r, stuff, kerb = null, light = null, every = 6, pairs = false, keep = () => true, gap = () => false, salt }) {
   const paved = new Set(), cells = band(points, r + 1.2);
   const loose = (x, h, z) => /^ny_(tobi|stones|petals)|leaf_litter/.test(map.name(x, h + 1, z) ?? "");
+  for (const [x, z] of cells) if (keep(x, z)) unlamp(map, x, y, z);
   for (const [x, z, d, along, across] of cells) {
     if (d > r || !keep(x, z)) continue;
     const h = streetGround(map, x, z, y);
@@ -372,15 +407,27 @@ function street(map, points, { y = 49, r, stuff, kerb = null, light = null, ever
     pave(map, x, h, z, stuff(x, z, along, across)); paved.add(`${x},${z}`);
   }
   let kerbs = 0;
+  const want = new Set();
   if (kerb) for (const [x, z, d] of cells) {
-    if (d <= r || paved.has(`${x},${z}`) || !keep(x, z) || ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => paved.has(`${x + a},${z + b}`))) continue;
+    if (d <= r || paved.has(`${x},${z}`) || !keep(x, z) || gap(x, z) || ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => paved.has(`${x + a},${z + b}`))) continue;
     const h = streetGround(map, x, z, y);
     if (h !== y || front(x, z) || map.isSwept(x, z) || taken(map, x, h + 1, z) || taken(map, x, h + 2, z)) continue;
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => loose(x + a, h, z + b))) continue; // stepping stones come in here
-    pave(map, x, h, z, kerb[0]); map.set(x, h + 1, z, kerb[1]); paved.add(`${x},${z}`); kerbs += 1;
+    want.add(`${x},${z}`);
   }
-  const lit = light ? lights(map, points, y, r + 1.6, every, light, salt) : 0;
-  const heaped = banks(map, paved, y, { salt, keep });
+  // A kerb is a line along the street: pieces of one or two blocks looked like stones somebody dropped.
+  for (const key of want) {
+    const run = [key];
+    want.delete(key);
+    for (let i = 0; i < run.length; i += 1) {
+      const [x, z] = run[i].split(",").map(Number);
+      for (const [a, b] of AROUND) if (want.delete(`${x + a},${z + b}`)) run.push(`${x + a},${z + b}`);
+    }
+    if (run.length < 3) continue;
+    for (const k of run) { const [x, z] = k.split(",").map(Number); pave(map, x, y, z, kerb[0]); map.set(x, y + 1, z, kerb[1]); paved.add(k); kerbs += 1; }
+  }
+  const lit = light ? lights(map, points, y, r + 1.6, every, light, salt, pairs, gap) : 0;
+  const heaped = banks(map, paved, y, { salt, keep: (x, z) => keep(x, z) && !gap(x, z) });
   return { paved, kerbs, heaped, lit };
 }
 
@@ -411,19 +458,19 @@ function banks(map, paved, y, { salt, reach = 2, keep = () => true }) {
   return heaped;
 }
 
-// Lights beside a street, one every `every` blocks, now on the left, now on the right, `off` from its middle line, on open ground;
-// where there is no room, a block further along or back.
-function lights(map, points, y, off, every, put, salt) {
+// Lights beside a street, one every `every` blocks, now on the left, now on the right (or a pair, one on each side), `off` from
+// its middle line, on open ground; where there is no room, a block further along or back.
+function lights(map, points, y, off, every, put, salt, pairs = false, gap = () => false) {
   const legs = points.slice(1).map((b, i) => [points[i], b, Math.hypot(b[0] - points[i][0], b[1] - points[i][1])]), total = legs.reduce((s, l) => s + l[2], 0);
   const at = (t) => { let left = t, leg = legs[0]; for (const l of legs) { leg = l; if (left <= l[2]) break; left -= l[2]; } const [[x0, z0], [x1, z1], long] = leg, f = Math.min(1, left / long); return [x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, -(z1 - z0) / long, (x1 - x0) / long]; };
   let lit = 0;
   for (let t = every / 2, k = 0; t < total; t += every, k += 1) {
     const first = (k + Math.floor(chance(salt, 1, 0) * 2)) % 2 ? 1 : -1;
     // Its own side first; if there is no room there, the other one.
-    search: for (const side of [first, -first]) for (const shift of [0, 1, -1, 2, -2]) {
+    for (const sides of pairs ? [[1], [-1]] : [[first, -first]]) search: for (const side of sides) for (const shift of [0, 1, -1, 2, -2]) {
       const [px, pz, nx, nz] = at(Math.max(0, Math.min(total, t + shift))), x = Math.round(px + nx * off * side), z = Math.round(pz + nz * off * side);
       const h = streetGround(map, x, z, y);
-      if (h === null || map.isSwept(x, z) || !free(map, x, h + 1, z, 3) || taken(map, x, h + 1, z)) continue;
+      if (h === null || map.isSwept(x, z) || front(x, z) || gap(x, z) || !free(map, x, h + 1, z, 3) || taken(map, x, h + 1, z)) continue;
       put(map, x, h + 1, z); lit += 1; break search;
     }
   }
@@ -431,25 +478,35 @@ function lights(map, points, y, off, every, put, salt) {
 }
 
 // The kinds of paving. along and across: blocks along the middle line of the street and across it (+ left).
-// Chevrons two blocks wide whose points look along the way.
-const chevron = (a, b) => (x, z, along, across) => [a, b][Math.floor((Math.round(along) + Math.round(Math.abs(across))) / 2) % 2](x, 49, z);
+// An old town street: a spine of long pale stones down the middle, cobbles of mixed stone on either side with a course of cut
+// stone across them every fifth block, a dark gutter along each edge (none where it opens into a square: gutter = Infinity).
+// Chevrons of andesite and tuff were tried first: the two greys are one tone from eye level, and the street read as before.
+const ishidatami = (salt, gutter = 1.6) => {
+  const cobble = patches({ cobblestone: 4, andesite: 2, tuff: 2, mossy_cobblestone: 2, stone: 1 }, salt);
+  return (x, z, along, across) => {
+    const a = Math.abs(across);
+    if (a > gutter) return chance(x, 3, z, salt) < 0.8 ? "cobbled_deepslate" : "polished_deepslate";
+    if (a < 0.5) return "smooth_stone";
+    return Math.round(along) % 5 === 0 ? "stone_bricks" : cobble(x, 49, z);
+  };
+};
 // Long flat stones across the street, a dark joint between every two and a dark band along both edges.
 const slabs = (light, dark, salt) => (x, z, along, across) => (Math.abs(across) > 1.1 || Math.round(along) % 3 === 2 ? dark(x, 49, z) : light[Math.floor(chance(Math.floor(Math.round(along) / 3), 0, 0, salt) * light.length)]);
 // Boards laid across, a log along each edge (axis: of the logs).
 const boards = (axis, salt) => (x, z, along, across) => (Math.abs(across) > 1.1 ? `stripped_spruce_log[axis=${axis}]` : chance(Math.round(along), 0, 0, salt) < 0.2 ? "dark_oak_planks" : "spruce_planks");
 
 function streets(map) {
-  // The main street, from the north stairs of the pavilion under the clock across the winter square to the gate of the club:
-  // pale andesite and green-grey tuff in chevrons, a dark kerb, stone lanterns.
-  const main = street(map, [[1, -9.6], [1, -33.4]], { r: 2.5, stuff: chevron(patches({ polished_andesite: 10, andesite: 1 }, 461), patches({ polished_tuff: 10, tuff_bricks: 1 }, 462)),
-    kerb: ["polished_deepslate", "polished_deepslate_slab"], light: (m, x, h, z) => toro(m, x, h, z), every: 6.5, salt: 463 });
-  // Under the clock and at the foot of the stairs the landing is wider: the chevrons go on to its edges.
-  const landing = chevron(patches({ polished_andesite: 10, andesite: 1 }, 461), patches({ polished_tuff: 10, tuff_bricks: 1 }, 462));
-  for (let z = -13; z <= -10; z += 1) for (const x of [-3, -2, 4, 5]) { const h = streetGround(map, x, z, 49); if (h !== null) pave(map, x, h, z, landing(x, z, -z - 9.6, x - 1)); }
-  // South of the pavilion the same street goes on to the stairs of the cat café and the tower: its chevrons point there,
-  // round the fire.
-  const south = chevron(patches({ polished_andesite: 10, andesite: 1 }, 461), patches({ polished_tuff: 10, tuff_bricks: 1 }, 462));
-  for (let z = 18; z <= 21; z += 1) for (let x = -3; x <= 5; x += 1) { const h = streetGround(map, x, z, 49); if (h !== null) pave(map, x, h, z, south(x, z, z - 17.6, x - 1)); }
+  // The main street, from the north stairs of the pavilion under the clock across the winter square to the gate of the club, is
+  // the approach to a shrine gate: cobbles with a pale spine and dark gutters, a dark kerb, tall stone lanterns on both sides
+  // where the stalls leave room for them.
+  // On the east, where the round about the tree comes up to it, it opens into the square (tree() lays the stones between).
+  const main = street(map, [[1, -9.6], [1, -33.4]], { r: 2.5, stuff: ishidatami(461), kerb: ["polished_deepslate", "polished_deepslate_slab"], light: ishidoro, every: 6.5, pairs: true, gap: SQUARE, salt: 463 });
+  // Under the clock and at the foot of the stairs the landing is wider: the cobbles go on to its edges, without gutters.
+  const landing = ishidatami(461, Infinity);
+  for (let z = -13; z <= -10; z += 1) for (const x of [-3, -2, -1, 3, 4, 5]) { unlamp(map, x, 49, z); const h = streetGround(map, x, z, 49); if (h !== null) pave(map, x, h, z, landing(x, z, -z - 9.6, x - 1)); }
+  // South of the pavilion the same street goes on to the stairs of the cat café and the tower, round the fire.
+  const south = ishidatami(461, 3.6);
+  for (let z = 18; z <= 21; z += 1) for (let x = -3; x <= 6; x += 1) { unlamp(map, x, 49, z); const h = streetGround(map, x, z, 49); if (h !== null) pave(map, x, h, z, south(x, z, z - 17.6, x - 1)); }
   // The west street, from the landing past Montix and Sorevis to Kartext and the parkour: long pale stones across it with dark
   // joints, as in an old town; a pale kerb, lamps on posts.
   const west = street(map, WEST, { r: 1.6, stuff: slabs(["polished_andesite", "smooth_stone", "andesite", "polished_andesite"], patches({ cobbled_deepslate: 3, polished_deepslate: 1 }, 442), 441),
@@ -474,6 +531,9 @@ function ring(map) {
   console.log(`  the ring round the pavilion: ${paved.size} stones, ${heaped} banks of snow`);
 }
 
+// Between the main street and the round about the tree: open, paved as the round.
+const SQUARE = (x, z) => x >= 4 && x <= 6 && z >= -29 && z <= -23;
+
 // ---- The winter square: a paved round about the New Year tree ----
 // Rings and the eight points of a compass in stone round the trunk, a dark ring as its border; benches at the edge look at it.
 function tree(map) {
@@ -488,6 +548,13 @@ function tree(map) {
     const angle = Math.atan2(z - cz, x - cx), point = Math.abs(Math.sin(angle * 4)) * d < 0.75 + (Math.abs(Math.sin(angle * 2)) * d < 0.75 ? 0.4 : 0);
     const state = d > 5.4 ? "polished_deepslate" : d > 4.6 ? "stone_bricks" : d < 2.6 ? "polished_deepslate" : point ? ring(x, h, z) : field(x, h, z);
     pave(map, x, h, z, state); paved.add(`${x},${z}`);
+  }
+  // The stones run on to the main street, so that the square opens into it.
+  for (let x = 4; x <= 6; x += 1) for (let z = -29; z <= -23; z += 1) {
+    if (paved.has(`${x},${z}`) || !SQUARE(x, z)) continue;
+    const h = [49, 48, 50].find((k) => /^(grass_block|snow_block|dirt|coarse_dirt|dirt_path|packed_mud|gravel|andesite|cobblestone|polished_andesite)$/.test(map.name(x, k, z) ?? "") && [1, 2].every((u) => !map.name(x, k + u, z) || SOFT.test(map.name(x, k + u, z))));
+    if (h === undefined) continue;
+    pave(map, x, h, z, field(x, h, z)); paved.add(`${x},${z}`);
   }
   // A bench at its south-west edge, looking at the tree, out of the way from the street to the ice.
   if ([7, 8].some((x) => map.name(x, 50, -22) || map.name(x, 51, -22))) throw new Error("no room for the bench by the round of the tree");

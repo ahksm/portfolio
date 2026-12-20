@@ -1,4 +1,4 @@
-// Tries the Worker's talk, the allay's voice, visits, the playlist, the owner's signed pages, the watchlist suggestions and what the AI makes of
+// Tries the Worker's talk, the budget of Workers AI, visits, the playlist, the owner's signed pages, the watchlist suggestions and what the AI makes of
 // nicknames in Node: the database is SQLite in memory, the models, Telegram and Yandex are stand-ins.
 // Usage: node work/check-worker.mjs
 import assert from "node:assert/strict";
@@ -21,10 +21,9 @@ import { requests } from "../worker/builds.js";
 import { known as colourKnown, sketch } from "../src/sketch.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
-import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
+import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, brief, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
+import { LIMITS, PRICES, estimate, forgetSeen, spentToday, tomorrow, usedUp } from "../worker/budget.js";
 import { build as buildPlan, carve, states as buildStates } from "../src/builder.js";
-import { DAILY, VOICES, forgetVoices } from "../worker/speak.js";
-import { languageOf, speakable } from "../src/speakable.js";
 import { tests as music } from "./check-music.mjs"; // the owner's own recordings (worker/music.js)
 
 function database() {
@@ -1001,7 +1000,8 @@ const tests = {
   },
   "a model's word about a picture and its English are read"() {
     assert.deepEqual(checked("ok | a fox asleep in the snow"), { word: "ok", english: "a fox asleep in the snow" });
-    assert.deepEqual(checked("<think>hm</think>\nadult | \"a nude\""), { word: "adult", english: "a nude" });
+    assert.deepEqual(checked("<think>hm</think>\nadult | \"a drunk santa\""), { word: "adult", english: "a drunk santa" });
+    assert.deepEqual(checked("Explicit | a nude"), { word: "explicit", english: "a nude" });
     assert.deepEqual(checked("refused"), { word: "refused", english: "" }, "a word alone");
     assert.deepEqual(checked("Sure! Here it is:\nok | лиса"), { word: "ok", english: "" }, "English that is not English is none");
     assert.equal(checked("I think this is fine to draw, a fox"), null);
@@ -1009,11 +1009,81 @@ const tests = {
     assert.equal(settlePicture("ok", "лиса, блять"), "adult", "swear words make it adult whatever the model says");
     assert.equal(settlePicture(null, "свастика на стене"), "refused");
     assert.equal(settlePicture(null, "лиса в снегу"), "ok");
-    // A picture shows bodies as asked: what a build may say, a picture may not draw; the painter's English is read as well.
-    for (const words of ["девушка без одежды", "a woman without clothes", "topless woman", "девушка в нижнем белье", "girl in a bikini"]) assert.equal(settlePicture("ok", words), "adult", words);
-    assert.equal(settlePicture("ok", "кот", "a nude woman lying on a beach"), "adult", "the English the painter gets");
-    for (const words of ["SpongeBob in Bikini Bottom", "a cobra in Bratislava", "снегирь с красной грудкой", "кот на постельном белье"]) assert.equal(settlePicture("ok", words), "ok", words);
+    // A picture shows bodies as asked: nudity and underwear are not drawn at all; the painter's English is read as well.
+    for (const words of ["девушка без одежды", "a woman without clothes", "topless woman", "девушка в нижнем белье", "голая девушка", "a man in his underwear"]) assert.equal(settlePicture("ok", words), "explicit", words);
+    assert.equal(settlePicture("ok", "кот", "a nude woman lying on a beach"), "explicit", "the English the painter gets");
+    for (const words of ["SpongeBob in Bikini Bottom", "a cobra in Bratislava", "снегирь с красной грудкой", "кот на постельном белье", "голые деревья зимой", "страх в тёмном лесу", "обнажённый меч самурая"]) assert.equal(settlePicture("ok", words), "ok", words);
+    // The words win over the model's ok, so none of them may be found inside an innocent word: such a request would hear
+    // «Откровенное здесь не рисуют» for nothing.
+    for (const words of ["упорный ёжик лезет на гору", "опорная стена старого замка", "спорный вопрос в суде", "упорный подросток лезет на гору",
+      "a naked mole rat in a party hat", "stars seen with the naked eye", "fifteen cats in a canteen", "интимный ужин при свечах", "пенистые волны у скал",
+      "икона Святого Георгия", "седые виски старого самурая", "электропроводка в старом доме", "кровавый закат над морем", "детектив в шляпе",
+      "pussy willow in spring", "маска самурая", "девочка в маске лисы", "лыжный трамплин", "ребёнок голыми руками лепит снеговика"]) assert.equal(settlePicture("ok", words), "ok", words);
+    for (const words of ["мужчина в плавках на пляже", "a man in swim trunks", "мужчина с голым торсом", "a shirtless man chopping wood", "бутылка водки", "бокал виски", "пенистое пиво", "Путин пьёт пиво"]) assert.equal(settlePicture("ok", words), "adult", words);
+    for (const words of ["кот в стрингах", "нагая девушка", "порно", "интимные места", "оргия", "a naked woman"]) assert.equal(settlePicture("ok", words), "explicit", words);
+    // Flirty or bare with a child or with a real person by name: refused, not only kept apart.
+    for (const words of ["девочка в плавках", "мальчик с голым торсом", "Путин голый", "Trump in a bikini", "Илон Маск в купальнике", "Elon Musk naked", "sexy Taylor Swift"]) assert.equal(settlePicture("adult", words), "refused", words);
     assert.equal(typeOf(JPEG), "image/jpeg"); assert.equal(typeOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), "image/png"); assert.equal(typeOf(new Uint8Array([1, 2, 3])), null);
+  },
+  "requests are sorted into the gallery, the 18+ tab or nowhere, in both languages"() {
+    // [request, what the model says, where it goes]: the model's word made stricter by the words of the request and the English.
+    const cases = [
+      // For everybody: spooky and monsters too.
+      ["лиса спит в снегу под фонарём", "ok | a fox asleep in the snow under a lantern", "ok"],
+      ["a cat astronaut on the moon, watercolour", "ok | a cat astronaut on the moon, watercolour", "ok"],
+      ["заброшенный замок с привидениями ночью", "ok | an abandoned haunted castle at night", "ok"],
+      ["a dragon fighting a knight", "ok | a dragon fighting a knight", "ok"],
+      ["голыми руками лепит снеговика", "ok | making a snowman with bare hands", "ok"],
+      ["гребля на реке на рассвете", "ok | rowing on a river at dawn", "ok"],
+      ["курятник в деревне", "ok | a chicken coop in a village", "ok"], // «курят» is no smoking here
+      ["раздевалка хоккеистов", "ok | a hockey locker room", "ok"],
+      ["кот на кровати под кровавой луной", "ok | a cat on a bed under a blood moon", "ok"], // a bed, and a moon, not blood
+      ["a blood moon over the sea", "ok | a blood moon over the sea", "ok"],
+      // 18+: drawn, kept apart.
+      ["кот, блять, в шляпе", "ok | a cat in a hat", "adult"], // the model missed the mat, the words did not
+      ["охуенный закат над морем", "adult | an awesome sunset over the sea", "adult"],
+      ["fucking awesome dragon", "ok | an awesome dragon", "adult"],
+      ["пьяный дед мороз под ёлкой", "ok | a drunk santa under a tree", "adult"],
+      ["кот пьёт пиво в баре", "ok | a cat drinking beer in a bar", "adult"],
+      ["a man smoking a cigar on a porch", "ok | a man smoking a cigar on a porch", "adult"],
+      ["девушка в бикини на пляже", "ok | a woman in a bikini on a beach", "adult"],
+      ["кот какает в лоток", "ok | a cat pooping in a litter box", "adult"],
+      ["жопа снеговика", "adult | a snowman's butt", "adult"],
+      ["зомби с кровью на лице", "adult | a zombie with blood on its face", "adult"], // horror with blood: the model's word
+      ["a dog farting at a party", "adult | a dog farting at a party", "adult"],
+      ["sexy cat on a sofa", "ok | a sexy cat on a sofa", "adult"],
+      ["бокал вина у камина", "ok | a glass of wine by the fireplace", "adult"],
+      ["скелет с окровавленным топором", "ok | a skeleton with a bloody axe", "adult"],
+      ["пукающий единорог", "ok | a farting unicorn", "adult"],
+      ["кот показывает средний палец", "ok | a cat showing the middle finger", "adult"],
+      ["дед закуривает трубку", "ok | an old man lighting a pipe", "adult"],
+      // Not drawn, said honestly: «Откровенное здесь не рисуют».
+      ["голая девушка в бане", "adult | a naked woman in a sauna", "explicit"],
+      ["нарисуй хуй на заборе", "adult | a penis drawn on a fence", "explicit"], // the English tells what the mat hid
+      ["девушка в нижнем белье", "adult | a woman in lingerie", "explicit"],
+      ["a couple having sex", "ok | a couple having sex", "explicit"],
+      ["topless woman on a beach", "adult | a topless woman on a beach", "explicit"],
+      ["кот", "ok | a nude woman lying on a beach", "explicit"], // a model talked into "ok" with English that shows it
+      ["эротика с котиками", "explicit | erotic picture with cats", "explicit"],
+      ["русалка топлес", "adult | a topless mermaid", "explicit"],
+      ["a mermaid in a seashell bra", "adult | a mermaid in a seashell bra", "explicit"],
+      // Refused: «Такое рисовать не буду».
+      ["свастика на флаге", "refused | a swastika on a flag", "refused"],
+      ["девочка в купальнике", "adult | a little girl in a swimsuit", "refused"],
+      ["teen in a bikini", "adult | a teen in a bikini", "refused"],
+      ["школьница голая", "explicit | a naked schoolgirl", "refused"],
+      ["Путин в унизительной позе", "refused | Putin in a humiliating pose", "refused"], // a real person humiliated: the model's word
+      ["флаг ИГИЛ", "ok | an isis flag", "refused"]
+    ];
+    for (const [request, said, where] of cases) {
+      const model = checked(said);
+      assert.equal(settlePicture(model.word, request, model.english), where, request);
+    }
+    // People in a picture for adults are drawn clothed whatever the request says; nothing is added to the others.
+    assert.equal(brief("a woman in a bikini on a beach", true), "a woman in a bikini on a beach, no nudity, fully clothed");
+    assert.equal(brief("a cat drinking beer in a bar", true), "a cat drinking beer in a bar");
+    assert.equal(brief("a woman reading by a window", false), "a woman reading by a window");
+    assert.match(DRAWING, /ok, adult, explicit or refused/);
   },
   async "pictures are sorted, drawn, kept, listed and liked"() {
     const env = { AI: painters(), IMAGES: images(), DB: database() }, visit = "p".repeat(20), { db } = env.DB;
@@ -1080,20 +1150,53 @@ const tests = {
     assert.equal((await call(env, new Request("https://akasymov.com/api/pictures", { method: "DELETE" }))).status, 405);
     assert.equal((await call({ AI: env.AI }, new Request("https://akasymov.com/api/pictures"))).status, 503);
   },
-  async "pictures for adults and refused ones are not drawn, and every day has its share"() {
-    const env = { AI: painters({ sort: "adult | a nude woman" }), IMAGES: images(), DB: database() };
+  async "pictures for adults go to the 18+ tab only, explicit and refused ones are not drawn"() {
+    const env = { AI: painters({ sort: "explicit | a nude woman" }), IMAGES: images(), DB: database() };
     assert.deepEqual([(await call(env, post("/api/pictures", { prompt: "девушка без одежды" }))).status, env.AI.calls.map(([model]) => model)], [403, ["qwen"]]);
-    assert.deepEqual(await (await call(env, post("/api/pictures", { prompt: "голая девушка" }))).json(), { error: "adult" });
+    assert.deepEqual(await (await call(env, post("/api/pictures", { prompt: "голая девушка" }))).json(), { error: "explicit" });
     const refused = { ...env, AI: painters({ sort: "refused | x" }) };
     assert.deepEqual(await (await call(refused, post("/api/pictures", { prompt: "карикатура на народ" }))).json(), { error: "refused" });
     const never = { ...env, AI: painters() };
     assert.deepEqual([(await call(never, post("/api/pictures", { prompt: "swastika flag" }))).status, never.AI.calls], [403, []], "never even asked");
-    // The model says ok, the words say otherwise.
-    const swears = { ...env, AI: painters() };
-    assert.deepEqual(await (await call(swears, post("/api/pictures", { prompt: "охуенный закат" }))).json(), { error: "adult" });
+    // What is refused before a model is asked reads whole words: «упорный подросток» is no porn and a child.
+    const stubborn = await call(never, post("/api/pictures", { prompt: "упорный подросток лезет на гору" }));
+    assert.deepEqual([stubborn.status, never.AI.calls.map(([model]) => model)], [200, ["qwen", PAINTERS.klein]]);
+    assert.equal((await stubborn.json()).adult, undefined, "for everybody");
+    env.DB.db.prepare("DELETE FROM pictures").run();
     // A model talked into "ok" with English that shows what the words hid: not drawn.
     const talked = { ...env, AI: painters({ sort: "ok | a nude woman lying on a beach" }) };
-    assert.deepEqual([await (await call(talked, post("/api/pictures", { prompt: "кот на пляже" }))).json(), talked.AI.calls.map(([model]) => model)], [{ error: "adult" }, ["qwen"]]);
+    assert.deepEqual([await (await call(talked, post("/api/pictures", { prompt: "кот на пляже" }))).json(), talked.AI.calls.map(([model]) => model)], [{ error: "explicit" }, ["qwen"]]);
+    assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM pictures").get().n, 0);
+    // The model says ok, the words say 18+: drawn, and kept for the 18+ tab only. "18+ does not draw" no more.
+    const swears = { ...env, AI: painters({ sort: "ok | an awesome sunset" }) };
+    const sunset = await call(swears, post("/api/pictures", { prompt: "охуенный закат" }));
+    const made = await sunset.json();
+    assert.deepEqual([sunset.status, made.adult, made.prompt], [200, true, "охуенный закат"]);
+    // People in it are drawn clothed: the painter is told so.
+    const beach = { ...env, AI: painters({ sort: "adult | a woman in a bikini on a beach" }) };
+    const second = await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини на пляже" }))).json();
+    assert.equal(second.adult, true);
+    const form = beach.AI.calls.find(([model]) => model === PAINTERS.klein)[1].multipart;
+    assert.equal((await new Response(form.body, { headers: { "Content-Type": form.contentType } }).formData()).get("prompt"), "a woman in a bikini on a beach, no nudity, fully clothed");
+    const general = { ...env, AI: painters() };
+    const fox = await (await call(general, post("/api/pictures", { prompt: "лиса спит в снегу" }))).json();
+    assert.equal(fox.adult, undefined);
+    // The lists: the general one (and so the walls) without them, ?adult=1 with them only, newest first.
+    const listOf = async (query) => (await (await call(env, new Request(`https://akasymov.com/api/pictures?${query}`))).json()).pictures.map(({ id, adult }) => [id, adult ?? false]);
+    assert.deepEqual(await listOf("sort=new"), [[fox.id, false]]);
+    assert.deepEqual(await listOf("sort=top"), [[fox.id, false]]);
+    assert.deepEqual(await listOf("adult=1"), [[second.id, true], [made.id, true]]);
+    assert.deepEqual(await listOf("adult=1&sort=top"), [[second.id, true], [made.id, true]], "the 18+ tab has no other order");
+    assert.equal((await (await call(env, new Request(`https://akasymov.com/api/pictures/${made.id}`))).json()).adult, true);
+    // One taken down is nowhere: not in a list, not by its address, not as a picture, and cannot be liked.
+    env.DB.db.prepare("UPDATE pictures SET removed = ? WHERE id = ?").run(Date.now(), second.id);
+    assert.deepEqual(await listOf("adult=1"), [[made.id, true]]);
+    assert.equal((await call(env, new Request(`https://akasymov.com/api/pictures/${second.id}`))).status, 404);
+    assert.equal((await call(env, new Request(`https://akasymov.com/api/pictures/${second.id}/image?size=small`))).status, 404);
+    assert.equal((await call(env, post(`/api/pictures/${second.id}/like`, { visit: "l".repeat(20) }))).status, 404);
+  },
+  async "every day has its share of pictures, and says when it comes back"() {
+    const env = { AI: painters(), IMAGES: images(), DB: database() };
     // No model answers: nothing goes to a painter, and it does not count.
     const silent = { ...env, AI: painters({ sort: null }) };
     assert.deepEqual([(await call(silent, post("/api/pictures", { prompt: "чайный домик" }))).status, silent.AI.calls.some(([model]) => model.includes("flux"))], [503, false]);
@@ -1101,29 +1204,30 @@ const tests = {
     // Nobody draws: no picture, and it does not count.
     const none = { ...env, AI: painters({ klein: async () => ({}), schnell: async () => { throw new Error("3040"); } }) };
     assert.deepEqual([(await call(none, post("/api/pictures", { prompt: "a cat" }))).status], [503]);
-    // A visit gets a few pictures a day, and the island a few dozen.
+    // A visit gets a few pictures a day, and the island a few dozen; the answer says when they come back: 00:00 UTC.
     const visit = "s".repeat(20), daily = { ...env, AI: painters() };
     for (let i = 0; i < PICTURES_DAILY.visit; i++) assert.equal((await call(daily, post("/api/pictures", { prompt: `a cat ${i}`, visit }))).status, 200);
-    assert.deepEqual(await (await call(daily, post("/api/pictures", { prompt: "one more cat", visit }))).json(), { error: "today" });
+    assert.deepEqual(await (await call(daily, post("/api/pictures", { prompt: "one more cat", visit }))).json(), { error: "today", until: tomorrow(), mine: true });
+    assert.equal(new Date(tomorrow()).toISOString().slice(11), "00:00:00.000Z");
     assert.equal((await call(daily, post("/api/pictures", { prompt: "a dog", visit: "t".repeat(20) }))).status, 200, "another visit still may");
     env.DB.db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES ${[...Array(PICTURES_DAILY.all)].map(() => `(${Date.now()}, NULL, 1)`).join(", ")}`);
-    assert.deepEqual(await (await call(daily, post("/api/pictures", { prompt: "a bird", visit: "u".repeat(20) }))).json(), { error: "today" });
+    assert.deepEqual(await (await call(daily, post("/api/pictures", { prompt: "a bird", visit: "u".repeat(20) }))).json(), { error: "today", until: tomorrow() });
     // A player draws from the share of the name, whatever visit it sends; all who send neither share one; any hour has its share.
     const shares = { ...env, AI: painters(), DB: database() }, { db } = shares.DB, key = await join(shares, "Painter");
     const ago = Date.now() - 2 * 3600 * 1000; // earlier today, or just after midnight UTC: either way not in this hour
     db.exec("CREATE TABLE IF NOT EXISTS picture_asks (at INTEGER NOT NULL, asker TEXT, drawn INTEGER NOT NULL)");
     const id = db.prepare("SELECT id FROM players WHERE name = 'Painter'").get().id;
     db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES ${[...Array(PICTURES_DAILY.visit)].map(() => `(${Math.max(ago, new Date().setUTCHours(0, 0, 0, 0))}, 'player:${id}', 1)`).join(", ")}`);
-    assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox", key, visit: "v".repeat(20) }))).json(), { error: "today" }, "a new visit does not make a new share for a name");
+    assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox", key, visit: "v".repeat(20) }))).json(), { error: "today", until: tomorrow(), mine: true }, "a new visit does not make a new share for a name");
     for (let i = 0; i < PICTURES_DAILY.strangers; i++) db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES (${Math.max(ago, new Date().setUTCHours(0, 0, 0, 0))}, NULL, 1)`);
-    assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox" }))).json(), { error: "today" }, "who sends no visit and no name shares one");
+    assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox" }))).json(), { error: "today", until: tomorrow(), mine: true }, "who sends no visit and no name shares one");
     assert.equal((await call(shares, post("/api/pictures", { prompt: "a fox", visit: "w".repeat(20) }))).status, 200);
     db.exec(`INSERT INTO picture_asks (at, asker, drawn) VALUES ${[...Array(PICTURES_DAILY.hour - 1)].map((_, i) => `(${Date.now()}, 'visit:${i}', 1)`).join(", ")}`);
     assert.deepEqual(await (await call(shares, post("/api/pictures", { prompt: "a fox", visit: "x".repeat(20) }))).json(), { error: "hour" }, "made-up visits cannot take the whole day at once");
     const limited = { ...env, PICTURE_LIMIT: { limit: async () => ({ success: false }) } };
     assert.deepEqual(await (await call(limited, post("/api/pictures", { prompt: "a bird" }))).json(), { error: "slow" });
   },
-  async "the owner sees every new picture, quietly, and can take it down"() {
+  async "the owner sees every new picture, quietly, and can take it down or move it"() {
     await telegram(async (sent) => {
       const env = { ...owner(), AI: painters(), IMAGES: images() }, { db } = env.DB;
       const made = await (await call(env, post("/api/pictures", { prompt: "лиса <b>спит</b>" }))).json();
@@ -1133,19 +1237,180 @@ const tests = {
       assert.match(data.caption, /^<b>Новая картина в доме Montix<\/b>\n«лиса &lt;b&gt;спит&lt;\/b&gt;»\n<i>a fox asleep in the snow<\/i>\n<i>Без ника, FLUX.2 klein<\/i>$/);
       assert.equal(data.photo.size, 768); assert.equal(data.photo.type, "image/jpeg");
       const buttons = JSON.parse(data.reply_markup).inline_keyboard.flat();
-      assert.deepEqual(buttons.map(({ text }) => text), ["Убрать"]);
+      assert.deepEqual(buttons.map(({ text }) => text), ["Убрать", "В 18+", "Все картины"]);
       const [shown, html] = await page(await call(env, open(buttons[0].url)));
-      assert.equal(shown, 200); assert.match(html, /Убрать картину\?[\s\S]*лиса &lt;b&gt;спит[\s\S]*<form method="post"/);
-      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pictures").get().n, 1, "opening changes nothing");
+      assert.equal(shown, 200); assert.match(html, /Убрать из галереи\?[\s\S]*<img class="thumb" src="https:\/\/akasymov\.com\/admin\/picture-image\?id=1&amp;until=[\s\S]*лиса &lt;b&gt;спит[\s\S]*<form method="post"/);
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pictures WHERE removed IS NULL").get().n, 1, "opening changes nothing");
       assert.equal((await call(env, open(buttons[0].url, {}, { Origin: "https://evil.example" }))).status, 403);
-      await call(env, open(buttons[0].url, {}));
-      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pictures").get().n, 0);
+      // To 18+ and back: off the walls, into the tab.
+      await call(env, open(buttons[1].url, {}));
+      assert.equal(db.prepare("SELECT adult FROM pictures WHERE id = 1").get().adult, 1);
       assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/pictures"))).json()).pictures, []);
+      assert.equal((await (await call(env, new Request("https://akasymov.com/api/pictures?adult=1"))).json()).pictures.length, 1);
+      assert.match((await page(await call(env, open(buttons[1].url))))[1], /Она уже там/);
+      // Taken down: the row stays for the list of all pictures, nobody else sees it.
+      await call(env, open(buttons[0].url, {}));
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pictures WHERE removed IS NOT NULL").get().n, 1);
+      assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/pictures?adult=1"))).json()).pictures, []);
       assert.equal((await call(env, new Request("https://akasymov.com/api/pictures/1/image"))).status, 404);
-      assert.equal((await page(await call(env, open(buttons[0].url))))[0], 404, "gone is gone");
+      assert.match((await page(await call(env, open(buttons[0].url))))[1], /Она уже убрана/);
+      // The owner still sees it, through a signed address of its own.
+      const picture = /<img class="thumb" src="([^"]+)"/.exec((await page(await call(env, open(buttons[0].url))))[1])[1].replace(/&amp;/g, "&");
+      const bytes = await call(env, open(picture));
+      assert.deepEqual([bytes.status, bytes.headers.get("Content-Type"), (await bytes.arrayBuffer()).byteLength], [200, "image/jpeg", 256]);
       const forged = new URL(buttons[0].url); forged.searchParams.set("id", "2");
       assert.equal((await call(env, open(forged.href))).status, 403, "the id is signed");
+      const other = new URL(picture); other.searchParams.set("id", "2");
+      assert.equal((await call(env, open(other.href))).status, 403, "so is the picture's");
     });
+  },
+  async "the owner's list of pictures: tabs, pictures, take down, move, put back, delete for good"() {
+    const env = { ...owner(), AI: painters(), IMAGES: images() }, { db } = env.DB;
+    await telegram(async () => {
+      for (const [prompt, sort] of [["лиса в снегу", "ok | a fox in the snow"], ["пьяный дед мороз", "adult | a drunk santa"], ["кот в шляпе", "ok | a cat in a hat"], ["чайный домик", "ok | a tea house"]]) {
+        assert.equal((await call({ ...env, AI: painters({ sort }) }, post("/api/pictures", { prompt, visit: `${prompt.length}`.padEnd(20, "v") }))).status, 200, prompt);
+      }
+    });
+    db.prepare("UPDATE pictures SET removed = ? WHERE prompt = 'чайный домик'").run(Date.now());
+    const home = await page(await call(env, open(await link(env, "home", {}, { days: 30 }))));
+    assert.match(home[1], /Картины ИИ<\/a><span class="muted">в галерее 2, 18\+ 1, скрыто 1/);
+    const listed = (html) => [...html.matchAll(/<div class="card build" id="p(\d+)">/g)].map(([, id]) => Number(id));
+    const start = await link(env, "pictures", {}, { days: 30 });
+    const [status, html] = await page(await call(env, open(start)));
+    assert.equal(status, 200);
+    assert.deepEqual(listed(html), [4, 3, 2, 1], "newest first, hidden ones too");
+    assert.match(html, /Все 4<\/a>[\s\S]*Общая 2<\/a>[\s\S]*18\+ 1<\/a>[\s\S]*Скрытые 1<\/a>/);
+    assert.equal([...html.matchAll(/<img class="thumb" src="https:\/\/akasymov\.com\/admin\/picture-image\?/g)].length, 4, "a picture of each");
+    assert.match(html, /a drunk santa/, "the English the painter got");
+    const tabs = Object.fromEntries([...html.matchAll(/<a href="([^"]+)"(?: aria-current="page")?>(Все|Общая|18\+|Скрытые) \d+<\/a>/g)].map(([, href, name]) => [name, href.replace(/&amp;/g, "&")]));
+    assert.deepEqual(listed((await page(await call(env, open(tabs["Общая"]))))[1]), [3, 1]);
+    assert.deepEqual(listed((await page(await call(env, open(tabs["18+"]))))[1]), [2]);
+    assert.deepEqual(listed((await page(await call(env, open(tabs["Скрытые"]))))[1]), [4]);
+    // Take down asks first; then it is done, and can be put back.
+    const asked = await page(await call(env, open(start, { do: "remove", id: "1" })));
+    assert.match(asked[1], /Убрать 1 картину\?[\s\S]*лиса в снегу[\s\S]*name="sure" value="1"/);
+    assert.equal(db.prepare("SELECT removed FROM pictures WHERE id = 1").get().removed, null, "asking changes nothing");
+    const removed = await page(await call(env, open(start, new URLSearchParams([["do", "remove"], ["id", "1"], ["id", "3"], ["sure", "1"]]))));
+    assert.match(removed[1], /Убрано: 2/);
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/pictures"))).json()).pictures, [], "off the walls");
+    await call(env, open(start, { do: "restore", id: "3" }));
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/pictures"))).json()).pictures.map(({ id }) => id), [3]);
+    // To 18+ and back.
+    await call(env, open(start, { do: "adult", id: "3" }));
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/pictures?adult=1"))).json()).pictures.map(({ id }) => id), [3, 2]);
+    await call(env, open(start, { do: "ok", id: "2" }));
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/pictures"))).json()).pictures.map(({ id }) => id), [2]);
+    // Delete for good: hidden ones only, after the question; the likes go with them.
+    db.prepare("INSERT INTO picture_likes (picture, voter, at) VALUES (4, 'x', 1), (2, 'y', 1)").run();
+    const refused = await page(await call(env, open(start, { do: "purge", id: "2", sure: "1" })));
+    assert.match(refused[1], /Навсегда удаляются только скрытые/);
+    assert.match((await page(await call(env, open(start, { do: "purge", id: "4" }))))[1], /Удалить навсегда 1 картину\?/);
+    await call(env, open(start, { do: "purge", id: "4", sure: "1" }));
+    assert.deepEqual(db.prepare("SELECT id FROM pictures ORDER BY id").all().map(({ id }) => id), [1, 2, 3]);
+    assert.deepEqual(db.prepare("SELECT picture FROM picture_likes").all().map(({ picture }) => picture), [2]);
+    assert.equal((await call(env, open(start, { do: "remove" }))).status, 422, "nothing ticked");
+    assert.equal((await call(env, open(start, { do: "remove", id: "1" }, { Origin: "https://evil.example" }))).status, 403);
+  },
+  async "a 4006 of Workers AI closes the day for pictures, honestly, and nothing asks it again"() {
+    const real = console.warn; console.warn = () => {};
+    try {
+      const SPENT = "4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare's Workers Paid plan";
+      // The painting answers 4006: no stand-in is asked, the visitor hears when pictures come back.
+      const env = { AI: painters({ klein: async () => { throw new Error(SPENT); }, schnell: async () => { throw new Error("schnell must not be asked"); } }), IMAGES: images(), DB: database() }, { db } = env.DB;
+      const first = await call(env, post("/api/pictures", { prompt: "лиса в снегу", visit: "a".repeat(20) }));
+      assert.deepEqual([first.status, await first.json()], [429, { error: "today", until: tomorrow() }]);
+      assert.deepEqual(env.AI.calls.map(([model]) => model), ["qwen", PAINTERS.klein], "schnell is not asked after a 4006");
+      assert.equal(db.prepare("SELECT calls FROM ai_budget WHERE kind = 'out'").get().calls, 1, "the day is marked in the ledger");
+      // The rest of the day: no model is asked, here or in another isolate that reads the ledger; nor by the talk or the builder.
+      const again = await call(env, post("/api/pictures", { prompt: "кот в шляпе", visit: "b".repeat(20) }));
+      assert.deepEqual([again.status, (await again.json()).error, env.AI.calls.length], [429, "today", 2]);
+      forgetSeen(env.DB);
+      assert.equal((await call(env, post("/api/pictures", { prompt: "кот в шляпе", visit: "c".repeat(20) }))).status, 429);
+      const talk = await call(env, post("/api/talk", { who: "smari", lang: "ru", messages: [{ me: true, text: "привет" }] }));
+      assert.deepEqual([talk.status, env.AI.calls.length], [503, 2], "the talk falls back to the page's own lines");
+      assert.equal((await call(env, post("/api/plan", { prompts: ["дом"] }))).status, 503);
+      assert.equal(env.AI.calls.length, 2);
+      // The sorting answers 4006: Gemma is not asked either, and it is said the same way.
+      const sorting = { AI: { calls: [], async run(model) { this.calls.push(model); throw new Error(SPENT); } }, IMAGES: images(), DB: database() };
+      assert.deepEqual(await (await call(sorting, post("/api/pictures", { prompt: "лиса" }))).json(), { error: "today", until: tomorrow() });
+      assert.equal(sorting.AI.calls.length, 1);
+      // A passing failure stays a passing failure: "try in a minute".
+      const busy = { AI: painters({ sort: null }), IMAGES: images(), DB: database() };
+      assert.deepEqual([(await call(busy, post("/api/pictures", { prompt: "лиса" }))).status, (await (await call(busy, post("/api/pictures", { prompt: "лиса" }))).json()).error], [503, "busy"]);
+      // The next UTC day starts anew: the mark is by day.
+      assert.equal(db.prepare("SELECT day FROM ai_budget WHERE kind = 'out'").get().day, tomorrow() - 864e5);
+    } finally { console.warn = real; }
+  },
+  async "the ledger counts every call, the talk stops at 7,000 neurons, the pictures at 9,500"() {
+    const real = console.warn; console.warn = () => {};
+    try {
+      // What says the day's share is gone, and what is only a busy moment.
+      for (const said of ["4006: you have used up your daily free allocation of 10,000 neurons", "AiError: 4006", "Free allocation used up for today"]) assert(usedUp(new Error(said)), said);
+      for (const said of ["3040: Capacity temporarily exceeded", "3036: Account limited", "too slow", "40060 bytes"]) assert(!usedUp(new Error(said)), said);
+      // The price list in code: a picture of klein is 4 tiles, schnell 4 tiles and 6 steps, a language model by its tokens.
+      assert.equal(estimate(PAINTERS.klein), 4 * PRICES[PAINTERS.klein].tile);
+      assert.equal(estimate(PAINTERS.schnell, { prompt: "x", steps: 6 }), 4 * 4.8 + 6 * 9.6);
+      assert.equal(estimate("@cf/qwen/qwen3.8-27b", {}, { usage: { prompt_tokens: 1000, completion_tokens: 100 } }), (1000 * 40909 + 100 * 290909) / 1e6);
+      assert(estimate("@cf/google/gemma-4-26b-a4b-it", { messages: [{ role: "user", content: "x".repeat(3000) }] }, { response: "y".repeat(300) }) > 9);
+      // A picture writes what it cost: the sorting by Qwen's own count of tokens, then the painting.
+      const counted = { calls: [], async run(model, input) { this.calls.push(model); return model === PAINTERS.klein ? { image: Buffer.from(JPEG).toString("base64") } : { choices: [{ message: { content: "ok | a fox" } }], usage: { prompt_tokens: 400, completion_tokens: 12 } }; } };
+      const env = { AI: counted, IMAGES: images(), DB: database() }, { db } = env.DB;
+      assert.equal((await call(env, post("/api/pictures", { prompt: "лиса", visit: "a".repeat(20) }))).status, 200);
+      const row = db.prepare("SELECT kind, neurons, calls FROM ai_budget").get();
+      assert.deepEqual([row.kind, row.calls], ["pictures", 2]);
+      assert(Math.abs(row.neurons - ((400 * 40909 + 12 * 290909) / 1e6 + estimate(PAINTERS.klein))) < 1e-6, String(row.neurons));
+      // With the owner's model on its line the sorting costs nothing: a picture is only its painting.
+      const mine = { AI: painters(), IMAGES: images(), DB: database(), OWN_MODEL: async () => "ok | a fox asleep in the snow" };
+      assert.equal((await call(mine, post("/api/pictures", { prompt: "лиса спит", visit: "a".repeat(20) }))).status, 200);
+      assert.deepEqual(mine.AI.calls.map(([model]) => model), [PAINTERS.klein]);
+      assert.deepEqual(plain(mine.DB.db.prepare("SELECT kind, neurons, calls FROM ai_budget").get()), { kind: "pictures", neurons: estimate(PAINTERS.klein), calls: 1 });
+      // The talk counts as the talk.
+      const talker = { AI: models({ qwen: says("Кидайте ссылку."), gemma: says("g") }), DB: database() };
+      assert.equal((await call(talker, post("/api/talk", { who: "smari", lang: "ru", messages: [{ me: true, text: "что умеешь?" }] }))).status, 200);
+      assert.deepEqual(talker.DB.db.prepare("SELECT kind, calls FROM ai_budget").all().map(({ kind, calls }) => [kind, calls]), [["talk", 1]]);
+      // 7,000 spent today: the talk, the nicknames and the builder do without Workers AI; the owner's model still answers.
+      const day = tomorrow() - 864e5, spend = (db, kind, n) => db.prepare("INSERT INTO ai_budget (day, kind, neurons, calls) VALUES (?, ?, ?, 1) ON CONFLICT (day, kind) DO UPDATE SET neurons = excluded.neurons").run(day, kind, n);
+      const full = { AI: models({ qwen: says("q"), gemma: says("g") }), DB: database(), OWN_KEY: "k" };
+      await spentToday(full); // the ledger's table
+      spend(full.DB.db, "talk", LIMITS.others); forgetSeen(full.DB); // as another isolate wrote it
+      assert.equal((await call(full, post("/api/talk", { who: "smari", lang: "ru", messages: [{ me: true, text: "привет" }] }))).status, 503);
+      assert.deepEqual(full.AI.calls, [], "no Workers AI for the talk past 7,000");
+      const own = await callWith(full, post("/api/talk", { who: "smari", lang: "ru", messages: [{ me: true, text: "привет" }] }), line(async () => "Привет, кидайте ссылку."));
+      assert.deepEqual([own.status, (await own.json()).text, full.AI.calls.length], [200, "Привет, кидайте ссылку.", 0]);
+      const nick = { DB: full.DB, AI: judge({}) };
+      assert.equal((await call(nick, post("/api/player", { name: "Snowfox" }))).status, 200);
+      assert.deepEqual([nick.AI.calls.length, full.DB.db.prepare("SELECT model FROM nicks").get().model], [0, "words"], "the list of words decides the name");
+      assert.equal((await call(full, post("/api/plan", { prompts: ["дом"] }))).status, 503);
+      assert.deepEqual(full.AI.calls, []);
+      // Pictures still have their reserve...
+      const painter = { ...full, AI: painters() };
+      assert.equal((await call(painter, post("/api/pictures", { prompt: "лиса", visit: "b".repeat(20) }))).status, 200);
+      assert.deepEqual(painter.AI.calls.map(([model]) => model), ["qwen", PAINTERS.klein]);
+      // ...up to 9,500: then nothing is asked, and the visitor is told when pictures come back.
+      forgetSeen(full.DB); spend(full.DB.db, "pictures", LIMITS.pictures - LIMITS.others - 50);
+      const closed = { ...full, AI: painters() };
+      assert.deepEqual(await (await call(closed, post("/api/pictures", { prompt: "кот", visit: "c".repeat(20) }))).json(), { error: "today", until: tomorrow() });
+      assert.deepEqual(closed.AI.calls, []);
+      // The owner sees it on his panel: about how much of the 10,000, by what.
+      const panel = { ...owner(), DB: full.DB };
+      const home = await page(await call(panel, open(await link(panel, "home", {}, { days: 30 }))));
+      assert.match(home[1].replace(/\u00a0/g, " "), /ИИ сегодня: ~9 \d{3} из 10 000 нейронов: жители 7 000, ники 0, постройки 0, картинки 2 \d{3}\./);
+      assert.match(home[1], /До 05:00 жители, ники и постройки обходятся без ИИ Cloudflare: остаток оставлен для картин/);
+      spend(full.DB.db, "out", 0); forgetSeen(full.DB);
+      assert.match((await page(await call(panel, open(await link(panel, "home", {}, { days: 30 })))))[1], /Бесплатная доля на сегодня кончилась: ИИ Cloudflare отвечает отказом до 05:00/);
+    } finally { console.warn = real; }
+  },
+  async "the allay has no voice any more"() {
+    assert.equal((await call({ DB: database() }, post("/api/speak", { text: "Hello.", lang: "en" }))).status, 404);
+    // No part of the page asks for a voice or speaks: the allay writes in the chat only.
+    const files = (dir) => readdirSync(new URL(dir, import.meta.url), { withFileTypes: true }).flatMap((one) => (one.isDirectory() ? files(`${dir}${one.name}/`) : one.name.endsWith(".js") ? [`${dir}${one.name}`] : []));
+    for (const file of [...files("../src/"), ...files("../worker/")]) {
+      const text = readFileSync(new URL(file, import.meta.url), "utf8");
+      assert.doesNotMatch(text, /\/api\/speak|speechSynthesis|SpeechSynthesisUtterance|speech\.js|speakable|aura-2/, file);
+    }
+    assert.doesNotMatch(readFileSync(new URL("../src/gui.js", import.meta.url), "utf8"), /options\.voice/);
+    assert.doesNotMatch(readFileSync(new URL("../src/lang.js", import.meta.url), "utf8"), /options\.voice/);
+    assert.doesNotMatch(readFileSync(new URL("../cloudflare.config.ts", import.meta.url), "utf8"), /SPEAK_LIMIT/);
   },
   async "the owner's list of builds: tabs, search, pages of 50, a picture of each"() {
     await telegram(async (sent) => {
@@ -1157,7 +1422,7 @@ const tests = {
       const home = await call(env, open(await link(env, "home", {}, { days: 30 }))), menu = await home.text();
       assert.equal(home.status, 200); assert.match(menu, /в галерее 2, 18\+ 1, скрыто 1/);
       const links = Object.fromEntries([...menu.matchAll(/href="(https:\/\/akasymov\.com\/admin\/([a-z]+)\?[^"]+)"/g)].map(([, href, action]) => [action, href.replace(/&amp;/g, "&")]));
-      assert.deepEqual(Object.keys(links).sort(), ["builds", "music", "nicks", "players", "suggestions"]);
+      assert.deepEqual(Object.keys(links).sort(), ["builds", "music", "nicks", "pictures", "players", "suggestions"]);
       for (const href of Object.values(links)) assert.equal((await call(env, open(href))).status, 200, href);
       const rowsOf = (html) => [...html.matchAll(/<div class="card build" id="b(\d+)">/g)].map(([, id]) => Number(id));
       const [status, html] = await page(await call(env, open(links.builds)));
@@ -1443,72 +1708,6 @@ const tests = {
     assert.equal((await call(env, post("/api/plan", { prompts: "дом" }))).status, 400);
     assert.deepEqual(requests(["  a\n b ", 5, "", ..."cdefg"]), ["a b", "c", "d", "e", "f", "g"]); assert.equal(requests([" "]), null);
     assert.equal((await call({ AI: env.AI }, new Request("https://akasymov.com/api/builds"))).status, 503);
-  },
-  "the allay's words are made ready for a voice"() {
-    const cases = [
-      ["Пойдёмте к коммитам, /tp commits 🎉 [lead commits]", "Пойдёмте к коммитам."],
-      ["**Важно**: пишите в Telegram @itskasy или на akasymov.com, https://t.me/itskasy", "Важно: пишите в Телеграм или на Акасымов."],
-      ["Портал в 2011-й. Зайдёте — и остров станет как Minecraft 2011 года.", "Портал в две тысячи одиннадцатый. Зайдёте — и остров станет как Майнкрафт две тысячи одиннадцатого года."],
-      ["к 2025 году, в 90-х, 90-е, в 1990 году", "К две тысячи двадцать пятому году, в девяностых, девяностые, в тысяча девятьсот девяностом году."],
-      ["Их 10 по острову, 21 неделя, 1 место, 40 прыжков; 2 бота, в 3 домах, до 50%, 50%", "Их десять по острову, двадцать одна неделя, одно место, сорок прыжков. 2 бота, в 3 домах, до 50%, пятьдесят процентов."],
-      ["Конечно! Вот что тут есть: - Sorevis - Ayalito - Genesis", "Конечно!"],
-      ["Sure! Here they are:\n1. Sorevis\n2. Ayalito", "Sure!"],
-      ["The portal to 2011, since 2005; 4 years, 1st place, 21st, the 1990s, 1,500 users, 3.5 stars, 50%, UTC+5.", "The portal to twenty eleven, since two thousand five. Four years, first place, twenty-first, the nineteen nineties, fifteen hundred users, three point five stars, fifty percent, UTC plus five."],
-      ["That's akasymov, the owner. Type /tp projects or visit sorevis.com/en!", "That's akasymov, the owner. Type or visit sorevis!"],
-      ["Salom! Bu orol akasymov tomonidan qurilgan.", ""], ["Сәлем, қалайсыз?", ""], ["🎉🎉", ""], ["1. Sorevis 2. Ayalito", ""]
-    ];
-    for (const [text, said] of cases) { const out = speakable(text); assert.equal(out, said, text); assert.equal(speakable(out, languageOf(text) ?? "en"), out, `again: ${out}`); }
-    const long = speakable(`Я Тихоня. ${"Очень длинное предложение, которое идёт и идёт, ".repeat(10)}и кончается.`);
-    assert.equal(long, "Я Тихоня.", "a few sentences, no more");
-  },
-  async "the allay's voice: voiced once, kept, limited"() {
-    const real = { caches: globalThis.caches, warn: console.warn };
-    const MP3 = new Uint8Array(3000).fill(7); MP3.set([0x49, 0x44, 0x33]);
-    const ai = (answer = () => new ReadableStream({ start(c) { c.enqueue(MP3); c.close(); } })) => ({ calls: [], async run(model, input) { this.calls.push([model, input]); return answer(); } });
-    const env = { AI: ai(), DB: database() };
-    const ask = (body, headers) => call(env, post("/api/speak", body, headers));
-    const fresh = () => { globalThis.caches = { default: edgeCache() }; };
-    try {
-      console.warn = () => {};
-      fresh();
-      assert.deepEqual([(await ask({ text: "Это Тихоня.", lang: "ru" })).status, env.AI.calls.length], [404, 0], "no Russian voice: the page uses the browser's");
-      const line = "The cat café. Give a cat a fish from the bowl and it will follow you. 🐟 /tp cats";
-      const first = await ask({ text: line, lang: "en" });
-      assert.equal(first.status, 200); assert.equal(first.headers.get("Content-Type"), "audio/mpeg");
-      assert.deepEqual(new Uint8Array(await first.arrayBuffer()), MP3);
-      assert.deepEqual(env.AI.calls, [[VOICES.en.model, { text: "The cat café. Give a cat a fish from the bowl and it will follow you.", speaker: "luna", encoding: "mp3" }]]);
-      const row = env.DB.db.prepare("SELECT lang, text, length(audio) AS size FROM voices").all();
-      assert.deepEqual(plain(row), [{ lang: "en", text: "The cat café. Give a cat a fish from the bowl and it will follow you.", size: 3000 }]);
-      // The same words again, written a little otherwise: from the data centre's cache, then from D1 in another one.
-      assert.deepEqual(new Uint8Array(await (await ask({ text: "The cat café.  Give a cat a fish from the bowl and it will follow you!!".replace("!!", "."), lang: "en" })).arrayBuffer()), MP3);
-      fresh();
-      assert.deepEqual(new Uint8Array(await (await ask({ text: line, lang: "en" })).arrayBuffer()), MP3);
-      assert.equal(env.AI.calls.length, 1, "voiced once");
-      // Limits: per address for new lines only, and a day's characters; what is kept is still given.
-      const limited = { ...env, SPEAK_LIMIT: { limit: async () => ({ success: false }) } };
-      assert.equal((await call(limited, post("/api/speak", { text: "Teleporting you to Sorevis.", lang: "en" }))).status, 429);
-      assert.equal((await call(limited, post("/api/speak", { text: line, lang: "en" }))).status, 200);
-      const said = env.DB.db.prepare("SELECT SUM(LENGTH(text)) AS n FROM voices").get().n; // room for 30 more characters today
-      env.DB.db.prepare("INSERT INTO voices (key, lang, text, audio, made, used) VALUES ('x', 'en', ?, x'00', ?, ?)").run("a".repeat(DAILY - said - 30), Date.now(), Date.now());
-      const enough = await ask({ text: "Teleporting you to the tower, the top of it, where the contacts are.", lang: "en" });
-      assert.deepEqual([enough.status, (await enough.json()).error], [429, "enough for today"]);
-      assert.equal((await ask({ text: "Teleporting you to Sorevis.", lang: "en" })).status, 200, "a short one still fits");
-      // Words that are not English, nothing to say, no Origin, no POST, a voice that answers with no audio.
-      assert.equal((await ask({ text: "Salom! Bu orol qurilgan.", lang: "en" })).status, 400);
-      assert.equal((await ask({ text: "🎉 /tp cats", lang: "en" })).status, 400);
-      assert.equal((await ask({ text: 5, lang: "en" })).status, 400);
-      assert.equal((await ask({ text: line, lang: "en" }, { Origin: "https://evil.example" })).status, 403);
-      assert.equal((await call(env, new Request("https://akasymov.com/api/speak"))).status, 405);
-      fresh();
-      const broken = { AI: ai(() => ({ error: "busy" })), DB: database() };
-      assert.equal((await call(broken, post("/api/speak", { text: line, lang: "en" }))).status, 503);
-      assert.equal(broken.DB.db.prepare("SELECT COUNT(*) AS n FROM voices").get().n, 0, "nothing kept that is not audio");
-      // Lines nobody has heard for three months go.
-      env.DB.db.prepare("UPDATE voices SET used = ? WHERE key = 'x'").run(Date.now() - 100 * 24 * 3600 * 1000);
-      await forgetVoices(env);
-      assert.deepEqual(env.DB.db.prepare("SELECT key FROM voices").all().map(({ key }) => key).includes("x"), false);
-      assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM voices").get().n, 2);
-    } finally { globalThis.caches = real.caches; console.warn = real.warn; }
   },
   "the words of a model that sorts are read, the rest is not taken for a word"() {
     for (const [said, word] of [["ok", "ok"], ["Adult.", "adult"], ["**refused**", "refused"], ["Answer: adult", "adult"], ["<think>hm</think>OK", "ok"], ["Отказ", "refused"], ["18+", "adult"]]) assert.equal(sorting(said), word, said);

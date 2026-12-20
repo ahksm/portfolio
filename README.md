@@ -63,7 +63,7 @@ What the build does (`work/build-site.mjs`):
 | The sections that can be opened | `SECTIONS` in `src/main.js` |
 | Places one can teleport to: hotbar, compass, `/tp`, and `/#tp=<id>` in the address (a place or a project's house; the simple page links to them) | `WARPS` in `src/places.js` |
 | What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
-| What the allay tells, aloud and in the chat, where the visitor arrives | `TEXT` and `HOUSE` in `src/features/tour.js` |
+| What the allay writes in the chat where the visitor arrives | `TEXT` and `HOUSE` in `src/features/tour.js`; its own lines (hello, next stop, the end of the tour) are `TEXT` in `src/features/companion.js` |
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
 | Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
@@ -102,7 +102,6 @@ Keep the lines in the order watching, planned, watched, then run `node work/chec
 | `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `birthday.js`, `health.js` (hearts, fire, lava, death), `inside.js` (the view from under water, in lava or powder snow); what one remembers: `herobrine.js` (the shrine), `memories.js` (17 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
 | `src/github.js` | gets the GitHub activity for the page |
 | `src/audio.js` | plays the sounds of the game, see below |
-| `src/speech.js`, `src/speakable.js` | the allay's voice, see below; what of a line is said aloud and how |
 | `src/blocksounds.js` | which sound every block has |
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
@@ -188,24 +187,27 @@ The first model asked is akasymov's own (`worker/own.js`: its computer calls the
 the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is
 `worker/visits.js`; both use the D1 tables of `worker/migrations/`.
 
-## The allay's voice
+## The free share of Workers AI
 
-A robotic voice is worse than none, so the allay speaks only with a good one (`src/speech.js`):
+Workers AI gives the whole account 10,000 neurons a day, counted by UTC days (00:00 UTC is 05:00 in Tashkent), and the same
+share pays for the talk when akasymov's computer is off, the nicknames, the builder and the pictures. Once it is gone, every
+call answers 4006 until midnight UTC. So every call of `env.AI` goes through `metered()` of `worker/budget.js` (wrapped round
+`env` in `worker/index.js`, by the address: `/api/pictures` counts as pictures, `/api/talk` as the talk, `/api/plan` and
+`/api/builds` as the builder, the rest as the nicknames):
 
-- English: `POST /api/speak { text, lang }` (`worker/speak.js`) returns an MP3 of Deepgram Aura 2 (`@cf/deepgram/aura-2-en`,
-  voice "luna") from Workers AI; the page plays it through the game's sound, so the sound slider and the mute apply, and the
-  music steps back while it speaks. Every line is voiced once: it is kept in D1 (table `voices`, made by the Worker) and in
-  the data centre's cache by a hash of the voice and the words, and goes after three months unheard. New lines are limited:
-  `SPEAK_LIMIT` per address and 800 characters a day (about 2,200 of the free 10,000 neurons; Aura 2 costs $0.030 per 1,000
-  characters). The guide's fixed English lines are about 2,600 characters, so after a few days they cost nothing.
-- Russian: Workers AI has no Russian voice (December 2026: Aura 2 in English and Spanish only), so a natural voice of the
-  browser speaks: Edge's "… Online (Natural)", Chrome's "Google русский", Apple's enhanced and premium ones. Where the browser
-  has only robotic ones (eSpeak, the old Windows voices, many phones), nothing is said aloud and the options show
-  "Голос Тихони: Недоступен". Voices from other providers (ElevenLabs, MiniMax, Inworld...) can be called from Workers AI too,
-  but only with paid AI Gateway credits.
-- Before any voice, `speakable()` makes the line ready: no commands, deeds, links, handles, emoji, markdown or lists, the names
-  of the projects as they sound in Russian, numbers and years as words (in Russian only where the case is certain), at most
-  about 300 characters in whole sentences. The page and the Worker use the same function, so a line is found again.
+- every call adds its estimate to the D1 table `ai_budget` (one row per UTC day and kind, one UPSERT after the answer, in
+  `ctx.waitUntil`). The estimates come from Cloudflare's price list, written down in `PRICES`: language models by the tokens the
+  answer reports, FLUX.2 [klein] about 104 for a picture of 768 px, FLUX.1 [schnell] about 77;
+- the talk, the nicknames and the builder stop asking Workers AI at 7,000 (`LIMITS.others`): they fall back to the owner's model,
+  to the list of words or to "busy", as they did when the cloud did not answer. The pictures stop at 9,500, so that about 25
+  pictures stay possible on a day of much talk;
+- a 4006 closes the day at once for everything, in the isolate and in the ledger (`kind = 'out'`), so nothing asks again;
+- an isolate reads the ledger at most every 30 seconds and adds its own calls meanwhile;
+- `/admin/home` says "ИИ сегодня: ~N из 10 000 нейронов: жители …, ники …, постройки …, картинки …", and what has stopped asking
+  Workers AI until 05:00.
+
+The allay used to speak its lines aloud as well; the owner found the voice grating, so it writes in the chat only, and
+`/api/speak` is gone. The D1 table `voices` it left behind is not read any more.
 
 ## The owner's buttons
 
@@ -217,7 +219,8 @@ with a link to the panel, and a link that does not work offers to send a fresh o
 
 - The panel (`worker/panel.js`): `/admin` is public and has one button, "Прислать ссылку в Telegram": the bot sends the owner a
   link to `/admin/home` (`sendMessage` only), at most one a minute and ten a day, and the page says the same to anybody
-  (`ADMIN_LIMIT` per address as well). `/admin/home` leads to the builds, the nicknames and the watchlist suggestions.
+  (`ADMIN_LIMIT` per address as well). `/admin/home` leads to the builds, the pictures, the nicknames and the watchlist suggestions, and says how much of the day's free share of
+  Workers AI is spent.
 - `/admin/builds` (also the button "Все постройки" under every new build): every build of the AI builder, newest first, 50 a
   page, with tabs for the general gallery, 18+ and the hidden ones, search by words, nickname or number, and a small picture of
   each drawn from its plan by the builder's own code (`src/sketch.js`: from above the south-east corner and from the south).
@@ -227,6 +230,9 @@ with a link to the panel, and a link that does not work offers to send a fresh o
   the row stays (`builds.removed`) and "Вернуть" brings it back. "Удалить навсегда", for hidden ones only, deletes the row, its
   likes and the words and plan of its ticket, so it cannot be saved again. A visitor whose browser kept a hidden build from the
   gallery loses it from the plot at the next visit.
+- `/admin/pictures` (`worker/pictures-admin.js`, also "Все картины" under every new picture): the pictures of the Montix house
+  the same way, with tabs for the general gallery (the only ones on the walls), 18+ and the hidden ones, and each picture
+  itself through `/admin/picture-image`, signed like the page: a hidden picture is served nowhere else.
 
 - Under a visit: "Сменить ник" and "Все ники" (`worker/rename.js`). The new name obeys the rules of a name a visitor picks,
   the old one cannot be taken again, and the visitor's page takes the new name within a minute with a notice in the chat.
@@ -235,8 +241,8 @@ with a link to the panel, and a link that does not work offers to send a fresh o
 - Visitors may suggest a title for the watchlist (`worker/watch.js`): `POST /api/watch/suggest { title, comment, lang }`
   -> `{ ok: true }`, 400 or 429; the owner gets "Одобрить" / "Отклонить"; `GET /api/watch/suggested` lists what he has approved.
 
-The tables `renames`, `watch_suggestions`, `nicks` and `admin_links`, and the columns `players.rated` and `builds.removed`, are
-made by the Worker itself when they are first needed.
+The tables `renames`, `watch_suggestions`, `nicks`, `admin_links` and `ai_budget`, and the columns `players.rated`,
+`builds.removed`, `pictures.adult` and `pictures.removed`, are made by the Worker itself when they are first needed.
 
 ## Nicknames and 18+
 
@@ -289,22 +295,35 @@ their own in `src/features/genesis.js`.
 In the Montix house a visitor writes at the lectern before the altar what to draw (`/tp montix`). The client is
 `src/features/pictures.js`, the Worker `worker/pictures.js`, the frames and the lectern `PICTURES` in `src/places.js`.
 
-- A language model sorts the request and puts it into English (`SORTING`): `refused` and `adult` are not drawn, the visitor
-  gets one short line. The words of `src/plan.js` and a stricter list for bodies (`BODIES`: underwear, topless...) read both the
-  visitor's words and the English, so a model talked into "ok" does not pass a nude through; without a model's word nothing is
-  drawn. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1 [schnell] stands in when klein does not answer.
-- The bytes live in D1 (table `pictures`, made by the Worker), 768 px and 256 px for the walls. `IMAGES` (the Images
-  binding; its free plan transforms 5,000 a month and never bills) makes them JPEG; without it the original is kept.
-  Images are cached at the edge for a day.
+- A language model sorts the request and puts it into English (`SORTING`), the owner's own model first when its line is up, so
+  that a picture costs only its painting. Its word is one of four:
+  - `ok`: for everybody, on the walls and in the gallery;
+  - `adult`: drawn, but shown only in the gallery's 18+ tab, behind the same question as the builds' 18+ (`src/adult.js`), never
+    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. People in such a
+    picture are drawn clothed: the painter gets ", no nudity, fully clothed" with it;
+  - `explicit`: not drawn, the visitor reads «Откровенное здесь не рисуют»: nudity, genitals in any form, sex, fetish, underwear;
+  - `refused`: not drawn, «Такое рисовать не буду»: anything flirty or sexual with someone who looks like a child, a real person
+    in a sexual, humiliating or violent scene, hate symbols, crimes.
+
+  Word rules (`listed()`) read both the visitor's words and the English and only make the word stricter, so a model talked into
+  "ok" does not pass a nude through; without a model's word nothing is drawn. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1
+  [schnell] stands in when klein does not answer.
+- The bytes live in D1 (table `pictures`, made by the Worker; `adult` and `removed` were added later), 768 px and 256 px for the
+  walls. `IMAGES` (the Images binding; its free plan transforms 5,000 a month and never bills) makes them JPEG; without it the
+  original is kept. Images are cached at the edge for a day.
 - Limits: 3 a minute from one address (`PICTURE_LIMIT`, namespace 7040); a day 4 for one player, or for one visit of whoever
-  has no name; 8 for all who send neither, together; 8 in any hour and 24 in all; and 120 sorted requests, because the AI's free
-  share is the talk's as well. Addresses are not kept, so a visit can be made up: the hour's share stops one person from taking
-  the whole day at once.
-- The walls show the 3 newest pictures (north-east) and the 3 most liked of the rest (north-west, over the screens); they
-  load only when one is near the house. A frame opens its picture, and the picture the gallery, with likes; so does the lectern.
+  has no name; 8 for all who send neither, together; 8 in any hour and 24 in all; 120 sorted requests; and the free share of
+  Workers AI, see above. When the day is over the answer is 429 `{ error: "today", until }` (`mine: true` for the visitor's own
+  share), and the page says when pictures come back in the visitor's own time: «Бесплатные рисунки на сегодня кончились. Снова
+  можно с 05:00»; until then the lectern says it at once and does not take a request. A failure that passes stays «Попробуйте
+  через минуту».
+- The walls show the 3 newest general pictures (north-east) and the 3 most liked of the rest (north-west, over the screens); they
+  load only when one is near the house. A frame opens its picture, and the picture the gallery (New, Best, 18+), with likes; so
+  does the lectern. `GET /api/pictures?adult=1` lists the 18+ ones, which no other list has.
 - A name deleted by its player (or gone after 90 days) goes from the pictures too; one marked 18+ shows as "Player 18+ #tag".
 - There are no videos: a picture may be shown as a "living picture", slow drift and snow or light in the browser.
-- The owner gets every new picture quietly in Telegram with a "Убрать" button (a signed link, see above).
+- The owner gets every new picture quietly in Telegram with "Убрать", "В 18+" or "В общую" and "Все картины" (signed links,
+  see above).
 
 ## The mine
 

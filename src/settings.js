@@ -7,7 +7,6 @@ const defaults = {
   time: "day", // day | night
   snow: "light", // falling snow: light | heavy | off
   allay: "on", // the guide: on | off
-  voice: "on", // whether the guide speaks aloud as well: on | off
   music: 0.5, // 0..1
   sound: 0.8 // 0..1
 };
@@ -20,6 +19,7 @@ function load() {
 export const settings = { ...defaults, ...load() };
 if (typeof settings.snow === "boolean") settings.snow = settings.snow ? "light" : "off"; // saved before there was light snow
 delete settings.adult;
+delete settings.voice; // the allay spoke aloud once; it writes in the chat only now
 
 // Whether this browser may see what the AI has marked 18+ (nicknames, builds): localStorage "voxelAdult" is "1" only after
 // the visitor has said they are 18 or older (the options, src/gui.js). Every part that shows such things reads that key

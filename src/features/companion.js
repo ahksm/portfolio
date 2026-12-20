@@ -10,17 +10,17 @@ import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
 import { settings } from "../settings.js";
 import { createWay } from "../way.js";
-import { hush, prime, speak, speaking } from "../speech.js";
 import { tour } from "./tour.js";
 
 const NAME = { en: "Allay", ru: "Тихоня" };
+// Its own lines, in the chat. A small helper spirit: short, plain, a little dry.
 const TEXT = {
-  next: { en: (what) => `Next: ${what}, follow me. Press again and I'll teleport you.`, ru: (what) => `Дальше «${what}», идите за мной. Нажмёте ещё раз — телепортирую.` },
-  again: { en: (what) => `Teleporting you to ${what}.`, ru: (what) => `Телепортирую: «${what}».` },
-  done: { en: "That's everything I wanted to show you. Have fun!", ru: "Это всё, что я хотела показать. Гуляйте!" },
-  held: { en: "Whatever you hold, that's where I'll take you.", ru: "Что возьмёте в руки, туда и поведу." },
-  off: { en: "If I'm in the way, turn me off in the pause menu, or just my voice in the options.", ru: "Если мешаю, отключите меня в меню паузы, а голос — в настройках." },
-  hello: { en: "I'm the allay, I'll show you around. Write in the chat where you want to go, and I'll take you there or teleport you.", ru: "Я Тихоня, покажу вам остров. Напишите в чат, куда хотите, — отведу или сразу перенесу." }
+  next: { en: (what) => `Next up: ${what}. Follow me, or press again and I'll teleport you.`, ru: (what) => `Дальше — «${what}». Идите за мной, а если лень, нажмите ещё раз: перенесу.` },
+  again: { en: (what) => `Hold on, teleporting you to ${what}.`, ru: (what) => `Держитесь, переношу: «${what}».` },
+  done: { en: "That's the whole tour. Wander on your own now, I'll be around.", ru: "Это всё, что я хотела показать. Дальше гуляйте сами, я рядом." },
+  held: { en: "Whatever you take in your hand, that's where I'll lead you.", ru: "Что возьмёте в руки, туда и поведу." },
+  off: { en: "If I'm in the way, you can switch me off in the pause menu. I won't mind. Much.", ru: "Если мешаю, меня можно выключить в меню паузы. Я не обижусь. Почти." },
+  hello: { en: "I'm the allay, the local guide. I don't talk much, but I know the way: tell me in the chat where to, and I'll lead you or teleport you.", ru: "Я Тихоня, местный гид. Болтаю мало, дорогу знаю: напишите в чат, куда хотите, — отведу или сразу перенесу." }
 };
 // In the order of a walk over the island; which project comes next depends on what has been read.
 const STOPS = [
@@ -44,20 +44,13 @@ export function companion(game) {
   const title = (one) => one.warp?.name ?? game.sections.find((s) => s.id === one.id).title;
   const AHEAD = 5; // blocks between the visitor and the allay on the way
   const way = createWay(world);
-  // Its words go to the chat, and are said aloud too where there is a good voice (src/speech.js), the voice is on and no menu
-  // or page is open. The volume of the sounds applies to it.
-  let quietAt = 0; // when it will have said its last words
+  // Its words go to the chat only. The next line waits until this one has had time to be read (tour.js asks busy()).
+  let quietAt = 0; // until when its last line is being read
   function say(text) {
     game.say(pick(NAME), text);
-    quietAt = performance.now() + 1200 + text.length * 75;
-    if (settings.voice !== "off" && !game.gui.screen && !reader.open) speak(text, { audio: game.audio });
+    quietAt = performance.now() + 1500 + text.length * 50;
   }
-  // Safari lets a page speak only after it has spoken in a click, and "Singleplayer" is one.
-  game.on("entered", () => { if (settings.voice !== "off") prime(); });
   game.onFrame(() => {
-    // Its answers in the chat (talk.js) are hushed by a menu, a page or the voice switched off as well, not by its being away.
-    const stop = game.gui.screen || reader.open || settings.voice === "off" || document.hidden;
-    if ((quietAt && (stop || away)) || (stop && speaking())) { hush(); quietAt = 0; }
     // It thinks only where it can be seen (entities.js): after a long teleport it would be left behind for good.
     if (!away && !gone && leaving <= 0 && mood !== "stay" && settings.allay !== "off" && pos.distanceTo(player.pos) > 40) { pos.copy(beside(side)); goal.copy(pos); speed.set(0, 0, 0); }
   });
@@ -132,7 +125,7 @@ export function companion(game) {
       asked = performance.now();
       rest = 0;
       say(pick(TEXT.next)(pick(title(stop))));
-      if (!told) { told = true; game.say(pick(NAME), pick(TEXT.off)); } // in the chat only: aloud it would cut off the line before
+      if (!told) { told = true; game.say(pick(NAME), pick(TEXT.off)); } // once, right after the first line: not paced
     }
   };
   let asked = 0, told = false;
@@ -264,7 +257,7 @@ export function companion(game) {
   let greeted = false;
   const here = () => !away && !gone && leaving <= 0 && pos.distanceTo(player.pos) < 16;
   game.companion = Object.defineProperty(Object.assign(allay, { way, named: NAME, obey, lead: () => { rest = 0; },
-    /** says(text): a line of its own, in the chat and aloud; busy(ms): still saying the last one, or less than ms since; here(): beside the visitor. */
+    /** says(text): a line of its own in the chat; busy(ms): the last one is still being read, or less than ms since; here(): beside the visitor. */
     says: say, busy: (after = 0) => performance.now() < quietAt + after, here,
     /** Its first words in a visit: what it can do when asked. */
     greet: () => { if (greeted || !here()) return; greeted = true; say(pick(TEXT.hello)); },

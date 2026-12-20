@@ -444,9 +444,6 @@ footer { margin-top: 104px; }
   .ground { filter: brightness(.5) saturate(.8); }
   .kicker .open::before { background: #80ff20; box-shadow: 0 0 0 3px rgb(128 255 32 / .2); }
 }
-@media (min-width: 2200px) {
-  .hero .bg { object-position: 85% 45%; } /* the wide picture has its sky on the left: the island is on its right */
-}
 @media (max-width: 1279px) {
   .hero { --text: 440px; min-height: 500px; }
   h1 { font-size: 40px; }

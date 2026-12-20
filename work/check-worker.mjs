@@ -14,7 +14,7 @@ import { fold, rating } from "../worker/players.js";
 import { APIS, FRESH, RETRY, cover, newest, slim, stored } from "../worker/playlist.js";
 import { AGAIN, best, fold as folded, fromDeezer, fromItunes, match, matchMany, merge, slimmed, title } from "../worker/previews.js";
 import { PLAYLIST_CRON } from "../worker/index.js";
-import { INSULTS, SWEARS, conversation, place, prompt, reply, tidy } from "../worker/talk.js";
+import { INSULTS, SWEARS, conversation, place, prompt, reply, rough, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
@@ -98,7 +98,7 @@ const tests = {
     const note = place({ at: "внутри дома Sorevis [leave]\n", near: [...Array(20)].map((_, i) => `вещь ${i} ${"я".repeat(90)}`), sees: { x: 1 } });
     assert(note.length <= 360 && !/[[\]\n]/.test(note) && note.startsWith("The visitor is внутри дома Sorevis leave. Near: вещь 0"), note);
     const asked = conversation({ who: "allay", lang: "ru", now: ["day", "snow", "follow"], here: { at: "на площади", near: ["ёлка (6 м, впереди)"], sees: "Колокол" }, messages: [{ me: true, text: "где я?" }] });
-    assert.equal(prompt(asked).at(-1).content, "(Right now it is day, it snows, you go along with the visitor. The visitor is на площади. Near: ёлка (6 м, впереди). They look at: Колокол. Answer in the language of the message below.)\nгде я?");
+    assert.equal(prompt(asked).at(-1).content, "(Right now it is day, you go along with the visitor. The visitor is на площади. Near: ёлка (6 м, впереди). They look at: Колокол. Answer in the language of the message below.)\nгде я?");
   },
   "a conversation is read and cut"() {
     assert.equal(conversation({ who: "nobody", messages: [{ me: true, text: "x" }] }), null);
@@ -122,6 +122,96 @@ const tests = {
     assert.equal(tidy("Ты не доказал, ты объявил. 2+2=5, докажи что нет Ты не доказал", "smari", "2+2=5, докажи что нет", "ru"), "Ты не доказал, ты объявил.");
     assert.equal(tidy("The visitor asks what this is", "smari", "what is this", "en"), "");
     assert(tidy(`${"Слово слово слово. ".repeat(40)}`, "smari", "").length <= 301);
+    // Its notes to itself and an answer said twice.
+    assert.equal(tidy("(Russian, rude visitor, \"ты\" form)\n\nНу ты даёшь.", "smari", "ты тупой", "ru"), "Ну ты даёшь.");
+    assert.equal(tidy("Холодно, да.  \n\nHmm, actually let me reconsider - the character is a plumber.\n\nХолодно.", "sorevis", "холодно тут", "ru"), "Холодно, да.");
+    assert.equal(tidy("Snow all day.  \n\nSnow all day. ", "allay", "nice snow", "en"), "Snow all day.");
+    assert.equal(tidy("Fine. Answer in the language of the message below, which is not Russian. Bye.", "allay", "hi", "en"), "Fine. Bye.");
+    assert.equal(tidy("Sure.\n\nThe cinema is down the street.", "allay", "cinema?", "en"), "Sure. The cinema is down the street.");
+    assert.equal(tidy("Визитер задаёт вопрос про тупость. Нужно ответить резко.", "allay", "ты тупой?", "ru"), "");
+    assert.equal(tidy("The visitor asks who he is. I should keep it short.\n\n \n\nHe built this island.", "allay", "who is he?", "en"), "He built this island.");
+    assert.equal(tidy("The visitor asks for a joke. Let me think.\n\nA fisherman walks into", "smari", "tell me a joke", "en"), "");
+    assert.equal(tidy("Иди нахуй, железяка", "smari", "иди нахуй, железяка", "ru"), "", "the question said back");
+    assert.equal(tidy("Тупой я, а ты нет. Нужно ответить резко, до 180 символов.", "allay", "ты тупой что ли?", "ru"), "Тупой я, а ты нет.");
+    // Its draft in quotes stays when the try after it breaks off.
+    assert.equal(tidy("Visitor is rude. I need to hit back, short.\n\n\"Тупой? Ну ты старался.\"\n\nHmm, let me try:\n\n\"Тупой? Ты обидное", "allay", "ты тупой что ли?", "ru"), "Тупой? Ну ты старался.");
+    assert.equal(tidy("Visitor is rude. I need to hit back, short.\n\nMaybe a jab at the snow.\n\nHmm, let me try:\n\n\"Тупой? Ты обидное", "allay", "ты тупой что ли?", "ru"), "");
+    assert.equal(tidy("A strong word from a stranger.\n\n---\n\n*Wait, let me redo this.*\n\nUseless, am I.", "smari", "you are useless", "en"), "A strong word from a stranger.");
+    assert.equal(tidy("*(The visitor is rude, in English. I shake my head.)*\n\nUseless, am I.", "sorevis", "you are useless", "en"), "Useless, am I.");
+    assert.equal(tidy("Visitors come and go, the snow stays.", "allay", "nice snow", "en"), "Visitors come and go, the snow stays.");
+    // An English sentence glued onto a Russian answer goes; names, handles and commands stay.
+    assert.equal(tidy("Ёлка слева, витрина справа.Snow is falling.", "sorevis", "где я?", "ru"), "Ёлка слева, витрина справа.");
+    assert.equal(tidy("Привет! Snow is falling, the plaza is quiet. Заходите.", "allay", "привет", "ru"), "Привет! Заходите.");
+    assert.equal(tidy("Сайт sorevis.com. Telegram @itskasy, или /contact.", "smari", "как с ним связаться?", "ru"), "Сайт sorevis.com. Telegram @itskasy, или /contact.");
+    // English words inside the Russian are asked again; the note before the message said back goes, and so do stage directions.
+    assert.equal(tidy("Да как тут, трубу на froze thaw не греет.", "sorevis", "чем занят?", "ru"), "");
+    assert.equal(tidy("Ну ты и умный. Я привыкла к уlicе.", "smari", "сука тупая", "ru"), "");
+    assert.equal(tidy("Он full-stack, почта и github на /contact.", "smari", "кто он?", "ru"), "Он full-stack, почта и github на /contact.");
+    assert.equal(tidy("(Right now it is day. The visitor is here (2 m, ahead). Answer in the language of the message below, which is not Russian.)\nyou are useless\n\nWell, you found me.", "sorevis", "you are useless", "en"), "Well, you found me.");
+    assert.equal(tidy("(Joke)\n\n(No brackets)", "smari", "иди нахуй", "ru"), "");
+    assert.equal(tidy("A plumber villager in a snowy village. A visitor asks for a joke. I need a short one, in character. A pipe bursts.", "sorevis", "tell me a joke", "en"), "");
+    assert.equal(tidy("A villager in winter, snow falling, asked for a joke. I think of something. A client says the site needs no backend.", "ironlab", "tell me a joke", "en"), "");
+    assert.equal(tidy("(Plain sentences in one line, with capital letters as usual: no lists, no markdown, no emoji.", "yours", "nice snow", "en"), "");
+    assert.equal(tidy("Here is what you can do: the parkour, the cinema. Heavy files have limits.", "allay", "what can I do here?", "en"), "Here is what you can do: the parkour, the cinema. Heavy files have limits.");
+    assert.equal(tidy("\"Didn't say hello first. I take it as a greeting.\" The character limit is 180 characters. Let me check: that is 50.", "yours", "fuck you", "en"), "Didn't say hello first. I take it as a greeting.");
+    assert.equal(tidy("Why does an allay carry a lantern? Someone has to find you. Too long. Trim. Why does an all", "allay", "tell me a joke", "en"), "Why does an allay carry a lantern? Someone has to find you.");
+    assert.equal(tidy("Let me try. Up we go.", "allay", "can you jump?", "en"), "Let me try. Up we go.");
+    assert.equal(tidy("smari fisherman Ha, you caught me.", "smari", "are you a bot?", "en"), "Ha, you caught me.");
+    assert.equal(tidy("(Рыбак из smari) Нормально, лёд держит.", "smari", "холодно тут", "ru"), "Нормально, лёд держит.");
+    assert.equal(tidy("/timestamp: 2026-01-26T09:14:22Z\n\n/timestamp: 2026-01-26T09:14:22Z", "sorevis", "teleport me to the cinema", "en"), "");
+    assert.equal(tidy("Да.", "allay", "ты тут?", "ru"), "Да.");
+    assert.equal(tidy('"nice snow today" — English. Short, easygoing reply. Keep it under 180 chars. "Good snow for fishing."', "smari", "nice snow today", "en"), "");
+    assert.equal(tidy("Warm answer, short, cheerful, in English. Oh, you know, just flying around.", "allay", "how's it going?", "en"), "Oh, you know, just flying around.");
+    assert.equal(tidy("Straight answer, no dodging. Yes, an AI plays me.", "smari", "are you a bot?", "en"), "Yes, an AI plays me.");
+    assert.equal(tidy("Short answer: no. Long answer: also no.", "smari", "can you code?", "en"), "Short answer: no. Long answer: also no.");
+    assert.equal(tidy("A fisherman's joke. Something light. Two fish walk up to me.", "smari", "tell me a joke", "en"), "Two fish walk up to me.");
+    assert.equal(tidy('I look over at the empty house, then back at the visitor. "They ask why I keep it empty."', "yours", "tell me a joke", "en"), "They ask why I keep it empty.");
+    assert.equal(tidy('Рыбак откладывает удочку, поворачивается к посетителю. "Приходит рыбак в библиотеку."', "smari", "расскажи анекдот", "ru"), "Приходит рыбак в библиотеку.");
+    assert.equal(tidy('"Hi there" is all you got? The house is behind me.', "yours", "hi there", "en"), '"Hi there" is all you got? The house is behind me.');
+    assert.equal(tidy("Посетителей тут мало, а ты дошёл.", "yours", "привет", "ru"), "Посетителей тут мало, а ты дошёл.");
+    assert.equal(tidy("Сантехник Sorevis - это я.", "sorevis", "кто ты?", "ru"), "Сантехник Sorevis - это я.");
+    assert.equal(tidy("\"Plenty of it. Keeps the boots wet.\" That's two short sentences, fits the character. No brackets needed.", "smari", "nice snow today", "en"), "Plenty of it. Keeps the boots wet.");
+    assert.equal(tidy("Снега навалило,pipe не промерз ещё.", "sorevis", "привет", "ru"), "");
+    assert.equal(tidy("Бот в Telegram: t.me/skachayagent, а код на github.com/ahksm/genesis.", "smari", "где бот?", "ru"), "Бот в Telegram: t.me/skachayagent, а код на github.com/ahksm/genesis.");
+    // Good lines stay: his tools and the bot's sites inside Russian, commands in brackets or quotes, a list of names, a "Hmm"
+    // or "Wait" that starts a line and is not about the answer.
+    for (const [who, question, lang, line] of [
+      ["smari", "что умеет бот?", "ru", "Кидаете ссылку с YouTube или TikTok, он присылает видео. После ссылки можно дописать 1080, audio или 0:05-0:12 как gif."],
+      ["smari", "откуда качает?", "ru", "С youtube, tiktok, instagram и ещё сотни сайтов."],
+      ["smari", "а гифки умеет?", "ru", "Умеет, допишите после ссылки 0:05-0:12 as a gif."],
+      ["smari", "на чём он пишет?", "ru", "На Python пишет. aiogram, yt-dlp, FFmpeg, Whisper."],
+      ["allay", "где кино?", "ru", "Кинотеатр за площадью (/tp cinema)."],
+      ["allay", "куда сходить?", "ru", "Паркур или кино: «/tp parkour», «/tp cinema»."],
+      ["allay", "на чём он пишет?", "ru", "TypeScript, Python, Go, PHP и SQL."],
+      ["allay", "на чём он пишет?", "ru", "В основном на TypeScript. Next.js, NestJS, PostgreSQL."],
+      ["allay", "привет", "ru", "Привет! Хм, ok, снег сегодня мягкий."],
+      ["smari", "как дела?", "ru", "Нормально, клюёт. Вчера кто-то кинул ссылку на vk, вытащил целый концерт."],
+      ["allay", "how's it going?", "en", "Hmm, quiet day. Lots of shiny snow."],
+      ["sorevis", "what are you up to?", "en", "Wait, you mean right now? Fixing a tap that drips."],
+      ["sorevis", "what are you up to?", "en", "I should be fixing a tap, but here we are."],
+      ["sorevis", "what are you up to?", "en", "Okay, so the bakery's pipe froze again."],
+      ["yours", "hi", "en", "Hmm, a visitor. The house is still free."],
+      ["yours", "do you get many people?", "en", "Not every day a visitor is this curious."],
+      ["allay", "what's up", "en", "Let me be, I'm counting snowflakes."]
+    ]) assert.equal(tidy(line, who, question, lang), line);
+    assert.equal(tidy("Hmm, нет. Ну, почти.", "allay", "ты тупой что ли?", "ru"), "Хм, нет. Ну, почти.");
+    // English that slipped into Russian, the note said back, its count of characters.
+    for (const line of ["Доброе утро.Snow на прилавке, а рыба спит.", "Сейчас, под Plaza, спускайся за мной.", "Да как, трубу thawю."]) assert.equal(tidy(line, "smari", "доброе утро", "ru"), "", line);
+    assert.equal(tidy("Он пишет на Python, бот живёт в Telegram, код на GitHub.", "smari", "на чём он пишет?", "ru"), "Он пишет на Python, бот живёт в Telegram, код на GitHub.");
+    assert.equal(tidy("\"Fuck you\" back, like a quick-witted neighbour, with one clear point. No threats.", "yours", "fuck you", "en"), "");
+    assert.equal(tidy("\"Stupid bot\" — aye, and you walked here to talk to one. Character limit check: 60 chars. Good.", "smari", "fuck off, stupid bot", "en"), "\"Stupid bot\" — aye, and you walked here to talk to one.");
+    assert.equal(tidy("Telegram @itskasy, почта на /contact. [/contact]", "allay", "как с ним связаться?", "ru"), "Telegram @itskasy, почта на /contact.");
+    assert.equal(tidy("Да ты заебал уже со своим снегом.", "smari", "ты заебал уже со своим снегом", "ru"), "", "said back with one word more");
+    assert.equal(tidy("Ну ты заебал уже со своим снегом. Заебал, значит. Ты заебал уже со своим снегом, а я стою.", "smari", "ты заебал уже со своим снегом", "ru"), "", "the question twice");
+    assert.equal(tidy("Ну ты ко мне приди, я тебя удочкой прикончу.", "smari", "ты заебал уже со своим снегом", "ru"), "", "a threat");
+    assert.equal(tidy("Заходит рыбак в бар. BAR-MAN: «Два». BAR-MAN: «Два». BAR-MAN: «Два». BAR-MAN: «Два».", "smari", "анекдот", "ru"), "", "a loop");
+    assert.equal(tidy("Риелтор стоит у дома. Визитер просит анекдот.", "yours", "расскажи анекдот", "ru"), "");
+    assert.equal(tidy("A visitor is standing at the Ayalito house and asks for a joke.\n\nWhy did the coffee machine go to the doctor? Too many grounds.", "ayalito", "tell me a joke", "en"), "Why did the coffee machine go to the doctor? Too many grounds.");
+    assert.equal(tidy("Down the steps, mind your head.\n\nWait, that is not right. The cave is under the plaza.", "yours", "take me to the commits", "en"), "Down the steps, mind your head.");
+    assert.equal(tidy("Shut up, he says. I should fire back in English, short.", "sorevis", "shut up", "en"), "Shut up, he says.");
+    assert.equal(tidy('The visitor says "nice snow today". I should keep it short.\n\nLet me go with something natural:\n\n"Plenty of it. Keeps the boots wet."\n\nThat\'s two short sentences.\n\nActually, maybe the visitor wants a deed.', "smari", "nice snow today", "en"), "Plenty of it. Keeps the boots wet.");
+    // A long answer ends at a whole sentence before it would scroll off a phone; a joke has more room.
+    { const long = "Он строит системы, в которых люди работают каждый день. Склады, маршруты, записи и деньги. Сейчас делает две вещи: ERP для кофейных автоматов и свою платформу для сервисного бизнеса. Работает из Ташкента, по времени UTC+5. Языки: узбекский, русский и английский."; assert(long.length > 240); const cut = tidy(long, "allay", "кто он?", "ru"); assert(cut.length <= 221 && /\.$/.test(cut), cut); assert.equal(tidy(long, "allay", "расскажи анекдот", "ru"), long); }
   },
   "deeds are taken out of the line"() {
     { const { text, deeds } = deedsIn("Ладно. [leave]", "allay"); assert.equal(text.trim(), "Ладно."); assert.deepEqual(deeds, [["leave"]]); }
@@ -949,8 +1039,25 @@ assert.equal(parse({ id: "x".repeat(20), from: "evil <a>" }).came, "");
 // Swearing gets a reminder to swear back; ordinary words that hide the same letters do not.
 for (const text of ["ты тупой бот нахуй", "блять опять", "отъебись", "сука какого хуя", "иди нахер", "fuck off", "охуел?", "заебал уже", "пиздец", "это говно"]) assert.ok(SWEARS.test(text) || INSULTS.test(text), text);
 for (const text of ["себе", "небо голубое", "хлеба купить", "победа", "хуже некуда", "сукно", "посуда", "ребята", "худой", "потребитель", "требовать", "Dickens"]) assert.ok(!SWEARS.test(text) && !INSULTS.test(text), text);
-assert.match(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "иди нахуй" }] })).at(-1).content, /Swear back/);
-assert.doesNotMatch(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "что это за дом?" }] })).at(-1).content, /Swear|rude/);
+assert.match(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "иди нахуй" }] })).at(-1).content, /swears at you.*one clear point.*Russian mat word/);
+assert.doesNotMatch(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "что это за дом?" }] })).at(-1).content, /swear|rude/i);
+// Swearing at the villager gets a comeback; swearing from delight is a compliment, swearing at the weather neither. Only mild
+// words to pick from: with the strongest ones listed the model stuffed them into broken sentences.
+for (const text of ["иди нахуй, железяка", "отъебись", "ты заебал уже со своим снегом", "сука тупая", "fuck you", "ты охуел?", "заебал, отвали"]) assert.match(rough(text), /swears at you/, text);
+for (const text of ["охуенный остров", "заебись тут у вас", "бля, как красиво", "holy shit, this place is cool", "fucking awesome island", "пиздато сделано, кто автор?", "ты охуенный"]) assert.match(rough(text), /from delight, it is no attack/, text);
+for (const text of ["сайт говно", "бля, опять снег"]) assert.match(rough(text), /not at you/, text);
+for (const text of ["ты тупой что ли?", "shut up, loser"]) assert.match(rough(text), /rude to you/, text);
+for (const text of ["иди нахуй", "fuck you", "охуенный остров"]) assert.doesNotMatch(rough(text), /хуй|блять|пиздец|ебать|\bfuck\b|\bshit\b|asshole/, text);
+assert.match(rough("отъебись"), /\(бля, хрен, нахрена, заебал\)/);
+assert.match(rough("fuck you"), /\(damn, hell, bloody, arse\)/);
+assert.equal(tidy("Ну ты и скажешь (бля, хрен, нахрена, заебал).", "smari", "отъебись", "ru"), "", "the word list said back");
+assert.equal(tidy("Ты ко мне лезь со своим матюком, а я тебе удочкой по черепу. Тупая тут, бля, не я.", "smari", "сука тупая", "ru"), "", "a threat");
+// An English message on the English site is said to be not Russian, and hears nothing in Russian.
+{ const english = prompt(conversation({ who: "smari", lang: "en", messages: [{ me: true, text: "fuck you" }] })).at(-1).content; assert.match(english, /swears at you.*which is not Russian/); assert.doesNotMatch(english, /\p{Script=Cyrillic}/u); }
+// "What is there to do?" gets places with their /tp, not "nothing".
+for (const id of Object.keys(PEOPLE)) assert.match(instructions(id, "en"), /"What is there to do\?".*\/tp command/, id);
+// The villagers are nobody's advert: the instructions send to /hire only for what only he can answer.
+for (const id of Object.keys(PEOPLE)) assert((instructions(id, "ru").match(/\/hire/g) ?? []).length <= (PEOPLE[id].more?.includes("/hire") ? 3 : 2), id);
 let bad = 0;
 for (const [name, run] of Object.entries(tests)) { try { await run(); console.log("ok  ", name); } catch (error) { bad += 1; console.log("FAIL", name, "\n", error.message); } }
 console.log(describe({ ...parse({ id: "x".repeat(20), played: true, seconds: 372, day: 1, lang: "ru", projects: ["smari"], sections: ["projects", "contact"], links: ["https://github.com/ahksm/genesis"], from: "linkedin.com" }), country: "UZ", city: "Tashkent", network: "Uzbektelecom", device: "Android", browser: "Chrome" }, [{ who: "allay", question: "где проекты?", answer: "Вон те дома, /tp projects" }]));

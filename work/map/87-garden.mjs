@@ -220,7 +220,7 @@ function pine(map) {
 function things(map, { top }) {
   const floor = (x, z) => { let y = 58; while (y > 40 && (!map.name(x, y, z) || /leaves|grass$|snow/.test(map.name(x, y, z)))) y -= 1; return y; };
   const toro = (x, z, tall = 1) => { const y = floor(x, z); map.fill([x, y + 1, z], [x, y + tall, z], "andesite_wall"); map.set(x, y + tall + 1, z, "toro_head"); };
-  for (const [x, z, tall] of [[19, 14], [16, 26], [21, 28], [24, 32], [28, 32], [31, 31], [34, 28], [34, 31], [38, 31], [40, 27], [43, 29]]) toro(x, z, tall);
+  for (const [x, z, tall] of [[19, 14], [16, 26], [21, 28], [24, 32], [28, 32], [31, 31], [34, 28], [34, 31], [38, 31], [38, 27], [43, 29]]) toro(x, z, tall);
   map.set(47, G + 2, 24, "toro_low");
   // A low bamboo fence where the garden ends.
   plan((c, x, z) => { if (/[sp]/.test(c) && z > 24 && x > 42 && around(x, z) && !map.name(x, G + 1, z)) { map.set(x, G, z, wall(x, G, z)); map.set(x, G + 1, z, "bamboo_fence"); } });
@@ -234,7 +234,7 @@ function things(map, { top }) {
   }
   // Petals of the cherry on the stones that are swept.
   for (const [x, y, z, n, f] of [[22, 55, 30, 2, "north"], [24, 55, 31, 3, "east"], [27, 56, 30, 4, "south"], [28, 56, 31, 1, "west"], [30, 56, 30, 3, "north"], [32, 55, 29, 2, "east"], [33, 55, 30, 4, "west"], [34, 55, 29, 1, "south"]]) if (/stone|andesite/.test(map.name(x, y - 1, z) ?? "") && !map.name(x, y, z)) map.set(x, y, z, `pink_petals[flower_amount=${n},facing=${f}]`);
-  map.set(43, 50, 24, "onsen_bucket[facing=east]");
+  map.set(44, 50, 26, "onsen_bucket[facing=east]"); // beside the way down to the water, not in it
   const [x, y, z] = ONSEN.shishi;
   map.dynamic("shishi", [x, y, z], { up: "onsen_shishi_up[facing=east]", down: "onsen_shishi_down[facing=east]" });
 }

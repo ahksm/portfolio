@@ -207,11 +207,11 @@ export function builder(game) {
     const error = answer?.data?.error;
     if (answer?.status === 403 || error === "refused") { say(pick(TEXT.refused), "red"); gui.actionBar(""); return; }
     if (answer?.status === 429) { say(pick(error === "today" ? TEXT.today : TEXT.slow), "red"); gui.actionBar(""); return; }
-    let plan = answer?.status === 200 ? clean(answer.data.plan, prompts.join(". ")) : null;
+    let plan = answer?.status === 200 ? clean(answer.data.plan, prompts) : null;
     const ticket = plan ? answer.data.ticket ?? null : null;
     if (!plan) plan = guess(prompts.join(". "));
     if (!plan) { say(pick(TEXT.offline), "red"); return; }
-    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer?.data?.model ?? null, adult: Boolean(answer?.data?.adult) });
+    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer?.data?.model ?? null, adult: Boolean(answer?.data?.adult || plan.adult) });
     standing = plan;
     remember(); // kept before it rises: a reload while it is building finds it whole
     gui.chat(span(`[${pick(TEXT.builder)}] `, "gold"), describe(plan));

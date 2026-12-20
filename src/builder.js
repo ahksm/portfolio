@@ -668,13 +668,14 @@ function castle(g, s, part, x0, z0, w, d, y, roofs) {
 // ---------- Sculptures: the shapes of a plan turned into blocks ----------
 
 // The block of every material of a sculpture, and what its stairs and slabs are cut from (CUT) when there are any: those
-// smooth the curves, the others stay in whole blocks.
+// smooth the curves, the others stay in whole blocks. Skin is cherry wood, a carved statue: white terracotta has no stairs,
+// and a body of whole blocks read as a lumpy monolith.
 const MATTER = {
-  white: ["smooth_quartz", "smooth_quartz"], snow: ["snow_block"], skin: ["white_terracotta"], pink: ["pink_concrete"], red: ["red_concrete"], orange: ["orange_concrete"],
+  white: ["smooth_quartz", "smooth_quartz"], snow: ["snow_block"], skin: ["cherry_planks", "cherry"], pink: ["pink_concrete"], red: ["red_concrete"], orange: ["orange_concrete"],
   yellow: ["yellow_concrete"], gold: ["gold_block"], lime: ["lime_concrete"], green: ["green_concrete"], leaves: ["oak_leaves"], sky: ["light_blue_concrete"], blue: ["blue_concrete"],
   cyan: ["prismarine_bricks", "prismarine_brick"], purple: ["purpur_block", "purpur"], magenta: ["magenta_concrete"], brown: ["spruce_planks", "spruce"], wood: ["oak_planks", "oak"],
   dark_wood: ["dark_oak_planks", "dark_oak"], black: ["polished_blackstone", "polished_blackstone"], gray: ["stone", "stone"], stone: ["stone_bricks", "stone_brick"],
-  dark: ["polished_deepslate", "polished_deepslate"], sand: ["smooth_sandstone", "smooth_sandstone"], terracotta: ["terracotta"], brick: ["bricks", "brick"], copper: ["cut_copper", "cut_copper"],
+  dark: ["polished_deepslate", "polished_deepslate"], sand: ["smooth_sandstone", "smooth_sandstone"], terracotta: ["terracotta", "polished_granite"], brick: ["bricks", "brick"], copper: ["cut_copper", "cut_copper"],
   iron: ["iron_block"], diamond: ["diamond_block"], emerald: ["emerald_block"], glass: ["glass"], ice: ["packed_ice"], obsidian: ["obsidian"], glow: ["sea_lantern"], lamp: ["shroomlight"],
   neon: ["pearlescent_froglight"], neon_green: ["verdant_froglight"]
 };
@@ -732,7 +733,7 @@ function solid(one, offset) {
       return (Math.hypot(p, q) - R) ** 2 + w * w <= r * r;
     };
     const half = axis === "y" ? [R + r, r, R + r] : axis === "x" ? [r, R + r, R + r] : [R + r, R + r, r];
-    made = local(test, centre, half, one.rot);
+    made = { ...local(test, centre, half, one.rot), ring: true }; // its middle is the hole
   }
   return { ...made, m: one.m };
 }
@@ -742,10 +743,12 @@ function solid(one, offset) {
  * size. room { w, d, h }: the most it may take; a small one is made bigger up to `least` blocks.
  */
 export function carve(part, room, least = 0, fallback = "stone") {
-  const solids = [];
+  const solids = [], own = []; // own[i]: the solid of shape i; its mirrored copy, if any, follows it in solids
   for (const one of part.shapes) {
-    const base = Number.isInteger(one.on) && solids[one.on] ? solids[one.on].lo.map((n, i) => (n + solids[one.on].hi[i]) / 2) : [0, 0, 0];
-    solids.push(solid(one, base));
+    const base = Number.isInteger(one.on) && own[one.on] ? own[one.on].lo.map((n, i) => (n + own[one.on].hi[i]) / 2) : [0, 0, 0];
+    const made = solid(one, base);
+    own.push(made); solids.push(made);
+    if (one.pair) solids.push({ test: (x, y, z) => made.test(-x, y, z), lo: [-made.hi[0], made.lo[1], made.lo[2]], hi: [-made.lo[0], made.hi[1], made.hi[2]], m: made.m, ring: made.ring });
   }
   const full = solids.filter(({ m }) => m !== "air");
   if (!full.length) return { blocks: [], w: 0, d: 0, h: 0 };
@@ -757,31 +760,44 @@ export function carve(part, room, least = 0, fallback = "stone") {
   const mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
   const names = [...new Set(solids.map(({ m }) => m ?? part.m ?? fallback))], which = solids.map(({ m }) => names.indexOf(m ?? part.m ?? fallback));
   const air = names.indexOf("air");
-  // What fills a point: the last shape that has it, or -1.
+  // Which shape fills a point: the last one that has it, or -1 (also where air cuts).
   const fill = (x, y, z) => {
     for (let i = solids.length - 1; i >= 0; i -= 1) {
       const one = solids[i];
       if (x < one.lo[0] || x > one.hi[0] || y < one.lo[1] || y > one.hi[1] || z < one.lo[2] || z > one.hi[2]) continue;
-      if (one.test(x, y, z)) return which[i] === air ? -1 : which[i];
+      if (one.test(x, y, z)) return which[i] === air ? -1 : i;
     }
     return -1;
   };
+  const seen = new Set(); // shapes that are a block somewhere
   // Every block is looked at in 4×4×4 points, in eighths: the eighths that are full say whether it is a block, a slab or a stair.
   const cells = new Map(), key = (x, y, z) => `${x},${y},${z}`, F = [0.125, 0.375, 0.625, 0.875];
   for (let i = 0; i < W; i += 1) for (let j = 0; j < H; j += 1) for (let l = 0; l < D; l += 1) {
-    const octants = new Array(8).fill(0), votes = new Map();
+    const octants = new Array(8).fill(0), votes = new Map(), hits = new Set();
     let any = 0;
     for (let a = 0; a < 4; a += 1) for (let b = 0; b < 4; b += 1) for (let c = 0; c < 4; c += 1) {
       const x = mid[0] + (i + F[a] - W / 2) / k, y = mid[1] + (j + F[b]) / k, z = mid[2] + (l + F[c] - D / 2) / k;
-      const m = fill(x, y, z);
-      if (m < 0) continue;
-      any += 1; octants[(a >> 1) + (b >> 1) * 2 + (c >> 1) * 4] += 1; votes.set(m, (votes.get(m) ?? 0) + 1);
+      const hit = fill(x, y, z);
+      if (hit < 0) continue;
+      const m = which[hit];
+      any += 1; octants[(a >> 1) + (b >> 1) * 2 + (c >> 1) * 4] += 1; votes.set(m, (votes.get(m) ?? 0) + 1); hits.add(hit);
     }
     if (any < 8) continue;
     const m = [...votes].reduce((best, one) => (one[1] > best[1] || (one[1] === best[1] && one[0] > best[0]) ? one : best))[0];
     const state = shaped(octants.map((n) => n >= 4), MATTER[names[m]] ?? MATTER.stone);
-    if (state) cells.set(key(i, j, l), state);
+    if (!state) continue;
+    cells.set(key(i, j, l), state);
+    for (const hit of hits) if (which[hit] === m) seen.add(hit);
   }
+  // A shape smaller than a block still leaves one, where its middle is: eyes, ears and noses were lost on small sculptures.
+  solids.forEach((one, i) => {
+    if (seen.has(i) || which[i] === air || one.ring) return;
+    const p = one.lo.map((n, a) => (n + one.hi[a]) / 2);
+    if (fill(...p) !== i) return; // painted over or cut away there
+    const at = [Math.floor((p[0] - mid[0]) * k + W / 2), Math.floor((p[1] - mid[1]) * k), Math.floor((p[2] - mid[2]) * k + D / 2)];
+    if (at[0] < 0 || at[0] >= W || at[1] < 0 || at[1] >= H || at[2] < 0 || at[2] >= D) return;
+    cells.set(key(...at), (MATTER[names[which[i]]] ?? MATTER.stone)[0]);
+  });
   // Nothing hangs in the air: a piece that touches nothing below comes down onto what is under it.
   settle(cells, key);
   // Inside, where nobody can see, it stays empty.
@@ -852,9 +868,10 @@ function settle(cells, key) {
 
 /**
  * A sculpture on a plinth of the style's stone with lights at its corners, its middle at cx, cz on the ground y. room: the
- * most it may take with its plinth. Returns its box on the ground and the place in front of it, or null if nothing fits.
+ * most it may take with its plinth; step: a ring of stairs round the plinth (the small ones beside a house have no room for
+ * it). Returns its box on the ground and the place in front of it, or null if nothing fits.
  */
-function statue(g, s, part, cx, cz, y, room, least = 0) {
+function statue(g, s, part, cx, cz, y, room, least = 0, { step = true } = {}) {
   const made = carve(part, { w: room.w - 2, d: room.d - 2, h: room.h - 1 }, least, STATUE[s.name] ?? "stone");
   if (!made.blocks.length) return null;
   const x0 = cx - Math.floor(made.w / 2) - 1, x1 = x0 + made.w + 1, z0 = cz - Math.floor(made.d / 2) - 1, z1 = z0 + made.d + 1;
@@ -862,7 +879,7 @@ function statue(g, s, part, cx, cz, y, room, least = 0) {
   // The plinth: one block of stone, and a step of stairs round it.
   g.fill(x0, y, z0, x1, y, z1, (x, yy, z) => base(x, yy, z));
   g.fill(x0, y - 1, z0, x1, y - 1, z1, (x, yy, z) => base(x, yy, z));
-  for (let x = x0 - 1; x <= x1 + 1; x += 1) for (let z = z0 - 1; z <= z1 + 1; z += 1) {
+  if (step) for (let x = x0 - 1; x <= x1 + 1; x += 1) for (let z = z0 - 1; z <= z1 + 1; z += 1) {
     if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;
     if ((x < x0 || x > x1) && (z < z0 || z > z1)) { g.put(x, y, z, `${slab(s.baseCut)}[type=bottom]`); continue; }
     g.put(x, y, z, `${stairs(s.baseCut)}[facing=${x < x0 ? "east" : x > x1 ? "west" : z < z0 ? "south" : "north"}]`);
@@ -871,7 +888,8 @@ function statue(g, s, part, cx, cz, y, room, least = 0) {
   // A light at every corner of the plinth, where the sculpture leaves room.
   const light = s.hang === "chochin_white" || s.hang === "chochin_red" ? s.hang : s.hang === "end_rod" ? "end_rod" : s.hang === "sea" ? "sea" : s.hang === "soul_lantern" ? "soul_lantern" : "lantern";
   for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) if (g.empty(x, y + 1, z)) lantern(g, x, y + 1, z, light, false);
-  return { x0: x0 - 1, z0: z0 - 1, x1: x1 + 1, z1: z1 + 1, top: y + made.h, door: [cx, y, z1 + 2] };
+  const ring = step ? 1 : 0;
+  return { x0: x0 - ring, z0: z0 - ring, x1: x1 + ring, z1: z1 + ring, top: y + made.h, door: [cx, y, z1 + 1 + ring] };
 }
 
 // ---------- A part turned a quarter round ----------
@@ -898,8 +916,11 @@ function turned(state, way) {
 function sideHouse(g, s, part, box, way, keep) {
   const wl = box.z1 - box.z0 - 1, dl = box.x1 - box.x0 - 1; // its front runs along z, its depth along x
   if (wl < 7 || dl < 7) return null;
-  const own = new Grid(g.seed + 7), hw = Math.min(wl, part.w ?? 9), shift = Math.floor((wl - hw) / 2); // in the middle of its box
-  const made = house(own, s, { ...part, type: "house", w: hw, d: 7, floors: Math.min(part.floors ?? 1, 2) }, 1, 1, 0);
+  // In the middle of its box; the one on the west at the north end of it, one storey high and with its roof hipped, not a
+  // gable: it stands right before the lectern, and a tall gable end there hid the main house.
+  const west = way === "left", own = new Grid(g.seed + 7), hw = Math.min(wl, part.w ?? 9), shift = west ? 0 : Math.floor((wl - hw) / 2);
+  const roof = part.roof ?? s.roofs, low = west ? { floors: 1, roof: roof === "gable" ? "hip" : roof } : { floors: Math.min(part.floors ?? 1, 2) };
+  const made = house(own, s, { ...part, type: "house", w: hw, d: 7, ...low }, 1, 1, 0, { roof: low.roof ?? roof });
   const at = (lx, lz) => (way === "left" ? [box.x0 + lz, box.z0 + shift + hw + 1 - lx] : [box.x1 - lz, box.z0 + shift + lx]);
   for (const [cell, { state }] of own.cells) {
     const [lx, y, lz] = cell.split(",").map(Number), [x, z] = at(lx, lz);
@@ -918,9 +939,11 @@ export function build(given) {
   const seed = hash(JSON.stringify(given)) % 100000, g = new Grid(seed);
   const plan = JSON.parse(JSON.stringify(given)); // sizes are fitted below: the plan that was asked for stays as it was
   const s = { ...STYLE[plan.style] ?? STYLE.medieval, name: plan.style };
-  const parts = plan.parts, has = (type) => parts.some((p) => p.type === type), main = parts.find((p) => BUILDINGS.includes(p.type));
-  // Without a building the first sculpture is what the plot is for.
-  const lead = main ? null : parts.find((p) => p.type === "sculpture");
+  const parts = plan.parts, has = (type) => parts.some((p) => p.type === type);
+  // What the plot is for: the first building or sculpture of the plan (src/plan.js puts it first). A sculpture may lead with
+  // a house beside it: «сердце», then «добавь домик».
+  const first = parts.find((p) => BUILDINGS.includes(p.type) || p.type === "sculpture");
+  const main = first && first.type !== "sculpture" ? first : null, lead = first?.type === "sculpture" ? first : null;
   // Other buildings beside the main one stand in front of it, to the left and the right of the path: the main one keeps
   // to the back and leaves them the room a house needs.
   const beside = parts.filter((p) => p !== main && BUILDINGS.includes(p.type) && p.type !== "castle" && p.type !== "tower").length;
@@ -960,9 +983,15 @@ export function build(given) {
     w = Math.min(w, W - ov * 2); d = Math.min(d, D - ov * 2 - (main.type === "castle" ? 0 : 3));
     // With houses beside it the main one keeps to the back, its eaves over the rim, and leaves the front to them.
     if (beside && main.type === "house") { w = Math.min(w, 13); d = Math.min(d, 7); main.at = "north"; }
+    // With sculptures beside it and no houses, it keeps to the back on the left and leaves them the east side: the lectern
+    // sees that side whole, while the south-east corner hides behind the gallery board and the south-west one is right
+    // before it (a statue there filled the view).
+    const aside = !beside && !main.at && parts.some((p) => p.type === "sculpture") && ["house", "tower", "pagoda", "dome"].includes(main.type);
+    if (aside) { if (main.type === "house") w = Math.min(w, 9); main.at = "nw"; }
     if (main.type === "house" || main.type === "atrium") { main.w = w; main.d = d; }
     let [x0, z0] = placeAt(main.at, w, d, ov);
     if (beside && main.type === "house") z0 = Math.max(1, ov - 1);
+    if (aside) { x0 = Math.max(1, ov - 1); z0 = Math.max(1, ov - 1); }
     mainBox = { x0, z0, x1: x0 + w - 1, z1: z0 + d - 1 };
     if (rockHeight) {
       // The cliff: a little wider than what stands on it, its sides broken and steep.
@@ -1002,10 +1031,12 @@ export function build(given) {
   }
 
   if (lead) {
-    // A sculpture alone stands in the middle, towards the back; with others beside it, a little smaller.
-    const others = parts.filter((p) => p.type === "sculpture").length > 1;
-    const room = others ? { w: 14, d: 10, h: 22 } : { w: 18, d: 15, h: 22 };
-    const made = statue(g, s, lead, 11, others ? 6 : 8, 0, room, others ? 8 : 10);
+    // A sculpture alone stands in the middle, towards the back; with others beside it, a little smaller; with houses beside
+    // it, at the back, so that they find room on both sides of the path in front of it.
+    const others = parts.filter((p) => p.type === "sculpture").length > 1, houses = parts.some((p) => BUILDINGS.includes(p.type));
+    const room = houses ? { w: 12, d: 9, h: 21 } : others ? { w: 12, d: 10, h: 22 } : { w: 18, d: 15, h: 22 };
+    // With other sculptures it keeps a little to the west, so that they find room on the east side.
+    const made = statue(g, s, lead, houses || !others ? 11 : 8, houses || others ? 6 : 8, 0, room, others || houses ? 8 : 10);
     if (made) { take(made.x0, made.z0, made.x1, made.z1); door = made.door; mainBox = made; }
   }
 
@@ -1045,7 +1076,7 @@ export function build(given) {
     if (part.type === "tower" && mainBox) {
       // A tower stands at a corner of the main building, touching it, where that corner is free of other towers.
       const at = [part.at, "nw", "ne", "sw", "se"].find((one) => ["nw", "ne", "sw", "se"].includes(one) && !used.has(`tower${one}`));
-      if (at && !(main.type === "pagoda" || main.type === "dome" || main.type === "pyramid")) {
+      if (at && main && !(main.type === "pagoda" || main.type === "dome" || main.type === "pyramid")) {
         const c = { nw: [mainBox.x0, mainBox.z0], ne: [mainBox.x1, mainBox.z0], sw: [mainBox.x0, mainBox.z1], se: [mainBox.x1, mainBox.z1] }[at];
         used.add(`tower${at}`);
         tower(g, s, { ...part, w: Math.min(part.w ?? 5, 5), floors: Math.max(part.floors ?? 3, (main.floors ?? 1) + 2) }, c[0], c[1], y0);
@@ -1072,20 +1103,27 @@ export function build(given) {
       if (placed) break;
     }
   }
+  // Sculptures beside the main part: the back and the east first, where the lectern sees them whole without their hiding
+  // anything; the south-east hides behind the gallery board, the south-west stands right before the lectern: those last,
+  // and the south-west only for a small one, whatever the model asked.
+  const BESIDE = ["ne", "east", "nw", "north", "west", "se", "sw"];
   for (const part of parts) {
     if (part.type !== "sculpture" || part === lead) continue;
     // Carved first, to know how much room it needs; then put where it fits, smaller if it must be: a sculpture asked for
-    // and left out was worse than a small one. Never on the way from the door.
+    // and left out was worse than a small one. Never on the way from the door. A plinth without a ring of stairs: at 6 by 5
+    // the eyes and ears were lost.
     const onPath = (x0, z0, x1, z1) => x1 >= door[0] - 1 && x0 <= door[0] + 1 && z1 >= door[2];
-    find: for (const room of [{ w: 6, d: 5, h: 11 }, { w: 5, d: 4, h: 9 }, { w: 4, d: 3, h: 7 }]) {
+    find: for (const room of [{ w: 9, d: 7, h: 14 }, { w: 8, d: 6, h: 12 }, { w: 6, d: 5, h: 11 }, { w: 5, d: 4, h: 9 }, { w: 4, d: 3, h: 7 }]) {
       const made = carve(part, room, 0, STATUE[s.name] ?? "stone");
       if (!made.blocks.length) break;
-      const w = made.w + 4, d = made.d + 4;
-      for (const at of [part.at, ...SPOTS].filter(Boolean)) {
+      const w = made.w + 2, d = made.d + 2;
+      const wish = ["sw", "se", "south"].includes(part.at) ? null : part.at;
+      for (const at of [wish, ...BESIDE].filter(Boolean)) {
+        if (at === "sw" && made.h > 5) continue;
         const [x0, z0] = corner(at, w, d);
         if (!free(x0, z0, x0 + w - 1, z0 + d - 1) || onPath(x0, z0, x0 + w - 1, z0 + d - 1)) continue;
         take(x0, z0, x0 + w - 1, z0 + d - 1);
-        statue(g, s, part, x0 + 2 + Math.floor(made.w / 2), z0 + 2 + Math.floor(made.d / 2), 0, { w: room.w + 2, d: room.d + 2, h: room.h + 1 });
+        statue(g, s, part, x0 + 1 + Math.floor(made.w / 2), z0 + 1 + Math.floor(made.d / 2), 0, { w: room.w + 2, d: room.d + 2, h: room.h + 1 }, 0, { step: false });
         break find;
       }
     }
@@ -1208,7 +1246,7 @@ export function build(given) {
       const corner = (x === 0 || x === W - 1) && (z === 0 || z === D - 1);
       if (s.modern) { g.set(x, 0, z, "azalea_leaves"); continue; } // a clipped hedge, not a fence
       if (low) { g.set(x, 0, z, corner || (x + z) % 4 === 0 ? s.post : `${s.wood}_fence${x === 0 || x === W - 1 ? "[north=true,south=true]" : "[east=true,west=true]"}`); if (corner || (x + z) % 4 === 0) g.set(x, 1, z, `${slab(s.wood)}[type=bottom]`); }
-      else if (z === D - 1) { g.set(x, 0, z, wall(x, 0, z)); if (x % 2 === 0) g.set(x, 1, z, `${slab(s.baseCut)}[type=bottom]`); } // the side one watches from stays low
+      else if (z === D - 1 || x === 0) { g.set(x, 0, z, wall(x, 0, z)); if ((x + z) % 2 === 0) g.set(x, 1, z, `${slab(s.baseCut)}[type=bottom]`); } // the sides the lectern looks over stay low
       else { g.set(x, 0, z, wall(x, 0, z)); g.set(x, 1, z, wall(x, 1, z)); if ((x + z) % 2 === 0) g.set(x, 2, z, wall(x, 2, z)); }
     }
   }
@@ -1290,6 +1328,8 @@ export function states() {
     ];
     for (const plan of plans) for (const [, , , state] of build(plan)) if (state) all.add(state);
   }
+  // The houses beside the main one are turned a quarter (sideHouse): their beds, ovens, doors and chests turn with them.
+  for (const state of [...all]) for (const way of ["left", "right"]) all.add(turned(state, way));
   // Sculptures: every material whole and cut, and the things of the examples on the plinth of every style.
   for (const [block, cut] of Object.values(MATTER)) { all.add(block); if (cut) for (const type of ["bottom", "top"]) all.add(`${slab(cut)}[type=${type}]`), all.add(`${stairs(cut)}[facing=north${type === "top" ? ",half=top" : ""}]`); }
   for (const [i, style] of STYLES.entries()) for (const thing of Object.values(THINGS).filter((_, j) => j % 4 === i % 4)) for (const [, , , state] of build({ ...thing.plan, style })) if (state) all.add(state);

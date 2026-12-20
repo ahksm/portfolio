@@ -287,6 +287,7 @@ export function blocks(game) {
       say(TEXT.morning);
       audio.play("orb");
     });
+    asleep.hide = true; // the body is not shown lying in bed (src/features/view.js)
     lookAt([hx - dx * 3, y + 2, hz - dz * 3], asleep.seat);
   }
   game.on("dismounted", (vehicle) => { if (vehicle === asleep) { asleep = null; dark.classList.remove("on"); } });

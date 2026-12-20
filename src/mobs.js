@@ -25,6 +25,8 @@ export function createMobs(game) {
   function standAt(x, y, z, tall = 1) {
     const name = world.nameAt(x, y, z);
     if (name && (AVOID.test(name) || CLUTTER.test(name))) return null;
+    const seat = game.sit?.at; // the visitor sits there (src/features/sit.js): nobody walks or sits through them
+    if (seat && x === seat[0] && z === seat[2] && y >= seat[1] && y <= seat[1] + 1) return null;
     let feet;
     if (world.solidAt(x, y, z)) {
       const boxes = world.boxesAt(x, y, z), top = boxes ? topOf(boxes) : 0.5;

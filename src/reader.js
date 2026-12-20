@@ -57,11 +57,12 @@ export function createReader({ camera, renderer, sections, touch, hooks }) {
   // cross on the screen, the nearer one stays.
   function shown(sprite) { for (let o = sprite.parent; o; o = o.parent) if (!o.visible) return false; return true; }
   function updateTags(delta) {
-    const { fov, aspect } = camera, focal = 1 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const lens = hooks.sight?.() ?? camera; // the picture may be drawn from behind the player (F5)
+    const { fov, aspect } = lens, focal = 1 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
     for (const tag of tags) {
       tag.sprite.getWorldPosition(tag.at);
-      tag.distance = tag.at.distanceTo(camera.position);
-      tag.at.applyMatrix4(camera.matrixWorldInverse);
+      tag.distance = tag.at.distanceTo(lens.position);
+      tag.at.applyMatrix4(lens.matrixWorldInverse);
       const depth = -tag.at.z, k = focal / Math.max(depth, 0.01);
       // Never wider than the screen, and on an upright phone never the largest thing on it.
       const shrink = Math.min(1, (aspect < 1 ? 1.2 : 1.9) * aspect / (tag.size[0] * k));

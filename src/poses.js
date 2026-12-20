@@ -385,6 +385,17 @@ function playerPose(p, e) {
   p.rightArm.rz += cos(e.age * 0.09) * 0.05 + 0.05; p.leftArm.rz -= cos(e.age * 0.09) * 0.05 + 0.05;
   p.rightArm.rx += sin(e.age * 0.067) * 0.05; p.leftArm.rx -= sin(e.age * 0.067) * 0.05;
   partly(p, is.wave, () => { p.leftArm.turn(0.1, 0, -2.75 + sin(e.age * 0.55) * 0.32); p.leftArm.y -= 0.6; }); // the free hand up
+  // In a seat or a cart, as the game sits its riders: the legs forward and a little apart, the arms forward.
+  partly(p, is.sit, () => {
+    p.rightArm.rx -= PI / 5; p.leftArm.rx -= PI / 5;
+    p.rightLeg.turn(-1.4137167, PI / 10, 0.0785398); p.leftLeg.turn(-1.4137167, -PI / 10, -0.0785398);
+  });
+  // On wings the whole body lies along the way it flies (e.tilt from upright), turned about the chest.
+  partly(p, is.glide, () => {
+    const a = e.tilt ?? HALF, h = 18;
+    p.all.turn(a, 0, 0).at(0, -(h - h * cos(a)), h * sin(a));
+    p.head.rx = -0.6; p.rightArm.rz = 0.25; p.leftArm.rz = -0.25; p.rightLeg.rx = p.leftLeg.rx = 0;
+  });
 }
 
 const CREEPER_RIG = { loose: ["body"] };
@@ -522,6 +533,7 @@ export const KINDS = {
   allay: { skin: "allay/allay", shadow: 0.4, eyes: 0.4, reach: 0.9, glow: 0.8, blend: true, rig: ALLAY_RIG, pose: allayPose, box: [0.5, 0.7], pace: 4 },
   villager: { skin: "villager/none", size: 0.9375, shadow: 0.5, eyes: 1.62, reach: 1.6, rig: VILLAGER_RIG, pose: villagerPose, box: [0.75, 1.95], pace: 1.4 },
   player: { skin: "player", size: 0.9375, shadow: 0.5, eyes: 1.62, reach: 1.7, rig: PLAYER_RIG, pose: playerPose, box: [0.8, 1.85], pace: 4.3 },
+  visitor: { model: "player", skin: "visitor", size: 0.9375, shadow: 0.5, eyes: 1.62, reach: 1.7, rig: PLAYER_RIG, pose: playerPose, box: [0.8, 1.85], pace: 4.3 }, // the one who plays, seen with F5 (src/features/view.js)
   ghost: { model: "player", skin: "steve", size: 0.9375, shadow: 0, eyes: 1.62, reach: 1.7, blend: true, rig: PLAYER_RIG, pose: playerPose, box: [0.8, 1.85], pace: 4.3 }, // the best run of the parkour, see through
   creeper: { skin: "creeper/creeper", shadow: 0.5, eyes: 1.4, reach: 1.5, rig: CREEPER_RIG, pose: creeperPose, box: [0.7, 1.7], pace: 1.6 },
   axolotl: { skin: "axolotl/lucy", size: 0.9, shadow: 0, eyes: 0.2, reach: 1, pose: axolotlPose, box: [0.9, 0.5], pace: 1 },

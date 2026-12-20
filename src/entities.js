@@ -453,9 +453,10 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
   };
 
   // brains: called for every creature that is near, before it is drawn (mobs.js sets entity.think).
-  function update(delta, time) {
-    camera.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  // lens: the camera of the picture when it is not the eyes (F5); who is near still counts from the eyes.
+  function update(delta, time, lens = camera) {
+    lens.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(lens.projectionMatrix, lens.matrixWorldInverse));
     solid.count = glassy.count = spots.count = 0;
     for (const entity of all) {
       const { object } = entity;

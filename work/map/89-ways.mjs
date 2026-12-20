@@ -313,7 +313,7 @@ function east(map) {
   puddle(map, 13, -8);
   // South of the bridge it goes on to the gate of the wood, past Ayalito and the free house.
   trail(map, [[15, 5.6], [15.2, 9], [15.8, 12.4]], 49, 1.3, { plan, keep: (x, z) => x >= 13 && x <= 17 && z >= 5 && z <= 12, salt: 455 });
-  lanterns(map, [...EAST].reverse().concat([[15.2, 9], [15.8, 12.4]]), 49, 5.5, 456);
+  lanterns(map, [...EAST].reverse().concat([[15.2, 9], [15.8, 12.4]]), 49, 11, 456); // half as many: the lamp posts of the street light it too
 }
 const EAST = [[15, 3.4], [14.6, -2], [14.4, -7], [14.8, -12.6]];
 
@@ -401,16 +401,14 @@ function parkour(map) {
 // ---- Places to stop on the way, in the bays beside it, never in its three blocks ----
 function rest(map) {
   const put = (x, z, what, y = 49, high = 1) => stand(map, x, room(map, x, z, y, what, high), z, what);
-  // On the west street, against Montix's wall where the street turns: a red bench with a pot of azalea, and a post box at the
-  // corner across.
-  put(-13, -5, "ny_bench_left[facing=east]"); put(-13, -4, "ny_bench_right[facing=east]"); put(-13, -3, "potted_azalea_bush");
-  put(-8, -8, "ny_postbox[facing=west]");
-  // On the east street: a bench that looks at the ice, and at the foot of the stairs of Genesis a small shrine on a stone,
-  // a low lantern before it and a snowy shrub beside it.
+  // On the west street, against Montix's wall where the street turns: a red bench.
+  put(-13, -5, "ny_bench_left[facing=east]"); put(-13, -4, "ny_bench_right[facing=east]");
+  // On the east street: a bench that looks at the ice, and at the foot of the stairs of Genesis a small shrine on a stone with a
+  // snowy shrub beside it.
   put(12, -10, "ny_bench_left[facing=west]"); put(12, -9, "ny_bench_right[facing=west]");
   const y = room(map, 21, -10, 49, "the shrine", 2);
   map.set(21, y, -10, "chiseled_stone_bricks"); map.set(21, y + 1, -10, "ny_hokora[facing=west]");
-  put(20, -11, "toro_low"); put(21, -11, "spruce_leaves[persistent=true]");
+  put(21, -11, "spruce_leaves[persistent=true]");
 }
 
 // ---- The streets: each laid as a street, not as stones dropped in the snow ----
@@ -487,14 +485,12 @@ function banks(map, paved, y, { salt, reach = 2, keep = () => true }) {
     const h = streetGround(map, x, z, y);
     if (h === null || h < y || front(x, z) || map.isSwept(x, z) || taken(map, x, h + 1, z)) continue;
     if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => /^ny_(tobi|stones|petals)|_carpet$/.test(map.name(x + a, h + 1, z + b) ?? ""))) continue;
-    // A low lip along the edge, swelling into heaps and drifting up against a wall, never more than three layers: banks of six
-    // stood beside the stones as white boxes. The snow of open ground round them is one or two layers deep (src/world.js).
+    // A low lip right at the edge, two layers where the snow of open ground round it is one or two (src/world.js), in runs with
+    // gaps between: swept snow, not a wall. Banks of three to six read as white boxes along every street, and a visitor saw a
+    // fence of them between himself and the houses (20.12: "too much noise").
     const swell = noise(x + salt, z, 3.1) * 0.65 + noise(x * 2.3, z * 2.3 + salt, 1.3) * 0.35;
-    const wall = AROUND.some(([a, b]) => { const n = map.name(x + a, h + 1, z + b); return Boolean(n) && !SOFT.test(n) && !/^snow$|carpet|_slab$/.test(n); });
-    // Three at the edge, two a block further out, and the snow of the ground beyond: a slope, not a step of white.
-    const layers = Math.min(3, (d === 1 ? (swell > 0.35 ? 3 : 2) : swell > 0.3 ? 2 : 0) + (wall ? 1 : 0));
-    if (layers < 2 || chance(x, 4, z, salt) < 0.1) continue; // a dip, where somebody stepped through
-    stand(map, x, h + 1, z, `snow[layers=${layers}]`); heaped += 1;
+    if (d !== 1 || swell < 0.45 || chance(x, 4, z, salt) < 0.2) continue; // a dip, where somebody stepped through
+    stand(map, x, h + 1, z, "snow[layers=2]"); heaped += 1;
   }
   return heaped;
 }
@@ -541,15 +537,15 @@ const sando = (salt, walk = 1.4, course = 0) => (cells, { gap = () => false } = 
 // edges and dark cobbles along them, in strips that run with the street; at its start a row of cut stone across, where it
 // leaves the landing of the main street. Long pale slabs with dark joints were tried before: too smooth, a chequer board.
 const tuffs = (salt) => (cells) => {
-  const stone = worn(cells, [["polished_tuff", 20], ["tuff_bricks", 48], ["tuff", 19], ["cobbled_deepslate", 13]], { salt, r: 1.6, edge: 0.75 });
+  const stone = worn(cells, [["polished_tuff", 20], ["tuff_bricks", 48], ["tuff", 19], ["cobbled_deepslate", 13]], { salt, r: 2.1, edge: 0.75 });
   return (x, z, along) => (along < 0.9 ? "smooth_stone" : stone.get(`${x},${z}`));
 };
 // Boards laid across, a log along each edge (axis: of the logs). The boards come in panels of `panel` rows with a dark beam
 // across between two panels: the beat of the street from its far end, as the pale courses of the main street. In a panel
 // mostly spruce and one accent, a pair of new pale boards where somebody mended it or one old dark board, never both; where
 // it leaves the yard of the mine gate, a row of cut stone. Spruce rows with dark ones at random read as a plain floor.
-const boards = (axis, salt, panel = 5) => () => (x, z, along, across) => {
-  if (Math.abs(across) > 1.1) return `stripped_spruce_log[axis=${axis}]`;
+const boards = (axis, salt, panel = 5, edge = 1.1) => () => (x, z, along, across) => {
+  if (Math.abs(across) > edge) return `stripped_spruce_log[axis=${axis}]`;
   const row = Math.round(along), p = Math.floor(row / panel), k = row - p * panel;
   if (row <= 0) return "smooth_stone";
   if (k === 0) return `stripped_dark_oak_log[axis=${axis === "z" ? "x" : "z"}]`;
@@ -577,13 +573,14 @@ function streets(map) {
   // the square where the stones to the cinema leave it: people turn that corner, and its first lamp stood right in the turn -
   // the way from Montix to the cinema went round it, through the gap behind the glass cases of Montix and the rice cakes.
   const opens = (x, z) => x >= -8 && z <= -13;
-  const west = street(map, WEST, { r: 1.6, plan: tuffs(441),
+  // Two blocks wider than the three it was: it runs between the pavilion and the houses, and is what one walks first.
+  const west = street(map, WEST, { r: 2.1, plan: tuffs(441),
     kerb: ["tuff_bricks", "tuff_brick_slab"], light: (m, x, h, z) => lampPost(m, x, h, z), every: 7, keep: (x, z) => x >= -17 && x <= -2 && z >= -12 && z <= 15, gap: opens, salt: 443 });
   // The east street, from the bridge past IronLab and Ayalito to the gate of the wood: a road of boards laid across, with a log
   // along each edge, the way people go to the wood; lamps on posts. North of z -8 is the yard of the mine gate, which keeps
   // its own ground.
   const snowman = (x, z) => x >= 16 && x <= 18 && z >= -8 && z <= -5;
-  const east = street(map, [[14.6, -7], [14.8, 3.4], [15, 5.6], [15.2, 9], [15.8, 12.4]], { r: 1.6, plan: boards("z", 451),
+  const east = street(map, [[14.6, -7], [14.8, 3.4], [15, 5.6], [15.2, 9], [15.8, 12.4]], { r: 2.1, plan: boards("z", 451, 5, 1.6),
     kerb: ["spruce_planks", "spruce_slab"], light: (m, x, h, z) => lampPost(m, x, h, z), every: 7, keep: (x, z) => x >= 10 && x <= 18 && z >= -7 && z <= 13 && !snowman(x, z), salt: 453 });
   for (const [name, s] of Object.entries({ main, west, east })) console.log(`  the ${name} street: ${s.paved.size} stones, ${s.kerbs} kerbs, ${s.heaped} banks of snow, ${s.lit} lights`);
 }
@@ -595,8 +592,9 @@ function streets(map) {
 function ring(map) {
   const points = [];
   for (let i = 0; i <= 48; i += 1) points.push([1 + 13.6 * Math.cos((i / 48) * Math.PI * 2), 4 + 13.6 * Math.sin((i / 48) * Math.PI * 2)]);
-  const tiles = (cells) => { const stone = worn(cells, [["polished_deepslate", 18], ["deepslate_tiles", 52], ["cracked_deepslate_tiles", 18], ["cobbled_deepslate", 12]], { salt: 481, r: 1.3, long: 4.2 }); return (x, z) => stone.get(`${x},${z}`); };
-  const { paved, heaped } = street(map, points, { r: 1.3, plan: tiles, salt: 483 });
+  const tiles = (cells) => { const stone = worn(cells, [["polished_deepslate", 18], ["deepslate_tiles", 52], ["cracked_deepslate_tiles", 18], ["cobbled_deepslate", 12]], { salt: 481, r: 1.8, long: 4.2 }); return (x, z) => stone.get(`${x},${z}`); };
+  // About four blocks wide (three before): everybody comes down the stairs of the pavilion onto it.
+  const { paved, heaped } = street(map, points, { r: 1.8, plan: tiles, salt: 483 });
   console.log(`  the ring round the pavilion: ${paved.size} stones, ${heaped} banks of snow`);
 }
 

@@ -1,18 +1,18 @@
 // What is hung up when all houses stand: paper lanterns under the eaves and in a few curves over the streets, icicles,
 // pine and bamboo at the doors. Nothing hangs before the name of a house.
 import { HOUSES, LUCKY, PRESENTS } from "../../src/places.js";
-import { garland, kadomatsu } from "./01-street.mjs";
+import { kadomatsu } from "./01-street.mjs";
 import { chance } from "../map-lib.mjs";
 
 const ROOF = /^(nether_brick|red_nether_brick|dark_oak|end_stone_brick|smooth_sandstone|sandstone|spruce|polished_blackstone|deepslate_tile)_?(s|stairs|slab|bricks|planks|brick)?/, NOT = /log|wood|fence|leaves|trapdoor/;
 const STREETS = [1, 4, 24]; // x, z and how far from there
 
 export default function evening(map) {
-  // Beside the names of the houses, over the western and the eastern street.
-  garland(map, [-18, 58.2, -1], [-5, 58.2, -1], { sag: 1.7 }); garland(map, [-18, 58.2, 9], [-5, 58.2, 9], { sag: 1.7 });
-  garland(map, [7, 58.2, 9], [17, 58.2, 9], { sag: 1.5 });
+  // No strings of lanterns across the streets any more: three hung over the western and the eastern one, black lines and lights
+  // between the eye and the names of the houses. The lanterns under the eaves light the streets.
   eaves(map); icicles(map);
-  kadomatsu(map, [[-18, 50, 1, "east"], [-18, 50, 8, "east"], [17, 50, 3, "west"], [17, 50, 9, "west"], [-5, 50, -33, "south"], [1, 50, -33, "south"]]);
+  // Pine and bamboo at the door of Sorevis; at the gate of the club they stood in the middle of the view up the main street.
+  kadomatsu(map, [[-18, 50, 1, "east"], [-18, 50, 8, "east"]]); // Ayalito has its stone lanterns at the door
 }
 
 const roof = (map, x, y, z) => { const n = map.name(x, y, z); return n && ROOF.test(n) && !NOT.test(n); };

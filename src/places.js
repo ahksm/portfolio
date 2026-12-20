@@ -164,6 +164,15 @@ export const GUIDES = [
   { at: [-3, 50, 19], arrows: [ // beside the gate of the dropper, where the street meets the stairs of the spawn
     { to: "dropper", yaw: 90, up: 2.3125, long: 1.6, words: { en: "Dropper", ru: "Дроппер" } }, { to: "cats", yaw: 270, up: 2.3125, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } },
     { to: "parkour", yaw: 90, up: 1.875, long: 1.6, words: { en: "Parkour", ru: "Паркур" } }, { to: "garden", yaw: 270, up: 1.875, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }
+  ] },
+  { at: [13, 50, -14], arrows: [ // where the east street comes onto the winter square, beside the gate of the mine
+    { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
+    { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "garden", yaw: 315, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } },
+    { to: "spawn", yaw: 45, up: 1.875, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
+  ] },
+  { at: [2, 50, -30], arrows: [ // on the main street before the club, where the ways to the cinema, the range and the builder part
+    { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } }, { to: "cinema", yaw: 120, up: 2.75, long: 1.5, words: { en: "Cinema", ru: "Кинозал" } },
+    { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "spawn", yaw: 0, up: 2.3125, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
   ] }
 ];
 // The arrows in blocks: how high and thick the board is, how long its point, how thick the post it hangs on.

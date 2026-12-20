@@ -34,6 +34,8 @@ export default function spawn(map) {
     const name = map.name(x, y, z), near = Math.abs(x - X) <= 9 && Math.abs(z - Z) <= 11;
     if (name === "red_terracotta" && near) { map.set(x, y, z, "stripped_mangrove_log[axis=y]"); wood += 1; }
     else if (name === "jungle_planks" && y === 53 && near) map.set(x, y, z, "polished_deepslate");
+    // The pots on the middle posts of the bridges go: from the pavilion they stood in a row before every view out of it.
+    else if (name === "flower_pot" && y > 52 && (Math.abs(x - X) > 6 || Math.abs(z - Z) > 6)) map.set(x, y, z, null);
     else if (name === "flower_pot") { map.set(x, y, z, POTS[(Math.abs(x - X) + Math.abs(z - Z)) % POTS.length]); pots += 1; } // the same on both sides
     else if (name === "jungle_leaves" && chance(x, y, z, 7) < 0.16) { map.set(x, y, z, "flowering_azalea_leaves[persistent=true]"); flowers += 1; }
   }

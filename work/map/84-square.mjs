@@ -3,7 +3,7 @@
 // stall, the mortar for the rice cakes, the stall with sweet rice wine; to the right the ice and behind it the tree.
 import { BELL, COUNTDOWN, HOUSES, LUCKY, PRESENTS, TREE } from "../../src/places.js";
 import { LIGHTS } from "./00-blocks.mjs";
-import { garland, glimmer, kadomatsu, post, ridge, stand } from "./01-street.mjs";
+import { garland, glimmer, post, ridge, stand } from "./01-street.mjs";
 import { blend, chance, disc, frame } from "../map-lib.mjs";
 import { BY, EAST, SEAM, between, west } from "../north.mjs";
 
@@ -56,16 +56,16 @@ function clock(map) {
   for (let x = x0 - half + 1; x <= x0 + half - 1; x += 1) map.set(x, low - 2, z, "string_rope");
   map.fill([x0 - half, low, z], [x0 + half, top, z], "black_concrete");
   ridge(map, [x0 - half - 2, top + 1, z], "x", width + 4, "gate");
-  kadomatsu(map, [[x0 - half - 1, 50, z + 1, "south"], [x0 + half + 1, 50, z + 1, "south"]]);
+  // Nothing at its feet: it is the first thing one sees from the pavilion, and the way to the club goes through it.
 }
 
 // Two rows of paper lanterns along the way, one clean curve from pole to pole. The stall has its own, and nothing may hang
-// before its board.
+// before its board. Only the east row has lanterns now: the west one hung between the way and the stalls, which have their own
+// (20.12, "too much noise"); its poles stay, they keep the way to the booth of the cinema off the glass case of smari.
 function lanterns(map) {
   for (const x of POSTS) {
     for (const z of [-22, -31]) { stand(map, x, 50, z, "roof_post_foot"); post(map, x, 50, z, 5); map.set(x, 55, z, "dark_oak_slab"); }
-    if (x > 0) garland(map, [x, 55.1, -13], [x, 54.3, -21], { sag: 1.3 });
-    garland(map, [x, 54.3, -23], [x, 54.3, -30], { sag: 1.2 });
+    if (x > 0) { garland(map, [x, 55.1, -13], [x, 54.3, -21], { sag: 1.3 }); garland(map, [x, 54.3, -23], [x, 54.3, -30], { sag: 1.2 }); }
   }
 }
 
@@ -163,7 +163,7 @@ function rink(map) {
   for (let x = 6; x <= 19; x += 1) for (let z = -20; z <= -10; z += 1) {
     const d = Math.hypot((x - cx) / rx, (z - cz) / rz), rim = Math.hypot((x - cx) / (rx + 1), (z - cz) / (rz + 1));
     if (d <= 1) map.set(x, 49, z, d < 0.5 ? "ice" : "packed_ice");
-    else if (rim <= 1 && !(Math.abs(z - cz) < 1.5 && x < cx) && !(Math.abs(x - cx) < 1.6 && z > cz)) map.set(x, 50, z, `snow[layers=${3 + Math.round(chance(x, 50, z, 26) * 2)}]`);
+    else if (rim <= 1 && !(Math.abs(z - cz) < 1.5 && x < cx) && !(Math.abs(x - cx) < 1.6 && z > cz)) map.set(x, 50, z, `snow[layers=${2 + Math.round(chance(x, 50, z, 26))}]`); // a low rim: three to five layers stood round the ice as a white wall
   }
   glimmer(map, 7, 50, -13, "ny_yukimi"); glimmer(map, 12, 50, -11, "ny_yukimi"); // on the quiet sides of the gaps: people cross the ice from west to east
 }

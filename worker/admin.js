@@ -3,10 +3,12 @@
 // that only this Worker can sign: an HMAC over the action, its parameters and an expiry, with a key derived from
 // TELEGRAM_TOKEN, so no other secret is needed. Opening a link only shows what would happen; the button on the page
 // (a POST) does it, so link previews and prefetches never act by themselves.
-//   await link(env, "rename", { p: id })   -> "https://akasymov.com/admin/rename?p=…&until=…&sig=…" (14 days)
+//   await link(env, "rename", { p: id })   -> "https://akasymov.com/admin/rename?p=…&until=…&sig=…" (14 days; { days: 30 } for longer)
 //   await opened(env, url)                 -> { action, params, until, url } or { error: "unsigned" | "forged" | "expired" }
 //   admin(request, env, ctx, pages)        answers /admin/<action>; pages[action] = { show(env, signed, ctx), act(env, signed, form, ctx) },
-//                                          both return { title, body (HTML), script?, status? }
+//                                          both return { title, body (HTML), script?, module?, style?, status? } or a Response of their own
+// Every page ends with a link to the owner's home page (/admin/home, worker/panel.js); a link that does not work offers to
+// send a fresh one (the public page /admin).
 const SITE = "https://akasymov.com";
 const DAYS = 14;
 const encode = (text) => new TextEncoder().encode(text);
@@ -29,11 +31,11 @@ function key(token) {
 const signed = (action, params, until) => encode(JSON.stringify([action, Object.entries(params).sort(([a], [b]) => (a < b ? -1 : 1)), String(until)]));
 const ACTION = /^[a-z][a-z-]{0,30}$/;
 
-/** A signed address of /admin/<action>. until: seconds since 1970; by default 14 days on, rounded up to the hour so that a message edited again and again keeps the same buttons. */
-export async function link(env, action, params = {}, { until } = {}) {
+/** A signed address of /admin/<action>. until: seconds since 1970; by default `days` (14) on, rounded up to the hour so that a message edited again and again keeps the same buttons. */
+export async function link(env, action, params = {}, { until, days = DAYS } = {}) {
   if (!env.TELEGRAM_TOKEN || !ACTION.test(action)) throw new Error("admin: cannot sign");
   const values = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== null).map(([name, value]) => [name, String(value)]));
-  until ??= Math.ceil((Date.now() / 1000 + DAYS * 86400) / 3600) * 3600;
+  until ??= Math.ceil((Date.now() / 1000 + days * 86400) / 3600) * 3600;
   const query = new URLSearchParams(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1)));
   query.set("until", String(until));
   query.set("sig", base64(await crypto.subtle.sign("HMAC", await key(env.TELEGRAM_TOKEN), signed(action, values, until))));
@@ -83,16 +85,18 @@ li a { flex: none; }
 li .muted { text-align: right; min-width: 0; }
 `;
 
-/** A whole page. script: a few lines of JS that the page's policy lets run. */
-export function page({ title, body, script = "", status = 200 }) {
+/** A whole page. script: a few lines of JS that the page's policy lets run; module: the address of a JS module of the site to run; style: CSS of this page only. */
+export function page({ title, body, script = "", module = "", style = "", status = 200 }) {
   const nonce = base64(crypto.getRandomValues(new Uint8Array(12)));
-  const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escape(title)}</title><style>${STYLE}</style></head><body><main><h1>${escape(title)}</h1>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}</body></html>`;
+  const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escape(title)}</title><style>${STYLE}${style}</style></head><body><main><h1>${escape(title)}</h1>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}${module ? `<script type="module" nonce="${nonce}" src="${escape(module)}"></script>` : ""}</body></html>`;
   return new Response(html, {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer", // the signature is in the address
-      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`
+      // The signature is in the address: it must not leave the site. "no-referrer" kept it in, but it also made browsers send
+      // "Origin: null" with every form of these pages, and the check of the origin below turned the owner's own buttons away.
+      "Referrer-Policy": "same-origin",
+      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; script-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`
     }
   });
 }
@@ -104,24 +108,32 @@ export const when = (ms) => (ms ? TIME.format(ms) : "");
 /** A form that posts back to the signed address it was opened with. */
 export const form = (signed, inner, button, { danger = false } = {}) => `<form method="post" action="${escape(signed.url.pathname + signed.url.search)}">${inner}<button type="submit"${danger ? ' class="bad"' : ""}>${escape(button)}</button></form>`;
 
+/** The button of the public page /admin (worker/panel.js): the Worker sends a fresh link to the owner's Telegram. */
+export const DOOR = '<form method="post" action="/admin"><button type="submit">Прислать ссылку в Telegram</button></form>';
 const BROKEN = {
   unsigned: "Эта ссылка ничего не открывает.",
   forged: "Подпись ссылки не сходится. Откройте кнопку из сообщения бота ещё раз.",
-  expired: "Ссылка устарела: они живут две недели. Свежая будет под следующим сообщением бота."
+  expired: "Ссылка устарела."
 };
 
 export async function admin(request, env, ctx, pages) {
   if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
   const url = new URL(request.url), signed = await opened(env, url);
-  if (signed.error) return page({ title: "Ссылка не работает", body: `<p class="card">${escape(BROKEN[signed.error])}</p>`, status: signed.error === "expired" ? 410 : 403 });
+  if (signed.error) return page({ title: "Ссылка не работает", body: `<p class="card">${escape(BROKEN[signed.error])} Бот может прислать владельцу сайта новую.</p>${DOOR}`, status: signed.error === "expired" ? 410 : 403 });
   const handler = Object.hasOwn(pages, signed.action) ? pages[signed.action] : null;
   if (!handler) return page({ title: "Нет такой страницы", body: "", status: 404 });
-  if (request.method !== "POST") return page(await handler.show(env, signed, ctx));
+  // Every page leads back to the owner's home page, with the same expiry as the link it was opened with.
+  const done = async (shown) => {
+    if (shown instanceof Response) return shown;
+    if (signed.action === "home" || !Object.hasOwn(pages, "home")) return page(shown);
+    return page({ ...shown, body: `${shown.body}<p class="muted"><a href="${escape(await link(env, "home", {}, { until: signed.until }))}">Админка</a></p>` });
+  };
+  if (request.method !== "POST") return done(await handler.show(env, signed, ctx));
   if (!handler.act) return new Response(null, { status: 405, headers: { Allow: "GET" } });
   const origin = request.headers.get("Origin");
   if (origin && origin !== url.origin) return new Response(null, { status: 403 });
   const data = await request.formData().catch(() => new FormData());
-  return page(await handler.act(env, signed, data, ctx));
+  return done(await handler.act(env, signed, data, ctx));
 }
 
 // ---------- Shared by the parts that write to the owner ----------

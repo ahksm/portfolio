@@ -212,7 +212,15 @@ export function builder(game) {
     Object.assign(state, { prompts: mine ? kept.prompts ?? [] : [], plan: mine, ticket: mine ? kept.ticket ?? null : null, parent: kept.parent ?? null, model: kept.model ?? null, saved: kept.saved ?? null, adult: Boolean(kept.adult), shown: kept.shown ?? null });
     standing = plan;
     show(plan, { instant: true });
+    // A build from the gallery, not changed since: if the owner has taken it down meanwhile, it goes from here too.
+    if (state.shown && !state.ticket) gone(state.shown);
     return true;
+  }
+  async function gone(id) {
+    const answer = await call(`/api/builds/${id}`);
+    if (answer?.status !== 404 || state.shown !== id || state.ticket || state.busy) return;
+    clear(); fresh(); forget(); state.shown = null;
+    showcase();
   }
 
   /** A request from the visitor: a new build, or one more wish for the one that stands. */
@@ -390,15 +398,17 @@ export function builder(game) {
     if (Math.hypot(x - (cx + W / 2), z - (cz + D / 2)) > NEAR) return;
     started = true;
     if (restore()) { refresh(true); return; }
-    refresh(true).then(async () => {
-      if (placed.length || state.plan) return;
-      const best = await call("/api/builds?sort=top&page=0");
-      const first = best?.status === 200 ? best.data.builds[0] : null;
-      const answer = first ? await call(`/api/builds/${first.id}`) : null;
-      const plan = (answer?.status === 200 && clean(answer.data.plan)) || SHOWCASE;
-      if (!placed.length && !state.plan) { state.shown = answer?.data?.id ?? null; show(plan, { instant: Math.hypot(player.pos.x - (cx + W / 2), player.pos.z - (cz + D / 2)) > 40 }); }
-    });
+    refresh(true).then(showcase);
   });
+  /** The best build of the gallery stands on an empty plot; SHOWCASE when the gallery cannot be asked. */
+  async function showcase() {
+    if (placed.length || state.plan) return;
+    const best = await call("/api/builds?sort=top&page=0");
+    const first = best?.status === 200 ? best.data.builds[0] : null;
+    const answer = first ? await call(`/api/builds/${first.id}`) : null;
+    const plan = (answer?.status === 200 && clean(answer.data.plan)) || SHOWCASE;
+    if (!placed.length && !state.plan) { state.shown = answer?.data?.id ?? null; show(plan, { instant: Math.hypot(player.pos.x - (cx + W / 2), player.pos.z - (cz + D / 2)) > 40 }); }
+  }
 
   game.builder = { show, clear, ask, open, save, describe, restore, get state() { return state; } };
 }

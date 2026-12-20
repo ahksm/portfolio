@@ -10,6 +10,8 @@
 //   GET  /api/builds?page=0&adult=1               only the builds for adults; never in the other lists
 //   GET  /api/builds/:id                          one build with its plan -> { id, prompts, plan, nick, created, likes, adult, parent }
 //   POST /api/builds/:id/like { visit?, key? }    -> { likes }
+// A build the owner has taken down (removed: when) is in none of these, as if it were not there; he can put it back from
+// /admin/builds (worker/panel.js), and only "delete for good" takes the row away.
 // A plan is kept for a day as a ticket, so that only what a model has made gets into the gallery, never a plan written by
 // hand. The tables make themselves.
 import { escape, form, link, ready as telling, telegram, when } from "./admin.js";
@@ -35,11 +37,11 @@ const TABLES = [
   `CREATE INDEX IF NOT EXISTS builds_top ON builds (adult, likes, created)`,
   `CREATE TABLE IF NOT EXISTS likes (build INTEGER NOT NULL, voter TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (build, voter))`
 ];
-// plans.qwen and plans.gemma, how many answers a request took of each cloud model, came later: added here, once per database
-// and isolate; "duplicate column" means they are there already.
-const COLUMNS = ["ALTER TABLE plans ADD COLUMN qwen INTEGER NOT NULL DEFAULT 0", "ALTER TABLE plans ADD COLUMN gemma INTEGER NOT NULL DEFAULT 0"];
+// plans.qwen and plans.gemma, how many answers a request took of each cloud model, and builds.removed, when the owner took a
+// build down, came later: added here, once per database and isolate; "duplicate column" means they are there already.
+const COLUMNS = ["ALTER TABLE plans ADD COLUMN qwen INTEGER NOT NULL DEFAULT 0", "ALTER TABLE plans ADD COLUMN gemma INTEGER NOT NULL DEFAULT 0", "ALTER TABLE builds ADD COLUMN removed INTEGER"];
 const ready = new WeakMap(); // database -> its tables are there: once in the life of an isolate
-function tables(db) {
+export function tables(db) {
   const added = (sql) => db.prepare(sql).run().catch((error) => { if (!/duplicate column/i.test(error.message)) throw error; });
   if (!ready.has(db)) ready.set(db, db.batch(TABLES.map((sql) => db.prepare(sql))).then(() => Promise.all(COLUMNS.map(added))).catch((error) => { ready.delete(db); throw error; }));
   return ready.get(db);
@@ -188,7 +190,7 @@ export async function builds(request, env, ctx) {
   if (!path.length && request.method === "GET") {
     const page = Math.min(500, Math.max(0, Number.parseInt(url.searchParams.get("page") ?? "0", 10) || 0)), adult = url.searchParams.get("adult") === "1" ? 1 : 0;
     const order = url.searchParams.get("sort") === "top" ? "likes DESC, created DESC" : "created DESC";
-    const { results } = await env.DB.prepare(`SELECT id, prompts, nick, created, likes FROM builds WHERE adult = ? ORDER BY ${order} LIMIT ? OFFSET ?`).bind(adult, PAGE + 1, page * PAGE).all();
+    const { results } = await env.DB.prepare(`SELECT id, prompts, nick, created, likes FROM builds WHERE adult = ? AND removed IS NULL ORDER BY ${order} LIMIT ? OFFSET ?`).bind(adult, PAGE + 1, page * PAGE).all();
     return Response.json({ builds: results.slice(0, PAGE).map((one) => row(one)), more: results.length > PAGE }, { headers: { "Cache-Control": "public, max-age=20" } });
   }
   // Keeping a plan.
@@ -198,7 +200,8 @@ export async function builds(request, env, ctx) {
     if (!/^[a-f0-9]{24}$/.test(asked?.ticket ?? "")) return reply({ error: "no ticket" }, 400);
     const made = await env.DB.prepare("SELECT * FROM plans WHERE id = ? AND at >= ? AND model <> 'none'").bind(asked.ticket, Date.now() - KEPT).first();
     if (!made) return reply({ error: "no ticket" }, 404);
-    const saved = await env.DB.prepare("SELECT id, adult FROM builds WHERE ticket = ?").bind(asked.ticket).first();
+    const saved = await env.DB.prepare("SELECT id, adult, removed FROM builds WHERE ticket = ?").bind(asked.ticket).first();
+    if (saved?.removed) return reply({ error: "refused" }, 403); // the owner has taken it down: saving it again does not bring it back
     if (saved) return reply({ id: saved.id, adult: Boolean(saved.adult) });
     const kept = await env.DB.prepare("SELECT COUNT(*) AS n FROM builds b JOIN plans p ON p.id = b.ticket WHERE p.visit IS ? AND b.created >= ?").bind(made.visit, today()).first();
     if (made.visit && kept?.n >= DAILY.saves) return reply({ error: "today" }, 429);
@@ -220,7 +223,7 @@ export async function builds(request, env, ctx) {
   if (!(id > 0) || String(id) !== path[0]) return reply({ error: "Not found" }, 404);
   // One build, to build it again.
   if (path.length === 1 && request.method === "GET") {
-    const one = await env.DB.prepare("SELECT * FROM builds WHERE id = ?").bind(id).first();
+    const one = await env.DB.prepare("SELECT * FROM builds WHERE id = ? AND removed IS NULL").bind(id).first();
     return one ? Response.json(row(one, true), { headers: { "Cache-Control": "public, max-age=60" } }) : reply({ error: "Not found" }, 404);
   }
   // A like: one from each player, or each visit of one who has no name.
@@ -229,7 +232,7 @@ export async function builds(request, env, ctx) {
     const asked = await body(request), who = await player(request, env, asked).catch(() => null);
     const voter = who?.id ?? (/^[\w-]{16,40}$/.test(asked?.visit ?? "") ? `visit:${asked.visit}` : null);
     if (!voter) return reply({ error: "who" }, 400);
-    if (!(await env.DB.prepare("SELECT id FROM builds WHERE id = ?").bind(id).first())) return reply({ error: "Not found" }, 404);
+    if (!(await env.DB.prepare("SELECT id FROM builds WHERE id = ? AND removed IS NULL").bind(id).first())) return reply({ error: "Not found" }, 404);
     const { meta } = await env.DB.prepare("INSERT OR IGNORE INTO likes (build, voter, at) VALUES (?, ?, ?)").bind(id, voter, Date.now()).run();
     if (meta?.changes ?? 1) await env.DB.prepare("UPDATE builds SET likes = (SELECT COUNT(*) FROM likes WHERE build = ?) WHERE id = ?").bind(id, id).run();
     const { likes } = await env.DB.prepare("SELECT likes FROM builds WHERE id = ?").bind(id).first();
@@ -243,42 +246,72 @@ export async function builds(request, env, ctx) {
 // same minute, without a sound, with URL buttons to signed pages (worker/admin.js; the bot takes no updates).
 
 const asked = (one) => JSON.parse(one.prompts).join(" + ");
-const where = (one) => (one.adult ? "в галерее 18+" : "в общей галерее");
+const where = (one) => (one.removed ? "скрыта, в галерее её нет" : one.adult ? "в галерее 18+" : "в общей галерее");
+export const MODEL = { own: "своя модель", qwen: "Qwen", gemma: "Gemma" };
 export function notice(one) {
   return [`<b>Новая постройка ${where(one)}</b>`, `«${escape(asked(one).slice(0, 600))}»`, `<i>${one.nick ? `От ${escape(one.nick)}` : "Без ника"}, модель: ${escape(NAMES[one.model] ?? one.model ?? "?")}</i>`].join("\n");
 }
 async function tell(env, one) {
   const button = async (text, act) => ({ text, url: await link(env, "build", { id: one.id, do: act }) });
   const row = await Promise.all([button("Убрать", "remove"), one.adult ? button("В общую", "ok") : button("В 18+", "adult")]);
-  return telegram(env, "sendMessage", { text: notice(one), parse_mode: "HTML", disable_notification: true, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [row] } });
+  const all = { text: "Все постройки", url: await link(env, "builds", {}, { days: 30 }) }; // worker/panel.js
+  return telegram(env, "sendMessage", { text: notice(one), parse_mode: "HTML", disable_notification: true, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [row, [all]] } });
 }
 
 const DO = { remove: "Убрать из галереи", adult: "Перенести в 18+", ok: "Перенести в общую галерею" };
 const card = (one) => `<div class="card"><b>«${escape(asked(one))}»</b><p class="muted">${one.nick ? `От ${escape(one.nick)}` : "Без ника"} · ${escape(when(one.created))} · ${Number(one.likes) || 0} ♥<br>Сейчас: ${where(one)}</p></div>`;
-const gone = { title: "Постройки нет", body: '<p class="card">Её уже убрали из галереи.</p>', status: 404 };
+const gone = { title: "Постройки нет", body: '<p class="card">Её удалили навсегда.</p>', status: 404 };
 const find = async (env, id) => (/^\d{1,12}$/.test(id ?? "") ? env.DB.prepare("SELECT * FROM builds WHERE id = ?").bind(Number(id)).first() : null);
+const everything = async (env, signed) => `<p><a href="${escape(await link(env, "builds", {}, { until: signed.until }))}">Все постройки</a></p>`;
 export const pages = {
   build: {
     async show(env, signed) {
       await tables(env.DB);
       const one = await find(env, signed.params.id), act = signed.params.do;
       if (!one || !DO[act]) return gone;
-      const done = (act === "adult" && one.adult) || (act === "ok" && !one.adult);
-      return { title: `${DO[act]}?`, body: card(one) + (done ? '<p class="muted">Она уже там.</p>' : form(signed, "", DO[act], { danger: act === "remove" })) };
+      const done = act === "remove" ? one.removed : !one.removed && ((act === "adult" && one.adult) || (act === "ok" && !one.adult));
+      return { title: `${DO[act]}?`, body: card(one) + (done ? `<p class="muted">${act === "remove" ? "Она уже убрана." : "Она уже там."}</p>` : form(signed, "", DO[act], { danger: act === "remove" })) + await everything(env, signed) };
     },
     async act(env, signed) {
       await tables(env.DB);
       const one = await find(env, signed.params.id), act = signed.params.do;
       if (!one || !DO[act]) return gone;
       if (act === "remove") {
-        await env.DB.batch([env.DB.prepare("DELETE FROM likes WHERE build = ?").bind(one.id), env.DB.prepare("DELETE FROM builds WHERE id = ?").bind(one.id)]);
-        return { title: "Убрано", body: `<div class="card"><b>«${escape(asked(one))}»</b></div><p class="muted">Из галереи и с площадки пропадёт в течение минуты.</p>` };
+        await hide(env, [one.id]);
+        return { title: "Убрано", body: `<div class="card"><b>«${escape(asked(one))}»</b></div><p class="muted">Из галереи и с площадки пропадёт в течение минуты. Вернуть её можно на странице всех построек.</p>${await everything(env, signed)}` };
       }
-      const after = await env.DB.prepare("UPDATE builds SET adult = ? WHERE id = ? RETURNING *").bind(act === "adult" ? 1 : 0, one.id).first();
-      return { title: "Перенесено", body: card(after) };
+      // A move puts a hidden build back too: the owner has said where it belongs.
+      const after = await env.DB.prepare("UPDATE builds SET adult = ?, removed = NULL WHERE id = ? RETURNING *").bind(act === "adult" ? 1 : 0, one.id).first();
+      return { title: "Перенесено", body: card(after) + await everything(env, signed) };
     }
   }
 };
+
+// ---------- What the owner's list (worker/panel.js) does to builds: ids are whole numbers, at most 50 (D1 takes 100 values) ----------
+
+const each = (ids) => ids.map(() => "?").join(", ");
+/** Takes builds down: out of the gallery, the plot and /api/builds/:id. Their likes stay, for when they come back. */
+export const hide = (env, ids) => (ids.length ? env.DB.prepare(`UPDATE builds SET removed = ? WHERE removed IS NULL AND id IN (${each(ids)})`).bind(Date.now(), ...ids).run() : null);
+/** Puts builds that were taken down back where they were (the gallery or its 18+ tab). */
+export const unhide = (env, ids) => (ids.length ? env.DB.prepare(`UPDATE builds SET removed = NULL WHERE id IN (${each(ids)})`).bind(...ids).run() : null);
+/** Moves builds to the 18+ tab or out of it. */
+export const move = (env, ids, adult) => (ids.length ? env.DB.prepare(`UPDATE builds SET adult = ? WHERE id IN (${each(ids)})`).bind(adult ? 1 : 0, ...ids).run() : null);
+/**
+ * Deletes builds for good, only those already taken down: the row, its likes, and the words and plan of its ticket, so that
+ * the same ticket cannot be saved again (the empty ticket row still counts towards the day, as every try does).
+ */
+export async function purge(env, ids) {
+  if (!ids.length) return [];
+  const { results } = await env.DB.prepare(`SELECT id, ticket FROM builds WHERE removed IS NOT NULL AND id IN (${each(ids)})`).bind(...ids).all();
+  const gone = results.map(({ id }) => id), tickets = results.map(({ ticket }) => ticket).filter(Boolean);
+  if (!gone.length) return [];
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM likes WHERE build IN (${each(gone)})`).bind(...gone),
+    ...(tickets.length ? [env.DB.prepare(`UPDATE plans SET prompts = '[]', plan = 'null', model = 'none' WHERE id IN (${each(tickets)})`).bind(...tickets)] : []),
+    env.DB.prepare(`DELETE FROM builds WHERE id IN (${each(gone)})`).bind(...gone)
+  ]);
+  return gone;
+}
 
 /** Plans that were never kept go after a week; the daily counts need only today's. */
 export async function sweep(env) {

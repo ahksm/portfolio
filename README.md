@@ -211,8 +211,22 @@ A robotic voice is worse than none, so the allay speaks only with a good one (`s
 
 The bot that writes to akasymov takes no updates: another program of his reads them with `getUpdates`, and a webhook would
 break it. So every button under its messages is a link to a page under `/admin/...` that only the Worker can sign
-(`worker/admin.js`: an HMAC over the action, its parameters and an expiry of 14 days, with a key derived from
-`TELEGRAM_TOKEN`). Opening a link only shows what would happen; the button on the page does it.
+(`worker/admin.js`: an HMAC over the action, its parameters and an expiry of 14 days, 30 for the panel below, with a key
+derived from `TELEGRAM_TOKEN`). Opening a link only shows what would happen; the button on the page does it. Every page ends
+with a link to the panel, and a link that does not work offers to send a fresh one.
+
+- The panel (`worker/panel.js`): `/admin` is public and has one button, "Прислать ссылку в Telegram": the bot sends the owner a
+  link to `/admin/home` (`sendMessage` only), at most one a minute and ten a day, and the page says the same to anybody
+  (`ADMIN_LIMIT` per address as well). `/admin/home` leads to the builds, the nicknames and the watchlist suggestions.
+- `/admin/builds` (also the button "Все постройки" under every new build): every build of the AI builder, newest first, 50 a
+  page, with tabs for the general gallery, 18+ and the hidden ones, search by words, nickname or number, and a small picture of
+  each drawn from its plan by the builder's own code (`src/sketch.js`: from above the south-east corner and from the south).
+  The owner's browser draws it (`src/sketch-page.js`, bundled by `work/build-site.mjs`, which tells the Worker its hashed
+  address): in the Worker a sculpture took about 20 ms of CPU, twice what a request may take on Workers Free.
+  "Убрать" (asked first, also for several ticked at once) hides a build from the gallery, the plot, `/api/builds/:id` and likes;
+  the row stays (`builds.removed`) and "Вернуть" brings it back. "Удалить навсегда", for hidden ones only, deletes the row, its
+  likes and the words and plan of its ticket, so it cannot be saved again. A visitor whose browser kept a hidden build from the
+  gallery loses it from the plot at the next visit.
 
 - Under a visit: "Сменить ник" and "Все ники" (`worker/rename.js`). The new name obeys the rules of a name a visitor picks,
   the old one cannot be taken again, and the visitor's page takes the new name within a minute with a notice in the chat.
@@ -221,8 +235,8 @@ break it. So every button under its messages is a link to a page under `/admin/.
 - Visitors may suggest a title for the watchlist (`worker/watch.js`): `POST /api/watch/suggest { title, comment, lang }`
   -> `{ ok: true }`, 400 or 429; the owner gets "Одобрить" / "Отклонить"; `GET /api/watch/suggested` lists what he has approved.
 
-The tables `renames`, `watch_suggestions` and `nicks`, and the column `players.rated`, are made by the Worker itself when they
-are first needed.
+The tables `renames`, `watch_suggestions`, `nicks` and `admin_links`, and the columns `players.rated` and `builds.removed`, are
+made by the Worker itself when they are first needed.
 
 ## Nicknames and 18+
 

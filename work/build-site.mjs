@@ -139,6 +139,11 @@ for (const [name, text] of [["main.js", address(js)], ["styles.css", address(css
   writeFileSync(`${out}/src/${file}`, text);
   pages["index.html"] = replaceOnce(pages["index.html"], `"./src/${name}"`, `"/src/${file}"`);
 }
+// The owner's list of builds draws their pictures in his browser with the builder's own code (worker/panel.js); the Worker,
+// bundled below, is told where that code is.
+const sketches = address((await build({ ...bundle, entryPoints: ["src/sketch-page.js"] })).outputFiles[0].text);
+const sketchPage = `/src/sketch-page.${hash(sketches)}.js`;
+writeFileSync(`${out}${sketchPage}`, sketches);
 // The large files are asked for together with the code instead of one after the other (src/early.js).
 const early = ["imported/world.json", "imported/models.json", "minecraft/models/block-bundle.json", "minecraft/textures/blocks.json", "minecraft/models/entities.json", "minecraft/sounds/sounds.json"].map((file) => `${base}/${file}`);
 pages["index.html"] = replaceOnce(pages["index.html"], "</head>", `  <script>window.early = {}; for (const file of ${JSON.stringify(early)}) early[file] = fetch(file);</script>
@@ -197,7 +202,7 @@ writeFileSync(`${out}/_headers`, `/*
 
 // ---- Worker and Build Output, the same files that `cf build` would write ----
 const { config: { worker, containers, ...settings } } = await loadAndParseConfig("cloudflare.config.ts", { isPreview: false });
-const code = (await build({ ...bundle, entryPoints: [worker.entrypoint] })).outputFiles[0].text;
+const code = (await build({ ...bundle, define: { __SKETCH_PAGE__: JSON.stringify(sketchPage) }, entryPoints: [worker.entrypoint] })).outputFiles[0].text;
 await cleanBuildOutputDir(".");
 await writeRootConfig({ root: ".", settings, buildContext: { isPreview: false } });
 await writeWorkerConfig({ root: ".", config: worker, manifest: { type: "complete", mainModule: "index.js", modules: { "index.js": { type: "esm" } } } });

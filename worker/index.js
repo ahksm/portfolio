@@ -5,6 +5,7 @@ import { builds, plan, sweep as sweepBuilds, pages as buildPages } from "./build
 import { collect, complete } from "./github.js";
 import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
+import { pictures, pages as picturePages, sweep as sweepPictures } from "./pictures.js";
 import { playlist, refresh } from "./playlist.js";
 import { matchSome, preview, previews } from "./previews.js";
 export const PLAYLIST_CRON = "*/20 * * * *";
@@ -75,6 +76,7 @@ export default {
       return request.method === "GET" ? suggested(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
     if (pathname === "/api/builds" || pathname.startsWith("/api/builds/")) return builds(request, env, ctx);
+    if (pathname === "/api/pictures" || pathname.startsWith("/api/pictures/")) return pictures(request, env, ctx);
     const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score, "/api/watch/suggest": suggest, "/api/plan": plan, "/api/speak": speak }[pathname];
     if (post) {
       if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -83,7 +85,7 @@ export default {
       return post(request, env, ctx);
     }
     if (pathname.startsWith("/api/")) return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
-    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages });
+    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages, ...picturePages });
     // The 404 page, without the year-long caching that _headers gives to /a/ and /src/.
     const page = await env.ASSETS.fetch(request);
     const headers = new Headers(page.headers);
@@ -93,6 +95,6 @@ export default {
   scheduled(controller, env, ctx) {
     // The playlist, then a few of its tracks that have no preview yet (worker/previews.js).
     if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env).then(() => matchSome(env, fetch, 8))); return; }
-    ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env), forgetVoices(env)]));
+    ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env), sweepPictures(env), forgetVoices(env)]));
   }
 };

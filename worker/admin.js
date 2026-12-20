@@ -6,7 +6,7 @@
 //   await link(env, "rename", { p: id })   -> "https://akasymov.com/admin/rename?p=…&until=…&sig=…" (14 days; { days: 30 } for longer)
 //   await opened(env, url)                 -> { action, params, until, url } or { error: "unsigned" | "forged" | "expired" }
 //   admin(request, env, ctx, pages)        answers /admin/<action>; pages[action] = { show(env, signed, ctx), act(env, signed, form, ctx) },
-//                                          both return { title, body (HTML), script?, style?, status? } or a Response of their own
+//                                          both return { title, body (HTML), script?, module?, style?, status? } or a Response of their own
 // Every page ends with a link to the owner's home page (/admin/home, worker/panel.js); a link that does not work offers to
 // send a fresh one (the public page /admin).
 const SITE = "https://akasymov.com";
@@ -85,10 +85,10 @@ li a { flex: none; }
 li .muted { text-align: right; min-width: 0; }
 `;
 
-/** A whole page. script: a few lines of JS that the page's policy lets run; style: CSS of this page only. */
-export function page({ title, body, script = "", style = "", status = 200 }) {
+/** A whole page. script: a few lines of JS that the page's policy lets run; module: the address of a JS module of the site to run; style: CSS of this page only. */
+export function page({ title, body, script = "", module = "", style = "", status = 200 }) {
   const nonce = base64(crypto.getRandomValues(new Uint8Array(12)));
-  const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escape(title)}</title><style>${STYLE}${style}</style></head><body><main><h1>${escape(title)}</h1>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}</body></html>`;
+  const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escape(title)}</title><style>${STYLE}${style}</style></head><body><main><h1>${escape(title)}</h1>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}${module ? `<script type="module" nonce="${nonce}" src="${escape(module)}"></script>` : ""}</body></html>`;
   return new Response(html, {
     status,
     headers: {

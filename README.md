@@ -219,7 +219,9 @@ with a link to the panel, and a link that does not work offers to send a fresh o
   (`ADMIN_LIMIT` per address as well). `/admin/home` leads to the builds, the nicknames and the watchlist suggestions.
 - `/admin/builds` (also the button "Все постройки" under every new build): every build of the AI builder, newest first, 50 a
   page, with tabs for the general gallery, 18+ and the hidden ones, search by words, nickname or number, and a small picture of
-  each drawn from its plan by the builder's own code (`worker/sketch.js`: from above the south-east corner and from the south).
+  each drawn from its plan by the builder's own code (`src/sketch.js`: from above the south-east corner and from the south).
+  The owner's browser draws it (`src/sketch-page.js`, bundled by `work/build-site.mjs`, which tells the Worker its hashed
+  address): in the Worker a sculpture took about 20 ms of CPU, twice what a request may take on Workers Free.
   "Убрать" (asked first, also for several ticked at once) hides a build from the gallery, the plot, `/api/builds/:id` and likes;
   the row stays (`builds.removed`) and "Вернуть" brings it back. "Удалить навсегда", for hidden ones only, deletes the row, its
   likes and the words and plan of its ticket, so it cannot be saved again. A visitor whose browser kept a hidden build from the

@@ -18,7 +18,7 @@ import { INSULTS, SWEARS, conversation, place, prompt, reply, rough, tidy } from
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
-import { known as colourKnown, sketch } from "../worker/sketch.js";
+import { known as colourKnown, sketch } from "../src/sketch.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
 import { build as buildPlan, carve, states as buildStates } from "../src/builder.js";
@@ -853,15 +853,15 @@ const tests = {
       // The tabs.
       const tab = (name) => html.match(new RegExp(`href="([^"]+)"[^>]*>${name} \\d`))[1].replace(/&amp;/g, "&");
       for (const [name, ids] of [["Общая", [4, 1]], ["18\\+", [2]], ["Скрытые", [3]]]) assert.deepEqual(rowsOf(await (await call(env, open(tab(name)))).text()), ids, name);
-      // The picture of each, from the plan, by the builder's own code.
-      const pictures = [...html.matchAll(/<img src="([^"]+)"/g)].map(([, href]) => href.replace(/&amp;/g, "&"));
-      assert.equal(pictures.length, 4); assert.equal((await opened(env, new URL(pictures[0]))).action, "sketch");
-      const picture = await call(env, open(pictures[0]));
-      assert.equal(picture.status, 200); assert.match(picture.headers.get("Content-Type"), /^image\/svg\+xml/); assert.match(picture.headers.get("Cache-Control"), /^private/);
-      const svg = await picture.text();
+      // The picture of each: the row carries its plan, the owner's browser draws it with the builder's own code (src/sketch-page.js).
+      const plans = [...html.matchAll(/<div class="sketch" data-plan="([^"]*)"><\/div>/g)].map(([, plan]) => JSON.parse(plan.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")));
+      assert.equal(plans.length, 4); assert.deepEqual(plans[0], TEA);
+      const again = await call(env, open(links.builds)), nonce = again.headers.get("Content-Security-Policy").match(/script-src 'nonce-([^']+)'/)[1];
+      assert.match(await again.text(), new RegExp(`<script type="module" nonce="${nonce}" src="/src/sketch-page\\.js"></script></body>`), "the drawing code runs under the page's policy");
+      assert.doesNotMatch(html, /\/admin\/sketch|<img/, "the Worker draws nothing");
+      const svg = sketch(cleanPlan(plans[0]));
       assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 \d+ [\d.]+"/); assert(svg.length > 2000 && svg.length < 60000, svg.length);
       assert.doesNotMatch(svg, /<script|on\w+=|href/i, "nothing in a picture runs or leads anywhere");
-      assert.match((await call(env, open(links.builds))).headers.get("Content-Security-Policy"), /img-src 'self'/);
       // Search: words in any letters, a nickname, a number.
       const find = async (q, from = links.builds) => {
         const asked = await call(env, open(from, { do: "find", q }));
@@ -882,10 +882,10 @@ const tests = {
       const second = await (await call(env, open(next))).text();
       assert.equal(rowsOf(second).length, 10); assert.match(second, /← Новее/); assert.doesNotMatch(second, /Старее →/);
       assert.equal(sent.length, 0, "the list tells the bot nothing");
-      // A picture of a build that is not there any more.
-      assert.equal((await call(env, open(await link(env, "sketch", { id: 999 })))).status, 404);
+      // A broken plan is the browser's to say so; the list still shows the build.
       db.prepare("UPDATE builds SET plan = 'not json' WHERE id = 4").run();
-      assert.equal((await call(env, open(await link(env, "sketch", { id: 4 })))).status, 200, "a broken plan is an empty picture, not an error");
+      const broken = await call(env, open(links.builds));
+      assert.equal(broken.status, 200); assert.match(await broken.text(), /id="b4">[\s\S]*?data-plan="not json"/);
     });
   },
   async "taken down, a build is gone from everything a visitor sees; it comes back, or goes for good"() {
@@ -900,7 +900,7 @@ const tests = {
       assert.deepEqual(await gallery(), [4, 3, 2, 1]); assert.deepEqual(await gallery("?sort=top"), [2, 4, 3, 1]);
       // Taking down asks first.
       const [asking, question] = await page(await call(env, open(list, { do: "remove", id: "2" })));
-      assert.equal(asking, 200); assert.match(question, /Убрать 1 постройку\?[\s\S]*«пагода»[\s\S]*name="sure" value="1"[\s\S]*Отмена/);
+      assert.equal(asking, 200); assert.match(question, /Убрать 1 постройку\?[\s\S]*«пагода»[\s\S]*Её не будет в галерее[\s\S]*name="sure" value="1"[\s\S]*Отмена/);
       assert.equal(db.prepare("SELECT removed FROM builds WHERE id = 2").get().removed, null, "asking changes nothing");
       assert.equal((await call(env, open(list, { do: "remove", id: "2", sure: "1" }, { Origin: "https://evil.example" }))).status, 403);
       const [done, after] = await page(await call(env, open(list, { do: "remove", id: "2", sure: "1" })));
@@ -919,12 +919,16 @@ const tests = {
       assert.deepEqual(await gallery("?adult=1"), [5]);
       // Several at once: ticked, asked, taken down.
       const [, many] = await page(await call(env, open(list, new URLSearchParams([["do", "remove"], ["id", "1"], ["id", "3"], ["id", "5"], ["id", "x"], ["id", "99"]]))));
-      assert.match(many, /Убрать 3 постройки\?/);
+      assert.match(many, /Убрать 3 постройки\?[\s\S]*Их не будет в галерее/); assert.doesNotMatch(many, /Её|Ещё/);
+      await call(env, open(list, { do: "remove", id: "4", sure: "1" }));
+      assert.match((await page(await call(env, open(list, new URLSearchParams([["do", "remove"], ["id", "4"], ["id", "1"]])))))[1], /Убрать 1 постройку\?[\s\S]*Ещё 1 постройка уже скрыта\./);
+      await call(env, open(list, { do: "restore", id: "4" }));
       await call(env, open(list, new URLSearchParams([["do", "remove"], ["id", "1"], ["id", "3"], ["id", "5"], ["sure", "1"]])));
       assert.deepEqual(await gallery(), [4, 2]); assert.deepEqual(await gallery("?adult=1"), []);
       assert.match((await page(await call(env, open(list, { do: "remove" }))))[1], /Ничего не отмечено/);
       // For good: only what is taken down, asked first; the row, its likes and its ticket go.
-      assert.match((await page(await call(env, open(list, { do: "purge", id: "2" }))))[1], /только скрытые/);
+      assert.match((await page(await call(env, open(list, { do: "purge", id: "2" }))))[1], /только скрытые постройки: сначала уберите её/);
+      assert.match((await page(await call(env, open(list, new URLSearchParams([["do", "purge"], ["id", "2"], ["id", "4"]])))))[1], /сначала уберите их/);
       assert.match((await page(await call(env, open(list, { do: "purge", id: "2", sure: "1" }))))[1], /только скрытые/);
       assert.equal(await one(2), 200, "a build in the gallery is not deleted for good, even when sure");
       await call(env, open(list, { do: "remove", id: "2", sure: "1" }));
@@ -935,23 +939,27 @@ const tests = {
       assert.equal(db.prepare("SELECT COUNT(*) AS n FROM likes WHERE build = 2").get().n, 0);
       assert.deepEqual(plain(db.prepare("SELECT prompts, plan, model FROM plans WHERE id = ?").get("a".repeat(24))), { prompts: "[]", plan: "null", model: "none" });
       assert.equal((await call(env, post("/api/builds", { ticket: "a".repeat(24) }))).status, 404, "its ticket cannot be saved again");
+      const [, both] = await page(await call(env, open(list, new URLSearchParams([["do", "purge"], ["id", "1"], ["id", "3"], ["id", "4"]]))));
+      assert.match(both, /Ещё 1 постройка не скрыта: навсегда удаляются только скрытые/);
+      assert.match(both, /Удалить навсегда 2 постройки\?[\s\S]*Постройки, их лайки и планы удалятся из базы\. Вернуть их будет нельзя\./); assert.doesNotMatch(both, /её/);
       await call(env, open(list, new URLSearchParams([["do", "purge"], ["id", "1"], ["id", "3"], ["sure", "1"]])));
       assert.deepEqual(db.prepare("SELECT id FROM builds ORDER BY id").all().map(({ id }) => id), [4, 5]);
-      assert.equal((await call(env, open(await link(env, "sketch", { id: 2 })))).status, 404);
+      const left = await (await call(env, open(list))).text();
+      assert.deepEqual([...left.matchAll(/<div class="card build" id="b(\d+)">/g)].map(([, id]) => Number(id)), [5, 4], "the list has only what is left");
     });
   },
   async "a wrong, changed or old link shows nothing of the builds and changes nothing"() {
     const env = owner(), { db } = env.DB;
     await store(env, [{ prompts: ["секретный дом"] }]);
-    const good = await link(env, "builds", {}, { days: 30 }), picture = await link(env, "sketch", { id: 1 });
+    const good = await link(env, "builds", {}, { days: 30 });
     const stale = await link(env, "builds", {}, { until: Math.floor(Date.now() / 1000) - 1 });
     const bad = [good.replace(/sig=./, (head) => `sig=${head.endsWith("A") ? "B" : "A"}`), good.replace("/builds?", "/build?"), good.replace(/until=\d+/, (u) => `until=${Number(u.slice(6)) + 3600}`),
-      `${good}&show=hidden`, good.replace(/&sig=.*$/, ""), "https://akasymov.com/admin/builds", picture.replace("id=1", "id=2"), stale];
+      `${good}&show=hidden`, good.replace(/&sig=.*$/, ""), "https://akasymov.com/admin/builds", stale];
     for (const href of bad) {
       for (const form of [null, { do: "remove", id: "1", sure: "1" }, { do: "purge", id: "1", sure: "1" }]) {
         const answer = await call({ ...env, TELEGRAM_TOKEN: TOKEN }, open(href, form)), text = await answer.text();
         assert([403, 410].includes(answer.status), `${href}: ${answer.status}`);
-        assert.doesNotMatch(text, /секретный|<img|svg/, href);
+        assert.doesNotMatch(text, /секретный|data-plan|sketch-page/, href);
       }
     }
     assert.equal((await call(env, open(stale))).status, 410);

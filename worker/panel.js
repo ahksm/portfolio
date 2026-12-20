@@ -6,13 +6,12 @@
 //   /admin/builds       every build of the AI builder (worker/builds.js), newest first, 50 a page: all, the general gallery,
 //                       18+, the ones taken down; search by words or nickname; take down (with a confirmation), move to 18+
 //                       and back, put back, delete for good; several at once. ?show=gallery|adult|hidden&q=…&page=…
-//   /admin/sketch?id=   the picture of a build (worker/sketch.js), an SVG, kept by the browser and the data centre
+//                       Each row carries its plan, and the owner's browser draws its picture (src/sketch-page.js): drawn
+//                       here, a sculpture took about 20 ms of CPU, twice what a request may take on Workers Free.
 //   /admin/suggestions  the titles visitors suggest for the watchlist, with the links that decide (worker/watch.js)
 // The bot takes no updates (worker/admin.js), so the link comes as a message with a URL button, never as a webhook.
 import { DOOR, escape, link, page, ready, tables as made, telegram, when } from "./admin.js";
 import { MODEL, hide, move, purge, tables, unhide } from "./builds.js";
-import { clean } from "../src/plan.js";
-import { sketch } from "./sketch.js";
 import { WATCH } from "./watch.js";
 
 const DAYS = 30; // how long a link of the panel works
@@ -20,6 +19,11 @@ const LINKS = ["CREATE TABLE IF NOT EXISTS admin_links (at INTEGER NOT NULL)"]; 
 const SENDING = { gap: 60e3, daily: 10 };
 const plain = (text) => String(text ?? "").replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
 const forms = (n, [one, few, many]) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many}`;
+
+/* global __SKETCH_PAGE__ */
+// The code that draws the pictures: bundled under a hashed name by work/build-site.mjs, which tells it to the Worker; unbundled
+// (work/check-worker.mjs), the source itself.
+const SKETCHES = typeof __SKETCH_PAGE__ === "string" ? __SKETCH_PAGE__ : "/src/sketch-page.js";
 
 // ---------- /admin: the way in ----------
 
@@ -64,7 +68,8 @@ const STYLE = `
 .find { display: flex; gap: 8px; margin: 0 0 14px; }
 .find input { flex: 1; min-width: 0; }
 .find button { width: auto; margin: 0; padding: 0 16px; }
-.build img { display: block; width: 100%; height: 150px; object-fit: contain; margin: 0 0 8px; }
+.sketch { display: flex; align-items: center; justify-content: center; height: 150px; margin: 0 0 8px; }
+.sketch svg { display: block; width: 100%; height: 100%; }
 .build p { margin: 6px 0; }
 .pick { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; color: var(--muted); }
 .pick input { width: 22px; height: 22px; margin: 0; flex: none; }
@@ -84,6 +89,8 @@ button.plain { background: transparent; color: var(--fg); border: 1px solid var(
 .note { margin: 0 0 14px; }
 .note form { margin-top: 8px; }
 .note button { width: auto; margin: 0; padding: 8px 18px; }
+.chosen li { display: block; }
+.chosen li .muted { display: block; text-align: left; }
 `;
 // Ticks for several at once; the bar with what can be done to them shows when one is ticked.
 const BULK = `const boxes = [...document.querySelectorAll('input[form="bulk"]')], bar = document.getElementById("bulkbar"), count = document.getElementById("picked");
@@ -127,15 +134,14 @@ const action = (signed, act, list, text, kind = "", extra = "") => `<form method
   + `${list.map((id) => `<input type="hidden" name="id" value="${id}">`).join("")}${extra}<button type="submit"${kind ? ` class="${kind}"` : ""}>${escape(text)}</button></form>`;
 const COLUMNS = "id, prompts, nick, created, adult, likes, model, removed, parent";
 
-async function row(env, signed, one) {
-  const picture = await link(env, "sketch", { id: one.id }, { until: signed.until });
+function row(signed, one) {
   const tag = one.removed ? '<span class="tag hidden">скрыта</span>' : one.adult ? '<span class="tag adult">18+</span>' : '<span class="tag">в галерее</span>';
   const facts = [by(one), when(one.created), `♥ ${Number(one.likes) || 0}`, `модель: ${MODEL[one.model] ?? one.model ?? "?"}`, one.parent ? `дополняет №${one.parent}` : ""].filter(Boolean).join(" · ");
   const acts = one.removed
     ? [action(signed, "restore", [one.id], "Вернуть", "plain"), action(signed, "purge", [one.id], "Удалить навсегда", "bad")]
     : [action(signed, "remove", [one.id], "Убрать", "bad"), action(signed, one.adult ? "ok" : "adult", [one.id], one.adult ? "В общую" : "В 18+", "plain")];
   return `<div class="card build" id="b${one.id}"><label class="pick"><input type="checkbox" name="id" value="${one.id}" form="bulk" aria-label="Отметить №${one.id}">№${one.id} ${tag}</label>`
-    + `<img src="${escape(picture)}" alt="" loading="lazy" decoding="async"><p><b>«${escape(asked(one))}»</b></p>`
+    + `<div class="sketch" data-plan="${escape(one.plan)}"></div><p><b>«${escape(asked(one))}»</b></p>`
     + `<p class="muted">${escape(facts)}${one.removed ? `<br>убрана ${escape(when(one.removed))}` : ""}</p><div class="acts">${acts.join("")}</div></div>`;
 }
 
@@ -145,11 +151,11 @@ async function list(env, signed, { note = null, status = 200 } = {}) {
   const v = view(signed.params), found = search(v.q);
   const [counted, { results }] = await Promise.all([
     env.DB.prepare(`SELECT COUNT(*) AS "all", COALESCE(SUM(removed IS NULL AND adult = 0), 0) AS gallery, COALESCE(SUM(removed IS NULL AND adult = 1), 0) AS adult, COALESCE(SUM(removed IS NOT NULL), 0) AS hidden FROM builds WHERE 1 ${found.sql}`).bind(...found.values).first(),
-    env.DB.prepare(`SELECT ${COLUMNS} FROM builds WHERE ${FILTER[v.show]} ${found.sql} ORDER BY created DESC, id DESC LIMIT ? OFFSET ?`).bind(...found.values, PAGE + 1, v.page * PAGE).all()
+    env.DB.prepare(`SELECT ${COLUMNS}, plan FROM builds WHERE ${FILTER[v.show]} ${found.sql} ORDER BY created DESC, id DESC LIMIT ? OFFSET ?`).bind(...found.values, PAGE + 1, v.page * PAGE).all()
   ]);
   const go = (change) => link(env, "builds", signs({ ...v, page: 0, ...change }), { until: signed.until });
   const tabs = await Promise.all(Object.entries(SHOWS).map(async ([show, name]) => `<a href="${escape(await go({ show }))}"${show === v.show ? ' aria-current="page"' : ""}>${name} ${counted[show]}</a>`));
-  const rows = await Promise.all(results.slice(0, PAGE).map((one) => row(env, signed, one)));
+  const rows = results.slice(0, PAGE).map((one) => row(signed, one));
   const pages = v.page > 0 || results.length > PAGE
     ? `<div class="pages">${v.page > 0 ? `<a href="${escape(await go({ page: v.page - 1 }))}">← Новее</a>` : "<span></span>"}<span class="muted">страница ${v.page + 1}</span>${results.length > PAGE ? `<a href="${escape(await go({ page: v.page + 1 }))}">Старее →</a>` : "<span></span>"}</div>`
     : "";
@@ -168,9 +174,10 @@ async function list(env, signed, { note = null, status = 200 } = {}) {
       + `<nav class="tabs">${tabs.join("")}</nav>`
       + `<form method="post" action="${here(signed)}" class="find"><input type="hidden" name="do" value="find"><input type="search" name="q" value="${escape(v.q)}" placeholder="Слова или ник" aria-label="Найти" autocomplete="off"><button type="submit">Найти</button></form>`
       + (v.q ? `<p class="muted">Поиск: «${escape(v.q)}». <a href="${escape(await go({ q: "" }))}">Показать все</a></p>` : "")
-      + (rows.length ? `<p class="muted">Свежие сверху.${hidden ? " Скрытых нет ни в галерее, ни на площадке." : ""} <button type="button" id="all" class="plain small" hidden>Отметить все</button></p>` : `<p class="card">${empty}</p>`)
+      + (rows.length ? `<p class="muted">Свежие сверху.${hidden ? " Посетители их не видят." : ""} <button type="button" id="all" class="plain small" hidden>Отметить все</button></p>` : `<p class="card">${empty}</p>`)
       + rows.join("") + pages + (rows.length ? bulk : ""),
-    script: rows.length ? BULK : ""
+    script: rows.length ? BULK : "",
+    module: rows.length ? SKETCHES : ""
   };
 }
 
@@ -178,22 +185,24 @@ async function list(env, signed, { note = null, status = 200 } = {}) {
 async function confirm(env, signed, act, chosen) {
   const { results } = await env.DB.prepare(`SELECT ${COLUMNS} FROM builds WHERE id IN (${chosen.map(() => "?").join(", ")}) ORDER BY created DESC`).bind(...chosen).all();
   const fit = results.filter((one) => (act === "purge" ? one.removed : !one.removed)); // only hidden ones go for good
-  if (!fit.length) return list(env, signed, { note: ["bad", act === "purge" ? "Навсегда удаляются только скрытые постройки: сначала уберите её." : "Эти постройки уже скрыты."] });
+  const them = (n) => (n > 1 ? "их" : "её");
+  if (!fit.length) return list(env, signed, { note: ["bad", act === "purge" ? `Навсегда удаляются только скрытые постройки: сначала уберите ${them(chosen.length)}.` : chosen.length > 1 ? "Эти постройки уже скрыты." : "Эта постройка уже скрыта."] });
   const n = fit.length, what = forms(n, ["постройку", "постройки", "построек"]);
-  const items = fit.map((one) => `<li><span>«${escape(asked(one))}»</span><span class="muted">№${one.id}, ${escape(by(one))}</span></li>`).join("");
+  // A long request took the whole line and left the number a column one letter wide: the number goes under it.
+  const items = fit.map((one) => `<li>«${escape(asked(one))}»<span class="muted">№${one.id}, ${escape(by(one))}</span></li>`).join("");
+  // Ticked ones that the action does not touch are said, so that "3 ticked, 2 asked" is no riddle.
+  const left = results.length - n, others = `Ещё ${forms(left, ["постройка", "постройки", "построек"])}`, is = left % 10 === 1 && left % 100 !== 11 ? "скрыта" : "скрыты";
+  const skipped = left > 0 ? `<p class="muted">${act === "purge" ? `${others} не ${is}: навсегда удаляются только скрытые.` : `${others} уже ${is}.`}</p>` : "";
   return {
     title: act === "purge" ? `Удалить навсегда ${what}?` : `Убрать ${what}?`,
     style: STYLE,
-    body: `<div class="card"><ul>${items}</ul></div><p class="muted">${act === "purge"
-      ? "Постройка, её лайки и план удалятся из базы. Вернуть её будет нельзя."
-      : "Её не будет в галерее, на площадке ИИ-строителя и по прямой ссылке. Вернуть можно во вкладке «Скрытые»."}</p>`
+    body: `<div class="card"><ul class="chosen">${items}</ul></div>${skipped}<p class="muted">${act === "purge"
+      ? (n > 1 ? "Постройки, их лайки и планы удалятся из базы. Вернуть их будет нельзя." : "Постройка, её лайки и план удалятся из базы. Вернуть её будет нельзя.")
+      : `${n > 1 ? "Их" : "Её"} не будет в галерее, на площадке ИИ-строителя и по прямой ссылке. Вернуть можно во вкладке «Скрытые».`}</p>`
       + action(signed, act, fit.map((one) => one.id), act === "purge" ? "Удалить навсегда" : "Убрать", "bad", '<input type="hidden" name="sure" value="1">')
       + `<p><a href="${here(signed)}">Отмена</a></p>`
   };
 }
-
-const SKETCH = `https://akasymov.com/admin/sketch/`; // where the data centre keeps a picture; never served from there
-const forget = (id) => globalThis.caches?.default.delete(`${SKETCH}${id}`);
 
 export const pages = {
   home: {
@@ -246,33 +255,9 @@ export const pages = {
       }
       if (act === "purge") {
         const gone = await purge(env, chosen);
-        await Promise.all(gone.map(forget));
         return list(env, signed, { note: [gone.length ? "good" : "bad", gone.length ? `Удалено навсегда: ${gone.length}.` : "Навсегда удаляются только скрытые постройки."] });
       }
       return list(env, signed, { note: ["bad", "Такого действия нет."], status: 400 });
-    }
-  },
-  sketch: {
-    async show(env, signed, ctx) {
-      await tables(env.DB);
-      const id = /^\d{1,12}$/.test(signed.params.id ?? "") ? Number(signed.params.id) : 0;
-      const one = id ? await env.DB.prepare("SELECT plan FROM builds WHERE id = ?").bind(id).first() : null;
-      if (!one) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
-      // A plan never changes, so its picture is drawn once a data centre, and a week (the builder's look may change).
-      const cache = globalThis.caches?.default, key = `${SKETCH}${id}`;
-      let svg = await cache?.match(key).then((kept) => kept?.text()).catch(() => null);
-      if (!svg) {
-        let plan = null;
-        try { plan = clean(JSON.parse(one.plan)); } catch { /* drawn as nothing below */ }
-        svg = plan ? sketch(plan) : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"/>';
-        if (cache) ctx?.waitUntil(cache.put(key, new Response(svg, { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=604800" } })).catch(() => {}));
-      }
-      return new Response(svg, {
-        headers: {
-          "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff",
-          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"
-        }
-      });
     }
   },
   suggestions: {

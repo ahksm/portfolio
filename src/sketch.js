@@ -1,9 +1,11 @@
-// A small picture of a build for the owner's list (/admin/builds): the blocks that src/builder.js places for the plan, seen
-// from above the south-east corner of the plot, as an SVG. It is cheap because nothing is drawn twice: every block shows
-// three faces, each face is two triangles of one lattice, and of all the blocks over one triangle only the nearest is kept.
-// Small things (flowers, torches, carpets, chains) are left out; glass and leaves are drawn as if solid.
-//   sketch(plan) -> "<svg ...>...</svg>"   (a few KB; the plan is the one kept in D1, as the gallery builds it)
-import { build } from "../src/builder.js";
+// A small picture of a build for the owner's list (/admin/builds, worker/panel.js): the blocks that src/builder.js places for
+// the plan, seen from above the south-east corner of the plot and from the south, as an SVG. It is drawn in the owner's
+// browser (src/sketch-page.js), not in the Worker: a sculpture takes about 20 ms, twice the CPU a request gets on Workers Free.
+// Nothing is drawn twice: every block shows three faces, each face is two triangles of one lattice, and of all the blocks over
+// one triangle only the nearest is kept. Small things (flowers, torches, carpets, chains) are left out; glass and leaves are
+// drawn as if solid.
+//   sketch(plan) -> "<svg ...>...</svg>"   (about 20 KB; the plan as clean() in src/plan.js leaves it, as the gallery builds it)
+import { build } from "./builder.js";
 
 // Too small to read in a picture this size: drawn as air, so what stands behind them shows.
 const SMALL = /^(allium|azure_bluet|cornflower|dandelion|lily_of_the_valley|oxeye_daisy|poppy|pink_petals|fern|large_fern|short_grass|dead_bush|crimson_roots|crimson_fungus|nether_sprouts|seagrass|sugar_cane|sweet_berry_bush|cocoa|lily_pad|snow|end_rod|iron_chain|ladder|lantern|soul_lantern|flower_pot|campfire|lightning_rod|daruma|chochin_\w+|wa_andon|wa_bonsai)$|_carpet$|_pressure_plate$/;

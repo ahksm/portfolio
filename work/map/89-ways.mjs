@@ -508,9 +508,12 @@ function streets(map) {
   const south = ishidatami(461, 3.6);
   for (let z = 18; z <= 21; z += 1) for (let x = -3; x <= 6; x += 1) { unlamp(map, x, 49, z); const h = streetGround(map, x, z, 49); if (h !== null) pave(map, x, h, z, south(x, z, z - 17.6, x - 1)); }
   // The west street, from the landing past Montix and Sorevis to Kartext and the parkour: long pale stones across it with dark
-  // joints, as in an old town; a pale kerb, lamps on posts.
+  // joints, as in an old town; a pale kerb, lamps on posts. At its east end, from the stall of Smari on, it opens north into
+  // the square where the stones to the cinema leave it: people turn that corner, and its first lamp stood right in the turn -
+  // the way from Montix to the cinema went round it, through the gap behind the glass cases of Montix and the rice cakes.
+  const opens = (x, z) => x >= -8 && z <= -13;
   const west = street(map, WEST, { r: 1.6, stuff: slabs(["polished_andesite", "smooth_stone", "andesite", "polished_andesite"], patches({ cobbled_deepslate: 3, polished_deepslate: 1 }, 442), 441),
-    kerb: ["stone_bricks", "stone_brick_slab"], light: (m, x, h, z) => lampPost(m, x, h, z), every: 7, keep: (x, z) => x >= -17 && x <= -2 && z >= -12 && z <= 15, salt: 443 });
+    kerb: ["stone_bricks", "stone_brick_slab"], light: (m, x, h, z) => lampPost(m, x, h, z), every: 7, keep: (x, z) => x >= -17 && x <= -2 && z >= -12 && z <= 15, gap: opens, salt: 443 });
   // The east street, from the bridge past IronLab and Ayalito to the gate of the wood: a road of boards laid across, with a log
   // along each edge, the way people go to the wood; lamps on posts. North of z -8 is the yard of the mine gate, which keeps
   // its own ground.

@@ -2,7 +2,8 @@
 // (worker/admin.js), so nothing here is shown to whoever only knows the addresses.
 //   /admin              public: a button that makes the bot send the owner a fresh link to /admin/home (30 days). It answers
 //                       the same to anybody and sends at most one link a minute and ten a day, so it cannot be used to spam him.
-//   /admin/home         the sections, with counts
+//   /admin/home         the sections, with counts, and how much of today's free share of Workers AI is spent (worker/budget.js)
+//   /admin/pictures     the pictures of the Montix house, the same way (worker/pictures-admin.js)
 //   /admin/builds       every build of the AI builder (worker/builds.js), newest first, 50 a page: all, the general gallery,
 //                       18+, the ones taken down; search by words or nickname; take down (with a confirmation), move to 18+
 //                       and back, put back, delete for good; several at once. ?show=gallery|adult|hidden&q=…&page=…
@@ -12,6 +13,8 @@
 // The bot takes no updates (worker/admin.js), so the link comes as a message with a URL button, never as a webhook.
 import { DOOR, escape, link, page, ready, tables as made, telegram, when } from "./admin.js";
 import { MODEL, hide, move, purge, tables, unhide } from "./builds.js";
+import { FREE, LIMITS, spentToday, tomorrow } from "./budget.js";
+import { tables as pictureTables } from "./pictures.js";
 import { WATCH } from "./watch.js";
 
 const DAYS = 30; // how long a link of the panel works
@@ -31,7 +34,7 @@ const SAID = '<p class="card">Если вы владелец сайта, ссы�
 export async function door(request, env) {
   const url = new URL(request.url);
   if (request.method === "GET" || request.method === "HEAD") {
-    return page({ title: "Админка", body: '<p class="card">Здесь владелец сайта убирает постройки ИИ, меняет ники и решает, что попадёт в вотчлист. Вход по ссылке, которую бот присылает ему в Telegram.</p>' + DOOR });
+    return page({ title: "Админка", body: '<p class="card">Здесь владелец сайта убирает постройки и картины ИИ, меняет ники и решает, что попадёт в вотчлист. Вход по ссылке, которую бот присылает ему в Telegram.</p>' + DOOR });
   }
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
   if (request.headers.get("Origin") !== url.origin) return new Response(null, { status: 403 });
@@ -61,7 +64,8 @@ export async function door(request, env) {
 
 // ---------- The look of the lists ----------
 
-const STYLE = `
+// Shared with the owner's list of pictures (worker/pictures-admin.js).
+export const STYLE = `
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .tabs a { flex: 1 1 auto; text-align: center; text-decoration: none; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .tabs a[aria-current] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
@@ -93,7 +97,7 @@ button.plain { background: transparent; color: var(--fg); border: 1px solid var(
 .chosen li .muted { display: block; text-align: left; }
 `;
 // Ticks for several at once; the bar with what can be done to them shows when one is ticked.
-const BULK = `const boxes = [...document.querySelectorAll('input[form="bulk"]')], bar = document.getElementById("bulkbar"), count = document.getElementById("picked");
+export const BULK = `const boxes = [...document.querySelectorAll('input[form="bulk"]')], bar = document.getElementById("bulkbar"), count = document.getElementById("picked");
 const update = () => { const n = boxes.filter((box) => box.checked).length; count.textContent = "Отмечено: " + n; bar.hidden = n === 0; };
 for (const box of boxes) box.addEventListener("change", update);
 const all = document.getElementById("all");
@@ -204,19 +208,36 @@ async function confirm(env, signed, act, chosen) {
   };
 }
 
+// Today's free share of Workers AI by what spent it (worker/budget.js): estimates, rounded.
+const KINDS = { talk: "жители", nick: "ники", builds: "постройки", pictures: "картинки" };
+const AT = new Intl.DateTimeFormat("ru", { timeZone: "Asia/Tashkent", hour: "2-digit", minute: "2-digit" });
+const neurons = (n) => Math.round(n).toLocaleString("ru").replace(/\s/g, "\u00a0");
+export function budgetNote({ total, kinds, out }) {
+  const parts = Object.entries(KINDS).map(([kind, name]) => `${name} ${neurons(kinds[kind] ?? 0)}`).join(", ");
+  // What has stopped asking Workers AI today (worker/budget.js LIMITS), so that a quiet villager is no surprise.
+  const until = AT.format(tomorrow());
+  const spent = out ? `<br><span class="bad">Бесплатная доля на сегодня кончилась: ИИ Cloudflare отвечает отказом до ${until}.</span>`
+    : total >= LIMITS.pictures ? `<br><span class="bad">До ${until} ИИ Cloudflare больше не спрашивается: ни жителями, ни для картин.</span>`
+      : total >= LIMITS.others ? `<br><span class="muted">До ${until} жители, ники и постройки обходятся без ИИ Cloudflare: остаток оставлен для картин.</span>` : "";
+  return `<p class="card">ИИ сегодня: ~${neurons(total)} из ${neurons(FREE)} нейронов: ${parts}.${spent}</p>`;
+}
+
 export const pages = {
   home: {
     async show(env, signed) {
-      await Promise.all([tables(env.DB), made(env, WATCH)]);
-      const [builds, waiting, players, records] = await Promise.all([
+      await Promise.all([tables(env.DB), made(env, WATCH), pictureTables(env)]);
+      const [builds, waiting, players, records, pictures, ai] = await Promise.all([
         env.DB.prepare("SELECT COALESCE(SUM(removed IS NULL AND adult = 0), 0) AS gallery, COALESCE(SUM(removed IS NULL AND adult = 1), 0) AS adult, COALESCE(SUM(removed IS NOT NULL), 0) AS hidden FROM builds").first(),
         env.DB.prepare("SELECT COUNT(*) AS n FROM watch_suggestions WHERE status = 'pending'").first(),
         env.DB.prepare("SELECT COUNT(*) AS n FROM players").first().catch(() => null),
-        env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(hidden = 0), 0) AS shown FROM recordings").first().catch(() => null) // made on /admin/music (worker/music.js)
+        env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(hidden = 0), 0) AS shown FROM recordings").first().catch(() => null), // made on /admin/music (worker/music.js)
+        env.DB.prepare("SELECT COALESCE(SUM(removed IS NULL AND adult = 0), 0) AS gallery, COALESCE(SUM(removed IS NULL AND adult = 1), 0) AS adult, COALESCE(SUM(removed IS NOT NULL), 0) AS hidden FROM pictures").first(),
+        spentToday(env) // worker/budget.js
       ]);
       const go = (action) => link(env, action, {}, { until: signed.until });
       const rows = [
         [await go("builds"), "Постройки ИИ", `в галерее ${builds.gallery}, 18+ ${builds.adult}, скрыто ${builds.hidden}`],
+        [await go("pictures"), "Картины ИИ", `в галерее ${pictures.gallery}, 18+ ${pictures.adult}, скрыто ${pictures.hidden}`],
         [await go("music"), "Мои записи", records?.n ? `в плеере ${records.shown} из ${records.n}` : "загрузить"],
         [await go("players"), "Ники игроков", players ? `всего ${players.n}` : ""],
         [await go("nicks"), "Разобрать ники ИИ", ""],
@@ -224,7 +245,7 @@ export const pages = {
       ];
       return {
         title: "Админка",
-        body: `<div class="card"><ul>${rows.map(([href, name, note]) => `<li><a href="${escape(href)}">${name}</a><span class="muted">${escape(note)}</span></li>`).join("")}</ul></div>`
+        body: budgetNote(ai) + `<div class="card"><ul>${rows.map(([href, name, note]) => `<li><a href="${escape(href)}">${name}</a><span class="muted">${escape(note)}</span></li>`).join("")}</ul></div>`
           + `<p class="muted">Эта ссылка работает до ${escape(when(signed.until * 1000))}. Новую пришлёт бот: кнопка на странице akasymov.com/admin или «Все постройки» под сообщением о постройке.</p>`
       };
     }

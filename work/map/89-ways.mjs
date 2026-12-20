@@ -17,45 +17,100 @@ const patches = (weights, salt) => {
     return list[0][0];
   };
 };
-// Every column within r of a line through [x, z] points, with its distance to the line.
+// Every column within r of a line through [x, z] points: [x, z, distance to the line, how far along it, which side (+ left)].
 function band(points, r) {
   const cells = new Map();
+  let from = 0;
   for (let i = 0; i + 1 < points.length; i += 1) {
-    const [[x0, z0], [x1, z1]] = [points[i], points[i + 1]], dx = x1 - x0, dz = z1 - z0;
+    const [[x0, z0], [x1, z1]] = [points[i], points[i + 1]], dx = x1 - x0, dz = z1 - z0, long = Math.hypot(dx, dz) || 1;
     for (let x = Math.floor(Math.min(x0, x1) - r); x <= Math.max(x0, x1) + r; x += 1) for (let z = Math.floor(Math.min(z0, z1) - r); z <= Math.max(z0, z1) + r; z += 1) {
-      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - x0 - t * dx, z - z0 - t * dz);
-      if (d <= r && !(cells.get(`${x},${z}`) <= d)) cells.set(`${x},${z}`, d);
+      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (long * long))), d = Math.hypot(x - x0 - t * dx, z - z0 - t * dz);
+      const side = Math.sign((x - x0) * dz - (z - z0) * dx) || 1;
+      if (d <= r && !(cells.get(`${x},${z}`)?.[2] <= d)) cells.set(`${x},${z}`, [x, z, d, from + t * long, side * d]);
     }
+    from += long;
   }
-  return [...cells].map(([k, d]) => [...k.split(",").map(Number), d]);
+  return [...cells.values()];
 }
 // Ground at y with room over it to walk; what grows on it goes.
 const open = (map, x, y, z) => GROUND.test(map.name(x, y, z) ?? "") && [1, 2].every((h) => !map.name(x, y + h, z) || SOFT.test(map.name(x, y + h, z)));
+// The ground of a column near y, or null where a house or a thing stands.
+const ground = (map, x, z, y) => [y, y - 1, y + 1].find((h) => open(map, x, h, z)) ?? null;
 const lay = (map, x, y, z, state) => { map.set(x, y, z, state); if (SOFT.test(map.name(x, y + 1, z) ?? "")) map.set(x, y + 1, z, null); };
+// Swept: no snow on it. Over y 52 the world keeps only what says so bare (src/world.js), so the stone says warm=true there.
+const pave = (map, x, y, z, state) => { lay(map, x, y, z, y < 53 ? state : /\]$/.test(state) ? state.replace(/\]$/, ",warm=true]") : `${state}[warm=true]`); map.sweep(x, z); };
 const PETALS = ["north", "east", "south", "west"];
 const petals = (x, z, salt) => `pink_petals[flower_amount=${1 + Math.floor(chance(x, 3, z, salt) * 4)},facing=${PETALS[Math.floor(chance(x, 4, z, salt) * 4)]}]`;
 // A stone lantern of the garden's kind (87-garden.mjs): a post of wall and the head with the light.
 const toro = (map, x, y, z) => { map.set(x, y, z, "andesite_wall"); map.set(x, y + 1, z, "toro_head"); };
+// Things beside a way go only where nothing stands yet; a mistake in a list of places stops the build.
+const free = (map, x, y, z, high = 2) => { for (let h = 0; h < high; h += 1) if (map.name(x, y + h, z) && !SOFT.test(map.name(x, y + h, z))) return false; return true; };
+const room = (map, x, z, y, what, high = 2) => {
+  const h = ground(map, x, z, y);
+  if (h === null || !free(map, x, h + 1, z, high)) throw new Error(`no room for ${what} at ${x}, ${z}: ${h === null ? "no ground" : `${map.name(x, h + 1, z)}, ${map.name(x, h + 2, z)}`}`);
+  return h + 1;
+};
+
+// Stepping stones: flat stones one after another, now a little to the left, now to the right, snow between them.
+// stone(x, y, z) is the stone of a place; keep(x, z) says where the way may be laid; on the snow beside it petals may lie.
+function stepping(map, points, y, { stone, keep = () => true, every = 1.7, size = 0.95, petal = 0, salt = 0 }) {
+  for (const [x, z, d, t, s] of band(points, 2.2)) {
+    if (!keep(x, z)) continue;
+    const h = ground(map, x, z, y);
+    if (h === null) continue;
+    const k = Math.round(t / every), off = (k % 2 ? 0.55 : -0.55) + (chance(k, 7, 0, salt) - 0.5) * 0.4;
+    if (Math.hypot(t - k * every, s - off) < size + (chance(x, h, z, salt) - 0.5) * 0.3) pave(map, x, h, z, stone(x, h, z));
+    else if (petal && d > 1 && chance(x, 5, z, salt + 1) < petal && map.name(x, h, z) === "grass_block") { map.set(x, h, z, "snow_block"); map.set(x, h + 1, z, petals(x, z, salt + 2)); }
+  }
+}
+
+// A trodden path: swept in the middle, frayed into the snow at its edges, where moss and stones show through.
+// stuff(x, y, z) is the ground of a place; r is half the width; keep(x, z) says where it may be laid.
+function trail(map, points, y, r, { stuff, edge = stuff, keep = () => true, salt = 0 }) {
+  for (const [x, z, d] of band(points, r + 0.7)) {
+    if (!keep(x, z)) continue;
+    const h = ground(map, x, z, y);
+    if (h === null) continue;
+    const fray = chance(x, 9, z, salt);
+    if (d <= r - 0.3) pave(map, x, h, z, stuff(x, h, z));
+    else if (fray < (r + 0.7 - d) / 1.2) pave(map, x, h, z, (d > r ? edge : stuff)(x, h, z));
+  }
+}
 
 export default function ways(map) {
   cinema(map);
+  alley(map);
+  lane(map);
   range(map);
   genesis(map);
   wood(map);
   parkour(map);
 }
 
-// ---- West from the way to the club: stepping stones in the snow towards the cinema ----
-// Big flat stones in a row, smaller ones beside them, snow between, cherry petals blown onto the snow at the edges.
-// It ends at the booth (x -8), where the cinema's own approach begins.
+// ---- West from the way to the club, the cinema: stepping stones in the snow, stone lanterns at the turns ----
+// From the street to the booth, then between the back of the sweet wine stall and the bank up to the cinema's door. The yard
+// of the booth (x -12..-8, z -28..-23) and what is north of z -33 are the cinema's own (89-cinema.mjs).
 function cinema(map) {
-  const y = 49, stone = patches({ polished_andesite: 4, smooth_stone: 2, andesite: 2, stone: 1 }, 401);
-  for (const [x, z, d] of band([[-2, -26], [-7, -26]], 2.2)) {
-    if (x > -2 || x < -7 || !open(map, x, y, z)) continue;
-    const r = chance(x, 0, z, 402);
-    if (d <= 0.5 || (d <= 1.2 && r < 0.4)) { lay(map, x, y, z, stone(x, y, z)); map.sweep(x, z); }
-    else if (d > 1.2 && r < 0.35 && map.name(x, y, z) === "grass_block") { map.set(x, y, z, "snow_block"); map.set(x, y + 1, z, petals(x, z, 403)); }
-  }
+  const stone = patches({ polished_andesite: 5, smooth_stone: 2, andesite: 2 }, 401), booth = (x, z) => !(x >= -12 && x <= -8 && z >= -28 && z <= -23);
+  stepping(map, [[-1.6, -25.8], [-7.4, -26.6]], 49, { stone, keep: (x, z) => x <= -2 && x >= -7 && booth(x, z), petal: 0.3, salt: 402 });
+  stepping(map, [[-10.6, -28.4], [-11, -32.6]], 49, { stone, keep: (x, z) => z >= -32 && booth(x, z), every: 1.6, petal: 0.25, salt: 404 });
+  // Lanterns at the corners, out of the way: where the path leaves the street, and on the bank across from the stall's back.
+  for (const [x, z] of [[-3, -28], [-14, -30]]) toro(map, x, room(map, x, z, 49, "a lantern"), z);
+}
+
+// ---- From the street to the gate of the snowball range: a trodden earth path under the crown of the New Year tree ----
+// Earth and path blocks, swept, frayed into the snow where moss shows; a bench in the bay facing the tree.
+function alley(map) {
+  const stuff = patches({ dirt_path: 4, coarse_dirt: 3, packed_mud: 2, gravel: 1 }, 431), edge = patches({ moss_block: 2, coarse_dirt: 2, mossy_cobblestone: 1 }, 432);
+  trail(map, [[4.5, -27.2], [7.6, -29.2], [8, -33], [8.3, -35.4], [9, -36.4]], 49, 1.3, { stuff, edge, keep: (x, z) => x >= 4 && z <= -27 && z >= -36, salt: 433 });
+  bench(map, [10, room(map, 10, -32, 49, "the bench"), -32], [11, -32], "north");
+}
+
+// ---- The street on the west, from Montix past Sorevis to Kartext and the parkour: a lane shovelled through the snow ----
+// Old stones of every kind, the lane swinging a little from side to side, snow banked at its ragged edges.
+function lane(map) {
+  const stuff = patches({ polished_andesite: 3, andesite: 3, cobblestone: 2, stone: 1, gravel: 1 }, 441), edge = patches({ mossy_cobblestone: 3, cobblestone: 1, moss_block: 1 }, 442);
+  trail(map, [[-13.5, -9.5], [-13.9, -4], [-13.2, 2], [-13.7, 8], [-13.3, 14.6]], 49, 1.35, { stuff, edge, keep: (x, z) => x >= -16 && x <= -11 && z >= -10 && z <= 15, salt: 443 });
 }
 
 // ---- To the snowball range: the boardwalk on the rim behind the club ----
@@ -114,7 +169,11 @@ function wood(map) {
   for (const [x, y, z] of [[16, 52, 17], [16, 53, 17], [16, 52, 20], [16, 53, 20], [16, 52, 21]]) if (map.name(x, y, z) && !/leaf_litter/.test(map.name(x, y, z))) throw new Error(`the path is not free at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`);
 }
 
-// ---- The steps up to the parkour: the crown of a bush hung over them at head height ----
+// ---- The steps up to the parkour: the crown of a bush hung over them at head height; lanterns on the low wall beside them ----
 function parkour(map) {
   for (const x of [-19, -18]) for (const y of [53, 54]) if (/_leaves$/.test(map.name(x, y, 15) ?? "")) map.set(x, y, 15, null);
+  for (const [x, y, z] of [[-17, 53, 18], [-20, 54, 18]]) {
+    if (map.name(x, y, z) || !map.name(x, y - 1, z)) throw new Error(`no wall for a lantern at ${x}, ${y}, ${z}`);
+    map.set(x, y, z, "lantern");
+  }
 }

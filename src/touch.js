@@ -109,7 +109,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
 
   // A button of the top row. It answers to the click, because only then an iPhone shows its keyboard.
   function press(name, fn) {
-    const node = button(`small ${name}`, labels[name]), face = document.createElement("span");
+    const node = button(`small touch-${name}`, labels[name]), face = document.createElement("span");
     face.style.setProperty("--normal", drawButton(name, "up"));
     face.style.setProperty("--pressed", drawButton(name, "down"));
     node.append(face);

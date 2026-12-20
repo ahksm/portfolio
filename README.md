@@ -249,15 +249,19 @@ ask `/api/scores?adult=1`. `shown()` in `worker/players.js` is the one place tha
 
 What can be sat on is decided in one place, `SEATS` in `src/seats.js`, by the name of the block: cushions (`cushion_*`,
 the cinema's `cushion_cinema` and `cushion_cinema_low` among them), stools, chairs, sofas and benches, and a flat stair
-that stands as a bench (something behind it to lean on is not needed, a roof or a flight of steps is left out). In the
-cinema (`CINEMA.box` in `src/places.js`) every seat and flat stair faces the screen. `[seat=true]` on a stair or a slab
-makes it a seat, `[seat=false]` takes one away. `src/features/sit.js` sits down on a right click or a tap; Shift, Space or
-the button "Stand Up" gets up. After a change of the map `node work/check-seats.mjs` counts the seats by place and must
-end with "0 seats that are not right" (a block in the sitter's body, or nowhere to stand up); `--all` lists every seat.
+that stands as a bench on a floor: a whole block under it, a floor before it that goes on beside the legs, nothing but
+air, a carpet or a table top where the legs go (a lower slab there makes it the edge of a roof or an awning), and no
+flight of steps. In the cinema (`CINEMA.box` in `src/places.js`) every seat from which the screen can be seen faces the
+screen; the cashier's stool behind the lobby wall faces the desk. `[seat=true]` on a stair or a slab makes it a seat,
+`[seat=false]` takes one away. `src/features/sit.js` sits down on a right click or a tap, within reach and no higher than a
+step above the feet; Shift, Space or the button "Stand Up" gets up. After a change of the map `node work/check-seats.mjs`
+counts the seats by place and must end with "0 seats that are not right" (a block in the sitter's body, or nowhere to
+stand up); `--all` lists every seat. It does not see the presents of `PRESENTS`: a chest before a seat takes it away.
 
 F5 changes the view as in the game: from the eyes, from behind, from the front (`src/features/view.js`, with the body of
-the visitor and its skin; the camera comes closer where a wall is in between). On a phone the camera button at the top
-does the same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads the page as usual.
+the visitor and its skin; the camera comes closer where a wall is in between, and where there is no room at all, on a
+bench against a wall, it looks at the player from a side with room). On a phone the camera button at the top does the
+same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads the page as usual.
 
 ## The glass cases
 

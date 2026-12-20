@@ -17,6 +17,9 @@ const TEXT = {
   taken: { en: "Somebody is sitting there", ru: "Здесь уже кто-то сидит" }
 };
 const REACH = 5; // blocks from the eyes, as for everything one uses with a hand (interact.js)
+// How far a seat may be above or below the feet: a chair a step up, a bench down a few steps. A shelf or a beam over the
+// head is not sat on from the floor, though the hand reaches it.
+const RISE = 1.3, DROP = 3;
 const TOUCH_REACH = 6; // a finger points from further away, but nobody sits down from across the room
 const HINTED = "voxelSatHint"; // sessionStorage: the hint about getting up is told once a visit
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -31,16 +34,19 @@ export function sit(game) {
   // The same block keeps the same target, so that its name is shown once while one looks at it (main.js point()).
   const known = new Map(); // "x,y,z" -> { state, target }
   const label = () => pick(game.isTouch ? TEXT.sit : TEXT.sitMouse);
+  const within = (seat) => seat.feet[1] - player.pos.y < RISE && player.pos.y - seat.feet[1] < DROP;
   interact.addKind(({ x, y, z }) => {
     const id = `${x},${y},${z}`, state = world.stateAt(x, y, z);
     let entry = known.get(id);
     if (!entry || entry.state !== state) {
       const seat = seatAt(world, x, y, z);
-      entry = { state, target: seat ? { reach: REACH, button: 2, label, use: (found) => sitDown(x, y, z, found) } : null };
+      entry = { state, seat, target: seat ? { reach: REACH, button: 2, label, use: (found) => sitDown(x, y, z, found) } : null };
       if (known.size > 4000) known.clear();
       known.set(id, entry);
     }
-    return entry.target;
+    // In the cart, by the fire or in bed nothing is offered: those come first (sitDown).
+    if (player.vehicle && player.vehicle !== seated?.vehicle) return null;
+    return entry.seat && within(entry.seat) ? entry.target : null;
   });
 
   const lookNow = () => (player.touchActive ? { yaw: player.yaw, pitch: player.pitch } : { yaw: camera.rotation.y, pitch: camera.rotation.x });
@@ -59,7 +65,7 @@ export function sit(game) {
     if (game.isTouch && (found?.distance ?? 0) > TOUCH_REACH) { gui.actionBar(pick(TEXT.closer)); return; }
     if (seated && seated.at.join() === [x, y, z].join()) return;
     const place = seatAt(world, x, y, z, lookNow().yaw);
-    if (!place) return;
+    if (!place || !within(place)) return;
     if (someoneOn(place.feet)) { gui.actionBar(pick(TEXT.taken)); return; }
 
     const from = seated?.from ?? player.pos.clone();

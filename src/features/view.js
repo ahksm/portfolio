@@ -1,7 +1,9 @@
 // F5 as in the game: from the eyes, from behind the player, from in front of them, and back to the eyes. Seen from outside,
 // the player has a body: a blocky islander of this site's own, in a winter haori and a red scarf, who walks, sneaks, sits,
 // glides and holds what is in the hand. The camera stays four blocks off and comes closer where a wall is between, so it
-// is never inside a block. The view is kept for the visit; on a phone the camera button at the top does the same.
+// is never inside a block; where there is no room at all behind the head (a bench against a wall), it looks for a side
+// with room, over the shoulder or from above, and looks at the player from there. The view is kept for the visit; on a
+// phone the camera button at the top does the same.
 // F1 hides the HUD and the hand, as in the game.
 import * as THREE from "three";
 import { pick } from "../lang.js";
@@ -9,7 +11,12 @@ import { pick } from "../lang.js";
 const VIEWS = ["first", "back", "front"];
 const KEY = "voxelView"; // sessionStorage: the same tab, reloads included
 const DISTANCE = 4; // blocks, as in the game
-const OPAQUE = /^screen_|(^|_)sign(_\d+)?$/; // walked through (world.js PASSABLE), but not seen through
+// Walked through (world.js PASSABLE), but not seen through: the camera stays out of a screen, a sign, a cushion or a curtain.
+const OPAQUE = /^screen_|(^|_)sign(_\d+)?$|^cushion|banner|^board|noren/;
+const NEED = 1.5; // with less room than this straight behind (or before) the head the camera looks for a better side
+const NEAR = 2.6; // how far it goes off to a side: further off, the backs of seats and the rails hide a body in a room
+// The sides it tries: [turn to the left or right, rise], in radians off the straight way.
+const SIDES = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].flatMap((yaw) => [0, 0.5, 1].map((rise) => [yaw, rise])).filter(([yaw, rise]) => yaw || rise);
 const TEXT = { back: { en: "View from behind", ru: "Вид сзади" }, front: { en: "View from the front", ru: "Вид спереди" }, first: { en: "First person", ru: "Вид от первого лица" } };
 
 export function view(game) {
@@ -24,6 +31,9 @@ export function view(game) {
     mode = (next + VIEWS.length) % VIEWS.length;
     try { sessionStorage.setItem(KEY, VIEWS[mode]); } catch { /* private mode */ }
     far = 0.5; // it comes out from the head, not through what stood there before
+    turn = null; settle = 0;
+    spot.copy(camera.position);
+    document.body.classList.remove("view-side");
     mark();
     gui.showItemName(pick(TEXT[VIEWS[mode]]));
   }
@@ -46,40 +56,92 @@ export function view(game) {
   }
   // How far the camera may go from the eyes along a direction: eight rays from the corners of a small box around the
   // eyes, as the game does, so that the near edge of the picture never cuts into a wall. The corners keep no room of
-  // their own: a teapot a finger below the eyes would pull the camera into the head.
-  const way = new THREE.Vector3();
-  function room(eye, direction, most) {
+  // their own: a teapot a finger below the eyes would pull the camera into the head. rays: 1 for a quick guess.
+  function room(eye, direction, most, rays = 9) {
     let free = most;
-    for (let i = 0; i < 9; i += 1) {
-      const corner = i < 8, ox = corner ? (i & 1 ? 1 : -1) * 0.1 : 0, oy = corner ? (i & 2 ? 1 : -1) * 0.1 : 0, oz = corner ? (i & 4 ? 1 : -1) * 0.1 : 0;
+    for (let i = 0; i < rays; i += 1) {
+      const corner = i < 8 && rays > 1, ox = corner ? (i & 1 ? 1 : -1) * 0.1 : 0, oy = corner ? (i & 2 ? 1 : -1) * 0.1 : 0, oz = corner ? (i & 4 ? 1 : -1) * 0.1 : 0;
       for (let t = 0.05; t < free + 0.2; t += 0.05) {
         if (inBlock(eye.x + ox + direction.x * t, eye.y + oy + direction.y * t, eye.z + oz + direction.z * t, corner ? 0 : 0.06)) { free = Math.max(0, t - 0.2); break; }
       }
     }
     return free;
   }
+  const gaze = new THREE.Vector3(), straight = new THREE.Vector3(), way = new THREE.Vector3(), want = new THREE.Vector3(), aim = new THREE.Vector3();
+  const spot = new THREE.Vector3(), turned = new THREE.Quaternion(), mirror = new THREE.Euler(0, 0, 0, "YXZ");
+  // A side off the straight way: turned round the upright by yaw, and raised.
+  function sideOf(base, [yaw, rise], out) {
+    const heading = Math.atan2(base.x, base.z) + yaw, tilt = Math.min(1.45, Math.asin(Math.max(-1, Math.min(1, base.y))) + rise);
+    return out.set(Math.cos(tilt) * Math.sin(heading), Math.sin(tilt), Math.cos(tilt) * Math.cos(heading));
+  }
+  // The side with the most room, the nearer to the straight way the better; the one in use stays unless another is
+  // clearly better, so that the camera does not hop from shoulder to shoulder. null: none is worth leaving the straight way.
+  const probe = new THREE.Vector3();
+  function bestSide(eye, ahead) {
+    let best = null, mine = null;
+    for (const side of SIDES) {
+      // One ray first; the eight of the corners only for a side that could win (they find the post the middle one misses).
+      const cost = 0.35 * Math.abs(side[0]) + 0.3 * side[1];
+      if (side !== turn && best && room(eye, sideOf(straight, side, probe), NEAR, 1) - cost <= best.score) continue;
+      const free = room(eye, sideOf(straight, side, probe), NEAR), score = free - cost;
+      if (side === turn) mine = { side, free, score };
+      if (!best || score > best.score) best = { side, free, score };
+    }
+    if (mine && mine.score > best.score - 0.4 && mine.free > 1.2) return mine.side;
+    return best && best.free > Math.max(1.2, ahead + 0.5) ? best.side : null;
+  }
   // Called by main.js after the player has moved and before anything is drawn: the camera to draw from, or null for the
   // eyes. The body is posed here as well, so that it is drawn where the camera sees it in the same picture.
-  let placed = false;
+  let placed = false, turn = null, search = 0, settle = 0;
   function place(delta) {
     placed = true;
-    if (!mode || camera.fov < 66) { hide(); return null; } // a telescope is looked through
+    if (!mode || camera.fov < 66) { hide(); turn = null; document.body.classList.remove("view-side"); return null; } // a telescope is looked through
     camera.updateMatrixWorld();
-    camera.getWorldDirection(way);
-    const back = mode === 1 ? -1 : 1;
-    way.multiplyScalar(back);
-    const free = room(camera.position, way, DISTANCE);
-    far = free < far ? free : Math.min(free, far + delta * 10);
-    shot.position.copy(camera.position).addScaledVector(way, far);
-    if (mode === 1) shot.quaternion.copy(camera.quaternion);
-    else { const e = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ"); shot.rotation.set(-e.x, e.y + Math.PI, 0, "YXZ"); }
+    const eye = camera.position;
+    camera.getWorldDirection(gaze);
+    straight.copy(gaze).multiplyScalar(mode === 1 ? -1 : 1);
+    const ahead = room(eye, straight, DISTANCE);
+    far = ahead < far ? ahead : Math.min(ahead, far + delta * 10);
+    // No room straight behind: a side with room, looked for a few times a second.
+    const before = turn;
+    if (ahead >= NEED) { turn = null; search = 0; } else if ((search -= delta) <= 0) { search = 0.15; turn = bestSide(eye, ahead); }
+    if (turn !== before) settle = 0.35;
+    if (turn) {
+      sideOf(straight, turn, way);
+      want.copy(eye).addScaledVector(way, room(eye, way, NEAR));
+      // From the side the camera looks at the player: a little ahead of the head, so that the body is in the picture
+      // (less ahead on an upright phone, whose picture is narrow).
+      aim.copy(eye).addScaledVector(gaze, mode === 1 ? 0.9 * Math.min(1, camera.aspect) : 0.3);
+      aim.y -= 0.35;
+    } else want.copy(eye).addScaledVector(straight, far);
+    // After a change of side it glides there; on the straight way it follows the eyes at once.
+    const k = settle > 0 ? Math.min(1, delta * 10) : 1;
+    settle -= delta;
+    spot.lerp(want, k);
+    // Never inside a block: whatever the glide passes, the camera stays on a free line from the eyes.
+    const length = spot.distanceTo(eye);
+    if (length > 0.01) {
+      way.subVectors(spot, eye).divideScalar(length);
+      const free = room(eye, way, length);
+      if (free < length) spot.copy(eye).addScaledVector(way, free);
+    }
+    shot.position.copy(spot);
+    if (turn) shot.lookAt(aim);
+    else if (mode === 1) shot.quaternion.copy(camera.quaternion);
+    else { mirror.setFromQuaternion(camera.quaternion, "YXZ"); shot.rotation.set(-mirror.x, mirror.y + Math.PI, 0, "YXZ"); }
+    if (k < 1) { turned.copy(shot.quaternion); shot.quaternion.copy(prior).slerp(turned, k); }
+    prior.copy(shot.quaternion);
     if (shot.fov !== camera.fov || shot.aspect !== camera.aspect) { shot.fov = camera.fov; shot.aspect = camera.aspect; shot.updateProjectionMatrix(); }
     shot.updateMatrixWorld();
+    // From a side the crosshair would point at the player, not where the eyes look.
+    document.body.classList.toggle("view-side", Boolean(turn));
     // Too close, the back of the head would fill the picture, the face from a little further; a spectator has no body,
     // and the one asleep is not shown in bed.
-    if (far > (mode === 1 ? 1 : 0.6) && !player.noclip && !player.vehicle?.hide) pose(delta); else hide();
+    const off = spot.distanceTo(eye);
+    if (off > (mode === 1 || turn ? 1 : 0.6) && !player.noclip && !player.vehicle?.hide) pose(delta); else hide();
     return shot;
   }
+  const prior = new THREE.Quaternion(); // the turn of the camera in the last picture
 
   // ---- Keys: F5 changes the view while one plays; on the title screen and in menus the browser may reload ----
 

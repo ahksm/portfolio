@@ -3,9 +3,10 @@
 // Furniture counts by the name of its model (work/map/01-*.mjs and the models a map file defines): the table below. A new
 // kind of seat is one more line here, or a name with seat, chair, armchair, sofa, couch, bench, pew, zabuton or stool in
 // it; every cushion_ is one, so the seats of the cinema (cushion_cinema) count whatever the room becomes. Stairs are a seat
-// only where they stand as a bench: the low side free for the legs, nothing one could step onto behind them, and not one
-// step of a flight; in the cinema every flat stair is a seat. A map file can say it outright with [seat=true] or
-// [seat=false] on a stair or a slab.
+// only where they stand as a bench on a floor: a whole block under them, a floor before them that one could stand on,
+// the low side free for the legs, nothing one could step onto behind them, and not one step of a flight or a roof. A map
+// file can say it outright with [seat=true] or [seat=false] on a stair or a slab. In the cinema every seat from which the
+// screen can be seen faces the screen.
 import { CINEMA } from "./places.js";
 
 // face: "model" looks where the model looks ([facing], south without one); "stairs" away from the high back of a stair;
@@ -41,23 +42,62 @@ const isFocus = (world, x, y, z) => {
 };
 const flat = (props) => (props.half ?? "bottom") === "bottom" && (props.shape ?? "straight") === "straight";
 
+// Nothing in the way of a body there: air, or what one walks through or over (a carpet, a flower).
+const open = (world, x, y, z) => !world.solidAt(x, y, z) || topOf(world.boxesAt(x, y, z) ?? FULL) <= -0.3;
 // A place a foot would go on: solid, not higher than a block (no fence), with room for a body above it.
 function step(world, x, y, z) {
   if (!world.solidAt(x, y, z)) return false;
   const top = topOf(world.boxesAt(x, y, z) ?? FULL);
-  return top > -0.05 && top <= 0.55 && !world.solidAt(x, y + 1, z) && !world.solidAt(x, y + 2, z);
+  return top > -0.05 && top <= 0.55 && open(world, x, y + 1, z) && open(world, x, y + 2, z);
 }
-// Whether a stair is meant to be sat on: it stands on something, the legs have room before it, and it is no step of a
-// flight or a slope: the next step is not behind it and up, nor a landing level with it, nor is the step before it lower down in front.
+// The top of a block one can stand or put a bench on: a whole block, or one whose top is whole and level with a block's
+// (an upper slab, a stair turned over). Not a lamp, a plaque or a lower slab, and not a stair standing the right way up:
+// that is a flight, or a roof.
+function floor(world, x, y, z) {
+  if (!world.solidAt(x, y, z)) return false;
+  const boxes = world.boxesAt(x, y, z);
+  if (!boxes) return true;
+  if (/_stairs$/.test(world.nameAt(x, y, z) ?? "") && world.propsAt(x, y, z).half !== "top") return false;
+  return boxes.some(([x0, , z0, x1, y1, z1]) => y1 >= 0.45 && x0 <= -0.45 && x1 >= 0.45 && z0 <= -0.45 && z1 >= 0.45);
+}
+// Where the legs go: free, or under a table top (an upper slab, a stair turned over, a table). Not a lower slab before the
+// stair (with it the stair is the edge of a roof or an awning), a fence or a wall.
+function legRoom(world, x, y, z) {
+  if (open(world, x, y, z) || isFocus(world, x, y, z)) return true;
+  const props = world.propsAt(x, y, z);
+  return props.half === "top" || props.type === "top";
+}
+// Whether a stair is meant to be sat on: it stands on a whole block, the legs have room before it over a floor that is
+// more than a ledge, and it is no step of a flight or a slope: the next step is not behind it and up, nor a landing level
+// with it, nor is the step before it lower down in front.
 function bench(world, x, y, z, props) {
   const [bx, bz] = DIRS[props.facing ?? "north"], fx = x - bx, fz = z - bz;
-  if (!world.solidAt(x, y - 1, z)) return false;
-  if (world.solidAt(fx, y, fz) && !world.boxesAt(fx, y, fz)) return false; // the legs into a wall
-  if (!world.solidAt(fx, y, fz) && !world.solidAt(fx, y - 1, fz)) return false; // nothing under the feet: the eaves of a roof
+  if (!floor(world, x, y - 1, z) || !legRoom(world, fx, y, fz) || !floor(world, fx, y - 1, fz)) return false;
+  if (world.solidAt(fx, y + 1, fz) && !world.boxesAt(fx, y + 1, fz)) return false; // no room to stand before it
+  // The floor before it goes on beside the legs or further ahead (a half slab there is a step up): a ledge of one block
+  // on a roof does not.
+  const halfStep = (cx, cz) => /_slab$/.test(world.nameAt(cx, y, cz) ?? "") && (world.propsAt(cx, y, cz).type ?? "bottom") === "bottom";
+  const stand = (cx, cz) => ((floor(world, cx, y - 1, cz) && legRoom(world, cx, y, cz)) || halfStep(cx, cz)) && open(world, cx, y + 1, cz);
+  if (!stand(fx - bz, fz + bx) && !stand(fx + bz, fz - bx) && !stand(fx - bx, fz - bz)) return false;
   if (step(world, x + bx, y + 1, z + bz) || step(world, x + bx, y, z + bz)) return false;
   // Rows of the same stair one above the other are a flight or a roof, whatever is over them.
   const same = (cx, cy, cz) => /_stairs$/.test(world.nameAt(cx, cy, cz) ?? "") && (world.propsAt(cx, cy, cz).facing ?? "north") === (props.facing ?? "north");
   return !same(fx, y - 1, fz) && !same(x + bx, y + 1, z + bz);
+}
+// Whether the screen of the cinema can be seen from the eyes of one who sits there: no whole block that light does not
+// pass on the line between (glass and panes do not count). The cashier's stool behind the lobby wall is a stool, not a seat
+// in the hall.
+const CLEAR = /glass|_pane$|_bars$/;
+function seesScreen(world, [ex, ey, ez]) {
+  const [sx, sy, sz] = CINEMA.screen.at, length = Math.hypot(sx - ex, sy - ey, sz - ez), count = Math.ceil(length / 0.2);
+  for (let i = 1; i < count - 2; i += 1) {
+    const t = i / count, px = ex + (sx - ex) * t, py = ey + (sy - ey) * t, pz = ez + (sz - ez) * t;
+    const cx = Math.round(px), cy = Math.round(py), cz = Math.round(pz);
+    if (!world.solidAt(cx, cy, cz) || CLEAR.test(world.nameAt(cx, cy, cz) ?? "")) continue;
+    const boxes = world.boxesAt(cx, cy, cz);
+    if (!boxes || boxes.some(([x0, y0, z0, x1, y1, z1]) => px - cx > x0 && px - cx < x1 && py - cy > y0 && py - cy < y1 && pz - cz > z0 && pz - cz < z1)) return false;
+  }
+  return true;
 }
 
 /**
@@ -70,16 +110,17 @@ export function seatAt(world, x, y, z, near = 0) {
   if (!name) return null;
   const kind = SEATS.find((one) => one.name.test(name));
   if (!kind) return null;
-  const props = world.propsAt(x, y, z), cinema = inCinema(x, y, z);
+  const props = world.propsAt(x, y, z);
   if (props.seat === "false" || (kind.marked && props.seat !== "true")) return null;
-  if (kind.stair && !(flat(props) && (props.seat === "true" || cinema || bench(world, x, y, z, props)))) return null;
+  if (kind.stair && !(flat(props) && (props.seat === "true" || bench(world, x, y, z, props)))) return null;
   if (/_slab$/.test(name) && (props.type ?? "bottom") !== "bottom") return null;
 
   // Which way: the front of the model, away from the back of a stair, or to what stands beside it.
   const own = DIRS[props.facing] ?? null;
   let front = kind.face === "model" ? own ?? DIRS.south : kind.face === "stairs" ? (own ? [-own[0], -own[1]] : null) : null;
   let look = null;
-  if (cinema && CINEMA.screen) { // everybody in a cinema looks at the screen
+  // Everybody in the hall of the cinema looks at the screen; the eyes are guessed from a seat's usual height here.
+  if (CINEMA?.screen && inCinema(x, y, z) && seesScreen(world, [x, y + EYES, z])) {
     look = [...CINEMA.screen.at];
     if (!front) front = Math.abs(look[0] - x) > Math.abs(look[2] - z) ? [Math.sign(look[0] - x), 0] : [0, Math.sign(look[2] - z)];
   }

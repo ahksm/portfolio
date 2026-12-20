@@ -221,7 +221,8 @@ export const ANIMALS = [
   { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square
   { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the portal
   // The cats that do not live in the café.
-  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [9, 49.5, -13], yaw: 200, roam: 2.5 },
+  // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
+  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [5, 49.5, -12], yaw: 200, roam: 2 },
   { kind: "cat", cat: "houses", feet: [4, 51.5, 23], yaw: 0, roam: 4 }, { kind: "cat", cat: "spawn", feet: [6, 50.5, -3], yaw: 300, roam: 4 }
 ];
 

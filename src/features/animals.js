@@ -47,7 +47,7 @@ export function animals(game) {
       super(kind, { feet: where.feet, yaw: where.yaw ?? between(0, 360), roam: where.roam ?? 4, fixed: where.still || family === "bat" || family === "axolotl", skin: where.skin ?? (skin && kind === "rabbit_baby" ? `${skin}_baby` : /_baby$/.test(kind) ? undefined : skin), range: 50 });
       this.family = family;
       this.about = ABOUT[kind] ?? ABOUT[family];
-      this.doing = "idle"; this.left = between(1, 8); this.voice = between(5, 40); this.said = n; this.wary = 0; this.love = 0;
+      this.doing = "idle"; this.left = between(1, 8); this.voice = between(5, 40); this.said = n; this.wary = 0; this.love = 0; this.rests = 0;
       const name = where.name ?? this.about.names[n % this.about.names.length];
       this.still = where.still; // sits where it is and goes nowhere
       this.touchable({ label: () => pick(name), tag: name, range: 8, shy: true, use: () => this.click() });
@@ -113,17 +113,20 @@ export function animals(game) {
     // within its circle, now and then by day a longer walk, and back at once.
     next(night, far) {
       const { family, kind } = this, dice = Math.random(), rests = REST[kind] ?? REST[family], sleeps = rests.some(([what]) => what === "sleep");
+      this.cornered();
       if (this.away) { if (this.homeward()) this.doing = "walk"; else this.do("idle", between(2, 5)); return; }
       // The others sleep at night; foxes, as in the game, nap by day among the rest and are awake at night, when they hunt.
       const fox = family === "fox", sleepy = sleeps && night && !fox;
       if (fox && dice < (night ? 0.3 : 0.1) && far < 30) { this.do("stalk", 1.6); this.target = null; return; }
-      const here = mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall);
-      if (here > 0 && dice < (sleepy ? 0.8 : here >= 1 ? 0.55 : 0.25)) {
+      // By day two rests in one place are mostly followed by a walk: a creature that sits for minutes looks stuck.
+      const here = mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall), again = sleepy || this.rests < 2 ? 1 : 0.35;
+      if (here > 0 && dice < (sleepy ? 0.8 : here >= 1 ? 0.55 : 0.25) * again) {
         const what = sleepy && Math.random() < 0.85 ? "sleep" : weighted(fox && night ? rests.filter(([w]) => w !== "sleep") : rests), [from, to] = TIME[what];
         this.do(what, between(from, to) * (sleepy ? 1.5 : 1));
+        this.rests += 1;
         return;
       }
-      if (this.stroll({ outing: night || /snow_golem|creeper|parrot/.test(family) ? 0 : 0.12 })) this.doing = "walk"; else this.do("idle", between(2, 5)); // snowmen and the like keep to their place
+      if (this.stroll({ outing: night || /snow_golem|creeper|parrot/.test(family) ? 0 : 0.12 })) { this.doing = "walk"; this.rests = 0; } else this.do("idle", between(2, 5)); // snowmen and the like keep to their place
     }
 
     // ----- What only this kind does -----
@@ -184,7 +187,8 @@ export function animals(game) {
     fox(delta) {
       if (this.doing === "stalk" && this.left < 0.1) {
         const a = this.body.yaw, to = mobs.floorNear(this.pos.x - Math.sin(a) * 2, this.base, this.pos.z - Math.cos(a) * 2, 1, 1);
-        if (!to || Math.hypot(to[0] - this.home.x, to[2] - this.home.z) > this.roam + 1) { this.do("idle", 1); return; }
+        const out = !to || Math.hypot(to[0] - this.home.x, to[2] - this.home.z) > this.roam + 1 || (to[1] < this.base - 1.1 && !this.homeFrom({ x: to[0], y: to[1], z: to[2] }));
+        if (out) { this.do("idle", 1); return; } // not out of its circle, nor down into a hollow
         this.doing = "pounce"; this.jump = { t: 0, from: this.pos.clone().setY(this.base), to: v.set(...to).clone() }; this.left = 9;
       }
       if (this.doing !== "pounce") return;

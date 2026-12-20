@@ -84,7 +84,7 @@ export function cats(game) {
     const found = [];
     for (let x = Math.round(hx - roam); x <= hx + roam; x += 1) for (let z = Math.round(hz - roam); z <= hz + roam; z += 1) for (let y = Math.round(hy) - 1; y <= hy + 2; y += 1) {
       const name = world.nameAt(x, y, z) ?? "";
-      if (!COSY.test(name) || /_stairs$/.test(name) || Math.hypot(x - hx, z - hz) > roam) continue;
+      if (!COSY.test(name) || /_stairs$|stones/.test(name) || Math.hypot(x - hx, z - hz) > roam) continue; // stepping stones are a way
       const feet = mobs.standAt(x, y + 1, z) ?? mobs.standAt(x, y, z);
       if (feet !== null && mobs.restful(x, feet, z, 0) > 0 && !found.some((s) => Math.hypot(s.feet[0] - x, s.feet[2] - z) < 1.1)) found.push({ feet: [x, feet, z], yaw: between(0, 360), cat: null });
     }
@@ -235,7 +235,8 @@ export function cats(game) {
       const dice = Math.random();
       if (this.doing === "curl" || this.doing === "loaf") { this.do("stretch", 1.8); return; } // always, after a nap
       const outside = this.who.where !== "cafe";
-      if (outside && this.away) { if (this.homeward()) this.doing = "walk"; else this.do("sit", between(3, 6)); return; } // back from a longer walk
+      if (outside) this.cornered();
+      if (outside && this.away) { if (this.homeward()) this.doing = "walk"; else this.do("sit", between(3, 6)); return; } // back from a longer walk or out of a hollow
       if (this.doing === "stretch" || dice < 0.22) { this.wander(); return; }
       // Outside a cat stays only where it is out of everybody's way (mobs.restful), else it looks for a better place.
       const settled = this.spot || (outside && mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall) >= 1);
@@ -253,7 +254,9 @@ export function cats(game) {
         .map((spot) => ({ spot, room: Math.min(mobs.space(...spot.feet, this), 4) + Math.random() })).sort((a, b) => b.room - a.room);
       if (free.length && Math.random() < (this.who.where === "cafe" ? 0.75 : 0.5)) {
         const { spot } = oneOf(free.slice(0, 3)), [x, y, z] = spot.feet;
-        if (this.go({ x, y, z }, { near: 0.4, free: true, whole: true })) { this.spot = spot; spot.cat = this; this.doing = "walk"; return; }
+        // Outside, only a place it can come home from inside its circle (not down into a hollow).
+        if (this.go({ x, y, z }, { near: 0.4, free: true, whole: true }) && (this.who.where === "cafe" || this.wayBack())) { this.spot = spot; spot.cat = this; this.doing = "walk"; return; }
+        this.stop();
       }
       if (this.stroll({ outing: this.who.where === "cafe" ? 0 : 0.1 })) this.doing = "walk"; else this.do("sit", between(3, 8));
     }
@@ -268,7 +271,9 @@ export function cats(game) {
     }
     arrive() {
       if (this.spot) { const [x, y, z] = this.spot.feet; if (Math.hypot(this.pos.x - x, this.base - y, this.pos.z - z) < 0.6) { this.wantYaw = mobs.facing(this.spot.yaw ?? 0); this.do(oneOf(["sit", "loaf", "curl", "curl", "lie"]), between(12, 40)); return; } this.leaveSpot(); }
-      this.do(oneOf(["sit", "sit", "groom", "loaf"]), between(4, 12));
+      // Outside, only a short stop where it does not belong: out of its circle (on its way home) or on the ice.
+      const stay = this.who.where === "cafe" || (!this.away && mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall) > 0);
+      this.do(oneOf(["sit", "sit", "groom", "loaf"]), stay ? between(4, 12) : between(1, 2.5));
     }
     // Everybody loves you when you have fish.
     beg(far) {

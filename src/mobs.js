@@ -18,6 +18,7 @@ const DROP = 3; // blocks a creature jumps down, as in the game
 // Where nobody lies down: one walks, climbs or opens there.
 const BUSY = /(_stairs|^ladder|_door|_gate|_trapdoor|rail|^scaffolding|_pressure_plate)$/;
 const DOOR = /(_door|_gate|^wa_shoji.*|^shoji_.*|noren.*|^onsen_noren_.*)$/;
+const ICE = /^(ice|packed_ice|blue_ice)$/; // a rink is for skating, not for lying on
 const SPACE = 1.4; // blocks a creature keeps between its body and another's when it chooses where to go
 
 export function createMobs(game) {
@@ -87,6 +88,9 @@ export function createMobs(game) {
     }
     return found;
   }
+  // Someone who stands in one place and is not a creature of this file (the owner, src/features/owner.js): the others keep
+  // off them as off a creature that never moves, rather than sit inside them.
+  const stand = (body) => living.add({ body, pos: body.pos, goal: null, path: null, roam: 0, stays: true, since: 0 });
   // Blocks from a place to the nearest other creature, where it is or where it is going (a height counts half as much
   // again), at most 9: of two free places a creature prefers the one with more room around it.
   function space(x, y, z, self = null) {
@@ -97,12 +101,12 @@ export function createMobs(game) {
     }
     return best;
   }
-  // How good a place is to stay a while: 0 on stairs, a ladder or rails, in a doorway or beside a door, in a gap one has to
+  // How good a place is to stay a while: 0 on stairs, a ladder, rails or ice, in a doorway or beside a door, in a gap one has to
   // pass through; little in a narrow street; best with room around and a wall or a bush at the back. The ways people take
   // keep to the middle of streets and squares (work/check-props.mjs), so a creature by the edge is out of their way.
   function restful(x, feet, z, tall = 1) {
     const y = Math.ceil(feet - 0.02);
-    if (BUSY.test(world.nameAt(x, y, z) ?? "") || BUSY.test(world.nameAt(x, y - 1, z) ?? "")) return 0;
+    if (BUSY.test(world.nameAt(x, y, z) ?? "") || BUSY.test(world.nameAt(x, y - 1, z) ?? "") || ICE.test(world.nameAt(x, y - 1, z) ?? "")) return 0;
     const open = (dx, dz) => floorNear(x + dx, feet, z + dz, 1, tall) !== null;
     if ((!open(1, 0) && !open(-1, 0)) || (!open(0, 1) && !open(0, -1))) return 0;
     for (const [dx, dz] of SIDES) if (DOOR.test(world.nameAt(x + dx, y, z + dz) ?? "") || DOOR.test(world.nameAt(x + dx, y + 1, z + dz) ?? "")) return 0;
@@ -224,10 +228,7 @@ export function createMobs(game) {
     // Sets off; false if there is no way. options: run (factor of the pace), near, free: leaves its circle,
     // whole: only a way that gets there (otherwise it goes as near as it can).
     go(to, { run = 1, near = 0.6, free = false, limit, whole = false } = {}) {
-      const { x, z } = this.home, y = Math.round(this.base) + 1;
-      // A bear is wider than its cell: no walls beside it.
-      const room = (a, b) => this.body.type.box[0] < 1.2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => !world.solidAt(a + i, y, b + j));
-      const inside = (a, b) => (free || Math.hypot(a - x, b - z) <= this.roam + 0.5) && room(a, b);
+      const inside = this.within(free);
       // Round those that sit or lie on the way, rather than through them.
       const busy = new Set();
       for (const mob of living) if (mob !== this && !mob.path && Math.abs(mob.pos.x - this.pos.x) < 24 && Math.abs(mob.pos.z - this.pos.z) < 24) busy.add(`${Math.round(mob.pos.x)},${Math.round(mob.pos.z)}`);
@@ -242,6 +243,19 @@ export function createMobs(game) {
       return true;
     }
     stop() { this.path = null; this.leg = null; this.goal = null; }
+    // The cells it may walk on, as (x, z) => true: its circle, or anywhere when free. A bear is wider than its cell: no
+    // walls beside it.
+    within(free = false) {
+      const { x, z } = this.home, y = Math.round(this.base) + 1;
+      const room = (a, b) => this.body.type.box[0] < 1.2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => !world.solidAt(a + i, y, b + j));
+      return (a, b) => (free || Math.hypot(a - x, b - z) <= this.roam + 0.5) && room(a, b);
+    }
+    // Whether it can walk from a place ({ x, y, z } of the feet) to the very cell of its home, inside its circle unless free.
+    homeFrom(from, free = false) {
+      const { home } = this, back = findPath(from, home, { tall: this.tall, near: 0.8, limit: 420, inside: this.within(free) });
+      const end = back?.at(-1);
+      return Boolean(back) && (!end || Math.hypot(end.x - home.x, (end.y - home.y) * 1.5, end.z - home.z) <= 0.8);
+    }
     // To a place in its circle that nobody else has taken, by preference one to stay at (restful); with the chance `outing`
     // farther, and straight home when it is outside its circle. Only a way that gets there whole: a creature that cannot
     // reach a place does not walk up to the nearest wall and stand there.
@@ -258,20 +272,31 @@ export function createMobs(game) {
       found.sort((a, b) => b.score - a.score);
       for (const { place: [x, y, z] } of found.slice(0, 3)) {
         if (!this.go({ x, y, z }, { ...options, free: away || far || options.free, whole: true })) continue;
-        if (away || this.wayBack()) return true;
+        if (away || this.wayBack(far)) return true;
         this.stop();
       }
       return false;
     }
-    // Whether it can come home from where its way ends: one jumps down three blocks, but up only one.
-    wayBack() {
+    // Whether it can come home from where its way ends: one jumps down three blocks, but up only one. The way home has to
+    // keep to its circle, as every walk of its own does, unless the walk is a longer one (free): a hollow in the circle
+    // whose only way out lies outside it would keep the creature for good (stroll goes only inside).
+    wayBack(free = false) {
       let y = this.base;
       if (this.path.every((p) => { const ok = y - p.y < 1.1; y = p.y; return ok; })) return true;
-      const { home } = this, back = findPath(this.goal, home, { tall: this.tall, near: 1.5, limit: 420 }), end = back?.at(-1);
-      return Boolean(back) && (!end || (Math.hypot(end.x - home.x, end.z - home.z) < 2.2 && Math.abs(end.y - home.y) < 1.2));
+      return this.homeFrom(this.goal, free);
     }
-    // Out of its circle (after a longer walk, a flight, a fall), where it does not settle.
-    get away() { return Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > this.roam + 1 || Math.abs(this.base - this.home.y) > 2.6; }
+    // Whether it is shut in where it stands: off its home cell with no way back inside its circle, after it stepped aside,
+    // fled or pounced into a hollow. Asked now and then from what it decides next; a creature shut in counts as away, so
+    // homeward() takes it out the long way round, or puts it home while nobody looks.
+    cornered() {
+      const now = this.body.age / 20, { home, pos } = this;
+      if (now - (this.checked ?? -Infinity) < (this.stranded ? 1 : 8)) return this.stranded;
+      this.checked = now;
+      this.stranded = Math.hypot(pos.x - home.x, (this.base - home.y) * 1.5, pos.z - home.z) > 0.8 && !this.homeFrom({ x: pos.x, y: this.base, z: pos.z });
+      return this.stranded;
+    }
+    // Out of its circle (after a longer walk, a flight, a fall) or shut in, where it does not settle.
+    get away() { return Boolean(this.stranded) || Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > this.roam + 1 || Math.abs(this.base - this.home.y) > 2.6; }
     // Back into its circle. With no way back it is put home while nobody looks, rather than left at a wall for ever.
     // true if it set off.
     homeward(options) {
@@ -299,7 +324,11 @@ export function createMobs(game) {
         if (place && !taken(...place, this, 0.5)) found.push({ place, score: restful(...place, this.tall) - Math.abs(turn) * (straight ? 2 : 0.3) });
       }
       found.sort((a, b) => b.score - a.score);
-      for (const { place: [x, y, z] } of found.slice(0, 4)) if (this.go({ x, y, z }, { near: 0.3, free: true, whole: true, limit: 80, ...options })) return true;
+      for (const { place: [x, y, z] } of found.slice(0, 4)) {
+        if (!this.go({ x, y, z }, { near: 0.3, free: true, whole: true, limit: 80, ...options })) continue;
+        if (this.wayBack(this.away)) return true; // not down into a hollow
+        this.stop();
+      }
       return false;
     }
     // Looked at every second or so: steps aside from a creature that stands on it, from the visitor who walks into it, or
@@ -428,5 +457,5 @@ export function createMobs(game) {
     visitor.calm = player.sneaking || fast <= 0; // nobody trusts someone who comes running
   });
 
-  return { Mob, standAt, floorNear, nearest, findPath, taken, space, restful, visitor, facing, sound };
+  return { Mob, standAt, floorNear, nearest, findPath, taken, space, restful, stand, visitor, facing, sound };
 }

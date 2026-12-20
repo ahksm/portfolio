@@ -1,6 +1,6 @@
 // What answers to a click and has no file of its own: doors, trapdoors and gates, levers with their lamps, the
-// bell, campfires to sit by, beds to sleep in, barrels, cakes, coffee machines, and the workbenches of the game,
-// each with something to say. The ores of the forge are in forge.js, note blocks and jukeboxes in noteblocks.js.
+// bell, campfires to sit by, beds to sleep in, barrels, cakes, coffee machines, the popcorn machine of the cinema, and the
+// workbenches of the game, each with something to say. The ores of the forge are in forge.js, note blocks and jukeboxes in noteblocks.js.
 import { pick } from "../lang.js";
 import { between, oneOf, wrap } from "../mobs.js";
 import { BELL, BOARDS, CAMPFIRES, DOORS, MINE, TOWER, stationOf } from "../places.js";
@@ -8,7 +8,7 @@ import { MOMENTS } from "./daytime.js";
 
 const NAMES = {
   door: { en: "Door", ru: "Дверь" }, boards: { en: "Boarded Up", ru: "Заколочено" }, lever: { en: "Lever", ru: "Рычаг" }, bell: { en: "Bell", ru: "Колокол" }, campfire: { en: "Campfire", ru: "Костёр" },
-  bed: { en: "Bed", ru: "Кровать" }, barrel: { en: "Barrel", ru: "Бочка" }, cake: { en: "Cake", ru: "Торт" }, coffee: { en: "Coffee Machine", ru: "Кофейный автомат" }, drum: { en: "Drum", ru: "Барабан" },
+  bed: { en: "Bed", ru: "Кровать" }, barrel: { en: "Barrel", ru: "Бочка" }, cake: { en: "Cake", ru: "Торт" }, coffee: { en: "Coffee Machine", ru: "Кофейный автомат" }, popcorn: { en: "Popcorn Machine", ru: "Аппарат для попкорна" }, drum: { en: "Drum", ru: "Барабан" },
   contacts: { en: "Open Contacts", ru: "Открыть контакты" }, job: { en: "Read about %s", ru: "Подробнее: %s" }
 };
 const TEXT = {
@@ -43,6 +43,10 @@ const TEXT = {
   coffee: {
     en: ["Espresso: Speed II, 0:20", "Americano: Speed II, 0:20", "Flat white: Speed II, 0:20"],
     ru: ["Эспрессо: Скорость II, 0:20", "Американо: Скорость II, 0:20", "Флэт уайт: Скорость II, 0:20"]
+  },
+  popcorn: {
+    en: ["Popcorn, still warm.", "Salted popcorn.", "Caramel popcorn."],
+    ru: ["Попкорн, ещё тёплый.", "Солёный попкорн.", "Попкорн в карамели."]
   }
 };
 // Finds in the barrels.
@@ -348,25 +352,38 @@ export function blocks(game) {
     game.on("struck", ({ name }) => { if (name === "wa_taiko") strike(); });
   }
 
-  // ---------- The coffee machines of Ayalito ----------
+  // ---------- The coffee machines of Ayalito, the popcorn machine of the cinema ----------
 
-  // A column of two, as they stand in the streets of Japan: the cans behind glass above, the flap below. They look south.
+  // A column of two, as they stand in the streets of Japan: the cans behind glass above, the flap below. What they give comes
+  // out of their front, whichever way they look.
   const machines = all(/^wa_vending_\w+_(top|low)$/);
   let brewing = 0;
   for (const { at: [x, y, z], name } of machines) {
-    const low = name.endsWith("_low") ? y : y - 1;
+    const low = name.endsWith("_low") ? y : y - 1, popcorn = name.startsWith("wa_vending_popcorn_");
+    const [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[world.propsAt(x, low, z)?.facing ?? "south"];
+    const front = (ahead, up) => [x + dx * ahead, low + up, z + dz * ahead];
     interact.addBlock(x, y, z, {
-      label: label("coffee"),
+      label: label(popcorn ? "popcorn" : "coffee"),
       use() {
         if (brewing > performance.now()) { audio.play("block.dispenser.fail", { at: [x, y, z] }); return; }
         brewing = performance.now() + 1500;
         audio.play("button", { at: [x, y, z] });
+        if (popcorn) { // the corn pops behind the glass, and a few of it jumps out
+          for (let i = 0; i < 7; i += 1) window.setTimeout(() => audio.play(i % 2 ? "block.lava.pop" : "block.bubble_column.bubble_pop", { at: front(0.4, 1.3) }), 120 + i * between(90, 160));
+          particles?.burst("poof", front(0.5, 1.4), { count: 4, spread: 0.15, speed: 0.01, rise: 0.03, size: 0.5 });
+          let told = false;
+          const eat = () => { if (told) return; told = true; audio.play("eat"); say(TEXT.popcorn); };
+          window.setTimeout(() => ["white_wool", "white_wool", "yellow_wool"].forEach((block, i) => {
+            if (game.drops) game.drops.drop({ block }, front(0.7, 1.2), { velocity: [dx * 0.08 + between(-0.03, 0.03), 0.16 + i * 0.03, dz * 0.08 + between(-0.03, 0.03)], wait: 10, taken: eat }); else eat();
+          }), 900);
+          return;
+        }
         audio.play("block.brewing_stand.brew", { at: [x, low, z] });
-        particles?.burst("poof", [x, low + 0.3, z + 0.7], { count: 5, spread: 0.12, speed: 0.01, rise: 0.04, size: 0.6 });
+        particles?.burst("poof", front(0.7, 0.3), { count: 5, spread: 0.12, speed: 0.01, rise: 0.04, size: 0.6 });
         window.setTimeout(() => {
           audio.play("block.dispenser.dispense", { at: [x, low, z] });
           const serve = () => { audio.play("entity.generic.drink"); game.powers.give("speed", 20, 2); say(TEXT.coffee); };
-          if (game.drops) game.drops.drop({ item: "item/cocoa_beans" }, [x, low - 0.1, z + 0.75], { velocity: [0, 0.12, 0.09], wait: 10, taken: serve }); else serve();
+          if (game.drops) game.drops.drop({ item: "item/cocoa_beans" }, front(0.75, -0.1), { velocity: [dx * 0.09, 0.12, dz * 0.09], wait: 10, taken: serve }); else serve();
         }, 900);
       }
     });

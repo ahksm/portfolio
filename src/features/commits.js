@@ -78,7 +78,7 @@ export function commits(game) {
     geometry.instanceCount = rich.length;
     geometry.setAttribute("aAt", new THREE.InstancedBufferAttribute(new Float32Array(rich.flatMap(({ at: [x, y, z], to }) => [x, y, z + 0.504, names.indexOf(to)])), 4));
     const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { ...light, uMap: { value: texture } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { ...light, uMap: { value: texture } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, // never flickers with the ore behind
       vertexShader: `attribute vec4 aAt; varying vec2 vUv; varying vec3 vWorld; varying float vSeed;
         void main() { vUv = vec2((uv.x + aAt.w) / ${names.length}.0, uv.y); vSeed = aAt.x * 1.7 + aAt.y * 2.3; vWorld = position + aAt.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`,
       fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying vec3 vWorld; varying float vSeed;

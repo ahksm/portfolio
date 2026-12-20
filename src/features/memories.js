@@ -433,7 +433,7 @@ export function memories(game) {
         left -= delta; voice -= delta;
         mob.gaze = far < 7 ? visitor.eyes : null;
         mob.idle(delta);
-        if (!mob.path && left < 0) { left = between(3, 9); mob.stroll({ run: 0.8 }); }
+        if (!mob.path && left < 0) { left = between(3, 9); mob.stroll({ run: 0.8 }); } else if (mob.makeRoom(delta)) left = between(3, 9); // out of the way of others
         if (voice < 0) { voice = between(15, 45); if (far < 16) mob.say(more.voice, { volume: 0.6 }); }
         more.think?.(mob, delta, far);
         mob.step(delta);

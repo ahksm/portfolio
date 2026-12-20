@@ -1123,6 +1123,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .radio-key:is(:hover, :focus-visible) { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); color: #ffffa0; outline: none; }
 .radio-key.on { color: #ffe27a; }
 .radio-key.play { min-width: 52px; }
+.radio-yandex { display: block; flex: none; text-align: center; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The volume: the game's slider. */
 .radio-volume { flex: 1; min-width: 60px; height: 36px; margin: 0 0 0 4px; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .radio-volume::-webkit-slider-runnable-track { height: 20px; border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/slider.png) 1 fill / 2px stretch; image-rendering: pixelated; }
@@ -1249,8 +1250,6 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 /* F5 (src/features/view.js): beside the chat and the menu, so that those two stay in the middle and the top left corner stays free. */
 .touch-top .view { position: absolute; left: 100%; top: 0; }
 /* Uses the thing in the hand, as the right button does: over the jump button, where the right thumb is. */
-.touch-use { position: absolute; right: calc(var(--right) + var(--dot) * 4); bottom: calc(var(--bottom) + var(--dot) * 52 + 10px); width: auto; min-width: calc(var(--dot) * 30); min-height: 44px; padding: 0 calc(var(--px) * 6); pointer-events: auto; touch-action: manipulation; }
-.touch-use[hidden], .touch-ui.riding .touch-use, .touch-ui.reading .touch-use { display: none; }
 .touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
 @media (orientation: portrait) {
   .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }

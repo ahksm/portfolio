@@ -4,7 +4,7 @@
 // near: things and creatures with metres and side, sees: what is under the crosshair or "". Only what has a name of its own:
 // the game's ids of blocks ("jungle fence") came back in Russian answers as they were.
 import { pick } from "../lang.js";
-import { BELL, BUILDS, CAMPFIRES, CATS, COUNTDOWN, DROPPER, FISHING, FORGE, GENESIS, GUIDES, HOUSES, JUKEBOX, LUCKY, MINE, PORTAL, REGIONS, STAGE, STANDS, TABLES, TOWER, TREE, WARPS, stationOf } from "../places.js";
+import { BELL, BUILDS, CAMPFIRES, CATS, CINEMA, COUNTDOWN, DROPPER, FISHING, FORGE, GENESIS, GUIDES, HOUSES, JUKEBOX, LUCKY, MEMORIES, MINE, PORTAL, REGIONS, STAGE, STANDS, TABLES, TOWER, TREE, WARPS, stationOf } from "../places.js";
 
 const T = (en, ru) => ({ en, ru });
 const FAR = 16, NEAR = 9, ALIVE = 8, BLOCKS = 6, MOST = 6, LONG = 320; // blocks: what can be seen from afar, small things, creatures, the room; things in the list; characters of the whole
@@ -16,7 +16,7 @@ const KINDS = {
 // Blocks worth naming, by their names in the world; the first rule that fits.
 const THINGS = [
   [/^barber_chair$/, T("barber chairs", "кресла парикмахера")], [/^mirror_/, T("mirrors", "зеркала")], [/^barber_pole$/, T("a barber's pole", "столб парикмахерской")],
-  [/^wa_vending_/, T("coffee vending machines", "кофейные автоматы")], [/^wa_(cask|sack)/, T("sacks and casks", "мешки и бочки")], [/^wa_cart$/, T("a handcart on rails", "тележка на рельсах")],
+  [/^wa_vending_popcorn/, T("a popcorn machine", "аппарат для попкорна")], [/^wa_vending_/, T("coffee vending machines", "кофейные автоматы")], [/^wa_(cask|sack)/, T("sacks and casks", "мешки и бочки")], [/^wa_cart$/, T("a handcart on rails", "тележка на рельсах")],
   [/^wa_(barbell|dumbbells|kettlebells)$/, T("weights", "штанга и гири")], [/^wa_bokken$/, T("a wooden sword", "деревянный меч")], [/taiko/, T("a taiko drum", "барабан тайко")],
   [/^kotatsu/, T("a kotatsu, a low table with a heater", "котацу, низкий стол с обогревом")], [/^daruma/, T("a daruma doll", "кукла дарума")],
   [/^manga_/, T("shelves of manga", "полки с мангой")], [/^easel$/, T("an easel with a picture", "мольберт с картиной")], [/^vat_/, T("vats of dye", "чаны с краской")],
@@ -30,6 +30,8 @@ const THINGS = [
   [/^(wa_toro|toro_)/, T("stone lanterns", "каменные фонари")], [/^(bed_|futon_|red_bed)/, T("a bed", "кровать")], [/^(ball|bulb)_/, T("New Year lights and baubles", "гирлянды и ёлочные шары")], [/^gift_/, T("wrapped presents", "подарки в обёртке")],
   [/^(powered_)?rail$/, T("rails of the minecart", "рельсы вагонетки")], [/^mine_crate_tnt$/, T("crates of TNT", "ящики с TNT")], [/^mine_(tub_gems|tub_gold|crate_gold)$/, T("tubs of ore", "тележки с рудой")],
   [/^ny_postbox$/, T("a postbox", "почтовый ящик")], [/^globe$/, T("a globe", "глобус")], [/^wa_clock_/, T("a clock", "часы")], [/^cake$/, T("a cake", "торт")],
+  [/^cushion_cinema/, T("the seats of the cinema", "кресла кинозала")], [/^wa_projector$/, T("a film projector", "кинопроектор")], [/^(wa_reel|cup_film_cans)$/, T("reels and tins of film", "бобины и коробки с плёнкой")],
+  [/^board_poster$/, T("posters from the watchlist", "афиши из вотчлиста")], [/^wa_tsukubai$/, T("a stone basin with a ladle", "каменная чаша с ковшом")],
   [/^crafting_table$/, T("a crafting table", "верстак")], [/^furnace$/, T("a furnace", "печь")], [/^nether_portal$/, T("a portal", "портал")]
 ]; // no chests: some of them hide presents
 
@@ -49,6 +51,8 @@ export function where(game) {
     { at: BELL.at, far: true, name: () => T("a bell in a little belfry", "колокол на маленькой звоннице") },
     { at: BUILDS.lectern, far: true, name: () => T("the lectern of the AI builder: write there what to build on the plot", "кафедра ИИ-строителя: там пишут, что построить на площадке") },
     { at: [12.5, 49, -15], far: true, name: () => T("a patch of ice in a bank of snow", "лёд в кольце из снега") }, // 84-square.mjs
+    { at: CINEMA.sign.at, far: true, name: () => T("the cinema of the watchlist", "кинозал вотчлиста") },
+    { at: MEMORIES.booth.door, name: () => T("a wooden outhouse, occupied", "деревянный туалет, занято") },
     { at: JUKEBOX.at, name: () => T("a jukebox and a row of note blocks", "проигрыватель и ряд нотных блоков") },
     { at: STAGE.drum, name: () => T("the drum that changes the scene on the stage", "барабан, который меняет сцену") },
     { at: FISHING.tub, name: () => T("the tub with the fishing rod of smari", "кадка с удочкой smari") },

@@ -11,7 +11,8 @@ export default function plaza(map) {
   swept(map);
   // A fire to warm the hands at: a bench with a red cloth, a log, the barrels behind it.
   map.set(3, 50, 19, "campfire[lit=true]");
-  map.set(3, 50, 17, "ny_bench_left"); map.set(4, 50, 17, "ny_bench_right"); map.set(1, 50, 19, "stripped_spruce_log[axis=z]"); map.set(1, 50, 20, "stripped_spruce_log[axis=z]");
+  // The bench is on the far side of the fire, so that the way to the mine and the cats keeps its width between them.
+  map.set(4, 50, 21, "ny_bench_left[facing=north]"); map.set(3, 50, 21, "ny_bench_right[facing=north]"); map.set(1, 50, 19, "stripped_spruce_log[axis=z]"); map.set(1, 50, 20, "stripped_spruce_log[axis=z]");
   for (const [x, y, kind] of [[-2, 50, "pine"], [-1, 50, "red"], [-2, 51, "red"], [-1, 51, "indigo"]]) map.set(x, y, 21, `ny_keg_${kind}[facing=north]`);
   map.festive(-2, 52, 21, "ny_kagami[facing=north]");
   // A snowman and the small snow houses with candles that were built with him.

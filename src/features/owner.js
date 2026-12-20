@@ -42,6 +42,7 @@ export function owner(game) {
   const dress = (hat) => entities.paint("player", 64, 64, (context) => drawSkin(context, hat));
   dress(game.festive);
   const me = entities.add("player", { feet: OWNER.feet, yaw: OWNER.yaw });
+  game.mobs?.stand(me); // cats and the rest keep off his place
   me.hold("rightArm", { item: "item/diamond_pickaxe", at: [1, 9.6, -5.2], turn: [0.1, -Math.PI / 2, 1.95], size: 0.86 });
   me.is.hold = 1;
   // The headband, and in winter the hat with its pompom: real boxes, because a skin alone is flat up there.

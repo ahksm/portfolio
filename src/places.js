@@ -27,7 +27,7 @@ export const WARPS = [
     name: { en: "Hot Spring", ru: "Горячий источник" }, text: { en: "Warm water at the edge of the island, with foxes sitting in it.", ru: "Тёплая вода на краю острова, в ней сидят лисы." } },
   { id: "playlist", icon: "music_disc_cat", feet: [26, 55.5, 35], yaw: 0,
     name: { en: "Music Room", ru: "Музыкальная комната" }, text: { en: "Tracks I like, from my Yandex Music playlist.", ru: "Треки, которые мне нравятся, из моего плейлиста в Яндекс Музыке." } },
-  { id: "cinema", icon: "painting", feet: [-17, 49.5, -40], yaw: 90,
+  { id: "cinema", icon: "painting", feet: [-17, 50.5, -44], yaw: 90,
     name: { en: "Cinema", ru: "Кинозал" }, text: { en: "My watchlist: anime, series and films I've watched, am watching or plan to watch.", ru: "Мой вотчлист: аниме, сериалы и фильмы — что посмотрел, что смотрю и что в планах." } },
   { id: "builds", icon: "brick", feet: [27, 48.5, -38], yaw: 218, pitch: -10,
     name: { en: "AI Builder", ru: "ИИ-строитель" }, text: { en: "Tell the AI what to build and watch it rise on an empty plot. You can save it to the gallery.", ru: "Скажите ИИ, что построить, и смотрите, как это вырастет на пустой площадке. Постройку можно сохранить в галерею." } },
@@ -198,17 +198,32 @@ export const PRESENTS = [
   { at: [-2, 29, 34], yaw: 180 } // by the shrine
 ];
 
-// Animals and snowmen: { kind: "fox" | "cat" | "wolf" | "rabbit" | "parrot" | "snow_golem" | ..., feet, yaw, roam: radius }.
+// Where the animals live: { kind, feet, yaw, roam (blocks around feet they keep to) }. Each has a home of its own, out of the
+// ways people take, at least seven blocks from the next (a young one beside its mother): a herd standing in one place looks
+// like a pile. The names go by the order of a kind in this list (src/features/animals.js), hence the comments.
+// still: stays where it is, here in the water; name: instead of the next one of its kind; cat: which cat of src/features/cats.js.
 export const ANIMALS = [
-  { kind: "fox", feet: [-12, 49.5, -8], yaw: 0, roam: 4 }, { kind: "fox", feet: [-12, 49.5, -28], yaw: 90, roam: 3 }, { kind: "fox", feet: [17, 51.5, 24], yaw: 180, roam: 4 },
-  { kind: "snow_golem", feet: [8, 49.5, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -53], yaw: 180, roam: 2 },
-  { kind: "rabbit", feet: [12, 48.5, -38], yaw: 0, roam: 4 }, { kind: "rabbit", feet: [17, 48.5, -36], yaw: 120, roam: 3 }, { kind: "rabbit", feet: [20, 51.5, 23], yaw: 200, roam: 3 },
-  { kind: "wolf", feet: [-14, 49.5, -12], yaw: 60, roam: 3 }, { kind: "wolf", feet: [15, 49.5, 0], yaw: 90, roam: 4 },
-  { kind: "parrot", feet: [8, 49.5, 14], yaw: 0, roam: 1 }, { kind: "cat", feet: [-13, 49.5, 5], yaw: 300, roam: 4 }, { kind: "cat", feet: [2, 49.5, 20], yaw: 180, roam: 4 },
+  { kind: "fox", feet: [32, 54.5, 24], yaw: 230, roam: 4 }, // Alice: the lawn above the hot spring
+  { kind: "fox", feet: [-17, 51.63, -29], yaw: 90, roam: 4 }, // Patrick: west of the square, the chicken of the memories has the corner
+  { kind: "fox", feet: [15, 52.5, -43], yaw: 180, roam: 4 }, // Spark: the snow by the igloo
+  { kind: "snow_golem", feet: [7, 49.63, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -55], yaw: 180, roam: 2 }, // on the square, at the range
+  { kind: "rabbit", feet: [48, 47.63, 4], yaw: 0, roam: 3 }, // Fluff: the meadow under the eastern houses
+  { kind: "rabbit", feet: [-9, 53.5, 29], yaw: 120, roam: 4 }, // Snowflake: the grass west of the cat café
+  { kind: "rabbit", feet: [18, 49.5, -33], yaw: 200, roam: 3 }, // Ears: by the wheat
+  { kind: "wolf", feet: [-18, 51.5, -7], yaw: 60, roam: 3 }, // Sharik: the lawn of the western plaza
+  { kind: "wolf", feet: [4, 51.5, 38], yaw: 90, roam: 4 }, // Tuzik: the meadow under the tower
+  { kind: "parrot", feet: [-20, 54.5, 35], yaw: 0, roam: 2 }, // Kesha, in the music pavilion
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 },
-  // In the hot spring and beside it. still: stays where it is, here in the water; name: instead of the next one of its kind.
   { kind: "fox", feet: [46.2, 48.86, 20.6], yaw: 100, still: true, name: { en: "Yuki", ru: "Юки" } }, { kind: "fox_baby", feet: [45.3, 48.98, 19.5], yaw: 70, still: true, name: { en: "Kon", ru: "Кон" } },
-  { kind: "rabbit", feet: [44, 49.5, 27], yaw: 200, roam: 2.5 }
+  { kind: "rabbit", feet: [45, 49.5, 26], yaw: 200, roam: 2 }, // Carrot, beside the hot spring, its circle short of the path at x = 42
+  { kind: "wolf_baby", feet: [1, 51.5, 38], yaw: 120, roam: 3 }, // Bobik, beside Tuzik
+  { kind: "rabbit_baby", feet: [45, 47.5, 0], yaw: 30, roam: 3 }, // beside Fluff
+  { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square
+  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the portal
+  // The cats that do not live in the café.
+  // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
+  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [5, 49.5, -12], yaw: 200, roam: 2 },
+  { kind: "cat", cat: "houses", feet: [4, 51.5, 23], yaw: 0, roam: 4 }, { kind: "cat", cat: "spawn", feet: [6, 50.5, -3], yaw: 300, roam: 4 }
 ];
 
 // The hot spring in the south-east, built by work/map/87-garden.mjs: the bamboo that tips over (one of map.dynamic()).
@@ -256,13 +271,24 @@ export const STAGE = {
     { "-3,53,-49": "kotatsu_fruit[facing=south]", "-2,53,-49": "kotatsu_bare[facing=west]", "-2,53,-48": "kotatsu_snacks[facing=north]", "-3,53,-48": "kotatsu_tea[facing=east]", "-4,53,-49": "cushion_indigo", "-1,53,-48": "cushion_ochre", "1,53,-49": "andon", "-5,53,-49": "manga_a[facing=south]", "-5,54,-49": "bonsai[facing=south]", "0,53,-48": "cup_manga" } // winter at home
   ]
 };
-// The cinema of the watchlist (work/map/89-cinema.mjs, src/features/watchlist.js): a closed room between Montix and Anilay, the
-// door on the lane along Anilay's west wall. box: the outside corners; screen: the picture on the west wall; sign: the board over the door.
+// The cinema of the watchlist (work/map/89-cinema.mjs, src/features/watchlist.js) between Montix and Anilay: the hall and the
+// lobby under one roof (box: outside corners, floor and roof), the porch of the entrance in front of it to the south, as wide as
+// the hall and one room with the lobby (porch: its outside corners, the front wall at the second z, door: the x of the doorway),
+// the exit of the hall to the lane (exit: x, z of the opening). screen: the picture on the west wall; sign: the board over the
+// door; tickets: the plaque over the ticket window beside it; posters: the middle of each picture in its frame and where it
+// faces, now: what is being watched, else what is planned; lens: the front of the projector's lens, where its beam starts.
+// feet, yaw: at the back of the hall (the warp of the same name).
 export const CINEMA = {
-  box: [[-25, 49, -46], [-15, 58, -38]], door: { x: -15, z: [-41, -39] },
-  screen: { at: [-24.49, 53.6, -42], width: 7, height: 5, yaw: 270 },
-  sign: { at: [-14.49, 53, -40], width: 3, height: 1, yaw: 270 },
-  feet: [-17, 49.5, -40], yaw: 90
+  box: [[-25, 49, -48], [-15, 58, -37]], porch: [[-25, -37], [-15, -35]], door: [-18, -17], exit: { x: -15, z: [-42, -41] },
+  screen: { at: [-24.49, 53.6, -44], width: 7, height: 5, yaw: 270 },
+  sign: { at: [-17.5, 54, -34.47], width: 4, height: 1, yaw: 0 }, tickets: { at: [-16, 52.22, -34.47], width: 0.86, height: 0.4, yaw: 0 },
+  posters: [
+    { at: [-20, 51.31, -34.455], yaw: 0, now: true }, { at: [-19, 51.31, -34.455], yaw: 0, now: true },
+    { at: [-14.455, 51.31, -36], yaw: 270, now: true }, { at: [-14.455, 51.31, -38], yaw: 270, now: true },
+    { at: [-18, 51.31, -39.455], yaw: 0, now: false }, { at: [-17, 51.31, -39.455], yaw: 0, now: false }
+  ],
+  lens: [-17.55, 54.96, -44],
+  feet: [-17, 50.5, -44], yaw: 90
 };
 // Every campfire and where it burns: smoke, crackle, warm hands.
 export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-2, 53, 33]];
@@ -314,7 +340,7 @@ export const MEMORIES = {
   generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [6, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [4, 50.5, -5], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
+  sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-7, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
   booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },
@@ -342,6 +368,10 @@ export const REGIONS = [
   { id: "tower", from: [-7, 58, 26], to: [13, 79, 38], name: { en: "inside the tower, on the way up", ru: "внутри башни, на подъёме" } },
   { id: "cats", from: [-4, 52, 28], to: [12, 57, 36], name: { en: "in the cat café in the foot of the tower", ru: "в котокафе у подножия башни" } },
   { id: "sorevis", house: true, from: [-37, 49, -13], to: [-19, 63, 13], name: { en: "inside the Sorevis house, an old barbershop", ru: "внутри дома Sorevis, старой парикмахерской" } },
+  ...[[[-24, 49, -47], [-16, 57, -37]], [[-24, 49, -36], [-16, 54, -36]]].map(([from, to]) => ({ id: "cinema", from, to, name: { en: "inside the cinema of the watchlist, between the Montix and Anilay houses", ru: "внутри кинозала вотчлиста, между домами Montix и Anilay" } })), // the hall and the lobby; the porch
+  { id: "cinemayard", from: [-26, 47, -49], to: [-13, 62, -32], name: { en: "by the cinema of the watchlist, between the Montix and Anilay houses", ru: "у кинозала вотчлиста, между домами Montix и Anilay" } },
+  { id: "booth", from: [-10, 49, -25], to: [-10, 52, -25], name: { en: "in the wooden outhouse by the winter square", ru: "в деревянном туалете у зимней площади" } },
+  { id: "boothdoor", from: [-13, 49, -27], to: [-12, 54, -24], name: { en: "by the wooden outhouse at the west edge of the winter square", ru: "у деревянного туалета на западном краю зимней площади" } }, // in the box of Montix, outside its walls
   { id: "montix", house: true, from: [-36, 49, -27], to: [-11, 58, -14], name: { en: "inside the Montix house, a print studio", ru: "внутри дома Montix, студии гравюр" } },
   { id: "ironlab", house: true, from: [23, 49, -1], to: [33, 53, 12], name: { en: "inside the IronLab house, a dojo in the cellar", ru: "внутри дома IronLab, додзё в подвале" } },
   { id: "ayalito", house: true, from: [18, 54, -1], to: [44, 63, 21], name: { en: "inside the Ayalito house, a coffee house with a storeroom", ru: "внутри дома Ayalito, кофейни со складом" } },

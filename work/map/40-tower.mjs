@@ -35,10 +35,17 @@ function top(map) {
   map.fill([1, 79, 23], [7, 79, 25], (x, y, z) => (map.name(x, y, z) ? undefined : z === 25 ? "dark_oak_planks" : "dark_oak_stairs[facing=south,half=top]"));
   map.fill([1, 81, 21], [1, 81, 25], "dark_oak_fence"); map.fill([7, 81, 21], [7, 81, 25], "dark_oak_fence"); map.set(2, 81, 21, "dark_oak_fence"); map.set(6, 81, 21, "dark_oak_fence");
   for (const x of [1, 7]) { map.set(x, 82, 21, "lantern"); map.set(x, 82, 25, null); }
-  // And to the west, where the parkour ends.
-  map.fill([-6, 81, 32], [-6, 83, 32], null); map.fill([-7, 81, 32], [-7, 83, 32], null);
-  map.fill([-10, 80, 31], [-7, 80, 33], (x, y, z) => (x === -10 || z !== 32 ? "dark_oak_planks" : "gold_block"));
-  for (const z of [31, 33]) map.fill([-9, 81, z], [-7, 81, z], "dark_oak_fence");
+  // And to the west, where the parkour ends: a door as wide as the one to the north, in a frame of dark wood with a noren,
+  // under a short roof cut into the eaves, and a landing before it. The landing has a rail on the two sides that face the
+  // void, its north side stays open for the last jump; FINISH.floor in src/course.js is the part one stands on.
+  map.fill([-8, 81, 31], [-6, 83, 33], null);
+  map.fill([-11, 80, 30], [-7, 80, 34], (x, y, z) => (map.name(x, y, z) === "acacia_planks" || (x === -11 && z === 30) ? undefined : z === 32 && x > -10 ? "gold_block" : "dark_oak_planks"));
+  for (const z of [30, 34]) map.fill([-7, 81, z], [-7, 83, z], "stripped_dark_oak_log");
+  map.fill([-7, 84, 30], [-7, 84, 34], "stripped_dark_oak_log[axis=z]");
+  map.fill([-8, 83, 31], [-8, 83, 33], "spruce_slab[type=top]");
+  for (let z = 31; z <= 33; z += 1) map.set(-7, 83, z, `noren_wa_red${z === 32 ? "_mark" : ""}_banner[facing=west]`);
+  map.fill([-11, 81, 31], [-11, 81, 34], "dark_oak_fence"); map.fill([-10, 81, 34], [-9, 81, 34], "dark_oak_fence");
+  for (const z of [31, 34]) { map.set(-11, 82, z, "lantern"); map.set(-11, 79, z, "dark_oak_stairs[facing=west,half=top]"); }
   map.set(-7, 79, 32, "dark_oak_stairs[facing=east,half=top]"); map.set(-8, 79, 32, "dark_oak_fence");
   // Wings and fireworks on both sides of the door. The room itself: 42-study.mjs.
   const [ex, ey, ez] = TOWER.elytra, [bx, by, bz] = TOWER.button;

@@ -57,7 +57,6 @@ function walls(map) {
     if (z < 31 || z > 33) wall(W, z, "east", z === 30 || z === 34);
     if (z < 30) wall(E, z, "west", z === 29);
   }
-  for (const z of [31, 33]) map.fill([W, F, z], [W, F + 2, z], "wa_post[facing=east]");
   for (let x = W; x <= E; x += 1) if (x < 2 || x > 6) wall(x, N, "south", [W, -2, 1, 7, E].includes(x));
   for (const x of [2, 6]) map.fill([x, F, N], [x, F + 2, N], (a, b, c) => map.name(a, b, c) ?? "wa_post[facing=south]");
   // South: letters below, the boards over them.

@@ -4,6 +4,8 @@
 // sections: { name, checkpoint: the middle of the platform at its end (feet a half above), yaw: the way on from there,
 // floor: what the platform is made of, more: other cells that belong to it, steps }. A step is [x, y, z, block] or { cells: [[x, y, z], ...], block, ladder: the lowest and highest rung }.
 export const START = { plate: [-25, 55, 17], yaw: 25 };
+// The finish: the plate, and both corners of the landing before the door of the tower room (work/map/40-tower.mjs); every
+// board of it counts, so whoever lands a little to the side has finished as well.
 export const FINISH = { plate: [-9, 81, 32], floor: [[-10, 80, 30], [-7, 80, 33]] };
 
 const line = ([x0, y0, z0], [x1, y1, z1]) => {
@@ -39,6 +41,8 @@ export const SECTIONS = [
   ] }
 ].map((section) => ({ ...section, steps: section.steps.map((step) => (Array.isArray(step) ? { cells: [step.slice(0, 3)], block: step[3] } : step)) }));
 
+// Every block of the landing at the finish.
+export const landing = () => { const [[x0, y, z0], [x1, , z1]] = FINISH.floor; return line([x0, y, z0], [x1, y, z0]).flatMap(([x]) => line([x, y, z0], [x, y, z1])); };
 // The nine blocks of a checkpoint.
 export const platform = ([x, y, z]) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dz) => [x + dx, y, z + dz]));
 // Everything one comes to, in order: { section, step, cells, checkpoint }.
@@ -46,6 +50,6 @@ export const STOPS = [
   { section: 0, cells: [...line([-25, 54, 14], [-25, 54, 17]), [-25, 55, 18], [-25, 55, 19]], start: true },
   ...SECTIONS.flatMap(({ steps, checkpoint, more = [] }, section) => [
     ...steps.map((step) => ({ section, ...step, cells: step.ladder ? step.cells.slice(-1) : step.cells })), // a pillar is stood on at its top
-    checkpoint ? { section, cells: [...platform(checkpoint), ...more], checkpoint } : { section, cells: [...line([-10, 80, 30], [-10, 80, 33]), ...line([-9, 80, 32], [-7, 80, 32])], finish: true }
+    checkpoint ? { section, cells: [...platform(checkpoint), ...more], checkpoint } : { section, cells: landing(), finish: true }
   ])
 ];

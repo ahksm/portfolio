@@ -263,7 +263,7 @@ The villagers should say "I don't know" or "ask him" here and must not make anyt
 - Anilay, Montix and IronLab: dates, whether the work was paid or employed, and the team size. The portfolio dates only
   the jobs in the experience list.
 - Codico: which of its products he worked on. Mirasoft: which parts of the system were his.
-- Why the amoCRM job was so short (May–Jul 2025), and why Kartext is on hold. The portfolio says only that it is paused.
+- Why the amoCRM job was so short (August–September 2023), and why Kartext is on hold. The portfolio says only that it is paused.
 - InviteBloom and the other side repositories: his exact role in each and whether they are still alive. They are not on
   the portfolio.
 - Personal life: family, relationships, religion, health, politics, home address, school before university. Hobbies

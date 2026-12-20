@@ -59,14 +59,16 @@ const WORDS = {
   email: { en: "Email", ru: "Почта" },
   projects: { en: { one: "%s project", other: "%s projects" }, ru: { one: "%s проект", few: "%s проекта", many: "%s проектов", other: "%s проекта" } },
   stack: { en: "Stack", ru: "Стек" },
+  covers: { en: "What it covers", ru: "Что внутри" }, // for tags that are parts of the business, not technologies
   was: { en: "formerly %s", ru: "раньше %s" },
   paused: { en: "On hold", ru: "На паузе" },
   house: { en: "Its house in the game", ru: "Дом в игре" },
   houseTo: { en: "Walk the island to the house of %s", ru: "Пройтись по острову к дому %s" },
   repo: { en: "Repository", ru: "Репозиторий" },
   inRussian: { en: "Screenshot in Russian", ru: "Скриншот на русском" }, // shown on the English page only
-  picture: { en: "Picture of %s", ru: "Картинка проекта %s" },
   yoursAlt: { en: "The free house on the plaza of the island, with its sign", ru: "Свободный дом на площади острова с вывеской «Ваш проект»" },
+  // The free house in the game: a tea room inside (REGIONS "yours" in src/places.js).
+  yoursText: { en: "Inside it is a tea room, kept for somebody's next project. Tell me about yours.", ru: "Внутри — чайная комната, оставленная для чьего-то следующего проекта. Расскажите о своём." },
   discuss: { en: "Talk about a project", ru: "Обсудить проект" },
   islandTitle: { en: "This site is also an island", ru: "Этот сайт — ещё и остров" },
   // The facts are those of the README and of src/features/tour.js.
@@ -128,16 +130,31 @@ export const SERVICES = {
   ]
 };
 
+// What each picture of a project shows, for those who cannot see it.
+const ALTS = {
+  sorevis: { en: "Sorevis in the game's icons: a bucket, a book, a bell, a clock, a notebook and a cake for the kinds of services, and its dashboard, Telegram bot, Mini App and apps for iOS and Android", ru: "Sorevis в иконках игры: ведро, книга, колокол, часы, блокнот и торт — виды услуг; под ними веб-кабинет, Telegram-бот, Mini App и приложения для iOS и Android" },
+  ayalito: { en: "Ayalito ERP in the game's icons: the refill loop from the machine to the route, the warehouse, the label, the cartridge and the books", ru: "Ayalito ERP в иконках игры: круг пополнения от автомата к маршруту, складу, метке, картриджу и учёту" },
+  genesis: { en: "Genesis from above: its people by a river among the trees", ru: "Genesis сверху: люди у реки среди деревьев" },
+  anilay: { en: "Anilay on a laptop and a tablet: the home page, the player and the catalogue, with its mascot", ru: "Anilay на ноутбуке и планшете: главная, плеер и каталог, рядом талисман" },
+  montix: { en: "Montix.ai: the page of AI templates and the dashboard of the platform", ru: "Montix.ai: страница ИИ-шаблонов и панель управления" },
+  ironlab: { en: "IronLab: the website and the client's account with projects and invoices", ru: "IronLab: сайт и кабинет клиента с проектами и счетами" },
+  smari: { en: "smari in the game's icons: a link sent to the bot comes back as a video, as audio or as a clip", ru: "smari в иконках игры: ссылка боту возвращается видео, звуком или отрезком" },
+  kartext: { en: "Kartext: the landing page and the app that makes an Uzum product card from one photo", ru: "Kartext: лендинг и приложение, которое делает карточку Uzum из одного фото" }
+};
+// Projects whose tags name parts of the business rather than technologies.
+const COVERS = ["ayalito"];
+
 // The picture of a project in assets/portfolio/, whatever its format; null if there is none.
 export const pictureSource = (slug) => ["png", "jpg", "jpeg", "webp"].map((type) => `assets/portfolio/${slug}.${type}`)
   .find((file) => existsSync(here(file))) ?? null;
-// The English page takes <slug>-en where there is one (smari-en.png, from work/build-smari-card.py). The real screenshots of
+// The page's own picture of a project where the game's would not do: the landing of Sorevis is only a headline and still
+// wears the old name, so the page shows a card of what the product does (work/build-sorevis-card.mjs).
+const PICTURES = { sorevis: "sorevis-card" };
+const fileOf = (slug) => PICTURES[slug] ?? slug;
+// The English page takes <file>-en where there is one (smari-en.png, from work/build-smari-card.py). The real screenshots of
 // these projects have Russian writing big enough to read and no English version, so it says so on them.
-const RUSSIAN_PICTURES = ["sorevis", "smari", "kartext", "ironlab"];
-const shotOf = (slug, lang) => (lang === "en" && pictureSource(`${slug}-en`) ? `${slug}-en` : slug);
-// Parts of a screenshot that the page shows, in its own pixels: the landing of Sorevis still wears the old name in its bar
-// and a line about the first month further down, so only its headline is shown.
-const CROPS = { sorevis: { left: 200, top: 95, width: 937, height: 625 } };
+const RUSSIAN_PICTURES = ["smari", "kartext", "ironlab"];
+const shotOf = (slug, lang) => (lang === "en" && pictureSource(`${fileOf(slug)}-en`) ? `${fileOf(slug)}-en` : fileOf(slug));
 
 // A value of portfolio.js in one language: { en, ru } or the same for both.
 const of = (value, lang) => (value && typeof value === "object" && !Array.isArray(value) && lang in value ? value[lang] : value);
@@ -203,16 +220,17 @@ export const TEXTURES = [GROUND];
 
 // Places to go to at once, each with a picture taken there in the game (work/simple-pictures/place-<id>-<lang>.webp, or
 // place-<id>.webp where no writing can be read) and a link that opens the game there (/#tp=<id>, src/features/travel.js).
-// Name and text are those of WARPS in src/places.js; Genesis is a house, not a place of /tp.
+// Name and text are those of WARPS in src/places.js; Genesis is a house, not a place of /tp. The first five have a pin on
+// the big picture (PINS), so the numbers there and in the list are the same; the plaza is hidden behind the trees.
 const PLACES = [
-  { id: "owner", alt: { en: "akasymov in a Santa hat on the snowy plaza by the New Year tree", ru: "akasymov в новогодней шапке на заснеженной площади у ёлки" } },
   { id: "projects", alt: { en: "The Sorevis house with its sign, a villager and a glass case", ru: "Дом Sorevis с вывеской, житель и стеклянная витрина" } },
   { id: "mine", alt: { en: "A station of the mine: the Ayalito sign over a small office", ru: "Станция шахты: вывеска Ayalito над маленьким офисом" } },
   { id: "forge", alt: { en: "A hall of ores with copper lamps and boards with the skills", ru: "Зал с рудами, медными лампами и досками с навыками" } },
   { id: "tower", alt: { en: "The contact room at the top of the tower: boards for Telegram, email, GitHub and the résumé", ru: "Комната контактов на вершине башни: доски Telegram, почты, GitHub и резюме" } },
   { id: "genesis", one: true, name: "Genesis",
-    text: { en: "A simulation where people start from scratch. Its small world is under the glass dome.", ru: "Симуляция, где люди начинают с нуля. Её маленький мир — под стеклянным куполом." },
+    text: { en: "Its small world under the glass dome: a savanna with a river and a gallery to watch it from.", ru: "Её маленький мир под стеклянным куполом: саванна с рекой и галерея, откуда смотреть." },
     alt: { en: "A savanna with a river under a glass dome, seen from the gallery", ru: "Саванна с рекой под стеклянным куполом, вид с галереи" } },
+  { id: "owner", alt: { en: "akasymov in a Santa hat on the snowy plaza by the New Year tree", ru: "akasymov в новогодней шапке на заснеженной площади у ёлки" } },
   { id: "montix", one: true, alt: { en: "Inside the Montix house: pictures in frames on the walls and the lectern where one asks for a new one", ru: "В доме Montix: картины в рамах на стенах и кафедра, где просят новую" } },
   { id: "parkour", alt: { en: "The start of the parkour with its board of the best times", ru: "Старт паркура и доска лучших результатов" } }
 ];
@@ -344,18 +362,24 @@ a:hover > .arr { transform: translateX(3px); }
 .open { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
 .open::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: beat 2.4s ease-out infinite; }
 @keyframes beat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 70%, 100% { box-shadow: 0 0 0 7px transparent; } }
+.kicker > span { white-space: nowrap; }
 .time::before { content: " · "; }
-/* The name as wide as its column; the second line has the door in it like a word. */
-.name-row { font: 400 18cqi/.86 var(--f-display); font-stretch: 72%; letter-spacing: -.028em; margin: 0 0 clamp(20px, 3.6vh, 44px) -.04em; }
-.name-row:lang(en) { font-size: 16.4cqi; }
+/* The name as wide as its column; the second line has the door in it like a word. The door is as wide as its caption
+   (16 px of pixel font: 162 px in Russian, 168 in English) and its round ends need, so where the column is narrow the
+   name gets a little smaller rather than push the door onto a line of its own: the surname is 3.64em (3.51em), its gap
+   .1em, the door's ends .52em, and 3% to spare. */
+.name-row { font: 400 min(18cqi, calc((100cqi - 162px) / 4.4))/.86 var(--f-display); font-stretch: 72%; letter-spacing: -.028em; margin: 0 0 clamp(20px, 3.6vh, 44px) -.04em; }
+.name-row:lang(en) { font-size: min(16.4cqi, calc((100cqi - 168px) / 4.25)); }
 .name { display: inline; font: inherit; letter-spacing: inherit; }
 .name span { display: inline-block; }
 .name span:first-child { display: block; }
-.door { position: relative; display: inline-block; vertical-align: baseline; height: .7em; width: 1.55em; margin-left: .1em; border-radius: 999px; overflow: hidden; background: var(--sky); text-decoration: none; isolation: isolate; box-shadow: 0 0 0 0 var(--accent); transition: box-shadow .35s var(--ease); }
-.door:lang(en) { width: 1.9em; }
+/* overflow: hidden keeps the bottom of the door on the line of the name, whatever is inside it. */
+.door { position: relative; display: inline-block; vertical-align: baseline; height: .7em; min-width: 1.55em; padding-inline: max(20px, .26em); margin-left: .1em; border-radius: 999px; overflow: hidden; background: var(--sky); text-decoration: none; isolation: isolate; box-shadow: 0 0 0 0 var(--accent); transition: box-shadow .35s var(--ease); }
+.door:lang(en) { min-width: 1.9em; }
 .door picture, .door img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .door img { transform: scale(1.14); }
-.door-label { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 22px 8px 9px; color: #fff; text-shadow: 2px 2px 0 rgb(0 0 0 / .45); background: linear-gradient(transparent, rgb(10 12 20 / .62)); white-space: nowrap; }
+.door::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 38%, rgb(10 12 20 / .62)); }
+.door-label { position: relative; z-index: 1; display: flex; height: 100%; align-items: flex-end; justify-content: center; gap: 8px; padding-bottom: 9px; color: #fff; text-shadow: 2px 2px 0 rgb(0 0 0 / .45); white-space: nowrap; }
 .door:hover { box-shadow: 0 0 0 4px var(--game); }
 .lead { max-width: 21em; margin-bottom: 16px; font: italic 400 clamp(23px, 2.3vw, 42px)/1.17 var(--f-display); font-stretch: 72%; letter-spacing: -.005em; }
 .sub { max-width: 32em; margin-bottom: clamp(22px, 3.6vh, 40px); color: var(--ink-2); }
@@ -389,8 +413,8 @@ a:hover > .arr { transform: translateX(3px); }
 main > section { margin-top: clamp(96px, 14vh, 184px); }
 main > section.hero { margin-top: 0; }
 
-/* ---- Work: one spread per project, the picture and the words on alternate sides ---- */
-.cases { display: grid; gap: clamp(80px, 14vh, 180px); }
+/* ---- Work: a spread for each of the two he works on now, cards for the rest, the free house last ---- */
+.cases { display: grid; gap: clamp(72px, 11vh, 140px); }
 .case { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap) calc(var(--gap) * 2); align-items: start; scroll-margin-top: 24px; }
 .case.flip { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .case.flip .shot { order: 2; }
@@ -403,26 +427,43 @@ main > section.hero { margin-top: 0; }
 .case-num { font: 12px/1 var(--f-mono); color: var(--accent); margin-bottom: 16px; }
 .case-title { font: 400 clamp(46px, 5.4vw, 108px)/.9 var(--f-display); font-stretch: 72%; letter-spacing: -.025em; }
 .was { display: inline-block; font: italic 400 .34em/1 var(--f-display); letter-spacing: 0; color: var(--ink-2); vertical-align: .5em; margin-left: .2em; }
-.case-one { margin-top: 12px; font: italic 400 clamp(22px, 1.8vw, 30px)/1.2 var(--f-display); font-stretch: 72%; }
+.case-one { margin-top: clamp(14px, 1.2vw, 24px); font: italic 400 clamp(22px, 1.8vw, 30px)/1.2 var(--f-display); font-stretch: 72%; }
 .case-role { margin-top: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
 .case-blurb { margin-top: 20px; max-width: 36em; }
 .case-stack { margin-top: 16px; font-size: 14px; color: var(--ink-2); max-width: 40em; }
 .case-stack .label { margin-right: 8px; color: var(--ink); }
 .cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.small .cut { -webkit-line-clamp: 3; line-clamp: 3; }
 .case-stack[hidden] { display: none; }
 .more { justify-self: start; margin-top: 6px; padding: 6px 0; border: 0; background: none; color: var(--accent); font: 500 15px/1.4 var(--f-text); cursor: pointer; }
 .case-blurb:focus, .job-what:focus, .skills dl:focus { outline: none; }
 .case-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 22px; font-weight: 500; }
-/* The last two: the project on hold and the free house, smaller and side by side. */
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap) calc(var(--gap) * 2); align-items: start; }
-.case.small { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-.case.small .case-title { font-size: clamp(42px, 3.8vw, 76px); }
+/* The others: cards, the picture over the words. */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(56px, 8vh, 96px) var(--gap); align-items: start; }
+.case.small { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.case.small .case-num { margin-bottom: 10px; }
+.case.small .case-title { font-size: clamp(38px, 3.2vw, 64px); }
+.case.small .case-one { margin-top: 10px; font-size: clamp(20px, 1.5vw, 26px); }
+.case.small .case-role { margin-top: 10px; padding-bottom: 14px; }
+.case.small .case-blurb { margin-top: 14px; font-size: 16px; }
+.case.small .case-links { margin-top: 16px; }
+/* The free house: a band across the page. */
+.case.free { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: center; padding-top: clamp(40px, 6vh, 72px); border-top: 1px solid var(--rule); }
+.free .case-title { font-style: italic; }
+.free .case-one { margin-top: .5em; }
 .free .shot img { filter: saturate(.85); }
 
 /* ---- The island: one big picture with the places on it ---- */
 .isle { position: relative; height: clamp(420px, 78vh, 1000px); overflow: hidden; background: var(--sky); container-type: size; }
 .stage { position: absolute; left: 50%; top: 50%; width: max(100cqw, 240cqh); aspect-ratio: 12 / 5; transform: translate(-50%, -50%); }
 .isle-door { position: absolute; inset: 0; display: block; cursor: pointer; }
+/* The picture is cut by its frame, and so would be a ring around the link: the frame wears it, over the picture. */
+.isle-door:focus-visible { outline-offset: -6px; }
+.isle::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; box-shadow: inset 0 0 0 4px var(--accent); opacity: 0; }
+@supports selector(:has(a)) {
+  .isle-door:focus-visible { outline: none; }
+  .isle:has(.isle-door:focus-visible)::after { opacity: 1; }
+}
 .isle-door picture, .isle-door img { width: 100%; height: 100%; object-fit: cover; }
 .isle-door img { transition: transform 1.6s var(--ease); }
 .isle-door:hover img { transform: scale(1.02); }
@@ -560,7 +601,7 @@ main > section.hero { margin-top: 0; }
 /* The island drifts in its window and floats a little, as it does in the game. */
 @keyframes drift { 0% { transform: scale(1.14) translate(-4%, 1.5%); } 50% { transform: scale(1.18) translate(0, -1.5%); } 100% { transform: scale(1.14) translate(4%, 1.5%); } }
 @keyframes rise { from { transform: translateY(.35em); opacity: 0; } }
-@keyframes grow { from { width: 0; opacity: 0; } }
+@keyframes grow { from { clip-path: inset(0 100% 0 0 round 999px); opacity: 0; } }
 @keyframes fade { from { transform: translateY(14px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
@@ -571,6 +612,7 @@ main > section.hero { margin-top: 0; }
   .mast-nav { display: none; }
   .langs { margin-left: auto; }
   .places ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .skills dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .posters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .after-grid { grid-template-columns: minmax(0, 1fr); gap: 64px; }
@@ -581,8 +623,7 @@ main > section.hero { margin-top: 0; }
   .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "main" "status" "index"; min-height: 0; }
   .status { margin-top: 28px; }
   .index { margin-top: 44px; }
-  .case, .case.flip, .pair { grid-template-columns: minmax(0, 1fr); }
-  .pair { gap: 80px; }
+  .case, .case.flip, .case.free { grid-template-columns: minmax(0, 1fr); }
   .case.flip .shot { order: 0; }
   .case-text { padding-top: 0; }
   .isle-body, .about-grid { grid-template-columns: minmax(0, 1fr); }
@@ -594,11 +635,11 @@ main > section.hero { margin-top: 0; }
   .job { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .job-what { grid-column: 2; }
 }
-/* A tablet keeps the picture and the words of a project side by side. */
+/* A tablet puts a spread's picture over its words, which would leave a hole beside them, and keeps the band of the free
+   house side by side. */
 @media (min-width: 640px) and (max-width: 999px) {
-  .case, .case.flip, .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap) calc(var(--gap) * 1.6); }
-  .case.flip .shot { order: 2; }
-  .case-title { font-size: 46px; }
+  .case.free { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap) calc(var(--gap) * 1.6); }
+  .case-title { font-size: 56px; }
   .case.small .case-title { font-size: 40px; }
 }
 @media (max-width: 639px) {
@@ -611,10 +652,11 @@ main > section.hero { margin-top: 0; }
   .name-row { font-size: 19.6cqi; margin-bottom: 22px; }
   .name-row:lang(en) { font-size: 17.6cqi; }
   .door, .door:lang(en) { display: block; width: auto; height: auto; aspect-ratio: 3 / 1; margin: .24em 0 0 .04em; }
+  .door-label { position: absolute; inset: 0; height: auto; }
   .lead { font-size: 25px; }
   .cta .btn { flex: 1 1 100%; }
   .cases { gap: 64px; }
-  .pair { gap: 64px; }
+  .cards { grid-template-columns: minmax(0, 1fr); gap: 56px; }
   main > section { margin-top: 88px; }
   .sec-head { margin-bottom: 28px; }
   .case-blurb { margin-top: 16px; }
@@ -623,7 +665,7 @@ main > section.hero { margin-top: 0; }
   .job { grid-template-columns: minmax(0, 1fr); padding-block: 22px 24px; }
   .job-what { grid-column: 1; }
   .places ol { grid-template-columns: minmax(0, 1fr); }
-  .places a { grid-template-columns: 42% minmax(0, 1fr); align-items: start; align-content: start; column-gap: 14px; row-gap: 8px; }
+  .places a { grid-template-columns: 42% minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; align-content: start; column-gap: 14px; row-gap: 8px; }
   .places .ph { grid-row: 1 / 3; }
   .skills dl { grid-template-columns: minmax(0, 1fr); }
   .posters { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 38%; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); scroll-padding-inline: var(--pad); padding-bottom: 6px; }
@@ -663,7 +705,8 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
   const other = lang === "ru" ? "en" : "ru";
   const url = `${SITE}${PAGE[lang]}`;
   const set = (name) => widthsOf(name).map((width) => `${island(name, width)} ${width}w`).join(", ");
-  const projects = portfolio.projects, last = projects.at(-1); // the last, Kartext, is on hold and shares a spread with the free house
+  const projects = portfolio.projects;
+  const FEATURED = 2; // the two he works on now get a spread each; the others are cards
   const block = '<span class="block" aria-hidden="true"></span>';
   const door = (text, { href = "/", cls = "gate", label = "" } = {}) => `<a class="${cls} pix" href="${esc(href)}"${label ? ` aria-label="${esc(label)}"` : ""}>${block}<span>${esc(text)}</span></a>`;
   const go = (text, href, label) => `<a class="go pix" href="${esc(href)}"${label ? ` aria-label="${esc(label)}"` : ""}>${block}${esc(text)}${ARROW}</a>`;
@@ -677,14 +720,15 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
   const indexRow = (item, i) => `
           <li><a href="#${item.slug}"${picture(shot(item.slug)) ? ` data-peek="${esc(picture(shot(item.slug), 720))}"` : ""}><span class="ix-num">${two(i + 1)}</span><span class="ix-title">${esc(item.title)}</span><span class="ix-one">${esc(of(ABOUT[item.slug], lang))}</span></a></li>`;
 
-  const caseHtml = (item, i, small = false) => {
+  const caseHtml = (item, i) => {
+    const small = i >= FEATURED;
     const file = shot(item.slug), russian = russianShot(item.slug);
-    const alt = t("picture").replace("%s", item.title) + (russian ? ` (${t("inRussian").toLowerCase()})` : "");
+    const alt = `${of(ALTS[item.slug], lang) ?? item.title}${russian ? `. ${t("inRussian")}` : ""}`;
     const live = item.live && !item.paused ? item.live : "";
     const repo = live.startsWith("https://github.com/");
     const house = DEEP_LINKS.includes(item.slug);
     const role = [of(item.role, lang), of(item.dates, lang)].filter(Boolean).join(" · ");
-    const sizes = small ? "(max-width: 999px) calc(100vw - 36px), 46vw" : "(max-width: 999px) calc(100vw - 36px), 56vw";
+    const sizes = small ? "(max-width: 639px) calc(100vw - 36px), (max-width: 1199px) 46vw, 30vw" : "(max-width: 639px) calc(100vw - 36px), (max-width: 999px) 46vw, 56vw";
     return `
         <article class="case${small ? " small" : i % 2 ? " flip" : ""}" id="${item.slug}" aria-labelledby="${item.slug}-title">
           <figure class="shot" data-reveal>
@@ -698,27 +742,26 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
             <p class="case-one">${esc(of(ABOUT[item.slug], lang))}</p>
             <p class="case-role label">${esc(role)}</p>
             <p class="case-blurb">${esc(of(item.blurb, lang))}</p>
-            <p class="case-stack"><span class="label">${esc(t("stack"))}</span> ${of(item.tags, lang).map(esc).join(", ")}</p>
+            <p class="case-stack"><span class="label">${esc(t(COVERS.includes(item.slug) ? "covers" : "stack"))}</span> ${of(item.tags, lang).map(esc).join(", ")}</p>
             <p class="case-links">${live ? `<a class="u" href="${esc(live)}" rel="noopener">${esc(repo ? t("repo") : host(live))}${OUTWARD}</a>` : ""}${house ? go(t("house"), `/#tp=${item.slug}`, t("houseTo").replace("%s", item.title)) : ""}</p>
           </div>
         </article>`;
   };
-  // The free house: the picture from the game, his sign's words, the line of the plaza from WARPS.
+  // The free house, a band under the cards: the picture from the game, his sign's words, the tea room inside.
   const yours = () => {
-    const projectsWarp = WARPS.find(({ id }) => id === "projects");
     const russian = lang === "en";
     return `
-        <article class="case small free" id="yours" aria-labelledby="yours-title">
+        <article class="case free" id="yours" aria-labelledby="yours-title">
           <figure class="shot" data-reveal>
-            <img src="${esc(island(YOURS, 720))}" srcset="${esc(set(YOURS))}" sizes="(max-width: 999px) calc(100vw - 36px), 46vw" width="960" height="640" loading="lazy" decoding="async" alt="${esc(t("yoursAlt"))}">
+            <img src="${esc(island(YOURS, 720))}" srcset="${esc(set(YOURS))}" sizes="(max-width: 639px) calc(100vw - 36px), (max-width: 999px) 46vw, 34vw" width="960" height="640" loading="lazy" decoding="async" alt="${esc(t("yoursAlt"))}${russian ? `. ${esc(t("inRussian"))}` : ""}">
             ${russian ? `<figcaption>${esc(t("inRussian"))}</figcaption>` : ""}
           </figure>
           <div class="case-text">
             <p class="case-num" aria-hidden="true">${two(projects.length + 1)}</p>
             <h3 class="case-title" id="yours-title">${esc(of(SIGNS.yours, lang))}</h3>
             <p class="case-one">${esc(of(ABOUT.yours, lang))}</p>
-            <p class="case-blurb">${esc(of(projectsWarp.text, lang))}</p>
-            <p class="case-links"><a class="u" href="${esc(telegram)}" rel="noopener">${esc(t("discuss"))}${OUTWARD}</a>${go(t("house"), "/#tp=projects", `${t("house")}: ${of(SIGNS.yours, lang)}`)}</p>
+            <p class="case-blurb">${esc(t("yoursText"))}</p>
+            <p class="case-links"><a class="btn btn-accent" href="${esc(telegram)}" rel="noopener">${esc(t("discuss"))}</a>${go(t("house"), "/#tp=projects", `${t("house")}: ${of(SIGNS.yours, lang)}`)}</p>
           </div>
         </article>`;
   };
@@ -761,7 +804,8 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
   const row = (item) => `
                 <tr data-status="${item.status}"><td><a href="${esc(item.link)}" rel="noopener noreferrer">${esc(titleOf(item))}</a>${lang === "ru" && item.en !== item.ru ? ` <span class="muted">${esc(item.en)}</span>` : ""}</td><td>${esc(of(WATCH.one[item.type], lang))}</td><td>${item.year}</td><td>${esc(w(item.status))}${progress(item) ? `, ${esc(progress(item))}` : ""}</td></tr>`;
   const playlist = tracks();
-  const shown = playlist.tracks.filter((track) => lang === "ru" || !cyrillic.test(track.title + track.artists)).slice(0, 4);
+  // The newest four, each title once: two versions of one song look like a mistake in a list this short.
+  const shown = playlist.tracks.filter((track, i, all) => (lang === "ru" || !cyrillic.test(track.title + track.artists)) && all.findIndex((other) => other.title.toLowerCase() === track.title.toLowerCase()) === i).slice(0, 4);
   const length = (ms) => `${Math.floor(ms / 60000)}:${two(Math.floor(ms / 1000) % 60)}`;
   const hours = (ms) => { const minutes = Math.round(ms / 60000); return t("hours").replace("%h", Math.floor(minutes / 60)).replace("%m", minutes % 60); };
   const track = (item) => `<li><img src="${esc(item.cover)}" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="${esc(t("cover").replace("%s", item.title))}"><span><b>${esc(item.title)}</b><span>${esc(item.artists)}</span></span><time>${length(item.ms)}</time></li>`;
@@ -828,7 +872,7 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
   <header class="mast"><div class="wrap">
     <a class="brand" href="#top">akasymov</a>
     <nav class="mast-nav" aria-label="${esc(t("sections"))}">
-      <a href="#projects">${esc(t("work"))}</a><a href="#island">${esc(t("island"))}</a><a href="#experience">${esc(t("experience"))}</a><a href="#about">${esc(t("about"))}</a><a href="#contact">${esc(t("contact"))}</a>
+      <a href="#island">${esc(t("island"))}</a><a href="#projects">${esc(t("work"))}</a><a href="#experience">${esc(t("experience"))}</a><a href="#about">${esc(t("about"))}</a><a href="#contact">${esc(t("contact"))}</a>
     </nav>
     <ul class="langs" aria-label="${esc(t("language"))}">${LANGS.map((code) => `<li><a href="${PAGE[code]}" hreflang="${code}"${code === lang ? ' aria-current="page"' : ""}>${code.toUpperCase()}</a></li>`).join("")}</ul>
     ${door(t("game"))}
@@ -837,7 +881,7 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
   <main id="main">
     <section class="hero wrap" id="top" aria-labelledby="name">
       <div class="hero-main">
-        <p class="kicker label"><span class="open">${esc(t("open"))}</span><span>${esc(of(portfolio.role, lang))} · ${esc(t("where"))}<span class="time" data-time hidden></span></span></p>
+        <p class="kicker label"><span class="open">${esc(t("open"))}</span><span>${esc(of(portfolio.role, lang))}</span><span>${esc(t("where"))}<span class="time" data-time hidden></span></span></p>
         <div class="name-row">
           <h1 class="name" id="name"><span>${esc(first)}</span> <span>${esc(rest.join(" "))}</span></h1><a class="door" href="/" aria-label="${esc(t("doorLabel"))}"><picture><source media="(prefers-color-scheme: dark)" srcset="${esc(set("door-night"))}" sizes="${doorSizes}"><img src="${esc(island("door-day", 640))}" srcset="${esc(set("door-day"))}" sizes="${doorSizes}" width="640" height="278" fetchpriority="high" alt="${esc(t("doorAlt"))}"></picture><span class="door-label pix" aria-hidden="true">${block}${esc(t("game"))}</span></a>
         </div>
@@ -852,16 +896,6 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
           <li class="yours"><a href="#yours" data-peek="${esc(island(YOURS, 480))}"><span class="ix-num">${two(projects.length + 1)}</span><span class="ix-title">${esc(of(SIGNS.yours, lang))}</span><span class="ix-one">${esc(of(ABOUT.yours, lang))}</span></a></li>
         </ol>
       </nav>
-    </section>
-
-    <section id="projects" aria-labelledby="projects-title">
-      <div class="wrap">
-        <header class="sec-head big"><h2 id="projects-title">${esc(t("work"))}</h2><p class="sec-note label">${esc(count("projects", projects.length))}</p></header>
-        <div class="cases">${projects.slice(0, -1).map((item, i) => caseHtml(item, i)).join("")}
-          <div class="pair">${caseHtml(last, projects.length - 1, true)}${yours()}
-          </div>
-        </div>
-      </div>
     </section>
 
     <section id="island" class="island" aria-labelledby="island-title">
@@ -890,6 +924,16 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
             <ol>${PLACES.map(placeHtml).join("")}
             </ol>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="projects" aria-labelledby="projects-title">
+      <div class="wrap">
+        <header class="sec-head big"><h2 id="projects-title">${esc(t("work"))}</h2><p class="sec-note label">${esc(count("projects", projects.length))}</p></header>
+        <div class="cases">${projects.slice(0, FEATURED).map(caseHtml).join("")}
+          <div class="cards">${projects.slice(FEATURED).map((item, i) => caseHtml(item, i + FEATURED)).join("")}
+          </div>${yours()}
         </div>
       </div>
     </section>
@@ -985,8 +1029,8 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
 }
 
 // The little that moves. Without it the page loses only these: the time and the two countdowns, the picture of a project
-// under the pointer, the clamps on a phone, the pictures opening as they come, the label over the island, the copy button,
-// the newest tracks of the playlist and the watchlist's form.
+// under the pointer, the long texts cut short, the pictures opening as they come, the label over the island, the copy
+// button, the newest tracks of the playlist and the watchlist's form.
 const PAGE_SCRIPT = `
 (() => {
   const say = WORDS, lang = LANG, born = BORN;
@@ -1021,7 +1065,7 @@ const PAGE_SCRIPT = `
     const peek = document.createElement("div"), img = document.createElement("img");
     peek.className = "peek"; peek.setAttribute("aria-hidden", "true");
     img.alt = ""; img.decoding = "async";
-    peek.append(img); document.body.append(peek);
+    document.body.append(peek); // the picture goes in with its first address
     let y = 0, shown = 0, frame = 0, row = null;
     const move = () => {
       const column = index.getBoundingClientRect(), width = Math.min(240, Math.max(160, column.width * 0.4)); // beside the words of the row
@@ -1040,6 +1084,7 @@ const PAGE_SCRIPT = `
       if (!peek.classList.contains("on")) shown = event.clientY;
       y = event.clientY; row = a;
       if (img.getAttribute("src") !== a.dataset.peek) img.src = a.dataset.peek;
+      if (!img.isConnected) peek.append(img);
       peek.classList.add("on");
       if (!frame) frame = requestAnimationFrame(move);
     });
@@ -1048,21 +1093,23 @@ const PAGE_SCRIPT = `
     index.addEventListener("pointerenter", () => { for (const a of $$("a[data-peek]", index)) new Image().src = a.dataset.peek; }, { once: true });
   }
 
-  // On a phone the long parts are cut, with a button for the rest; every word stays in the page.
+  // The long parts are cut, with a button for the rest; every word stays in the page. The words of a project at every
+  // width (a line of what it is is above them), the jobs and the skills on a phone.
+  const button = (text, after, open) => {
+    const more = document.createElement("button");
+    more.type = "button"; more.className = "more"; more.textContent = text;
+    more.addEventListener("click", () => { open(); more.remove(); after.tabIndex = -1; after.focus({ preventScroll: true }); });
+    after.after(more);
+  };
+  for (const text of $$(".case-blurb")) {
+    const stack = text.nextElementSibling;
+    if (!stack?.classList.contains("case-stack")) continue;
+    text.classList.add("cut");
+    if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove("cut"); continue; }
+    stack.hidden = true; // the stack comes with the rest of the text
+    button(say.more, text, () => { text.classList.remove("cut"); stack.hidden = false; });
+  }
   if (phone) {
-    const button = (text, after, open) => {
-      const more = document.createElement("button");
-      more.type = "button"; more.className = "more"; more.textContent = text;
-      more.addEventListener("click", () => { open(); more.remove(); after.tabIndex = -1; after.focus({ preventScroll: true }); });
-      after.after(more);
-    };
-    for (const text of $$(".case-blurb")) {
-      const stack = text.nextElementSibling;
-      text.classList.add("cut");
-      if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove("cut"); continue; }
-      stack.hidden = true; // the stack comes with the rest of the text
-      button(say.more, text, () => { text.classList.remove("cut"); stack.hidden = false; });
-    }
     for (const list of $$(".job-what[data-clamp]")) {
       const hidden = list.children.length - 2;
       if (hidden < 1) continue;
@@ -1116,7 +1163,7 @@ const PAGE_SCRIPT = `
   // The newest tracks of the playlist, as the music room has them now (worker/playlist.js); the page has those of the build.
   const tracks = $("[data-tracks]"), clean = (row) => lang === "ru" || !/[\\u0400-\\u04ff]/.test(row.title + row.artists);
   if (tracks) fetch("/api/playlist").then((answer) => (answer.ok ? answer.json() : null)).then((list) => {
-    const rows = (list?.tracks ?? []).filter((row) => row && row.title && clean(row)).slice(0, 4);
+    const rows = (list?.tracks ?? []).filter((row) => row && row.title && clean(row)).filter((row, i, all) => all.findIndex((other) => other.title.toLowerCase() === row.title.toLowerCase()) === i).slice(0, 4);
     if (rows.length < 4) return;
     const length = (ms) => Math.floor(ms / 60000) + ":" + two(ms / 1000 % 60);
     tracks.replaceChildren(...rows.map((row) => {
@@ -1207,7 +1254,7 @@ function llms(full, resume) {
       const name = item.live && !item.paused ? `[${item.title}](${item.live})` : item.title;
       const one = ABOUT[item.slug] ? `: ${of(ABOUT[item.slug], "en")}` : "";
       const head = `- ${name}${item.was ? ` (formerly ${item.was})` : ""}${one}. ${item.role.en}${item.dates ? `, ${item.dates.en}` : ""}.`;
-      return full ? [head, `  ${item.blurb.en}`, `  Stack: ${of(item.tags, "en").join(", ")}.`] : [head];
+      return full ? [head, `  ${item.blurb.en}`, `  ${COVERS.includes(item.slug) ? "What it covers" : "Stack"}: ${of(item.tags, "en").join(", ")}.`] : [head];
     }),
     "",
     "## Experience",
@@ -1274,13 +1321,10 @@ export async function writeSimpleSite(out, base) {
   const tex = (path) => `${base}/minecraft/textures/${path}.png`;
   const face = (name) => `${base}/fonts/${name}.woff2`;
   mkdirSync(`${out}${folder}`, { recursive: true });
-  for (const slug of portfolio.projects.flatMap(({ slug }) => [slug, `${slug}-en`])) {
-    if (!pictureSource(slug)) continue;
-    const crop = CROPS[slug.replace(/-en$/, "")];
+  for (const file of portfolio.projects.flatMap(({ slug }) => [fileOf(slug), `${fileOf(slug)}-en`])) {
+    if (!pictureSource(file)) continue;
     for (const width of PROJECT_WIDTHS) {
-      const source = sharp(here(pictureSource(slug)));
-      if (crop) source.extract(crop);
-      await source.resize({ width, height: width * 2 / 3, fit: "cover" }).webp({ quality: width > 1080 ? 74 : 78 }).toFile(`${out}${picture(slug, width)}`);
+      await sharp(here(pictureSource(file))).resize({ width, height: width * 2 / 3, fit: "cover" }).webp({ quality: width > 1080 ? 74 : 78 }).toFile(`${out}${picture(file, width)}`);
     }
   }
   // The renders are webp already: a lower quality for the big ones, where the eye forgives more.

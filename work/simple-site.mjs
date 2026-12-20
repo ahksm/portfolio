@@ -69,6 +69,7 @@ const TEXT = {
   paused: { en: "On hold", ru: "На паузе" },
   walk: { en: "Walk the island", ru: "Пройтись по острову" },
   walkTo: { en: "Walk the island to the house of %s", ru: "Пройтись по острову к дому %s" },
+  more: { en: "Read on", ru: "Читать дальше" },
   clock: { en: "The island's clock", ru: "Часы острова" },
   advancements: { en: "Advancements", ru: "Достижения" }
 };
@@ -322,6 +323,11 @@ h3 { line-height: 1.3; }
 .was { font-size: 15px; font-weight: normal; color: var(--muted); }
 .project .one { margin: 0 0 12px; font-size: 17px; font-weight: 600; }
 .project p { margin: 0 0 14px; }
+/* Cut by the page's script on phones only, so that without it the whole text shows. */
+.blurb:focus { outline: none; }
+.blurb.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+.more { align-self: flex-start; margin: -6px 0 14px; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
+.more:hover { color: var(--accent-hover); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; }
 .chips li { padding: 3px 10px; border-radius: 6px; background: var(--chip); color: var(--chip-text); font-size: 14px; line-height: 1.5; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: auto 0 0 !important; font-size: 15px; font-weight: 600; }
@@ -536,7 +542,7 @@ function page(lang, { font, tex, picture, island, resume, date }) {
             <p class="meta">${esc([of(item.role, lang), of(item.dates, lang)].filter(Boolean).join(" · "))}</p>
             <h3>${esc(item.title)}${item.was ? ` <span class="was">${esc(t("was").replace("%s", item.was))}</span>` : ""}</h3>
             ${one ? `<p class="one">${esc(one)}</p>` : ""}
-            <p>${esc(of(item.blurb, lang))}</p>
+            <p class="blurb">${esc(of(item.blurb, lang))}</p>
             <ul class="chips" aria-label="${esc(t("tags"))}">${of(item.tags, lang).map((tag) => `<li>${esc(tag)}</li>`).join("")}</ul>
             <p class="go">${live ? `<a class="out" href="${esc(live)}" rel="noopener">${esc(host(live))}</a>` : ""}${house ? `<a class="walk" href="/#tp=${item.slug}" aria-label="${esc(t("walkTo").replace("%s", item.title))}">${esc(t("walk"))}</a>` : ""}</p>
           </div>
@@ -581,7 +587,7 @@ function page(lang, { font, tex, picture, island, resume, date }) {
     ...portfolio.projects.map((item) => project(item, lang, picture(item.slug) && `${SITE}${picture(item.slug)}`))
   ];
   // What the little script says and needs, in this page's language only.
-  const words = { level: t("level"), local: t("local"), ...Object.fromEntries(Object.keys(CLOCK).map((key) => [key, c(key)])) };
+  const words = { level: t("level"), local: t("local"), more: t("more"), ...Object.fromEntries(Object.keys(CLOCK).map((key) => [key, c(key)])) };
   const advancements = ADVANCEMENTS.map(({ id, frame, icon: item, title, text }) => ({ id, frame, icon: tex(itemPath(item)), title: of(title, lang), text: of(text, lang) }));
   const [dayWide, dayClose, nightWide, nightClose] = ["day-wide", "day-close", "night-wide", "night-close"].map((name) => `hero-${name}`);
   // How wide the box of the island is: the whole width when stacked, otherwise what the words leave (see .hero in CSS).
@@ -830,6 +836,18 @@ const PAGE_SCRIPT = `
     }
   }, { rootMargin: "-40% 0px -55% 0px" });
   for (const id of marks.keys()) { const section = document.getElementById(id); if (section) seen.observe(section); }
+
+  // On a phone a long story of a project is cut after a few lines, with a button for the rest; the text stays in the page.
+  if (matchMedia("(max-width: 720px)").matches) {
+    for (const text of $$(".project .blurb")) {
+      text.classList.add("cut");
+      if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove("cut"); continue; }
+      const more = document.createElement("button");
+      more.type = "button"; more.className = "more"; more.textContent = say.more;
+      more.addEventListener("click", () => { text.classList.remove("cut"); more.remove(); text.tabIndex = -1; text.focus({ preventScroll: true }); }); // the focus stays where the reader is
+      text.after(more);
+    }
+  }
 
   // Cards lean a little towards the pointer.
   if (matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches) {

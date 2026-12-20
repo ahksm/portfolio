@@ -238,8 +238,9 @@ const touch = createTouch(document.querySelector("#touch-ui"), {
   jump: () => player.tapJump(),
   pause: () => gui.open("pause"),
   chat: () => game.openChat?.(""),
-  view: () => game.view?.cycle() // src/features/view.js
-}, { chat: t("chat.title"), pause: t("menu.game"), view: pick({ en: "Camera view", ru: "Вид камеры" }) });
+  view: () => game.view?.cycle(), // src/features/view.js
+  map: () => gui.open("map") // src/features/overview.js
+}, { chat: t("chat.title"), pause: t("menu.game"), view: pick({ en: "Camera view", ru: "Вид камеры" }), map: pick({ en: "Island map", ru: "Карта острова" }) });
 const player = createPlayer({
   camera, keys, touch, world,
   on: {
@@ -585,7 +586,7 @@ window.addEventListener("wheel", (event) => {
 
 // ---------- Keys ----------
 
-const MENU_KEYS = { KeyL: "advancements", KeyH: "controls", KeyE: "compass" };
+const MENU_KEYS = { KeyL: "advancements", KeyH: "controls", KeyE: "compass", KeyM: "map" };
 let lastForwardTap = 0;
 window.addEventListener("keydown", (event) => {
   const { code } = event;
@@ -633,7 +634,7 @@ window.addEventListener("keydown", (event) => {
     if (index < HOTBAR.length) pressSlot(index, false);
   } else if (MENU_KEYS[code]) {
     gui.open(MENU_KEYS[code]);
-  } else if (code === "KeyM") {
+  } else if (code === "KeyN") {
     toggleSound();
   } else {
     emit("key", code, event);
@@ -668,7 +669,7 @@ async function fullScreen(on = !document.fullscreenElement) {
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); gui.fullScreenChanged(); });
 
-// M silences everything, and brings it back as loud as it was. The sliders of the options show it.
+// N silences everything, and brings it back as loud as it was (M opens the map, src/features/overview.js). The sliders of the options show it.
 let loud = null;
 function toggleSound() {
   const on = settings.music > 0 || settings.sound > 0;

@@ -402,6 +402,30 @@ export const REGIONS = [
   { id: "plaza", from: [-18, 47, -10], to: [18, 62, 16], name: { en: "on the plaza in the middle of the island, among the houses of the projects", ru: "на площади в центре острова, среди домов проектов" } }
 ];
 
+// The parts of the island a newcomer finds his way by: their name shows on the screen when one walks into one
+// (src/features/districts.js) and stands on the map of M (src/features/overview.js). Both corners of a box of blocks, the
+// first box that holds the feet names the part, so the small ones come first; label: x, z of the name on the map; warp: where
+// a click on it goes (an id of WARPS); title: false for a part that is named only on the map; what: one line, what is there.
+export const DISTRICTS = [
+  { id: "range", from: [-2, 49, -62], to: [10, 60, -49], label: [3, -58], warp: "range", name: { en: "Snowball Range", ru: "Снежный тир" }, what: { en: "a mini-game", ru: "мини-игра" } },
+  { id: "builds", from: [24, 30, -64], to: [50, 72, -36], label: [42, -45], warp: "builds", name: { en: "AI Builder", ru: "ИИ-строитель" }, what: { en: "builds what you ask for", ru: "строит то, что попросите" } },
+  { id: "cinema", from: [-26, 47, -49], to: [-13, 62, -32], label: [-21, -40], warp: "cinema", name: { en: "Cinema", ru: "Кинозал" }, what: { en: "my watchlist", ru: "мой вотчлист" } },
+  { id: "minegate", from: [14, 47, -19], to: [22, 58, -9], label: [16, -15], warp: "mine", name: { en: "Mine Entrance", ru: "Вход в шахту" }, what: { en: "experience, skills, commits", ru: "опыт, навыки, коммиты" } },
+  { id: "genesis", from: [42, 44, -26], to: [68, 75, 0], label: [57, -10], warp: null, name: { en: "Genesis", ru: "Genesis" }, what: { en: "a savanna under a glass dome", ru: "саванна под стеклянным куполом" } },
+  { id: "garden", from: [33, 44, 13], to: [51, 60, 32], label: [43, 25], warp: "garden", name: { en: "Hot Spring", ru: "Горячий источник" }, what: { en: "foxes in warm water", ru: "лисы в тёплой воде" } },
+  { id: "music", from: [20, 54, 33], to: [32, 64, 44], label: [25, 42], warp: "playlist", name: { en: "Music Room", ru: "Музыкальная комната" }, what: { en: "my music", ru: "моя музыка" } },
+  { id: "tower", from: [-6, 47, 19], to: [13, 95, 40], label: [3, 33], warp: "tower", name: { en: "Contact Tower", ru: "Башня контактов" }, what: { en: "contacts at the top, cats at the foot", ru: "контакты наверху, котокафе внизу" } },
+  { id: "parkour", from: [-30, 50, 12], to: [-17, 62, 22], label: [-24, 17], warp: "parkour", name: { en: "Parkour", ru: "Паркур" }, what: { en: "forty jumps against the clock", ru: "сорок прыжков на время" } },
+  { id: "square", from: [-12, 47, -33], to: [24, 64, -11], label: [11, -22], warp: "owner", name: { en: "Winter Square", ru: "Зимняя площадь" }, what: { en: "the New Year tree, the ice, the stalls", ru: "ёлка, каток и лавки" } },
+  { id: "north", from: [-16, 47, -72], to: [24, 72, -34], label: [-6, -47], warp: null, name: { en: "North Quarter", ru: "Северный квартал" }, what: { en: "the anime club and the igloo", ru: "аниме-клуб и иглу" } },
+  { id: "spawn", from: [-5, 51, -2], to: [7, 62, 10], label: [1, 4], warp: "spawn", title: false, name: { en: "Spawn", ru: "Спавн" } },
+  { id: "projects", from: [-19, 47, -12], to: [19, 64, 18], label: [-13, -3], warp: "projects", name: { en: "Project Street", ru: "Улица проектов" }, what: { en: "a house for every project", ru: "у каждого проекта свой дом" } },
+  // Under the island, without a place on the map.
+  { id: "forge", from: [19, 33, -1], to: [39, 42, 9], warp: "forge", name: { en: "Hall of Skills", ru: "Зал навыков" }, what: { en: "every ore is a skill", ru: "каждая руда — навык" } },
+  { id: "commits", from: [-25, 24, -21], to: [29, 34, -4], warp: "commits", name: { en: "Wall of Commits", ru: "Стена коммитов" }, what: { en: "a block for every day on GitHub", ru: "блок за каждый день на GitHub" } },
+  { id: "mine", from: [-32, 0, -25], to: [34, 46, 34], warp: "mine", name: { en: "The Mine", ru: "Шахта" }, what: { en: "the minecart rides past every job", ru: "вагонетка едет мимо всех мест работы" } }
+];
+
 // The gallery of the Montix house (src/features/pictures.js, work/map/20-montix.mjs). lectern: where one asks for a picture,
 // before the turquoise altar; newest: frames of the newest pictures on the north-east wall, which runs like a stair (each frame
 // hangs flat in front of the steps); best: the most liked, over the painted screens on the north-west wall across from the door.

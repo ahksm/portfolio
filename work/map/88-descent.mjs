@@ -1,7 +1,8 @@
 // The stairs down from the station of the mine: north to the wall of commits, south to TNT Run; and the old well behind the
 // cats. Until 20.12 a second flight came down to the station from the plaza, behind the bridge of the spawn, under a gate
 // with a board "Mine", and the mine had two ways in. It is gone: the one way in is the gatehouse in the north-east
-// (mineEntrance in 60-island.mjs, its tunnel in 69-entrance.mjs).
+// (mineEntrance in 60-island.mjs, its tunnel in 69-entrance.mjs). Where it began on the plaza is a small garden now
+// (89-yard.mjs, laid after the ways).
 import { chance } from "../map-lib.mjs";
 
 const ROCK = /^(stone|andesite|granite|diorite|tuff|calcite|deepslate|.*basalt|dirt|coarse_dirt|grass_block|clay|gravel|moss_block|dripstone_block|polished_(andesite|diorite)|snow.*|short_grass|fern|.*terracotta|glowstone|cobblestone|mossy_cobblestone)$/;
@@ -22,21 +23,6 @@ export default function descent(map) {
   // The foot of that flight stood on the way from the gate to the station. Trodden ground there again: on bare rock the
   // grotto would plant a tree in the middle of the way.
   each([14, 20], [34, 34], [-4, -2], (x, y, z) => { if (/^(stone|andesite|tuff|gravel|dirt|coarse_dirt)$/.test(map.name(x, y, z) ?? "") && !map.name(x, y + 1, z)) map.set(x, y, z, chance(x, y, z, 9) < 0.55 ? "cobblestone" : "packed_mud"); });
-
-  // ---- Up on the plaza, where that flight began: a small garden of snow behind a low bamboo fence, a dwarf pine and a stone
-  // lantern in it. It takes the place the opening took, so the street beside it, its bench and lamps stay as they were. ----
-  const G = { x: [4, 11], z: [-11, -7], y: 49 };
-  each(G.x, [G.y + 1, G.y + 4], G.z, (x, y, z) => { if (map.name(x, y, z) && !/^snow$/.test(map.name(x, y, z))) throw new Error(`the garden behind the bridge is not free at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`); });
-  each(G.x, [G.y, G.y], G.z, (x, y, z) => {
-    const ew = x === G.x[0] || x === G.x[1], ns = z === G.z[0] || z === G.z[1];
-    if (map.name(x, y + 1, z)) map.set(x, y + 1, z, null); // the rim of snow round the ice reaches in at one corner
-    if (ew || ns) { map.set(x, y + 1, z, ew && ns ? "ny_fence_post" : `ny_fence[facing=${ns ? "south" : "east"}]`); return; }
-    map.set(x, y, z, chance(x, y, z, 10) < 0.2 ? "podzol" : "grass_block"); // the snow lies on it
-  });
-  map.fill([9, 50, -9], [9, 51, -9], "spruce_log");
-  for (const [x, y, z] of [[8, 51, -9], [10, 51, -9], [9, 51, -10], [9, 51, -8], [8, 51, -10], [10, 51, -8], [9, 52, -9], [8, 52, -9], [10, 52, -9], [9, 52, -10], [9, 52, -8], [9, 53, -9]]) map.set(x, y, z, "spruce_leaves[persistent=true]");
-  map.set(6, 50, -10, "andesite_wall"); map.set(6, 51, -10, "toro_head");
-  map.set(6, 50, -8, "mossy_cobblestone"); map.set(7, 50, -8, "andesite_slab");
 
   // ---- From the station on down: north to the wall of commits, south to TNT run. The vault of the cave had buried both. ----
   const clear = (x, y, z) => { if (map.name(x, y, z)) map.set(x, y, z, null); };

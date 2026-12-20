@@ -336,43 +336,44 @@ them on paper, `render.py <folder of the Salamander Grand>` plays them into MP3 
 ## The music room
 
 A small house by the lantern path to the hot spring (`work/map/91-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
-where the owner's Yandex Music playlist plays: the address is `links.music` in `src/portfolio.js`. `src/features/playlist.js`
-fills two boards, the name of the playlist with a link to it and the list of its tracks; on the way in the player of
-`src/radio.js` slides out. It plays half a minute of every track, the preview that Apple and Deezer give to anybody, and links
-each track and the whole playlist to Yandex Music, where it can be heard in full. Yandex's own player was not used: it plays
-only to whoever is logged in there. On a computer Tab frees the cursor for its buttons without the game's menu; a click on
-the game takes it back. The player goes on when the visitor leaves, as a small one in the lower right corner, until
-it is closed (a name too long for it slides to its end and back; on a phone it hides while the card of a hotbar slot or, held
-sideways, a big title is shown, and moves to the left while a mini-game's scoreboard takes the right side); while it plays,
-the game's music and the note blocks keep quiet. Its sound goes through the game's music channel,
-so the game's mute and music volume apply, and it starts only after a click on the page, as browsers want.
+where the owner's own recordings play. `src/features/playlist.js` fills two boards with his Yandex Music playlist (the address
+is `links.music` in `src/portfolio.js`): its name with a link to it and the list of its tracks; on the way in the player of
+`src/radio.js` slides out. It plays his recordings in full, in the order of that playlist, and its button «Слушать в Яндекс
+Музыке» opens the playlist itself, where it can be heard; without any recordings yet the panel says so and shows only that
+button. On a computer Tab frees the cursor for its buttons without the game's menu; a click on the game takes it back. The
+player goes on when the visitor leaves, as a small one in the lower right corner, until it is closed (a name too long for it
+slides to its end and back; on a phone it hides while the card of a hotbar slot or, held sideways, a big title is shown, and
+moves to the left while a mini-game's scoreboard takes the right side); while it plays, the game's music and the note blocks
+keep quiet. Its sound goes through the game's music channel, so the game's mute and music volume apply, and it starts only
+after a click on the page, as browsers want.
 
 `GET /api/playlist` (`worker/playlist.js`) reads the public playlist from `api.music.yandex.net/playlist/<uuid>`, without a
 login, and passes on only the name, the tracks (title, artists, length, album and the address of its cover) and the revision.
-The answer is kept in the data centre's cache and renewed in the background after five minutes, so the owner's additions and
-removals show by themselves; if Yandex does not answer, the last good list stays for 30 days. `work/fixtures/yandex-playlist.json`
-is a real answer, cut to six tracks and without the account, for `node work/check-worker.mjs`.
+The answer is kept in the data centre's cache and renewed in the background after five minutes, and every 20 minutes by the
+cron, so the owner's additions and removals show by themselves; if Yandex does not answer, the last good list stays for 30
+days (D1, then the copy the build keeps in `assets/playlist.json`). `work/fixtures/yandex-playlist.json` is a real answer, cut
+to six tracks and without the account, for `node work/check-worker.mjs`.
 
-`GET /api/playlist/previews` (`worker/previews.js`) says which tracks have a preview. Every track is looked for once, in the
-iTunes Search API first and in Deezer's second, and is played only if the name, the artist, the version (sped up, slowed, live,
-remix...) and the length agree: no preview is better than a wrong song. The answers are kept in D1 (`previews`); a few new
-tracks are looked for at a time, after a visit and every 20 minutes. `work/build-site.mjs` looks for them too, from the
-computer that builds (`node work/match-previews.mjs` does only that), and keeps them in `assets/previews.json`, which goes into
-git and which the Worker falls back to when the catalogues turn Cloudflare away. Deezer signs its preview addresses for 15
-minutes, so for Deezer only the number of the track is kept and `GET /api/playlist/preview/<id>` leads to a fresh address.
-The sound itself comes to the browser from Apple and Deezer; the site keeps none of it. `work/fixtures/itunes-search.json` and
-`deezer-search.json` are real answers of both, cut short.
-
-The owner's own recordings play in full, on a tab of their own before the playlist («Мои записи» / "My recordings", shown
-first); without any, the panel is the playlist's alone. He uploads them on `/admin/music` (`worker/music.js`, a signed page
-like the others): MP3, M4A/AAC, OGG/Opus, FLAC or WAV, up to 60 MB a file, as the Worker takes bodies up to 100 MB. The page
-reads the title, the artist, the cover and the length from the file before it goes, and lets him edit, order (arrows, or
-dragging on a computer), hide, replace and delete. Every change is a POST to the signed address; an upload is the file itself
-as the body, refused by the signature before a byte is read and by its first bytes, not its name, and streamed into R2
-(`MUSIC`, the bucket `akasymov-music`). What is known of them is the D1 table `recordings`, made by the Worker.
-`GET /api/music` lists the visible ones, `GET /api/music/<id>?v=<version>` plays one with Range and `GET /api/music/<id>/cover`
-is its picture; the version changes with the file, so a replaced file is fetched again. `node work/check-music.mjs` (run by
-`check-worker.mjs` too) tries all of it with D1 and R2 in memory.
+He uploads his recordings on `/admin/music` (`worker/music.js`, a signed page like the others): MP3, M4A/AAC, OGG/Opus, FLAC or
+WAV, up to 60 MB a file, as the Worker takes bodies up to 100 MB. Several files can be picked at once: each gets a card, they
+go one after another with a bar each, one that fails keeps its card and its reason while the rest go on, and a line at the end
+says what came of it. The page reads the title, the artist, the cover and the length from each file before it goes, and finds
+the track of the playlist it is a recording of (`worker/match.js`, run in his browser): the same name after folding (case, ё,
+punctuation, the two alphabets of Russian names), then without brackets, guests, version words and words such as «кавер» or
+"cover", then a close one; where it is not sure, it links nothing and offers the three closest. A track has one recording at
+most (a unique index in D1; another one is warned and takes the track over only when he says so). Every recording shows its
+track, with a searchable list of the playlist to change it or to take it away; «Подобрать пары» looks again for the ones without
+a track, and «Осталось записать: N из 122» lists the tracks that have none yet. The room plays them in the playlist's order
+(recordings without a track after the rest, in the order they came) and follows it when the playlist changes; once he moves one
+by hand (arrows, or dragging on a computer) the order is his, and «Как в плейлисте» brings the playlist's back. A recording of a
+track without a cover of its own shows the track's cover from Yandex Music, and an empty title is the track's. He can also edit,
+hide, replace and delete. Every change is a POST to the signed address; an upload is the file itself as the body, refused by the
+signature before a byte is read and by its first bytes, not its name, and streamed into R2 (`MUSIC`, the bucket
+`akasymov-music`). What is known of them is the D1 table `recordings` (and the row `recordings-order` of `kept`), made by the
+Worker. `GET /api/music` lists the visible ones in the room's order, `GET /api/music/<id>?v=<version>` plays one with Range and
+`GET /api/music/<id>/cover` is its picture; the version changes with the file, so a replaced file is fetched again.
+`node work/check-music.mjs` (run by `check-worker.mjs` too) tries all of it with D1 and R2 in memory, the matcher on the real
+titles of the playlist among it.
 
 ## Licences
 

@@ -7,7 +7,7 @@ import { pick } from "../lang.js";
 import { BELL, BUILDS, CAMPFIRES, CATS, CINEMA, COUNTDOWN, DROPPER, FISHING, FORGE, GENESIS, GUIDES, HOUSES, JUKEBOX, LUCKY, MEMORIES, MINE, PORTAL, REGIONS, STAGE, STANDS, TABLES, TOWER, TREE, WARPS, stationOf } from "../places.js";
 
 const T = (en, ru) => ({ en, ru });
-const RECORDED = T("in the music room by the hot spring, where akasymov's own recordings play, and his Yandex Music playlist", "в музыкальной комнате у горячего источника, где играют записи самого akasymov и его плейлист из Яндекс Музыки");
+const RECORDED = T("in the music room by the hot spring, where akasymov's own recordings play; the wall lists his Yandex Music playlist, which plays on Yandex Music", "в музыкальной комнате у горячего источника, где играют записи самого akasymov; на стене список его плейлиста, а слушать плейлист можно в Яндекс Музыке");
 const FAR = 16, NEAR = 9, ALIVE = 8, BLOCKS = 6, MOST = 6, LONG = 320; // blocks: what can be seen from afar, small things, creatures, the room; things in the list; characters of the whole
 const SIDES = { ahead: T("ahead", "впереди"), right: T("on the right", "справа"), left: T("on the left", "слева"), behind: T("behind", "сзади"), up: T("above", "выше"), down: T("below", "ниже") };
 const KINDS = {
@@ -116,7 +116,7 @@ export function where(game) {
     if (feet[1] > 95) return { text: said(T("high in the air over the island", "высоко в воздухе над островом")), region: null };
     const region = REGIONS.find((one) => holds(one, feet));
     if (region?.house && !roofed()) return { text: said(region.id === "yours" ? T("on the roof of the free house", "на крыше свободного дома") : T(`on the roof of the ${title(region.id)} house`, `на крыше дома ${title(region.id)}`)), region };
-    // The music room's name speaks of the playlist; the owner's own recordings, when he has put some up, play there first.
+    // The music room plays the owner's own recordings, when he has put some up; without them it only shows the playlist.
     if (region?.id === "records" && game.recordings?.()) return { text: said(riding) + said(RECORDED), region };
     if (region) return { text: said(riding) + said(region.name), region };
     const close = WARPS.filter((w) => !w.secret).map((w) => ({ w, far: away(w.feet) })).sort((a, b) => a.far - b.far)[0];

@@ -8,7 +8,6 @@ import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
 import { pictures, pages as picturePages, sweep as sweepPictures } from "./pictures.js";
 import { playlist, refresh } from "./playlist.js";
-import { matchSome, preview, previews } from "./previews.js";
 import { door, pages as panel } from "./panel.js";
 export const PLAYLIST_CRON = "*/20 * * * *";
 import { pages as renames } from "./rename.js";
@@ -64,12 +63,6 @@ export default {
     if (pathname === "/api/playlist") {
       return request.method === "GET" ? playlist(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
-    if (pathname === "/api/playlist/previews") {
-      return request.method === "GET" ? previews(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
-    }
-    if (pathname.startsWith("/api/playlist/preview/")) {
-      return request.method === "GET" ? preview(request, env, ctx, pathname.slice("/api/playlist/preview/".length)) : new Response(null, { status: 405, headers: { Allow: "GET" } });
-    }
     if (pathname === "/api/music" || pathname.startsWith("/api/music/")) return music(request, env, ctx);
     if (pathname === "/api/own") return line(request, env, ctx);
     if (pathname === "/api/scores") {
@@ -97,8 +90,8 @@ export default {
     return new Response(page.body, { status: page.status, headers });
   },
   scheduled(controller, env, ctx) {
-    // The playlist, then a few of its tracks that have no preview yet (worker/previews.js).
-    if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env).then(() => matchSome(env, fetch, 8))); return; }
+    // The playlist, for the boards of the music room and the order of the owner's recordings (worker/playlist.js).
+    if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env)); return; }
     ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env), sweepPictures(env), forgetVoices(env)]));
   }
 };

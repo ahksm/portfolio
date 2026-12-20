@@ -1,9 +1,8 @@
 // The music room under the south-eastern cherry (work/map/91-records.mjs). Two boards show the owner's Yandex Music playlist,
 // read from /api/playlist (worker/playlist.js), which follows it on Yandex: a track the owner adds or takes out shows up here
-// within minutes. Inside, the player of src/radio.js slides out and plays 30-second previews of the tracks from Apple and
-// Deezer (worker/previews.js), because Yandex's own player plays only to whoever is logged in to Yandex, and, on a tab of
-// their own before it, the owner's own recordings in full (/api/music, worker/music.js). The player goes on when the visitor
-// leaves the room, as a small one in the lower right corner.
+// within minutes. Inside, the player of src/radio.js slides out and plays his own recordings in full (/api/music,
+// worker/music.js), in the order of that playlist; the playlist itself is a button away, on Yandex Music. The player goes on
+// when the visitor leaves the room, as a small one in the lower right corner.
 import { pick } from "../lang.js";
 import { portfolio } from "../portfolio.js";
 import { RECORDS } from "../places.js";
@@ -30,8 +29,8 @@ const TEXT = {
   waiting: say("The list is on its way…", "Список загружается…"),
   away: say("The list did not load", "Список не загрузился"),
   use: say("Use the player", "К плееру"),
-  again: say("Play the playlist", "Включить плейлист"),
-  music: say("Play the music", "Включить музыку") // when the owner's own recordings come first
+  open: say("Open the player", "Открыть плеер"), // before there are recordings: the panel says where the playlist is
+  music: say("Play the music", "Включить музыку")
 };
 
 // The English site writes Russian names in Latin letters.
@@ -56,7 +55,7 @@ export function playlist(game) {
   const [[x0, y0, z0], [x1, y1, z1]] = RECORDS.box;
   const long = (ms) => { const minutes = Math.round(ms / 60000); return pick(TEXT.time).replace("%h", Math.floor(minutes / 60)).replace("%m", minutes % 60); };
 
-  // ---- The list and its previews, from the Worker; the copies the build took when it does not answer (and on npm start) ----
+  // ---- The list for the boards and the owner's recordings for the player, from the Worker; the list the build took when it does not answer (and on npm start) ----
   let list = null, failed = false, asked = 0, page = 0, turned = 0;
   const json = async (...addresses) => {
     for (const address of addresses) {
@@ -66,15 +65,14 @@ export function playlist(game) {
   };
   async function load() {
     asked = Date.now();
-    const [next, sounds, mine] = await Promise.all([json("/api/playlist", "./assets/playlist.json"), json("/api/playlist/previews", "./assets/previews.json"), json("/api/music")]);
+    const [next, mine] = await Promise.all([json("/api/playlist", "./assets/playlist.json"), json("/api/music")]);
     if (Array.isArray(next?.tracks)) {
       const changed = !list || next.revision !== list.revision || next.tracks.map(({ id }) => id).join() !== list.tracks.map(({ id }) => id).join();
       list = next; failed = false;
       if (page * PAGE >= list.tracks.length) page = 0;
       if (changed) redraw();
     } else if (!list) { failed = true; redraw(); }
-    sound.setRecords(Array.isArray(mine) ? mine : null); // none on npm start, where no Worker answers
-    sound.setList(list?.tracks ?? null, sounds?.tracks && typeof sounds.tracks === "object" ? sounds.tracks : null, failed);
+    sound.setRecords(Array.isArray(mine) ? mine : null, !Array.isArray(mine)); // they do not come on npm start, where no Worker answers
   }
 
   // ---- The boards ----
@@ -124,9 +122,9 @@ export function playlist(game) {
   game.recordings = () => sound.records; // what the residents may say of the room (src/features/where.js)
 
   // The record player: the panel back after it was hidden, or the cursor for its buttons.
-  interact.addBlock(...RECORDS.turntable, { label: () => pick(sound.shown ? TEXT.use : sound.records ? TEXT.music : TEXT.again), use() {
+  interact.addBlock(...RECORDS.turntable, { label: () => pick(sound.shown ? TEXT.use : sound.records ? TEXT.music : TEXT.open), use() {
     audio.play("block.wooden_button.click_on", { at: RECORDS.turntable, volume: 0.5 });
-    if (!sound.shown) { sound.show(); if (!sound.playing) sound.start(); return; }
+    if (!sound.shown) { sound.show(); if (!sound.playing && sound.records) sound.start(); return; }
     if (!game.isTouch) game.releasePointer();
   } });
 

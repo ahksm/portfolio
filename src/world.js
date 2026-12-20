@@ -449,6 +449,11 @@ export function modelBoxes(model, rx, ry, tall) {
     return [...lo, ...hi];
   });
 }
+// The pictures on the faces of every box of a model, in the order of modelBoxes().
+function modelSkins({ elements, textures }) {
+  const texture = (ref) => { let t = ref; for (let i = 0; i < 8 && t?.startsWith("#"); i += 1) t = textures[t.slice(1)]; return t?.replace("minecraft:", ""); };
+  return elements.map((element) => Object.values(element.faces ?? {}).map((face) => texture(face.texture)).filter(Boolean));
+}
 
 // ---------- The world ----------
 
@@ -619,13 +624,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.liquid = isWater(name) || type.props?.waterlogged === "true" ? "water" : type.fluid ? name : null;
     type.tint = tintFor(name, type.props);
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
-    type.quads = []; type.boxes = [];
-    const tall = /_fence$|_wall$|_fence_gate$/.test(name);
+    type.quads = []; type.boxes = []; type.skins = []; // skins: the pictures on each box, for sightBox()
+    const tall = type.tall = /_fence$|_wall$|_fence_gate$/.test(name);
     for (const part of type.parts) {
       let model = ENTITY_MODELS[name], { x, y } = part;
       if (model) y = FACING[type.props?.facing] ?? 0;
       else model = part.own ?? await baker.model(part.model);
       type.boxes.push(...modelBoxes(model, x, y, tall));
+      type.skins.push(...modelSkins(model));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name) && name !== "bamboo_fence", part.lift ?? 0));
     }
     if (name.startsWith("savanna_")) type.boxes.length = 1; // the ground; nobody gets caught in its grass
@@ -917,16 +923,46 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     const i = index(x, y, z), changed = overlay.get(i);
     return changed === undefined ? at(i) : changed;
   };
-  // Can an eye at a see the point b? Whole opaque blocks hide it, and so do the boxes of stairs, slabs, doors, paper walls,
-  // windows, chests of drawers and every other part painted without holes that is wide in two directions. Glass, water,
-  // leaves, plants, fences and thin posts do not. The cells of a and b themselves do not count.
+  // Can an eye at a see the point b? Whole opaque blocks hide it, and so do the boxes of stairs, slabs and doors, and
+  // of every model the parts painted without holes that make up a piece wide in two directions: paper walls, windows,
+  // chests of drawers, and a roof of many narrow steps as well as a board. Glass, water, leaves, plants, fences, the
+  // game's stone walls and thin posts standing alone do not. In the cells of a and b a whole block does not count.
   const wide = (box) => { const [p, q] = [box[3] - box[0], box[4] - box[1], box[5] - box[2]].sort((m, n) => n - m); return p >= 0.75 && q >= 0.45; };
   const sightBox = (type) => (type.sight ??= type.opaque ? 2
     : type.stopsLight || /_door$|_trapdoor$/.test(type.name) ? type.boxes
-    : type.glass || type.pane || type.fluid || type.leaves || isPlant(type.name) || /_fence$|_fence_gate$|_wall$/.test(type.name) || !type.quads.length ? 0
-    : type.quads.every((q) => layers.info.get(q.tex)?.alpha === "solid") ? type.boxes.filter(wide) : 0);
-  function crosses(boxes, cell, a, d) {
+    : type.glass || type.pane || type.fluid || type.leaves || isPlant(type.name) || /_fence$|_fence_gate$/.test(type.name) || (/_wall$/.test(type.name) && !/^shoji/.test(type.name)) || !type.quads.length ? 0
+    : screens(type));
+  function screens(type) {
+    const boxes = type.boxes.filter((box, n) => type.skins[n]?.length && type.skins[n].every((tex) => layers.info.get(tex)?.alpha === "solid"))
+      .map((box) => (type.tall ? [...box.slice(0, 4), Math.min(box[4], 0.5), box[5]] : box)); // walls are made too high to jump over; the eye sees them as they are
+    // Boxes that touch are one piece. A piece counts when, seen along one of the three axes, the box around all of it
+    // is wide and its boxes cover at least half of that: a roof of narrow steps or a lattice does, a cord with a lamp not.
+    const piece = boxes.map((box, n) => n), root = (n) => (piece[n] === n ? n : (piece[n] = root(piece[n])));
+    const touch = (p, q) => p[0] <= q[3] + 0.02 && q[0] <= p[3] + 0.02 && p[1] <= q[4] + 0.02 && q[1] <= p[4] + 0.02 && p[2] <= q[5] + 0.02 && q[2] <= p[5] + 0.02;
+    for (let m = 1; m < boxes.length; m += 1) for (let n = 0; n < m; n += 1) if (touch(boxes[m], boxes[n])) piece[root(m)] = root(n);
+    const hull = new Map(), counted = new Map();
+    boxes.forEach((box, n) => { const r = root(n), h = hull.get(r); hull.set(r, h ? h.map((v, k) => (k < 3 ? Math.min(v, box[k]) : Math.max(v, box[k]))) : box); });
+    const counts = (r) => {
+      if (!counted.has(r)) counted.set(r, [0, 1, 2].some((k) => {
+        const h = hull.get(r), [u, v] = [0, 1, 2].filter((j) => j !== k), [p, q] = [h[u + 3] - h[u], h[v + 3] - h[v]].sort((m, n) => n - m);
+        if (p < 0.75 || q < 0.45) return false;
+        let hit = 0; // of 16 x 16 points over the face of the piece, how many its boxes cover
+        for (let i = 0; i < 16; i += 1) for (let j = 0; j < 16; j += 1) {
+          const a = h[u] + ((i + 0.5) / 16) * (h[u + 3] - h[u]), b = h[v] + ((j + 0.5) / 16) * (h[v + 3] - h[v]);
+          if (boxes.some((box, n) => root(n) === r && a >= box[u] && a <= box[u + 3] && b >= box[v] && b <= box[v + 3])) hit += 1;
+        }
+        return hit >= 128;
+      }));
+      return counted.get(r);
+    };
+    return boxes.filter((box, n) => wide(box) || counts(root(n)));
+  }
+  // Whether the line from a along d (to a + d = b) goes through one of the boxes of a cell. A box that a or b is inside
+  // of does not count: the eye in a doorway, a tag in its own board.
+  function crosses(boxes, cell, a, d, b) {
+    const holds = (box, p) => p[0] > cell[0] + box[0] - 1e-6 && p[0] < cell[0] + box[3] + 1e-6 && p[1] > cell[1] + box[1] - 1e-6 && p[1] < cell[1] + box[4] + 1e-6 && p[2] > cell[2] + box[2] - 1e-6 && p[2] < cell[2] + box[5] + 1e-6;
     for (const box of boxes) {
+      if (holds(box, a) || holds(box, b)) continue;
       let near = 0, far = 1;
       for (let k = 0; k < 3 && near <= far; k += 1) {
         const lo = cell[k] + box[k], hi = cell[k] + box[k + 3];
@@ -938,18 +974,70 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     }
     return false;
   }
+  // Models that reach out of their cell (a roof of a stall covers two blocks on each side of its ridge), listed under
+  // every cell they reach into: cell -> [x, y, z, type, ...]. Made once while loading; the map does not grow such things.
+  const reach = reaching();
+  function reaching() {
+    const found = new Map();
+    const out = palette.map((type) => {
+      const boxes = sightBox(type);
+      if (!boxes?.length || boxes.every((box) => box.every((v) => Math.abs(v) <= 0.5 + 1e-6))) return null;
+      const near = new Set();
+      for (const box of boxes) {
+        const from = box.slice(0, 3).map((v) => Math.round(v + 1e-6)), to = box.slice(3).map((v) => Math.round(v - 1e-6));
+        for (let x = from[0]; x <= to[0]; x += 1) for (let y = from[1]; y <= to[1]; y += 1) for (let z = from[2]; z <= to[2]; z += 1) if (x || y || z) near.add(`${x},${y},${z}`);
+      }
+      return [...near].map((key) => key.split(",").map(Number));
+    });
+    for (let i = 0; i < cells.length; i += 1) {
+      const around = cells[i] && out[cells[i] - 1];
+      if (!around) continue;
+      const x = (i % sx) + lo[0], z = (Math.floor(i / sx) % sz) + lo[2], y = Math.floor(i / layerSize) + lo[1];
+      for (const [dx, dy, dz] of around) {
+        if (!inside(x + dx, y + dy, z + dz)) continue;
+        const j = index(x + dx, y + dy, z + dz);
+        if (at(j)?.opaque) continue;
+        if (!found.has(j)) found.set(j, []);
+        found.get(j).push(x, y, z, palette[cells[i] - 1]);
+      }
+    }
+    return found;
+  }
+  // Flat things drawn apart from the blocks that hide what is behind them too (the banners): [corner, edge, edge at a right angle].
+  const flats = [];
+  const screen = (corner, u, v) => flats.push([corner, u, v]);
+  const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  function across([o, u, v], a, d) {
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], towards = dot(n, d);
+    if (Math.abs(towards) < 1e-9) return false;
+    const t = (dot(n, o) - dot(n, a)) / towards;
+    if (t <= 0.001 || t >= 0.999) return false; // a or b on the cloth itself
+    const p = [0, 1, 2].map((k) => a[k] + d[k] * t - o[k]), s = dot(p, u) / dot(u, u), r = dot(p, v) / dot(v, v);
+    return s >= 0 && s <= 1 && r >= 0 && r <= 1;
+  }
   function sees(ax, ay, az, bx, by, bz) {
-    const a = [ax, ay, az], d = [bx - ax, by - ay, bz - az], cell = a.map(Math.round), end = [bx, by, bz].map(Math.round);
+    const a = [ax, ay, az], b = [bx, by, bz], d = [bx - ax, by - ay, bz - az], cell = a.map(Math.round), end = b.map(Math.round);
+    for (const flat of flats) if (across(flat, a, d)) return false;
     const step = d.map(Math.sign), next = d.map((v, k) => (v ? (cell[k] + step[k] * 0.5 - a[k]) / v : Infinity)), delta = d.map((v) => (v ? Math.abs(1 / v) : Infinity));
+    // What in this cell stands across the line: its own block, and parts of models from the cells around that reach
+    // into it. In the cells of a and b a whole block does not count, only the parts of models.
+    const stops = (ends) => {
+      const list = inside(cell[0], cell[1], cell[2]) && reach.get(index(cell[0], cell[1], cell[2]));
+      if (list) for (let n = 0; n < list.length; n += 4) {
+        const home = [list[n], list[n + 1], list[n + 2]], type = list[n + 3];
+        if (typeAt(home[0], home[1], home[2]) === type && crosses(sightBox(type), home, a, d, b)) return true;
+      }
+      const type = typeAt(cell[0], cell[1], cell[2]), kind = type && sightBox(type);
+      return kind === 2 ? !ends : Boolean(kind && kind.length && crosses(kind, cell, a, d, b));
+    };
+    if (stops(true)) return false;
     for (let n = 0; n < 400; n += 1) {
       const k = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2;
       if (next[k] > 1) return true;
       cell[k] += step[k]; next[k] += delta[k];
-      if (cell[0] === end[0] && cell[1] === end[1] && cell[2] === end[2]) return true;
-      const type = typeAt(cell[0], cell[1], cell[2]);
-      if (!type) continue;
-      const kind = sightBox(type);
-      if (kind === 2 || (kind && kind.length && crosses(kind, cell, a, d))) return false;
+      const last = cell[0] === end[0] && cell[1] === end[1] && cell[2] === end[2];
+      if (stops(last)) return false;
+      if (last) return true;
     }
     return true;
   }
@@ -1108,7 +1196,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     under: (x, y, z) => { const c = [x, y, z].map(Math.round); return inside(...c) && under[index(...c)] === 1; }, mouths,
     solidAt: (x, y, z) => Boolean(typeAt(x, y, z)?.solid),
     // A whole block one cannot see through, at any point of it; sees() is in its place above.
-    opaqueAt: (x, y, z) => Boolean(typeAt(Math.round(x), Math.round(y), Math.round(z))?.opaque), sees,
+    opaqueAt: (x, y, z) => Boolean(typeAt(Math.round(x), Math.round(y), Math.round(z))?.opaque), sees, screen,
     // All blocks whose name fits, in the order of the world: [{ x, y, z, name }].
     find(names) {
       const fits = palette.map(({ name }) => names.test(name)), found = [];

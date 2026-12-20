@@ -56,6 +56,9 @@ export async function buildBanners({ banners, world, textures }) {
       const { off = -0.354, size = 1 } = b, turn = b.turn === undefined ? YAW[b.facing] : (-b.turn * Math.PI) / 180;
       const s = Math.sin(turn), k = Math.cos(turn);
       const [skyLevel, lampLevel] = world.lightAt(bx, by, bz);
+      // The cloth hides name tags behind it, as walls do (world.sees).
+      const left = (-W / 2) * size, low = (TOP - H) * size;
+      world.screen?.([bx + left * k + off * s, by + low, bz - left * s + off * k], [W * size * k, 0, -W * size * s], [0, H * size, 0]);
       const strip = (points) => { // points: [x, y, out, u, v, sway]
         const v = pos.length / 3;
         for (let [px, py, out, u, t, sway] of points) {

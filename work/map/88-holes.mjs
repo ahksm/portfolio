@@ -35,16 +35,16 @@ export default function holes(map) {
 
 // Under Anilay the floor of the hall lay on air: two blocks of it between the floor and the rock, from the lane by the
 // cinema to the open top of the dropper's shaft (30 blocks down), gaps under its walls, a pit beside the porch that led
-// there. The house gets its plinth back and the shaft a ceiling. West of x -9 is the cinema's lane, left to it.
+// there. The house gets its plinth back, down to the foot of its west wall on the cinema's lane (x -12), and the shaft a ceiling.
 function anilay(map) {
   const rock = blend({ stone: 6, andesite: 2, tuff: 1, cobblestone: 1 }, 88), plinth = blend({ stone_bricks: 5, cracked_stone_bricks: 1, mossy_stone_bricks: 1 }, 89);
   const [[sx0, , sz0], [sx1, sy, sz1]] = DROPPER.shaft;
   let put = 0;
   const fill = (x, y, z, state) => { if (!map.name(x, y, z)) { map.set(x, y, z, state); put += 1; } };
-  for (let x = -9; x <= 8; x += 1) for (let z = -56; z <= -35; z += 1) {
+  for (let x = -12; x <= 8; x += 1) for (let z = -56; z <= -35; z += 1) {
     if (x >= sx0 && x <= sx1 && z >= sz0 && z <= sz1) fill(x, sy + 1, z, plinth(x, sy + 1, z));
     if (map.name(x, 52, z)) fill(x, 51, z, plinth(x, 51, z)); // under a wall or a mat: the edge of the floor, seen from outside
-    if (map.name(x, 51, z)) for (const y of [50, 49]) fill(x, y, z, x === -9 ? plinth(x, y, z) : rock(x, y, z)); // its west face shows from the lane
+    if (map.name(x, 51, z)) for (const y of [50, 49]) fill(x, y, z, x === -12 ? plinth(x, y, z) : rock(x, y, z)); // its west face shows from the lane
   }
   console.log(`  ${put} blocks under Anilay`);
 }

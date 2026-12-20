@@ -23,6 +23,7 @@ import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as pla
 import { build as buildPlan, carve, states as buildStates } from "../src/builder.js";
 import { DAILY, VOICES, forgetVoices } from "../worker/speak.js";
 import { languageOf, speakable } from "../src/speakable.js";
+import { tests as music } from "./check-music.mjs"; // the owner's own recordings (worker/music.js)
 
 function database() {
   const db = new DatabaseSync(":memory:");
@@ -1131,6 +1132,7 @@ for (const id of Object.keys(PEOPLE)) assert.match(instructions(id, "en"), /"Wha
 // The villagers are nobody's advert: the instructions send to /hire only for what only he can answer.
 for (const id of Object.keys(PEOPLE)) assert((instructions(id, "ru").match(/\/hire/g) ?? []).length <= (PEOPLE[id].more?.includes("/hire") ? 3 : 2), id);
 let bad = 0;
+Object.assign(tests, music);
 for (const [name, run] of Object.entries(tests)) { try { await run(); console.log("ok  ", name); } catch (error) { bad += 1; console.log("FAIL", name, "\n", error.message); } }
 console.log(describe({ ...parse({ id: "x".repeat(20), played: true, seconds: 372, day: 1, lang: "ru", projects: ["smari"], sections: ["projects", "contact"], links: ["https://github.com/ahksm/genesis"], from: "linkedin.com" }), country: "UZ", city: "Tashkent", network: "Uzbektelecom", device: "Android", browser: "Chrome" }, [{ who: "allay", question: "где проекты?", answer: "Вон те дома, /tp projects" }]));
 process.exit(bad ? 1 : 0);

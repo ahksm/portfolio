@@ -1,8 +1,9 @@
 // The music room under the south-eastern cherry (work/map/91-records.mjs). Two boards show the owner's Yandex Music playlist,
 // read from /api/playlist (worker/playlist.js), which follows it on Yandex: a track the owner adds or takes out shows up here
 // within minutes. Inside, the player of src/radio.js slides out and plays 30-second previews of the tracks from Apple and
-// Deezer (worker/previews.js), because Yandex's own player plays only to whoever is logged in to Yandex. The player goes on
-// when the visitor leaves the room, as a small one in the lower right corner.
+// Deezer (worker/previews.js), because Yandex's own player plays only to whoever is logged in to Yandex, and, on a tab of
+// their own before it, the owner's own recordings in full (/api/music, worker/music.js). The player goes on when the visitor
+// leaves the room, as a small one in the lower right corner.
 import { pick } from "../lang.js";
 import { portfolio } from "../portfolio.js";
 import { RECORDS } from "../places.js";
@@ -64,13 +65,14 @@ export function playlist(game) {
   };
   async function load() {
     asked = Date.now();
-    const [next, sounds] = await Promise.all([json("/api/playlist", "./assets/playlist.json"), json("/api/playlist/previews", "./assets/previews.json")]);
+    const [next, sounds, mine] = await Promise.all([json("/api/playlist", "./assets/playlist.json"), json("/api/playlist/previews", "./assets/previews.json"), json("/api/music")]);
     if (Array.isArray(next?.tracks)) {
       const changed = !list || next.revision !== list.revision || next.tracks.map(({ id }) => id).join() !== list.tracks.map(({ id }) => id).join();
       list = next; failed = false;
       if (page * PAGE >= list.tracks.length) page = 0;
       if (changed) redraw();
     } else if (!list) { failed = true; redraw(); }
+    sound.setRecords(Array.isArray(mine) ? mine : null); // none on npm start, where no Worker answers
     sound.setList(list?.tracks ?? null, sounds?.tracks && typeof sounds.tracks === "object" ? sounds.tracks : null, failed);
   }
 

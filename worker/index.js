@@ -3,6 +3,7 @@
 import { admin } from "./admin.js";
 import { builds, plan, sweep as sweepBuilds, pages as buildPages } from "./builds.js";
 import { collect, complete } from "./github.js";
+import { music, pages as musicPages } from "./music.js";
 import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
 import { playlist, refresh } from "./playlist.js";
@@ -67,6 +68,7 @@ export default {
     if (pathname.startsWith("/api/playlist/preview/")) {
       return request.method === "GET" ? preview(request, env, ctx, pathname.slice("/api/playlist/preview/".length)) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
+    if (pathname === "/api/music" || pathname.startsWith("/api/music/")) return music(request, env, ctx);
     if (pathname === "/api/own") return line(request, env, ctx);
     if (pathname === "/api/scores") {
       return request.method === "GET" ? scores(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
@@ -83,7 +85,7 @@ export default {
       return post(request, env, ctx);
     }
     if (pathname.startsWith("/api/")) return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
-    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages });
+    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages, ...musicPages });
     // The 404 page, without the year-long caching that _headers gives to /a/ and /src/.
     const page = await env.ASSETS.fetch(request);
     const headers = new Headers(page.headers);

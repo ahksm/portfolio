@@ -16,6 +16,7 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       AI: bindings.ai(), // the residents answer (worker/talk.js)
+      MUSIC: bindings.r2({ name: "akasymov-music" }), // the owner's own recordings, played in full in the music room (worker/music.js)
       DB: bindings.d1({ name: "akasymov-portfolio", id: "6fc4c673-a4e5-4e35-b23c-a95b011b6ca3" }), // visits and talks (worker/visits.js)
       TALK_LIMIT: bindings.rateLimit({ namespace: "7001", simple: { limit: 10, period: 60 } }), // from one address
       VISIT_LIMIT: bindings.rateLimit({ namespace: "7002", simple: { limit: 20, period: 60 } }),

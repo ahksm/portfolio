@@ -6,7 +6,8 @@
 //   await link(env, "rename", { p: id })   -> "https://akasymov.com/admin/rename?p=…&until=…&sig=…" (14 days)
 //   await opened(env, url)                 -> { action, params, until, url } or { error: "unsigned" | "forged" | "expired" }
 //   admin(request, env, ctx, pages)        answers /admin/<action>; pages[action] = { show(env, signed, ctx), act(env, signed, form, ctx) },
-//                                          both return { title, body (HTML), script?, status? }
+//                                          both return { title, body (HTML), script?, status?, allow? (more of the page's policy) };
+//                                          or take(env, signed, request, ctx) -> a Response, for a page that reads the POST itself (uploads)
 const SITE = "https://akasymov.com";
 const DAYS = 14;
 const encode = (text) => new TextEncoder().encode(text);
@@ -84,7 +85,7 @@ li .muted { text-align: right; min-width: 0; }
 `;
 
 /** A whole page. script: a few lines of JS that the page's policy lets run. */
-export function page({ title, body, script = "", status = 200 }) {
+export function page({ title, body, script = "", status = 200, allow = "" }) {
   const nonce = base64(crypto.getRandomValues(new Uint8Array(12)));
   const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escape(title)}</title><style>${STYLE}</style></head><body><main><h1>${escape(title)}</h1>${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ""}</body></html>`;
   return new Response(html, {
@@ -92,7 +93,7 @@ export function page({ title, body, script = "", status = 200 }) {
     headers: {
       "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer", // the signature is in the address
-      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`
+      "Content-Security-Policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'${allow ? `; ${allow}` : ""}`
     }
   });
 }
@@ -117,9 +118,10 @@ export async function admin(request, env, ctx, pages) {
   const handler = Object.hasOwn(pages, signed.action) ? pages[signed.action] : null;
   if (!handler) return page({ title: "Нет такой страницы", body: "", status: 404 });
   if (request.method !== "POST") return page(await handler.show(env, signed, ctx));
-  if (!handler.act) return new Response(null, { status: 405, headers: { Allow: "GET" } });
+  if (!handler.act && !handler.take) return new Response(null, { status: 405, headers: { Allow: "GET" } });
   const origin = request.headers.get("Origin");
   if (origin && origin !== url.origin) return new Response(null, { status: 403 });
+  if (handler.take) return handler.take(env, signed, request, ctx); // the body is read only now, after the signature
   const data = await request.formData().catch(() => new FormData());
   return page(await handler.act(env, signed, data, ctx));
 }

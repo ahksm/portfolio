@@ -110,14 +110,16 @@ export function animals(game) {
       if (asleep && family !== "rabbit" && Math.random() < delta * 0.35 && far < 12) particles.burst("poof", [pos.x, pos.y + 0.6, pos.z], { count: 1, spread: 0.1, speed: 0.01, size: 0.4 });
     }
     // Stays a while, if this is a place for it (not stairs, a doorway or the middle of a street), or goes somewhere: mostly
-    // within its circle, now and then by day a longer walk, and back.
+    // within its circle, now and then by day a longer walk, and back at once.
     next(night, far) {
       const { family, kind } = this, dice = Math.random(), rests = REST[kind] ?? REST[family], sleeps = rests.some(([what]) => what === "sleep");
-      if (family === "fox" && dice < 0.2 && far < 30) { this.do("stalk", 1.6); this.target = null; return; }
+      if (this.away) { if (this.homeward()) this.doing = "walk"; else this.do("idle", between(2, 5)); return; }
+      const sleepy = sleeps && (family === "fox" ? !night : night); // as in the game, foxes sleep by day and hunt at night
+      if (family === "fox" && dice < (night ? 0.3 : 0.1) && far < 30) { this.do("stalk", 1.6); this.target = null; return; }
       const here = mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall);
-      if (here > 0 && dice < (night && sleeps ? 0.8 : here >= 1 ? 0.55 : 0.25)) {
-        const what = night && sleeps && Math.random() < 0.85 ? "sleep" : weighted(rests), [from, to] = TIME[what];
-        this.do(what, between(from, to) * (night ? 1.5 : 1));
+      if (here > 0 && dice < (sleepy ? 0.8 : here >= 1 ? 0.55 : 0.25)) {
+        const what = sleepy && Math.random() < 0.75 ? "sleep" : weighted(rests.filter(([w]) => sleepy || w !== "sleep" || family !== "fox")), [from, to] = TIME[what];
+        this.do(what, between(from, to) * (sleepy ? 1.5 : 1));
         return;
       }
       if (this.stroll({ outing: night || /snow_golem|creeper|parrot/.test(family) ? 0 : 0.12 })) this.doing = "walk"; else this.do("idle", between(2, 5)); // snowmen and the like keep to their place

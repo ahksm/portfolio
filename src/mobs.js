@@ -87,6 +87,16 @@ export function createMobs(game) {
     }
     return found;
   }
+  // Blocks from a place to the nearest other creature, where it is or where it is going (a height counts half as much
+  // again), at most 9: of two free places a creature prefers the one with more room around it.
+  function space(x, y, z, self = null) {
+    let best = 9;
+    for (const mob of living) {
+      if (mob === self) continue;
+      for (const p of mob.goal ? [mob.pos, mob.goal] : [mob.pos]) if (Math.abs(p.y - y) < 4) best = Math.min(best, Math.hypot(p.x - x, (p.y - y) * 1.5, p.z - z));
+    }
+    return best;
+  }
   // How good a place is to stay a while: 0 on stairs, a ladder or rails, in a doorway or beside a door, in a gap one has to
   // pass through; little in a narrow street; best with room around and a wall or a bush at the back. The ways people take
   // keep to the middle of streets and squares (work/check-props.mjs), so a creature by the edge is out of their way.
@@ -101,7 +111,7 @@ export function createMobs(game) {
       if (!dx && !dz) continue;
       if (open(dx, dz)) room += 1; else if (Math.abs(dx) < 2 && Math.abs(dz) < 2) back += 1;
     }
-    return room < 10 ? 0.3 : 1 + Math.min(back, 3) * 0.5;
+    return room < 10 ? 0.3 : back ? 1 + Math.min(back, 3) * 0.5 : 0.6; // nothing at its back: the open middle, where people cross
   }
 
   // ---------- The way there: A* over the cells ----------
@@ -243,10 +253,32 @@ export function createMobs(game) {
         const place = floorNear(home.x + Math.cos(a) * r, home.y, home.z + Math.sin(a) * r, far ? 3 : 2, this.tall);
         if (!place || Math.hypot(place[0] - pos.x, place[2] - pos.z) < 1 || taken(...place, this)) continue;
         if (far && [...living].some((mob) => mob !== this && mob.roam && Math.hypot(mob.home.x - place[0], mob.home.z - place[2]) < mob.roam + 2)) continue; // not into another one's circle
-        found.push({ place, score: restful(...place, this.tall) * 2 + Math.random() });
+        found.push({ place, score: restful(...place, this.tall) * 2 + Math.min(space(...place, this), 5) * 0.4 + Math.random() });
       }
       found.sort((a, b) => b.score - a.score);
-      for (const { place: [x, y, z] } of found.slice(0, 3)) if (this.go({ x, y, z }, { ...options, free: away || far || options.free, whole: true })) return true;
+      for (const { place: [x, y, z] } of found.slice(0, 3)) {
+        if (!this.go({ x, y, z }, { ...options, free: away || far || options.free, whole: true })) continue;
+        if (away || this.wayBack()) return true;
+        this.stop();
+      }
+      return false;
+    }
+    // Whether it can come home from where its way ends: one jumps down three blocks, but up only one.
+    wayBack() {
+      let y = this.base;
+      if (this.path.every((p) => { const ok = y - p.y < 1.1; y = p.y; return ok; })) return true;
+      const { home } = this, back = findPath(this.goal, home, { tall: this.tall, near: 1.5, limit: 420 }), end = back?.at(-1);
+      return Boolean(back) && (!end || (Math.hypot(end.x - home.x, end.z - home.z) < 2.2 && Math.abs(end.y - home.y) < 1.2));
+    }
+    // Out of its circle (after a longer walk, a flight, a fall), where it does not settle.
+    get away() { return Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > this.roam + 1 || Math.abs(this.base - this.home.y) > 2.6; }
+    // Back into its circle. With no way back it is put home while nobody looks, rather than left at a wall for ever.
+    // true if it set off.
+    homeward(options) {
+      if (this.stroll(options)) { this.strayed = 0; return true; }
+      this.strayed = (this.strayed ?? 0) + 1;
+      const back = this.strayed > 3 && !this.body.seen && nearest([this.home.x, this.home.y, this.home.z], 2);
+      if (back) { this.place(...back); this.strayed = 0; }
       return false;
     }
     // Another creature it stands on, if any; of two, the one that came last makes room.
@@ -254,7 +286,7 @@ export function createMobs(game) {
       for (const mob of living) {
         if (mob === this || mob.path) continue;
         const first = mob.stays || mob.since < this.since || (mob.since === this.since && mob.body.age > this.body.age);
-        if (first && Math.abs(mob.pos.y - this.pos.y) < 1.5 && Math.hypot(mob.pos.x - this.pos.x, mob.pos.z - this.pos.z) < (girth(mob) + girth(this)) / 2 + 0.25) return mob;
+        if (first && Math.abs(mob.pos.y - this.pos.y) < 1.5 && Math.hypot(mob.pos.x - this.pos.x, mob.pos.z - this.pos.z) < (girth(mob) + girth(this)) / 2 + 0.4) return mob;
       }
       return null;
     }
@@ -288,15 +320,14 @@ export function createMobs(game) {
       const other = this.crowded();
       return Boolean(other) && this.stepAside(other.pos);
     }
-    // Runs from something.
+    // Runs from something: to a place it can get to, and only when there is none as far as it can (into a corner).
     flee(from, options = {}) {
-      const a = Math.atan2(this.pos.z - from.z, this.pos.x - from.x);
-      for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 2]) {
-        for (const r of [5, 3]) {
-          const place = floorNear(this.pos.x + Math.cos(a + turn) * r, this.base, this.pos.z + Math.sin(a + turn) * r, 2, this.tall);
-          if (place && this.go({ x: place[0], y: place[1], z: place[2] }, { run: 2, near: 1, ...options })) return true;
-        }
+      const a = Math.atan2(this.pos.z - from.z, this.pos.x - from.x), places = [];
+      for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 2]) for (const r of [5, 3]) {
+        const place = floorNear(this.pos.x + Math.cos(a + turn) * r, this.base, this.pos.z + Math.sin(a + turn) * r, 2, this.tall);
+        if (place) places.push(place);
       }
+      for (const whole of [true, false]) for (const [x, y, z] of places) if (this.go({ x, y, z }, { run: 2, near: 1, whole, limit: 200, ...options })) return true;
       return false;
     }
     place(x, y, z) {
@@ -397,5 +428,5 @@ export function createMobs(game) {
     visitor.calm = player.sneaking || fast <= 0; // nobody trusts someone who comes running
   });
 
-  return { Mob, standAt, floorNear, nearest, findPath, taken, restful, visitor, facing, sound };
+  return { Mob, standAt, floorNear, nearest, findPath, taken, space, restful, visitor, facing, sound };
 }

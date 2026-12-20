@@ -88,6 +88,7 @@ const festive = new Map();
 const dynamic = new Map();
 const needed = new Map(); // state -> palette index
 const swept = new Set(); // columns where the ground is kept free of snow
+const snowed = new Set(); // columns whose roof is white all over, wherever the snow would lie in patches
 const touched = { base: new Set(), festive: new Set() }; // cells the map files have set
 let decorating = false;
 
@@ -158,6 +159,8 @@ export const map = {
   // Somebody has swept here: no snow on the ground of this column (roofs over it keep theirs).
   sweep(x, z) { swept.add(`${x},${z}`); },
   isSwept: (x, z) => swept.has(`${x},${z}`),
+  // A small roof that should look snowed in: the snow lies on all of it (src/world.js), not only where its pattern says.
+  snow(x, z) { snowed.add(`${x},${z}`); },
   each(fn) { for (const [k, p] of cells) fn(...k.split(",").map(Number), palette[p]); },
   // Moves blocks, decorations and changing blocks: where(x, y, z, name) gives the new place, null removes, undefined leaves.
   move(where) {
@@ -272,7 +275,7 @@ for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_blo
 const behind = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] };
 const hanging = banners.filter(({ at: [x, y, z], facing: f, turn, wall }) => turn !== undefined || wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
 
-writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, deeps: deeps.map(([x, y, z]) => [x + cx, y + cy, z + cz]), swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging }));
+writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, deeps: deeps.map(([x, y, z]) => [x + cx, y + cy, z + cz]), swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), snowed: [...snowed].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging }));
 writeFileSync("assets/imported/models.json", JSON.stringify(keep));
 console.log(`${hanging.length} of ${banners.length} banners`);
 console.log(`${blocks.length} blocks, ${compact.length} kinds, ${Object.keys(keep).length} models, from ${bounds.lo.map((v, i) => v - base.center[i])} to ${bounds.hi.map((v, i) => v - base.center[i])}`);

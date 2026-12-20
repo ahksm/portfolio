@@ -30,7 +30,8 @@ const TEXT = {
   muted: say("The game's sound is off. ▶ turns it on.", "Звук игры выключен. ▶ включит его."),
   zero: say("Music volume is at 0 in Options.", "Громкость музыки в настройках на нуле."),
   press: say("Press ▶ to listen.", "Нажмите ▶, чтобы слушать."),
-  esc: say("Press Esc to use the buttons.", "Чтобы нажимать кнопки, нажмите Esc."),
+  tab: say("Press Tab to use the buttons.", "Чтобы нажимать кнопки, нажмите Tab."),
+  resume: say("Click the game to go on", "Нажмите на игру, чтобы продолжить"),
   silent: say("No previews could be played.", "Фрагменты не загрузились."),
   loading: say("Loading…", "Загрузка…")
 };
@@ -55,6 +56,7 @@ export function radio(game, { link, local = (text) => text }) {
   let order = [], at = -1; // the order of play (indices of tracks) and the place in it
   let on = false, paused = true, shown = false, broken = new Set(), shuffle = Boolean(keep.shuffle), volume = Number.isFinite(keep.volume) ? keep.volume : 0.8;
   let note = "", element = null, gain = null, pausedByTab = false, want = "";
+  let freed = false; // Tab gave the cursor to the buttons (below)
   const store = () => { try { localStorage.setItem(STORE, JSON.stringify({ volume, shuffle })); } catch { /* private mode */ } };
   const current = () => tracks[order[at]];
   const playable = (track) => track && sounds[track.id] && can[sounds[track.id].from] && !broken.has(track.id);
@@ -104,8 +106,9 @@ export function radio(game, { link, local = (text) => text }) {
   function mini() {
     const small = el("aside", { className: "radio-mini", hidden: true });
     small.art = cover("radio-mini-cover");
-    small.name = el("p", { className: "radio-mini-title" });
-    small.who = el("p", { className: "radio-mini-artist" });
+    // The words are in a span of their own, which slides when they are longer than the line (slide() below).
+    small.name = el("p", { className: "radio-mini-title" }, el("span"));
+    small.who = el("p", { className: "radio-mini-artist" }, el("span"));
     small.play = button("play", "▶", () => toggle());
     small.next = button("next", "⏭", () => step(1));
     small.x = button("close", "", () => stop());
@@ -137,20 +140,39 @@ export function radio(game, { link, local = (text) => text }) {
       if (img.dataset.src !== src) { img.dataset.src = src; if (src) img.src = src; else img.removeAttribute("src"); }
       img.classList.toggle("blank", !src);
     }
-    name.textContent = small.name.textContent = track ? local(track.title) : pick(failedList ? TEXT.away : TEXT.waiting);
-    who.textContent = small.who.textContent = track ? local(track.artists) : "";
+    name.textContent = small.name.firstChild.textContent = track ? local(track.title) : pick(failedList ? TEXT.away : TEXT.waiting);
+    who.textContent = small.who.firstChild.textContent = track ? local(track.artists) : "";
     full.href = track ? trackLink(track) : link;
     links.hidden = !track;
     for (const b of [keys.play, small.play]) { b.textContent = on && !paused ? "⏸" : "▶"; b.classList.toggle("on", on && !paused); }
     keys.shuffle.classList.toggle("on", shuffle);
     keys.shuffle.setAttribute("aria-pressed", String(shuffle));
-    line.textContent = note || (on ? why() : "") || (!game.isTouch && document.pointerLockElement ? pick(TEXT.esc) : "");
+    line.textContent = note || (on ? why() : "") || (game.isTouch ? "" : document.pointerLockElement ? pick(TEXT.tab) : freed ? pick(TEXT.resume) : "");
     line.hidden = !line.textContent;
     drawList();
     time();
     small.hidden = !on || shown;
+    slide();
     session();
   }
+  // The small player has room for a few words only: a longer name slides to its end and back, slowly, with a rest at
+  // each end, so that all of it can be read. Measured again only when the words or the width change.
+  let slid = "";
+  function slide() {
+    if (small.hidden) return;
+    const key = `${small.name.textContent}|${small.who.textContent}|${small.clientWidth}`;
+    if (key === slid) return;
+    slid = key;
+    for (const line of [small.name, small.who]) {
+      line.classList.remove("long");
+      const over = line.scrollWidth - line.clientWidth;
+      if (over < 3) continue;
+      line.style.setProperty("--by", `${-over}px`);
+      line.style.setProperty("--time", `${Math.max(5, 2 + over / 14).toFixed(1)}s`);
+      line.classList.add("long");
+    }
+  }
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => slide()).observe(small);
   let listed = "";
   function drawList() {
     const playing = current()?.id ?? "", key = `${settings.lang}|${tracks.map((track) => `${track.id}${playable(track) ? "" : "-"}`).join()}|${playing}`;
@@ -163,6 +185,7 @@ export function radio(game, { link, local = (text) => text }) {
           el("span", { className: "radio-row-name", textContent: local(track.artists ? `${track.title} — ${track.artists}` : track.title) }),
           playable(track) ? null : el("span", { className: "radio-none", textContent: pick(TEXT.none) }));
         row.disabled = !playable(track);
+        if (row.disabled) row.title = pick(TEXT.none); // where the panel is narrow, the word is left out (src/styles.css)
         row.dataset.id = track.id;
         row.addEventListener("click", () => playTrack(i));
         return el("li", {}, row);
@@ -352,10 +375,23 @@ export function radio(game, { link, local = (text) => text }) {
     if (document.hidden) { if (on && !paused) { pausedByTab = true; element?.pause(); } }
     else if (pausedByTab) { pausedByTab = false; if (on && !paused) element?.play().catch(() => {}); }
   });
-  document.addEventListener("pointerlockchange", () => { if (shown) redraw(); });
+  document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement) freed = false; if (shown) redraw(); });
+  // Tab frees the cursor for the buttons, of the panel or of the small player, without the game's menu, beside which the
+  // panel would have little room. A click on the game takes the cursor back (src/main.js).
+  // How to take it back is said in the panel, or over the hotbar when only the small player is there.
+  game.on?.("key", (code) => {
+    if (code !== "Tab" || game.isTouch || !document.pointerLockElement || !(shown || on)) return;
+    freed = true;
+    game.releasePointer?.();
+    if (!shown) game.gui?.actionBar?.(pick(TEXT.resume), true);
+  });
 
   // Called 20 times a second by the feature: whatever else starts to play is the visitor's wish, unless it is in the room.
   function tick(inRoom) {
+    // On a phone held sideways a big title of the game (src/gui.js) runs through the small player's place: the player
+    // waits until it has gone.
+    if (game.isTouch && !small.hidden) small.classList.toggle("shy", innerWidth > innerHeight && Number(title?.style.opacity) > 0);
+    if (freed && document.body.classList.contains("in-menu")) { freed = false; if (shown) redraw(); } // Esc after Tab: the menu says the rest
     if (!on || paused) return;
     if (game.songs?.current || audio.music.playing?.at) {
       if (inRoom) { game.songs?.stop(); audio.music.stopDisc?.(); } else { pause(); return; }
@@ -366,6 +402,7 @@ export function radio(game, { link, local = (text) => text }) {
     if (!gain) level();
   }
   let told = "";
+  const title = document.getElementById("big-title");
 
   words();
   return {

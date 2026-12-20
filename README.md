@@ -123,7 +123,8 @@ node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and mo
 
 The files of `work/map/` run in the order of their names; each exports a function that gets `map` with
 `set(x, y, z, "oak_stairs[facing=east]")`, `festive` (only there from December 1 to January 14), `dynamic` (a block with
-states that the site can switch) and `name` (what stands there). Shapes used more than once, such as lamps and
+states that the site can switch) and `name` (what stands there). Snow lies on roofs in patches; `snow(x, z)` covers the
+roof of a column all over (the music room's, which its cherry would otherwise leave bare). Shapes used more than once, such as lamps and
 stalls, are in `work/map-lib.mjs`. Coordinates come from `src/places.js`, so that the map and the features
 cannot disagree. `?festive=1` and `?festive=0` in the address show the island with and without the decorations.
 
@@ -258,8 +259,11 @@ where the owner's Yandex Music playlist plays: the address is `links.music` in `
 fills two boards, the name of the playlist with a link to it and the list of its tracks; on the way in the player of
 `src/radio.js` slides out. It plays half a minute of every track, the preview that Apple and Deezer give to anybody, and links
 each track and the whole playlist to Yandex Music, where it can be heard in full. Yandex's own player was not used: it plays
-only to whoever is logged in there. The player goes on when the visitor leaves, as a small one in the lower right corner, until
-it is closed; while it plays, the game's music and the note blocks keep quiet. Its sound goes through the game's music channel,
+only to whoever is logged in there. On a computer Tab frees the cursor for its buttons without the game's menu; a click on
+the game takes it back. The player goes on when the visitor leaves, as a small one in the lower right corner, until
+it is closed (a name too long for it slides to its end and back; on a phone it hides while the card of a hotbar slot or, held
+sideways, a big title is shown, and moves to the left while a mini-game's scoreboard takes the right side); while it plays,
+the game's music and the note blocks keep quiet. Its sound goes through the game's music channel,
 so the game's mute and music volume apply, and it starts only after a click on the page, as browsers want.
 
 `GET /api/playlist` (`worker/playlist.js`) reads the public playlist from `api.music.yandex.net/playlist/<uuid>`, without a

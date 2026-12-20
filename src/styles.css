@@ -936,7 +936,7 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 
 /* ---------- The player of the music room (src/radio.js) ----------
    A panel in the frame of the game's tooltip that slides in from the right while the visitor is in the room, and a small one in
-   the lower right corner when the music goes on outside. Both lie above the menus, so that Esc frees the cursor for them.
+   the lower right corner when the music goes on outside. Both lie above the menus, so that they can be used beside the game's menu too.
    Two screen pixels to a pixel of the font at any scale of the interface: small, and still sharp. */
 :is(.radio, .radio-mini) {
   position: fixed;
@@ -1055,15 +1055,22 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   align-items: center;
   gap: 8px;
   /* Right of the hunger bar, which ends 91 pixels of the interface right of the middle. */
-  width: clamp(220px, (100vw - var(--px) * 182) / 2 - 76px - var(--right), 330px);
+  width: clamp(220px, (100vw - var(--px) * 182) / 2 - 76px - var(--right), 420px); /* wide screens: more of the name */
 }
 .radio-mini-cover { width: 44px; height: 44px; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35); }
 .radio-mini-cover.blank { background-size: 32px; }
 .radio-mini-what { flex: 1; min-width: 0; }
 :is(.radio-mini-title, .radio-mini-artist) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .radio-mini-title { color: #fff; }
-.radio-mini .radio-key { min-width: 40px; }
-.radio-mini .radio-key.close { margin: 0 -6px 0 0; }
+/* A name longer than the line slides to its end and back (slide() in src/radio.js). */
+.radio-mini .long { text-overflow: clip; }
+.radio-mini .long > span { display: inline-block; animation: radio-slide var(--time) ease-in-out infinite alternate; }
+@keyframes radio-slide { 0%, 18% { transform: none; } 82%, 100% { transform: translateX(var(--by)); } }
+/* What the game shows for a moment is seen first: meanwhile the small player waits, see below and tick() in src/radio.js. */
+.radio-mini { transition: opacity 0.2s ease, visibility 0.2s; }
+.radio-mini.shy { opacity: 0; visibility: hidden; }
+.radio-mini .radio-key { min-width: 36px; }
+.radio-mini .radio-key.close { min-width: 30px; margin: 0 -6px 0 0; }
 /* On a phone the thumbs have the lower corners and the buttons the middle of the top edge: the panel takes the upper right, and
    ends above the button that uses the thing in the hand; what does not fit is scrolled. */
 .touch .radio { top: calc(var(--top) + 26px); gap: 6px; max-height: calc(100dvh - var(--top) - 26px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 74px); width: min(380px, 50vw - var(--dot) * 18 - 66px - var(--right)); }
@@ -1078,20 +1085,34 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
   .touch .radio-title { -webkit-line-clamp: 1; }
 }
 /* The small one above that button, clear of the jump and of the hotbar. */
-.touch .radio-mini { right: calc(max(12px, env(safe-area-inset-right)) + 20px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dot) * 52 + 84px); width: min(300px, 50vw - var(--dot) * 18 - 66px); }
+.touch .radio-mini { right: calc(max(12px, env(safe-area-inset-right)) + 20px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dot) * 52 + 84px); width: min(340px, 50vw + 8px); } /* its frame clear of the chat's lines */
 @media (orientation: portrait) {
   .touch .radio { top: calc(var(--top) + 72px); left: calc(26px + var(--left)); width: auto; max-height: calc(100dvh - var(--top) - 72px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 200px); }
   .touch .radio-mini { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--dot) * 52 + 84px); width: min(330px, 100vw - 56px); }
+  /* The card of a slot of the hotbar comes up just there, for a few seconds. */
+  .touch:has(.item-card.visible) .radio-mini { opacity: 0; visibility: hidden; }
+}
+/* Sideways, a mini-game's scoreboard takes the right side down to that button: the small player crosses to the left, between
+   the lines of the chat and the pad. */
+@media (orientation: landscape) {
+  .touch:has(.sidebar.visible) .radio-mini { left: calc(max(12px, env(safe-area-inset-left)) + 24px); right: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dot) * 66 + 30px); width: min(340px, 60vw - 40px); }
+  .touch:has(.sidebar.visible):has(.item-card.visible) .radio-mini { opacity: 0; visibility: hidden; } /* there it is below the card */
 }
 /* A page being read, or the chat of a phone, has the screen to itself; the music goes on underneath. */
 :is(.reading, .touch.chatting) :is(.radio, .radio-mini) { visibility: hidden; }
-/* With the menu open (Esc, to free the cursor) the panel steps aside to the room right of the buttons, 200 pixels of the
+/* With the menu open (Esc; Tab frees the cursor without it, src/radio.js) the panel steps aside to the room right of the buttons, 200 pixels of the
    interface wide. On a phone the buttons are pressed without the menu, which has the screen to itself. */
 .in-menu:not(.touch) .radio { width: clamp(240px, (100vw - var(--px) * 212) / 2 - 60px, 400px); }
-.in-menu:not(.touch) .radio-mini { width: clamp(200px, (100vw - var(--px) * 212) / 2 - 76px - var(--right), 330px); }
+.in-menu:not(.touch) .radio-mini { width: clamp(200px, (100vw - var(--px) * 212) / 2 - 76px - var(--right), 420px); }
 .in-menu:not(.touch) .radio-mini-cover { display: none; } /* narrow there: the name matters more */
+.in-menu:not(.touch) .radio-none { display: none; } /* the grey of the row says it; the word is in its tooltip */
 .touch.in-menu :is(.radio, .radio-mini) { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { .radio, .radio.in { transition: opacity 0.3s ease; } .radio-fill { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .radio, .radio.in { transition: opacity 0.3s ease; }
+  .radio-fill { transition: none; }
+  .radio-mini .long { text-overflow: ellipsis; }
+  .radio-mini .long > span { display: inline; animation: none; }
+}
 
 /* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
    --dot is one sprite pixel; buttons are 22 of them wide. */

@@ -4,7 +4,8 @@
 // on the opposite wall. Its door looks onto the path.
 // Outside: dark timber against white plaster, a roof of grey tiles with a gable at each end over a skirt that goes round
 // (irimoya), a curved little gable over the door with a record in it, an engawa either side of the door, a shop window of
-// records, two gramophone horns at the corners, and a garden with a stone lantern on the west side.
+// records, two gramophone horns at the corners, a garden with a stone lantern on the west side, and across the path, where a
+// knoll hid the door, a small forecourt. The roof is snowed in all over (map.snow).
 import { RECORDS } from "../../src/places.js";
 import { kanban, tatami } from "./01-furniture-wa.mjs";
 import { blend, chance, hang } from "../map-lib.mjs";
@@ -177,6 +178,8 @@ function roof(map) {
     clearAbove(x, F + 7, z);
   }
   for (const x of [23, 29]) map.set(x, F + 5, N - 1, "dark_oak_stairs[facing=south,half=top]");
+  // Snowed in, as an old roof in winter is: under the cherry the snow would lie only in a few patches.
+  for (let x = W - 1; x <= E + 1; x += 1) for (let z = N - 2; z <= S + 1; z += 1) map.snow(x, z);
   // Inside, a ceiling of woven bamboo between two beams, in a frame of boards. The beams lie in the ceiling: hanging lower, they
   // hid the tops of the boards.
   for (let x = W + 1; x <= E - 1; x += 1) for (let z = N + 1; z <= S - 1; z += 1) {
@@ -201,6 +204,31 @@ function porch(map) {
   // The horns on the corner posts, turned outwards a little.
   map.set(W - 1, F + 4, z - 1, "wa_horn_left[facing=north]");
   map.set(E + 1, F + 4, z - 1, "wa_horn_right[facing=north]");
+}
+
+// ---- Before the door, across the path: a knoll with a stack of field stones hid the door; now a forecourt and a small garden ----
+const paved = blend({ polished_andesite: 3, smooth_stone: 2, stone: 1 }, 378);
+function forecourt(map) {
+  const z0 = 25, z1 = 29, x0 = 25, x1 = 30;
+  for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) {
+    const way = z === z1 && x >= 28; // the lantern path itself (work/map/87-garden.mjs)
+    if (way) continue;
+    for (let y = F + 1; y <= F + 4; y += 1) if (!/leaves|_log$|_wood$/.test(map.name(x, y, z) ?? "")) map.set(x, y, z, null);
+    // The path widens before the door; behind it raked gravel in a rim of moss.
+    const rim = z === z0 || x === x0 || x === x1 || z === z1 - 1;
+    map.set(x, F, z, z === z1 ? `${paved(x, F, z)}[warm=true]` : rim ? (chance(x, 3, z, 379) < 0.6 ? "moss_block" : "mossy_cobblestone") : "gravel");
+    for (let y = F - 1; y > F - 4 && !map.name(x, y, z); y -= 1) map.set(x, y, z, rock(x, y, z));
+  }
+  // A stone lantern for the door, a round stone, and a small pine clipped into clouds, leaning towards the house.
+  map.set(x0, F + 1, z0 + 1, "andesite_wall"); map.set(x0, F + 2, z0 + 1, "toro_head");
+  map.set(27, F + 1, 27, "mossy_cobblestone_slab[type=bottom]");
+  map.set(29, F + 1, 26, "spruce_wood"); map.set(29, F + 2, 26, "spruce_wood"); map.set(28, F + 3, 27, "spruce_wood");
+  for (const [x, y, z, r] of [[29, F + 3, 26, 1.2], [28, F + 4, 27, 1.5], [28, F + 5, 27, 0.8], [30, F + 2, 25, 0.8]]) {
+    for (let a = x - 2; a <= x + 2; a += 1) for (let b = z - 2; b <= z + 2; b += 1) {
+      if (Math.hypot(a - x, b - z) <= r && a >= x0 && a <= x1 && b >= z0 && b < z1 - 1 && !map.name(a, y, b)) map.set(a, y, b, "spruce_leaves[persistent=true]");
+    }
+  }
+  for (const [x, z] of [[26, 26], [27, 28], [30, 27]]) if (!map.name(x, F + 1, z)) map.set(x, F + 1, z, "pink_petals[flower_amount=2,facing=east]");
 }
 
 // ---- The garden on the west side: raked gravel and moss, a stone lantern, a water basin, a small pine, bamboo at the edge ----
@@ -260,6 +288,7 @@ export default function records(map) {
   walls(map);
   roof(map);
   porch(map);
+  forecourt(map);
   garden(map);
   things(map);
 }

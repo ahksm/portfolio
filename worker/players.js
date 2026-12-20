@@ -32,7 +32,7 @@ export const GAMES = {
 const NAME = /^[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ0-9_]{2,16}$/;
 const ALIKE = { а: "a", в: "b", е: "e", ё: "e", з: "3", і: "i", к: "k", қ: "k", м: "m", н: "h", о: "o", р: "p", с: "c", т: "t", у: "y", ў: "y", х: "x", ҳ: "x", ғ: "г", 0: "o", 1: "l", i: "l" };
 /** The name as it is compared, so that "Akasymov" and "аkаsymоv" are one. */
-export const fold = (name) => [...name.normalize("NFKC").toLowerCase()].map((c) => ALIKE[c] ?? c).join("").replace(/_/g, "");
+export const fold = (name) => [...name.normalize("NFKC").toLowerCase()].map((c) => ALIKE[c] ?? c).join("").replace(/[_\s]/g, ""); // "Nice_2", "nice 2" and "NICE2" are one name
 const RESERVED = ["akasymov", "kasymov", "касымов", "admin", "админ", "moder", "модер", "server", "сервер", "mojang"].map(fold);
 
 // Names the owner has changed. gone: the old name as it is compared; nobody may take it again.
@@ -188,10 +188,11 @@ export async function name(request, env, ctx) {
     // The page asks about once a minute (src/who.js): "seen" is written at most once an hour. A name from before the AI
     // is asked about now; the page learns the answer the next time.
     const [renamed] = await Promise.all([
-      tables(env, RENAMES).then(() => env.DB.prepare("SELECT MAX(at) AS at FROM renames WHERE player = ?").bind(me.id).first()).catch((failure) => { console.warn("player:", failure.message); return null; }),
+      tables(env, RENAMES).then(() => env.DB.prepare("SELECT name, at FROM renames WHERE player = ? ORDER BY at DESC LIMIT 1").bind(me.id).first()).catch((failure) => { console.warn("player:", failure.message); return null; }),
       env.DB.prepare("UPDATE players SET seen = ? WHERE id = ? AND seen < ?").bind(now, me.id, now - HOUR).run()
     ]);
-    ctx?.waitUntil(rate(env, ctx, me.name, { player: me.id, was: me.rated }).catch((failure) => console.warn("nick:", failure.message)));
+    // A name the owner gave (worker/rename.js) stays as he left it; any other is asked about again in time.
+    if (renamed?.name !== me.name) ctx?.waitUntil(rate(env, ctx, me.name, { player: me.id, was: me.rated }).catch((failure) => console.warn("nick:", failure.message)));
     return reply({ name: me.name, key: me.key, tag: me.id.slice(0, 4), ...(renamed?.at && { renamed: renamed.at }), ...(me.rated === "refused" && { refused: true }) }, { headers: { "Set-Cookie": cookie(me.key) } });
   }
   const same = typeof body.name === "string" ? fold(body.name) : "";

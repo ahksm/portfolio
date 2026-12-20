@@ -451,7 +451,7 @@ const tests = {
       const [shown, html] = await page(await call(env, open(rename)));
       assert.equal(shown, 200); assert.match(html, /Troll_1[\s\S]*<form method="post"[\s\S]*name="name"/);
       assert.equal(db.prepare("SELECT name FROM players WHERE id = ?").get(id).name, "Troll_1", "opening the page changes nothing");
-      for (const [name, says] of [["Nice_2", /уже у другого/], ["a", /от 2 до 16/i], ["x<b>", /от 2 до 16/i], ["Admin_7", /занят сервером/], ["Nigga_1", /не пропускает/], ["Troll_1", /и так его/]]) {
+      for (const [name, says] of [["Nice_2", /уже у другого/], ["nice 2", /уже у другого/], ["   ", /хотя бы один/], ["\u202E\u200B", /хотя бы один/], ["x".repeat(33), /не больше 32/], ["Troll_1", /и так его/]]) {
         const [status, text] = await page(await call(env, open(rename, { name })));
         assert.equal(status, 422, name); assert.match(text, says, name);
       }
@@ -483,6 +483,33 @@ const tests = {
       assert.equal(db.prepare("SELECT COUNT(*) AS n FROM renames").get().n, 0);
       assert.deepEqual(plain(db.prepare("SELECT nick, visitor FROM watch_suggestions").get()), { nick: null, visitor: null });
       assert.equal((await call(env, open(rename))).status, 404);
+    });
+  },
+  async "the owner may give any name but another player's"() {
+    await telegram(async () => {
+      const env = owner(), { db } = env.DB, key = await join(env, "Troll_1"), id = idOf(key);
+      db.prepare("INSERT INTO scores (player, game, result, at) VALUES (?, 'parkour', 900, 1)").run(id);
+      const rename = await link(env, "rename", { p: id });
+      const [form, html] = await page(await call(env, open(rename)));
+      assert.equal(form, 200); assert.doesNotMatch(html, /pattern=|minlength=/); assert.match(html, /до 32 знаков/);
+      const named = () => db.prepare("SELECT name, rated FROM players WHERE id = ?").get(id);
+      // Spaces, any letters, emoji, one letter, the server's words, markup (escaped), a name the AI would refuse.
+      for (const [given, kept] of [["  Вася   Пупкин 🎸 ", "Вася Пупкин 🎸"], ["a", "a"], ["Admin_7", "Admin_7"], ["x<b>", "x<b>"], ["a\u202Eb\u200Bc", "a b c"], ["🙂".repeat(32), "🙂".repeat(32)]]) {
+        const [status, text] = await page(await call(env, open(rename, { name: given })));
+        assert.equal(status, 200, given); assert.equal(named().name, kept, given);
+        if (kept === "x<b>") assert.match(text, /→ <b>x&lt;b&gt;<\/b>/);
+      }
+      const [status] = await page(await call(env, open(rename, { name: "Nigga_1" })));
+      assert.equal(status, 200, "a rude name is the owner's decision");
+      assert.deepEqual(plain(named()), { name: "Nigga_1", rated: "adult" }, "shown only to adults, not refused");
+      const top = (await (await call(env, new Request("https://akasymov.com/api/scores"))).json()).parkour;
+      assert.match(top[0][0], /^Player 18\+ #/, "masked in the tables for everyone else");
+      // The visitor's page asks once a minute: the AI does not overrule the owner afterwards.
+      for (let i = 0; i < 3; i += 1) assert.equal((await (await call(env, post("/api/player", { key }))).json()).refused, undefined);
+      assert.equal(named().rated, "adult");
+      // A visitor still may not take such a name for himself, nor the old one.
+      assert.equal((await call(env, post("/api/player", { name: "Вася Пупкин" }))).status, 422);
+      assert.equal((await call(env, post("/api/player", { name: "Troll_1" }))).status, 422);
     });
   },
   async "the list of nicknames opens a rename page for each"() {

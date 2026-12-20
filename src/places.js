@@ -257,13 +257,14 @@ export const STAGE = {
   ]
 };
 // The cinema of the watchlist (work/map/89-cinema.mjs, src/features/watchlist.js) between Montix and Anilay: the hall and the
-// lobby under one roof (box: outside corners, floor and roof), the porch of the entrance in front of it to the south (porch: its
-// outside corners, the front wall at the second z, door: the x of the doorway), the exit of the hall to the lane (exit: x, z
-// of the opening). screen: the picture on the west wall; sign: the board over the door; tickets: the plaque over the ticket
-// window beside it; posters: the middle of each picture in its frame and where it faces, now: what is being watched, else what
-// is planned; lens: where the beam of the projector starts. feet, yaw: at the back of the hall (the warp of the same name).
+// lobby under one roof (box: outside corners, floor and roof), the porch of the entrance in front of it to the south, as wide as
+// the hall and one room with the lobby (porch: its outside corners, the front wall at the second z, door: the x of the doorway),
+// the exit of the hall to the lane (exit: x, z of the opening). screen: the picture on the west wall; sign: the board over the
+// door; tickets: the plaque over the ticket window beside it; posters: the middle of each picture in its frame and where it
+// faces, now: what is being watched, else what is planned; lens: the front of the projector's lens, where its beam starts.
+// feet, yaw: at the back of the hall (the warp of the same name).
 export const CINEMA = {
-  box: [[-25, 49, -48], [-15, 58, -37]], porch: [[-21, -37], [-15, -35]], door: [-18, -17], exit: { x: -15, z: [-42, -41] },
+  box: [[-25, 49, -48], [-15, 58, -37]], porch: [[-25, -37], [-15, -35]], door: [-18, -17], exit: { x: -15, z: [-42, -41] },
   screen: { at: [-24.49, 53.6, -44], width: 7, height: 5, yaw: 270 },
   sign: { at: [-17.5, 54, -34.47], width: 4, height: 1, yaw: 0 }, tickets: { at: [-16, 52.22, -34.47], width: 0.86, height: 0.4, yaw: 0 },
   posters: [
@@ -271,7 +272,7 @@ export const CINEMA = {
     { at: [-14.455, 51.31, -36], yaw: 270, now: true }, { at: [-14.455, 51.31, -38], yaw: 270, now: true },
     { at: [-18, 51.31, -39.455], yaw: 0, now: false }, { at: [-17, 51.31, -39.455], yaw: 0, now: false }
   ],
-  lens: [-18.45, 55.4, -44],
+  lens: [-17.55, 54.96, -44],
   feet: [-17, 50.5, -44], yaw: 90
 };
 // Every campfire and where it burns: smoke, crackle, warm hands.
@@ -352,7 +353,7 @@ export const REGIONS = [
   { id: "tower", from: [-7, 58, 26], to: [13, 79, 38], name: { en: "inside the tower, on the way up", ru: "внутри башни, на подъёме" } },
   { id: "cats", from: [-4, 52, 28], to: [12, 57, 36], name: { en: "in the cat café in the foot of the tower", ru: "в котокафе у подножия башни" } },
   { id: "sorevis", house: true, from: [-37, 49, -13], to: [-19, 63, 13], name: { en: "inside the Sorevis house, an old barbershop", ru: "внутри дома Sorevis, старой парикмахерской" } },
-  ...[[[-24, 49, -47], [-16, 57, -37]], [[-20, 49, -36], [-16, 54, -36]]].map(([from, to]) => ({ id: "cinema", from, to, name: { en: "inside the cinema of the watchlist, between the Montix and Anilay houses", ru: "внутри кинозала вотчлиста, между домами Montix и Anilay" } })), // the hall and the lobby; the porch
+  ...[[[-24, 49, -47], [-16, 57, -37]], [[-24, 49, -36], [-16, 54, -36]]].map(([from, to]) => ({ id: "cinema", from, to, name: { en: "inside the cinema of the watchlist, between the Montix and Anilay houses", ru: "внутри кинозала вотчлиста, между домами Montix и Anilay" } })), // the hall and the lobby; the porch
   { id: "cinemayard", from: [-26, 47, -49], to: [-13, 62, -32], name: { en: "by the cinema of the watchlist, between the Montix and Anilay houses", ru: "у кинозала вотчлиста, между домами Montix и Anilay" } },
   { id: "booth", from: [-10, 49, -25], to: [-10, 52, -25], name: { en: "in the wooden outhouse by the winter square", ru: "в деревянном туалете у зимней площади" } },
   { id: "boothdoor", from: [-13, 49, -27], to: [-12, 54, -24], name: { en: "by the wooden outhouse at the west edge of the winter square", ru: "у деревянного туалета на западном краю зимней площади" } }, // in the box of Montix, outside its walls

@@ -212,38 +212,68 @@ export function watchlist(game) {
   mesh.visible = false;
   game.hang(mesh, screen.at[1]);
 
-  // The beam of the projector, from the port of the booth to the screen: faint warm light that adds itself to what is behind
-  // it. Each of the four sides fades towards its edges and the whole towards the screen, so that it reads as light in dusty
-  // air and not as a sheet of glass; it trembles a little, as the lamp of a projector does.
+  // The beam of the projector, from its lens through the port of the booth to the screen: faint warm light that adds itself to
+  // what is behind it, as light in dusty air does. Only the far side of the box of the beam is drawn; each of its pixels follows
+  // the eye's way through the beam (cut by its six planes) and adds up the light on it, which is most on the axis of the beam and
+  // none at its sides and fades from the lens to the screen. So the beam has no edges or sheets of its own: it is soft at its
+  // rims and fullest where one looks along it. It trembles a little, as the lamp of a projector does.
   const beam = (() => {
-    const [lx, ly, lz] = lens, half = [screen.width / 2, screen.height / 2], x = screen.at[0] + 0.03, r = 0.06;
-    const near = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([v, h]) => [lx, ly + v * r, lz + h * r]);
-    const far = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([v, h]) => [x, screen.at[1] + v * half[1], screen.at[2] + h * half[0]]);
-    const position = [], spot = []; // spot: across a side 0..1, along the beam 0 at the lens .. 1 at the screen
-    for (let i = 0; i < 4; i += 1) {
-      const j = (i + 1) % 4;
-      for (const [p, s] of [[near[i], [0, 0]], [far[i], [0, 1]], [far[j], [1, 1]], [near[i], [0, 0]], [far[j], [1, 1]], [near[j], [1, 0]]]) { position.push(...p); spot.push(...s); }
-    }
+    const r = 0.05, far = new THREE.Vector3(screen.at[0] + 0.03, screen.at[1], screen.at[2]), spread = new THREE.Vector2(screen.height / 2, screen.width / 2);
+    const near = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([v, h]) => new THREE.Vector3(lens[0], lens[1] + v * r, lens[2] + h * r));
+    const ends = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([v, h]) => new THREE.Vector3(far.x, far.y + v * spread.x, far.z + h * spread.y));
+    const middle = [...near, ...ends].reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(8);
+    const position = [], planes = [];
+    // A face of four corners: wound to look out of the beam (only the far side is drawn), and its plane kept for the shader.
+    const face = (a, b, c, d) => {
+      const normal = new THREE.Vector3().subVectors(c, a).cross(new THREE.Vector3().subVectors(b, a)).normalize();
+      if (normal.dot(new THREE.Vector3().subVectors(a, middle)) < 0) { normal.negate(); [b, d] = [d, b]; }
+      for (const p of [a, c, b, a, d, c]) position.push(p.x, p.y, p.z);
+      planes.push(new THREE.Vector4(normal.x, normal.y, normal.z, -normal.dot(a)));
+    };
+    for (let i = 0; i < 4; i += 1) { const j = (i + 1) % 4; face(near[i], ends[i], ends[j], near[j]); }
+    face(...near); face(...ends);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute("spot", new THREE.Float32BufferAttribute(spot, 2));
     const cone = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { strength: { value: 1 } },
-      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { strength: { value: 1 }, planes: { value: planes }, lens: { value: new THREE.Vector3(...lens) }, far: { value: far }, spread: { value: spread }, r: { value: r } },
+      transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */`
-        attribute vec2 spot; varying vec2 vSpot;
-        void main() { vSpot = spot; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`
-        uniform float strength; varying vec2 vSpot;
+        varying vec3 vAt, vEye;
         void main() {
-          float across = sin(3.14159 * vSpot.x), along = mix(1.0, 0.18, sqrt(vSpot.y));
-          gl_FragColor = vec4(vec3(1.0, 0.9, 0.72) * 0.07 * strength * across * across * along, 1.0);
+          vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        uniform float strength, r; uniform vec4 planes[6]; uniform vec3 lens, far; uniform vec2 spread;
+        varying vec3 vAt, vEye;
+        // The light at a point: most on the axis, none at the sides, thinner as the beam spreads and the farther from the lens.
+        float light(vec3 p) {
+          float t = clamp((p.x - lens.x) / (far.x - lens.x), 0.0, 1.0);
+          vec2 size = mix(vec2(r), spread, t), off = (p.yz - mix(lens.yz, far.yz, t)) / size, soft = max(1.0 - off * off, 0.0);
+          soft *= soft; // no step at the rims
+          return soft.x * soft.y * mix(1.0, 0.25, sqrt(t)) / (size.x + size.y);
+        }
+        void main() {
+          vec3 d = normalize(vAt - vEye);
+          float enter = 0.0, leave = 1e5;
+          for (int i = 0; i < 6; i++) {
+            float toward = dot(planes[i].xyz, d), outside = dot(planes[i].xyz, vEye) + planes[i].w; // > 0: the eye is outside this plane
+            if (abs(toward) < 1e-5) { if (outside > 0.0) discard; continue; }
+            float s = -outside / toward;
+            if (toward < 0.0) enter = max(enter, s); else leave = min(leave, s);
+          }
+          float through = leave - enter;
+          if (through <= 0.0) discard;
+          float sum = 0.0;
+          for (int i = 0; i < 12; i++) sum += light(vEye + d * (enter + through * (float(i) + 0.5) / 12.0));
+          float glow = 0.3 * strength * min(sum * through / 12.0, 2.5);
+          gl_FragColor = vec4(vec3(1.0, 0.9, 0.72) * glow, 1.0);
           #include <colorspace_fragment>
         }`
     }));
     cone.visible = false;
     cone.renderOrder = 3;
-    return game.hang(cone, ly);
+    return game.hang(cone, lens[1]);
   })();
   game.onFrame?.(() => { if (beam.visible) beam.material.uniforms.strength.value = 0.9 + Math.sin(performance.now() / 47) * 0.04 + Math.sin(performance.now() / 113) * 0.06; });
 

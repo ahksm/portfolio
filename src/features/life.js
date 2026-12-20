@@ -19,5 +19,5 @@ export async function life(game) {
   setKeyframes(game.entities.animations);
   game.particles = createParticles({ scene, camera, world, entities: game.entities });
   game.mobs = createMobs(game);
-  game.onFrame((delta, time) => { game.entities.update(delta, time); game.particles.update(delta); });
+  game.onFrame((delta, time) => { game.entities.update(delta, time, game.sight); game.particles.update(delta); });
 }

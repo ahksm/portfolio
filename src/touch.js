@@ -22,7 +22,8 @@ const PAD = [
 const FRAME = [".################.", "##aaaaaaaaaaaaaa##", ...Array(12).fill("#aaaaaaaaaaaaaaaa#"), "#baaaaaaaaaaaaaac#", "#bddddddddddddddc#", "##dddddddddddddd##", ".################."];
 const SIGNS = {
   chat: ["..oooooooooo..", ".oo........oo.", ".o..........o.", ".o.o..oo..o.o.", ".o.o..oo..o.o.", ".o..........o.", ".oo........oo.", "..ooo.oooooo..", "....ooo.......", "....oo........"],
-  pause: ["..............", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", ".............."]
+  pause: ["..............", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", ".............."],
+  view: ["..............", "....oooo......", "..oooooooooo..", "..o........o..", "..o..oooo..o..", "..o..o..o..o..", "..o..oooo..o..", "..o........o..", "..oooooooooo..", ".............."] // F5: the camera
 };
 const PAINT = { up: { "#": "#000", a: "#808080", b: "#505051", c: "#111113", d: "#39393c", o: "#000" }, down: { "#": "#000", a: "#a8a8a8", b: "#808081", c: "#5c5c5e", d: "#77777a", o: "#fff" } };
 function drawButton(sign, state) {
@@ -48,8 +49,8 @@ export function onTap(node, fn) {
 }
 
 /**
- * root: an empty element over the whole screen. labels: { chat, pause } for screen readers.
- * on: { look(dx, dy), tap(x, y), jump(), pause(), chat() }.
+ * root: an empty element over the whole screen. labels: { chat, pause, view } for screen readers.
+ * on: { look(dx, dy), tap(x, y), jump(), pause(), chat(), view() }.
  * The returned object holds what the fingers are doing: x, y (-1..1), jump, sneak, down, sprint, and
  * hold: where on the screen a finger rests ({ x, y } in pixels) or null. Whoever does something with it sets hold.used.
  */
@@ -108,7 +109,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
 
   // A button of the top row. It answers to the click, because only then an iPhone shows its keyboard.
   function press(name, fn) {
-    const node = button("small", labels[name]), face = document.createElement("span");
+    const node = button(`small touch-${name}`, labels[name]), face = document.createElement("span");
     face.style.setProperty("--normal", drawButton(name, "up"));
     face.style.setProperty("--pressed", drawButton(name, "down"));
     node.append(face);
@@ -196,6 +197,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
   const top = document.createElement("div");
   top.className = "touch-top";
   top.append(press("chat", () => on.chat()), press("pause", () => on.pause()));
+  if (on.view) top.append(press("view", () => on.view())); // F5
 
   root.replaceChildren(look, pad, right, top);
 

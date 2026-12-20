@@ -5,11 +5,14 @@ import * as THREE from "three";
 const REACH = 5; // blocks, as in creative mode
 const TOUCH_REACH = 12; // a finger points from further away
 
-export function createInteraction({ camera, world, touch }) {
+// sight(): the camera the picture is drawn from, which is not the eyes when the player is seen from behind or in front.
+export function createInteraction({ camera, world, touch, sight = () => camera }) {
   const ray = new THREE.Raycaster();
   const targets = new Set(); // { object, size, offset, reach, label, use }
   const usable = new Map(); // "x,y,z" -> { label, use, reach }
-  const box = new THREE.Box3(), at = new THREE.Vector3(), point = new THREE.Vector3();
+  const kinds = []; // (block) -> a target for every block of a kind, asked when no single block answers
+  const box = new THREE.Box3(), at = new THREE.Vector3(), point = new THREE.Vector3(), eye = new THREE.Vector3();
+  const MIDDLE = new THREE.Vector2();
   const key = (x, y, z) => `${x},${y},${z}`;
 
   const outline = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }));
@@ -35,6 +38,18 @@ export function createInteraction({ camera, world, touch }) {
     usable.set(key(x, y, z), { reach: REACH, ...options });
     return () => usable.delete(key(x, y, z));
   }
+  // Blocks of a kind that can be used wherever they are, also those that come later: kind(block) gets
+  // { x, y, z, name } and returns the same target for the same block, or null. Returns a function that removes it.
+  function addKind(kind) {
+    kinds.push(kind);
+    return () => { const i = kinds.indexOf(kind); if (i >= 0) kinds.splice(i, 1); };
+  }
+  const usableAt = (block) => {
+    const one = usable.get(key(block.x, block.y, block.z));
+    if (one) return one;
+    for (const kind of kinds) { const found = kind(block); if (found) return found; }
+    return null;
+  };
 
   // The first block along a ray: { x, y, z, name, distance, point, normal, boxes }.
   function blockAlong(origin, direction, reach) {
@@ -68,12 +83,13 @@ export function createInteraction({ camera, world, touch }) {
   }
 
   // What is under a place on the screen (-1..1, the crosshair by default): { block } and, if it can be used, { target }.
-  function hit(screen = { x: 0, y: 0 }) {
-    ray.setFromCamera(screen, camera);
+  function hit(screen) {
+    aim(screen);
     const far = touch ? TOUCH_REACH : REACH;
     const block = blockAlong(ray.ray.origin, ray.ray.direction, Math.max(far, farthest));
     // A creature can be touched through a flower or a tuft of grass in front of it, not through what has a use of its own.
-    const thin = block && !world.solidAt(block.x, block.y, block.z) && !usable.has(key(block.x, block.y, block.z));
+    const use = block && usableAt(block);
+    const thin = block && !world.solidAt(block.x, block.y, block.z) && !use;
     const wall = block ? block.distance + (thin ? 1.2 : 0.05) : Infinity;
     let best = null;
     for (const target of targets) {
@@ -86,8 +102,21 @@ export function createInteraction({ camera, world, touch }) {
       if (distance <= Math.max(target.reach, touch ? TOUCH_REACH : 0) && distance <= wall && (!best || distance < best.distance)) best = { target, distance, point: point.clone() };
     }
     if (best) return { ...best, block: null };
-    const use = block && usable.get(key(block.x, block.y, block.z));
     return { block, target: use && block.distance <= Math.max(use.reach, touch ? TOUCH_REACH : 0) ? use : null, distance: block?.distance, point: block?.point };
+  }
+  // The ray of a place on the screen. The crosshair is where the eyes look; a place that is tapped or clicked is seen in
+  // the picture, which may be drawn from behind the player: then the ray starts where it passes the eyes, so that reach
+  // counts from them and nothing behind the player is in the way.
+  function aim(screen) {
+    const lens = screen ? sight() : camera;
+    ray.setFromCamera(screen ?? MIDDLE, lens);
+    if (lens !== camera) ray.ray.origin.addScaledVector(ray.ray.direction, Math.max(0, eye.copy(camera.position).sub(ray.ray.origin).dot(ray.ray.direction)));
+    return ray.ray;
+  }
+  // A point far along that ray, or on the first block it meets: what a thing thrown from the eyes should fly to.
+  function toward(screen, out = new THREE.Vector3()) {
+    const { origin, direction } = aim(screen), block = blockAlong(origin, direction, 40);
+    return block ? out.copy(block.point) : out.copy(origin).addScaledVector(direction, 40);
   }
   function visible(object) { for (let o = object; o; o = o.parent) if (!o.visible) return false; return true; }
 
@@ -116,5 +145,5 @@ export function createInteraction({ camera, world, touch }) {
     outline.visible = true;
   }
 
-  return { addTarget, addBlock, blockAlong(origin, direction, reach) { ray.set(origin, direction); return blockAlong(origin, direction, reach); }, hit, showOutline, outline };
+  return { addTarget, addBlock, addKind, toward, blockAlong(origin, direction, reach) { ray.set(origin, direction); return blockAlong(origin, direction, reach); }, hit, showOutline, outline };
 }

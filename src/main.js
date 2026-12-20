@@ -13,7 +13,7 @@ import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
 import { createHand } from "./hand.js";
 import { createInteraction } from "./interact.js";
-import { t } from "./lang.js";
+import { pick, t } from "./lang.js";
 import { createLoadingScreen } from "./loading.js";
 import { EYE_HEIGHT, createPlayer } from "./player.js";
 import { SPAWN } from "./places.js";
@@ -68,6 +68,8 @@ for (const failure of ["error", "unhandledrejection"]) {
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 700);
 camera.rotation.order = "YXZ";
+// What the picture is drawn from: the eyes, or a camera behind or in front of the player (src/features/view.js, F5).
+let sight = camera;
 // The size the picture is drawn for. A phone's keyboard that makes the window lower while one types leaves it as it was:
 // the world behind the chat does not jump, only the chat follows the keys (src/chat.js).
 const view = { width: window.innerWidth, height: window.innerHeight };
@@ -128,7 +130,7 @@ const halves = { above: [], below: [] }; // meshes of the surface and of the min
 const farAway = (item) => item.object.far ?? item.z;
 renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.material.id - b.material.id || farAway(a) - farAway(b) || a.id - b.id);
 function measureBlocks() {
-  for (const half of [halves.above, halves.below]) for (const mesh of half) if (mesh.visible && mesh.middle) mesh.far = mesh.geometry.boundingBox.distanceToPoint(camera.position) + mesh.middle.distanceTo(camera.position) / 2;
+  for (const half of [halves.above, halves.below]) for (const mesh of half) if (mesh.visible && mesh.middle) mesh.far = mesh.geometry.boundingBox.distanceToPoint(sight.position) + mesh.middle.distanceTo(sight.position) / 2;
 }
 function blockMesh({ kind, geometry, centers, under }) {
   const mesh = new THREE.Mesh(geometry, materials[kind]);
@@ -153,15 +155,15 @@ world.group.add(lids);
 // The mine cannot be seen at the start: it is sent to the graphics card after the first picture, a few meshes per frame.
 const later = halves.below.slice();
 for (const mesh of later) mesh.visible = false;
-const frustum = new THREE.Frustum(), sight = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.8);
+const frustum = new THREE.Frustum(), seen = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.8);
 function mouthInSight() {
-  camera.updateMatrixWorld();
-  frustum.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  sight.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(seen.multiplyMatrices(sight.projectionMatrix, sight.matrixWorldInverse));
   return world.mouths.some(([a, b, c]) => { ball.center.set(a, b, c); return frustum.intersectsSphere(ball); });
 }
 function showHalves() {
   if (later.length && renderer.info.render.frame > 2) { later.splice(0, 4); halves.open = undefined; renderer.shadowMap.needsUpdate = true; }
-  const { x, y, z } = camera.position;
+  const { x, y, z } = sight.position;
   const near = world.mouths.some(([a, b, c]) => Math.hypot(a - x, b - y, c - z) < 18), deep = world.under(x, y, z) && !near;
   if (halves.deep !== deep) {
     halves.deep = deep;
@@ -234,8 +236,9 @@ const touch = createTouch(document.querySelector("#touch-ui"), {
   tap: tapWorld,
   jump: () => player.tapJump(),
   pause: () => gui.open("pause"),
-  chat: () => game.openChat?.("")
-}, { chat: t("chat.title"), pause: t("menu.game") });
+  chat: () => game.openChat?.(""),
+  view: () => game.view?.cycle() // src/features/view.js
+}, { chat: t("chat.title"), pause: t("menu.game"), view: pick({ en: "Camera view", ru: "Вид камеры" }) });
 const player = createPlayer({
   camera, keys, touch, world,
   on: {
@@ -292,11 +295,12 @@ const reader = createReader({
     onPages: (count) => touch.setReading(count), // 0 = closed
     onPage(id, project) { emit("read", id, project); gui.pageRead(id, project); },
     openLink: gui.openLink,
-    click: (volume, pitch) => audio.ui(pitch > 1 ? "page" : "click") // turning a page is higher than a press
+    click: (volume, pitch) => audio.ui(pitch > 1 ? "page" : "click"), // turning a page is higher than a press
+    sight: () => sight
   }
 });
 scene.add(reader.root);
-const interact = createInteraction({ camera, world, touch: IS_TOUCH });
+const interact = createInteraction({ camera, world, touch: IS_TOUCH, sight: () => sight });
 scene.add(interact.outline);
 
 // A mistake in one feature must not stop the others or the picture; it is told once.
@@ -321,6 +325,7 @@ const game = {
   // touched(target): a creature, a thing or a block has been used; entered(), used(item), slot(item), gamemode(mode), key(code, event): a key nothing else has taken
   emit, playing, respawn, face, showCard: () => showCard(true), selectSlot: (index) => selectSlot(index),
   get slot() { return selected; }, // the slot in the hand
+  get sight() { return sight; }, // the camera of the picture; `camera` stays the eyes
   // Puts a thing into the first free slot; false if there is none.
   addToHotbar(item) {
     const bar = ownThings?.items ?? HOTBAR, slot = bar.findIndex((other, i) => !other && i < 8);
@@ -541,21 +546,22 @@ canvas.addEventListener("mousedown", (event) => {
   lockedClick = controls.isLocked || player.touchActive;
   if (!lockedClick || menuOpen) return;
   // What is under the crosshair comes first, for either button; then the right one uses the held item.
-  if (useAt()) return;
+  if (useAt(undefined, event.button)) return;
   if (HOTBAR[selected]?.hold || event.button === 2) useSlot(selected);
 });
 canvas.addEventListener("click", (event) => {
-  if (gui.screen || player.touchActive || lockedClick || useAt(screenPoint(event.clientX, event.clientY))) return;
+  if (gui.screen || player.touchActive || lockedClick || useAt(screenPoint(event.clientX, event.clientY), 0)) return;
   if (reader.open) reader.close(); // a click beside the panel
   else capturePointer();
 });
 
-// Uses what is at a place on the screen, the crosshair by default. Returns whether there was something.
-function useAt(at) {
+// Uses what is at a place on the screen, the crosshair by default. Returns whether there was something. button: of the
+// mouse, none for a finger; a target with a button of its own (a seat: the right one) lets the other one pass.
+function useAt(at, button) {
   if (reader.use(at)) return true;
   if (reader.open) return false;
   const found = interact.hit(at);
-  if (!found.target) return false;
+  if (!found.target || (found.target.button !== undefined && button !== undefined && button !== found.target.button)) return false;
   if (HOTBAR[selected]?.hold && HOTBAR[selected].first?.(found.target)) { useSlot(selected, at); return true; }
   gui.hideCard(); // of the slot; what has been used may show one of its own
   found.target.use(found);
@@ -647,6 +653,7 @@ let ctrlTold = false;
 let reloading = false;
 window.addEventListener("keydown", (event) => {
   if (event.code !== "F5" && !((event.ctrlKey || event.metaKey) && event.code === "KeyR")) return;
+  if (game.view?.takes(event)) return; // F5 while one plays changes the view (src/features/view.js)
   reloading = true;
   setTimeout(() => { reloading = false; }, 1000); // a reload that did not happen does not turn off the Ctrl+W question
 }, true);
@@ -797,28 +804,29 @@ function animate() {
   const time = clock.elapsedTime;
   watchFrameRate(seconds); // before the picture: a canvas that changes its size is empty until something is drawn
   if (gui.atTitle) titleCamera(time); else player.update(delta);
+  sight = (!gui.atTitle && !reader.open && game.view?.place(delta)) || camera;
   runAll(game.frames, delta, time);
-  hand.update(delta, !gui.atTitle && !reader.open && !player.noclip, player.onGround && Math.hypot(player.vel.x, player.vel.z) > 0.03 && game.playing());
+  hand.update(delta, !gui.atTitle && !reader.open && !player.noclip && sight === camera && !game.view?.bare, player.onGround && Math.hypot(player.vel.x, player.vel.z) > 0.03 && game.playing());
   game.blocks.update(delta);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
   sky.update(delta, world.lightAt(camera.position.x, camera.position.y, camera.position.z)[0]);
   showHalves();
   measureBlocks();
-  for (const pane of glass) if (pane.mesh.visible && pane.eye.distanceToSquared(camera.position) > 1) {
-    pane.eye.copy(camera.position);
+  for (const pane of glass) if (pane.mesh.visible && pane.eye.distanceToSquared(sight.position) > 1) {
+    pane.eye.copy(sight.position);
     sortFarToNear(pane.mesh.geometry, pane.centers, pane.eye);
   }
   renderer.info.reset();
   const { samples, rays } = QUALITY[quality];
-  postFx(scene, camera, { samples, rays, sunDir: light.uSunDir.value, rayColor: rayColor.copy(light.uSunColor.value).multiplyScalar(0.3) });
+  postFx(scene, sight, { samples, rays, sunDir: light.uSunDir.value, rayColor: rayColor.copy(light.uSunColor.value).multiplyScalar(0.3) });
   // Layer 1 (panels and name tags) goes on top, untouched by light, fog and tone curve.
   if (!gui.atTitle) {
     renderer.autoClear = false;
     renderer.clearDepth();
-    camera.layers.set(1);
-    renderer.render(scene, camera);
-    camera.layers.set(0);
+    sight.layers.set(1);
+    renderer.render(scene, sight);
+    sight.layers.set(0);
     renderer.autoClear = true;
   }
 }

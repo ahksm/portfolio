@@ -168,8 +168,8 @@ export function companion(game) {
   let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, trail = 0, lost = 0, hidden = false;
   allay.think = (delta) => {
     if (leaving > 0 && (leaving -= delta) <= 0) gone = true;
-    const playing = Boolean(settings.allay === "off" || gone || game.games?.running || player.vehicle);
-    if (playing !== away) { // no spectators: in a mini-game every block ahead counts, in the cart it would hover before the stations
+    const playing = Boolean(settings.allay === "off" || gone || game.games?.running || (player.vehicle && !player.vehicle.rest));
+    if (playing !== away) { // no spectators: in a mini-game every block ahead counts, in the cart it would hover before the stations; on a chair it stays
       away = playing;
       if (away) remove(); else { pos.copy(beside(side)); reach(); }
       particles.burst("poof", pos, { count: 8, spread: 0.2, size: 0.6 });

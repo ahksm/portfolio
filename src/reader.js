@@ -62,24 +62,25 @@ export function createReader({ camera, renderer, sections, touch, hooks, sees = 
   // Lines from the eye to the middle of the tag, lowered out of a ceiling it sticks in, and to the middle of what wears
   // it: 2 if one of them is free. Else 1 if a line to an end of the tag is: enough to keep a tag half behind a corner,
   // not to bring one in by the tip that peeks out under an eave (it would be drawn whole over the roof).
-  function inSight(tag) {
-    const { x, y, z } = tag.sprite.getWorldPosition(eye), { x: ex, y: ey, z: ez } = camera.position;
+  function inSight(tag, lens) {
+    const { x, y, z } = tag.sprite.getWorldPosition(eye), { x: ex, y: ey, z: ez } = lens.position;
     // A point inside a wall is not seen either (the allay flies through them).
     const clear = (px, py, pz) => !opaqueAt(px, py, pz) && sees(ex, ey, ez, px, py, pz);
     let top = y;
     while (opaqueAt(x, top, z) && top > y - 2) top -= 0.5;
-    side.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(tag.sprite.scale.x * 0.4);
+    side.setFromMatrixColumn(lens.matrixWorld, 0).multiplyScalar(tag.sprite.scale.x * 0.4);
     tag.sprite.parent.getWorldPosition(foot);
     if (clear(x, top, z) || clear(foot.x, foot.y + tag.y * 0.45, foot.z)) return 2;
     return clear(x + side.x, top + side.y, z + side.z) || clear(x - side.x, top - side.y, z - side.z) ? 1 : 0;
   }
   function updateTags(delta) {
     clock += delta;
-    const { fov, aspect } = camera, focal = 1 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const lens = hooks.sight?.() ?? camera; // the picture may be drawn from behind the player (F5)
+    const { fov, aspect } = lens, focal = 1 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
     for (const tag of tags) {
       tag.sprite.getWorldPosition(tag.at);
-      tag.distance = tag.at.distanceTo(camera.position);
-      tag.at.applyMatrix4(camera.matrixWorldInverse);
+      tag.distance = tag.at.distanceTo(lens.position);
+      tag.at.applyMatrix4(lens.matrixWorldInverse);
       const depth = -tag.at.z, k = focal / Math.max(depth, 0.01);
       // Never wider than the screen, and on an upright phone never the largest thing on it.
       const shrink = Math.min(1, (aspect < 1 ? 1.2 : 1.9) * aspect / (tag.size[0] * k));
@@ -97,7 +98,7 @@ export function createReader({ camera, renderer, sections, touch, hooks, sees = 
       // Asked again every few frames, each tag at its own time; one that has just come near is asked at once. It goes
       // only when two answers in a row say so, so that a line grazing the edge of a wall does not make it blink.
       if (!near) { tag.look = 0; tag.seen = tag.missed = false; } else if (clock >= tag.look) {
-        const now = inSight(tag);
+        const now = inSight(tag, lens);
         tag.seen = now === 2 || (tag.seen && (now === 1 || !tag.missed));
         tag.missed = !now;
         tag.look = clock + 0.12 + Math.random() * 0.08;

@@ -106,7 +106,7 @@ export function where(game) {
   function place() {
     const feet = [Math.round(player.pos.x), Math.floor(player.pos.y), Math.round(player.pos.z)];
     const room = stations.find((one) => holds(one, feet));
-    const riding = player.vehicle ? T("in the minecart that rides past his jobs, ", "в вагонетке, которая едет мимо мест его работы, ") : T("", "");
+    const riding = game.ride?.on ? T("in the minecart that rides past his jobs, ", "в вагонетке, которая едет мимо мест его работы, ") : T("", "");
     if (room) {
       const { company, role } = stationOf(game.portfolio, room.station);
       return { text: said(riding) + said(T(`at the station "${said(company)}" in the mine${role ? ` (${role.en ?? role})` : ""}`, `у станции «${said(company)}» в шахте${role ? ` (${role.ru ?? role})` : ""}`)), region: null };

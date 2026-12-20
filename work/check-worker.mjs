@@ -475,6 +475,9 @@ const tests = {
     await callWith(env, post("/api/visit", { id: "b".repeat(20) }, { "User-Agent": "Googlebot/2.1" }), recording);
     await callWith(env, post("/api/visit", "not json"), recording);
     assert.deepEqual(paths, ["/warm"], "not for a bot, nor for what is not a visit");
+    env.DB.db.prepare("INSERT INTO owners (visitor, at) VALUES (?, ?)").run("o".repeat(20), Date.now());
+    await callWith(env, post("/api/visit", { id: "v".repeat(20), visitor: "o".repeat(20), played: true, seconds: 5, day: 1, lang: "ru" }), recording);
+    assert.deepEqual(paths, ["/warm"], "nor for the owner's own browser: his visits are not counted");
   },
   async "talks are kept, limits hold, others are refused"() {
     const env = { AI: models({ qwen: says("Кидайте ссылку."), gemma: says("g") }), DB: database() }, id = "a".repeat(20);
@@ -950,11 +953,17 @@ const tests = {
       const env = { ...owner(), AI: judge({ Sexy_Kate: "adult" }) }, key = await join(env, "Sexy_Kate");
       await call(env, post("/api/visit", { id: "k".repeat(20), played: true, seconds: 40, day: 1, lang: "ru" }, { Cookie: `player=${key}` }));
       assert.match(sent.find(([method]) => method === "sendMessage")[1].text, /<b>Sexy_Kate \(18\+\) на сайте<\/b>/);
-      // A name from before is asked about for the message.
+      // A name from before is asked about for the message: by the owner's computer only, nobody waits for it.
       env.DB.db.prepare("INSERT INTO players (id, name, same, created, seen) VALUES (?, 'Old_Kate', 'oldkate', 1, 1)").run(idOf("f".repeat(32)));
-      env.AI = judge({ Old_Kate: "adult" });
-      await call(env, post("/api/visit", { id: "m".repeat(20), played: true, seconds: 40, day: 1, lang: "ru" }, { Cookie: `player=${"f".repeat(32)}` }));
+      env.AI = judge({ Old_Kate: "adult", Older_Kate: "adult" }); env.OWN_KEY = "k";
+      await callWith(env, post("/api/visit", { id: "m".repeat(20), played: true, seconds: 40, day: 1, lang: "ru" }, { Cookie: `player=${"f".repeat(32)}` }), line(async () => '{"class":"adult"}'));
       assert.match(sent.filter(([method]) => method === "sendMessage").at(-1)[1].text, /Old_Kate \(18\+\) на сайте/);
+      // Without the computer the list's word stands for now: the cloud is not asked for a message to the owner.
+      env.DB.db.prepare("INSERT INTO players (id, name, same, created, seen) VALUES (?, 'Older_Kate', 'olderkate', 1, 1)").run(idOf("9".repeat(32)));
+      delete env.OWN_KEY;
+      await call(env, post("/api/visit", { id: "n".repeat(20), played: true, seconds: 40, day: 1, lang: "ru" }, { Cookie: `player=${"9".repeat(32)}` }));
+      assert.match(sent.filter(([method]) => method === "sendMessage").at(-1)[1].text, /<b>Older_Kate на сайте<\/b>/);
+      assert.equal(env.AI.calls.length, 0, "no cloud for the owner's message");
     });
   },
   async "the owner's model is asked first, through its line"() {

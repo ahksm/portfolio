@@ -82,8 +82,9 @@ async function deliver(env, id, ctx) {
   const { results } = await env.DB.prepare("SELECT who, question, answer FROM talks WHERE visit = ? ORDER BY at").bind(id).all();
   if (visit.player) await rating(env);
   const named = visit.player && await env.DB.prepare("SELECT id, rated FROM players WHERE same = ? AND name = ?").bind(fold(visit.player), visit.player).first();
-  // A name from before the AI is asked about now, so that the message can say what it is.
-  const rated = named ? named.rated ?? await rate(env, ctx, visit.player, { player: named.id }).catch((error) => { console.warn("nick:", error.message); return null; }) : null;
+  // A name from before the AI is asked about now, so that the message can say what it is: by the owner's computer only, as
+  // a name nobody waits for (worker/players.js); without it the list's word stands until a model is asked again.
+  const rated = named ? named.rated ?? await rate(env, ctx, visit.player, { player: named.id, background: true }).catch((error) => { console.warn("nick:", error.message); return null; }) : null;
   const { title, body } = describe({ ...visit, rated }, results), text = `<b>${html(title)}</b>\n${html(body)}`.slice(0, 4000), keyboard = await buttons(env, visit, named);
   const call = (method, data) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -125,13 +126,13 @@ export async function visit(request, env, ctx) {
   } catch { /* not ours */ }
   if (own) { ctx.waitUntil(mine(env, own).catch((error) => console.warn("visit:", error.message))); return done(); }
   if (!body) return done();
-  // Somebody is here: the owner's computer loads its model now, so that their first question to a villager finds it ready
-  // (at most every 5 minutes, worker/own.js).
-  ctx.waitUntil(warm(env, ctx));
 
   const now = Date.now(), { cf = {} } = request;
   ctx.waitUntil((async () => {
     if (await env.DB.prepare("SELECT 1 FROM owners WHERE visitor = ?").bind(body.visitor).first()) return;
+    // Somebody is here: the owner's computer loads its model now, so that their first question to a villager finds it ready
+    // (at most every 5 minutes, worker/own.js).
+    ctx.waitUntil(warm(env, ctx));
     const who = await player(request, env);
     const here = await env.DB.prepare("SELECT id FROM visits WHERE id = ?").bind(body.id).first();
     if (!here) {

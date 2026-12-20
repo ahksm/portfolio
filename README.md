@@ -316,10 +316,14 @@ trodden ways and puts down what the miners use; the shapes are in `01-furniture-
 
 `src/features/health.js` gives the visitor the ten hearts of survival, with the game's numbers: lava takes 4 points every half
 second and sets them on fire, a fire block 1 every half second, burning 1 a second for 8 seconds after, a magma block 1 every
-half second unless one sneaks. Water puts the fire out. Whoever is not hurt for 3 seconds gets a point back every 2. At nothing
+half second unless one sneaks (not under water: the bubble lift of the tower ends on magma). Water puts the fire out. Whoever is not hurt for 3 seconds gets a point back every 2. At nothing
 left the death screen says what it was, and "Respawn" takes them to the last place they stood on with nothing hot within two
 blocks (the spawn at first). Creative and spectator mode, flight, a minecart or a seat, and the mini-games keep everyone
-unhurt. In lava one moves slowly, as in the game, and climbs out over the edge (`wade()` in `src/player.js`).
+unhurt. In lava one moves slowly, as in the game, and walking back against the edge lifts one out (`wade()` in
+`src/player.js`), no jump needed. Nobody walks into lava or fire by mistake: `work/map/92-hot.mjs` puts a low wall wherever one
+more step from a place one can walk to would go into it (the rules are in `work/hot.mjs`), and `node work/check-lava.mjs`
+checks the built world from the spawn and every warp. By the hall of skills the diamond stands out in the pool and a wall
+runs along the way (`work/map/86-nostalgia.mjs`).
 `src/features/inside.js` looks at where the camera is (behind the head with F5): under water the fog of `src/sky.js`
 (`uMedium`) closes in to a few blocks of blue and sounds go dull, in lava to about one block of orange, in powder snow to two of
 white. `node work/check-signs.mjs` lists every sign, board and banner with nothing to hang or stand on.

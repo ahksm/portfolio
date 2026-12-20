@@ -329,7 +329,7 @@ export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
 // Small things everybody who played remembers (src/features/memories.js); built by work/map/86-nostalgia.mjs.
 // A block as [x, y, z]; signs: the block and the side one reads them from; feet and roam as in ANIMALS.
 export const MEMORIES = {
-  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
+  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8], fence: [15, 35, 7] }, // the fence keeps feet off the cobblestone beside the lava
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
   sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-7, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
@@ -337,7 +337,7 @@ export const MEMORIES = {
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },
   tree: [28, 50, -34], // the log that hangs in the air
-  diamond: [18, 35, 7],
+  diamond: [18, 35, 9], // out in the lava, behind the wall along the way
   night: { dirt: [28, 52, 25], torch: [29, 53, 25] }, // a hole in the hill, 1 x 2
   notch: [2, 52, 38],
   bed: [[26, 52, 28], [27, 52, 28]],

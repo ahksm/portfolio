@@ -607,6 +607,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       if (model) y = FACING[type.props?.facing] ?? 0;
       else model = part.own ?? await baker.model(part.model);
       type.boxes.push(...modelBoxes(model, x, y, tall));
+      if (tall) (type.outline ??= []).push(...modelBoxes(model, x, y, false)); // what one points at: the shape, not the 1.5 one bumps into
       type.skins.push(...modelSkins(model));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name) && name !== "bamboo_fence", part.lift ?? 0));
     }
@@ -1182,7 +1183,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     // Collision boxes of a block that is not a full cube.
     boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },
     // What the crosshair can point at: everything but air and water.
-    outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid && type.boxes.length ? type.boxes : null; },
+    outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid && type.boxes.length ? type.outline ?? type.boxes : null; },
     heights: { data: heights, width: sx, depth: sz, x: lo[0], z: lo[2] },
     bounds: { lo, hi }
   };

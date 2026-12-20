@@ -130,7 +130,9 @@ function shrine(map) {
   map.fill([x - 1, y - 1, z - 1], [x + 1, y - 1, z + 1], "gold_block");
   map.set(x, y, z, "netherrack");
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) map.set(x + dx, y, z + dz, "redstone_torch");
-  for (const [a, b] of [[-9, 33], [0, 33], [-9, 36]]) { map.set(a, 29, b, "soul_soil"); map.set(a, 30, b, "soul_fire"); }
+  // By the jukebox (-9, 29, 34) a campfire rather than a bare flame: from the top of the jukebox one would step into the
+  // fire, and fire burns (src/features/health.js).
+  for (const [a, b] of [[-9, 33], [0, 33], [-9, 36]]) { map.set(a, 29, b, "soul_soil"); map.set(a, 30, b, b === 33 && a === -9 ? "soul_campfire[lit=true]" : "soul_fire"); }
   map.set(-8, 32, 35, "cobweb"); map.set(-3, 32, 36, "cobweb"); map.set(0, 31, 36, "cobweb"); map.set(-3, 29, 36, "carved_pumpkin[facing=west]"); map.set(-9, 29, 35, "cobweb");
   // The ladder, up to an old well behind the tower.
   map.fill([-2, 29, 38], [0, 53, 40], (a, h, b) => (a === -1 && b === 39 ? (h < 52 ? "ladder[facing=north]" : null) : a === -1 && b === 38 && h < 32 ? null : b === 40 && a === -1 ? "cobblestone" : h < 51 ? (map.name(a, h, b) ?? "cobblestone") && (map.name(a, h, b) ? undefined : "cobblestone") : undefined));

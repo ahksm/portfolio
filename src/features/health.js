@@ -68,8 +68,9 @@ export function health(game) {
 
   const immune = () => /^(creative|spectator)$/.test(game.powers?.mode ?? "") || player.flying || player.noclip || player.vehicle || game.ride?.on || Boolean(game.games?.running);
   const nameAt = (x, y, z) => world.nameAt(Math.round(x), Math.round(y), Math.round(z)) ?? ""; // the world wants whole blocks
-  // Whether the visitor's box touches a block of that kind, at the feet or the body.
-  const touches = (test, { x, y, z }) => [0.1, 0.9, 1.6].some((up) => [[0, 0], [0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]].some(([a, b]) => test.test(nameAt(x + a, y + up, z + b))));
+  // Whether the visitor's box touches a block of that kind, at the feet or the body. A hair inside the box: pressed against
+  // the side of a block, its edge lies on the border of the next column, which Math.round counts as that column.
+  const touches = (test, { x, y, z }) => [0.1, 0.9, 1.6].some((up) => [[0, 0], [0.29, 0.29], [-0.29, 0.29], [0.29, -0.29], [-0.29, -0.29]].some(([a, b]) => test.test(nameAt(x + a, y + up, z + b))));
   // Somewhere to come back to: on the ground, nothing hot within two blocks.
   function remember() {
     const { pos } = player, [x, y, z] = [Math.round(pos.x), Math.round(pos.y), Math.round(pos.z)];
@@ -90,7 +91,8 @@ export function health(game) {
       return;
     }
     const lava = touches(LAVA, pos), fire = !lava && touches(FIRE, pos); // not player.inLava: a warp leaves the last step's answer
-    const floor = player.onGround && !player.sneaking && HOT.test(nameAt(pos.x, pos.y - 0.2, pos.z));
+    // Not under water: the lift of bubbles down the tower lands on its magma (work/map/40-tower.mjs).
+    const floor = player.onGround && !player.sneaking && !player.inWater && HOT.test(nameAt(pos.x, pos.y - 0.2, pos.z));
     if (lava && !wasLava) audio.play("block.lava.pop", { at: [pos.x, pos.y, pos.z] });
     wasLava = lava;
     if (lava) {

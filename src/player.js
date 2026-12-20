@@ -189,8 +189,10 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     }
   }
 
-  // Lava is thick, with the game's numbers: half the pull of water, slow to sink, slow to rise with the jump key held,
-  // and out over the edge as from water, so nobody is shut in a pool (src/features/health.js burns them meanwhile).
+  // Lava is thick, with the game's numbers: half the pull of water, slow to sink, slow to rise with the jump key held.
+  // Out over the edge as in the game (0.3 up while one pushes against it and there is room above), but without its
+  // condition that the head be out of the lava first: walking back is enough, nobody has to know to jump
+  // (src/features/health.js burns them meanwhile).
   function wade(go) {
     const { vel } = player;
     player.wantJump = false;
@@ -201,7 +203,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     travel(go, false);
     vel.x *= 0.5; vel.y *= 0.5; vel.z *= 0.5;
     vel.y -= go.jump ? 0.005 : 0.02;
-    if (hitWall && before > -0.5 && !overlaps(player.pos.x + go.x * 0.2, player.pos.y + 0.7, player.pos.z + go.z * 0.2, HEIGHT)) vel.y = 0.45; // more than in water: the lava holds it back
+    if (hitWall && before > -0.5 && !overlaps(player.pos.x, player.pos.y + 0.6, player.pos.z, HEIGHT)) vel.y = 0.3;
   }
 
   function swim(go, body, head) {

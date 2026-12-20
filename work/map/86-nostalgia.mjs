@@ -16,9 +16,15 @@ export default function nostalgia(map) {
 
   // A chest in the dirt hut, as it should be; what is in it is no surprise.
   map.set(...M.chest.at, null);
-  // The diamond one sees, and the lava one sees a second later.
+  // The diamond one sees, and the lava one sees a second later: on obsidian out in the pool by the hall of skills, behind
+  // a low wall along the way, so that one reaches it with the hand and not with the feet. Before the generator the wall is
+  // a thin fence, like the one of the station beside it: its cobblestone is clicked over it (src/features/memories.js),
+  // and nobody stands on the cobblestone next to the lava.
   const [dx, dy, dz] = M.diamond;
   map.set(dx, dy - 1, dz, "obsidian"); map.set(dx, dy, dz, "diamond_block");
+  const [fx, , edge] = M.generator.fence; // the last row of the way before the pool
+  map.set(...M.generator.fence, "spruce_fence");
+  map.fill([fx + 1, dy, edge], [dx + 1, dy, edge], "tuff_brick_wall");
   // Somebody was here.
   const [nx, ny, nz] = M.notch;
   map.set(nx, ny, nz, "mossy_cobblestone");

@@ -144,9 +144,10 @@ export function memories(game) {
   // ---------- Blocks ----------
 
   function generator() {
-    const { cobble: at, lava } = M.generator, [x, y, z] = at;
+    const { cobble: at, lava, fence } = M.generator, [x, y, z] = at;
     let mined = 0, growing = false;
-    interact.addBlock(...at, {
+    // The fence before it counts too: one aims at the cobblestone past its post (work/map/86-nostalgia.mjs).
+    for (const where of [at, fence]) interact.addBlock(...where, {
       label: label(TEXT.generator),
       use() {
         if (growing) return;

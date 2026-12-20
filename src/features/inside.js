@@ -21,7 +21,7 @@ export function inside(game) {
   const veil = Object.assign(document.createElement("div"), { className: "inside" });
   hud.prepend(veil);
   const medium = light.uMedium.value;
-  let now = null, hum = null;
+  let now = null;
 
   // The fluid a point is in. The surface is drawn 3/8 of a block over the middle of the top block of a pool (fluid() in src/world.js).
   function kindAt(x, y, z) {
@@ -34,15 +34,8 @@ export function inside(game) {
     return full || y < by + 0.375 ? kind : null;
   }
 
+  // The splash in and out and the hum under water are played by ambience.js, which asks game.inside.now.
   function change(next) {
-    if (next === "water" && now !== "water") {
-      audio.play("ambient.underwater.enter", { volume: 0.6 });
-      hum = audio.play("ambient.underwater.loop", { loop: true, volume: 0.5 });
-    } else if (now === "water" && next !== "water") {
-      hum?.stop(0.4);
-      hum = null;
-      audio.play("ambient.underwater.exit", { volume: 0.6 });
-    }
     audio.setMuffled?.(next === "water");
     now = next;
     if (next) document.body.dataset.inside = next; else delete document.body.dataset.inside;

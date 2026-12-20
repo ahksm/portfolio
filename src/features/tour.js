@@ -18,11 +18,9 @@ const TEXT = {
   dropper: { en: "The dropper: jump down the shaft and aim for the water. Three levels, as many misses as you like.", ru: "Дроппер: прыгаете в шахту и целитесь в воду. Уровней три, промахов сколько угодно." },
   tntrun: { en: "TNT Run: the floor falls away under your feet. Whoever falls last wins.", ru: "TNT Run: пол проваливается под ногами. Побеждает тот, кто упадёт последним." },
   range: { en: "The snowball range: thirty seconds to hit the targets over the void.", ru: "Снежный тир: тридцать секунд, чтобы попасть снежками в мишени над пустотой." },
-  lucky: { en: "A lucky block. There are ten around the island: break one and see what you get.", ru: "Лаки-блок. Их десять по острову: разбейте и посмотрите, что выпадет." },
+  lucky: { en: "A lucky block. There are ten around the island: break one and see what you get.", ru: "Лаки-блок. Их десять по всему острову: разбейте и посмотрите, что выпадет." },
   portal: { en: "The portal to 2011. Step through and the island looks like Minecraft did in 2011.", ru: "Портал в 2011-й. Зайдёте — и остров станет как Minecraft 2011 года." },
-  builds: { en: "The AI builder's plot. Write at the lectern what to build, and an AI plans it and builds it right here.", ru: "Площадка ИИ-строителя. Напишите у кафедры, что построить, — ИИ придумает и построит прямо здесь." },
-  // At the first house of a visit: the villager there can be asked.
-  ask: { en: "You can ask the villager here about it, they answer in the chat.", ru: "О нём можно спросить жителя рядом, он отвечает в чате." }
+  builds: { en: "The AI builder's plot. Write at the lectern what to build, and an AI plans it and builds it here.", ru: "Площадка ИИ-строителя. Напишите у кафедры, что построить, — ИИ составит план и построит здесь." },
 };
 // One for every house of places.HOUSES.
 const HOUSE = {
@@ -62,16 +60,12 @@ const PLACES = [
 export function tour(game) {
   const { companion, player, gui, reader, mobs } = game;
   const said = new Set(); // where it has spoken in this visit
-  let first = true, near = null, stood = 0, jumped = null, clock = 0;
+  let near = null, stood = 0, jumped = null, clock = 0;
   const far = (place) => Math.min(...place.at.map(([x, y, z]) => Math.hypot(player.pos.x - x, (player.pos.y - y) * 1.5, player.pos.z - z)));
   const free = () => !gui.atTitle && !gui.screen && !reader.open && !game.games?.running && !player.vehicle && !player.gliding && companion.here();
   function words(place) {
-    if (HOUSE[place.id]) {
-      const line = pick(HOUSE[place.id]);
-      if (!first || place.id === "yours") return line;
-      first = false;
-      return `${line} ${pick(TEXT.ask)}`;
-    }
+    // Only the house itself: that its villager can be asked is said by akasymov's greeting and the hint by the first villager.
+    if (HOUSE[place.id]) return pick(HOUSE[place.id]);
     const text = pick(TEXT[place.id]);
     return typeof text === "function" ? text(game.isTouch ? "Tap" : "Click") : text;
   }

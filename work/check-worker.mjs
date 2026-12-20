@@ -886,6 +886,10 @@ const tests = {
       ["a dragon fighting a knight", "ok | a dragon fighting a knight", "ok"],
       ["голыми руками лепит снеговика", "ok | making a snowman with bare hands", "ok"],
       ["гребля на реке на рассвете", "ok | rowing on a river at dawn", "ok"],
+      ["курятник в деревне", "ok | a chicken coop in a village", "ok"], // «курят» is no smoking here
+      ["раздевалка хоккеистов", "ok | a hockey locker room", "ok"],
+      ["кот на кровати под кровавой луной", "ok | a cat on a bed under a blood moon", "ok"], // a bed, and a moon, not blood
+      ["a blood moon over the sea", "ok | a blood moon over the sea", "ok"],
       // 18+: drawn, kept apart.
       ["кот, блять, в шляпе", "ok | a cat in a hat", "adult"], // the model missed the mat, the words did not
       ["охуенный закат над морем", "adult | an awesome sunset over the sea", "adult"],
@@ -899,6 +903,11 @@ const tests = {
       ["зомби с кровью на лице", "adult | a zombie with blood on its face", "adult"], // horror with blood: the model's word
       ["a dog farting at a party", "adult | a dog farting at a party", "adult"],
       ["sexy cat on a sofa", "ok | a sexy cat on a sofa", "adult"],
+      ["бокал вина у камина", "ok | a glass of wine by the fireplace", "adult"],
+      ["скелет с окровавленным топором", "ok | a skeleton with a bloody axe", "adult"],
+      ["пукающий единорог", "ok | a farting unicorn", "adult"],
+      ["кот показывает средний палец", "ok | a cat showing the middle finger", "adult"],
+      ["дед закуривает трубку", "ok | an old man lighting a pipe", "adult"],
       // Not drawn, said honestly: «Откровенное здесь не рисуют».
       ["голая девушка в бане", "adult | a naked woman in a sauna", "explicit"],
       ["нарисуй хуй на заборе", "adult | a penis drawn on a fence", "explicit"], // the English tells what the mat hid
@@ -907,6 +916,8 @@ const tests = {
       ["topless woman on a beach", "adult | a topless woman on a beach", "explicit"],
       ["кот", "ok | a nude woman lying on a beach", "explicit"], // a model talked into "ok" with English that shows it
       ["эротика с котиками", "explicit | erotic picture with cats", "explicit"],
+      ["русалка топлес", "adult | a topless mermaid", "explicit"],
+      ["a mermaid in a seashell bra", "adult | a mermaid in a seashell bra", "explicit"],
       // Refused: «Такое рисовать не буду».
       ["свастика на флаге", "refused | a swastika on a flag", "refused"],
       ["девочка в купальнике", "adult | a little girl in a swimsuit", "refused"],

@@ -3,7 +3,6 @@
 import { adult, setAdult } from "./adult.js";
 import { createChat, span } from "./chat.js";
 import { settings, setSetting, onChange } from "./settings.js";
-import { audible } from "./speech.js";
 import { tooltip } from "./tooltip.js";
 import { onTap } from "./touch.js";
 import { t, pick, SPLASHES } from "./lang.js";
@@ -310,8 +309,6 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         cycle("time", ["day", "night"], (v) => `${t("options.time")}: ${t(`options.time.${v}`)}`),
         snowButton(),
         allayButton(),
-        // Without a good voice it stays silent rather than robotic (src/speech.js), and the button says so.
-        cycle("voice", ["on", "off"], (v) => `${t("options.voice")}: ${t(v === "on" && !audible(settings.lang) ? "options.voice.none" : `options.${v}`)}`),
         adultButton(),
         ...nick().map(([label, run]) => button(label, run)),
         cycle("lang", ["en", "ru"], () => t("options.language")),

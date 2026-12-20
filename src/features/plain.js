@@ -76,7 +76,7 @@ const LINES = {
     en: ["Strong. Swearing at a villager made of cubes, and losing.", "You're in someone else's world, talking like you paid for it.", "Noted. Date, signature, and the cats as witnesses.", "Swearing counted. Still no argument."]
   },
   place: { ru: ["Туда: /tp %s", "Это вот здесь: /tp %s"], en: ["That way: /tp %s", "Right here: /tp %s"] },
-  lead: { ru: ["Летите за мной: %s.", "Показываю дорогу: %s."], en: ["Follow me: %s.", "This way: %s."] },
+  lead: { ru: ["Идите за мной: %s.", "Показываю дорогу: %s."], en: ["Follow me: %s.", "This way: %s."] },
   shown: { ru: ["Тихоня покажет дорогу: %s."], en: ["The allay will show you the way: %s."] },
   tp: { ru: ["Переношу: %s.", "Телепорт: %s."], en: ["Sending you there: %s.", "Teleport: %s."] },
   here: { ru: ["Вы %s."], en: ["You are %s."] },

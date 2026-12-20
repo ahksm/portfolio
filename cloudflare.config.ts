@@ -23,7 +23,6 @@ export default defineConfig({
       PLAYER_LIMIT: bindings.rateLimit({ namespace: "7003", simple: { limit: 40, period: 60 } }), // names and results
       NICK_LIMIT: bindings.rateLimit({ namespace: "7020", simple: { limit: 8, period: 60 } }), // new names asked about to the AI (worker/players.js)
       BUILD_LIMIT: bindings.rateLimit({ namespace: "7010", simple: { limit: 6, period: 60 } }), // plans of the AI builder (worker/builds.js)
-      SPEAK_LIMIT: bindings.rateLimit({ namespace: "7030", simple: { limit: 12, period: 60 } }), // new lines for the allay's voice (worker/speak.js)
       PICTURE_LIMIT: bindings.rateLimit({ namespace: "7040", simple: { limit: 3, period: 60 } }), // pictures asked for in the Montix house (worker/pictures.js)
       IMAGES: bindings.images(), // makes the pictures of worker/pictures.js smaller; the free plan transforms 5,000 a month and never bills
       ADMIN_LIMIT: bindings.rateLimit({ namespace: "7050", simple: { limit: 3, period: 60 } }) // "send me a link" on /admin (worker/panel.js)

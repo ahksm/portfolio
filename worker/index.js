@@ -2,17 +2,18 @@
 // for /api/..., for the owner's signed pages under /admin/... and for addresses that have no file.
 import { admin } from "./admin.js";
 import { builds, plan, sweep as sweepBuilds, pages as buildPages } from "./builds.js";
+import { metered, sweepBudget } from "./budget.js";
 import { collect, complete } from "./github.js";
 import { music, pages as musicPages } from "./music.js";
 import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
 import { pictures, pages as picturePages, sweep as sweepPictures } from "./pictures.js";
+import { pages as pictureList } from "./pictures-admin.js";
 import { playlist, refresh } from "./playlist.js";
 import { matchSome, preview, previews } from "./previews.js";
 import { door, pages as panel } from "./panel.js";
 export const PLAYLIST_CRON = "*/20 * * * *";
 import { pages as renames } from "./rename.js";
-import { forgetVoices, speak } from "./speak.js";
 import { talk } from "./talk.js";
 import { forget, visit } from "./visits.js";
 import { suggest, suggested, sweep, pages as watch } from "./watch.js";
@@ -58,6 +59,8 @@ export { OwnModel };
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
+    // Every call of Workers AI is counted against the day's free share, by what it is for (worker/budget.js).
+    env = metered(env, ctx, pathname.startsWith("/api/pictures") ? "pictures" : pathname === "/api/talk" ? "talk" : pathname === "/api/plan" || pathname.startsWith("/api/builds") ? "builds" : "nick");
     if (pathname === "/api/github") {
       return request.method === "GET" ? github(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
@@ -80,7 +83,7 @@ export default {
     }
     if (pathname === "/api/builds" || pathname.startsWith("/api/builds/")) return builds(request, env, ctx);
     if (pathname === "/api/pictures" || pathname.startsWith("/api/pictures/")) return pictures(request, env, ctx);
-    const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score, "/api/watch/suggest": suggest, "/api/plan": plan, "/api/speak": speak }[pathname];
+    const post = { "/api/talk": talk, "/api/visit": visit, "/api/player": name, "/api/score": score, "/api/watch/suggest": suggest, "/api/plan": plan }[pathname];
     if (post) {
       if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
       // Only from the pages of this site.
@@ -89,7 +92,7 @@ export default {
     }
     if (pathname.startsWith("/api/")) return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
     if (pathname === "/admin" || pathname === "/admin/") return door(request, env, ctx); // the owner's way in (worker/panel.js)
-    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages, ...picturePages, ...panel, ...musicPages });
+    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages, ...picturePages, ...pictureList, ...panel, ...musicPages });
     // The 404 page, without the year-long caching that _headers gives to /a/ and /src/.
     const page = await env.ASSETS.fetch(request);
     const headers = new Headers(page.headers);
@@ -99,6 +102,6 @@ export default {
   scheduled(controller, env, ctx) {
     // The playlist, then a few of its tracks that have no preview yet (worker/previews.js).
     if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env).then(() => matchSome(env, fetch, 8))); return; }
-    ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env), sweepPictures(env), forgetVoices(env)]));
+    ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env), sweepPictures(env), sweepBudget(env)]));
   }
 };

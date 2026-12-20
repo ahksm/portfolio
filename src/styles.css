@@ -1123,6 +1123,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .radio-key:is(:hover, :focus-visible) { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); color: #ffffa0; outline: none; }
 .radio-key.on { color: #ffe27a; }
 .radio-key.play { min-width: 52px; }
+.radio-yandex { display: block; flex: none; text-align: center; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The volume: the game's slider. */
 .radio-volume { flex: 1; min-width: 60px; height: 36px; margin: 0 0 0 4px; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .radio-volume::-webkit-slider-runnable-track { height: 20px; border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/slider.png) 1 fill / 2px stretch; image-rendering: pixelated; }

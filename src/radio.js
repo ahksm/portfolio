@@ -22,6 +22,7 @@ const TEXT = {
   seconds: say("30 seconds", "30 секунд"),
   full: say("Listen in full on Yandex Music", "Слушать целиком в Яндекс Музыке"),
   playlist: say("The whole playlist on Yandex Music", "Весь плейлист в Яндекс Музыке"),
+  yandex: say("Listen on Yandex Music", "Слушать в Яндекс Музыке"),
   credit: say("Previews:", "Фрагменты:"),
   none: say("no preview", "нет фрагмента"),
   list: say("Tracks", "Треки"),
@@ -95,10 +96,13 @@ export function radio(game, { link, local = (text) => text }) {
   const list = el("ol", { className: "radio-list" });
   const playlistLink = anchor("radio-playlist");
   playlistLink.href = link;
+  // The way to the whole thing: the owner's playlist on Yandex Music, in a new tab.
+  const yandex = anchor("radio-key radio-yandex");
+  yandex.href = link;
   const credit = el("p", { className: "radio-credit" });
   // On a phone everything under the head scrolls as one; the panel itself does not, so that its frame is not cut off.
   panel.append(head, el("div", { className: "radio-scroll" }, now, el("div", { className: "radio-time" }, from, bar, to),
-    el("div", { className: "radio-keys" }, ...Object.values(keys), loud), el("div", { className: "radio-body" }, links, line, list, el("footer", {}, playlistLink, credit))));
+    el("div", { className: "radio-keys" }, ...Object.values(keys), loud), yandex, el("div", { className: "radio-body" }, links, line, list, el("footer", {}, playlistLink, credit))));
   document.body.append(panel);
 
   // ---- The small player outside ----
@@ -128,6 +132,7 @@ export function radio(game, { link, local = (text) => text }) {
     length.textContent = pick(TEXT.seconds);
     full.textContent = pick(TEXT.full);
     playlistLink.textContent = pick(TEXT.playlist);
+    yandex.textContent = `♫ ${pick(TEXT.yandex)}`;
     credit.replaceChildren(`${pick(TEXT.credit)} `, ...CREDITS.flatMap(([label, href], i) => [i ? ", " : "", Object.assign(anchor(""), { href, textContent: label })]));
   }
 

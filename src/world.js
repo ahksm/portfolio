@@ -454,7 +454,7 @@ export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|t
  *   center, bounds { lo, hi }, palette [{ name, props, parts }], blocks [[x, y, z, palette index]],
  *   festive [[x, y, z, palette index or -1 for air]]: the New Year decorations, laid over the blocks,
  *   dynamic [{ id, at: [x, y, z] from the centre, states: { name: palette index }, initial }]: blocks that change,
- *   glow [[x, y, z, level]]: light in the open without a lamp, swept [[x, z]]: ground without snow,
+ *   glow [[x, y, z, level]]: light in the open without a lamp, swept [[x, z]]: ground without snow, snowed [[x, z]]: a roof white all over,
  *   needs { state: palette index }: blocks only the features use, toggles [[index, index]]: doors and what they turn into.
  */
 export async function createWorld({ data, baker, texturesBase, festive = true }) {
@@ -481,6 +481,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const ICE = addType("ice", "block/ice");
   const heights = new Float32Array(layerSize).fill(-1e3); // top of the highest block, for snowfall
   const swept = new Set((data.swept ?? []).map(([x, z]) => x - ccx - lo[0] + (z - ccz - lo[2]) * sx));
+  const snowed = new Set((data.snowed ?? []).map(([x, z]) => x - ccx - lo[0] + (z - ccz - lo[2]) * sx)); // map.snow() in work/build-map.mjs
 
   // Roofs: the snow lies in whole fields. It stays longer on the side that looks north, it has slid down from the ridge, and it
   // fills the hollows between the rows of tiles, which are laid one high, one low. tops: how high every roof is, for the way it rises.
@@ -508,6 +509,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const lies = once((x, z) => !Number.isNaN(roofAt(x, z)) && field(x, z));
   const snowy = once((x, z) => lies(x, z) && Object.values(WAYS).filter(([dx, dz]) => lies(x + dx, z + dz)).length > 1); // no crumbs
   function field(x, z) {
+    if (snowed.has(x - lo[0] + (z - lo[2]) * sx)) return true;
     const up = rise(x, z), n = noise(x + 40, z + 13, 8) * 0.8 + noise(x, z, 3) * 0.2;
     if (!up) return n > 0.4;
     let high = 0, h = roofAt(x, z); // steps to the ridge

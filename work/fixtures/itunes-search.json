@@ -1,0 +1,54 @@
+{
+ "_note": "A real answer of the iTunes Search API (19.12.2026, term \"Alfie Castley Killer, Baby\"), each result cut to the fields that matter.",
+ "resultCount": 3,
+ "results": [
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "artistId": 1541038482,
+   "collectionId": 6835520999,
+   "trackId": 6835521000,
+   "artistName": "Alfie Castley",
+   "collectionName": "Killer, Baby (slowed down) - Single",
+   "trackName": "Killer, Baby (slowed down)",
+   "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c0/32/12/c03212da-b56a-8785-8ca9-99a089a52e37/mzaf_9110093694970458197.plus.aac.p.m4a",
+   "releaseDate": "2026-11-18T12:00:00Z",
+   "trackTimeMillis": 183437,
+   "country": "USA",
+   "primaryGenreName": "Pop",
+   "isStreamable": true
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "artistId": 1541038482,
+   "collectionId": 6824985971,
+   "trackId": 6824985975,
+   "artistName": "Alfie Castley",
+   "collectionName": "Killer, Baby - Single",
+   "trackName": "Killer, Baby",
+   "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d2/81/a3/d281a331-600f-968f-d623-bd37b6ff0346/mzaf_1438187629478244404.plus.aac.p.m4a",
+   "releaseDate": "2026-10-23T12:00:00Z",
+   "trackTimeMillis": 166760,
+   "country": "USA",
+   "primaryGenreName": "Pop",
+   "isStreamable": true
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "artistId": 1541038482,
+   "collectionId": 6835521962,
+   "trackId": 6835521968,
+   "artistName": "Alfie Castley",
+   "collectionName": "Killer, Baby (sped up) - Single",
+   "trackName": "Killer, Baby (sped up)",
+   "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/da/94/d8/da94d824-5231-43e1-5fae-e6e15bd6fdfd/mzaf_7659728044737569947.plus.aac.p.m4a",
+   "releaseDate": "2026-11-18T12:00:00Z",
+   "trackTimeMillis": 152862,
+   "country": "USA",
+   "primaryGenreName": "Pop",
+   "isStreamable": true
+  }
+ ]
+}

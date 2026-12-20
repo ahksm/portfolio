@@ -3,6 +3,7 @@
 // assets/minecraft/ is git-ignored; fill it once with `npm run fetch-assets`.
 import { execFileSync } from "node:child_process";
 import { read as readPlaylist } from "../worker/playlist.js";
+import { matchPreviews } from "./match-previews.mjs";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
@@ -164,10 +165,14 @@ if (problems.length) console.warn(`GitHub snapshot: older data used (${problems.
 writeFileSync(`${out}/assets/github.json`, JSON.stringify(complete(github) ? github : committed));
 
 // ---- Yandex Music snapshot: Yandex often turns Cloudflare away (429) and answers here; the Worker falls back to it ----
-const kept = (() => { try { return JSON.parse(read("assets/playlist.json")); } catch { return null; } })();
+const kept = (() => { try { return read("assets/playlist.json"); } catch { return null; } })();
 const fresh = await readPlaylist(fetch).catch((error) => { console.warn(`playlist snapshot: the committed one is used (${error.message})`); return null; });
 if (fresh) writeFileSync("assets/playlist.json", `${JSON.stringify(fresh)}\n`); // so that the copy in git follows the playlist too
 if (fresh ?? kept) writeFileSync(`${out}/assets/playlist.json`, JSON.stringify(fresh ?? kept));
+// The 30-second previews of its tracks (worker/previews.js): new tracks are looked for here as well, because the catalogues
+// may turn Cloudflare away too; at most 30 a build, about three seconds each.
+await matchPreviews({ tracks: (fresh ?? kept)?.tracks, most: 30 }).catch((error) => console.warn(`previews: the committed ones are used (${error.message})`));
+if (existsSync("assets/previews.json")) cpSync("assets/previews.json", `${out}/assets/previews.json`);
 
 writeFileSync(`${out}/_headers`, `/*
   X-Content-Type-Options: nosniff

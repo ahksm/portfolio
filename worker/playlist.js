@@ -1,6 +1,6 @@
 // The Yandex Music playlist of the music room (src/features/playlist.js). Yandex gives a public playlist to anybody who
 // knows its address, without a login. Only what the room shows is passed on: nothing about the account it belongs to.
-// The audio is never touched here: the room plays it with Yandex's own player.
+// The audio is never touched here: the room plays previews from open catalogues (worker/previews.js).
 import { portfolio } from "../src/portfolio.js";
 
 // "https://music.yandex.com/playlists/lk.d107…" -> "lk.d107…"
@@ -18,7 +18,11 @@ const cut = (value, max) => {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 };
 
-// Yandex's answer -> { uuid, title, count, ms, revision, modified, tracks: [{ id, album, title, artists, ms }] }.
+// "avatars.yandex.net/get-music-content/…/%%" -> the address of the cover, 200 pixels a side; anything else -> "".
+const COVER = /^avatars\.yandex\.net\/get-music-content\/[\w.-]+(\/[\w.-]+)*\/%%$/;
+export const cover = (uri) => (COVER.test(uri ?? "") ? `https://${uri.replace("%%", "200x200")}` : "");
+
+// Yandex's answer -> { uuid, title, count, ms, revision, modified, tracks: [{ id, album, title, artists, ms, cover }] }.
 export function slim(result) {
   if (!result || typeof result !== "object" || !Array.isArray(result.tracks)) throw new Error("the playlist has changed its format");
   const tracks = result.tracks.map((item) => item?.track ?? item).filter((track) => track?.id && track.title).map((track) => ({
@@ -26,7 +30,8 @@ export function slim(result) {
     album: cut(track.albums?.[0]?.id ?? "", 20),
     title: cut(track.version ? `${track.title} (${track.version})` : track.title, 140),
     artists: cut((track.artists ?? []).map(({ name }) => name).filter(Boolean).join(", "), 140),
-    ms: Number.isFinite(track.durationMs) ? Math.round(track.durationMs) : 0
+    ms: Number.isFinite(track.durationMs) ? Math.round(track.durationMs) : 0,
+    cover: cover(track.coverUri ?? track.albums?.[0]?.coverUri)
   }));
   if (result.trackCount > 0 && !tracks.length) throw new Error("the tracks have gone from the answer");
   return {

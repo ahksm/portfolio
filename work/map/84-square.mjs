@@ -96,6 +96,8 @@ function fisherman(map) {
   for (const [u, v] of [[-1, 0], [5, 0], [5, 1]]) { const [a, b, c] = f.at(u, 0, v); map.set(a, b, c, "packed_mud"); map.sweep(a, c); }
   f.set(5, 1, 0, "hopper[facing=B]"); f.set(5, 2, 0, "ny_postbox[facing=F]"); f.set(5, 1, 1, "barrel[facing=F]");
   f.set(-1, 1, 0, "ny_tub[facing=F]");
+  // The seller gets in by a low gate at either end; without them the gap behind the counter looked like a way through.
+  for (const u of [0, 4]) f.set(u, 1, 1, "spruce_fence_gate[facing=R]");
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 6, 0, `ny_board_${part}[facing=F]`));
   for (const x of [-9, -8]) for (let z = -18; z <= -13; z += 1) if (map.name(x, 49, z) === "grass_block") map.set(x, 49, z, "snow_block"); // a strip of summer was left behind it
   const sign = HOUSES.find((h) => h.project === "smari").sign.at, [x, y, z] = f.at(2, 6, 0);
@@ -104,9 +106,10 @@ function fisherman(map) {
 
 // Rice is steamed, beaten in the mortar and made into round cakes.
 function ricecakes(map) {
-  // Against the booth's wall, so that the way west to the cinema stays wide (work/check-props.mjs).
-  stand(map, -8, 50, -25, "ny_usu[facing=east]"); stand(map, -8, 50, -26, "ny_steamer[facing=east]"); stand(map, -8, 50, -24, "ny_keg_red[facing=east]"); stand(map, -7, 50, -25, "ny_kine[facing=west]");
-  map.festive(-8, 51, -24, "ny_kagami[facing=east]");
+  // In the quiet corner between the fish stall and the way west to the cinema, facing that way: one sees them in passing
+  // and the way keeps its width (work/check-props.mjs).
+  stand(map, -8, 50, -22, "ny_usu[facing=north]"); stand(map, -9, 50, -22, "ny_steamer[facing=north]"); stand(map, -9, 50, -21, "ny_keg_red[facing=north]"); stand(map, -7, 50, -21, "ny_kine[facing=north]");
+  map.festive(-9, 51, -21, "ny_kagami[facing=north]");
 }
 
 // Sweet rice wine, hot from the kettle.

@@ -252,7 +252,7 @@ function range(map) {
   for (const [x, y, z] of [[8, 52, -39], [8, 52, -40], [8, 53, -40], [8, 52, -41], [8, 53, -41]]) if (map.name(x, y, z)) throw new Error(`no room on the steps at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`);
   // Where that third lane begins, under the gate, stood a pillar of two stones over a hole, and beside it a stone at the height
   // of a head over a gap: the floor goes on under the pillar, and the bank beside it is whole.
-  if (map.name(8, 50, -38) !== "cracked_stone_bricks" || map.name(8, 49, -38)) throw new Error("the foot of the steps has changed");
+  if (map.name(8, 50, -38) !== "cracked_stone_bricks") throw new Error("the foot of the steps has changed"); // the hole under it may be filled already (88-holes)
   map.set(8, 49, -38, "polished_andesite"); map.set(8, 50, -38, null); map.set(8, 51, -38, null); map.set(7, 50, -38, "stone_bricks");
   // Planks along the rail, a beam at their edge, old stones against the club's wall; swept, so that the boards show.
   const stones = patches({ andesite: 3, cobblestone: 2, mossy_cobblestone: 2, gravel: 1, stone: 1 }, 411);

@@ -171,18 +171,13 @@ function garden(map, points, y, { keep = () => true, salt = 0 }) {
 // beside the way give the light now.
 const unlamp = (map, x, y, z) => { for (const h of [y, y - 1]) if (map.name(x, h, z) === "glowstone" && map.name(x, h + 1, z) === "white_carpet") { map.set(x, h + 1, z, null); map.set(x, h, z, "snow_block"); } };
 
-// Puddles frozen at the edge of an earth way, a block or two of ice where the ground dips, out of the middle where people
-// walk (ice is slippery).
-function puddles(map, cells, y, count, salt) {
-  const edge = cells.filter(([, , d]) => d > 0.6 && d < 1.4).sort((a, b) => chance(a[0], 31, a[1], salt) - chance(b[0], 31, b[1], salt));
-  let made = 0;
-  for (const [x, z] of edge) {
-    if (made >= count) break;
-    const h = ground(map, x, z, y);
-    if (h === null || !/^(dirt_path|coarse_dirt|packed_mud|podzol|rooted_dirt|mud)$/.test(map.name(x, h, z))) continue;
-    map.set(x, h, z, "packed_ice"); map.sweep(x, z); made += 1;
-  }
-  return made;
+// A puddle frozen beside an earth way, a block of ice where the ground dips. Ice is slippery (src/player.js): only beside the
+// line people walk (work/check-props.mjs --json lists the ways), never in the mouth of a gate. Puddles found along the rim of
+// a way fell into the mouth of the mine gate, onto the way to the stairs of Genesis and into the round about the tree.
+function puddle(map, x, z, y = 49) {
+  const h = ground(map, x, z, y);
+  if (h === null || !/^(dirt_path|coarse_dirt|packed_mud|podzol|rooted_dirt|mud|dirt|grass_block|snow_block)$/.test(map.name(x, h, z))) throw new Error(`no ground for a frozen puddle at ${x}, ${z}: ${h === null ? "none" : map.name(x, h, z)}`);
+  lay(map, x, h, z, "packed_ice"); map.sweep(x, z);
 }
 
 // A trodden path: swept in the middle, frayed into the snow at its edges, where moss and stones show through.
@@ -289,8 +284,8 @@ function cinema(map) {
 // mud beside them, needles of the tree and old stones where it frays into the snow; a puddle frozen at its edge.
 function alley(map) {
   const keep = (x, z) => x >= 4 && z <= -27 && z >= -36;
-  const cells = trail(map, [[4.5, -27.2], [7.6, -29.2], [8, -33], [8.3, -35.4], [9, -36.4]], 49, 1.3, { plan: [["dirt_path", 42], ["coarse_dirt", 24], ["packed_mud", 14], ["podzol", 12], ["mossy_cobblestone", 8]], keep, salt: 433 });
-  puddles(map, cells, 49, 1, 434);
+  trail(map, [[4.5, -27.2], [7.6, -29.2], [8, -33], [8.3, -35.4], [9, -36.4]], 49, 1.3, { plan: [["dirt_path", 42], ["coarse_dirt", 24], ["packed_mud", 14], ["podzol", 12], ["mossy_cobblestone", 8]], keep, salt: 433 });
+  puddle(map, 6, -32);
   bench(map, [10, room(map, 10, -32, 49, "the bench"), -32], [11, -32], "north");
 }
 
@@ -314,8 +309,8 @@ function east(map) {
   trail(map, EAST, 49, 1.2, { plan, keep, salt: 453 });
   trail(map, [[15.2, -3.2], [18.4, -3.9], [20.8, -6.8]], 49, 1.1, { plan, keep, salt: 454 });
   const [gx, , gz] = MINE.entrance.feet;
-  const yard = trail(map, [[14.6, -8], [16.8, -11.6], [gx + 0.4, gz]], 49, 1.6, { plan, keep: (x, z) => x >= 13 && x <= 20 && z >= -17 && z <= -8 && !snowman(x, z), salt: 457 });
-  puddles(map, yard, 49, 2, 458);
+  trail(map, [[14.6, -8], [16.8, -11.6], [gx + 0.4, gz]], 49, 1.6, { plan, keep: (x, z) => x >= 13 && x <= 20 && z >= -17 && z <= -8 && !snowman(x, z), salt: 457 });
+  puddle(map, 13, -8);
   // South of the bridge it goes on to the gate of the wood, past Ayalito and the free house.
   trail(map, [[15, 5.6], [15.2, 9], [15.8, 12.4]], 49, 1.3, { plan, keep: (x, z) => x >= 13 && x <= 17 && z >= 5 && z <= 12, salt: 455 });
   lanterns(map, [...EAST].reverse().concat([[15.2, 9], [15.8, 12.4]]), 49, 5.5, 456);
@@ -549,12 +544,19 @@ const tuffs = (salt) => (cells) => {
   const stone = worn(cells, [["polished_tuff", 20], ["tuff_bricks", 48], ["tuff", 19], ["cobbled_deepslate", 13]], { salt, r: 1.6, edge: 0.75 });
   return (x, z, along) => (along < 0.9 ? "smooth_stone" : stone.get(`${x},${z}`));
 };
-// Boards laid across, a log along each edge (axis: of the logs). A board is one row: mostly spruce, now and then an old dark
-// one, and in places a run of two or three new pale ones where somebody mended the road.
-const boards = (axis, salt) => () => (x, z, along, across) => {
+// Boards laid across, a log along each edge (axis: of the logs). The boards come in panels of `panel` rows with a dark beam
+// across between two panels: the beat of the street from its far end, as the pale courses of the main street. In a panel
+// mostly spruce and one accent, a pair of new pale boards where somebody mended it or one old dark board, never both; where
+// it leaves the yard of the mine gate, a row of cut stone. Spruce rows with dark ones at random read as a plain floor.
+const boards = (axis, salt, panel = 5) => () => (x, z, along, across) => {
   if (Math.abs(across) > 1.1) return `stripped_spruce_log[axis=${axis}]`;
-  const row = Math.round(along), r = chance(row, 0, 0, salt), mended = noise(row / 2.2 + salt, 0.5, 1) > 0.66;
-  return mended ? "stripped_spruce_wood" : r < 0.22 ? "dark_oak_planks" : "spruce_planks";
+  const row = Math.round(along), p = Math.floor(row / panel), k = row - p * panel;
+  if (row <= 0) return "smooth_stone";
+  if (k === 0) return `stripped_dark_oak_log[axis=${axis === "z" ? "x" : "z"}]`;
+  const accent = chance(p, 2, 0, salt), at = 1 + Math.floor(chance(p, 3, 0, salt) * 3);
+  if (accent < 0.5 && (k === at || k === at + 1)) return "stripped_spruce_wood";
+  if (accent > 0.75 && k === at) return "dark_oak_planks";
+  return "spruce_planks";
 };
 
 function streets(map) {
@@ -611,11 +613,16 @@ function tree(map) {
   const polar = [];
   for (let x = cx - 7; x <= cx + 7; x += 1) for (let z = cz - 7; z <= cz + 7; z += 1) { const d = Math.hypot(x - cx, z - cz); if (d >= 2.6 && d <= 4.6) polar.push([x, z, d, Math.atan2(z - cz, x - cx) * d, d - 2.6]); }
   const field = worn(polar, [["polished_andesite", 15], ["andesite", 55], ["cobblestone", 18], ["mossy_cobblestone", 12]], { salt: 472, r: 2, long: 2.6, wide: 1.2, edge: 0.6 });
+  // Its ground includes the earth of the path to the range, laid before it: ground() does not know path blocks, and the path's
+  // trodden middle broke through both rings. The dark ring is the threshold where the path leaves the square.
+  const EARTH = /^(grass_block|snow_block|dirt|coarse_dirt|dirt_path|packed_mud|podzol|rooted_dirt|gravel|stone|andesite|cobblestone|mossy_cobblestone|polished_andesite)$/;
+  const loose = (n) => !n || SOFT.test(n) || /^ny_(tobi|stones|petals)|leaf_litter/.test(n);
+  const floor = (x, z) => [49, 48, 50].find((k) => EARTH.test(map.name(x, k, z) ?? "") && loose(map.name(x, k + 1, z)) && loose(map.name(x, k + 2, z))) ?? null;
   for (let x = cx - 7; x <= cx + 7; x += 1) for (let z = cz - 7; z <= cz + 7; z += 1) {
     const d = Math.hypot(x - cx, z - cz);
     if (d > 6.2 || (x >= 14 && z >= -22)) continue; // the yard of the mine gate is not ours
-    const h = ground(map, x, z, 49);
-    if (h === null || !/^(grass_block|snow_block|dirt|coarse_dirt|dirt_path|packed_mud|gravel|stone|andesite|cobblestone|mossy_cobblestone|polished_andesite)$/.test(map.name(x, h, z))) continue;
+    const h = floor(x, z);
+    if (h === null) continue;
     if (/^ny_(tobi|stones|petals)|leaf_litter/.test(map.name(x, h + 1, z) ?? "")) map.set(x, h + 1, z, null);
     const angle = Math.atan2(z - cz, x - cx), point = Math.abs(Math.sin(angle * 4)) * d < 0.75 + (Math.abs(Math.sin(angle * 2)) * d < 0.75 ? 0.4 : 0);
     const state = d > 5.4 ? "polished_deepslate" : d > 4.6 ? "stone_bricks" : d < 2.6 ? "polished_deepslate" : point ? "smooth_stone" : field.get(`${x},${z}`) ?? "andesite";

@@ -24,6 +24,7 @@ import { createReader } from "./reader.js";
 import { onChange, setSetting, settings } from "./settings.js";
 import { blockMaterial, createSky, cutoutDepthMaterial, light } from "./sky.js";
 import { lastChoice } from "./simple-view.js";
+import { createRotate } from "./rotate.js";
 import { stay } from "./stay.js";
 import { createTouch, onTap } from "./touch.js";
 import { who } from "./who.js";
@@ -797,8 +798,10 @@ function point() {
 const clock = new THREE.Clock();
 const rayColor = new THREE.Color();
 let delta = 0;
+const rotate = createRotate(IS_TOUCH);
 function animate() {
   requestAnimationFrame(animate); // first of all, so that a mistake does not stop the world
+  rotate.update(!gui.atTitle);
   const seconds = clock.getDelta();
   delta = Math.min(seconds, 0.05);
   const time = clock.elapsedTime;

@@ -1600,3 +1600,15 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .pic-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @keyframes pic-drift { from { transform: scale(1.02) translate(0.8%, 0.6%); } to { transform: scale(1.09) translate(-1.2%, -0.8%); } }
 @media (prefers-reduced-motion: reduce) { .pic-large.living img { animation: none; } }
+
+/* Held upright while playing: a cover asks to turn the phone (src/rotate.js). */
+.rotate { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); background: rgba(16, 12, 24, 0.94) url(../assets/minecraft/textures/gui/menu_background.png) 0 0 / 64px; background-blend-mode: multiply; color: #fff; text-align: center; text-shadow: 2px 2px 0 #3f3f3f; touch-action: none; }
+.rotate[hidden] { display: none; }
+.rotate-phone { width: 46px; height: 80px; border: 4px solid #e0e0e0; border-radius: 8px; box-shadow: 3px 3px 0 #3f3f3f; position: relative; animation: rotate-phone 2.4s ease-in-out infinite; }
+.rotate-phone::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 10px; height: 3px; margin-left: -5px; background: #e0e0e0; }
+@keyframes rotate-phone { 0%, 25% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; transform: rotate(-90deg); } }
+.rotate-title { margin: 8px 0 0; font-size: 22px; color: #ffff55; }
+.rotate-text { margin: 0; max-width: 320px; color: #e0e0e0; line-height: 1.35; }
+.rotate-simple { margin-top: 10px; padding: 8px 14px; border: 6px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch; image-rendering: pixelated; color: #e0e0e0; text-decoration: none; }
+.turn-phone :is(.touch-pad, .touch-buttons, .radio-mini) { visibility: hidden; }

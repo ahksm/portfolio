@@ -11,6 +11,11 @@ export const MODEL = "qwen4-35b-a3b-uncensored:iq2_xs";
 export const LINE = { num_ctx: 4096, num_predict: 160, temperature: 0.4, top_p: 0.9, min_p: 0.1 }; // as line.mjs
 export const LOCK = process.env.NPC_LOCK ?? "/root/.claude/jobs/8903c2a2/tmp/wt/npc/model.lock";
 const WINDOWS = "/mnt/c/Windows/System32", URL = "http://127.0.0.1:11434";
+// Visitors first: the PC line touches BUSY on every question of the live site, and every question here waits, under the
+// lock, until that file is YIELD seconds old (or gone). Both sides count in seconds of the wall clock (date, the file's
+// mtime), so the clock of WSL being set back by ~3 s now and then does not matter at this scale.
+export const BUSY = process.env.NPC_BUSY ?? "/run/portfolio-line.busy", YIELD = 60;
+export const SHELL = `b="$NPC_BUSY"; while [ -e "$b" ] && [ $(( $(date +%s) - $(stat -c %Y "$b" 2>/dev/null || echo 0) )) -lt ${YIELD} ]; do sleep 2; done; printf "\\001" >&2; exec "$0" "$@"`;
 
 // Windows programs are started through a socket that changes with every start of WSL (as line.mjs does).
 function windows() {
@@ -18,15 +23,16 @@ function windows() {
   return { ...process.env, WSL_INTEROP: process.env.WSL_INTEROP ?? all.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0] };
 }
 
-/** curl.exe under the lock: { out, code, waited, ms } where ms counts from the moment the lock was ours (monotonic clock). */
+/** curl.exe under the lock, after the visitors of the live site (SHELL): { out, code, waited, ms } where waited is the time
+ * behind the lock and the visitors, and ms counts from the moment the question went (monotonic clock). */
 function curl(args, input, { wait = 1800, locked = true } = {}) {
   mkdirSync(dirname(LOCK), { recursive: true });
   const asked = performance.now();
-  // Once the lock is taken the shell says so with one byte on stderr, then becomes curl.exe. (A time printed by `date`
+  // Once the lock is taken and the live site is quiet, the shell says so with one byte on stderr, then becomes curl.exe. (A time printed by `date`
   // was no good: the clock of WSL jumps when it is set right, and an answer once took -1834 ms.)
-  const command = locked ? ["flock", ["-w", String(wait), LOCK, "sh", "-c", 'printf "\\001" >&2; exec "$0" "$@"', "./curl.exe", ...args]] : ["./curl.exe", args];
+  const command = locked ? ["flock", ["-w", String(wait), LOCK, "sh", "-c", SHELL, "./curl.exe", ...args]] : ["./curl.exe", args];
   return new Promise((done) => {
-    const child = spawn(command[0], command[1], { cwd: WINDOWS, env: windows() });
+    const child = spawn(command[0], command[1], { cwd: WINDOWS, env: { ...windows(), NPC_BUSY: BUSY } });
     let out = "", err = "", took = locked ? null : asked;
     child.stdout.on("data", (part) => { out += part; });
     child.stderr.on("data", (part) => { if (took === null && part.includes(1)) took = performance.now(); err += part; });

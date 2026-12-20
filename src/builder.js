@@ -8,7 +8,7 @@
 //   (the visitors stand south of it), y 0 is the first layer of air over the floor; y -1 is the floor, lower is dug out
 //   for water. null is air. In the order the blocks should appear.
 //   STATES: every state build() can return, for map.need() (work/map/93-builds.mjs).
-import { BUILDINGS, THINGS } from "./plan.js";
+import { BUILDINGS } from "./plan.js";
 
 export const SIZE = { w: 22, d: 22, h: 24 };
 const W = SIZE.w, D = SIZE.d, TOP = SIZE.h - 1;
@@ -669,14 +669,16 @@ function castle(g, s, part, x0, z0, w, d, y, roofs) {
 
 // The block of every material of a sculpture, and what its stairs and slabs are cut from (CUT) when there are any: those
 // smooth the curves, the others stay in whole blocks. Skin is cherry wood, a carved statue: white terracotta has no stairs,
-// and a body of whole blocks read as a lumpy monolith.
+// and a body of whole blocks read as a lumpy monolith. A colour of a block that has none is edged with the nearest one that
+// has (the average colours of the textures, measured): orange with resin bricks, red with mangrove, yellow and gold with
+// bamboo, iron and snow with smooth quartz. Lime, green, the blues and magenta have none near enough and stay whole.
 const MATTER = {
-  white: ["smooth_quartz", "smooth_quartz"], snow: ["snow_block"], skin: ["cherry_planks", "cherry"], pink: ["pink_concrete"], red: ["red_concrete"], orange: ["orange_concrete"],
-  yellow: ["yellow_concrete"], gold: ["gold_block"], lime: ["lime_concrete"], green: ["green_concrete"], leaves: ["oak_leaves"], sky: ["light_blue_concrete"], blue: ["blue_concrete"],
+  white: ["smooth_quartz", "smooth_quartz"], snow: ["snow_block", "smooth_quartz"], skin: ["cherry_planks", "cherry"], pink: ["pink_concrete"], red: ["red_concrete", "mangrove"], orange: ["orange_concrete", "resin_brick"],
+  yellow: ["yellow_concrete", "bamboo"], gold: ["gold_block", "bamboo"], lime: ["lime_concrete"], green: ["green_concrete"], leaves: ["oak_leaves"], sky: ["light_blue_concrete"], blue: ["blue_concrete"],
   cyan: ["prismarine_bricks", "prismarine_brick"], purple: ["purpur_block", "purpur"], magenta: ["magenta_concrete"], brown: ["spruce_planks", "spruce"], wood: ["oak_planks", "oak"],
   dark_wood: ["dark_oak_planks", "dark_oak"], black: ["polished_blackstone", "polished_blackstone"], gray: ["stone", "stone"], stone: ["stone_bricks", "stone_brick"],
   dark: ["polished_deepslate", "polished_deepslate"], sand: ["smooth_sandstone", "smooth_sandstone"], terracotta: ["terracotta", "polished_granite"], brick: ["bricks", "brick"], copper: ["cut_copper", "cut_copper"],
-  iron: ["iron_block"], diamond: ["diamond_block"], emerald: ["emerald_block"], glass: ["glass"], ice: ["packed_ice"], obsidian: ["obsidian"], glow: ["sea_lantern"], lamp: ["shroomlight"],
+  iron: ["iron_block", "smooth_quartz"], diamond: ["diamond_block"], emerald: ["emerald_block"], glass: ["glass"], ice: ["packed_ice"], obsidian: ["obsidian"], glow: ["sea_lantern"], lamp: ["shroomlight"],
   neon: ["pearlescent_froglight"], neon_green: ["verdant_froglight"]
 };
 // What a style makes a sculpture of when the plan names no material.
@@ -693,11 +695,12 @@ function turner([ax = 0, ay = 0, az = 0] = []) {
 
 /**
  * One shape as a test of a point and the box around it. Whole numbers are the middles of blocks: a box takes its end blocks
- * whole, a rod and a cone their end ones too, a ball of radius 3 is seven blocks across.
+ * whole, a rod and a cone their end ones too, a ball of radius 3 is seven blocks across. thin: the least half-thickness, in
+ * the units of the drawing, so that a wing or a leg of a sculpture made smaller is still a block thick.
  */
-function solid(one, offset) {
+function solid(one, offset, thin = 0.5) {
   const kind = Object.keys(one).find((key) => Array.isArray(one[key])), v = one[kind], [ox, oy, oz] = offset;
-  const at = (i) => [v[i] + ox, v[i + 1] + oy, v[i + 2] + oz], pad = 0.25;
+  const at = (i) => [v[i] + ox, v[i + 1] + oy, v[i + 2] + oz], pad = 0.25, fat = (r) => Math.max(r + pad, thin);
   const local = (test, centre, half, rot) => {
     const turn = rot ? turner(rot) : null;
     const corners = [];
@@ -708,25 +711,25 @@ function solid(one, offset) {
   let made;
   if (kind === "box") {
     const [a, b] = [at(0), at(3)], lo = a.map((n, i) => Math.min(n, b[i]) - 0.5), hi = a.map((n, i) => Math.max(n, b[i]) + 0.5);
-    const centre = lo.map((n, i) => (n + hi[i]) / 2), half = lo.map((n, i) => (hi[i] - n) / 2);
+    const centre = lo.map((n, i) => (n + hi[i]) / 2), half = lo.map((n, i) => Math.max((hi[i] - n) / 2, thin));
     made = local((x, y, z) => Math.abs(x) <= half[0] && Math.abs(y) <= half[1] && Math.abs(z) <= half[2], centre, half, one.rot);
   } else if (kind === "ball" || kind === "egg") {
-    const centre = at(0), radii = (kind === "ball" ? [v[3], v[3], v[3]] : v.slice(3, 6)).map((r) => r + pad);
+    const centre = at(0), radii = (kind === "ball" ? [v[3], v[3], v[3]] : v.slice(3, 6)).map(fat);
     made = local((x, y, z) => (x / radii[0]) ** 2 + (y / radii[1]) ** 2 + (z / radii[2]) ** 2 <= 1, centre, radii, one.rot);
   } else if (kind === "rod" || kind === "cone") {
     const a = at(0), b = at(3), d = b.map((n, i) => n - a[i]), long = Math.hypot(...d), u = long > 0.01 ? d.map((n) => n / long) : [0, 1, 0];
     const r1 = v[6], r2 = kind === "cone" ? v[7] ?? 0 : r1, slant = Math.abs(u[0]) > 0.2 && Math.abs(u[1]) > 0.2 ? 0.15 : 0; // a slanting thin rod would fall apart
-    const radius = (t) => (kind === "cone" ? Math.max(r1 + (r2 - r1) * Math.min(1, Math.max(0, t / Math.max(long, 0.01))) + pad, t <= long ? 0.55 : 0) : r1 + pad + slant);
+    const radius = (t) => (kind === "cone" ? Math.max(r1 + (r2 - r1) * Math.min(1, Math.max(0, t / Math.max(long, 0.01))) + pad, t <= long ? Math.max(0.55, thin * 0.8) : 0) : fat(r1) + slant);
     const test = (x, y, z) => {
       const p = [x - a[0], y - a[1], z - a[2]], t = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
       if (t < -0.5 || t > long + 0.5) return false;
       return p[0] ** 2 + p[1] ** 2 + p[2] ** 2 - t * t <= radius(t) ** 2;
     };
-    const r = Math.max(r1, r2) + pad + 0.5;
+    const r = Math.max(fat(r1), r2 + pad) + 0.5;
     made = { test, lo: [0, 1, 2].map((i) => Math.min(a[i], b[i]) - r), hi: [0, 1, 2].map((i) => Math.max(a[i], b[i]) + r) };
   } else {
     // A ring round its axis, or an arc: the half of one over its middle, standing as an arch.
-    const centre = at(0), R = v[3], r = v[4] + pad, axis = one.axis ?? (kind === "arc" ? "z" : "y"), arc = kind === "arc";
+    const centre = at(0), R = v[3], r = fat(v[4]), axis = one.axis ?? (kind === "arc" ? "z" : "y"), arc = kind === "arc";
     const test = (x, y, z) => {
       const [p, q, w] = axis === "y" ? [x, z, y] : axis === "x" ? [y, z, x] : [x, y, z];
       if (arc && (axis === "y" ? q > 0.5 : axis === "x" ? p < -0.5 : q < -0.5)) return false;
@@ -743,32 +746,59 @@ function solid(one, offset) {
  * size. room { w, d, h }: the most it may take; a small one is made bigger up to `least` blocks.
  */
 export function carve(part, room, least = 0, fallback = "stone") {
-  const solids = [], own = []; // own[i]: the solid of shape i; its mirrored copy, if any, follows it in solids
-  for (const one of part.shapes) {
-    const base = Number.isInteger(one.on) && own[one.on] ? own[one.on].lo.map((n, i) => (n + own[one.on].hi[i]) / 2) : [0, 0, 0];
-    const made = solid(one, base);
-    own.push(made); solids.push(made);
-    if (one.pair) solids.push({ test: (x, y, z) => made.test(-x, y, z), lo: [-made.hi[0], made.lo[1], made.lo[2]], hi: [-made.lo[0], made.hi[1], made.hi[2]], m: made.m, ring: made.ring });
-  }
+  const solidsOf = (thin) => {
+    const solids = [], own = []; // own[i]: the solid of shape i; its mirrored copy, if any, follows it in solids
+    for (const one of part.shapes) {
+      const base = Number.isInteger(one.on) && own[one.on] ? own[one.on].lo.map((n, i) => (n + own[one.on].hi[i]) / 2) : [0, 0, 0];
+      const made = solid(one, base, thin);
+      own.push(made); solids.push(made);
+      if (one.pair) solids.push({ test: (x, y, z) => made.test(-x, y, z), lo: [-made.hi[0], made.lo[1], made.lo[2]], hi: [-made.lo[0], made.hi[1], made.hi[2]], m: made.m, ring: made.ring });
+    }
+    return solids;
+  };
+  let solids = solidsOf(0.5);
   const full = solids.filter(({ m }) => m !== "air");
   if (!full.length) return { blocks: [], w: 0, d: 0, h: 0 };
-  const lo = [0, 1, 2].map((i) => Math.min(...full.map((one) => one.lo[i]))), hi = [0, 1, 2].map((i) => Math.max(...full.map((one) => one.hi[i])));
-  const size = hi.map((n, i) => Math.max(1, n - lo[i])), biggest = Math.max(...size);
-  const fits = Math.min(room.w / size[0], room.h / size[1], room.d / size[2]);
+  let lo = [0, 1, 2].map((i) => Math.min(...full.map((one) => one.lo[i]))), hi = [0, 1, 2].map((i) => Math.max(...full.map((one) => one.hi[i])));
+  let size = hi.map((n, i) => Math.max(1, n - lo[i]));
+  let fits = Math.min(room.w / size[0], room.h / size[1], room.d / size[2]);
+  // A long thing drawn towards the viewer (an animal, a car, a ship) is turned a quarter, its front to the west: the plot is
+  // deeper than wide only in front of it, and the lectern, south-west of it, then sees it from the side, head first. A dragon
+  // drawn 30 blocks long came out a third of its size the other way.
+  const across = Math.min(room.w / size[2], room.h / size[1], room.d / size[0]), turn = size[2] > size[0] * 1.25 && across >= fits;
+  const from = turn ? (x, y, z) => [z, y, -x] : (x, y, z) => [x, y, z]; // a point of the turned sculpture -> where it was drawn
+  if (turn) { [lo, hi] = [[-hi[2], lo[1], lo[0]], [-lo[2], hi[1], hi[0]]]; size = hi.map((n, i) => Math.max(1, n - lo[i])); fits = across; }
+  const biggest = Math.max(...size);
   const k = Math.min(fits, biggest < least ? least / biggest : 1);
+  // Made smaller, its thin pieces are made thicker: wings and legs half a block thick were lost on a dragon.
+  if (k < 0.95) solids = solidsOf(0.55 / k);
   const [W, H, D] = size.map((n) => Math.max(1, Math.ceil(n * k - 0.01)));
   const mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2];
   const names = [...new Set(solids.map(({ m }) => m ?? part.m ?? fallback))], which = solids.map(({ m }) => names.indexOf(m ?? part.m ?? fallback));
   const air = names.indexOf("air");
   // Which shape fills a point: the last one that has it, or -1 (also where air cuts).
-  const fill = (x, y, z) => {
+  let cuts = air >= 0;
+  const fill = (X, Y, Z) => {
+    const [x, y, z] = from(X, Y, Z);
     for (let i = solids.length - 1; i >= 0; i -= 1) {
       const one = solids[i];
+      if (which[i] === air && !cuts) continue;
       if (x < one.lo[0] || x > one.hi[0] || y < one.lo[1] || y > one.hi[1] || z < one.lo[2] || z > one.hi[2]) continue;
       if (one.test(x, y, z)) return which[i] === air ? -1 : i;
     }
     return -1;
   };
+  // "air" cuts a hole, a mouth, the inside of a cup; air that takes most of the sculpture away is a model's mistake (a "glow"
+  // of air round a heart left only its plinth), and is let go.
+  if (cuts) {
+    let kept = 0, all = 0;
+    for (let i = 0; i < W; i += 1) for (let j = 0; j < H; j += 1) for (let l = 0; l < D; l += 1) {
+      const p = [mid[0] + (i + 0.5 - W / 2) / k, mid[1] + (j + 0.5) / k, mid[2] + (l + 0.5 - D / 2) / k];
+      if (fill(...p) >= 0) kept += 1;
+      cuts = false; if (fill(...p) >= 0) all += 1; cuts = true;
+    }
+    if (kept < all * 0.5) cuts = false;
+  }
   const seen = new Set(); // shapes that are a block somewhere
   // Every block is looked at in 4×4×4 points, in eighths: the eighths that are full say whether it is a block, a slab or a stair.
   const cells = new Map(), key = (x, y, z) => `${x},${y},${z}`, F = [0.125, 0.375, 0.625, 0.875];
@@ -792,7 +822,7 @@ export function carve(part, room, least = 0, fallback = "stone") {
   // A shape smaller than a block still leaves one, where its middle is: eyes, ears and noses were lost on small sculptures.
   solids.forEach((one, i) => {
     if (seen.has(i) || which[i] === air || one.ring) return;
-    const p = one.lo.map((n, a) => (n + one.hi[a]) / 2);
+    const c = one.lo.map((n, a) => (n + one.hi[a]) / 2), p = turn ? [-c[2], c[1], c[0]] : c;
     if (fill(...p) !== i) return; // painted over or cut away there
     const at = [Math.floor((p[0] - mid[0]) * k + W / 2), Math.floor((p[1] - mid[1]) * k), Math.floor((p[2] - mid[2]) * k + D / 2)];
     if (at[0] < 0 || at[0] >= W || at[1] < 0 || at[1] >= H || at[2] < 0 || at[2] >= D) return;
@@ -871,8 +901,8 @@ function settle(cells, key) {
  * most it may take with its plinth; step: a ring of stairs round the plinth (the small ones beside a house have no room for
  * it). Returns its box on the ground and the place in front of it, or null if nothing fits.
  */
-function statue(g, s, part, cx, cz, y, room, least = 0, { step = true } = {}) {
-  const made = carve(part, { w: room.w - 2, d: room.d - 2, h: room.h - 1 }, least, STATUE[s.name] ?? "stone");
+const within = (room) => ({ w: room.w - 2, d: room.d - 2, h: room.h - 1 }); // what a sculpture may take of its room: the plinth takes the rest
+function statue(g, s, part, cx, cz, y, room, least = 0, { step = true, made = carve(part, within(room), least, STATUE[s.name] ?? "stone") } = {}) {
   if (!made.blocks.length) return null;
   const x0 = cx - Math.floor(made.w / 2) - 1, x1 = x0 + made.w + 1, z0 = cz - Math.floor(made.d / 2) - 1, z1 = z0 + made.d + 1;
   const base = g.mix(s.base, 40);
@@ -1034,10 +1064,18 @@ export function build(given) {
     // A sculpture alone stands in the middle, towards the back; with others beside it, a little smaller; with houses beside
     // it, at the back, so that they find room on both sides of the path in front of it.
     const others = parts.filter((p) => p.type === "sculpture").length > 1, houses = parts.some((p) => BUILDINGS.includes(p.type));
-    const room = houses ? { w: 12, d: 9, h: 21 } : others ? { w: 12, d: 10, h: 22 } : { w: 18, d: 15, h: 22 };
-    // With other sculptures it keeps a little to the west, so that they find room on the east side.
-    const made = statue(g, s, lead, houses || !others ? 11 : 8, houses || others ? 6 : 8, 0, room, others || houses ? 8 : 10);
-    if (made) { take(made.x0, made.z0, made.x1, made.z1); door = made.door; mainBox = made; }
+    // Alone, it may take all of the plot and is made at least 16 blocks big: the bigger, the more of its shapes are seen
+    // (a dragon of 10 blocks was a red lump from the lectern). It keeps to the back and leaves the front to the rest.
+    if (!others && !houses) {
+      const room = { w: 20, d: 20, h: 23 }, carved = carve(lead, within(room), 16, STATUE[s.name] ?? "stone");
+      const made = statue(g, s, lead, 11, Math.min(11, Math.max(8, 2 + Math.floor(carved.d / 2))), 0, room, 16, { made: carved });
+      if (made) { take(made.x0, made.z0, made.x1, made.z1); door = made.door; mainBox = made; }
+    } else {
+      const room = houses ? { w: 12, d: 9, h: 21 } : { w: 12, d: 10, h: 22 };
+      // With other sculptures it keeps a little to the west, so that they find room on the east side.
+      const made = statue(g, s, lead, houses ? 11 : 8, 6, 0, room, 8);
+      if (made) { take(made.x0, made.z0, made.x1, made.z1); door = made.door; mainBox = made; }
+    }
   }
 
   // ---- Other buildings and sculptures, beside the main one ----
@@ -1330,9 +1368,10 @@ export function states() {
   }
   // The houses beside the main one are turned a quarter (sideHouse): their beds, ovens, doors and chests turn with them.
   for (const state of [...all]) for (const way of ["left", "right"]) all.add(turned(state, way));
-  // Sculptures: every material whole and cut, and the things of the examples on the plinth of every style.
+  // Sculptures: every material whole and cut, and a sculpture alone and beside others on the plinth of every style.
   for (const [block, cut] of Object.values(MATTER)) { all.add(block); if (cut) for (const type of ["bottom", "top"]) all.add(`${slab(cut)}[type=${type}]`), all.add(`${stairs(cut)}[facing=north${type === "top" ? ",half=top" : ""}]`); }
-  for (const [i, style] of STYLES.entries()) for (const thing of Object.values(THINGS).filter((_, j) => j % 4 === i % 4)) for (const [, , , state] of build({ ...thing.plan, style })) if (state) all.add(state);
+  const piece = { type: "sculpture", shapes: [{ egg: [0, 4, 0, 4, 4, 3] }, { rod: [0, 8, 0, 0, 12, 0, 1.5] }] };
+  for (const style of STYLES) for (const parts of [[piece], [piece, { ...piece, at: "ne" }, { type: "house", w: 7, d: 7 }]]) for (const [, , , state] of build({ style, parts })) if (state) all.add(state);
   // Stairs of roofs come in every turn and shape: a roof of another size could ask for any of them.
   for (const state of [...all]) {
     const m = /^([a-z_]+)_stairs/.exec(state);

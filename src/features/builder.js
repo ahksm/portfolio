@@ -8,7 +8,7 @@ import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
 import { BUILDS } from "../places.js";
 import { build } from "../builder.js";
-import { clean, guess } from "../plan.js";
+import { clean } from "../plan.js";
 import { settings } from "../settings.js";
 import { call, who } from "../who.js";
 
@@ -21,15 +21,16 @@ const TEXT = {
   example: { en: "a Japanese tea house", ru: "японский чайный домик" }, addition: { en: "e.g. add a bridge and lanterns", ru: "например: добавь мост и фонари" },
   build: { en: "Build", ru: "Построить" }, add: { en: "Add to it", ru: "Дополнить" }, clear: { en: "Clear", ru: "Очистить" },
   save: { en: "Save", ru: "Сохранить" }, saved: { en: "Saved", ru: "Сохранено" }, gallery: { en: "Gallery", ru: "Галерея" },
-  thinking: { en: "The AI is making a plan…", ru: "ИИ составляет план…" }, building: { en: "Building…", ru: "Строю…" },
+  thinking: { en: "The AI is making a plan…", ru: "ИИ составляет план…" }, still: { en: "The AI is still drawing it…", ru: "ИИ ещё рисует…" },
+  building: { en: "Building…", ru: "Строю…" },
   done: { en: "Done. Open the lectern to add to it or save it.", ru: "Готово. Чтобы дополнить или сохранить, откройте кафедру." },
-  words: { en: "The AI did not answer, so this is built from the words of the request.", ru: "ИИ не ответил, поэтому построено по словам запроса." },
+  failed: { en: "The AI couldn't draw that this time. Try again, or describe it differently.", ru: "У ИИ не вышло это нарисовать. Попробуйте ещё раз или опишите иначе." },
   refused: { en: "I won't build that.", ru: "Такое строить не буду." },
   adult: { en: "This request is for adults: in the gallery it will be only in the 18+ tab.", ru: "Запрос для взрослых: в галерее он будет только во вкладке 18+." },
   slow: { en: "Too many requests, wait a minute.", ru: "Слишком часто, подождите минуту." },
   today: { en: "The AI has done enough for today. Come back tomorrow.", ru: "На сегодня запросы к ИИ кончились. Приходите завтра." },
   offline: { en: "The server is not answering.", ru: "Сервер не отвечает." },
-  unsaved: { en: "Built from the words alone, so it can't be saved. Try again in a minute.", ru: "Построено без ИИ, такое не сохранить. Попробуйте через минуту." },
+  unsaved: { en: "This build can't be saved right now. Try again in a minute.", ru: "Эту постройку сейчас не сохранить. Попробуйте через минуту." },
   savedTo: { en: "Saved to the gallery.", ru: "Сохранено в галерею." },
   savedAdult: { en: "Saved, in the 18+ tab of the gallery: the AI found it is for adults.", ru: "Сохранено во вкладку 18+: ИИ решил, что это для взрослых." },
   newest: { en: "New", ru: "Новые" }, best: { en: "Best", ru: "Лучшие" }, adults: { en: "18+", ru: "18+" },
@@ -199,23 +200,24 @@ export function builder(game) {
     const prompts = [...(state.plan ? state.prompts : []), words];
     state.busy = true;
     gui.actionBar(pick(TEXT.thinking));
-    const thinking = window.setInterval(() => mason?.think(), 500);
+    // A plan of many shapes takes the AI half a minute and more: the builder keeps thinking aloud, and says it still works.
+    const started = performance.now();
+    const thinking = window.setInterval(() => { mason?.think(); if (performance.now() - started > 15000) gui.actionBar(pick(TEXT.still)); }, 500);
     mason?.think();
-    const answer = await call("/api/plan", { prompts, base: state.plan, lang: settings.lang, visit: game.talk?.visit ?? null }, 30000);
+    const answer = await call("/api/plan", { prompts, base: state.plan, lang: settings.lang, visit: game.talk?.visit ?? null }, 90000);
     window.clearInterval(thinking);
     state.busy = false;
     const error = answer?.data?.error;
     if (answer?.status === 403 || error === "refused") { say(pick(TEXT.refused), "red"); gui.actionBar(""); return; }
     if (answer?.status === 429) { say(pick(error === "today" ? TEXT.today : TEXT.slow), "red"); gui.actionBar(""); return; }
-    let plan = answer?.status === 200 ? clean(answer.data.plan, prompts) : null;
-    const ticket = plan ? answer.data.ticket ?? null : null;
-    if (!plan) plan = guess(prompts.join(". "));
-    if (!plan) { say(pick(TEXT.offline), "red"); return; }
-    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer?.data?.model ?? null, adult: Boolean(answer?.data?.adult || plan.adult) });
+    // Nothing is built that the AI has not drawn: no plan, an honest line, and what stood there stays.
+    const plan = answer?.status === 200 ? clean(answer.data.plan, prompts) : null;
+    if (!plan) { say(pick(error === "no plan" ? TEXT.failed : TEXT.offline), "red"); gui.actionBar(""); return; }
+    const ticket = answer.data.ticket ?? null;
+    Object.assign(state, { prompts, plan, ticket, saved: null, model: answer.data.model ?? null, adult: Boolean(answer.data.adult || plan.adult) });
     standing = plan;
     remember(); // kept before it rises: a reload while it is building finds it whole
     gui.chat(span(`[${pick(TEXT.builder)}] `, "gold"), describe(plan));
-    if (!ticket || state.model === "words") say(pick(TEXT.words));
     if (state.adult) say(pick(TEXT.adult), "yellow");
     gui.actionBar(pick(TEXT.building));
     show(plan, { done: () => { gui.actionBar(pick(TEXT.done)); game.emit("built", plan); } });

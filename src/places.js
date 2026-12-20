@@ -215,7 +215,7 @@ export const ANIMALS = [
   { kind: "parrot", feet: [-20, 54.5, 35], yaw: 0, roam: 2 }, // Kesha, in the music pavilion
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 },
   { kind: "fox", feet: [46.2, 48.86, 20.6], yaw: 100, still: true, name: { en: "Yuki", ru: "Юки" } }, { kind: "fox_baby", feet: [45.3, 48.98, 19.5], yaw: 70, still: true, name: { en: "Kon", ru: "Кон" } },
-  { kind: "rabbit", feet: [44, 49.5, 27], yaw: 200, roam: 2.5 }, // Carrot, beside the hot spring
+  { kind: "rabbit", feet: [45, 49.5, 26], yaw: 200, roam: 2 }, // Carrot, beside the hot spring, its circle short of the path at x = 42
   { kind: "wolf_baby", feet: [1, 51.5, 38], yaw: 120, roam: 3 }, // Bobik, beside Tuzik
   { kind: "rabbit_baby", feet: [45, 47.5, 0], yaw: 30, roam: 3 }, // beside Fluff
   { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square

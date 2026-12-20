@@ -21,7 +21,7 @@ const ABOUT = {
 };
 const SOUNDS = { fox: "fox_ambient", wolf: "wolf_ambient", parrot: "parrot_ambient", polar_bear: "polar_bear_ambient", polar_bear_baby: "polar_bear_ambient_baby", snow_golem: null, rabbit: "rabbit_ambient", bat: "bat_ambient", axolotl: "axolotl_idle_water", creeper: null };
 const SKINS = { rabbit: ["rabbit/white", "rabbit/white_splotched", "rabbit/brown", "rabbit/salt"], parrot: ["parrot/red_blue", "parrot/blue", "parrot/green", "parrot/yellow_blue", "parrot/grey"], wolf: ["wolf/wolf_snowy", "wolf/wolf_ashen"], axolotl: ["axolotl/lucy", "axolotl/cyan", "axolotl/blue"] };
-// What a kind does when it stays a while, and how often; at night those that can, sleep. TIME: seconds, from and to.
+// What a kind does when it stays a while, and how often; at night those that can, sleep, but foxes. TIME: seconds, from and to.
 const REST = {
   fox: [["sleep", 3], ["sit", 3], ["idle", 2]], wolf: [["sit", 3], ["sleep", 2], ["idle", 2]], wolf_baby: [["sit", 2], ["idle", 2]],
   rabbit: [["idle", 3], ["alert", 2], ["sleep", 1]], rabbit_baby: [["idle", 3], ["sleep", 1]], parrot: [["sit", 3], ["idle", 2]],
@@ -114,11 +114,12 @@ export function animals(game) {
     next(night, far) {
       const { family, kind } = this, dice = Math.random(), rests = REST[kind] ?? REST[family], sleeps = rests.some(([what]) => what === "sleep");
       if (this.away) { if (this.homeward()) this.doing = "walk"; else this.do("idle", between(2, 5)); return; }
-      const sleepy = sleeps && (family === "fox" ? !night : night); // as in the game, foxes sleep by day and hunt at night
-      if (family === "fox" && dice < (night ? 0.3 : 0.1) && far < 30) { this.do("stalk", 1.6); this.target = null; return; }
+      // The others sleep at night; foxes, as in the game, nap by day among the rest and are awake at night, when they hunt.
+      const fox = family === "fox", sleepy = sleeps && night && !fox;
+      if (fox && dice < (night ? 0.3 : 0.1) && far < 30) { this.do("stalk", 1.6); this.target = null; return; }
       const here = mobs.restful(Math.round(this.pos.x), this.base, Math.round(this.pos.z), this.tall);
       if (here > 0 && dice < (sleepy ? 0.8 : here >= 1 ? 0.55 : 0.25)) {
-        const what = sleepy && Math.random() < 0.75 ? "sleep" : weighted(rests.filter(([w]) => sleepy || w !== "sleep" || family !== "fox")), [from, to] = TIME[what];
+        const what = sleepy && Math.random() < 0.85 ? "sleep" : weighted(fox && night ? rests.filter(([w]) => w !== "sleep") : rests), [from, to] = TIME[what];
         this.do(what, between(from, to) * (sleepy ? 1.5 : 1));
         return;
       }

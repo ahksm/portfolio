@@ -13,6 +13,10 @@ import { cleanBuildOutputDir, getWorkerBundleDir, writeAssets, writeRootConfig, 
 import { collect, complete } from "../worker/github.js";
 import { rootJsonLd, TEXTURES as SIMPLE_TEXTURES, writeSimpleSite } from "./simple-site.mjs";
 
+// The map first. world.json lies in the repository, but whoever changes work/map/ rarely commits it (it is one line of a
+// megabyte): from 21 to 22.12.2026 the site showed the old streets with the new signposts, because this build only read it.
+execFileSync(process.execPath, ["work/build-map.mjs"], { stdio: ["ignore", "ignore", "inherit"] });
+
 const out = "dist";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(`${out}/src`, { recursive: true });

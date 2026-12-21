@@ -119,7 +119,7 @@ falls back to the last good one. `/api/playlist` does the same for the playlist 
 built on top of it:
 
 ```bash
-node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json
+node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json (npm run build does it too)
 ```
 
 The files of `work/map/` run in the order of their names; each exports a function that gets `map` with

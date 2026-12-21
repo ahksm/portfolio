@@ -44,7 +44,7 @@ const TEXT = {
   from: { en: "From the gallery: %s", ru: "Из галереи: %s" },
   board: { en: "Gallery of builds", ru: "Галерея построек" }, boardUse: { en: "Open the gallery", ru: "Открыть галерею" },
   continued: { en: "Write what to add, and save it as your own build.", ru: "Напишите, что добавить, и сохраните как свою постройку." },
-  byHand: { en: "[by hand]", ru: "[вручную]" }
+  byHand: { en: "[by hand]", ru: "[вручную]" }, self: { en: "Build by hand", ru: "Строить вручную" }
 };
 // How a plan reads to a visitor: what will stand there.
 const WORDS = {
@@ -332,7 +332,9 @@ export function builder(game) {
       el("div", { className: "menu-buttons" }, go, button(pick(TEXT.gallery), () => gui.open("gallery"), { className: "half" })),
       el("div", { className: "menu-buttons" }, keep, away),
       el("p", { className: "why build-note", textContent: pick(TEXT.note) }),
-      button(t("gui.back"), () => gui.back(), { className: "wide" }))];
+      el("div", { className: "menu-buttons" },
+        ...(game.creative ? [button(pick(TEXT.self), () => { gui.close(); if (!game.isTouch) game.capturePointer(); game.creative.start(); }, { className: "half" })] : []),
+        button(t("gui.back"), () => gui.back(), { className: "half" })))];
   });
 
   // ---------- The gallery ----------

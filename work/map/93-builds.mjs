@@ -18,6 +18,9 @@ export default function builds(map) {
   const add = (x, z) => land.set(`${x},${z}`, 0);
   for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) add(x, z);
   for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z)) add(x, z);
+  const { at: [bx, by, bz], width, height } = BUILDS.board, wx = Math.round(bx + 0.51), za = Math.round(bz - width / 2 + 0.5), zb = za + width - 1, ya = Math.round(by - height / 2 + 0.5);
+  if (za - 1 <= z1) throw new Error("the board stands on the plot"); // its posts could not be built over, nor cleared
+  for (const z of [za - 1, zb + 1]) if (!map.name(wx, y, z)) add(wx, z);
   // How far every column is from the open air: deeper rock in the middle.
   let ring = [...land.keys()].filter((k) => { const [x, z] = k.split(",").map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !land.has(`${x + a},${z + b}`) && !map.name(x + a, y, z + b)); });
   for (let step = 1; ring.length && step < 20; step += 1) {
@@ -62,7 +65,6 @@ export default function builds(map) {
   map.set(lx, ly, lz, "lectern[facing=north,has_book=true]");
   map.set(lx - 1, ly, lz, "stone_brick_wall"); map.set(lx - 1, ly + 1, lz, "dark_oak_fence"); map.set(lx - 1, ly + 2, lz, "lantern");
   // The frame of the board: dark wood with posts at its ends.
-  const { at: [bx, by, bz], width, height } = BUILDS.board, wx = Math.round(bx + 0.51), za = Math.round(bz - width / 2 + 0.5), zb = za + width - 1, ya = Math.round(by - height / 2 + 0.5);
   for (let z = za; z <= zb; z += 1) for (let yy = ya; yy < ya + height; yy += 1) map.set(wx, yy, z, "dark_oak_planks");
   for (const z of [za - 1, zb + 1]) { for (let yy = ya - 1; yy <= ya + height; yy += 1) map.set(wx, yy, z, "dark_oak_log"); map.set(wx, ya + height + 1, z, "lantern"); }
   for (let z = za; z <= zb; z += 1) { map.set(wx, ya + height, z, "dark_oak_slab[type=bottom]"); map.set(wx, ya - 1, z, "stone_bricks"); }

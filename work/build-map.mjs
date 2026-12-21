@@ -295,7 +295,7 @@ for (const [state, p] of later) { // all of them, also those the map uses: the f
     if (!handModels.has(model)) {
       handModels.set(model, hand.models.push(model) - 1);
       for (let k = strip(model); k && models[k] && !keep[k] && !hand.own[k]; k = models[k].parent ? strip(models[k].parent) : null) hand.own[k] = models[k];
-      for (const path of texturesOf(model)) handTextures.add(path);
+      for (const path of texturesOf(model)) if (existsSync(`${MC}/textures/${path}.png`)) handTextures.add(path); // the lucky block's is drawn by the page
     }
     return [handModels.get(model), x, y];
   });

@@ -453,7 +453,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -625,7 +625,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   for (const type of palette) prepare(type, await Promise.all(type.parts.map((part) => (part.own || ENTITY_MODELS[type.name] ? null : baker.model(part.model)))));
   // The pictures of the blocks for building by hand (src/features/creative.js), whose kinds come later (extend()): a few
   // hundred small tiles now, so that the array of pictures never has to grow, and none of the work of their kinds.
-  for (const tex of data.later?.textures ?? []) wanted.add(tex);
+  for (const tex of data.later?.textures ?? []) if (!layers.info.has(tex)) wanted.add(tex);
   await layers.load(wanted);
   // The grass on the side of a block is a second face in the same plane, which flickers from afar: paint it on.
   const painting = layers.info.has("block/grass_block_side_overlay");
@@ -1177,8 +1177,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
 
   /**
    * More kinds after the start (assets/imported/hand.json: { models: [name], states: { "name[props]": [model, x, y, ...] },
-   * props: { state: what the name leaves out }, own: { model: json } }), so that change() can put them. There are thousands and a visitor uses a few dozen, so each is made ready only when it is first asked for
-   * (learn()). Their pictures were loaded at the start (data.later): the array of pictures cannot grow.
+   * props: { state: what the name leaves out }, own: { model: json } }), so that change() can put them. There are thousands
+   * and a visitor uses a few dozen, so each is made ready only when it is first asked for (learn()). Their pictures were loaded at the start (data.later): the array of pictures cannot grow.
    */
   const waiting = new Map(); // state -> what is known of it until somebody needs it
   function extend({ models, states, props, own }) {

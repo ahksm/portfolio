@@ -296,7 +296,7 @@ const STREET = (
 const ROOM = (
   "armor_stand_bare|Bare Armor Stand|Пустая стойка для доспехов;ball_gold|Gold Bauble|Золотой ёлочный шар;ball_red|Red Bauble|Красный ёлочный шар;ball_white|White Bauble|Белый ёлочный шар;barber_chair|Barber's Chair|Кресло парикмахера;" +
   "bell_frame|Bell in a Frame|Колокол в раме;boards_carpet|Floorboards|Половицы;boards_wa_carpet|Dark Floorboards|Тёмные половицы;bowl|Cat Bowl|Кошачья миска;brush_rack|Brush Rack|Стойка с кистями;byobu_panel|Folding Screen|Складная ширма;" +
-  "cake_layer|Cake Tier|Ярус торта;candy_stick|Candy Cane|Карамельная трость;chabudai_cups|Low Table with Cups|Столик тябудай с чашками;chabudai_ink_mat|Low Table with Ink (on tatami)|Столик тябудай с тушью (на татами);" +
+  "cake_layer|Cake Tier|Ярус торта;candy_stick|White Pole|Белый столбик;chabudai_cups|Low Table with Cups|Столик тябудай с чашками;chabudai_ink_mat|Low Table with Ink (on tatami)|Столик тябудай с тушью (на татами);" +
   "chabudai_paper_mat|Low Table with Paper (on tatami)|Столик тябудай с бумагой (на татами);chabudai_tea|Low Table with Tea|Столик тябудай с чаем;counter_lattice|Counter with a Lattice|Прилавок с решёткой;cup|Paper Cup of Coffee|Стаканчик кофе;" +
   "cup_basin|Wash Basin|Таз;cup_book|Open Book|Книга;cup_bottles|Bottles|Бутылки;cup_brushes|Brushes|Кисти;cup_combs|Combs|Гребни;cup_dyes_a|Dyes 1|Красители 1;cup_dyes_b|Dyes 2|Красители 2;cup_dyes_c|Dyes 3|Красители 3;" +
   "cup_film_cans|Film Cans|Коробки с плёнкой;cup_manga|Pile of Manga|Стопка манги;cup_mine_map|Miner's Map|Карта шахтёра;cup_popcorn|Popcorn|Попкорн;cup_spots|Paint Spots|Пятна краски;cup_tea|Tea|Чай;cup_toolbox|Toolbox|Ящик с инструментами;" +
@@ -429,11 +429,25 @@ export function tabOf(name) {
 export const TABS = ["stone", "wood", "glass", "colors", "metal", "nature", "lights", "useful", "redstone", "furniture"];
 export const TAB_ICONS = { metal: "copper_block", wood: "oak_log", stone: "bricks", glass: "light_blue_stained_glass", colors: "red_wool", nature: "grass_block", lights: "lantern", useful: "crafting_table", redstone: "redstone_lamp", furniture: "wa_tansu" };
 
+// The order of a tab, near to the game's: what is asked for most comes first; within a line as in the lists above.
+const ORDER = {
+  stone: [/^stone(_(stairs|slab))?$/, /^smooth_stone/, /^(mossy_)?cobblestone/, /^(chiseled_|cracked_|mossy_)?stone_brick/, /granite/, /diorite/, /andesite/, /^bricks$|^brick_/, /deepslate/, /tuff/, /blackstone/, /basalt/, /sandstone/, /quartz/, /prismarine|sea_lantern/, /nether|end_|purpur/, /mud_|resin_/],
+  wood: [...["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson", "warped"].map((wood) => new RegExp(`^(stripped_)?${wood}_`)), /^bamboo/],
+  glass: [/glass$/],
+  metal: [/^iron_/, /^(gold|diamond|emerald|lapis|netherite|coal|raw_\w+)_block$/, /^(?!waxed)/],
+  colors: [/_wool$/, /_concrete$/, /_terracotta$|^terracotta$/, /_carpet$/, /_concrete_powder$/, /_banner$/],
+  nature: [/^(grass_block|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|dirt_path|farmland|mud|clay|gravel|sand|red_sand|snow|snow_block|ice|packed_ice|blue_ice|moss_block|moss_carpet|water)$/, /_leaves$|^(flowering_)?azalea$/, /_sapling$|propagule$/, /grass|fern|bush$/, /dandelion|poppy|orchid|allium|bluet|tulip|daisy|cornflower|lily|torchflower$|rose|sunflower|lilac|peony|petals|wildflowers|eyeblossom/, /_ore$/, /mushroom|fungus|wart|nylium|roots/, /^potted_/, /coral/],
+  lights: [/lantern$|^torch$|lamp$|glowstone|shroomlight|froglight|_bulb$|campfire|end_rod/, /_candle$|^candle$/],
+  useful: [/^(crafting_table|furnace|smoker|blast_furnace|chest|barrel|ladder|bookshelf|chiseled_bookshelf|lectern|bell|flower_pot|cauldron|scaffolding)$/, /^bed_/, /table$|loom|grindstone|stonecutter|anvil|composter|brewing_stand|jukebox/, /_shelf$/, /_sign$/, /shulker_box$/],
+  furniture: [/stool|cushion|chair|bench/, /chabudai|kotatsu|_table|counter|wa_bar$|easel/, /futon|tansu|shelf|coin_box|crate/, /shoji|window|koshi|byobu|wa_panel|ranma|shutter|alcove|toko$/, /tatami|boards|rug/, /andon|chochin|toro|lamp/, /vending|speaker|turntable|projector|screen|camera/, /noren|cloth|scroll|curtain/, /^cup|^wa_vase|bonsai|manga/, /^mine_/, /^onsen_/, /^ny_/, /^torii/]
+};
+const place = ({ name, tab }) => { const i = (ORDER[tab] ?? []).findIndex((test) => test.test(name)); return TABS.indexOf(tab) * 100 + (i < 0 ? 99 : i); };
+
 /** Every block of the catalogue, in its order: { name, tab, en, ru, words } (words: what a search looks in). */
 export const BLOCKS = [...VANILLA, ...FURNITURE, ...OWN].map((name) => {
   const furniture = FURNISHED.has(name), en = english(name, furniture), ru = russian(name, furniture);
   return { name, tab: tabOf(name), en, ru, words: `${name.replace(/_/g, " ")} ${en} ${ru}`.toLowerCase().replace(/ё/g, "е") };
-});
+}).sort((a, b) => place(a) - place(b));
 export const NAMES = new Set(BLOCKS.map(({ name }) => name));
 export const FURNITURE_NAMES = FURNISHED;
 // A torch, a sign or a banner put on the side of a block is another block of the game, turned away from that side.

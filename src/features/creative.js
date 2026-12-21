@@ -12,11 +12,11 @@
 // Blocks go through game.builder.put(), so the world draws again only the parts it touches (world.change()).
 // The list of the 8000 kinds of blocks for this comes only when somebody is near the plot (assets/imported/hand.json,
 // world.extend()), and each kind is made ready when it is first put or shown: all of them at once took 8 s and 90 MB.
-//   game.creative: { active, ready, blocksReady(), press(button), takes(x, y, z), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
+//   game.creative: { active, ready, blocksReady(), press(button), takes(x, y, z), start(), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
 import { span } from "../chat.js";
 import { pick } from "../lang.js";
 import { BUILDS } from "../places.js";
-import { BLOCKS, FIRST, HEADS, NAMES, TABS, TAB_ICONS, WALLED, search } from "../creative.js";
+import { BLOCKS, FIRST, FURNITURE_NAMES as FURNITURE, HEADS, NAMES, TABS, TAB_ICONS, WALLED, search } from "../creative.js";
 import { CELLS, cellOf, filled, pack, placeOf, unpack } from "../handmade.js";
 import { tooltip } from "../tooltip.js";
 import { call, who } from "../who.js";
@@ -136,7 +136,21 @@ export function creative(game) {
     tiles.set(key, canvas);
     return canvas;
   }
-  const iconState = (name) => choose(name, { facing: /_stairs$/.test(name) ? "west" : "south", half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
+  const iconState = (name, facing = /_stairs$/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
+  function quadsOf(name, state) {
+    const quads = [], pieces = [[world.shape(state), 0]];
+    if (HEADS[name]) pieces.push([world.shape(choose(HEADS[name], { facing: "south" })), -1]); // a bed whole
+    for (const [shape, dz] of pieces) for (const { geometry } of shape) {
+      const { position: p, uv, aTex: tex, aTint: tint, normal: n } = geometry.attributes;
+      for (let q = 0; q < p.count / 4; q += 1) {
+        const v = [0, 1, 2, 3].map((k) => [p.array[(q * 4 + k) * 3], p.array[(q * 4 + k) * 3 + 1], p.array[(q * 4 + k) * 3 + 2] + dz]);
+        const t = [0, 1, 2, 3].map((k) => [uv.array[(q * 4 + k) * 2] * 16, uv.array[(q * 4 + k) * 2 + 1] * 16]);
+        const normal = [n.array[q * 16] / 127, n.array[q * 16 + 1] / 127, n.array[q * 16 + 2] / 127];
+        quads.push({ v, t, layer: tex.array[q * 16], tint: [tint.array[q * 16], tint.array[q * 16 + 1], tint.array[q * 16 + 2]], normal });
+      }
+    }
+    return quads;
+  }
   function icon(name) {
     if (icons.has(name)) return icons.get(name);
     if (flat[name]) { const url = `${game.textures}/${flat[name]}.png`; icons.set(name, url); return url; } // as the game shows a door or a bell
@@ -144,19 +158,14 @@ export function creative(game) {
     if (!state || !world.knows(state)) return null; // its kind comes with the blocks for building by hand
     const S = 48, canvas = Object.assign(document.createElement("canvas"), { width: S, height: S }), ctx = canvas.getContext("2d");
     ctx.imageSmoothingEnabled = false;
-    const quads = [];
+    const seen = ({ normal: [x, y, z] }) => x + y + z > -1e-3; // from above the south-east corner
+    let quads = [];
     try {
-      const pieces = [[world.shape(state), 0]];
-      if (HEADS[name]) pieces.push([world.shape(choose(HEADS[name], { facing: "south" })), -1]); // a bed whole
-      for (const [shape, dz] of pieces) for (const { geometry } of shape) {
-        const { position: p, uv, aTex: tex, aTint: tint, normal: n } = geometry.attributes;
-        for (let q = 0; q < p.count / 4; q += 1) {
-          const v = [0, 1, 2, 3].map((k) => [p.array[(q * 4 + k) * 3], p.array[(q * 4 + k) * 3 + 1], p.array[(q * 4 + k) * 3 + 2] + dz]);
-          const t = [0, 1, 2, 3].map((k) => [uv.array[(q * 4 + k) * 2] * 16, uv.array[(q * 4 + k) * 2 + 1] * 16]);
-          const normal = [n.array[q * 16] / 127, n.array[q * 16 + 1] / 127, n.array[q * 16 + 2] / 127];
-          quads.push({ v, t, layer: tex.array[q * 16], tint: [tint.array[q * 16], tint.array[q * 16 + 1], tint.array[q * 16 + 2]], normal });
-        }
-      }
+      quads = quadsOf(name, state);
+      // A thing that stands with its edge to that corner (a folding screen) is shown from another side.
+      const shows = (list) => list.filter(seen).reduce((sum, { v: [a, b, , d], normal: [x, y, z] }) => sum + Math.hypot(...a.map((c, i) => b[i] - c)) * Math.hypot(...a.map((c, i) => d[i] - c)) * (x + y + z), 0);
+      const side = FURNITURE.has(name) ? quadsOf(name, iconState(name, "east")) : null;
+      if (side && shows(side) > shows(quads) * 1.5) quads = side;
     } catch (error) { console.warn("icon:", name, error.message); }
     // Plants are two crossed pictures: shown flat, as the game shows them.
     if (quads.length && quads.every(({ normal: [x, , z] }) => Math.abs(x) > 0.3 && Math.abs(z) > 0.3)) ctx.drawImage(tile(quads[0].layer, quads[0].tint, 1), 4, 4, S - 8, S - 8);
@@ -165,8 +174,8 @@ export function creative(game) {
       const all = quads.flatMap(({ v }) => v), flatX = all.map(([x, , z]) => (x - z) * 0.866), flatY = all.map(([x, y, z]) => (x + z) * 0.5 - y);
       const [x0, x1, y0, y1] = [Math.min(...flatX), Math.max(...flatX), Math.min(...flatY), Math.max(...flatY)];
       const k = Math.min(S * 0.47 * 1.5, (S * 0.94) / Math.max(x1 - x0, y1 - y0, 0.01)), X = ([x, , z]) => S / 2 + ((x - z) * 0.866 - (x0 + x1) / 2) * k, Y = ([x, y, z]) => S / 2 + ((x + z) * 0.5 - y - (y0 + y1) / 2) * k;
-      const seen = quads.filter(({ normal: [x, y, z] }) => x + y + z > -1e-3).sort((a, b) => a.v.reduce((s, [x, y, z]) => s + x + y + z, 0) - b.v.reduce((s, [x, y, z]) => s + x + y + z, 0));
-      for (const { v, t, layer, tint, normal } of seen) {
+      const inSight = quads.filter(seen).sort((a, b) => a.v.reduce((s, [x, y, z]) => s + x + y + z, 0) - b.v.reduce((s, [x, y, z]) => s + x + y + z, 0));
+      for (const { v, t, layer, tint, normal } of inSight) {
         const [a, b, , d] = [0, 1, 2, 3], du1 = [t[b][0] - t[a][0], t[b][1] - t[a][1]], du3 = [t[d][0] - t[a][0], t[d][1] - t[a][1]];
         const det = du1[0] * du3[1] - du3[0] * du1[1];
         if (Math.abs(det) < 1e-6) continue;
@@ -533,9 +542,7 @@ export function creative(game) {
         button(pick(TEXT.ai), () => { gui.back(); builder.open(); }), button(pick(TEXT.clear), () => { clearPlot(); gui.back(); })));
     // As large as the window allows, in whole pixels of the screen; the buttons beside the panel, or under it on an upright phone.
     const fit = () => {
-      const menu = root.parentElement;
-      if (!menu) return;
-      const style = getComputedStyle(menu), W = menu.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), H = menu.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const menu = document.querySelector("#menu"), style = getComputedStyle(menu), W = menu.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), H = menu.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       const upright = W < H, ratio = window.devicePixelRatio || 1, most = Math.min(W / (upright ? 197 : 283), upright ? (H - 100) / 194 : H / 194), whole = Math.floor(most * ratio) / ratio;
       root.classList.toggle("upright", upright);
       root.style.setProperty("--c", `${Math.min(5, game.isTouch && whole < most * 0.95 ? most : Math.max(1, whole))}px`);
@@ -551,8 +558,8 @@ export function creative(game) {
     window.addEventListener("keydown", typed);
     window.addEventListener("resize", fit);
     leave = () => { window.removeEventListener("keydown", typed); window.removeEventListener("resize", fit); tooltip.hide(); shown.disconnect(); waiting.clear(); refill = null; };
-    mark();
-    queueMicrotask(() => { fit(); refill?.(); });
+    mark(); fit(); // the size first: the labels of the buttons are measured with it
+    queueMicrotask(() => refill?.());
     return [root];
   }, () => leave?.());
 
@@ -665,7 +672,17 @@ export function creative(game) {
     return true;
   }
 
+  /** On to the plot, to the first free place along its south edge: the button at the lectern (src/features/builder.js). */
+  function start() {
+    for (let z = D - 2; z > 0; z -= 1) for (let x = 2; x < W - 1; x += 1) {
+      const [X, Y, Z] = toWorld(x, 0, z);
+      if ([0, 1].some((up) => world.nameAt(X, Y + up, Z))) continue;
+      game.warp([X, Y - 0.5, Z], 180, -10);
+      return;
+    }
+    game.warp(BUILDS.view.feet, BUILDS.view.yaw, BUILDS.view.pitch); // built over from edge to edge
+  }
   // Stairs on the plot are for building, not for sitting; with Shift chairs and cushions are too (src/features/sit.js).
   const takes = (x, y, z) => active && cellAt([x, y, z]) >= 0 && (player.sneaking || /_stairs$/.test(world.nameAt(x, y, z) ?? ""));
-  game.creative = { get active() { return active; }, get ready() { return ready; }, blocksReady, press, takes, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, cells, slots };
+  game.creative = { get active() { return active; }, get ready() { return ready; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, cells, slots };
 }

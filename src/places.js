@@ -411,5 +411,5 @@ export const PICTURES = {
 // the board stay where they were.
 export const BUILDS = {
   corner: [27, 48, -74], size: [34, 32, 34], lectern: [26, 49, -40],
-  board: { at: [35.49, 50, -38.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 48.5, -38], yaw: 218, pitch: -10 }
+  board: { at: [35.49, 50, -37.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 48.5, -38], yaw: 218, pitch: -10 }
 };

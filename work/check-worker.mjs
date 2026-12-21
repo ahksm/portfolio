@@ -1865,10 +1865,13 @@ for (const text of ["иди нахуй, железяка", "отъебись", "
 for (const text of ["охуенный остров", "заебись тут у вас", "бля, как красиво", "holy shit, this place is cool", "fucking awesome island", "пиздато сделано, кто автор?", "ты охуенный"]) assert.match(rough(text), /from delight, it is no attack/, text);
 for (const text of ["сайт говно", "бля, опять снег"]) assert.match(rough(text), /not at you/, text);
 for (const text of ["ты тупой что ли?", "shut up, loser"]) assert.match(rough(text), /rude to you/, text);
+// Casual talk without swearing lets the villager tease and swear lightly; a polite question on "вы" gets nothing.
+for (const text of ["чё как, бро", "ахах ну ты даёшь", "lol what is this"]) assert.match(rough(text), /talks casually.*tease/, text);
+for (const text of ["Подскажите, где проекты?", "Where are the projects?"]) assert.equal(rough(text), "", text);
 for (const text of ["иди нахуй", "fuck you", "охуенный остров"]) assert.doesNotMatch(rough(text), /хуй|блять|пиздец|ебать|\bfuck\b|\bshit\b|asshole/, text);
-assert.match(rough("отъебись"), /\(бля, хрен, нахрена, заебал\)/);
+assert.match(rough("отъебись"), /\(бля, нахрен, заебал, охуел\)/);
 assert.match(rough("fuck you"), /\(damn, hell, bloody, arse\)/);
-assert.equal(tidy("Ну ты и скажешь (бля, хрен, нахрена, заебал).", "smari", "отъебись", "ru"), "", "the word list said back");
+assert.equal(tidy("Ну ты и скажешь (бля, нахрен, заебал, охуел).", "smari", "отъебись", "ru"), "", "the word list said back");
 assert.equal(tidy("Ты ко мне лезь со своим матюком, а я тебе удочкой по черепу. Тупая тут, бля, не я.", "smari", "сука тупая", "ru"), "", "a threat");
 // An English message on the English site is said to be not Russian, and hears nothing in Russian.
 { const english = prompt(conversation({ who: "smari", lang: "en", messages: [{ me: true, text: "fuck you" }] })).at(-1).content; assert.match(english, /swears at you.*which is not Russian/); assert.doesNotMatch(english, /\p{Script=Cyrillic}/u); }

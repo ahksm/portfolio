@@ -56,7 +56,7 @@ export function owner(game) {
   } else put([9.6, 1, 2], [0, -8.9, 0], [0, 0, 0], 0);
   // On his birthday the hat is a paper cone instead. party(years) puts it on, party(0) takes it off.
   let years = 0, tag = null;
-  const name = () => { tag?.remove(); tag = reader.addTag(me.object, years ? 2.55 : 2.15, "akasymov", { range: 24 }); };
+  const name = () => { tag?.remove(); tag = reader.addTag(me.object, years ? 2.55 : 2.15, "akasymov", { range: 12 }); }; // near, like the villagers: from 24 his name hung over the whole square
   name();
   me.party = (now) => {
     if (Boolean(now) === Boolean(years)) return;

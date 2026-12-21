@@ -115,7 +115,7 @@ export function tidy(text, who, question, lang) {
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   // Its instructions. The headings only in capitals: "here is what you can do" is an answer.
-  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters|as rough but smarter|quick-witted neighbour|one clear point|хрен, нахрена|hell, bloody|from delight, it is no attack/i.test(line)) return "";
+  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters|as rough but smarter|quick-witted neighbour|one clear point|нахрен, заебал, охуел|хрен, нахрена|hell, bloody|бля, нахрен, охуеть|talks casually|from delight, it is no attack/i.test(line)) return "";
   if (/\ba visitor (?:asks|asked|says|wants|writes|is (?:asking|rude|swearing|saying|being|greeting))\b|\b(?:asks|asked) for a joke\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
   line = line.replace(/\s*Answer in the language of the [^.]*\.?/gi, " ").replace(/ {2,}/g, " ").trim(); // the note before the message, said again
   // It thinks aloud, or says the question again and starts anew: what came before that can stay.
@@ -159,12 +159,15 @@ export const INSULTS = /(?<!\p{L})(?:туп(?:ой|ая|ое|ица|ые)|деб
 // gave a mat word in about half the comebacks, made of sense.
 export const ATTACK = /(?<!\p{L})(?:(?:иди|идите|пош[её]л|пошла|вали|валите|отвали|fuck (?:you|off|u)|screw you|you suck)(?!\p{L})|отъеб|заеб(?:ал|ыва)|съеб|уеб|ебал|[оа]ху[её]л|хуесос|муда[кч]|мудил|долбо|пидо?р)/iu;
 export const PRAISE = /(?<!\p{L})(?:[оа]ху(?:[её]н|[её]ть|ит)|офиге|охрене|заебись|зашибись|пиздат|круто|круть|красив|класс|кайф|прикольн|шикарн|обалде|супер|awesome|cool|nice|great|amazing|beautiful|gorgeous|love|wow|epic|incredible|insane|dope|best)/iu;
+// Casual talk without swearing ("чё как, бро", "ахах ну ты даёшь", "lol"): the villager may tease and swear lightly too.
+export const CASUAL = /(?<!\p{L})(?:ты|тебя|тебе|чё|че|чо|бро|братан|брат|брателло|ахах\p{L}*|хаха\p{L}*|лол|кек|кринж|норм|збс|ваще|щас|bro|dude|lol|lmao|haha\p{L}*)(?!\p{L})/iu;
 export function rough(text) {
   const mat = /\p{Script=Cyrillic}/u.test(text) ? "Russian mat" : "swear";
-  if (SWEARS.test(text) && (ATTACK.test(text) || INSULTS.test(text))) return `The visitor swears at you. Answer as rough but smarter, like a quick-witted neighbour: one or two short sentences with one clear point and one ${mat} word of your own in them (${mat === "swear" ? "damn, hell, bloody, arse" : "бля, хрен, нахрена, заебал"}). Do not repeat their words, no threats.`;
+  if (SWEARS.test(text) && (ATTACK.test(text) || INSULTS.test(text))) return `The visitor swears at you. Answer as rough but smarter, like a quick-witted neighbour: one or two short sentences with one clear point and one ${mat} word of your own in them (${mat === "swear" ? "damn, hell, bloody, arse" : "бля, нахрен, заебал, охуел"}). Do not repeat their words, no threats.`;
   if (SWEARS.test(text)) return PRAISE.test(text) ? `The visitor swears from delight, it is no attack: answer the compliment itself in the same easy words, a light ${mat} word of your own is fine.`
     : `The visitor swears, but not at you: answer in the same rough, easy words, a ${mat} word of your own is fine.`;
-  return INSULTS.test(text) ? "The visitor is rude to you: hit back in one or two short sentences that make sense, just as hard and smarter, a strong word of your own included." : "";
+  if (INSULTS.test(text)) return "The visitor is rude to you: hit back in one or two short sentences that make sense, just as hard and smarter, a strong word of your own included.";
+  return CASUAL.test(text) ? `The visitor talks casually: answer as a friend would, tease them a little, a light ${mat} word is fine.` : "";
 }
 // The own model answered English insults in Russian more often than not: a message without Cyrillic on the English site says so outright.
 const tongue = (text, lang) => (lang === "en" && !/\p{Script=Cyrillic}/u.test(text) ? "Answer in the language of the message below, which is not Russian." : "Answer in the language of the message below.");

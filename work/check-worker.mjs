@@ -15,7 +15,7 @@ import { APIS, FRESH, RETRY, cover, newest, slim, stored } from "../worker/playl
 import { PLAYLIST_CRON } from "../worker/index.js";
 import { INSULTS, SWEARS, conversation, first, place, prompt, reply, rough, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
-import { ALERT_AFTER, GRACE, OwnModel, QUIET, WAIT, WARM, notice, own as ownLine } from "../worker/own.js";
+import { ALERT_AFTER, GRACE, OwnModel, QUIET, WAIT, WARM, notice, own as ownLine, paint, painting } from "../worker/own.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
 import { known as colourKnown, sketch } from "../src/sketch.js";
@@ -362,6 +362,46 @@ const tests = {
     assert.deepEqual(pc.got.map(({ kind, wait }) => [kind, wait]), [["talk", WAIT.talk]]); assert.equal(pc.got[0].messages[0].role, "system");
     await quick(50); assert.deepEqual(AI.calls, []);
     assert.equal(env.DB.db.prepare("SELECT model FROM talks").get().model, "own");
+  },
+  async "a second line paints: pictures go to it, talk stays on the talk line, and neither closes the other"() {
+    const { model, connect, ask, ctx } = lineObject(), picture = Buffer.from(JPEG).toString("base64");
+    const talk = connect({ answer: () => "Привет." });
+    assert.equal((await ask({ kind: "paint", wait: 2000, messages: [], draw: { prompt: "a fox", width: 768, height: 768 } })).status, 503, "no painting line yet");
+    const painter = connect();
+    painter.attachment = { ...painter.attachment, role: "paint" };
+    painter.send = function (data) { const said = JSON.parse(data); this.got.push(said); model.webSocketMessage(this, JSON.stringify({ id: said.id, image: picture, type: "image/jpeg" })); };
+    const drawn = await paint({ OWN_KEY: "k" }, ctx)("a fox", 768);
+    assert.deepEqual([drawn.type, [...drawn.bytes]], ["image/jpeg", [...JPEG]]);
+    assert.deepEqual(painter.got.map(({ kind, draw, messages }) => [kind, draw, messages]), [["paint", { prompt: "a fox", width: 768, height: 768 }, undefined]]);
+    const said = await ask({ kind: "talk", wait: 2000, messages: [{ role: "user", content: "привет" }] });
+    assert.deepEqual([said.status, await said.text(), talk.got.length, painter.got.length], [200, "Привет.", 1, 1]);
+    assert.equal(await painting({ OWN_KEY: "k" }, ctx), true);
+    // A painter that sends text, or a picture of an unknown type, gives no picture; the talk line never answers a picture.
+    painter.send = function (data) { const asked = JSON.parse(data); model.webSocketMessage(this, JSON.stringify({ id: asked.id, image: "AAAA", type: "text/html" })); };
+    assert.equal(await paint({ OWN_KEY: "k" }, ctx)("a fox", 768), null);
+    talk.send = function (data) { const asked = JSON.parse(data); if (asked.id) model.webSocketMessage(this, JSON.stringify({ id: asked.id, image: picture, type: "image/jpeg" })); };
+    assert.equal((await ask({ kind: "talk", wait: 1000, messages: [{ role: "user", content: "x" }] })).status, 504);
+    // A new painting line closes only the old painting line; the talk line stays.
+    await model.fetch(new Request("https://akasymov.com/api/own?role=paint", { headers: { Upgrade: "websocket" } })).catch(() => null);
+    assert.deepEqual([painter.closed?.[1], talk.closed], ["another line", null]);
+  },
+  async "a painting line that dies is not the talk line gone, and it may be silent longer while it draws"() {
+    const messages = [{ role: "user", content: "привет" }], draw = { kind: "paint", wait: 1000, messages: [], draw: { prompt: "a fox", width: 768, height: 768 } };
+    const two = (silent) => {
+      const all = lineObject(), painter = all.connect({ at: Date.now() - silent.paint, sure: true }), talk = all.connect({ at: Date.now() - silent.talk, answer: () => "Привет." });
+      painter.attachment = { ...painter.attachment, role: "paint" }; all.model.grace = 50;
+      return { ...all, painter, talk };
+    };
+    { const { ask, state, painter, talk, path } = two({ paint: 80_000, talk: 0 });
+      assert.equal((await ask(draw)).status, 504); assert.equal(painter.got.length, 1, "80 s without a ping: still asked");
+      await quick(200); assert.deepEqual([painter.closed, talk.closed], [[1011, "no answer"], null]);
+      assert.equal(state.kept.get("lost"), undefined, "no outage of the talk line");
+      assert.equal(await (await ask({ kind: "talk", wait: 2000, messages })).text(), "Привет."); assert.deepEqual(await (await path("/state")).json(), { up: true, since: null }); }
+    { const { ask, state, painter } = two({ paint: 95_000, talk: 0 });
+      assert.equal((await ask(draw)).status, 503); assert.deepEqual(painter.closed, [1011, "silent"]); assert.equal(state.kept.get("lost"), undefined); }
+    { const { ask, state, painter, talk } = two({ paint: 0, talk: 65_000 }), last = talk.attachment.at;
+      assert.equal((await ask({ kind: "talk", wait: 2000, messages })).status, 503); assert.deepEqual([talk.closed, painter.closed], [[1011, "silent"], null]);
+      assert.equal(state.kept.get("lost"), last, "the talk line is gone, whatever the painting line does"); }
   },
   async "the object counts a line only while it is heard, and nobody waits for a line that has gone"() {
     const now = Date.now(), messages = [{ role: "user", content: "привет" }];
@@ -1450,6 +1490,16 @@ const tests = {
       const closed = { ...full, AI: painters() };
       assert.deepEqual(await (await call(closed, post("/api/pictures", { prompt: "кот", visit: "c".repeat(20) }))).json(), { error: "today", until: tomorrow() });
       assert.deepEqual(closed.AI.calls, []);
+      // ...unless the owner's computer paints: then the day's share does not stop a picture, and Workers AI is not asked at all.
+      const sides = [], athome = { ...full, AI: painters(), IMAGES: images(), OWN_MODEL: async () => "ok | a cat on a roof", OWN_PAINTER: async (prompt, side) => { sides.push([prompt, side]); return { bytes: new Uint8Array(JPEG), type: "image/jpeg" }; } };
+      const drawnHome = await call(athome, post("/api/pictures", { prompt: "кот", visit: "d".repeat(20) }));
+      assert.equal(drawnHome.status, 200);
+      assert.deepEqual([athome.AI.calls, sides], [[], [["a cat on a roof", 768]]]);
+      assert.equal(full.DB.db.prepare("SELECT model FROM pictures ORDER BY id DESC").get().model, "own");
+      // A computer that fails to paint on a closed day: the visitor is told the day is over, the cloud is still not asked.
+      const broken = { ...athome, AI: painters(), OWN_PAINTER: async () => null };
+      assert.equal((await call(broken, post("/api/pictures", { prompt: "пёс", visit: "e".repeat(20) }))).status, 429);
+      assert.deepEqual(broken.AI.calls, []);
       // The owner sees it on his panel: about how much of the 10,000, by what.
       const panel = { ...owner(), DB: full.DB };
       const home = await page(await call(panel, open(await link(panel, "home", {}, { days: 30 }))));
@@ -1892,10 +1942,13 @@ for (const text of ["иди нахуй, железяка", "отъебись", "
 for (const text of ["охуенный остров", "заебись тут у вас", "бля, как красиво", "holy shit, this place is cool", "fucking awesome island", "пиздато сделано, кто автор?", "ты охуенный"]) assert.match(rough(text), /from delight, it is no attack/, text);
 for (const text of ["сайт говно", "бля, опять снег"]) assert.match(rough(text), /not at you/, text);
 for (const text of ["ты тупой что ли?", "shut up, loser"]) assert.match(rough(text), /rude to you/, text);
+// Casual talk without swearing lets the villager tease and swear lightly; a polite question on "вы" gets nothing.
+for (const text of ["чё как, бро", "ахах ну ты даёшь", "lol what is this"]) assert.match(rough(text), /talks casually.*tease/, text);
+for (const text of ["Подскажите, где проекты?", "Where are the projects?"]) assert.equal(rough(text), "", text);
 for (const text of ["иди нахуй", "fuck you", "охуенный остров"]) assert.doesNotMatch(rough(text), /хуй|блять|пиздец|ебать|\bfuck\b|\bshit\b|asshole/, text);
-assert.match(rough("отъебись"), /\(бля, хрен, нахрена, заебал\)/);
+assert.match(rough("отъебись"), /\(бля, нахрен, заебал, охуел\)/);
 assert.match(rough("fuck you"), /\(damn, hell, bloody, arse\)/);
-assert.equal(tidy("Ну ты и скажешь (бля, хрен, нахрена, заебал).", "smari", "отъебись", "ru"), "", "the word list said back");
+assert.equal(tidy("Ну ты и скажешь (бля, нахрен, заебал, охуел).", "smari", "отъебись", "ru"), "", "the word list said back");
 assert.equal(tidy("Ты ко мне лезь со своим матюком, а я тебе удочкой по черепу. Тупая тут, бля, не я.", "smari", "сука тупая", "ru"), "", "a threat");
 // An English message on the English site is said to be not Russian, and hears nothing in Russian.
 { const english = prompt(conversation({ who: "smari", lang: "en", messages: [{ me: true, text: "fuck you" }] })).at(-1).content; assert.match(english, /swears at you.*which is not Russian/); assert.doesNotMatch(english, /\p{Script=Cyrillic}/u); }

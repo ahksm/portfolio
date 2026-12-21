@@ -103,6 +103,17 @@ export const portfolio = {
       }
     },
     {
+      slug: "invitebloom",
+      title: "InviteBloom",
+      role: { en: "My own product, full-stack", ru: "Свой продукт, full-stack" },
+      live: "https://invitebloom.tech",
+      tags: ["Node.js 22", "TypeScript", "Fastify", "PostgreSQL · Drizzle", "Redis", "grammY", "Telegram Mini App", "Multicard", "Eskiz SMS"],
+      blurb: {
+        en: "Online invitations from templates, for a wedding, a birthday or any party. Guests get one shared link or a personal one with their name, and their answers come into one list. There are 60 designs (12 events in 5 styles), sign-in by an SMS code or Telegram, a bot with a Mini App, payment through Multicard and SMS to guests through Eskiz. Every invitation can be in Russian, Uzbek or English.",
+        ru: "Онлайн-приглашения по шаблонам: на свадьбу, день рождения или любой праздник. Гости получают одну общую ссылку или свою, с именем, а их ответы собираются в один список. 60 дизайнов (12 событий в 5 стилях), вход по коду из SMS или через Telegram, бот с Mini App, оплата через Multicard и SMS гостям через Eskiz. Каждое приглашение на русском, узбекском или английском."
+      }
+    },
+    {
       slug: "kartext",
       title: "Kartext",
       role: { en: "My own project, solo", ru: "Свой проект, в одиночку" },

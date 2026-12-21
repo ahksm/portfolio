@@ -1,11 +1,12 @@
-// The first screen of the simple mode (work/simple-site.mjs) as a 3D showcase: akasymov's figure in glass, the size and
-// shape of his player in the game, falls slowly through the snow, and his projects turn round him in a helix. Scrolling
-// turns the helix and takes the camera down with him; a card under the pointer says what it is, a click goes to its story.
-// "Zero gravity" turns the page dark and lets everything float. The page reads its projects from the index of the first
-// screen, so nothing here repeats the facts. Without WebGL, with reduced motion or with Save-Data the page keeps its picture
-// of the island: this only adds.
+// The first screen of the simple mode (work/simple-site.mjs) as a 3D showcase: akasymov as the player of the game, in his own
+// skin, falls slowly through the snow, and his projects go round him in a tilted ring, low in front and high behind, so that
+// none hides his face. Scrolling turns the ring and takes the camera down with him; a card under the pointer says what it is,
+// a click goes to its story. "Zero gravity" turns the page dark and lets everything float. The page reads its projects from
+// the index of the first screen, so nothing here repeats the facts. Without WebGL, with reduced motion or with Save-Data the
+// page keeps its picture of the island: this only adds.
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { festiveNow } from "./season.js";
+import { drawSkin } from "./skin.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const stage = $(".stage3d"), hero = $(".hero");
@@ -26,45 +27,64 @@ function start() {
   stage.append(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
   const ink = () => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#141311";
   const accent = () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#b8301a";
 
-  // ---------- The figure: the game's player, 32 units tall, in glass with an orange outline ----------
-  const glass = phone
-    ? new THREE.MeshStandardMaterial({ color: 0xd9e6ff, transparent: true, opacity: 0.35, roughness: 0.15, metalness: 0.1 })
-    : new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 1, thickness: 3, roughness: 0.06, ior: 1.45, iridescence: 0.55, iridescenceIOR: 1.3, clearcoat: 1, attenuationColor: new THREE.Color(0xc9dcff), attenuationDistance: 14 });
-  const outline = new THREE.LineBasicMaterial({ color: accent(), transparent: true, opacity: 0.9 });
+  // ---------- The figure: the game's player, 32 units tall, in the skin he wears on the island ----------
+  // A glass figure was tried before: on pale paper it was a heap of white sheets and nobody saw a person in it.
+  const festive = festiveNow();
+  const paint = (width, height, draw) => {
+    const c = document.createElement("canvas"); c.width = width; c.height = height;
+    draw(c.getContext("2d"));
+    const texture = new THREE.CanvasTexture(c);
+    texture.colorSpace = THREE.SRGBColorSpace; texture.magFilter = texture.minFilter = THREE.NearestFilter; texture.generateMipmaps = false;
+    return texture;
+  };
+  const skin = paint(64, 64, (context) => drawSkin(context, festive));
+  const cloth = new THREE.MeshLambertMaterial({ map: skin }), outer = new THREE.MeshLambertMaterial({ map: skin, alphaTest: 0.5, side: THREE.DoubleSide });
+  // A box of the skin: u, v is the corner of its part of the picture, laid out as every skin of the game is.
+  function wrap(w, h, d, u, v, grow = 0) {
+    const box = new THREE.BoxGeometry(w + grow * 2, h + grow * 2, d + grow * 2), uv = box.attributes.uv;
+    const sides = [[d + w, d, d, h], [0, d, d, h], [d, 0, w, d], [d + w, 0, w, d], [d, d, w, h], [d * 2 + w, d, w, h]]; // his left, his right, top, bottom, front, back
+    sides.forEach(([x, y, wide, high], side) => {
+      for (let i = 0; i < 4; i++) { const at = side * 4 + i; uv.setXY(at, (u + x + uv.getX(at) * wide) / 64, 1 - (v + y + (1 - uv.getY(at)) * high) / 64); }
+    });
+    return box;
+  }
   const body = new THREE.Group();
-  const part = (w, h, d, x, y, z, pivot = [0, 0, 0], parent = body, origin = [0, 0, 0]) => {
+  // over: [u, v, how much bigger] of the outer layer of the skin.
+  const part = ([w, h, d], [x, y, z], pivot, [u, v], over) => {
     const holder = new THREE.Group();
-    holder.position.set(pivot[0] - origin[0], pivot[1] - origin[1], pivot[2] - origin[2]);
-    const box = new THREE.BoxGeometry(w, h, d), mesh = new THREE.Mesh(box, glass);
-    mesh.position.set(x - pivot[0], y - pivot[1], z - pivot[2]);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box), outline);
-    edges.position.copy(mesh.position);
-    holder.add(mesh, edges);
-    parent.add(holder);
+    holder.position.set(...pivot);
+    const add = (geometry, material) => { const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x - pivot[0], y - pivot[1], z - pivot[2]); holder.add(mesh); };
+    add(wrap(w, h, d, u, v), cloth);
+    if (over) add(wrap(w, h, d, over[0], over[1], over[2]), outer);
+    body.add(holder);
     return holder;
   };
   // Feet at y = 0; arms and legs turn at the shoulder and the hip.
-  const head = part(8, 8, 8, 0, 28, 0, [0, 24, 0]);
-  part(8.6, 1.4, 8.6, 0, 30.2, 0, [0, 24, 0], head, [0, 24, 0]); // the headband he wears in the game
-  part(8, 12, 4, 0, 18, 0);
-  const armR = part(4, 12, 4, -6, 18, 0, [-6, 23, 0]), armL = part(4, 12, 4, 6, 18, 0, [6, 23, 0]);
-  const legR = part(4, 12, 4, -2, 6, 0, [-2, 12, 0]), legL = part(4, 12, 4, 2, 6, 0, [2, 12, 0]);
+  const head = part([8, 8, 8], [0, 28, 0], [0, 24, 0], [0, 0], [32, 0, 0.5]);
+  part([8, 12, 4], [0, 18, 0], [0, 24, 0], [16, 16], [16, 32, 0.25]);
+  const armR = part([4, 12, 4], [-6, 18, 0], [-6, 23, 0], [40, 16]), armL = part([4, 12, 4], [6, 18, 0], [6, 23, 0], [32, 48]);
+  const legR = part([4, 12, 4], [-2, 6, 0], [-2, 12, 0], [0, 16]), legL = part([4, 12, 4], [2, 6, 0], [2, 12, 0], [16, 48]);
+  // The hat in winter, the band of the headphones otherwise: the same boxes as on the island (src/features/owner.js).
+  const put = (size, at, turn, colour) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshLambertMaterial({ color: colour }));
+    mesh.position.set(at[0], at[1], at[2]); mesh.rotation.z = turn; head.add(mesh);
+  };
+  if (festive) {
+    put([6.6, 2.4, 6.6], [0, 9.6, 0], -0.06, 0xc22a2a); put([4.6, 2.4, 4.6], [0.6, 11.6, 0.3], -0.3, 0xc22a2a);
+    put([3, 3, 3], [2.4, 13, 0.6], -0.8, 0xa32020); put([2.4, 2.4, 2.4], [4.6, 13.2, 0.8], -0.3, 0xf4f6f9);
+  } else put([9.6, 1, 2], [0, 8.9, 0], 0, 0x1b1e26);
   body.position.y = -16; // turns round its middle
   const figure = new THREE.Group();
   figure.add(body);
   figure.scale.setScalar(phone ? 0.085 : 0.072);
   scene.add(figure);
 
-  // ---------- The helix of projects, read from the index ----------
+  // ---------- The ring of projects, read from the index ----------
   const rows = [...document.querySelectorAll(".index li a")].map((link, i) => ({
     href: link.getAttribute("href"),
     num: link.querySelector(".ix-num")?.textContent ?? String(i + 1).padStart(2, "0"),
@@ -73,9 +93,9 @@ function start() {
     image: link.dataset.peek ?? ""
   }));
   const loader = new THREE.TextureLoader();
-  const helix = new THREE.Group();
-  scene.add(helix);
-  const RADIUS = phone ? 2.6 : 2.7, STEP = 0.62, RISE = 0.62, W = 1.2, H = 0.8;
+  const ring = new THREE.Group();
+  scene.add(ring);
+  const RADIUS = phone ? 2.35 : 2.9, TILT = 0.3, W = 1.2, H = 0.8; // TILT: how far a card sinks for every step towards the camera
   // The back of a card: its number and name, set like a page of a Swiss poster.
   function back(row) {
     const c = document.createElement("canvas"); c.width = 600; c.height = 400;
@@ -98,10 +118,10 @@ function start() {
     rear.rotation.y = Math.PI;
     const frame = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: ink(), transparent: true, opacity: 0.55 }));
     card.add(face, rear, frame);
-    const angle = i * STEP * Math.PI, y = (rows.length / 2 - i) * RISE * 0.5;
-    card.userData = { row, angle, y, drift: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3), spin: (Math.random() - 0.5) * 0.6 };
+    const angle = i / rows.length * Math.PI * 2, y = i % 2 ? 0.16 : -0.16;
+    card.userData = { row, angle, y, drift: new THREE.Vector3((Math.random() - 0.5) * 2.4, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3), spin: (Math.random() - 0.5) * 0.6 };
     face.userData.card = card; rear.userData.card = card;
-    helix.add(card);
+    ring.add(card);
     return card;
   });
 
@@ -112,7 +132,7 @@ function start() {
   flakes.setAttribute("position", new THREE.BufferAttribute(spots, 3));
   const snow = new THREE.Points(flakes, new THREE.PointsMaterial({ color: ink(), size: phone ? 0.035 : 0.028, transparent: true, opacity: 0.45, depthWrite: false }));
   scene.add(snow);
-  const light = new THREE.DirectionalLight(0xffffff, 1.4); light.position.set(4, 8, 6); scene.add(light, new THREE.AmbientLight(0xffffff, 0.4));
+  const light = new THREE.DirectionalLight(0xffffff, 1.9); light.position.set(-3, 6, 8); scene.add(light, new THREE.AmbientLight(0xffffff, 1.9));
 
   // ---------- Size, scroll, pointer ----------
   let width = 1, height = 1;
@@ -122,7 +142,8 @@ function start() {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // On a wide screen he stands right of the middle, where the name leaves room; on a phone in the middle.
-    camera.setViewOffset(width, height, width > 999 ? -width * 0.22 : 0, 0, width, height);
+    // There the list of the projects takes the foot of the screen, so the scene stands higher.
+    camera.setViewOffset(width, height, width > 999 ? -width * 0.22 : 0, width > 999 ? height * 0.075 : 0, width, height);
     camera.updateProjectionMatrix();
     draw();
   }
@@ -154,14 +175,14 @@ function start() {
     draw();
   }
 
-  // "Zero gravity": the page turns dark (html.zero, work/simple-site.mjs) and the helix lets go of its cards.
+  // "Zero gravity": the page turns dark (html.zero, work/simple-site.mjs) and the ring lets go of its cards.
   const toggle = $(".zero-toggle");
   toggle?.removeAttribute("hidden");
   toggle?.addEventListener("click", () => {
     zero = !zero;
     document.documentElement.classList.toggle("zero", zero);
     toggle.setAttribute("aria-pressed", String(zero));
-    outline.color.set(accent()); snow.material.color.set(ink());
+    snow.material.color.set(ink());
     for (const card of cards) card.children[2].material.color.set(ink());
     draw();
   });
@@ -175,23 +196,25 @@ function start() {
     // The camera falls with him as the page scrolls, and looks a little down.
     camera.position.set(0, 0.5 - scroll * 2.2, phone ? 10.5 : 11);
     camera.lookAt(0, -scroll * 2.6, 0);
-    // He falls face down, arms up, turning slowly; in zero gravity he floats upright.
+    // He falls face down, arms up; in zero gravity he floats upright.
     const fall = zero ? 0 : 1;
-    figure.rotation.set(THREE.MathUtils.lerp(0, -0.45, fall) + Math.sin(time * 0.7) * 0.05, time * 0.18, Math.sin(time * 0.5) * 0.08);
+    figure.rotation.set(THREE.MathUtils.lerp(0, -0.45, fall) + Math.sin(time * 0.7) * 0.05, Math.sin(time * 0.33) * 0.55, Math.sin(time * 0.5) * 0.08); // sways and never turns his back: his arms hid his face
     figure.position.y = Math.sin(time * 0.9) * 0.12 - scroll * 2.4;
     armR.rotation.z = THREE.MathUtils.lerp(-0.25, -2.6, fall) + Math.sin(time * 1.3) * 0.12;
     armL.rotation.z = THREE.MathUtils.lerp(0.25, 2.6, fall) - Math.sin(time * 1.1) * 0.12;
     legR.rotation.x = Math.sin(time * 1.2) * 0.25 * fall; legL.rotation.x = -Math.sin(time * 1.2) * 0.25 * fall;
     legR.rotation.z = -0.18 * fall; legL.rotation.z = 0.18 * fall;
     head.rotation.x = 0.35 * fall;
-    // The helix: each card on its turn, facing out; hovered one comes forward a little.
-    helix.rotation.y = time * 0.12 + scroll * Math.PI * 1.4;
+    // The ring: each card at its place on it, facing out; the one under the pointer comes forward a little. It turns by the
+    // places of the cards and not as a whole, because it is tilted towards the camera and not towards him.
+    const turned = time * 0.12 + scroll * Math.PI * 1.4;
     for (const card of cards) {
-      const { angle, y, drift, spin } = card.userData;
-      const home = new THREE.Vector3(Math.sin(angle) * RADIUS, y - scroll * 2.4, Math.cos(angle) * RADIUS);
+      const { angle, y, drift, spin } = card.userData, now = angle + turned, near = Math.cos(now);
+      const home = new THREE.Vector3(Math.sin(now) * RADIUS, y - near * RADIUS * TILT - scroll * 2.4, near * RADIUS);
       const away = home.clone().add(drift.clone().multiplyScalar(0.35 + Math.sin(time * 0.4 + angle) * 0.15));
-      card.position.lerp(zero ? away : home, calm ? 1 : 0.06);
-      card.rotation.y = angle + (zero ? time * spin : 0);
+      card.position.lerp(zero ? away : home, calm || !card.userData.set ? 1 : 0.12);
+      card.userData.set = true;
+      card.rotation.y = now + (zero ? time * spin : 0);
       card.rotation.z = zero ? Math.sin(time * 0.3 + angle) * 0.4 : 0;
       const grow = card === hover ? 1.12 : 1;
       card.scale.lerp(new THREE.Vector3(grow, grow, grow), calm ? 1 : 0.15);

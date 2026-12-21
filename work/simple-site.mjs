@@ -628,19 +628,20 @@ main > section.hero { margin-top: 0; }
 .zero-toggle[aria-pressed="true"] .switch::after { transform: translateX(14px); }
 .card-label { position: fixed; left: 0; top: 0; z-index: 40; transform: translate(var(--x, 0), var(--y, 0)); max-width: 340px; padding: 7px 10px; background: var(--ink); color: var(--paper); pointer-events: none; }
 .card-label[hidden] { display: none; }
-/* Zero gravity: the page in the other scheme. */
-html.zero { --paper: #121110; --paper-2: #1d1b18; --ink: #ece7dc; --ink-2: #a39d92; --rule: #302c27; --accent: #ff6b4a; --on-accent: #1a0904; color-scheme: dark; }
-@media (prefers-color-scheme: dark) { html.zero { --paper: #f1ede4; --paper-2: #e7e1d5; --ink: #141311; --ink-2: #5a554c; --rule: #d3ccbf; --accent: #b8301a; --on-accent: #fff; color-scheme: light; } }
+/* Zero gravity: the page in the other scheme. --sky stays: it lies under the picture of the island, which stays too. */
+html.zero { --paper: #121110; --paper-2: #1d1b18; --ink: #ece7dc; --ink-2: #a39d92; --rule: #302c27; --accent: #ff6b4a; --on-accent: #1a0904; --game: #9ccc65; --on-game: #121110; color-scheme: dark; }
+@media (prefers-color-scheme: dark) { html.zero { --paper: #f1ede4; --paper-2: #e7e1d5; --ink: #141311; --ink-2: #5a554c; --rule: #d3ccbf; --accent: #b8301a; --on-accent: #fff; --game: #3f6f22; --on-game: #fff; color-scheme: light; } }
 body { transition: background-color .5s var(--ease), color .5s var(--ease); }
 @media (max-width: 999px) {
-  .has3d .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "meta" "stage" "main" "index" "status"; }
-  .has3d .stage3d { position: relative; inset: auto; z-index: 0; grid-area: stage; height: 58svh; min-height: 340px; margin-inline: calc(var(--pad) * -1); }
-  .has3d .hero-meta { padding-right: 170px; }
+  .has3d .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "meta" "main" "stage" "index" "status"; } /* the words first: they do not jump when the scene comes */
+  .has3d .stage3d { position: relative; inset: auto; z-index: 0; grid-area: stage; height: 52svh; min-height: 320px; margin-inline: calc(var(--pad) * -1); }
+  .has3d .zero-toggle { grid-area: stage; top: 10px; }
+  .has3d .hero-meta { padding-right: 0; margin-bottom: 6px; }
   .has3d .hero-main { pointer-events: auto; }
   .has3d .name-row { font-size: min(11.8cqi, calc((100cqi - 162px) / 4.2)); }
   .has3d .index li { flex-basis: 30%; border-bottom: 1px solid var(--rule); }
 }
-@media (max-width: 639px) { .has3d .hero-meta span:last-child { display: none; } .has3d .hero-meta { padding-right: 150px; } }
+@media (max-width: 639px) { .has3d .hero-meta span:last-child { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .door img { animation: drift 18s ease-in-out infinite alternate; }
@@ -707,6 +708,7 @@ body { transition: background-color .5s var(--ease), color .5s var(--ease); }
   .hero { padding-top: 22px; }
   .name-row { font-size: 19.6cqi; margin-bottom: 22px; }
   .name-row:lang(en) { font-size: 17.6cqi; }
+  .has3d .name-row, .has3d .name-row:lang(en) { font-size: 15.6cqi; }
   .door, .door:lang(en) { display: block; width: auto; height: auto; aspect-ratio: 3 / 1; margin: .24em 0 0 .04em; }
   .door-label { position: absolute; inset: 0; height: auto; }
   .lead { font-size: 25px; }

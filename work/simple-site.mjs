@@ -40,6 +40,8 @@ const TEXT = {
 
 // The words of the page that are not in src/portfolio.js.
 const WORDS = {
+  zero: { en: "Zero gravity", ru: "Невесомость" },
+  where3d: { en: "41°18′ N 69°16′ E", ru: "41°18′ с. ш. 69°16′ в. д." },
   skip: { en: "Skip to content", ru: "Перейти к содержанию" },
   sections: { en: "Sections", ru: "Разделы" },
   language: { en: "Language", ru: "Язык" },
@@ -134,6 +136,7 @@ export const SERVICES = {
 const ALTS = {
   sorevis: { en: "Sorevis in the game's icons: a bucket, a book, a bell, a clock, a notebook and a cake for the kinds of services, and its dashboard, Telegram bot, Mini App and apps for iOS and Android", ru: "Sorevis в иконках игры: ведро, книга, колокол, часы, блокнот и торт — виды услуг; под ними веб-кабинет, Telegram-бот, Mini App и приложения для iOS и Android" },
   ayalito: { en: "Ayalito ERP in the game's icons: the refill loop from the machine to the route, the warehouse, the label, the cartridge and the books", ru: "Ayalito ERP в иконках игры: круг пополнения от автомата к маршруту, складу, метке, картриджу и учёту" },
+  invitebloom: { en: "InviteBloom: its home page with a wedding invitation headline, and a row of invitation templates for a wedding, an anniversary, a kids' party, an iftar, a graduation and a housewarming", ru: "InviteBloom: главная страница с заголовком про приглашение и ряд шаблонов приглашений на свадьбу, годовщину, детский праздник, ифтар, выпускной и новоселье" },
   genesis: { en: "Genesis from above: its people by a river among the trees", ru: "Genesis сверху: люди у реки среди деревьев" },
   anilay: { en: "Anilay on a laptop and a tablet: the home page, the player and the catalogue, with its mascot", ru: "Anilay на ноутбуке и планшете: главная, плеер и каталог, рядом талисман" },
   montix: { en: "Montix.ai: the page of AI templates and the dashboard of the platform", ru: "Montix.ai: страница ИИ-шаблонов и панель управления" },
@@ -585,6 +588,59 @@ main > section.hero { margin-top: 0; }
 .foot .gate { margin-left: auto; }
 
 /* ---- Motion, only where it is welcome; without the script every word and picture is there ---- */
+
+/* ---- The 3D showcase (src/simple-hero.js): it adds html.has3d once WebGL draws. Swiss rules: a 12-column grid drawn
+   over the first screen, the name in a grotesque, numbers in mono. Without it the page above stays as it is. ---- */
+.stage3d, .rulers, .hero-meta { display: none; }
+.has3d .hero { position: relative; isolation: isolate; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); grid-template-rows: auto 1fr auto auto; grid-template-areas: "meta meta" "main ." "index index" "status status"; min-height: max(640px, calc(100svh - var(--mast))); }
+.has3d .stage3d { display: block; position: absolute; inset: 0; z-index: -1; }
+.has3d .stage3d canvas { display: block; width: 100%; height: 100%; }
+.has3d .rulers { display: grid; position: absolute; inset: 0; z-index: -2; grid-template-columns: repeat(12, 1fr); padding-inline: var(--pad); pointer-events: none; }
+.has3d .rulers span { border-left: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); padding: 8px 0 0 6px; font: 10px/1 var(--f-mono); color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.has3d .rulers span:last-child { border-right: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
+.has3d .hero-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 6px 40px; padding-right: 220px; }
+.has3d .hero-main { align-self: end; padding-bottom: clamp(18px, 3vh, 36px); pointer-events: none; }
+.has3d .hero-main a, .has3d .hero-main button { pointer-events: auto; }
+.has3d .name-row { font: 600 min(13.4cqi, calc((100cqi - 168px) / 4.9))/.9 var(--f-text); letter-spacing: -.062em; font-stretch: normal; }
+.has3d .lead { max-width: 18em; font-size: clamp(21px, 1.9vw, 34px); }
+.has3d .sub { max-width: 30em; }
+.has3d .index { padding-top: 0; }
+.has3d .index-head { border-bottom: 1px solid var(--ink); }
+.has3d .index ol { flex-direction: row; flex-wrap: wrap; }
+.has3d .index li { flex: 1 1 0; min-width: 104px; border-bottom: 0; border-right: 1px solid var(--rule); }
+.has3d .index li:last-child { border-right: 0; }
+.has3d .index a { grid-template-columns: minmax(0, 1fr); padding: 10px 10px 12px; }
+.has3d .ix-num { grid-row: auto; padding: 0 0 8px; }
+.has3d .ix-title { font: 600 clamp(15px, 1.15vw, 20px)/1.15 var(--f-text); letter-spacing: -.02em; }
+.has3d .ix-one { display: none; }
+.has3d .index a:hover, .has3d .index a:focus-visible { padding-left: 10px; background: var(--paper-2); }
+.has3d .status { border-top: 0; margin-top: 0; padding-top: 10px; }
+.has3d .sec-head h2 { font: 600 clamp(46px, 6vw, 118px)/.9 var(--f-text); letter-spacing: -.06em; font-stretch: normal; }
+.has3d .sec-head.big h2 { font-size: clamp(58px, 9.6vw, 190px); }
+.has3d .case-title { font: 600 clamp(40px, 4.6vw, 92px)/.92 var(--f-text); letter-spacing: -.055em; font-stretch: normal; }
+.has3d .job-who h3 { font: 600 clamp(26px, 2.2vw, 38px)/1.05 var(--f-text); letter-spacing: -.035em; font-stretch: normal; }
+.has3d .c-value { font-family: var(--f-text); font-weight: 600; letter-spacing: -.045em; font-stretch: normal; }
+.has3d .case-num, .has3d .job-when { color: var(--accent); }
+.zero-toggle { position: absolute; top: clamp(24px, 4.5vh, 64px); right: var(--pad); z-index: 2; display: inline-flex; align-items: center; gap: 10px; padding: 6px 2px; border: 0; background: none; color: var(--ink); cursor: pointer; }
+.zero-toggle[hidden] { display: none; }
+.switch { position: relative; width: 30px; height: 16px; border: 1px solid var(--ink); border-radius: 999px; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); transition: transform .3s var(--ease); }
+.zero-toggle[aria-pressed="true"] .switch::after { transform: translateX(14px); }
+.card-label { position: fixed; left: 0; top: 0; z-index: 40; transform: translate(var(--x, 0), var(--y, 0)); max-width: 340px; padding: 7px 10px; background: var(--ink); color: var(--paper); pointer-events: none; }
+.card-label[hidden] { display: none; }
+/* Zero gravity: the page in the other scheme. */
+html.zero { --paper: #121110; --paper-2: #1d1b18; --ink: #ece7dc; --ink-2: #a39d92; --rule: #302c27; --accent: #ff6b4a; --on-accent: #1a0904; color-scheme: dark; }
+@media (prefers-color-scheme: dark) { html.zero { --paper: #f1ede4; --paper-2: #e7e1d5; --ink: #141311; --ink-2: #5a554c; --rule: #d3ccbf; --accent: #b8301a; --on-accent: #fff; color-scheme: light; } }
+body { transition: background-color .5s var(--ease), color .5s var(--ease); }
+@media (max-width: 999px) {
+  .has3d .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "meta" "stage" "main" "index" "status"; }
+  .has3d .stage3d { position: relative; inset: auto; z-index: 0; grid-area: stage; height: 58svh; min-height: 340px; margin-inline: calc(var(--pad) * -1); }
+  .has3d .hero-meta { padding-right: 170px; }
+  .has3d .hero-main { pointer-events: auto; }
+  .has3d .name-row { font-size: min(11.8cqi, calc((100cqi - 162px) / 4.2)); }
+  .has3d .index li { flex-basis: 30%; border-bottom: 1px solid var(--rule); }
+}
+@media (max-width: 639px) { .has3d .hero-meta span:last-child { display: none; } .has3d .hero-meta { padding-right: 150px; } }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .door img { animation: drift 18s ease-in-out infinite alternate; }
@@ -698,7 +754,7 @@ main > section.hero { margin-top: 0; }
 // font: the game's pixel font; face(name): a font of assets/fonts/; tex(path), picture(slug, width), island(name, width),
 // resume: addresses, which differ between the source files (server.js) and the built site; picture() gives "" for a
 // project without one.
-function page(lang, { font, face, tex, picture, island, resume, date }) {
+function page(lang, { font, face, tex, picture, island, resume, date, hero = null }) {
   const t = (key) => of(WORDS[key], lang) ?? of(TEXT[key], lang);
   const rules = new Intl.PluralRules(lang);
   const count = (key, n) => { const forms = t(key); return (forms[rules.select(n)] ?? forms.other).replace("%s", n); };
@@ -865,7 +921,9 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
   ${jsonLd(graph)}
   <style>${CSS({ font, face, tex })}
   </style>
-  <script>document.documentElement.classList.add("js")</script>
+  <script>document.documentElement.classList.add("js")</script>${hero?.map ? `
+  <script type="importmap">${JSON.stringify({ imports: hero.map })}</script>` : ""}${hero ? `
+  <link rel="modulepreload" href="${esc(hero.src)}">` : ""}
 </head>
 <body>
   <a class="skip" href="#main">${esc(t("skip"))}</a>
@@ -880,6 +938,10 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
 
   <main id="main">
     <section class="hero wrap" id="top" aria-labelledby="name">
+      <div class="stage3d" aria-hidden="true"></div>
+      <div class="rulers" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<span>${two(i + 1)}</span>`).join("")}</div>
+      <p class="hero-meta label" aria-hidden="true"><span>${esc(t("where3d"))}</span><span>akasymov.com / ${new Date(date).getUTCFullYear()}</span></p>
+      <button class="zero-toggle label" type="button" aria-pressed="false" hidden><span class="switch" aria-hidden="true"></span>${esc(t("zero"))}</button>
       <div class="hero-main">
         <p class="kicker label"><span class="open">${esc(t("open"))}</span><span>${esc(of(portfolio.role, lang))}</span><span>${esc(t("where"))}<span class="time" data-time hidden></span></span></p>
         <div class="name-row">
@@ -1022,7 +1084,8 @@ function page(lang, { font, face, tex, picture, island, resume, date }) {
     <p><a class="u" href="/credits.html">${esc(t("credits"))}</a></p>
     ${door(t("game"))}
   </div></footer>
-  <script>${script}</script>
+  <script>${script}</script>${hero ? `
+  <script type="module" src="${esc(hero.src)}"></script>` : ""}
 </body>
 </html>
 `;
@@ -1299,8 +1362,8 @@ ${[url("/"), url(PAGE.ru, alternates), url(PAGE.en, alternates), url("/resume.pd
 
 // Every file of the simple mode, by its path in the site. The addresses differ between the source files (server.js) and
 // the built site: see page().
-export function simpleFiles({ font, face, tex, picture, island, resume, date = new Date().toISOString().slice(0, 10) }) {
-  const options = { font, face, tex, picture, island, resume, date };
+export function simpleFiles({ font, face, tex, picture, island, resume, hero = null, date = new Date().toISOString().slice(0, 10) }) {
+  const options = { font, face, tex, picture, island, resume, date, hero };
   return {
     "simple/index.html": page("ru", options),
     "en/simple/index.html": page("en", options),
@@ -1339,7 +1402,12 @@ export async function writeSimpleSite(out, base) {
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);
   }
-  const files = simpleFiles({ font: `${base}/minecraft/font/minecraft.woff2`, face, tex, picture, island, resume: "/resume.pdf" });
+  // The 3D first screen (src/simple-hero.js), bundled with three.js: only this page asks for it, after the words.
+  const { build } = await import("esbuild"), { createHash } = await import("node:crypto");
+  const code = (await build({ bundle: true, format: "esm", minify: true, target: "es2022", legalComments: "eof", write: false, entryPoints: [here("src/simple-hero.js")] })).outputFiles[0].text;
+  const hero = { src: `/simple/hero.${createHash("sha256").update(code).digest("hex").slice(0, 10)}.js` };
+  writeFileSync(`${out}${hero.src}`, code);
+  const files = simpleFiles({ font: `${base}/minecraft/font/minecraft.woff2`, face, tex, picture, island, resume: "/resume.pdf", hero });
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(`${out}/${name}`), { recursive: true });
     writeFileSync(`${out}/${name}`, text);

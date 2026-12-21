@@ -618,7 +618,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const layers = new TextureLayers(texturesBase);
   await entityTiles(layers, texturesBase);
   const wanted = new Set(["block/water_still", "block/water_flow", "block/lava_still"]);
-  for (const type of palette) {
+  // A kind of block made ready: its faces, what one bumps into, the pictures it needs (into `wanted`). extend() uses it too.
+  async function prepare(type) {
     const { name } = type;
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
     type.emit = emission(name, type.props);
@@ -641,14 +642,18 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (/^guide_sign/.test(name)) type.boxes = []; // the arrows of a signpost are turned; the feature that writes on them makes them clickable
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
+  for (const type of palette) await prepare(type);
+  // The pictures of the blocks for building by hand (src/features/creative.js), whose kinds come later (extend()): a few
+  // hundred small tiles now, so that the array of pictures never has to grow, and none of the work of their kinds.
+  for (const tex of data.later?.textures ?? []) wanted.add(tex);
   await layers.load(wanted);
   // The grass on the side of a block is a second face in the same plane, which flickers from afar: paint it on.
-  if (layers.info.has("block/grass_block_side_overlay")) {
+  const painting = layers.info.has("block/grass_block_side_overlay");
+  const paint = (type) => { if (painting && type.quads.some((q) => /side_overlay/.test(q.tex))) type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q)); };
+  if (painting) {
     const tileOf = (name) => layers.tiles[layers.info.get(name).layer];
     layers.add("block/grass_block_side#", [painted(tileOf("block/grass_block_side"), tileOf("block/grass_block_side_overlay"), TINT.grass)], "solid");
-    for (const type of palette) if (type.quads.some((q) => /side_overlay/.test(q.tex))) {
-      type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q));
-    }
+    for (const type of palette) paint(type);
   }
   const full = new Map(); // quad's picture and its part of it -> no holes
   const solid = ({ tex, uv }) => {
@@ -661,8 +666,9 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     }
     return full.get(key);
   };
-  for (const type of palette) if (type.quads.length > 1) type.quads = untangle(type.quads, solid);
-  for (const type of palette) {
+  // What a kind is once its pictures are there: whole or not, what stops light, what one walks through.
+  function finish(type) {
+    if (type.quads.length > 1) type.quads = untangle(type.quads, solid);
     if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(layers.tiles[layers.info.get(type.tex).layer]), "blend");
     const cube = type.boxes.some((b) => b.every((v, i) => Math.abs(v) === 0.5));
     type.cube = cube && !type.pane && !type.fluid;
@@ -672,12 +678,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.leaves = type.name.endsWith("_leaves");
     type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && !PASSABLE.test(type.name);
   }
+  for (const type of palette) finish(type);
+  for (const tex of data.later?.glass ?? []) if (layers.info.has(tex) && !layers.info.has(`${tex}#`)) layers.add(`${tex}#`, glassTiles(layers.tiles[layers.info.get(tex).layer]), "blend");
   const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
 
   const glow = new Map((data.glow ?? []).map(([x, y, z, level]) => [index(x - ccx, y - ccy, z - ccz), level])); // cell -> level
 
   // ---- Light: the game's flood fill, 15 levels, separately for sky and lamps ----
-  const dimming = new Uint8Array(palette.length + 1); // what a step into this block costs; 16: no light gets in
+  let dimming = new Uint8Array(palette.length + 1); // what a step into this block costs; 16: no light gets in
   palette.forEach((type, i) => { dimming[i + 1] = type.stopsLight ? 16 : type.leaves ? 1 : 0; });
   const flood = (seed) => {
     const light = new Uint8Array(cells.length);
@@ -1182,14 +1190,51 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     });
   }
 
+  /**
+   * More kinds after the start: { "name[props]": { name, props, parts } } (assets/imported/hand.json), so that change() can
+   * put them. Their pictures were loaded at the start (data.later); a kind that wants another picture is left out, as the
+   * array of pictures cannot grow. Returns how many were added.
+   */
+  async function extend(states) {
+    data.needs ??= {};
+    let added = 0;
+    for (const [state, { name, props, parts }] of Object.entries(states)) {
+      if (data.needs[state] !== undefined) continue;
+      const type = { name, props, parts };
+      try { await prepare(type); } catch (error) { console.warn("no such block:", state, error.message); continue; }
+      paint(type);
+      if (type.quads.some((q) => !layers.info.has(q.tex)) || ((type.glass || type.pane) && !layers.info.has(`${type.tex}#`))) { console.warn("no picture for", state); continue; }
+      finish(type);
+      palette.push(type);
+      data.needs[state] = palette.length - 1;
+      added += 1;
+    }
+    if (added) {
+      const more = new Uint8Array(palette.length + 1);
+      more.set(dimming);
+      palette.forEach((type, i) => { more[i + 1] = type.stopsLight ? 16 : type.leaves ? 1 : 0; });
+      dimming = more;
+      named = null;
+    }
+    return added;
+  }
+
   const texture = layers.texture(), today = texture.image.data;
+  let named = null; // palette index + 1 -> its name in data.needs
   return {
-    group: new THREE.Group(), texture, parts, effects, dynamic, setState, lightAt, change, shape, putLoose,
+    group: new THREE.Group(), texture, parts, effects, dynamic, setState, lightAt, change, shape, putLoose, extend,
     // All blocks in other pictures (TextureLayers.dressed), without a new world; null for today's.
     dress(look) { texture.image.data = look ? layers.dressed(look) : today; texture.needsUpdate = true; },
     // What to give change() to bring a block back, and what a door or gate turns into (undefined: it does not move).
     stateAt: (x, y, z) => cells[index(x, y, z)], twinOf: (x, y, z) => twins.get(cells[index(x, y, z)]),
     knows: (state) => stateOf(state) > 0, // a state change() can put: one of data.needs
+    needs: data.needs ?? {}, // all of those: "name[props]" -> palette index
+    // What change() takes to put back the block that stateAt() gave: its name in data.needs when it is there.
+    stateName(state) {
+      named ??= new Map(Object.entries(data.needs ?? {}).map(([name, i]) => [i + 1, name]));
+      const type = palette[state - 1];
+      return state ? named.get(state) ?? (type?.props ? `${type.name}[${Object.entries(type.props).map((pair) => pair.join("=")).join(",")}]` : type?.name) ?? null : null;
+    },
     propsAt: (x, y, z) => typeAt(x, y, z)?.props ?? {},
     boxesOf: (state) => { const type = palette[stateOf(state) - 1]; return type?.solid ? type.boxes : []; },
     // The block at a place, e.g. "stone_bricks"; undefined for air.

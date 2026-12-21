@@ -3,6 +3,8 @@
 // they rise on the plot, in this visitor's world only. A build can be added to, cleared and saved; saved ones make the
 // gallery: a board beside the plot and a screen, with a tab of its own for builds asked for by adults.
 //   game.builder: { show(plan, { instant }), clear(), ask(text), open(), restore() }; the last build of a visitor is kept in localStorage
+//   For building by hand (src/features/creative.js): put(list), emptyAt(cell), cellsOf(plan), reset(); every show says
+//   game.emit("plot", { plan, source }) before the blocks change and "plot shown" after (source: "ask" for a new answer).
 import { adult } from "../adult.js";
 import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
@@ -41,7 +43,8 @@ const TEXT = {
   guest: { en: "guest", ru: "гость" },
   from: { en: "From the gallery: %s", ru: "Из галереи: %s" },
   board: { en: "Gallery of builds", ru: "Галерея построек" }, boardUse: { en: "Open the gallery", ru: "Открыть галерею" },
-  continued: { en: "Write what to add, and save it as your own build.", ru: "Напишите, что добавить, и сохраните как свою постройку." }
+  continued: { en: "Write what to add, and save it as your own build.", ru: "Напишите, что добавить, и сохраните как свою постройку." },
+  byHand: { en: "[by hand]", ru: "[вручную]" }
 };
 // How a plan reads to a visitor: what will stand there.
 const WORDS = {
@@ -93,7 +96,7 @@ export function builder(game) {
   const [cx, cy, cz] = BUILDS.corner, [W, H, D] = BUILDS.size;
   const at = (x, y, z) => [cx + x, cy + 1 + y, cz + z];
   const original = new Map(); // "x,y,z" of the world -> its state before the first build
-  let placed = []; // cells of the world that hold the build now
+  let placed = new Set(); // cells of the world that hold the build now, and what was put by hand
   let job = null; // the build that rises: { list, next, step }
   const state = { prompts: [], plan: null, ticket: null, parent: null, model: null, saved: null, busy: false, adult: false, shown: null };
 
@@ -109,8 +112,26 @@ export function builder(game) {
 
   function clear() {
     job = null;
-    if (placed.length) game.changeBlocks(placed.map((key) => ({ at: key.split(",").map(Number), to: original.get(key) })));
-    placed = [];
+    if (placed.size) game.changeBlocks([...placed].map((key) => ({ at: key.split(",").map(Number), to: original.get(key) })));
+    placed = new Set();
+  }
+  /** Blocks put by hand: kept track of as a build's are, so that clearing the plot takes them away too. */
+  function put(list) {
+    finish();
+    for (const { at: cell } of list) {
+      const key = cell.join(",");
+      if (!original.has(key)) original.set(key, world.stateAt(...cell));
+      placed.add(key);
+    }
+    game.changeBlocks(list);
+  }
+  /** What a cell of the world held before anything was built or put there (a state number). */
+  const emptyAt = (cell) => { const key = cell.join(","); return original.has(key) ? original.get(key) : world.stateAt(...cell); };
+  /** What a plan puts where: "x,y,z" of the world -> a state the world knows, or null for air. */
+  function cellsOf(plan) {
+    const cells = new Map();
+    for (const [x, y, z, name] of build(plan)) { const to = fit(name); if (to !== undefined) cells.set(at(x, y, z).join(","), to); }
+    return cells;
   }
 
   /**
@@ -133,29 +154,37 @@ export function builder(game) {
   }
 
   /** Puts a plan on the plot: at once, or block by block over a few seconds. look: turn whoever asked at the lectern to it. */
-  function show(plan, { instant = false, done, look = false } = {}) {
+  function show(plan, { instant = false, done: then, look = false, source = "show" } = {}) {
+    game.emit("plot", { plan, source });
     clear();
-    const list = [];
-    for (const [x, y, z, name] of build(plan)) {
-      const to = fit(name), cell = at(x, y, z);
-      if (to === undefined) continue;
-      const key = cell.join(",");
+    const list = [], done = () => { game.emit("plot shown", { plan, source }); then?.(); };
+    for (const [key, to] of cellsOf(plan)) {
+      const cell = key.split(",").map(Number);
       if (!original.has(key)) original.set(key, world.stateAt(...cell));
       list.push({ at: cell, to: to === null ? 0 : to });
-      placed.push(key);
+      placed.add(key);
     }
     // Whoever stands on the plot is moved to where one watches from, so that nothing is built around them; whoever has just
     // asked at the lectern is turned to the build there.
     const { x, y, z } = player.pos, [fx, fy, fz] = BUILDS.view.feet;
     const asked = look && Math.hypot(x - fx, z - fz) < 5 && Math.abs(y - fy) < 3;
     if ((inPlot(Math.round(x), Math.round(y), Math.round(z)) && z < cz + D - 0.5) || asked) game.warp(BUILDS.view.feet, ...watch(list));
-    if (instant) { game.changeBlocks(list); done?.(); return; }
+    if (instant) { game.changeBlocks(list); done(); return; }
     // Lamps go last and all at once: every light that changes makes the world light its corner again.
     const lamps = list.filter(({ to }) => typeof to === "string" && /lantern|torch|andon|chochin|toro_|shroomlight|glowstone|end_rod|campfire|furnace|smoker|candle|sea_pickle|froglight|lava|magma/.test(to));
     const rest = list.filter((one) => !lamps.includes(one));
     job = { list: rest, lamps, next: 0, step: Math.max(14, Math.ceil(rest.length / 90)), wait: 0, done };
   }
 
+  /** The build that is rising stands whole at once: a hand is about to change it. */
+  function finish() {
+    if (!job) return;
+    game.changeBlocks([...job.list.slice(job.next), ...job.lamps]);
+    const { done } = job;
+    job = null;
+    mason?.rest();
+    done?.();
+  }
   game.onFrame((delta) => {
     if (!job) return;
     if ((job.wait -= delta) > 0) return;
@@ -173,7 +202,7 @@ export function builder(game) {
       const { done } = job;
       job = null;
       mason?.rest();
-      done?.();
+      done();
     }
   });
 
@@ -255,7 +284,7 @@ export function builder(game) {
     gui.chat(span(`[${pick(TEXT.builder)}] `, "gold"), describe(plan));
     if (state.adult) say(pick(TEXT.adult), "yellow");
     gui.actionBar(pick(TEXT.building));
-    show(plan, { look: true, done: () => { gui.actionBar(pick(TEXT.done)); game.emit("built", plan); } });
+    show(plan, { look: true, source: "ask", done: () => { gui.actionBar(pick(TEXT.done)); game.emit("built", plan); } });
   }
 
   async function save() {
@@ -292,8 +321,8 @@ export function builder(game) {
     input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
     const keep = button(pick(state.saved ? TEXT.saved : TEXT.save), async () => { keep.disabled = true; if (await save()) keep.textContent = pick(TEXT.saved); else keep.disabled = false; }, { className: "half" });
     keep.disabled = !state.plan || Boolean(state.saved);
-    const away = button(pick(TEXT.clear), () => { clear(); fresh(); forget(); gui.back(); }, { className: "half" });
-    away.disabled = !placed.length;
+    const away = button(pick(TEXT.clear), () => { reset(); gui.back(); }, { className: "half" });
+    away.disabled = !placed.size;
     queueMicrotask(() => input.focus());
     return [el("div", { className: "menu-ask build-ask" },
       el("h2", { textContent: pick(TEXT.title) }),
@@ -320,6 +349,7 @@ export function builder(game) {
   }
   async function rebuild(id, { continued = false } = {}) {
     const answer = await call(`/api/builds/${id}`);
+    if (answer?.status === 200 && answer.data.plan?.hand && game.creative) { reset(); state.shown = answer.data.id; game.creative.load(answer.data); return; } // made by hand
     const plan = answer?.status === 200 ? clean(answer.data.plan) : null;
     if (!plan) { say(pick(TEXT.offline), "red"); return; }
     const { x, z } = player.pos;
@@ -340,7 +370,7 @@ export function builder(game) {
   gui.addScreen("gallery", ({ el, button }) => {
     const list = el("div", { className: "scroll", tabIndex: 0 });
     const row = (one) => {
-      const text = el("span", { className: "build-prompt", textContent: one.prompts.join(" + "), title: one.prompts.join(" + ") });
+      const text = el("span", { className: "build-prompt", textContent: `${one.hand ? `${pick(TEXT.byHand)} ` : ""}${one.prompts.join(" + ")}`, title: one.prompts.join(" + ") });
       const by = el("span", { className: "build-by", textContent: one.nick ?? pick(TEXT.guest) });
       const heart = button(`♥ ${one.likes}`, () => like(one, heart), { className: "build-like" });
       heart.disabled = Boolean(one.liked);
@@ -397,18 +427,22 @@ export function builder(game) {
     const { x, z } = player.pos;
     if (Math.hypot(x - (cx + W / 2), z - (cz + D / 2)) > NEAR) return;
     started = true;
-    if (restore()) { refresh(true); return; }
+    const own = restore(), hand = game.creative?.restore() ?? false; // what this visitor built by hand stands over it
+    if (own || hand) { refresh(true); return; }
     refresh(true).then(showcase);
   });
   /** The best build of the gallery stands on an empty plot; SHOWCASE when the gallery cannot be asked. */
   async function showcase() {
-    if (placed.length || state.plan) return;
+    if (placed.size || state.plan) return;
     const best = await call("/api/builds?sort=top&page=0");
     const first = best?.status === 200 ? best.data.builds[0] : null;
     const answer = first ? await call(`/api/builds/${first.id}`) : null;
+    if (answer?.status === 200 && answer.data.plan?.hand && game.creative) { if (!placed.size && !state.plan) { state.shown = answer.data.id; game.creative.load(answer.data, { quiet: true }); } return; }
     const plan = (answer?.status === 200 && clean(answer.data.plan)) || SHOWCASE;
-    if (!placed.length && !state.plan) { state.shown = answer?.data?.id ?? null; show(plan, { instant: Math.hypot(player.pos.x - (cx + W / 2), player.pos.z - (cz + D / 2)) > 40 }); }
+    if (!placed.size && !state.plan) { state.shown = answer?.data?.id ?? null; show(plan, { instant: Math.hypot(player.pos.x - (cx + W / 2), player.pos.z - (cz + D / 2)) > 40 }); }
   }
 
-  game.builder = { show, clear, ask, open, save, describe, restore, get state() { return state; } };
+  /** An empty plot and nothing asked: what "Clear" does. */
+  function reset() { game.emit("plot", { plan: null, source: "clear" }); clear(); fresh(); forget(); }
+  game.builder = { show, clear, ask, open, save, describe, restore, put, finish, emptyAt, cellsOf, reset, get state() { return state; }, get standing() { return standing; }, get busy() { return Boolean(job) || state.busy; } };
 }

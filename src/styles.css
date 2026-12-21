@@ -1612,3 +1612,38 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .rotate-text { margin: 0; max-width: 320px; color: #e0e0e0; line-height: 1.35; }
 .rotate-simple { margin-top: 10px; padding: 8px 14px; border: 6px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch; image-rendering: pixelated; color: #e0e0e0; text-decoration: none; }
 .turn-phone :is(.touch-pad, .touch-buttons, .radio-mini) { visibility: hidden; }
+
+/* ---------- Building by hand on the plot (src/features/creative.js) ---------- */
+
+.creative-bar { position: fixed; z-index: 5; top: calc(var(--px) * 4 + env(safe-area-inset-top)); right: calc(var(--px) * 4 + env(safe-area-inset-right)); display: flex; gap: calc(var(--px) * 2); }
+.creative-bar[hidden] { display: none; }
+.creative-button { width: calc(var(--h) + var(--px) * 4); font-size: inherit; }
+.creative-button.wide-ish { width: calc(var(--px) * 60); }
+.touch .creative-bar { top: calc(var(--top, 0px) + 6px); right: calc(var(--right, 0px) + 6px); }
+.blocks-find { flex: none; width: min(var(--px) * 312, 100% - var(--px) * 8); margin-bottom: calc(var(--px) * 4); }
+.blocks-tabs { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--px); margin-bottom: calc(var(--px) * 2); }
+/* A tab of the creative screen: a raised slot with a block on it, the chosen one lighter and joined to what is below. */
+.blocks-tab {
+  width: calc(var(--px) * 22); height: calc(var(--px) * 22); padding: calc(var(--px) * 3);
+  border: var(--px) solid; border-color: #fff #373737 #373737 #fff; background-color: #8b8b8b;
+  background-origin: content-box; background-clip: padding-box; background-repeat: no-repeat; background-position: center; opacity: 0.8;
+}
+.blocks-tab[aria-pressed="true"] { background-color: #c6c6c6; opacity: 1; outline: var(--px) solid #fff; }
+.blocks-tab:hover, .blocks-tab:focus-visible { opacity: 1; outline: var(--px) solid #ffffa0; }
+.blocks-list { flex: 1; }
+/* Slots as the game draws them: a grey square, dark at the top and left, light at the bottom and right. */
+.blocks-grid { display: grid; grid-template-columns: repeat(auto-fill, calc(var(--px) * 18)); align-content: start; justify-content: center; gap: 0; width: min(var(--px) * 333, 100%); padding: calc(var(--px) * 4); outline: none; }
+.blocks-cell, .blocks-slot {
+  width: calc(var(--px) * 18); height: calc(var(--px) * 18); padding: 0;
+  border: var(--px) solid; border-color: #373737 #fff #fff #373737; background-color: #8b8b8b;
+  background-origin: content-box; background-clip: border-box; background-repeat: no-repeat; background-position: center;
+}
+.blocks-cell { background-size: 100% 100% !important; padding: var(--px); }
+.blocks-cell:hover, .blocks-cell:focus-visible, .blocks-slot:hover { background-color: #c5c5c5; outline: none; }
+.blocks-none { grid-column: 1 / -1; text-align: center; color: #a0a0a0; }
+.blocks-name { flex: none; min-height: calc(var(--px) * 12); margin: calc(var(--px) * 3) 0 0; text-align: center; color: #ffffa0; }
+.blocks-hotbar { flex: none; display: flex; justify-content: center; margin: calc(var(--px) * 2) 0 calc(var(--px) * 4); }
+.blocks-slot { width: calc(var(--px) * 20); height: calc(var(--px) * 20); padding: calc(var(--px) * 2); }
+.blocks-slot.active { border-color: #fff; outline: var(--px) solid #fff; outline-offset: calc(var(--px) * -2); }
+.blocks-buttons { flex: none; margin-bottom: calc(var(--px) * 2); }
+.slot.block-slot .item { image-rendering: pixelated; }

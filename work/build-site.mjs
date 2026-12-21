@@ -63,7 +63,7 @@ for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imp
     }
   }
 }
-for (const { name } of read("assets/imported/world.json").palette) {
+for (const { name } of [...read("assets/imported/world.json").palette, ...Object.values(read("assets/imported/hand.json").states)]) { // hand.json: src/features/creative.js
   if (/glass(_pane)?$/.test(name)) refs.add(`block/${name.replace(/_pane$/, "")}`);
 }
 for (const [, icon] of source.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);

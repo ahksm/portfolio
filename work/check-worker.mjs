@@ -17,12 +17,14 @@ import { PLAYLIST_CRON } from "../worker/index.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, rough, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
 import { clean } from "../worker/watch.js";
-import { requests } from "../worker/builds.js";
-import { known as colourKnown, sketch } from "../src/sketch.js";
+import { hide as hideBuilds, requests } from "../worker/builds.js";
+import { known as colourKnown, sketch, sketchBlocks } from "../src/sketch.js";
+import { CELLS, LIMITS as HAND, VOLUME, cellOf, pack, placeOf, unpack } from "../src/handmade.js";
+import { BLOCKS, NAMES as CATALOG, search as searchBlocks } from "../src/creative.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
 import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
-import { build as buildPlan, carve, states as buildStates } from "../src/builder.js";
+import { SIZE as PLOT, build as buildPlan, carve, states as buildStates } from "../src/builder.js";
 import { DAILY, VOICES, forgetVoices } from "../worker/speak.js";
 import { languageOf, speakable } from "../src/speakable.js";
 
@@ -1185,6 +1187,125 @@ const tests = {
       assert.doesNotMatch(code, /getUpdates|setWebhook|deleteWebhook|answerCallbackQuery|callback_data/, file);
     }
   },
+  "every room of every build has a floor, and every storey a way up"() {
+    // The ground of the plot is no floor: a house of glass once stood on a row of air, its furniture in the air over the grass.
+    const GROUND = /^(grass_block|moss_block|podzol|sand|red_sand|snow_block|snow|dirt|coarse_dirt|netherrack|crimson_nylium|soul_soil|gravel|clay|powder_snow)$/;
+    const name = (state) => state?.replace(/\[.*$/, "") ?? null;
+    const STYLES = PLAN.STYLES, roofs = PLAN.ROOFS, plans = [];
+    STYLES.forEach((style, i) => {
+      for (let floors = 1; floors <= 5; floors += 1) {
+        const roof = roofs[(i + floors) % roofs.length], w = 7 + ((i + floors) % 15), d = 7 + ((i * 3 + floors) % 11);
+        plans.push({ style, parts: [{ type: "house", w, d, floors, roof, room: PLAN.ROOMS[(i + floors) % PLAN.ROOMS.length] }, { type: "garden" }] });
+        plans.push({ style, ground: floors % 2 ? "rock" : undefined, parts: [{ type: "house", w: 9, d: 7, floors, roof }, { type: "house", w: 7, d: 7, floors: Math.min(floors, 2) }, { type: "tower", w: 3 + floors, floors: floors + 1, roof, at: "ne" }, { type: "pond" }] });
+        plans.push({ style, parts: [{ type: "tower", w: 3 + ((i + floors) % 7), floors: floors + 2, roof }, { type: "lanterns" }] });
+      }
+      plans.push({ style, parts: [{ type: "pagoda", w: 5 + (i % 5) * 2, floors: 3 + (i % 3) }, { type: "dome", w: 9 }, { type: "tree" }] });
+      plans.push({ style, parts: [{ type: "castle", w: 14 + i, d: 12 + i, roof: roofs[i % roofs.length] }, { type: "garden" }] });
+      plans.push({ style, parts: [{ type: "atrium", w: 11 + i, d: 11 + (i % 6), roof: roofs[(i + 2) % roofs.length] }, { type: "wall" }] });
+      plans.push({ style, parts: [{ type: "pyramid", w: 9 + i * 2 }, { type: "dome", w: 7 + (i % 6) * 2 }, { type: "house", w: 7, d: 7, floors: 2 }] });
+      // A building drawn as a sculpture: a box of glass with the inside cut out, three storeys high, and a house in a boot.
+      plans.push({ style, parts: [{ type: "sculpture", what: "glass tower", shapes: [{ box: [-6, 0, -6, 6, 14, 6], m: "glass" }, { box: [-5, 0, -5, 5, 13, 5], m: "air" }, { box: [-1, 0, 6, 1, 2, 6], m: "air" }] }] });
+      plans.push({ style, parts: [{ type: "sculpture", what: "boot house", shapes: [{ box: [-4, 0, -4, 4, 10, 4], m: "brown" }, { box: [-4, 0, 4, 4, 3, 9], m: "brown" }, { box: [-3, 0, -3, 3, 9, 3], m: "air" }, { box: [-1, 0, 4, 1, 2, 4], m: "air" }] }, { type: "tree" }] });
+    });
+    let rooms = 0, storeys = 0;
+    for (const raw of plans) {
+      const plan = cleanPlan(raw), noted = [], at = new Map();
+      for (const [x, y, z, state] of buildPlan(plan, { rooms: noted })) at.set(`${x},${y},${z}`, state);
+      const said = `${plan.style} ${plan.parts.map((p) => `${p.type}${p.floors ? `x${p.floors}` : ""}`).join("+")}`;
+      if (plan.parts.some((p) => ["house", "tower", "pagoda", "dome", "pyramid", "castle", "atrium"].includes(p.type))) assert(noted.length, `${said}: no rooms`);
+      // A floor under every column of every room: a block, not the ground, not water, and not air.
+      for (const room of noted) {
+        rooms += 1;
+        for (let x = room.x0; x <= room.x1; x += 1) for (let z = room.z0; z <= room.z1; z += 1) {
+          const floor = at.get(`${x},${room.y},${z}`);
+          // Open only over the flight of stairs or the ladder that comes up there.
+          const well = !floor && [1, 2, 3].some((down) => /_stairs|^ladder/.test(at.get(`${x},${room.y - down},${z}`) ?? ""));
+          assert(well || (floor && !GROUND.test(name(floor)) && !/water|lava/.test(floor)), `${said}: the ${room.kind} at ${x},${room.y},${z} stands on ${floor ?? "air"}`);
+        }
+      }
+      // A storey over another, in the same building, is reached by stairs or a ladder between them.
+      const buildings = new Map();
+      for (const room of noted.filter((one) => one.kind !== "sculpture")) { const key = `${room.x0 + room.x1},${room.z0 + room.z1}`; if (!buildings.has(key)) buildings.set(key, []); buildings.get(key).push(room); }
+      for (const list of buildings.values()) {
+        list.sort((a, b) => a.y - b.y);
+        for (let k = 1; k < list.length; k += 1) {
+          const low = list[k - 1], high = list[k];
+          if (high.y === low.y) continue;
+          storeys += 1;
+          let way = false;
+          for (let x = Math.min(low.x0, high.x0) - 1; x <= Math.max(low.x1, high.x1) + 1 && !way; x += 1) for (let z = Math.min(low.z0, high.z0) - 1; z <= Math.max(low.z1, high.z1) + 1 && !way; z += 1) for (let y = low.y + 1; y <= high.y && !way; y += 1) way = /_stairs|^ladder/.test(at.get(`${x},${y},${z}`) ?? "");
+          assert(way, `${said}: no way up from the ${low.kind} at ${low.y} to the one at ${high.y}`);
+        }
+      }
+      // A sculpture with storeys has a ladder.
+      const sculpted = noted.filter((one) => one.kind === "sculpture");
+      if (new Set(sculpted.map((one) => one.y)).size > 1) assert([...at.values()].some((state) => /^ladder/.test(state ?? "")), `${said}: storeys without a ladder`);
+      if (/glass tower/.test(JSON.stringify(raw))) assert(new Set(sculpted.map((one) => one.y)).size >= 3, `${said}: a glass tower of three storeys`);
+    }
+    assert(rooms > 1000 && storeys > 200, `${rooms} rooms, ${storeys} storeys`);
+  },
+  async "a build made by hand is kept within its limits, of known blocks, and watched as AI builds are"() {
+    // The catalogue: every name once, in five tabs, found by Russian and English words alike.
+    assert.equal(CATALOG.size, BLOCKS.length, "no name twice");
+    assert(BLOCKS.length > 1000);
+    assert.deepEqual([...new Set(BLOCKS.map(({ tab }) => tab))].sort(), ["building", "colors", "furniture", "nature", "useful"]);
+    assert(BLOCKS.every(({ en, ru }) => en && ru && !/[а-яё]/i.test(en)), "the English name has no Cyrillic");
+    assert.equal(BLOCKS.find(({ name }) => name === "oak_stairs").ru, "Дубовые ступени");
+    assert.equal(BLOCKS.find(({ name }) => name === "white_wool").ru, "Белая шерсть");
+    assert(searchBlocks("дубов ступ").some(({ name }) => name === "oak_stairs") && searchBlocks("oak stairs").some(({ name }) => name === "oak_stairs"));
+    assert(![...CATALOG].some((name) => /^(wa_post_github|stand_\w+)$|genesis/.test(name)), "the projects' own things are not for building");
+    // The compact form: the whole plot, back as it was.
+    const cells = new Array(CELLS).fill(null);
+    for (let x = 0; x < VOLUME.w; x += 1) for (let z = 0; z < VOLUME.d; z += 1) cells[cellOf(x, -1, z)] = "smooth_stone";
+    cells[cellOf(3, 0, 4)] = "oak_stairs[facing=east,half=bottom]"; cells[cellOf(3, 1, 4)] = "glass"; cells[cellOf(VOLUME.w - 1, VOLUME.h - 2, VOLUME.d - 1)] = "lantern";
+    const hand = pack(cells);
+    assert.deepEqual(unpack(hand).cells, cells);
+    assert.deepEqual(placeOf(cellOf(3, 1, 4)), [3, 1, 4]);
+    assert.equal(cellOf(VOLUME.w, 0, 0), -1); assert.equal(cellOf(0, -2, 0), -1);
+    assert(JSON.stringify(hand).length < 400, "a plain plot is a few hundred letters");
+    assert.equal(unpack({ ...hand, runs: hand.runs.replace(/\.[^.]*$/, "") }).error, "shape", "one cell short");
+    assert.equal(unpack({ ...hand, runs: `${hand.runs}.0` }).error, "shape", "one cell more");
+    assert.equal(unpack({ ...hand, palette: [...hand.palette, ...Array(HAND.palette).fill("stone")] }).error, "big");
+    assert.equal(unpack({ ...hand, palette: ["stone[facing=<b>]", ...hand.palette.slice(1)] }).error, "shape");
+    assert.equal(unpack({ ...hand, palette: ["command_block", ...hand.palette.slice(1)] }, CATALOG).error, "block");
+    assert.equal(unpack(hand, CATALOG).error, undefined);
+    assert.match(sketchBlocks(unpack(hand).cells.flatMap((state, i) => (state ? [[...placeOf(i), state]] : []))), /^<svg/);
+    // Kept: sorted by its title, in the gallery as one more build, said to the owner with buttons, and not for a while.
+    const ai = (word) => ({ async run(model, { messages }) { return says(messages[0].content === SORTING ? word : "{}")(); } });
+    const env = { AI: ai("ok"), DB: database() }, visit = "h".repeat(20);
+    await telegram(async (sent) => {
+      const ok = await call({ ...env, TELEGRAM_TOKEN: TOKEN, TELEGRAM_CHAT: "1" }, post("/api/builds/hand", { title: "  Мой  дом ", hand, visit }));
+      assert.deepEqual(await ok.json(), { id: 1, adult: false });
+      assert.equal(sent.length, 1); assert.match(sent[0][1].text, /ручная постройка в общей галерее/); assert.match(sent[0][1].text, /«Мой дом»/);
+      assert.deepEqual(sent[0][1].reply_markup.inline_keyboard[0].map(({ text }) => text), ["Убрать", "В 18+"]);
+    });
+    const list = await (await call(env, new Request("https://akasymov.com/api/builds?page=0"))).json();
+    assert.deepEqual(list.builds.map(({ id, prompts, hand: byHand }) => [id, prompts, byHand]), [[1, ["Мой дом"], true]]);
+    const one = await (await call(env, new Request("https://akasymov.com/api/builds/1"))).json();
+    assert.deepEqual(unpack(one.plan.hand).cells, cells, "the blocks come back as they went");
+    for (const [body, status, error] of [
+      [{ hand, visit }, 400, "no title"], [{ title: "x", hand: { ...hand, v: 2 } }, 400, "shape"], [{ title: "x", hand: { ...hand, palette: ["bedrock_but_not", ...hand.palette.slice(1)] } }, 400, "block"],
+      [{ title: "x", hand: pack(cells.map((state, i) => (i < VOLUME.w * VOLUME.d ? state : null))) }, 400, "empty"]
+    ]) {
+      const answer = await call(env, post("/api/builds/hand", body));
+      assert.equal(answer.status, status); assert.equal((await answer.json()).error, error);
+    }
+    assert.equal((await call(env, post("/api/builds/hand", JSON.stringify({ title: "x", hand: { ...hand, runs: "0.".repeat(140000) } })))).status, 400, "too long a body is not read");
+    assert.equal((await call(env, post("/api/builds/hand", { title: "x", hand }, { Origin: "https://evil.example" }))).status, 403);
+    // Its title is sorted: adult goes to the 18+ tab, refused is not kept, and neither is a title no one should read.
+    assert.deepEqual(await (await call({ ...env, AI: ai("adult") }, post("/api/builds/hand", { title: "дом", hand }))).json(), { id: 2, adult: true });
+    assert.equal((await call({ ...env, AI: ai("refused") }, post("/api/builds/hand", { title: "дом", hand }))).status, 403);
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds.map(({ id }) => id), [2]);
+    // Taken down by the owner: in no list, not to be opened.
+    await hideBuilds(env, [1]);
+    assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?page=0"))).json()).builds, []);
+    assert.equal((await call(env, new Request("https://akasymov.com/api/builds/1"))).status, 404);
+    // A day of one visit has room for ten.
+    for (let i = 0; i < 9; i += 1) assert.equal((await call(env, post("/api/builds/hand", { title: `дом ${i}`, hand, visit }))).status, 200);
+    const over = await call(env, post("/api/builds/hand", { title: "ещё", hand, visit }));
+    assert.equal(over.status, 429); assert.equal((await over.json()).error, "today");
+  },
+
   "the picture knows the colour of every block the builder places"() {
     const unknown = [...new Set(buildStates().filter((state) => !colourKnown(state)))];
     assert.deepEqual(unknown, []);
@@ -1477,7 +1598,7 @@ const tests = {
     for (const one of samples) for (const style of ["japanese", "dark", "ice", "modern"]) for (const parts of [[one, { type: "lanterns" }], [{ type: "house" }, one]]) {
       const blocks = buildPlan(cleanPlan({ style, parts }));
       assert(blocks.length > 300, `${one.what} ${style}`);
-      assert(blocks.every(([x, y, z]) => x >= 0 && x < 22 && z >= 0 && z < 22 && y >= -4 && y < 24), `${one.what} ${style} out of the plot`);
+      assert(blocks.every(([x, y, z]) => x >= 0 && x < PLOT.w && z >= 0 && z < PLOT.d && y >= -4 && y < PLOT.h), `${one.what} ${style} out of the plot`);
       for (const [, , , state] of blocks) if (state) assert(known.has(state), `${one.what} ${style}: ${state}`);
     }
   }

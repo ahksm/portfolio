@@ -4,7 +4,9 @@
 // every state they may use is asked for here, so that the world knows it.
 import { blend, chance } from "../map-lib.mjs";
 import { BUILDS } from "../../src/places.js";
+import { readFileSync } from "node:fs";
 import { states } from "../../src/builder.js";
+import { BLOCKS, FURNITURE_NAMES, WALLED } from "../../src/creative.js";
 
 const ROCK = blend({ stone: 5, andesite: 2, tuff: 2, cobblestone: 1 }, 93);
 
@@ -45,6 +47,7 @@ export default function builds(map) {
   for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) {
     const edge = x === x0 || x === x1 || z === z0 || z === z1, grid = (x - x0) % 7 === 0 || (z - z0) % 7 === 0;
     map.set(x, y, z, (x === x0 || x === x1) && (z === z0 || z === z1) ? "chiseled_stone_bricks" : edge ? "stone_bricks" : grid ? "polished_andesite" : paving(x, y, z));
+    map.sweep(x, z); // the snow of the season would be a layer in the way of every block put by hand
     for (let yy = y + 1; yy <= y + BUILDS.size[1]; yy += 1) if (map.name(x, yy, z)) map.set(x, yy, z, null);
   }
   for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z) || /grass_block|stone|andesite|tuff|dirt/.test(map.name(x, y, z))) {
@@ -64,8 +67,36 @@ export default function builds(map) {
   for (const z of [za - 1, zb + 1]) { for (let yy = ya - 1; yy <= ya + height; yy += 1) map.set(wx, yy, z, "dark_oak_log"); map.set(wx, ya + height + 1, z, "lantern"); }
   for (let z = za; z <= zb; z += 1) { map.set(wx, ya + height, z, "dark_oak_slab[type=bottom]"); map.set(wx, ya - 1, z, "stone_bricks"); }
 
-  // Every block a build may use.
+  // Every block a build may use, and every block of the catalogue in the ways a hand puts it.
   const all = states();
   map.need(...all);
-  console.log(`  the builder's plot, ${all.length} states for its builds`);
+  const hand = [...BLOCKS.map(({ name }) => name), ...Object.values(WALLED)].flatMap(ways);
+  map.later(...hand);
+  console.log(`  the builder's plot, ${all.length} states for its builds, ${hand.length} for building by hand`);
+}
+
+// The states of a block a hand may put (src/features/creative.js): turned four ways, top or bottom, along any axis, the
+// two halves of a door, on a floor, a wall or a ceiling (buttons, levers), rails both ways; fences, panes and walls joined
+// to any of their four sides. The rest as a block is first placed.
+const TURNED = ["north", "east", "south", "west"];
+const SIDES = [...Array(16).keys()].map((bits) => TURNED.map((side, i) => [side, (bits >> i) & 1]));
+function ways(name) {
+  if (FURNITURE_NAMES.has(name)) return TURNED.map((facing) => `${name}[facing=${facing}]`);
+  const { variants, multipart } = JSON.parse(readFileSync(`assets/minecraft/blockstates/${name}.json`, "utf8"));
+  const values = {};
+  const note = (key, value) => { for (const one of String(value).split("|")) (values[key] ??= new Set()).add(one); };
+  if (variants) for (const key of Object.keys(variants)) for (const pair of key.split(",").filter(Boolean)) note(...pair.split("="));
+  else for (const part of multipart) for (const when of [part.when?.OR ?? part.when ?? {}].flat()) for (const [key, value] of Object.entries(when)) note(key, value);
+  if (/(fence|_pane|_bars|_wall)$/.test(name) && values.north) {
+    const on = values.north.has("low") ? "low" : "true", off = values.north.has("none") ? "none" : "false";
+    return SIDES.map((sides) => `${name}[${[...sides.map(([side, joined]) => `${side}=${joined ? on : off}`), ...(values.up ? ["up=true"] : [])].join(",")}]`);
+  }
+  const KEPT = { facing: null, half: null, axis: null, hanging: null, face: null, type: ["bottom", "top"], shape: ["north_south", "east_west"] };
+  let list = [[]];
+  for (const [key, keep] of Object.entries(KEPT)) {
+    if (!values[key]) continue;
+    const pick = [...values[key]].filter((value) => !keep || keep.includes(value));
+    if (pick.length > 1) list = list.flatMap((props) => pick.map((value) => [...props, `${key}=${value}`]));
+  }
+  return list.map((props) => (props.length ? `${name}[${props.join(",")}]` : name));
 }

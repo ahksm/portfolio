@@ -586,7 +586,7 @@ export function creative(game) {
   function keepSoon() { window.clearTimeout(keeping); keeping = window.setTimeout(() => { keeping = 0; (window.requestIdleCallback ?? ((fn) => fn()))(keep); }, 1500); }
   window.addEventListener("pagehide", () => { if (keeping) keep(); }); // a tab closed right after a change
   function keep() {
-    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), hand: pack(cells()), saved, shown })); } catch { /* private mode, or full */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), hand: pack(cells()), saved, shown, changed })); } catch { /* private mode, or full */ }
   }
   function forget() { window.clearTimeout(keeping); keeping = 0; try { localStorage.removeItem(KEY); } catch { /* private mode */ } }
   /** Puts a whole plot of blocks where the plot is, over whatever stands there. */
@@ -602,8 +602,9 @@ export function creative(game) {
     const list = kept && Date.now() - kept.at < KEEP ? unpack(kept.hand).cells : null;
     if (!list) return false;
     blocksReady().finally(() => lay(list)); // the blocks of the kept plot may be among those that come later
-    ({ saved = null, shown = null } = kept);
-    changed = true;
+    ({ saved = null, shown = null, changed = true } = kept);
+    // A build from the gallery, not touched since: if the owner has taken it down meanwhile, it goes from here too.
+    if (!changed && shown && saved === shown) call(`/api/builds/${shown}`).then((answer) => { if (answer?.status === 404 && !changed) { builder.reset(); done.length = undone.length = 0; } });
     return true;
   }
   /** A build made by hand from the gallery: { id, prompts, plan: { hand } }. */
@@ -629,7 +630,7 @@ export function creative(game) {
         const base = before.has(key) ? before.get(key) : world.stateName(builder.emptyAt(at));
         if (now !== base) carry.push({ at, to: now });
       }
-    } else if (source !== "hand") { changed = false; saved = null; shown = null; done.length = undone.length = 0; forget(); }
+    } else if (source !== "restore") { changed = false; saved = null; shown = null; done.length = undone.length = 0; forget(); }
     lastPlan = plan;
   });
   game.on("plot shown", ({ source }) => {

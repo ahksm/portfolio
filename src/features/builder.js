@@ -4,7 +4,7 @@
 // gallery: a board beside the plot and a screen, with a tab of its own for builds asked for by adults.
 //   game.builder: { show(plan, { instant }), clear(), ask(text), open(), restore() }; the last build of a visitor is kept in localStorage
 //   For building by hand (src/features/creative.js): put(list), emptyAt(cell), cellsOf(plan), reset(); every show says
-//   game.emit("plot", { plan, source }) before the blocks change and "plot shown" after (source: "ask" for a new answer).
+//   game.emit("plot", { plan, source }) before the blocks change and "plot shown" after (source: "ask" for a new answer, "restore" after a reload).
 import { adult } from "../adult.js";
 import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
@@ -240,7 +240,7 @@ export function builder(game) {
     const mine = kept.plan ? clean(kept.plan) : null;
     Object.assign(state, { prompts: mine ? kept.prompts ?? [] : [], plan: mine, ticket: mine ? kept.ticket ?? null : null, parent: kept.parent ?? null, model: kept.model ?? null, saved: kept.saved ?? null, adult: Boolean(kept.adult), shown: kept.shown ?? null });
     standing = plan;
-    show(plan, { instant: true });
+    show(plan, { instant: true, source: "restore" });
     // A build from the gallery, not changed since: if the owner has taken it down meanwhile, it goes from here too.
     if (state.shown && !state.ticket) gone(state.shown);
     return true;

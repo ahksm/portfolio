@@ -443,11 +443,15 @@ const ORDER = {
 };
 const place = ({ name, tab }) => { const i = (ORDER[tab] ?? []).findIndex((test) => test.test(name)); return TABS.indexOf(tab) * 100 + (i < 0 ? 99 : i); };
 
-/** Every block of the catalogue, in its order: { name, tab, en, ru, words } (words: what a search looks in). */
+/** Every block of the catalogue, in its order: { name, tab, en, ru, words } (words: what a search looks in). The words are
+ *  made when somebody reads them: the Worker needs only the names, and pays for this file at every start. */
 export const BLOCKS = [...VANILLA, ...FURNITURE, ...OWN].map((name) => {
-  const furniture = FURNISHED.has(name), en = english(name, furniture), ru = russian(name, furniture);
-  return { name, tab: tabOf(name), en, ru, words: `${name.replace(/_/g, " ")} ${en} ${ru}`.toLowerCase().replace(/ё/g, "е") };
-}).sort((a, b) => place(a) - place(b));
+  const furniture = FURNISHED.has(name), made = {}, once = (key, make) => ({ enumerable: true, get: () => (made[key] ??= make()) }), one = { name, tab: tabOf(name) };
+  return Object.defineProperties(one, {
+    en: once("en", () => english(name, furniture)), ru: once("ru", () => russian(name, furniture)),
+    words: once("words", () => `${name.replace(/_/g, " ")} ${one.en} ${one.ru}`.toLowerCase().replace(/ё/g, "е"))
+  });
+}).map((one) => [place(one), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
 export const NAMES = new Set(BLOCKS.map(({ name }) => name));
 export const FURNITURE_NAMES = FURNISHED;
 // A torch, a sign or a banner put on the side of a block is another block of the game, turned away from that side.

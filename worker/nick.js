@@ -115,13 +115,17 @@ async function ask(env, model, messages) {
   return { rated, by: NAMES[model] };
 }
 
-// The own model has a few seconds before the cloud is asked; the visitor waits at most LIMIT for an answer.
-const PATIENCE = 3000, LIMIT = 8000;
+// The own model has OWN ms alone before the cloud is asked (a line that is down fails at once); the cloud models PATIENCE
+// each; the visitor waits at most LIMIT for an answer.
+const OWN = 8000, PATIENCE = 3000, LIMIT = 12000;
 
-/** env: { AI, OWN }. -> { rated, by, said? }: by is the model that answered ("own", "qwen", "gemma"), or "words" when none has; said: what the model said. */
-export async function classify(env, name, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
+/**
+ * env: { AI, OWN }. -> { rated, by, said? }: by is the model that answered ("own", "qwen", "gemma"), or "words" when none has; said: what the model said.
+ * own: ms the own model has alone. A name nobody waits for goes with { qwen: false, gemma: false } (worker/players.js).
+ */
+export async function classify(env, name, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT, own = OWN } = {}) {
   try {
-    const { rated, by } = await first(env, (model) => ask(env, model, question(name)), { qwen: qwen && Boolean(env.AI), gemma: gemma && Boolean(env.AI), patience, limit });
+    const { rated, by } = await first(env, (model) => ask(env, model, question(name)), { qwen: qwen && Boolean(env.AI), gemma: gemma && Boolean(env.AI), patience, limit, own });
     return { rated: stricter(rated, listed(name, { sure: true })), by, said: rated };
   } catch (error) {
     const why = error.errors ? error.errors.map((e) => e.message).join("; ") : error.message;

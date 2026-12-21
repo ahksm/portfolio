@@ -87,7 +87,7 @@ export function villagers(game) {
     const opens = () => { window.clearTimeout(opening); opening = 0; if (game.gui.screen) return; if (who.title) game.open("contact"); else game.open("projects", project); };
     mob.touchable({
       label: () => called(settings.lang),
-      tag: { en: called("en"), ru: called("ru") }, range: 16,
+      tag: { en: called("en"), ru: called("ru") }, range: 9, // only near: from across the plaza the names of all of them floated over the street at once
       use() {
         if (opening && asked === project) { opens(); return; } // a second click does not wait for the line
         asked = project;

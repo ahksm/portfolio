@@ -6,7 +6,7 @@ import { metered, sweepBudget } from "./budget.js";
 import { collect, complete } from "./github.js";
 import { music, pages as musicPages } from "./music.js";
 import { name, score, scores, tidy } from "./players.js";
-import { OwnModel, line } from "./own.js";
+import { OwnModel, line, watchLine } from "./own.js";
 import { pictures, pages as picturePages, sweep as sweepPictures } from "./pictures.js";
 import { pages as pictureList } from "./pictures-admin.js";
 import { playlist, refresh } from "./playlist.js";
@@ -93,8 +93,10 @@ export default {
     return new Response(page.body, { status: page.status, headers });
   },
   scheduled(controller, env, ctx) {
-    // The playlist, for the boards of the music room and the order of the owner's recordings (worker/playlist.js).
-    if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env)); return; }
+    // The playlist, for the boards of the music room and the order of the owner's recordings (worker/playlist.js). Apart
+    // from that, a look at the line to the owner's computer: a message to him when it has been gone for 10 minutes, and
+    // when it is back (worker/own.js).
+    if (controller.cron === PLAYLIST_CRON) { ctx.waitUntil(refresh(env)); ctx.waitUntil(watchLine(env, ctx)); return; }
     ctx.waitUntil(Promise.all([forget(env), tidy(env), sweep(env), sweepBuilds(env), sweepPictures(env), sweepBudget(env)]));
   }
 };

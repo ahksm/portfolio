@@ -16,7 +16,7 @@ const BOTS = /bot\b|crawl|spider|slurp|preview|headless|lighthouse|facebookexter
 
 // What a page may say. Everything else is dropped, so that nobody can write into the owner's Telegram.
 const SECTIONS = { about: "обо мне", projects: "проекты", experience: "опыт", skills: "навыки", contact: "контакты", github: "GitHub" };
-const GAMES = { parkour: "паркур", dropper: "дроппер", tntrun: "TNT Run", range: "тир", lucky: "лаки-блоки", portal: "портал в старый Майнкрафт" };
+const GAMES = { parkour: "паркур", dropper: "дроппер", tntrun: "TNT Run", range: "тир", lucky: "лаки-блоки" };
 const PROJECTS = Object.fromEntries(portfolio.projects.map(({ slug, title }) => [slug, title.ru ?? title]));
 const LINKS = new Set([...portfolio.projects.map(({ live }) => live), ...Object.values(portfolio.links ?? {}), portfolio.resume].filter((href) => typeof href === "string"));
 const known = (list, names) => (Array.isArray(list) ? [...new Set(list.filter((id) => typeof id === "string" && Object.hasOwn(names, id)))] : []);

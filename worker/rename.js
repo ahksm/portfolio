@@ -1,37 +1,41 @@
 // The owner changes a visitor's nickname: with the button "Сменить ник" under the message about a visit, or from the list
-// of recent nicknames (/admin/players, a button under every such message). The new name obeys the rules of a name a
-// visitor picks (players.js), and the old one cannot be taken again. A name is kept in players (the tables of results
+// of recent nicknames (/admin/players, a button under every such message). The owner's word is enough: any name of up
+// to MOST characters (spaces, any letters, emoji), even a reserved, a taken-away or a rude one; only another player's
+// name is refused, or the tables of results would mix the two up. The old name cannot be taken again by a visitor. A name is kept in players (the tables of results
 // read it from there), in visits and in the suggestions for the watchlist; the server's cookie holds only the key. The
 // visitor's page asks about once a minute and takes the new name with a notice (src/who.js).
 // The AI looks at a name the owner gives as at any other (worker/nick.js); the list shows what it has said of each, and
 // /admin/nicks asks it about the names from before it was there.
 import { escape, form, link, tables, when } from "./admin.js";
-import { RENAMES, absent, fold, rate, rating, removed, shown, wrong } from "./players.js";
+import { RENAMES, absent, fold, rate, rating, shown } from "./players.js";
 import { retell } from "./visits.js";
+import { listed } from "./nick.js";
 
 const GAMES = { parkour: "паркур", dropper: "дроппер", tntrun: "TNT Run", range: "тир" };
+const MOST = 32;
 const WRONG = {
-  shape: "Нужно от 2 до 16 букв, цифр или _.",
-  reserved: "Этот ник занят сервером или уже был снят.",
-  rude: "ИИ не пропускает такой ник: оскорбление, ненависть или угроза.",
+  shape: `Нужен хотя бы один знак и не больше ${MOST}.`,
   taken: "Этот ник уже у другого игрока.",
   same: "Это и так его ник.",
   nobody: "Такого игрока больше нет: он удалил свой ник или давно не заходил."
 };
 
+// The name as it is kept: no invisible or direction-turning characters, single spaces, trimmed.
+export const tidy = (wanted) => String(wanted ?? "").normalize("NFC").replace(/[\p{Cc}\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/gu, " ").replace(/\s+/g, " ").trim();
+
 /** Gives player `id` a new name: { name, was, rated } or { error } (one of WRONG). */
 export async function rename(env, id, wanted, ctx) {
-  const name = String(wanted ?? "").trim(), error = wrong(name);
-  if (error) return { error };
+  const name = tidy(wanted);
+  if (!fold(name).trim() || [...name].length > MOST) return { error: "shape" };
   await Promise.all([tables(env, RENAMES), rating(env)]);
   const row = typeof id === "string" ? await env.DB.prepare("SELECT name FROM players WHERE id = ?").bind(id).first() : null;
   if (!row) return { error: "nobody" };
   if (row.name === name) return { error: "same" };
   const own = fold(name) === fold(row.name); // only the letters change: nothing is taken away
-  if (!own && await removed(env, name)) return { error: "reserved" };
   if (await env.DB.prepare("SELECT 1 FROM players WHERE same = ? AND id <> ?").bind(fold(name), id).first()) return { error: "taken" };
-  const rated = await rate(env, ctx, name);
-  if (rated === "refused") return { error: "rude" };
+  // The AI is still asked, for the tables: a name it would refuse is shown as one for adults (18+ only), never refused.
+  // When no model answers, the list of words decides, so nothing has to ask again later and overrule him.
+  const asked = (await rate(env, ctx, name).catch(() => null)) ?? listed(name), rated = asked === "refused" ? "adult" : asked;
   try {
     await env.DB.batch([
       env.DB.prepare("UPDATE players SET name = ?, same = ?, rated = ? WHERE id = ?").bind(name, fold(name), rated, id),
@@ -64,14 +68,14 @@ async function ask(env, signed, { error, value = "" } = {}) {
   const row = typeof signed.params.p === "string" ? await env.DB.prepare("SELECT p.id, p.name, p.seen, p.created, p.rated, n.model, (SELECT GROUP_CONCAT(game) FROM scores WHERE player = p.id) AS games FROM players p LEFT JOIN nicks n ON n.same = p.same WHERE p.id = ?").bind(signed.params.p).first() : null;
   if (!row) return { title: "Игрока нет", body: `<p class="card">${escape(WRONG.nobody)}</p>${await everyone(env, signed)}`, status: 404 };
   const facts = [`выбрал ник ${when(row.created)}`, `заходил ${when(row.seen)}`, games(row.games), mark(row) && `ИИ: ${mark(row)}`].filter(Boolean).join(" · ");
-  const field = `<label for="name">Новый ник</label><input id="name" name="name" required minlength="2" maxlength="16" pattern="[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ0-9_]{2,16}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${escape(value)}">`;
+  const field = `<label for="name">Новый ник</label><input id="name" name="name" required maxlength="${MOST * 2}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${escape(value)}">`;
   return {
     title: "Сменить ник",
     status: error ? 422 : 200,
     body: `<div class="card"><p>Сейчас: <b>${escape(row.name)}</b></p><p class="muted">${escape(facts)}</p></div>`
       + (error ? `<p class="bad">${escape(WRONG[error] ?? error)}</p>` : "")
       + form(signed, field, "Сменить ник")
-      + `<p class="muted">От 2 до 16 букв, цифр или _, правила те же, что у ника, который выбирает сам игрок. Старый ник больше никто не сможет взять.</p>`
+      + `<p class="muted">Любой ник до ${MOST} знаков: пробелы, любые буквы, эмодзи. Нельзя только ник другого игрока. Если ИИ сочтёт ник грубым, его увидят только в таблицах 18+. Старый ник игроки больше не смогут взять себе сами.</p>`
       + await everyone(env, signed)
   };
 }
@@ -114,9 +118,11 @@ export const pages = {
   nicks: {
     show: async (env, signed) => sorting(env, signed),
     async act(env, signed, data, ctx) {
-      await rating(env);
+      await Promise.all([rating(env), tables(env, RENAMES)]);
+      // A name the owner gave is his decision: the AI does not mark it again.
       const { results } = await env.DB.prepare(`SELECT p.id, p.name, p.rated FROM players p LEFT JOIN nicks n ON n.same = p.same
-        WHERE p.rated IS NULL OR n.model = 'words' ORDER BY p.seen DESC LIMIT ${BATCH}`).all();
+        WHERE (p.rated IS NULL OR n.model = 'words') AND NOT EXISTS (SELECT 1 FROM renames r WHERE r.player = p.id AND r.name = p.name)
+        ORDER BY p.seen DESC LIMIT ${BATCH}`).all();
       const before = await counts(env);
       for (const row of results) await rate(env, ctx, row.name, { player: row.id, was: row.rated, again: true });
       return sorting(env, signed, { done: results.length, before });

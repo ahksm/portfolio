@@ -48,7 +48,7 @@ const RULES = [
 // The places of WARPS as people call them, the first that fits; and the words that ask to be led or teleported there.
 const PLACES = [
   ["dropper", words("дроп+ер", "drop+er")], ["parkour", words("паркур", "parkou?r")], ["tntrun", words("tnt", "тнт", "динамит")],
-  ["range", words("тир[уеа]?" + E, "мишен", "tir" + E, "range", "target")], ["lucky", words("лаки", "lucky")], ["portal", words("портал", "2011", "старые текстур", "portal", "old textures")],
+  ["range", words("тир[уеа]?" + E, "мишен", "tir" + E, "range", "target")], ["lucky", words("лаки", "lucky")],
   ["commits", words("коммит", "комит", "гитхаб", "github", "commit", "kommit")], ["forge", words("кузн", "навык", "руд[аыуе]", "skill", "forge", "kuzn", "navyk")],
   ["mine", words("шахт", "вагонет", "опыт", "shaxt", "shakht", "vagonet", "mine" + E, "minecart", "cart" + E, "experience")],
   ["tower", words("башн", "контакт", "элитр", "bashn", "kontakt", "tower", "contact", "elytra")],
@@ -76,7 +76,7 @@ const LINES = {
     en: ["Strong. Swearing at a villager made of cubes, and losing.", "You're in someone else's world, talking like you paid for it.", "Noted. Date, signature, and the cats as witnesses.", "Swearing counted. Still no argument."]
   },
   place: { ru: ["Туда: /tp %s", "Это вот здесь: /tp %s"], en: ["That way: /tp %s", "Right here: /tp %s"] },
-  lead: { ru: ["Летите за мной: %s.", "Показываю дорогу: %s."], en: ["Follow me: %s.", "This way: %s."] },
+  lead: { ru: ["Идите за мной: %s.", "Показываю дорогу: %s."], en: ["Follow me: %s.", "This way: %s."] },
   shown: { ru: ["Тихоня покажет дорогу: %s."], en: ["The allay will show you the way: %s."] },
   tp: { ru: ["Переношу: %s.", "Телепорт: %s."], en: ["Sending you there: %s.", "Teleport: %s."] },
   here: { ru: ["Вы %s."], en: ["You are %s."] },

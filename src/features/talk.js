@@ -6,7 +6,6 @@ import { pick } from "../lang.js";
 import { settings } from "../settings.js";
 import { OWNER } from "../places.js";
 import { plain } from "./plain.js";
-import { speak } from "../speech.js";
 
 const TEXT = {
   notice: { en: "The villagers are played by an AI, so they can get things wrong. akasymov can read these chats.", ru: "За жителей отвечает ИИ, он может ошибаться. Переписку видит akasymov." },
@@ -61,8 +60,6 @@ export function talk(game) {
         // What it has done stays in the talk, so that the next answer knows of it.
         talk.push({ me: false, text: answer + deeds.map((deed) => ` [${deed.join(" ")}]`).join("") });
         gui.chat(`<${name}> `, ...parts(answer));
-        // The allay is the guide that speaks aloud (companion.js), so its written answers are spoken too.
-        if (who.id === "allay" && settings.voice !== "off" && !gui.screen) speak(answer, { audio: game.audio });
         who.mob?.answer?.();
         const place = who.id === "allay" && answer.match(/\/tp ([a-z]+)/); // it does not only talk about a place, it flies there
         if (place) game.companion.follow(place[1]);

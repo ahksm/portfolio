@@ -1,7 +1,7 @@
 // What src/features/ needs from the map: levers for the lamps, and blocks that stand nowhere yet.
 import { old } from "../north.mjs";
 
-const { MINE, NOTICES } = old;
+const { MINE } = old;
 
 export default function mechanics(map) {
   // A lever by the door of every house with lamps: coffee machines, the stage of the club, the closed shop.
@@ -10,16 +10,9 @@ export default function mechanics(map) {
   // Rails lie on something; where the line comes up on the plaza two of them did not.
   for (const [x, y, z] of MINE.path) if (!map.name(x, y - 1, z)) { map.set(x, y - 1, z, "spruce_planks"); console.log(`  a board under the rail at ${x}, ${y}, ${z}`); }
 
-  // Two signs by the hole in the plaza; src/features/signs.js writes on them.
+  // A sign on a post, for the memories of 86-nostalgia.mjs; src/features/memories.js writes on them.
   const all = (from, to) => ({ from, to, faces: Object.fromEntries(["down", "up", "north", "south", "west", "east"].map((side) => [side, { texture: "#wood" }])) });
   map.define("notice_sign", { textures: { wood: "block/spruce_planks" }, elements: [all([7.3, 0, 7.3], [8.7, 9.3, 8.7]), all([0, 9.3, 7.3], [16, 17.3, 8.7])] });
-  for (const [x, y, z, facing] of NOTICES) map.set(x, y, z, `notice_sign[facing=${facing}]`);
-
-  // Whoever falls into the hole should reach the lake: a frame over the rails stood in the way.
-  map.fill([-12, 18, 14], [-10, 23, 14], (x, y, z) => (/^(spruce_(fence|planks|slab)|stripped_spruce_log)/.test(map.name(x, y, z) ?? "") && !(x === -11 && y < 20) ? null : undefined));
-  map.set(-10, 22, 15, null); // its torch
-  const [[hx, , hz], [gx, , gz]] = MINE.hole;
-  map.fill([hx, 5, hz], [gx, 48, gz], (x, y, z) => { const name = map.name(x, y, z); if (name) console.log(`  out of the way of the hole: ${name} at ${x}, ${y}, ${z}`); return name ? null : undefined; });
 
   // Ores of the forge and of the wall of commits, and what is left of a mined one.
   map.need("deepslate", "deepslate_coal_ore", "deepslate_iron_ore", "deepslate_gold_ore", "deepslate_emerald_ore", "deepslate_diamond_ore", "deepslate_redstone_ore", "bedrock");

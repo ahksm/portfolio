@@ -1,7 +1,6 @@
 // The crust under the plaza was one block thick and full of gaps into the cavities of the hills. The gaps get a
 // ceiling; the real ways in and out stay open. Under all of it the cave gets a vault of its own.
 import { AROUND, domeAt, key, rideCells, vaultOver } from "../cave.mjs";
-import { old } from "../north.mjs";
 
 const THIN = /fence|_gate$|_wall$|_door$|trapdoor|torch|_pane$|bars$|^potted|flower_pot|carpet|lantern$|rail$|button|lever|candle|chain|rod$|head$|lichen|ladder|vine|cobweb|leaves$|grass$|tulip|poppy|dandelion|bluet|daisy|mushroom|fern|bush|allium|orchid|cornflower|water|^snow$|^bulb|icicle|sign/;
 const OPEN = [[-12, 8, -4, 16], [2, 11, 5, 14], [-3, 37, 1, 41], [5, 21, 11, 26], [27, -18, 43, -7], [20, -4, 34, 15]]; // [x0, z0, x1, z1]
@@ -39,7 +38,7 @@ function vault(map) {
   // The room with the portal and the stairs to it are no cave: the skin goes around them.
   const ROOMS = [[[-7, 45, 9], [5, 48, 14]], [[-6, 45, 14], [-4, 50, 17]]];
   const inRoom = ([x, y, z]) => ROOMS.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
-  const { MINE } = old, seen = new Set(["0,10,-10"]), queue = [[0, 10, -10]];
+  const seen = new Set(["0,10,-10"]), queue = [[0, 10, -10]];
   const soft = (name) => !name || (THIN.test(name) && !/^(water|sea_lantern)$/.test(name));
   for (const [x, y, z] of queue) for (const [a, b, c] of AROUND) {
     const t = [x + a, y + b, z + c], k = key(...t);
@@ -47,8 +46,8 @@ function vault(map) {
     if (Math.abs(t[0]) > 53 || Math.abs(t[2]) > 53) throw new Error(`the mine is open to the outside near ${k}`);
     seen.add(k); queue.push(t);
   }
-  const top = vaultOver(seen), ride = rideCells(), [[hx, , hz], [gx, , gz]] = MINE.hole;
-  const open = ([x, y, z]) => y <= top(x, z) || inRoom([x, y, z]) || ride.has(key(x, y, z)) || (x >= hx && x <= gx && z >= hz && z <= gz);
+  const top = vaultOver(seen), ride = rideCells();
+  const open = ([x, y, z]) => y <= top(x, z) || inRoom([x, y, z]) || ride.has(key(x, y, z));
   let put = 0;
   for (const t of queue) {
     if (open(t) || map.name(...t)) continue;

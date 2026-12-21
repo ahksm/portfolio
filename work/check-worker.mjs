@@ -15,7 +15,7 @@ import { APIS, FRESH, RETRY, cover, newest, slim, stored } from "../worker/playl
 import { PLAYLIST_CRON } from "../worker/index.js";
 import { INSULTS, SWEARS, conversation, place, prompt, reply, rough, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
-import { ALERT_AFTER, OwnModel, WAIT, WARM, notice, own as ownLine } from "../worker/own.js";
+import { ALERT_AFTER, OwnModel, WAIT, WARM, notice, own as ownLine, paint, painting } from "../worker/own.js";
 import { clean } from "../worker/watch.js";
 import { requests } from "../worker/builds.js";
 import { known as colourKnown, sketch } from "../src/sketch.js";
@@ -361,6 +361,28 @@ const tests = {
     assert.deepEqual(pc.got.map(({ kind, wait }) => [kind, wait]), [["talk", WAIT.talk]]); assert.equal(pc.got[0].messages[0].role, "system");
     await quick(50); assert.deepEqual(AI.calls, []);
     assert.equal(env.DB.db.prepare("SELECT model FROM talks").get().model, "own");
+  },
+  async "a second line paints: pictures go to it, talk stays on the talk line, and neither closes the other"() {
+    const { model, connect, ask, ctx } = lineObject(), picture = Buffer.from(JPEG).toString("base64");
+    const talk = connect({ answer: () => "Привет." });
+    assert.equal((await ask({ kind: "paint", wait: 2000, messages: [], draw: { prompt: "a fox", width: 768, height: 768 } })).status, 503, "no painting line yet");
+    const painter = connect();
+    painter.attachment = { ...painter.attachment, role: "paint" };
+    painter.send = function (data) { const said = JSON.parse(data); this.got.push(said); model.webSocketMessage(this, JSON.stringify({ id: said.id, image: picture, type: "image/jpeg" })); };
+    const drawn = await paint({ OWN_KEY: "k" }, ctx)("a fox", 768);
+    assert.deepEqual([drawn.type, [...drawn.bytes]], ["image/jpeg", [...JPEG]]);
+    assert.deepEqual(painter.got.map(({ kind, draw, messages }) => [kind, draw, messages]), [["paint", { prompt: "a fox", width: 768, height: 768 }, undefined]]);
+    const said = await ask({ kind: "talk", wait: 2000, messages: [{ role: "user", content: "привет" }] });
+    assert.deepEqual([said.status, await said.text(), talk.got.length, painter.got.length], [200, "Привет.", 1, 1]);
+    assert.equal(await painting({ OWN_KEY: "k" }, ctx), true);
+    // A painter that sends text, or a picture of an unknown type, gives no picture; the talk line never answers a picture.
+    painter.send = function (data) { const asked = JSON.parse(data); model.webSocketMessage(this, JSON.stringify({ id: asked.id, image: "AAAA", type: "text/html" })); };
+    assert.equal(await paint({ OWN_KEY: "k" }, ctx)("a fox", 768), null);
+    talk.send = function (data) { const asked = JSON.parse(data); if (asked.id) model.webSocketMessage(this, JSON.stringify({ id: asked.id, image: picture, type: "image/jpeg" })); };
+    assert.equal((await ask({ kind: "talk", wait: 1000, messages: [{ role: "user", content: "x" }] })).status, 504);
+    // A new painting line closes only the old painting line; the talk line stays.
+    await model.fetch(new Request("https://akasymov.com/api/own?role=paint", { headers: { Upgrade: "websocket" } })).catch(() => null);
+    assert.deepEqual([painter.closed?.[1], talk.closed], ["another line", null]);
   },
   async "the object counts a line only while it is heard, and nobody waits for a line that has gone"() {
     const now = Date.now(), messages = [{ role: "user", content: "привет" }];
@@ -1391,6 +1413,16 @@ const tests = {
       const closed = { ...full, AI: painters() };
       assert.deepEqual(await (await call(closed, post("/api/pictures", { prompt: "кот", visit: "c".repeat(20) }))).json(), { error: "today", until: tomorrow() });
       assert.deepEqual(closed.AI.calls, []);
+      // ...unless the owner's computer paints: then the day's share does not stop a picture, and Workers AI is not asked at all.
+      const sides = [], athome = { ...full, AI: painters(), IMAGES: images(), OWN_MODEL: async () => "ok | a cat on a roof", OWN_PAINTER: async (prompt, side) => { sides.push([prompt, side]); return { bytes: new Uint8Array(JPEG), type: "image/jpeg" }; } };
+      const drawnHome = await call(athome, post("/api/pictures", { prompt: "кот", visit: "d".repeat(20) }));
+      assert.equal(drawnHome.status, 200);
+      assert.deepEqual([athome.AI.calls, sides], [[], [["a cat on a roof", 768]]]);
+      assert.equal(full.DB.db.prepare("SELECT model FROM pictures ORDER BY id DESC").get().model, "own");
+      // A computer that fails to paint on a closed day: the visitor is told the day is over, the cloud is still not asked.
+      const broken = { ...athome, AI: painters(), OWN_PAINTER: async () => null };
+      assert.equal((await call(broken, post("/api/pictures", { prompt: "пёс", visit: "e".repeat(20) }))).status, 429);
+      assert.deepEqual(broken.AI.calls, []);
       // The owner sees it on his panel: about how much of the 10,000, by what.
       const panel = { ...owner(), DB: full.DB };
       const home = await page(await call(panel, open(await link(panel, "home", {}, { days: 30 }))));

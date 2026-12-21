@@ -7,10 +7,16 @@
 // so a socket that has not pinged for QUIET is dead and the cloud is asked at once. A visit (worker/visits.js) asks the
 // computer to load its model (warm); the cron of the playlist asks the object about the line (watchLine): one Telegram
 // message to the owner when it has been gone for 10 minutes, one when it is back.
+// Pictures: a second program on the computer may call with ?role=paint; it draws what /api/pictures asks for
+// ({ id, kind: "paint", wait, draw: { prompt, width, height } } -> { id, image: base64, type }) before Workers AI is asked.
+// The two lines live side by side: a new line closes only an old one of its own role, and only the talk line is watched.
 import { ready, telegram } from "./admin.js";
 
 /** ms the computer has for a question of each kind: talk.js gives the own model 20 s alone; later: names nobody waits for. */
-export const WAIT = { talk: 20000, nick: 8000, plan: 15000, picture: 12000, later: 30000, other: 14000 };
+export const WAIT = { talk: 20000, nick: 8000, plan: 15000, picture: 12000, later: 30000, other: 14000, paint: 60000 };
+export const ROLES = ["talk", "paint"]; // the socket's role: "talk" (the language model, the default) or "paint" (pictures)
+const roleOf = (socket) => (socket.deserializeAttachment()?.role === "paint" ? "paint" : "talk");
+const PICTURE_MOST = 3_000_000; // base64 characters of a picture the computer may send (a 768 px JPEG is about 200 KB)
 export const QUIET = 90_000; // the computer pings every 25 s; a socket silent this long is dead
 export const WARM = 5 * 60_000; // the computer is asked to load its model at most this often
 export const ALERT_AFTER = 10 * 60_000;
@@ -34,6 +40,20 @@ export const own = (env, ctx, kind = "other") => (env.OWN_KEY && object(ctx) ? a
   if (!answer.ok) throw new Error(`own: ${answer.status === 503 ? "no line" : answer.status}`);
   return answer.text();
 } : null);
+
+/** (prompt, side) -> { bytes, type } drawn by the computer, or null when no painting line is up or it fails. */
+export const paint = (env, ctx) => (env.OWN_KEY && object(ctx) ? async (prompt, side) => {
+  const answer = await object(ctx).fetch("https://line/ask", { method: "POST", body: JSON.stringify({ kind: "paint", wait: WAIT.paint, messages: [], draw: { prompt, width: side, height: side } }) }).catch(() => null);
+  if (!answer?.ok) return null;
+  const said = await answer.json().catch(() => null);
+  if (typeof said?.image !== "string") return null;
+  try { return { bytes: Uint8Array.from(atob(said.image), (c) => c.charCodeAt(0)), type: said.type }; } catch { return null; }
+} : null);
+
+/** Whether a painting line is up now (asked before the day's share of Workers AI decides that no picture can be drawn). */
+export const painting = (env, ctx) => (env.OWN_KEY && object(ctx)
+  ? object(ctx).fetch("https://line/state").then((answer) => answer.json()).then((state) => Boolean(state?.paint)).catch(() => false)
+  : Promise.resolve(false));
 
 /** A visitor has come: the computer loads its model, so that their first question does not wait for it (at most every WARM). */
 export const warm = (env, ctx) => (env.OWN_KEY && object(ctx)
@@ -103,45 +123,53 @@ export class OwnModel {
   async lost(at) { await this.state.storage.put("lost", Math.max(at, (await this.state.storage.get("lost")) ?? 0)); }
 
   /** The socket that is alive, or null; silent ones are closed on the way. */
-  async socket() {
-    const sockets = this.state.getWebSockets(), alive = sockets.find((one) => this.alive(one)) ?? null;
+  async socket(role = "talk") {
+    const sockets = this.state.getWebSockets().filter((one) => roleOf(one) === role), alive = sockets.find((one) => this.alive(one)) ?? null;
     for (const dead of sockets) {
       if (dead === alive || dead.readyState !== 1 || this.alive(dead)) continue;
       const last = this.heard(dead);
       try { dead.close(1011, "silent"); } catch { /* already closed */ }
       this.release(dead);
-      if (!alive) await this.lost(last);
+      if (!alive && role === "talk") await this.lost(last);
     }
-    if (alive && Date.now() - this.seenAt > 60_000) { this.seenAt = Date.now(); await this.state.storage.put("seen", this.seenAt); }
+    if (alive && role === "talk" && Date.now() - this.seenAt > 60_000) { this.seenAt = Date.now(); await this.state.storage.put("seen", this.seenAt); }
     return alive;
   }
 
   /** { up, since }: since = when the line went (the latest sign of life that is known), null while it is up. */
   async status() {
     const now = Date.now(), storage = this.state.storage;
-    if (await this.socket()) return { up: true, since: null };
+    const paint = Boolean(await this.socket("paint"));
+    if (await this.socket()) return { up: true, since: null, ...(paint && { paint }) };
     const seen = (await storage.get("seen")) ?? 0, lost = (await storage.get("lost")) ?? 0; // seen: the last time it was seen alive
-    const since = Math.max(seen, lost, ...this.state.getWebSockets().map((one) => this.heard(one)));
-    if (since) return { up: false, since };
+    const since = Math.max(seen, lost, ...this.state.getWebSockets().filter((one) => roleOf(one) === "talk").map((one) => this.heard(one)));
+    if (since) return { up: false, since, ...(paint && { paint }) };
     await storage.put("seen", now); // nothing is known of it yet: counted from now
-    return { up: false, since: now };
+    return { up: false, since: now, ...(paint && { paint }) };
   }
 
   async fetch(request) {
     if (request.headers.get("Upgrade") === "websocket") {
-      for (const old of this.state.getWebSockets()) { try { old.close(1000, "another line"); } catch { /* already closed */ } this.release(old); }
+      const role = new URL(request.url).searchParams.get("role") === "paint" ? "paint" : "talk";
+      for (const old of this.state.getWebSockets()) {
+        if (roleOf(old) !== role) continue;
+        try { old.close(1000, "another line"); } catch { /* already closed */ }
+        this.release(old);
+      }
       const { 0: theirs, 1: ours } = new WebSocketPair();
       this.state.acceptWebSocket(ours);
-      ours.serializeAttachment({ at: Date.now(), line: crypto.randomUUID() });
-      await this.state.storage.delete("lost");
-      await this.state.storage.put("seen", Date.now());
+      ours.serializeAttachment({ at: Date.now(), line: crypto.randomUUID(), ...(role === "paint" ? { role } : {}) });
+      if (role === "talk") {
+        await this.state.storage.delete("lost");
+        await this.state.storage.put("seen", Date.now());
+      }
       return new Response(null, { status: 101, webSocket: theirs });
     }
     const path = new URL(request.url).pathname;
     if (path === "/state") return Response.json(await this.status());
     if (path === "/watch") return Response.json(await this.watch());
-    const socket = await this.socket();
     if (path === "/warm") {
+      const socket = await this.socket();
       let sent = false;
       if (socket && Date.now() - ((await this.state.storage.get("warmed")) ?? 0) >= WARM) {
         await this.state.storage.put("warmed", Date.now());
@@ -149,18 +177,21 @@ export class OwnModel {
       }
       return Response.json({ sent });
     }
-    if (!socket) return new Response(null, { status: 503 });
     let body = null;
     try { body = await request.json(); } catch { /* answered below */ }
     const asked = Array.isArray(body) ? { messages: body } : body; // the old shape: the messages alone
-    if (!Array.isArray(asked?.messages)) return new Response(null, { status: 400 });
-    const kind = Object.hasOwn(WAIT, asked.kind) ? asked.kind : "other";
+    const kind = Object.hasOwn(WAIT, asked?.kind) ? asked.kind : "other";
+    const draw = kind === "paint" && typeof asked?.draw?.prompt === "string"
+      ? { prompt: asked.draw.prompt.slice(0, 1000), width: Number(asked.draw.width) || 768, height: Number(asked.draw.height) || 768 } : null;
+    const socket = await this.socket(kind === "paint" ? "paint" : "talk");
+    if (!socket) return new Response(null, { status: 503 });
+    if (kind === "paint" ? !draw : !Array.isArray(asked?.messages)) return new Response(null, { status: 400 });
     const wait = Number.isFinite(asked.wait) ? Math.min(Math.max(asked.wait, 1000), 60_000) : WAIT[kind];
     const id = crypto.randomUUID(), line = socket.deserializeAttachment()?.line;
     const text = await new Promise((done) => {
       const timer = setTimeout(() => { this.waiting.delete(id); done(null); }, wait);
       this.waiting.set(id, { line, done: (said) => { clearTimeout(timer); done(said); } });
-      try { socket.send(JSON.stringify({ id, kind, wait, messages: asked.messages })); } catch { this.waiting.get(id)?.done(null); }
+      try { socket.send(JSON.stringify(draw ? { id, kind, wait, draw } : { id, kind, wait, messages: asked.messages })); } catch { this.waiting.get(id)?.done(null); }
     });
     this.waiting.delete(id);
     return text ? new Response(text) : new Response(null, { status: 504 });
@@ -182,7 +213,15 @@ export class OwnModel {
   webSocketMessage(socket, message) {
     let said = null;
     try { said = JSON.parse(message); } catch { return; }
-    this.waiting.get(said?.id)?.done(typeof said.text === "string" ? said.text.slice(0, 4000) : null);
+    const waiting = this.waiting.get(said?.id);
+    if (!waiting) return;
+    // A painting line answers with a picture: it goes on as JSON, the way paint() reads it.
+    if (roleOf(socket) === "paint") {
+      const good = typeof said.image === "string" && said.image.length <= PICTURE_MOST && /^image\/(?:jpeg|png|webp)$/.test(said.type ?? "");
+      waiting.done(good ? JSON.stringify({ image: said.image, type: said.type }) : null);
+      return;
+    }
+    waiting.done(typeof said.text === "string" ? said.text.slice(0, 4000) : null);
   }
   async webSocketClose(socket, code) {
     try { socket.close(code === 1006 ? 1011 : code); } catch { /* already closed */ }
@@ -195,7 +234,7 @@ export class OwnModel {
   /** A socket has closed: its questions get null now, and unless another line is alive, the time it went is kept. */
   async gone(socket) {
     this.release(socket);
-    if (this.state.getWebSockets().some((one) => one !== socket && this.alive(one))) return;
+    if (roleOf(socket) === "paint" || this.state.getWebSockets().some((one) => one !== socket && roleOf(one) === "talk" && this.alive(one))) return;
     const last = this.heard(socket);
     await this.lost(Date.now() - last < QUIET ? Date.now() : last);
   }

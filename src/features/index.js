@@ -59,9 +59,12 @@ import { watchlist } from "./watchlist.js";
 import { simpleView } from "./simple.js";
 import { sit } from "./sit.js";
 import { view } from "./view.js";
+import { multi } from "./multi.js";
+import { rounds } from "./rounds.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
   companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, guides, blocks, stage, pavilion, smari, forge, lush, onsen, genesis, stands, study, playlist, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, builder, pictures, lucky, nostalgia, herobrine, memories, things, deeds, compass, where, talk, consoleCommands, visits, watchlist, simpleView,
-  sit, view // after everything that has seats or targets of its own
+  sit, view, // after everything that has seats or targets of its own
+  multi, rounds // the others on the island: after the body of the view, the commands, the snowballs and the games
 ];

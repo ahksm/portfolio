@@ -36,7 +36,8 @@ export function parse(body) {
     seconds: whole(body.seconds, 6 * 3600), day: whole(body.day, 999), lang: body.lang === "ru" ? "ru" : "en", touch: body.touch ? 1 : 0, came: from,
     seen: JSON.stringify({
       sections: known(body.sections, SECTIONS), projects: known(body.projects, PROJECTS), games: known(body.games, GAMES),
-      links: Array.isArray(body.links) ? [...new Set(body.links.filter((href) => LINKS.has(href)))] : []
+      links: Array.isArray(body.links) ? [...new Set(body.links.filter((href) => LINKS.has(href)))] : [],
+      together: whole(body.together, 999) // how many other visitors were on the island at the same time (worker/room.js)
     })
   };
 }
@@ -55,6 +56,7 @@ export function describe(visit, talks = []) {
   if (looked.length) lines.push(`Смотрели: ${looked.join(", ")}`);
   if (seen.games?.length) lines.push(`Играли: ${seen.games.map((id) => GAMES[id] ?? id).join(", ")}`);
   if (seen.links?.length) lines.push(`Открыли: ${seen.links.map(short).join(", ")}`);
+  if (seen.together) lines.push(`Играли вместе: ${seen.together}`);
   for (const { who, question, answer } of talks.slice(0, 8)) lines.push(`\n${PEOPLE[who]?.name.ru ?? who}\n— ${question}\n— ${answer}`);
   if (talks.length > 8) lines.push(`\nи ещё реплик: ${talks.length - 8}`);
   const who = visit.player ? `${visit.player}${{ adult: " (18+)", refused: " (ник скрыт)" }[visit.rated] ?? ""}` : "Гость";

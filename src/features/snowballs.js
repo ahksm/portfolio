@@ -170,7 +170,7 @@ export function snowballs(game) {
       const creature = creatureAt(pos, ball.by);
       if (creature) { splash(pos); react(creature, ball); game.emit("struck", { at: pos, creature: creature.who, kind: creature.kind, by: ball.by }); end(i); return; }
       if (ball.by && pos.distanceTo(probe.set(player.pos.x, Math.max(player.pos.y + 0.2, Math.min(player.pos.y + 1.7, pos.y)), player.pos.z)) < 0.5) {
-        splash(pos); gui.actionBar(pick(TEXT.got).replace("%s", pick({ en: "a snowball", ru: "снежок" }))); snowOn(); end(i); return;
+        splash(pos); gui.actionBar(pick(TEXT.got).replace("%s", ball.by.nick || pick({ en: "a snowball", ru: "снежок" }))); snowOn(); end(i); return;
       }
       const hit = blockAt(pos);
       if (hit) {
@@ -215,6 +215,7 @@ export function snowballs(game) {
     from.copy(camera.position).addScaledVector(look, 0.25); from.y -= 0.1;
     look.x += between(-0.006, 0.006); look.y += between(-0.006, 0.006); look.z += between(-0.006, 0.006);
     toss(from, look);
+    game.emit("thrown", from, look); // the others on the island see it fly (src/features/multi.js)
     game.emit("swing");
   }
   (game.items ??= []).push(item);

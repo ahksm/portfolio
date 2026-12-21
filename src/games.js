@@ -18,6 +18,7 @@
 //   const run = parkour.start(); game.games.running; game.games.best("parkour")
 //   run.ticks, run.time (text), run.warp(feet, yaw, pitch), run.win(result = run.ticks), run.leave(reason)
 //   run.lose(text, result): over without a victory; a result counts all the same, if it is the best so far
+//   run.shared: the round with others on the island it is part of (src/features/rounds.js), or null
 // The clock counts ticks of the world, so it stands still in the menus; run.hold = true stops it as well. Nobody can fly while a game is on.
 import { span } from "./chat.js";
 import { pick, t } from "./lang.js";
@@ -51,7 +52,9 @@ export function games(game) {
   const last = { x: 0, y: 0, z: 0 };
   const here = () => { last.x = player.pos.x; last.y = player.pos.y; last.z = player.pos.z; };
 
-  function start(def) {
+  // how: { shared } for a round with others (src/features/rounds.js), { solo } past the question whether to open one.
+  function start(def, how = {}) {
+    if (!how.shared && !how.solo && game.games.gate?.(def)) return null; // others are near: a lobby opens first
     if (run) stop(false);
     if (player.vehicle) player.dismount();
     const { powers } = game;
@@ -61,19 +64,20 @@ export function games(game) {
     const elytra = player.hasElytra;
     player.canFly = player.hasElytra = false;
     run = {
-      def, ticks: 0, hold: false, elytra, result: null,
+      def, ticks: 0, hold: false, elytra, result: null, shared: how.shared ?? null,
       get time() { return clock(run?.ticks ?? 0); },
       warp(feet, yaw, pitch) { game.warp(feet, yaw, pitch); here(); },
       win: (result) => finish(result), lose, leave: (reason) => leave(reason)
     };
     here();
+    const extras = how.shared ? [] : game.games.extras?.(def) ?? []; // "Call everybody", while others are on the island
     const things = [
-      ...(def.items ?? []),
+      ...(def.items ?? []), ...extras,
       def.back && { icon: "ender_pearl", instant: true, label: () => pick(def.backName ?? TEXT.back), use: () => def.back(run) },
       { icon: "clock_00", instant: true, label: () => pick(TEXT.again), use: () => again() },
       { icon: "barrier", instant: true, label: () => pick(TEXT.leave), use: () => leave() }
     ];
-    const slots = Array(9).fill(undefined), own = def.items?.length ?? 0;
+    const slots = Array(9).fill(undefined), own = (def.items?.length ?? 0) + extras.length;
     things.filter(Boolean).forEach((thing, i) => { slots[i < own ? i : (own ? 6 : 3) + i - own] = thing; });
     game.lendHotbar(slots, 0);
     def.begin?.(run);
@@ -81,10 +85,13 @@ export function games(game) {
     game.emit("game", def.id, "start");
     return run;
   }
-  function again() { const { def } = run; enter(def); }
+  function again() { const { def } = run; enter(def, { solo: true }); } // alone: "Call everybody" is in the hotbar for the others
 
   // From the very start, wherever the visitor is.
-  function enter(def) { stop(false); start(def); def.enter?.(run); return run; }
+  function enter(def, how = {}) {
+    if (!how.shared && !how.solo && game.games.gate?.(def)) return null;
+    stop(false); start(def, { ...how, solo: true }); def.enter?.(run); return run;
+  }
 
   // Puts everything back as it was before.
   function stop(won) {
@@ -171,7 +178,7 @@ export function games(game) {
 
   game.games = {
     add(def) { def.show ??= clock; defs.set(def.id, def); return { start: () => start(def) }; },
-    start: (id) => enter(defs.get(id)),
+    start: (id, how) => enter(defs.get(id), how),
     leave, best: (id) => progress.best[id], def: (id) => defs.get(id),
     get running() { return run; }
   };

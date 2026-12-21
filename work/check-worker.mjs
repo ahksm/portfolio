@@ -1505,6 +1505,7 @@ assert.equal(tidy("Ты ко мне лезь со своим матюком, а 
 for (const id of Object.keys(PEOPLE)) assert.match(instructions(id, "en"), /"What is there to do\?".*\/tp command/, id);
 // The villagers are nobody's advert: the instructions send to /hire only for what only he can answer.
 for (const id of Object.keys(PEOPLE)) assert((instructions(id, "ru").match(/\/hire/g) ?? []).length <= (PEOPLE[id].more?.includes("/hire") ? 3 : 2), id);
+tests["the island's room (work/check-room.mjs)"] = () => import("./check-room.mjs");
 let bad = 0;
 for (const [name, run] of Object.entries(tests)) { try { await run(); console.log("ok  ", name); } catch (error) { bad += 1; console.log("FAIL", name, "\n", error.message); } }
 console.log(describe({ ...parse({ id: "x".repeat(20), played: true, seconds: 372, day: 1, lang: "ru", projects: ["smari"], sections: ["projects", "contact"], links: ["https://github.com/ahksm/genesis"], from: "linkedin.com" }), country: "UZ", city: "Tashkent", network: "Uzbektelecom", device: "Android", browser: "Chrome" }, [{ who: "allay", question: "где проекты?", answer: "Вон те дома, /tp projects" }]));

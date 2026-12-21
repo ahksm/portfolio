@@ -1,0 +1,255 @@
+// Shared rounds of the mini-games, with whoever else is on the island (src/features/multi.js, worker/room.js).
+// Starting TNT Run, the parkour, the dropper or the range with others standing near, or "Call everybody" in a game's
+// hotbar, opens a lobby for 20 seconds: the others get an invitation with "Join" (J), which takes them to the start.
+// Then everybody starts at once. In TNT Run the room says which blocks have been stepped on and who is the last one
+// standing; the parkour and the dropper are a race against the same clock; at the range everybody shoots at the same
+// targets. At the end a board shows the places. Results still go to each game's table as before (src/features/leaderboards.js).
+// With nobody near, a game starts alone, as it always has.
+import { span } from "../chat.js";
+import { clock } from "../games.js";
+import { pick } from "../lang.js";
+import { who } from "../who.js";
+
+const TEXT = {
+  invite: { en: "%s invites you to %g", ru: "%s зовёт в %g" },
+  join: { en: "Join", ru: "Присоединиться" },
+  waiting: { en: "%g: waiting for players", ru: "%g: ждём игроков" },
+  players: { en: "Players: %n", ru: "Игроков: %n" },
+  now: { en: "Start now", ru: "Начать сейчас" },
+  out: { en: "Leave", ru: "Выйти" },
+  call: { en: "Call everybody", ru: "Позвать всех" },
+  called: { en: "The others are invited: the round starts in 20 seconds", ru: "Остальные позваны: раунд начнётся через 20 секунд" },
+  alone: { en: "Nobody joined, you play on your own", ru: "Никто не присоединился, играете одни" },
+  gone: { en: "The round was called off", ru: "Раунд отменён" },
+  running: { en: "A round is already on, wait for the next one", ru: "Раунд уже идёт, подождите следующий" },
+  go: { en: "Go!", ru: "Вперёд!" },
+  ready: { en: "Everybody starts together", ru: "Все стартуют вместе" },
+  results: { en: "%g: results", ru: "%g: итоги" },
+  you: { en: "you", ru: "вы" },
+  guest: { en: "Guest %n", ru: "Гость %n" },
+  adult: { en: "Player 18+ #%s", ru: "Игрок 18+ #%s" },
+  hidden: { en: "Player #%s", ru: "Игрок #%s" },
+  how: {
+    won: { en: "won", ru: "победа" }, out: { en: "out", ru: "вне игры" }, left: { en: "left the round", ru: "выход из раунда" },
+    late: { en: "time ran out", ru: "время вышло" }, done: { en: "finished", ru: "финиш" }
+  },
+  fell: { en: "%s is out. Still running: %n", ru: "%s выбывает. Осталось: %n" },
+  finished: { en: "%s finished: %t", ru: "%s финиширует: %t" },
+  points: { en: "%n pts", ru: "%n очк." },
+  s: { en: " s", ru: " с" }
+};
+const GAMES = ["tntrun", "parkour", "dropper", "range"];
+const NEARBY = 32; // blocks: others this near when a game starts open a lobby
+const CALM = 60000; // ms after a lobby without others before the next one opens by itself
+const COUNT = 60; // ticks of the countdown for the races (TNT Run and the range have their own)
+const BOARD = 12000; // ms the results stay
+
+export function rounds(game) {
+  const { multi, gui, player } = game;
+  if (!multi || !game.games) return;
+  const lobbies = new Map(); // game -> { phase, host, until (performance.now), ids }
+  const calm = new Map(); // game -> until when no lobby opens by itself
+  let asked = null; // { id, at }: an "open" sent, the answer not here yet
+  let mine = null; // the shared round this visitor runs: { game, ids, seed, ticks, count, alive, run, from }
+  const name = (id) => game.games.def(id)?.name ?? { en: id, ru: id };
+  const fill = (text, values) => Object.entries(values).reduce((line, [key, value]) => line.replace(key, value), pick(text));
+  const nameIn = (id, nick, mask) => (id === multi.me ? `${who.name || pick(TEXT.guest).replace("%n", id)} (${pick(TEXT.you)})` : mask ? pick(mask.adult ? TEXT.adult : TEXT.hidden).replace("%s", mask.tag) : nick ?? multi.nameOf(id) ?? pick(TEXT.guest).replace("%n", id));
+
+  // ---- Opening, joining ----
+  function open(id) {
+    if (asked?.id === id && performance.now() - asked.at < 2000) return;
+    asked = { id, at: performance.now() };
+    multi.send(["open", id]);
+  }
+  function join(id) {
+    const lobby = lobbies.get(id);
+    if (!lobby || lobby.phase !== "lobby" || lobby.ids.includes(multi.me)) return;
+    multi.send(["join", id]);
+    if (game.games.running?.def.id !== id) game.travel?.to(id); // to the start, where the others wait
+  }
+  // games.js asks before a game starts: true holds the start back, a lobby is open or opening.
+  game.games.gate = (def) => {
+    if (!multi.on || !GAMES.includes(def.id) || mine) return false;
+    const lobby = lobbies.get(def.id);
+    if (lobby?.phase === "run") return false; // a round of others is on: one plays alone meanwhile
+    if (lobby) { join(def.id); return true; }
+    if (multi.near(NEARBY) === 0 || performance.now() < (calm.get(def.id) ?? 0)) return false;
+    open(def.id);
+    return true;
+  };
+  // In the hotbar of a game played alone while others are on the island: call them.
+  game.games.extras = (def) => (GAMES.includes(def.id) && multi.on && multi.count ? [{
+    icon: "bell", instant: true, label: () => pick(TEXT.call),
+    use() { if (lobbies.has(def.id)) { join(def.id); return; } open(def.id); gui.actionBar(pick(TEXT.called)); }
+  }] : []);
+
+  multi.listen("hi", ([, rounds]) => {
+    lobbies.clear();
+    for (const [id, phase, host, left, ids] of rounds ?? []) lobbies.set(id, { phase, host, until: performance.now() + left, ids });
+    draw();
+  });
+  multi.listen("L", ([, id, host, left, ids]) => {
+    const was = lobbies.get(id);
+    lobbies.set(id, { phase: "lobby", host, until: performance.now() + left, ids });
+    if (asked?.id === id) asked = null;
+    if (!was) results = null; // a new lobby is more use than the last board
+    if (!was && host !== multi.me) game.audio?.note("pling", 18, undefined, 0.6);
+    draw();
+  });
+  multi.listen("X", ([, id, why]) => {
+    const lobby = lobbies.get(id);
+    lobbies.delete(id);
+    if (lobby?.ids.includes(multi.me)) {
+      calm.set(id, performance.now() + CALM);
+      if (why === "alone" && lobby.host === multi.me) {
+        gui.actionBar(pick(TEXT.alone));
+        // Still at the start: the game goes on alone, as if nobody had been there.
+        const warp = game.travel?.warps.find((w) => w.id === id);
+        if (warp && Math.hypot(player.pos.x - warp.feet[0], player.pos.z - warp.feet[2]) < 14 && !game.games.running) game.games.start(id, { solo: true });
+      } else gui.actionBar(pick(TEXT.gone));
+    }
+    draw();
+  });
+  multi.listen("!", ([, what, id]) => {
+    if (what === "running") gui.actionBar(pick(TEXT.running));
+    if (what === "last" && mine?.game === id && game.games.running === mine.run) mine.run.win(mine.run.ticks); // TNT Run: the others are in the water
+  });
+
+  // ---- The round ----
+  multi.listen("R", ([, id, ids, seed]) => {
+    const lobby = lobbies.get(id);
+    lobbies.set(id, { phase: "run", host: lobby?.host, until: 0, ids, alive: ids.length });
+    draw();
+    if (!ids.includes(multi.me)) return;
+    mine = { game: id, ids, seed, ticks: 0, count: id === "tntrun" || id === "range" ? 0 : COUNT, alive: ids.length, run: null, from: null };
+    game.close?.(); // a panel that is being read
+    mine.run = game.games.start(id, { shared: mine });
+    if (!mine.run) { mine = null; return; }
+    mine.from = player.pos.clone();
+    if (mine.count) mine.run.hold = true;
+  });
+  game.onTick(() => {
+    if (!mine) return;
+    const run = game.games.running;
+    if (run !== mine.run) return;
+    if (mine.count > 0) {
+      if (mine.count % 20 === 0) {
+        game.audio?.note?.("pling", 12, undefined, 0.7);
+        gui.title(String(mine.count / 20), pick(TEXT.ready), { in: 0, stay: 18, out: 4, color: ["#ff5555", "#ffaa00", "#ffff55"][mine.count / 20 - 1] });
+      }
+      // Nobody runs ahead during the countdown.
+      if (mine.from && player.pos.distanceTo(mine.from) > 1.5) run.warp(mine.from.toArray());
+      if ((mine.count -= 1)) return;
+      run.hold = false;
+      run.ticks = 0;
+      game.audio?.note?.("pling", 24, undefined, 0.8);
+      gui.title(pick(TEXT.go), "", { in: 0, stay: 14, out: 8, color: "#55ff55" });
+      return;
+    }
+    if (mine.game !== "tntrun" || run.count <= 0) mine.ticks += 1;
+  });
+  // The end of one's own run: how it went, to the room.
+  game.on("game", (id, state) => {
+    if (!mine?.run || id !== mine.game || state === "start") return; // no run yet: a game played alone is ending under the round
+    const { run, ticks } = mine;
+    mine = null;
+    if (id === "tntrun" && state === "win") return; // the room has said so itself
+    if (id === "range") multi.send(run.over ? ["done", id, ticks, Number.isInteger(run.score) ? run.score : 0] : ["out", id, ticks]); // over: the time is up, not given up
+    else if (state === "win" && id !== "tntrun") multi.send(["done", id, ticks, Number.isInteger(run.result) ? run.result : ticks]);
+    else multi.send(["out", id, ticks, Number.isInteger(run.ticks) ? run.ticks : ticks]);
+  });
+  multi.listen("o", ([, id, them, how, ticks]) => {
+    if (them === multi.me) return;
+    const lobby = lobbies.get(id);
+    if (!lobby?.ids.includes(multi.me)) return;
+    if (how !== "done") lobby.alive = Math.max(1, (lobby.alive ?? lobby.ids.length) - 1);
+    if (mine?.game === id) mine.alive = lobby.alive;
+    if (how === "done") gui.chat(span(fill(TEXT.finished, { "%s": multi.nameOf(them), "%t": id === "range" ? "" : clock(ticks) }), "yellow"));
+    else if (id === "tntrun") gui.chat(span(fill(TEXT.fell, { "%s": multi.nameOf(them), "%n": lobby.alive }), "yellow"));
+  });
+  // TNT Run: the blocks stepped on, both ways.
+  game.on("tntstep", ([x, y, z]) => { if (mine?.game === "tntrun") multi.send(["T", x, y, z]); });
+  multi.listen("T", (event) => {
+    if (mine?.game !== "tntrun" || !game.tntrun) return;
+    for (let i = 2; i + 2 < event.length; i += 3) game.tntrun.doom([event[i], event[i + 1], event[i + 2]]);
+  });
+  multi.listen("W", ([, id, rows]) => {
+    const lobby = lobbies.get(id);
+    lobbies.delete(id);
+    if (mine?.game === id) mine = null;
+    if (!lobby?.ids.includes(multi.me) && !rows.some((row) => row[1] === multi.me)) { draw(); return; }
+    results = { id, rows, until: performance.now() + BOARD };
+    const line = rows.slice(0, 5).map(([place, them, nick, mask]) => `${place}. ${nameIn(them, nick, mask)}`).join(", ");
+    gui.chat(span(`${fill(TEXT.results, { "%g": pick(name(id)) })}: ${line}`, "gold"));
+    draw();
+  });
+  game.on("key", (code) => {
+    if (code !== "KeyJ") return;
+    const shown = offer();
+    if (!shown) return;
+    if (shown.mine && shown.lobby.host === multi.me) multi.send(["go", shown.id]); else if (!shown.mine) join(shown.id);
+  });
+
+  // ---- The box at the top: the invitation, the lobby, the board ----
+  let results = null;
+  const box = document.createElement("div");
+  box.className = "round-box";
+  box.hidden = true;
+  document.querySelector("#hud").append(box);
+  const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
+  // The lobby to show: one's own first, then the newest invitation.
+  function offer() {
+    for (const [id, lobby] of lobbies) if (lobby.phase === "lobby" && lobby.ids.includes(multi.me)) return { id, lobby, mine: true };
+    let best = null;
+    for (const [id, lobby] of lobbies) if (lobby.phase === "lobby" && (!best || lobby.until > best.lobby.until)) best = { id, lobby, mine: false };
+    return mine ? null : best;
+  }
+  const button = (text, run, key) => {
+    const node = el("button", "button", text);
+    node.type = "button";
+    node.onclick = run;
+    if (key && !game.isTouch) node.append(el("kbd", "", key));
+    return node;
+  };
+  // Built again only when what it says changes; the seconds tick in place, so that a button is still there for the finger.
+  let drawn = "", seconds = null;
+  function draw() {
+    const now = performance.now();
+    if (results && now > results.until) results = null;
+    const shown = offer();
+    let key = "";
+    if (results) key = `w${results.id}${results.until}`;
+    else if (shown) key = `${shown.id}${shown.mine}${shown.lobby.ids.length}${shown.lobby.host}${multi.nameOf(shown.lobby.host)}`;
+    const left = shown && !results ? `${fill(TEXT.players, { "%n": shown.lobby.ids.length })} · ${Math.max(0, Math.ceil((shown.lobby.until - now) / 1000))}${pick(TEXT.s)}` : "";
+    if (key === drawn) { if (seconds && seconds.textContent !== left) seconds.textContent = left; return; }
+    drawn = key;
+    seconds = null;
+    box.hidden = !key;
+    box.classList.toggle("board", Boolean(results));
+    if (results) {
+      const { id, rows } = results;
+      const table = el("div", "rows");
+      for (const [place, them, nick, mask, how, ticks, result] of rows) {
+        const value = id === "range" ? (result === null ? "—" : fill(TEXT.points, { "%n": result })) : how === "done" || how === "won" || (id === "tntrun" && ticks) ? clock(ticks) : "—";
+        const row = el("p", them === multi.me ? "me" : "");
+        row.append(el("span", "place", `${place}.`), el("span", "who", nameIn(them, nick, mask)), el("span", "how", pick(TEXT.how[how] ?? TEXT.how.out)), el("span", "value", value));
+        table.append(row);
+      }
+      box.replaceChildren(el("h2", "", fill(TEXT.results, { "%g": pick(name(id)) })), table);
+      return;
+    }
+    if (!shown) return;
+    const { id, lobby } = shown, row = el("div", "buttons");
+    seconds = el("p", "", left);
+    if (shown.mine) {
+      if (lobby.host === multi.me) row.append(button(pick(TEXT.now), () => multi.send(["go", id]), "J"));
+      row.append(button(pick(TEXT.out), () => multi.send(["leave", id])));
+      box.replaceChildren(el("h2", "", fill(TEXT.waiting, { "%g": pick(name(id)) })), seconds, row);
+    } else {
+      row.append(button(pick(TEXT.join), () => join(id), "J"));
+      box.replaceChildren(el("h2", "", fill(TEXT.invite, { "%s": multi.nameOf(lobby.host) || "?", "%g": pick(name(id)) })), seconds, row);
+    }
+  }
+  setInterval(draw, 250);
+  game.on("left", () => { lobbies.clear(); results = null; mine = null; draw(); });
+}

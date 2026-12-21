@@ -21,12 +21,13 @@ export function talk(game) {
 
   const away = ({ x, y, z }) => Math.hypot(x - player.pos.x, (y - player.pos.y) * 1.5, z - player.pos.z);
   /** Who hears the visitor: { id, name, mob }, or null where akasymov stands nearest. */
-  function nearest() {
+  // heard: the line went to the others on the island too; then the allay answers only where none of them stands near.
+  function nearest(heard = false) {
     const all = (game.villagers ?? []).map((mob) => ({ id: mob.project, name: mob.who, mob, far: away(mob.pos) })).filter(({ far }) => far < NEAR);
     const [x, y, z] = OWNER.feet, owner = away({ x, y, z });
     all.sort((a, b) => a.far - b.far);
     if (owner < NEAR && !(all[0]?.far < owner)) return null;
-    return all[0] ?? (game.companion && settings.allay !== "off" ? { id: "allay", name: game.companion.named, mob: null } : null);
+    return all[0] ?? (game.companion && settings.allay !== "off" && !(heard && game.multi?.near(12)) ? { id: "allay", name: game.companion.named, mob: null } : null);
   }
 
   // Commands inside an answer can be clicked.
@@ -43,8 +44,8 @@ export function talk(game) {
   game.talk = {
     visit: null,
     /** failed(): called if nobody can answer after all. */
-    ask(text, failed) {
-      const who = nearest();
+    ask(text, failed, { heard = false } = {}) {
+      const who = nearest(heard);
       if (!who) return false;
       if (!said.has(who.id)) said.set(who.id, []);
       const talk = said.get(who.id);

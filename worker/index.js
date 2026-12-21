@@ -7,6 +7,7 @@ import { name, score, scores, tidy } from "./players.js";
 import { OwnModel, line } from "./own.js";
 import { pictures, pages as picturePages, sweep as sweepPictures } from "./pictures.js";
 import { playlist, refresh } from "./playlist.js";
+import { Room, room } from "./room.js";
 import { matchSome, preview, previews } from "./previews.js";
 import { door, pages as panel } from "./panel.js";
 export const PLAYLIST_CRON = "*/20 * * * *";
@@ -53,7 +54,7 @@ async function github(request, env, ctx) {
   return data ? answer(data) : Response.json({ error: "GitHub is unavailable" }, { status: 502, headers: { "Cache-Control": "no-store" } });
 }
 
-export { OwnModel };
+export { OwnModel, Room };
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -70,6 +71,7 @@ export default {
       return request.method === "GET" ? preview(request, env, ctx, pathname.slice("/api/playlist/preview/".length)) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
     if (pathname === "/api/own") return line(request, env, ctx);
+    if (pathname === "/api/room") return room(request, env, ctx); // the others on the island (worker/room.js)
     if (pathname === "/api/scores") {
       return request.method === "GET" ? scores(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }

@@ -5,9 +5,20 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "bundle-models": "node work/bundle-models.mjs"
+    "bundle-models": "node work/bundle-models.mjs",
+    "bundle-entities": "node work/bundle-entities.mjs",
+    "build": "node work/build-site.mjs",
+    "deploy": "npm run build && node work/deploy.mjs",
+    "fetch-assets": "python3 -I work/fetch-minecraft-assets.py && python3 -I work/fetch-minecraft-sounds.py && python3 -I work/build-font.py && npm run bundle-models && npm run bundle-entities"
   },
   "dependencies": {
     "three": "^0.165.0"
+  },
+  "devDependencies": {
+    "@cloudflare/build-output-utils": "^1.0.3",
+    "@cloudflare/config": "^1.2.0",
+    "cf": "^1.1.0",
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.5"
   }
 }

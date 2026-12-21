@@ -3,6 +3,8 @@
 // correct atlas UVs and rotations, and bakes Minecraft's fixed directional face
 // shading (top brightest, sides medium, bottom dark) into vertex colors.
 
+import { early } from "./early.js";
+
 const MODELS_BASE = "./assets/minecraft/models";
 const TEXTURES_BASE = "./assets/minecraft/textures";
 
@@ -64,7 +66,7 @@ export function createModelBaker(THREE) {
   // Loads the prebuilt model bundle once (1 request instead of ~125 per-model).
   function ensureBundle() {
     if (!bundlePromise) {
-      bundlePromise = fetch(`${MODELS_BASE}/block-bundle.json`, { cache: "no-cache" })
+      bundlePromise = early(`${MODELS_BASE}/block-bundle.json`)
         .then((r) => (r.ok ? r.json() : {}))
         .then((bundle) => {
           for (const [name, json] of Object.entries(bundle)) {
@@ -355,5 +357,11 @@ export function createModelBaker(THREE) {
     }
   }
 
-  return { bake, bakeCube, getTexture, ingest };
+  // The raw model with its parents merged, for the world mesher.
+  async function model(name) {
+    await loadChain(name);
+    return resolve(name);
+  }
+
+  return { bake, bakeCube, getTexture, ingest, model };
 }

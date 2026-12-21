@@ -28,7 +28,9 @@ const seeds = [
   "block/oak_stairs", "block/spruce_stairs", "block/dark_oak_stairs",
   "block/stone_brick_stairs", "block/deepslate_tile_stairs", "block/cobblestone_stairs",
   "block/oak_slab", "block/spruce_slab", "block/stone_brick_slab",
-  "block/smooth_stone_slab", "block/deepslate_tile_slab"
+  "block/smooth_stone_slab", "block/deepslate_tile_slab",
+  // Winter (src/world.js)
+  "block/snow_height2", "block/snow_height4", "block/grass_block_snow", "block/ice"
 ];
 
 const strip = (ref) => ref.replace(/^minecraft:/, "");

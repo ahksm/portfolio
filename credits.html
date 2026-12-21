@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2b1d13" />
+    <title>Credits — Abdurakhman Kasymov</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <style>
+      @font-face { font-family: "Minecraft"; src: url(./assets/minecraft/font/minecraft.woff2) format("woff2"); font-display: swap; }
+      /* The game's font is sharp only at multiples of 8px. --px is one pixel of the game. */
+      :root { --px: 2px; }
+      body {
+        min-height: 100vh; min-height: 100dvh; margin: 0; padding: calc(var(--px) * 16) calc(var(--px) * 8); box-sizing: border-box;
+        background: linear-gradient(#000000b3, #000000b3), url(./assets/minecraft/textures/block/dirt.png) 0 0 / calc(var(--px) * 32) #2b1d13;
+        color: #fff; font: calc(var(--px) * 8) / 1.5 "Minecraft", monospace; text-shadow: var(--px) var(--px) #3f3f3f; image-rendering: pixelated;
+      }
+      main { max-width: calc(var(--px) * 320); margin: 0 auto; }
+      [hidden] { display: none; }
+      h1, h2 { font: inherit; }
+      h1 { margin: 0 0 calc(var(--px) * 12); text-align: center; }
+      h2 { margin: calc(var(--px) * 14) 0 calc(var(--px) * 3); color: #ffff55; text-shadow: var(--px) var(--px) #3f3f15; }
+      p { margin: 0; color: #ccc; overflow-wrap: break-word; }
+      p + p { margin-top: calc(var(--px) * 6); }
+      p a { color: #55ffff; text-shadow: var(--px) var(--px) #153f3f; text-decoration: underline; text-decoration-thickness: var(--px); text-underline-offset: var(--px); }
+      p a:hover, p a:focus-visible { color: #fff; outline: none; }
+      .button {
+        display: block; box-sizing: border-box; width: min(100%, calc(var(--px) * 200)); height: calc(var(--px) * 20); margin: calc(var(--px) * 20) auto 0;
+        border: calc(var(--px) * 3) solid; border-image: url(./assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) stretch;
+        color: #fff; line-height: calc(var(--px) * 14); text-align: center; text-decoration: none;
+      }
+      .button:hover, .button:focus-visible { border-image-source: url(./assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); outline: none; }
+    </style>
+  </head>
+  <body>
+    <main lang="en">
+      <h1>Credits</h1>
+      <p>This is a personal portfolio. It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.</p>
+
+      <h2>Textures, font, models, creatures and sounds</h2>
+      <p>
+        From Minecraft: Java Edition 1.21.10; the old Steve at the shrine is from its pack “Programmer Art”; the touch buttons are from the Bedrock Edition sample pack, the chat and pause buttons are redrawn after those of the game.
+        The texts of menus, commands and error messages follow the game’s as well. © Mojang Studios and Microsoft.
+        They belong to their owners and are used here only to display this non-commercial personal page. No licence to reuse them is given.
+      </p>
+
+      <h2>Music</h2>
+      <p>
+        The five pieces were written for this page and are not from the game. They are played on the
+        <a href="https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html">Salamander Grand Piano V3</a> by Alexander Holm, licensed under
+        <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Changes: the recordings were softened and mixed with synthesised pads, bells and reverb.
+      </p>
+      <p>
+        The songs for note blocks are arrangements of tunes in the public domain:
+        “Jingle Bells” by James Lord Pierpont (1857) and “The Little Fir Tree” (“V lesu rodilas yolochka”) by Leonid Bekman (1903).
+      </p>
+      <p>
+        The music room plays the owner’s own recordings. The list on its wall is his Yandex Music playlist, which is heard on
+        Yandex Music; the covers of its tracks are shown from Yandex Music. The songs belong to their authors.
+      </p>
+
+      <h2>Fonts and engine</h2>
+      <p>
+        <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a>, copyright © 2022 Idrees Hassan,
+        <a href="./assets/licenses/Monocraft-OFL.txt">SIL Open Font License 1.1</a>.
+        <a href="https://threejs.org">Three.js</a>, <a href="./assets/licenses/three-MIT.txt">MIT License</a>.
+      </p>
+      <p>
+        The page without the game (<a href="/en/simple/">/en/simple/</a>) is set in
+        <a href="https://fonts.google.com/noto/specimen/Noto+Serif+Display">Noto Serif Display</a>, copyright © 2016 Google Inc., <a href="./assets/licenses/NotoSerifDisplay-OFL.txt">SIL Open Font License 1.1</a>,
+        and <a href="https://github.com/vercel/geist-font">Geist and Geist Mono</a>, copyright © 2024 The Geist Project Authors, <a href="./assets/licenses/Geist-OFL.txt">SIL Open Font License 1.1</a>;
+        cut down to Latin and Cyrillic.
+      </p>
+      <h2>What this site knows about you</h2>
+      <p>
+        When you come here, akasymov gets a short note: country and city as Cloudflare sees them, the name of your network, the kind of device and browser, the site you came from, how long you stayed and what you opened.
+        Talks with the residents are kept too: an AI answers for them (Cloudflare Workers AI), so do not write anything private there.
+        The nickname and your best results in the mini-games are in a public table. So that nobody else can play under your nickname, a random key is kept in your browser, in a cookie and in its storage. A button next to the nickname deletes all of it.
+        IP addresses are not stored. No ads and no other trackers. The notes are deleted after 90 days. If your browser asks not to be tracked (Do Not Track, Global Privacy Control), there is no note. Settings and progress stay in your browser.
+      </p>
+      <a class="button" href="./">Back to the world</a>
+    </main>
+
+    <main lang="ru" hidden>
+      <h1>Авторы и лицензии</h1>
+      <p>Это личное портфолио. Оно не является официальным продуктом Minecraft, не одобрено компаниями Mojang и Microsoft и никак с ними не связано.</p>
+
+      <h2>Текстуры, шрифт, модели, существа и звуки</h2>
+      <p>
+        Взяты из Minecraft: Java Edition 1.21.10. Старый Стив у святилища — из набора Programmer Art оттуда же, сенсорные кнопки — из набора примеров Bedrock Edition; кнопки чата и паузы перерисованы по образцу игровых.
+        Надписи в меню, командах и сообщениях об ошибках тоже повторяют игровые. © Mojang Studios и Microsoft.
+        Они принадлежат своим владельцам и используются здесь только на личной некоммерческой странице. Права использовать их дальше эта страница не даёт.
+      </p>
+
+      <h2>Музыка</h2>
+      <p>
+        Пять пьес написаны для этого сайта, в игре их нет. Звучит рояль
+        <a href="https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html">Salamander Grand Piano V3</a>, автор Александр Хольм, лицензия
+        <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. Изменения: записи смягчены и сведены с синтезированными пэдами, колокольчиками и реверберацией.
+      </p>
+      <p>
+        Песни для нотных блоков — аранжировки мелодий, которые стали общественным достоянием:
+        «Jingle Bells» Джеймса Лорда Пирпонта (1857) и «В лесу родилась ёлочка» Леонида Бекмана (1903).
+      </p>
+      <p>
+        В музыкальной комнате звучат собственные записи владельца. Список на её стене — его плейлист в Яндекс Музыке,
+        слушать его можно там же; обложки треков показываются из Яндекс Музыки. Песни принадлежат их авторам.
+      </p>
+
+      <h2>Шрифты и движок</h2>
+      <p>
+        <a href="https://github.com/IdreesInc/Monocraft">Monocraft</a>, © 2022 Idrees Hassan,
+        <a href="./assets/licenses/Monocraft-OFL.txt">SIL Open Font License 1.1</a>.
+        <a href="https://threejs.org">Three.js</a>, <a href="./assets/licenses/three-MIT.txt">лицензия MIT</a>.
+      </p>
+      <p>
+        Страница без игры (<a href="/simple/">/simple/</a>) набрана шрифтами
+        <a href="https://fonts.google.com/noto/specimen/Noto+Serif+Display">Noto Serif Display</a>, © 2016 Google Inc., <a href="./assets/licenses/NotoSerifDisplay-OFL.txt">SIL Open Font License 1.1</a>,
+        и <a href="https://github.com/vercel/geist-font">Geist и Geist Mono</a>, © 2024 The Geist Project Authors, <a href="./assets/licenses/Geist-OFL.txt">SIL Open Font License 1.1</a>;
+        оставлены только латиница и кириллица.
+      </p>
+      <h2>Что сайт знает о вас</h2>
+      <p>
+        Когда вы заходите, akasymov получает короткую сводку: страна и город по данным Cloudflare, название сети, устройство и браузер, с какого сайта вы пришли, сколько пробыли и что открыли.
+        Разговоры с жителями тоже сохраняются: за них отвечает ИИ (Cloudflare Workers AI), поэтому ничего личного там не пишите.
+        Ник и рекорды в мини-играх видны всем в общей таблице. Чтобы под вашим ником не играл кто-то другой, в браузере хранится случайный ключ: в куки и в его памяти. Кнопка рядом с ником удаляет всё это.
+        IP-адреса не сохраняются, рекламы и чужих счётчиков нет. Сводки удаляются через 90 дней. Если браузер просит не отслеживать (Do Not Track, Global Privacy Control), сводки не будет. Настройки и прогресс остаются в вашем браузере.
+      </p>
+      <a class="button" href="./">Вернуться в мир</a>
+    </main>
+
+    <script>
+      let lang = navigator.language;
+      try { lang = JSON.parse(localStorage.getItem("voxelSettings"))?.lang ?? lang; } catch { /* private mode */ }
+      if (lang.toLowerCase().startsWith("ru")) {
+        document.documentElement.lang = "ru";
+        document.title = "Авторы и лицензии — Абдурахман Касымов";
+        for (const main of document.querySelectorAll("main")) main.hidden = main.lang !== "ru";
+      }
+    </script>
+  </body>
+</html>

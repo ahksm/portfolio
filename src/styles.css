@@ -1,891 +1,1663 @@
+/* The interface is laid out in GUI pixels like the game's: every size is a multiple
+   of --px, which index.html sets from the window size (the game's Auto GUI scale). */
 @font-face {
-  font-family: "Monocraft";
-  src: url(../assets/fonts/Monocraft.ttf) format("truetype");
-  font-display: swap;
+  font-family: "Minecraft";
+  src: url(../assets/minecraft/font/minecraft.woff2) format("woff2");
+  font-display: block;
 }
 
 :root {
-  color-scheme: dark;
-  --mc-font: "Monocraft", "Courier New", Consolas, monospace;
-  --ink: #f6f1d1;
-  --shadow: #17110b;
-  --panel: rgba(36, 25, 15, 0.94);
-  --panel-edge: #0f0b07;
-  --gold: #f4c95d;
-  --red: #d33b2d;
-  --green: #5da846;
+  /* The parts of a phone's screen that the notch and the home bar take. */
+  --top: env(safe-area-inset-top, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html,
 body {
-  width: 100%;
-  height: 100%;
+  position: fixed;
+  inset: 0;
   margin: 0;
   overflow: hidden;
-  background: #6aa2d8;
-  font-family: var(--mc-font);
-  image-rendering: pixelated;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y; /* no double-tap zoom */
 }
 
 body {
-  position: relative;
-  color: var(--ink);
-}
-
-#world {
-  display: block;
-  width: 100vw;
-  height: 100vh;
-  outline: none;
-}
-
-.loading-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  /* Classic Minecraft "dirt" loading background: a darkened, tiled dirt block. */
-  background-color: #4c4133;
-  background-image:
-    linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)),
-    url(../assets/minecraft/textures/block/dirt.png);
-  background-size: 48px 48px;
-  image-rendering: pixelated;
-  transition: opacity 0.4s ease;
-}
-
-.loading-screen.hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.loading-inner {
-  width: min(420px, 78vw);
-  text-align: center;
-}
-
-.loading-title {
-  margin: 0 0 22px;
-  font-size: clamp(1.6rem, 5vw, 2.6rem);
-  font-weight: 700;
-  color: #ffffff;
-  letter-spacing: 1px;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.loading-bar {
-  width: 100%;
-  height: 12px;
-  padding: 2px;
-  background: #2b2b2b;
-  border: 2px solid #1a1a1a;
-  box-shadow: inset 0 0 0 1px #555;
-  image-rendering: pixelated;
-}
-
-.loading-bar-fill {
-  width: 0%;
-  height: 100%;
-  background: #7fb238;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.28);
-  transition: width 0.18s linear;
-}
-
-.loading-status {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin: 12px 0 0;
-  color: #d8d8d8;
-  font-size: 0.92rem;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.panel {
-  position: fixed;
-  z-index: 10;
-  padding: 28px 30px;
-  color: var(--ink);
-  /* Minecraft's modern dialog/popup panel (nine-slice, border 6). */
-  background: none;
-  border: 14px solid transparent;
-  border-image: url(../assets/minecraft/textures/gui/sprites/popup/background.png) 6 fill / 14px / 0 stretch;
-  image-rendering: pixelated;
-  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.5);
-  text-shadow: 2px 2px 0 var(--shadow);
-}
-
-.start-panel {
-  top: 50%;
-  left: 50%;
-  width: min(560px, calc(100vw - 28px));
-  transform: translate(-50%, -50%);
-  text-align: center;
-}
-
-.project-panel {
-  top: 50%;
-  left: 50%;
-  width: min(620px, calc(100vw - 24px));
-  transform: translate(-50%, -50%);
-}
-
-.help-panel {
-  top: 50%;
-  left: 50%;
-  width: min(380px, calc(100vw - 32px));
-  padding: 16px 18px 18px;
-  transform: translate(-50%, -50%);
-}
-
-.panel.help-panel h2 {
-  margin-top: 2px;
-  font-size: 1.5rem;
-}
-
-.panel.help-panel p {
-  margin-top: 8px;
-  font-size: 0.86rem;
-  line-height: 1.4;
-}
-
-.help-panel .controls-grid {
-  gap: 6px 10px;
-  margin-top: 12px;
-}
-
-.help-panel .controls-grid span,
-.help-panel .controls-grid strong {
-  padding: 5px 8px;
-  font-size: 0.78rem;
-}
-
-.help-panel .pixel-button {
-  margin-top: 14px;
-}
-
-.panel h1,
-.panel h2,
-.panel p {
-  margin: 0;
-}
-
-.panel h1 {
-  font-size: clamp(2.4rem, 7vw, 5.2rem);
-  line-height: 0.95;
-  color: #fff7b5;
-}
-
-.pixel-heading {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.45));
-}
-
-.start-panel .pixel-heading {
-  margin: 4px auto 0;
-}
-
-.panel h2 {
-  margin-top: 6px;
-  font-size: clamp(1.8rem, 5vw, 3rem);
-  line-height: 1;
-  color: #fff7b5;
-}
-
-.summary,
-#project-description,
-.help-panel p {
-  margin-top: 16px;
-  font-size: 1rem;
-  line-height: 1.55;
-}
-
-.eyebrow {
-  color: var(--gold);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.nickname {
-  margin-top: 6px;
-  color: #8fe0c8;
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-/* Authentic Minecraft button: 200x20 nine-slice sprite (3px border). */
-.pixel-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  margin-top: 20px;
-  padding: 8px 22px;
-  color: #ffffff;
-  background: none;
-  border: 9px solid transparent;
-  border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 9px / 0 stretch;
-  font: 700 1rem var(--mc-font);
-  text-decoration: none;
-  text-shadow: 2px 2px 0 #2b2b2b;
-  image-rendering: pixelated;
-  cursor: pointer;
-}
-
-.pixel-button:hover,
-.pixel-button:focus-visible {
-  border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png);
-  color: #ffffa0;
-  outline: none;
-}
-
-.pixel-button:disabled {
-  border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_disabled.png);
-  color: #a0a0a0;
-  cursor: default;
-}
-
-.hud {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-}
-
-.top-left {
-  position: fixed;
-  top: 14px;
-  left: 14px;
-  width: min(560px, calc(100vw - 80px));
-}
-
-.status-row {
-  font-size: 1.45rem;
-  line-height: 1;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.heart {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  /* Full heart over the dark container socket = the bordered HUD look. */
-  background-image:
-    url(../assets/minecraft/textures/gui/sprites/hud/heart/full.png),
-    url(../assets/minecraft/textures/gui/sprites/hud/heart/container.png);
-  background-size: contain, contain;
-  background-repeat: no-repeat, no-repeat;
-  image-rendering: pixelated;
-}
-
-.hint {
-  margin-top: 8px;
-  padding: 7px 9px;
-  width: fit-content;
-  max-width: 100%;
-  color: #fff7d1;
-  background: rgba(0, 0, 0, 0.42);
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  font-size: 0.78rem;
-  line-height: 1.35;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.hint .key {
-  display: inline-block;
-  min-width: 1.1em;
-  padding: 0 4px;
-  margin-right: 2px;
-  text-align: center;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  text-shadow: 1px 1px 0 #000;
-}
-
-/* Onboarding guideline — a single instruction near the bottom-centre. */
-.tutorial {
-  position: fixed;
-  left: 50%;
-  bottom: 132px;
-  transform: translateX(-50%);
-  padding: 9px 16px;
-  color: #fff7d1;
-  background: rgba(0, 0, 0, 0.55);
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  font: 700 0.98rem var(--mc-font);
-  text-shadow: 2px 2px 0 #000;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 30;
-  animation: tut-pulse 1.6s ease-in-out infinite;
-}
-.tutorial .key {
-  display: inline-block;
-  min-width: 1.2em;
-  padding: 0 5px;
-  margin: 0 1px;
-  text-align: center;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.4);
-}
-@keyframes tut-pulse { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
-
-/* Minecraft-style advancement toast, slides in from the top-right. */
-.advancement {
-  position: fixed;
-  top: 14px;
-  right: -360px;
-  width: 320px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: linear-gradient(#2b2719, #211e14);
-  border: 2px solid #4a432c;
-  box-shadow: inset 0 0 0 2px #5b5236, 0 4px 0 rgba(0, 0, 0, 0.5);
-  z-index: 60;
-  transition: right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.advancement.show { right: 14px; }
-.advancement .adv-icon {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
-  image-rendering: pixelated;
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-}
-.advancement .adv-text { display: flex; flex-direction: column; line-height: 1.2; }
-.advancement .adv-kicker { color: #f8e36b; font: 700 0.74rem var(--mc-font); }
-.advancement .adv-title { color: #fff; font: 700 0.96rem var(--mc-font); text-shadow: 1px 1px 0 #000; }
-
-/* On-screen touch controls (mobile). Hidden until touch mode is entered. */
-.touch-ui { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-.touch-ui[hidden] { display: none; }
-/* Right ~60% is the look-drag area. */
-.touch-look {
-  position: absolute; top: 0; right: 0; bottom: 0; left: 38%;
-  pointer-events: auto; touch-action: none;
-}
-/* Left move stick. */
-.touch-stick {
-  position: absolute; left: 26px; bottom: 26px;
-  width: 132px; height: 132px; border-radius: 50%;
-  background: rgba(0, 0, 0, 0.32); border: 2px solid rgba(255, 255, 255, 0.28);
-  pointer-events: auto; touch-action: none;
-}
-.touch-thumb {
-  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px;
-  margin: -28px 0 0 -28px; border-radius: 50%;
-  background: rgba(255, 247, 209, 0.5); border: 2px solid rgba(255, 255, 255, 0.6);
-  pointer-events: none;
-}
-.touch-btn {
-  position: absolute;
-  pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;
-  font: 700 1.3rem var(--mc-font); color: #fff7d1; text-shadow: 1px 1px 0 #000;
-  width: 70px; height: 70px; border-radius: 50%;
-  background: rgba(0, 0, 0, 0.42); border: 2px solid rgba(255, 255, 255, 0.32);
-  display: flex; align-items: center; justify-content: center;
-}
-.touch-btn:active, .touch-btn.active { background: rgba(255, 255, 255, 0.32); }
-/* Minecraft PE layout: jump on the right (lower-middle), sneak below it. */
-.touch-jump { right: 34px; bottom: 132px; width: 84px; height: 84px; }
-.touch-sneak { right: 47px; bottom: 44px; width: 58px; height: 58px; opacity: 0.92; }
-.touch-holo-nav {
-  position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
-  display: flex; gap: 14px; pointer-events: none;
-}
-.touch-holo-nav[hidden] { display: none; }
-.touch-holo-nav .touch-btn { position: static; width: 56px; height: 56px; }
-
-/* Rotate-to-landscape gate — shown only on touch devices held in portrait. */
-.rotate-screen { display: none; }
-@media (pointer: coarse) and (orientation: portrait) {
-  .rotate-screen {
-    display: flex; position: fixed; inset: 0; z-index: 200;
-    align-items: center; justify-content: center; text-align: center;
-    background: #0b1430; color: #fff7d1; padding: 28px;
-    font-family: var(--mc-font);
-  }
-}
-.rotate-inner { max-width: 360px; }
-.rotate-icon {
-  font-size: 88px; line-height: 1; display: inline-block;
-  animation: rotate-hint 2s ease-in-out infinite;
-}
-.rotate-title { font-size: 1.5rem; margin: 18px 0 8px; text-shadow: 2px 2px 0 #000; }
-.rotate-sub { font-size: 0.92rem; opacity: 0.82; line-height: 1.45; }
-@keyframes rotate-hint { 0%, 100% { transform: rotate(0); } 55% { transform: rotate(90deg); } }
-
-/* Clickable link bar shown while a hologram is open. */
-.holo-links {
-  position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%);
-  display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; max-width: 92vw;
-  pointer-events: auto; z-index: 55;
-}
-.holo-links[hidden] { display: none; }
-.holo-links a {
-  font: 700 0.82rem var(--mc-font); color: #cdecff; text-decoration: none;
-  padding: 7px 13px; background: rgba(7, 17, 24, 0.86);
-  border: 2px solid rgba(120, 220, 255, 0.6); text-shadow: 1px 1px 0 #000;
-}
-.holo-links a:hover { background: rgba(120, 220, 255, 0.2); color: #fff; }
-
-.crosshair {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  width: 30px;
-  height: 30px;
-  transform: translate(-50%, -50%);
-  background-image: url(../assets/minecraft/textures/gui/sprites/hud/crosshair.png);
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  image-rendering: pixelated;
-  /* Matches Minecraft's inverting crosshair blend against the world. */
-  mix-blend-mode: difference;
-  transition: width 0.12s ease, height 0.12s ease;
-}
-
-/* Cue that what you're aiming at is clickable (a lantern or a hologram link). */
-.crosshair.interact {
-  width: 22px;
-  height: 22px;
-  background-image: none;
-  border: 3px solid #ffe06a;
-  border-radius: 50%;
-  mix-blend-mode: normal;
-  box-shadow: 0 0 8px rgba(255, 224, 106, 0.8);
-}
-
-/* Real Minecraft hotbar strip (hotbar.png, 182x22 = 9 slots) behind the icons. */
-.hotbar {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  display: grid;
-  grid-template-columns: repeat(9, 48px);
-  gap: 0;
-  padding: 2px;
-  transform: translateX(-50%);
-  background-image: url(../assets/minecraft/textures/gui/sprites/hud/hotbar.png);
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  image-rendering: pixelated;
-}
-
-.slot {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  background: none;
-  border: 0;
-}
-
-.slot.active::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  background-image: url(../assets/minecraft/textures/gui/sprites/hud/hotbar_selection.png);
-  background-size: 100% 100%;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-
-.slot-number {
-  position: absolute;
-  right: 3px;
-  bottom: 1px;
-  color: #fff;
-  font: 700 0.66rem var(--mc-font);
-  text-shadow: 1px 1px 0 #000;
-}
-
-/* Control-item glyph (day/night ☀/☾, language RU/EN) shown in a hotbar slot. */
-.slot-glyph {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  color: #fff7d1;
-  font: 700 1.05rem var(--mc-font);
-  text-shadow: 1px 1px 0 #000;
-}
-
-.block-icon {
-  width: 32px;
-  height: 32px;
-  background-size: cover;
-  background-position: center;
-  image-rendering: pixelated;
-  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.4));
-}
-
-/* Hotbar navbar item icons (real 16x16 item textures, scaled up crisp). */
-.item-icon {
-  width: 30px;
-  height: 30px;
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
-  image-rendering: pixelated;
-  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.45));
-}
-
-/* Hearts + hunger row, centered above the hotbar like Minecraft's HUD. */
-.stats {
-  position: fixed;
-  bottom: 74px;
-  left: 50%;
-  width: 432px;
-  max-width: calc(100vw - 24px);
-  display: flex;
-  justify-content: space-between;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.hearts,
-.hunger {
-  display: flex;
-  gap: 1px;
-}
-
-.hunger {
-  flex-direction: row-reverse;
-}
-
-.food {
-  width: 18px;
-  height: 18px;
-  background-image:
-    url(../assets/minecraft/textures/gui/sprites/hud/food_full.png),
-    url(../assets/minecraft/textures/gui/sprites/hud/food_empty.png);
-  background-size: contain, contain;
-  background-repeat: no-repeat, no-repeat;
-  image-rendering: pixelated;
-}
-
-.item-name {
-  position: fixed;
-  bottom: 96px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.item-name.visible {
-  opacity: 1;
-}
-
-.item-name .pixel-heading {
-  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.6));
-}
-
-.toast {
-  position: fixed;
-  right: 14px;
-  bottom: 90px;
-  max-width: min(380px, calc(100vw - 28px));
-  padding: 10px 12px;
-  color: #fff8d8;
-  background: rgba(0, 0, 0, 0.56);
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  font-size: 0.85rem;
-  line-height: 1.35;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 140ms ease, transform 140ms ease;
-  text-shadow: 2px 2px 0 #000;
-}
-
-.toast.visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.corner-button {
-  position: fixed;
-  top: 14px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 44px;
-  color: #ffffff;
-  background: none;
-  border: 9px solid transparent;
-  border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 9px / 0 stretch;
-  font: 700 1.3rem var(--mc-font);
-  image-rendering: pixelated;
-  pointer-events: auto;
-  cursor: pointer;
-  text-shadow: 2px 2px 0 #2b2b2b;
-}
-
-.corner-button:hover {
-  border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png);
-  color: #ffffa0;
-}
-
-#sound-button {
-  right: 14px;
-}
-
-.help-button {
-  right: 68px;
-}
-
-#day-button {
-  right: 122px;
-}
-
-#lang-button {
-  right: 176px;
-  font-size: 0.95rem;
-}
-
-#sound-button.muted {
-  color: #c98b8b;
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.tags span {
-  padding: 6px 8px;
-  color: #22170c;
-  background: #c4d56a;
-  border: 2px solid #4b5b24;
-  font-size: 0.8rem;
-  text-shadow: none;
-}
-
-.project-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.controls-grid {
-  display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr);
-  gap: 8px 12px;
-  margin-top: 18px;
-}
-
-.controls-grid span,
-.controls-grid strong {
-  padding: 8px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 2px solid rgba(255, 255, 255, 0.16);
-}
-
-/* ---- Written-book GUI (real book.png + page-turn sprites) ---- */
-.book {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: rgba(0, 0, 0, 0.5);
-}
-
-/* The real Minecraft written-book GUI: book.png is a single page (146x180) in
-   the top-left of a 256x256 sheet. */
-.book-page {
-  position: relative;
-  width: min(360px, calc(100vw - 40px));
-  aspect-ratio: 146 / 180;
-  background-image: url(../assets/minecraft/textures/gui/book.png);
-  background-repeat: no-repeat;
-  /* The book art sits at x20-165,y1-180 in the 256x256 sheet (not top-left). */
-  background-position: 18.2% 1.3%;
-  background-size: 175.4% 142.3%;
-  image-rendering: pixelated;
-}
-
-/* Writable area sits on the parchment, clear of the binding and frame. */
-.book-content {
-  position: absolute;
-  left: 22%;
-  right: 8%;
-  top: 11%;
-  bottom: 9%;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  color: #3a2914;
-}
-
-.book-heading {
-  min-height: 24px;
-  margin-bottom: 10px;
-  text-align: center;
-}
-
-.book-heading .pixel-heading {
-  margin: 0 auto;
-  filter: none;
-}
-
-.book-body {
-  flex: 1;
-  overflow: hidden;
-  font-size: 0.82rem;
-  line-height: 1.42;
-  text-shadow: none;
-}
-
-.book-body p {
-  margin: 0 0 3px;
-  min-height: 0.6em;
-}
-
-.book-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.book-link {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  color: #ffffff;
-  text-decoration: none;
-  font-weight: 700;
-  font-size: 0.78rem;
-  text-shadow: 1px 1px 0 #2b2b2b;
-  border: 7px solid transparent;
-  border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 7px / 0 stretch;
-  image-rendering: pixelated;
-}
-
-.book-link:hover {
-  border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png);
-  color: #ffffa0;
-}
-
-.book-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.book-arrow {
-  width: 46px;
-  height: 26px;
-  font-size: 0;
-  color: transparent;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  background-image: url(../assets/minecraft/textures/gui/sprites/widget/page_forward.png);
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  image-rendering: pixelated;
-}
-
-#book-prev {
-  background-image: url(../assets/minecraft/textures/gui/sprites/widget/page_backward.png);
-}
-
-.book-arrow:hover {
-  background-image: url(../assets/minecraft/textures/gui/sprites/widget/page_forward_highlighted.png);
-}
-
-#book-prev:hover {
-  background-image: url(../assets/minecraft/textures/gui/sprites/widget/page_backward_highlighted.png);
-}
-
-.book-arrow:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.book-pageno {
-  font-size: 0.76rem;
-  color: #5a4424;
-}
-
-#book-done {
-  margin-top: 0;
-}
-
-/* ---- Dimension-travel fade ---- */
-.fade {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
   background: #000;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.4s ease;
+  color: #fff;
+  font: calc(var(--px) * 8) / calc(var(--px) * 9) Minecraft, monospace;
+  text-shadow: var(--px) var(--px) 0 #3f3f3f;
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.fade.show {
-  opacity: 1;
+h1,
+h2,
+p {
+  margin: 0;
+  font: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
 [hidden] {
   display: none !important;
 }
 
-@media (max-width: 680px) {
-  .hotbar {
-    grid-template-columns: repeat(9, 34px);
-    gap: 0;
-  }
-
-  .slot {
-    width: 34px;
-    height: 34px;
-  }
-
-  .block-icon {
-    width: 24px;
-    height: 24px;
-  }
-
-  .hint {
-    font-size: 0.7rem;
-  }
-
-  .panel {
-    padding: 18px;
-  }
+.gray {
+  color: #a0a0a0;
+  text-shadow: var(--px) var(--px) 0 #282828;
 }
+
+/* Where WebGL does not work, the menus stand before the dirt of the old ones. */
+.no-world { background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url(../assets/minecraft/textures/block/dirt.png) 0 0 / calc(var(--px) * 32); }
+.no-world #world { display: none; }
+
+#world {
+  position: fixed;
+  inset: 0;
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+
+/* ---------- Widgets ---------- */
+
+/* How high buttons and sliders are: as in the game, but never too low for a finger. */
+body { --h: calc(var(--px) * 20); }
+.touch { --h: max(var(--px) * 20, 44px); }
+
+.button {
+  position: relative;
+  display: block;
+  flex: none;
+  width: calc(var(--px) * 150);
+  height: var(--h);
+  overflow: hidden;
+  border: calc(var(--px) * 3) solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) / 0 repeat;
+  text-align: center;
+  line-height: calc(var(--h) - var(--px) * 6);
+  white-space: nowrap;
+  outline: none;
+}
+
+.button.wide { width: calc(var(--px) * 200); }
+.button.half { width: calc(var(--px) * 98); }
+.button.third { width: calc(var(--px) * 100); }
+
+@media (hover: hover) {
+  .button:hover { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); }
+}
+
+.button:is(:active, :focus-visible) {
+  border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png);
+}
+
+.button:disabled {
+  border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_disabled.png);
+  color: #a0a0a0;
+  text-shadow: var(--px) var(--px) 0 #282828;
+  cursor: default;
+}
+
+/* Too long a label goes to and fro with a rest at both ends. */
+.sliding { display: inline-block; float: left; animation: sliding 3s ease-in-out infinite alternate; }
+@keyframes sliding { 0%, 15% { transform: none; } 85%, 100% { transform: translateX(var(--over)); } }
+
+.icon-button { width: var(--h); }
+.icon-button .icon { position: absolute; inset: calc((var(--h) - var(--px) * 21) / 2) auto auto calc((var(--h) - var(--px) * 21) / 2); }
+
+.slider {
+  position: relative;
+  width: calc(var(--px) * 150);
+  height: var(--h);
+}
+
+.slider input {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: var(--px) solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/widget/slider.png) 1 fill / var(--px) / 0 repeat;
+  background: none;
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.slider input:focus-visible { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/slider_highlighted.png); }
+
+/* The handle covers the whole height, over the 1px border of the track. */
+.slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: calc(var(--px) * 8);
+  height: var(--h);
+  margin: calc(var(--px) * -1);
+  border: 0;
+  border-radius: 0;
+  background: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle.png) 0 0 / 100% 100%;
+}
+
+.slider input::-moz-range-thumb {
+  width: calc(var(--px) * 8);
+  height: var(--h);
+  border: 0;
+  border-radius: 0;
+  background: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle.png) 0 0 / 100% 100%;
+}
+
+.slider:hover input::-webkit-slider-thumb { background-image: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle_highlighted.png); }
+.slider:hover input::-moz-range-thumb { background-image: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle_highlighted.png); }
+
+.slider span {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  line-height: calc(var(--h) - var(--px));
+  pointer-events: none;
+}
+
+.icon {
+  display: block;
+  width: calc(var(--px) * 15);
+  height: calc(var(--px) * 15);
+  background: center / 100% 100% no-repeat;
+}
+
+.item {
+  display: block;
+  width: calc(var(--px) * 16);
+  height: calc(var(--px) * 16);
+  background: center / 100% 100% no-repeat;
+}
+
+.icon-language { background-image: url(../assets/minecraft/textures/gui/sprites/icon/language.png); }
+.icon-invite { background-image: url(../assets/minecraft/textures/gui/sprites/icon/invite.png); }
+.icon-button .icon-invite { inset: calc((var(--h) - var(--px) * 20) / 2) auto auto calc((var(--h) - var(--px) * 20) / 2); width: calc(var(--px) * 14); height: calc(var(--px) * 14); }
+
+.scroll {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.scroll::-webkit-scrollbar { width: calc(var(--px) * 6); background: url(../assets/minecraft/textures/gui/sprites/widget/scroller_background.png) 0 0 / 100% 100%; }
+.scroll::-webkit-scrollbar-thumb {
+  border: solid transparent;
+  border-width: 0 var(--px) var(--px) 0;
+  border-image: url(../assets/minecraft/textures/gui/sprites/widget/scroller.png) 0 1 1 0 fill / 0 var(--px) var(--px) 0 / 0 stretch;
+}
+
+/* ---------- Title screen ---------- */
+
+.title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+}
+
+.title-logo {
+  position: absolute;
+  top: calc(var(--px) * 30);
+  left: calc(var(--cx) - var(--px) * 128);
+  width: calc(var(--px) * 256);
+  z-index: 1; /* the splash lies over the buttons */
+  pointer-events: none;
+}
+
+.title-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: auto;
+}
+
+/* The game pulses the splash between 1.7 and 1.8 times its size, once a second;
+   --fit shrinks long lines the same way the game does. The two answers of the title start 12 GUI pixels higher than
+   the game's first button: in a window under 276 GUI pixels high the longest splash would reach them, so there it
+   rises by what it lacks. */
+.splash {
+  position: absolute;
+  top: calc(73% - max(0px, var(--px) * 69 - var(--cy) * 0.5));
+  left: 98%;
+  width: 0;
+  display: flex;
+  justify-content: center;
+  color: #ff0;
+  text-shadow: var(--px) var(--px) 0 #3f3f00;
+  white-space: nowrap;
+  transform: rotate(-20deg) scale(calc(1.8 * var(--fit, 1)));
+  animation: splash 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes splash-low { to { transform: rotate(-20deg) scale(calc(1.22 * var(--fit, 1))); } }
+@keyframes splash {
+  to { transform: rotate(-20deg) scale(calc(1.7 * var(--fit, 1))); }
+}
+@keyframes splash-small {
+  to { transform: rotate(-12deg) scale(calc(1.08 * var(--fit, 1))); }
+}
+
+/* The buttons and, right below them, the line about the owner: one column in the middle, as high as its captions need. */
+.title-middle {
+  position: absolute;
+  top: calc(var(--cy) * 0.5 + var(--px) * 36);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+}
+
+.title-buttons {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 4);
+  width: calc(var(--px) * 200);
+}
+
+/* The first question, for people who do not play as well: two answers of the same weight, wider than the rest of the
+   menu, each with what it gives written under it. Even 320 GUI pixels wide each answer has 154 for its hint, enough
+   for one line: a second one would push the line about the owner onto the version in a low window. */
+.title-choice {
+  --choice: min(var(--px) * 376, 100vw - var(--px) * 4);
+  flex: none;
+  display: flex;
+  gap: calc(var(--px) * 8);
+  width: var(--choice);
+  margin: 0 calc((var(--px) * 200 - var(--choice)) / 2) calc(var(--px) * 3);
+}
+.choice { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--px); }
+.choice .button { width: 100%; }
+.choice-hint { max-width: 100%; color: #e0e0e0; text-align: center; text-wrap: balance; }
+/* The dark band of the game's subtitles, line by line where a hint takes two. */
+.choice-hint span { padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+/* In the game the language button hangs to the left of the last row. */
+.title-buttons .icon-button { position: absolute; left: calc(var(--h) * -1 - var(--px) * 4); bottom: 0; }
+.no-script { position: fixed; z-index: 20; top: 50%; left: 0; right: 0; text-align: center; }
+.no-script a { margin: 0 calc(var(--px, 2px) * 4); text-decoration: underline; }
+
+.title-about {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--px) * 2);
+  width: calc(var(--px) * 310);
+  max-width: calc(100vw - var(--px) * 8);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.title-about .help { display: none; color: #ccc; } /* only where there is room below; with a mouse the line above says it */
+/* The dark line behind it is the one of the game's subtitles. */
+.title-about span { padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+.title-version,
+.title-credits {
+  position: absolute;
+  bottom: calc(var(--px) * 1 + var(--bottom));
+}
+
+.title-version { left: calc(var(--px) * 2 + var(--left)); }
+.title-credits { right: calc(var(--px) * 2 + var(--right)); }
+.touch .title-credits::after { content: ""; position: absolute; inset: calc(var(--px) * 9 - 44px) calc(var(--px) * -2) 0; }
+.title-credits:is(:hover, :focus-visible) { text-decoration: underline; outline: none; }
+
+/* ---------- Menus ---------- */
+
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  outline: none;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(calc(var(--px) * 2));
+  -webkit-backdrop-filter: blur(5px); /* Safari knows no var() here */
+}
+
+.menu-title {
+  flex: none;
+  height: calc(var(--px) * 33);
+  line-height: calc(var(--px) * 31);
+  text-align: center;
+}
+
+.menu-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: calc(var(--px) * 4);
+  width: 100%;
+  min-height: calc(var(--px) * 33);
+}
+
+.menu-list {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  /* The game's separator lines: one light, one dark pixel. */
+  border: solid rgba(255, 255, 255, 0.2);
+  border-width: var(--px) 0;
+  background: rgba(0, 0, 0, 0.44);
+  box-shadow: inset 0 var(--px) rgba(0, 0, 0, 0.75), inset 0 calc(var(--px) * -1) rgba(0, 0, 0, 0.75);
+}
+
+/* The scroll bar stands beside the rows, not at the edge of the window. */
+.menu-list .scroll { width: min(var(--px) * 333, 100%); padding: calc(var(--px) * 4) 0; outline: none; }
+
+.options-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  align-content: start;
+  justify-content: center;
+  gap: calc(var(--px) * 4) calc(var(--px) * 10);
+  width: 100%;
+  padding-top: calc(var(--px) * 4);
+}
+
+/* The grid of the game's pause menu: 166 high, a quarter of the free room above it, the title at 40. */
+.pause-menu {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: calc(var(--px) * 4) calc(var(--px) * 8);
+  margin-top: calc((var(--cy) * 2 - var(--px) * 166) * 0.25 + var(--px) * 50);
+}
+
+.pause-menu h2 { position: absolute; top: calc(var(--px) * 40); left: 0; right: 0; text-align: center; }
+.pause-menu .wide { grid-column: 1 / -1; width: calc(var(--px) * 204); }
+
+.menu-links {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--px) * 4);
+  width: 100%;
+  padding-top: calc(var(--px) * 8);
+}
+.menu-links p { max-width: calc(100% - var(--px) * 12); margin-bottom: calc(var(--px) * 6); text-align: center; }
+.menu-links .contact-room { margin: calc(var(--px) * 8) 0 calc(var(--px) * 2); }
+
+/* "Are you sure you want to open the following website?" */
+.menu-ask { margin: auto; padding: 0 calc(var(--px) * 8); max-width: 100%; text-align: center; }
+.menu-ask .address { margin-top: calc(var(--px) * 12); overflow-wrap: anywhere; }
+.menu-ask .adult-text { max-width: calc(var(--px) * 260); margin-inline: auto; } /* the question of src/adult.js */
+.menu-ask .address:has(+ .menu-buttons) { margin-bottom: calc(var(--px) * 20); }
+.menu-ask .warning { margin: calc(var(--px) * 12) 0 calc(var(--px) * 20); color: #fcc; text-shadow: var(--px) var(--px) 0 #3f3333; }
+.menu-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--px) * 4); }
+
+/* The screen after /kill: red as in the game, the title twice as large. */
+.menu[data-screen="death"] { background: linear-gradient(rgba(80, 0, 0, 0.38), rgba(128, 48, 48, 0.63)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.menu-death { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 4); width: 100%; }
+.menu-death h2 { margin-top: calc(var(--cy) * 0.5 - var(--px) * 8); font-size: calc(var(--px) * 16); line-height: calc(var(--px) * 18); text-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 #3f3f3f; }
+.menu-death p { height: calc(var(--px) * 11); }
+.menu-death p + .button { margin-top: calc(var(--px) * 24); }
+
+/* ---------- The chest of the compass (src/features/compass.js): three rows of generic_54.png ---------- */
+
+.menu[data-screen="compass"] { background: linear-gradient(rgba(16, 16, 16, 0.75), rgba(16, 16, 16, 0.82)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.chest-back { position: absolute; inset: 0; cursor: default; outline: none; }
+.chest { position: absolute; left: calc(var(--cx) - var(--px) * 88); top: calc(var(--cy) - var(--px) * 84); width: calc(var(--px) * 176); height: calc(var(--px) * 167); outline: none; }
+.chest::before,
+.chest::after { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--px) * 71); background: url(../assets/minecraft/textures/gui/container/generic_54.png) 0 0 / calc(var(--px) * 256); }
+.chest::after { top: calc(var(--px) * 71); height: calc(var(--px) * 96); background-position: 0 calc(var(--px) * -126); }
+.chest h2,
+.chest p { position: absolute; z-index: 1; left: calc(var(--px) * 8); top: calc(var(--px) * 6); color: #404040; text-shadow: none; }
+.chest p { top: calc(var(--px) * 73); }
+.cell { position: absolute; z-index: 1; left: calc(var(--px) * var(--x)); top: calc(var(--px) * var(--y)); width: calc(var(--px) * 16); height: calc(var(--px) * 16); outline: none; cursor: default; touch-action: manipulation; }
+button.cell { cursor: pointer; }
+.cell i { position: absolute; inset: 0; background: 0 0 / 100% 100%; }
+.cell b { position: absolute; right: calc(var(--px) * -1); bottom: calc(var(--px) * -2); font-weight: normal; }
+/* The whole cell with its frame answers, not only the picture. */
+.cell::after { content: ""; position: absolute; inset: calc(var(--px) * -1); }
+.cell:is(.armed, :focus-visible)::before,
+.cell:is(.armed, :focus-visible)::after { inset: calc(var(--px) * -4); background: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_back.png) 0 0 / 100% 100%; content: ""; position: absolute; }
+.cell:is(.armed, :focus-visible)::after { background-image: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_front.png); }
+@media (hover: hover) {
+  .cell:hover::before,
+  .cell:hover::after { inset: calc(var(--px) * -4); background: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_back.png) 0 0 / 100% 100%; content: ""; position: absolute; }
+  .cell:hover::after { background-image: url(../assets/minecraft/textures/gui/sprites/container/slot_highlight_front.png); }
+}
+
+.chest.small { height: calc(var(--px) * 78); }
+.chest.small::after { height: calc(var(--px) * 7); background-position: 0 calc(var(--px) * -215); }
+/* On phones: higher up, the words come below; the middle row is empty, its halves belong to the rows above and below. */
+.touch .chest.small { top: max(calc(var(--cy) - var(--px) * 39 - 80px), 8px + var(--top)); }
+.touch .cell.pane { pointer-events: none; }
+.touch .chest.small:not(.upright) button.cell:not(.armed)::after { inset: calc(var(--px) * -1) calc(var(--px) * -1) calc(var(--px) * -10); }
+.touch .chest.small:not(.upright) button.cell.low:not(.armed)::after { inset: calc(var(--px) * -10) calc(var(--px) * -1) calc(var(--px) * -1); }
+.chest.upright { left: calc(var(--cx) - var(--px) * 61); width: calc(var(--px) * 122); }
+/* Upright the chest has as many rows as it needs (--rows, src/features/compass.js): 17 for the title, 18 a row, 7 for the edge. */
+.chest.small.upright { height: calc(var(--px) * (24 + var(--rows, 3) * 18)); }
+.touch .chest.small.upright { top: max(calc(var(--cy) - var(--px) * (12 + var(--rows, 3) * 9) - 80px), 8px + var(--top)); }
+.chest.upright::before, .chest.upright::after { content: none; }
+.chest .part { position: absolute; left: calc(var(--px) * var(--left)); top: calc(var(--px) * var(--top)); width: calc(var(--px) * 61); height: calc(var(--px) * var(--height)); background: url(../assets/minecraft/textures/gui/container/generic_54.png) calc(var(--px) * var(--x) * -1) calc(var(--px) * var(--y) * -1) / calc(var(--px) * 256); }
+.chest-cross { position: absolute; z-index: 2; right: calc(var(--px) * -2); top: calc(var(--px) * -2); width: max(44px, var(--px) * 16); height: max(44px, var(--px) * 16); background: url(../assets/minecraft/textures/gui/sprites/widget/cross_button.png) calc(100% - var(--px) * 4) calc(var(--px) * 4) / calc(var(--px) * 14) no-repeat; }
+.chest-cross:active { background-image: url(../assets/minecraft/textures/gui/sprites/widget/cross_button_highlighted.png); }
+
+/* Server list */
+.server {
+  position: relative;
+  display: block;
+  width: min(var(--px) * 305, 100%);
+  height: calc(var(--px) * 36);
+  margin: 0 auto;
+  padding: calc(var(--px) * 2);
+  text-align: left;
+  color: #808080;
+  text-shadow: none;
+  outline: none;
+  cursor: default;
+}
+
+.server[aria-selected="true"] { background: #000; outline: var(--px) solid #808080; outline-offset: calc(var(--px) * -1); }
+.server[aria-selected="true"]:focus-visible { outline-color: #fff; }
+.server-icon,
+.server-join { top: calc(var(--px) * 2); left: calc(var(--px) * 2); }
+.server-icon { position: absolute; width: calc(var(--px) * 32); height: calc(var(--px) * 32); image-rendering: auto; }
+.server-name { position: absolute; top: calc(var(--px) * 2); left: calc(var(--px) * 37); color: #fff; }
+.server-name span { color: #808080; }
+.server-address { position: absolute; top: calc(var(--px) * 2); right: calc(var(--px) * 19); }
+.server-motd { position: absolute; left: calc(var(--px) * 37); right: calc(var(--px) * 4); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.server-motd { top: calc(var(--px) * 22); }
+.server-motd.role { top: calc(var(--px) * 13); color: #fff; }
+.server-ping { position: absolute; top: calc(var(--px) * 2); right: calc(var(--px) * 4); width: calc(var(--px) * 10); height: calc(var(--px) * 8); background: url(../assets/minecraft/textures/gui/sprites/server_list/ping_5.png) 0 0 / 100% 100%; }
+.server-ping.unreachable { background-image: url(../assets/minecraft/textures/gui/sprites/server_list/unreachable.png); }
+.server-ping.pinging { animation: pinging 0.8s steps(1) infinite; }
+
+@keyframes pinging {
+  0% { background-image: url(../assets/minecraft/textures/gui/sprites/server_list/pinging_1.png); }
+  12.5%, 87.5% { background-image: url(../assets/minecraft/textures/gui/sprites/server_list/pinging_2.png); }
+  25%, 75% { background-image: url(../assets/minecraft/textures/gui/sprites/server_list/pinging_3.png); }
+  37.5%, 62.5% { background-image: url(../assets/minecraft/textures/gui/sprites/server_list/pinging_4.png); }
+  50% { background-image: url(../assets/minecraft/textures/gui/sprites/server_list/pinging_5.png); }
+}
+
+.server-join { position: absolute; width: calc(var(--px) * 32); height: calc(var(--px) * 32); background: rgba(144, 144, 144, 0.63); opacity: 0; }
+.server-join::after { content: ""; position: absolute; inset: 0; background: url(../assets/minecraft/textures/gui/sprites/server_list/join.png) 0 0 / 100% 100%; }
+.server:hover .server-join,
+.server[aria-selected="true"] .server-join { opacity: 1; }
+.server-join:hover::after { background-image: url(../assets/minecraft/textures/gui/sprites/server_list/join_highlighted.png); }
+
+/* Key list and statistics */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(var(--px) * 300, 100% - var(--px) * 8);
+  height: calc(var(--px) * 20);
+  margin: 0 auto;
+}
+
+.row h3 { margin: auto; font: inherit; }
+.row .key { --h: calc(var(--px) * 20); flex: none; width: calc(var(--px) * 110); cursor: default; }
+.row.stat { height: calc(var(--px) * 14); width: min(var(--px) * 280, 100% - var(--px) * 12); }
+.row.stat:nth-child(even) { color: #bababa; text-shadow: var(--px) var(--px) 0 #2e2e2e; }
+
+/* Advancements window: 252x140 with a 234x113 view at 9,18. On a narrow phone the
+   window gets narrower and the tree inside scrolls. */
+.adv-window {
+  position: relative;
+  flex: none;
+  width: min(var(--px) * 252, 100% - var(--px) * 6);
+  height: calc(var(--px) * 140);
+  margin: auto;
+}
+
+/* The left and the right half of the window's picture, so that it can be of any width. */
+.adv-frame::before,
+.adv-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 0;
+  background: url(../assets/minecraft/textures/gui/advancements/window.png) 0 0 / calc(var(--px) * 256) calc(var(--px) * 256);
+  pointer-events: none;
+}
+
+.adv-frame::after { inset: 0 0 0 50%; background-position: calc(100% + var(--px) * 4) 0; }
+
+.adv-window h2 {
+  position: absolute;
+  top: calc(var(--px) * 5);
+  left: calc(var(--px) * 8);
+  color: #404040;
+  text-shadow: none;
+}
+
+.adv-tab {
+  position: absolute;
+  top: calc(var(--px) * -28);
+  width: calc(var(--px) * 28);
+  height: calc(var(--px) * 32);
+  padding: calc(var(--px) * 9) calc(var(--px) * 6);
+  background: url(../assets/minecraft/textures/gui/sprites/advancements/tab_above_left_selected.png) 0 0 / 100% 100%;
+}
+
+.adv-view {
+  position: absolute;
+  top: calc(var(--px) * 18);
+  left: calc(var(--px) * 9);
+  right: calc(var(--px) * 9);
+  height: calc(var(--px) * 113);
+  overflow: hidden;
+  background: url(../assets/minecraft/textures/block/deepslate_tiles.png) 0 0 / calc(var(--px) * 16);
+  touch-action: none;
+}
+
+.adv-tree { position: absolute; top: 0; left: 0; }
+
+.adv-tree svg { position: absolute; inset: 0; width: 100%; height: 100%; shape-rendering: crispEdges; }
+
+.adv-node {
+  position: absolute;
+  width: calc(var(--px) * 26);
+  height: calc(var(--px) * 26);
+  padding: calc(var(--px) * 5);
+  background: 0 0 / 100% 100%;
+  outline: none;
+  cursor: default;
+}
+.adv-node::after { content: ""; position: absolute; inset: calc(var(--px) * -0.5); } /* where the next one begins */
+
+.adv-node[data-frame="task"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/task_frame_unobtained.png); }
+.adv-node[data-frame="goal"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/goal_frame_unobtained.png); }
+.adv-node[data-frame="challenge"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/challenge_frame_unobtained.png); }
+.adv-node.done[data-frame="task"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/task_frame_obtained.png); }
+.adv-node.done[data-frame="goal"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/goal_frame_obtained.png); }
+.adv-node.done[data-frame="challenge"] { background-image: url(../assets/minecraft/textures/gui/sprites/advancements/challenge_frame_obtained.png); }
+
+.adv-shade { position: absolute; inset: calc(var(--px) * 18) calc(var(--px) * 9) calc(var(--px) * 9); background: rgba(0, 0, 0, 0.3); pointer-events: none; }
+
+.adv-tip {
+  position: absolute;
+  z-index: 1;
+  height: calc(var(--px) * 26);
+  pointer-events: none;
+}
+
+.adv-box {
+  position: absolute;
+  width: 100%;
+  border: calc(var(--px) * 10) solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/advancements/title_box.png) 10 fill / calc(var(--px) * 10) / 0 stretch;
+}
+
+.adv-box.bar { height: 100%; border-image-source: url(../assets/minecraft/textures/gui/sprites/advancements/box_unobtained.png); }
+.adv-tip.done .bar { border-image-source: url(../assets/minecraft/textures/gui/sprites/advancements/box_obtained.png); }
+.adv-tip p { position: absolute; white-space: pre; }
+.adv-tip .adv-node { top: 0; }
+
+/* ---------- HUD ---------- */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.crosshair {
+  position: absolute;
+  top: calc(var(--cy) - var(--px) * 7.5);
+  left: calc(var(--cx) - var(--px) * 7.5);
+  width: calc(var(--px) * 15);
+  height: calc(var(--px) * 15);
+  background: url(../assets/minecraft/textures/gui/sprites/hud/crosshair.png) 0 0 / 100% 100%;
+  mix-blend-mode: difference;
+}
+
+/* Something clickable is under the crosshair: the game's attack indicator lights up. */
+.crosshair.interact::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--px) * 16);
+  left: calc(var(--px) * -0.5);
+  width: calc(var(--px) * 16);
+  height: calc(var(--px) * 16);
+  background: url(../assets/minecraft/textures/gui/sprites/hud/crosshair_attack_indicator_full.png) 0 0 / 100% 100%;
+}
+
+.hotbar {
+  position: absolute;
+  bottom: var(--bottom);
+  left: calc(var(--cx) - var(--px) * (var(--cells, 9) * 10 + 1));
+  display: flex;
+  width: calc(var(--px) * (var(--cells, 9) * 20 + 2));
+  height: calc(var(--px) * 22);
+  padding: 0 var(--px);
+  background: url(../assets/minecraft/textures/gui/sprites/hud/hotbar.png) 0 0 / calc(var(--px) * 182) 100%;
+}
+.hotbar::after { /* the right end of the picture, for a bar with fewer cells */
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--px);
+  background: url(../assets/minecraft/textures/gui/sprites/hud/hotbar.png) 100% 0 / calc(var(--px) * 182) 100%;
+}
+
+.slot {
+  position: relative;
+  width: calc(var(--px) * 20);
+  height: 100%;
+  padding: calc(var(--px) * 3) calc(var(--px) * 2);
+  outline: none;
+}
+
+.slot.active::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--px) * -1);
+  left: calc(var(--px) * -2);
+  width: calc(var(--px) * 24);
+  height: calc(var(--px) * 23);
+  background: url(../assets/minecraft/textures/gui/sprites/hud/hotbar_selection.png) 0 0 / 100% 100%;
+}
+
+.slot .item { position: relative; }
+.slot.seen .item::after { /* read */
+  content: "";
+  position: absolute;
+  right: calc(var(--px) * -1);
+  bottom: calc(var(--px) * -1);
+  width: calc(var(--px) * 7);
+  height: calc(var(--px) * 6);
+  background: url(../assets/minecraft/textures/gui/sprites/icon/checkmark.png) 0 0 / 100% 100%;
+}
+
+.stats {
+  position: absolute;
+  bottom: var(--bottom);
+  left: calc(var(--cx) - var(--px) * 91);
+  width: calc(var(--px) * 182);
+}
+
+.hearts,
+.hunger {
+  position: absolute;
+  bottom: calc(var(--px) * 30);
+  display: flex;
+}
+
+.hunger { right: 0; flex-direction: row-reverse; }
+
+.heart,
+.food {
+  width: calc(var(--px) * 9);
+  height: calc(var(--px) * 9);
+  margin-right: calc(var(--px) * -1);
+  background:
+    url(../assets/minecraft/textures/gui/sprites/hud/heart/full.png) 0 0 / 100% 100%,
+    url(../assets/minecraft/textures/gui/sprites/hud/heart/container.png) 0 0 / 100% 100%;
+}
+
+/* src/features/health.js: half a heart, an empty one, and the white rims for a moment after a hit. */
+.heart.half {
+  background-image:
+    url(../assets/minecraft/textures/gui/sprites/hud/heart/half.png),
+    url(../assets/minecraft/textures/gui/sprites/hud/heart/container.png);
+}
+.heart.empty { background-image: url(../assets/minecraft/textures/gui/sprites/hud/heart/container.png); }
+.hearts.blink .heart { background-image: url(../assets/minecraft/textures/gui/sprites/hud/heart/full_blinking.png), url(../assets/minecraft/textures/gui/sprites/hud/heart/container_blinking.png); }
+.hearts.blink .heart.half { background-image: url(../assets/minecraft/textures/gui/sprites/hud/heart/half_blinking.png), url(../assets/minecraft/textures/gui/sprites/hud/heart/container_blinking.png); }
+.hearts.blink .heart.empty { background-image: url(../assets/minecraft/textures/gui/sprites/hud/heart/container_blinking.png); }
+
+.food {
+  margin: 0 0 0 calc(var(--px) * -1);
+  background-image:
+    url(../assets/minecraft/textures/gui/sprites/hud/food_full.png),
+    url(../assets/minecraft/textures/gui/sprites/hud/food_empty.png);
+}
+
+.xp {
+  position: absolute;
+  bottom: calc(var(--px) * 24);
+  width: 100%;
+  height: calc(var(--px) * 5);
+  background: url(../assets/minecraft/textures/gui/sprites/hud/experience_bar_background.png) 0 0 / 100% 100%;
+}
+
+.xp-fill {
+  width: 0;
+  height: 100%;
+  background: url(../assets/minecraft/textures/gui/sprites/hud/experience_bar_progress.png) 0 0 / calc(var(--px) * 182) 100%;
+}
+
+.xp-level {
+  position: absolute;
+  bottom: calc(var(--px) * 3);
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #80ff20;
+  text-shadow: var(--px) 0 0 #000, calc(var(--px) * -1) 0 0 #000, 0 var(--px) 0 #000, 0 calc(var(--px) * -1) 0 #000;
+}
+
+.item-name,
+.action-bar {
+  position: absolute;
+  bottom: calc(var(--px) * 51 + var(--bottom));
+  width: 100%;
+  padding: 0 calc(var(--px) * 4);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.5s linear;
+}
+
+.action-bar { bottom: calc(var(--px) * 64 + var(--bottom)); transition-duration: 1s; }
+.item-name.visible,
+.action-bar.visible { opacity: 1; transition-duration: 0s; }
+
+/* /title: the bottom of the big line is just above the middle of the screen, the small one below it. */
+.big-title { position: absolute; left: 0; right: 0; top: var(--cy); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0s linear; z-index: 44; }
+body.riding .big-title { top: 31%; } /* above the lines of the chat about the station */
+.big-title p { position: absolute; left: 0; right: 0; margin: 0; white-space: nowrap; font-size: calc(var(--px) * 8 * var(--k)); line-height: 1.25; text-shadow: calc(var(--px) * var(--k)) calc(var(--px) * var(--k)) 0 rgba(0, 0, 0, 0.75); }
+.big-title p:first-child { --k: var(--big, 4); bottom: 0; }
+.big-title p:last-child { --k: var(--small, 2); top: calc(var(--px) * 8); padding: 0 calc(var(--px) * 8); white-space: normal; text-wrap: balance; }
+
+/* What a slot of the hotbar is for: the game's item tooltip. */
+.item-card {
+  position: absolute;
+  left: var(--cx);
+  bottom: calc(var(--px) * 57 + var(--bottom));
+  z-index: 46;
+  width: max-content;
+  max-width: min(calc(var(--px) * 228), 100vw - var(--px) * 12);
+  transform: translateX(-50%);
+  text-align: left;
+  visibility: hidden;
+  pointer-events: none;
+}
+.item-card.visible { visibility: visible; }
+.item-card::before, .item-card::after, .tooltip::before, .tooltip::after {
+  /* The picture has 8 empty pixels around the box, the box 4 around the text. */
+  content: "";
+  position: absolute;
+  inset: calc(var(--px) * -11) calc(var(--px) * -12);
+  z-index: -1;
+  border: calc(var(--px) * 9) solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / calc(var(--px) * 9) stretch;
+  image-rendering: pixelated;
+}
+.item-card::after, .tooltip::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: calc(var(--px) * 10); border-width: calc(var(--px) * 10); }
+.item-card p, .tooltip p { margin: 0; line-height: calc(var(--px) * 10); overflow-wrap: anywhere; }
+:where(.item-card, .tooltip) { color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; }
+.item-card .name { color: #5ff; text-shadow: var(--px) var(--px) 0 #153f3f; }
+.item-card .hint { margin-top: calc(var(--px) * 3); color: #ff5; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+.tooltip {
+  position: fixed;
+  z-index: 80;
+  width: max-content;
+  max-width: min(calc(var(--px) * 200), 100vw - var(--px) * 12);
+  isolation: isolate;
+  pointer-events: none;
+}
+.tooltip p:first-child:not(:last-child) { margin-bottom: calc(var(--px) * 2); }
+
+/* Effects of /effect, at the top right as in the game. */
+.effects { position: absolute; top: calc(var(--px) + var(--top)); right: calc(var(--px) + var(--right)); display: flex; flex-direction: row-reverse; gap: var(--px); }
+.effect { width: calc(var(--px) * 24); height: calc(var(--px) * 24); padding: calc(var(--px) * 3); background: url(../assets/minecraft/textures/gui/sprites/hud/effect_background.png) 0 0 / 100% 100%; }
+.effect i { display: block; width: 100%; height: 100%; background: 0 0 / 100% 100%; }
+
+/* The scoreboard of a mini-game (src/games.js), at the right side a little above the middle. */
+.sidebar { position: absolute; right: calc(var(--px) + var(--right)); top: 42%; transform: translateY(-50%); min-width: calc(var(--px) * 88); background: rgba(0, 0, 0, 0.3); text-shadow: none; pointer-events: none; visibility: hidden; }
+.sidebar.visible { visibility: visible; }
+.sidebar h2 { margin: 0; padding: 0 calc(var(--px) * 4); background: rgba(0, 0, 0, 0.1); font: inherit; text-align: center; color: #ffff55; }
+.sidebar p { display: flex; justify-content: space-between; gap: calc(var(--px) * 8); min-height: calc(var(--px) * 9); margin: 0; padding: 0 calc(var(--px) * 2); white-space: nowrap; }
+.sidebar b { font-weight: normal; color: #ffff55; }
+.sidebar .address { justify-content: center; color: #ffaa00; }
+
+/* Game modes: no hearts in creative mode, nothing in the hands of a spectator. */
+[data-mode="creative"] .stats,
+[data-mode="spectator"] :is(.stats, .hotbar) { display: none; }
+[data-mode="creative"] .item-name { bottom: calc(var(--px) * 37 + var(--bottom)); }
+
+/* ---------- Chat (src/chat.js) ---------- */
+
+.chat { position: fixed; inset: 0; pointer-events: none; }
+.chat.open { z-index: 48; pointer-events: auto; }
+
+/* Closed: the last ten lines, gone after ten seconds. Open: twenty lines, and all of it by scrolling. */
+.chat-log {
+  position: absolute;
+  bottom: calc(var(--px) * 40);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: calc(var(--px) * 328);
+  max-width: 100%;
+  max-height: calc(var(--px) * 90);
+  overflow: hidden;
+}
+.open .chat-log { justify-content: flex-start; max-height: min(var(--px) * 180, 100% - var(--px) * 44); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.open .chat-log > :first-child { margin-top: auto; }
+
+.chat-log p { position: relative; flex: none; padding: 0 calc(var(--px) * 4); background: rgba(0, 0, 0, 0.5); overflow-wrap: anywhere; }
+.chat-log .system::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--px) * 2); background: #d0d0d0; }
+.chat:not(.open) .fading { opacity: 0; transition: opacity 1s cubic-bezier(0.1, 0, 0.5, 1); }
+.chat:not(.open) .old { display: none; }
+.chat:not(.open) .chat-log { bottom: calc(var(--px) * 78); } /* over the action bar */
+body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: calc(var(--px) * 122); }
+.chat-link { outline: none; cursor: pointer; }
+.chat-link:focus-visible { background: rgba(255, 255, 255, 0.35); }
+
+.chat-form { position: absolute; left: calc(var(--px) * 2); right: calc(var(--px) * 2); bottom: calc(var(--px) * 2); height: calc(var(--px) * 12); background: rgba(0, 0, 0, 0.5); }
+.chat-field { --dot: var(--px); position: absolute; inset: 0 0 0 calc(var(--px) * 2); overflow: hidden; }
+.chat-field input,
+.chat-mirror { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: calc(var(--dot) * 8) / calc(var(--px) * 12) Minecraft, monospace; letter-spacing: 0; white-space: pre; text-align: left; }
+.chat-field input { color: transparent; caret-color: transparent; text-shadow: none; outline: none; appearance: none; user-select: text; -webkit-user-select: text; }
+.chat-field input::selection { background: #00f; color: #fff; }
+.chat-mirror { width: max-content; min-width: 100%; color: #e0e0e0; text-shadow: var(--dot) var(--dot) 0 #383838; pointer-events: none; }
+.ghost { color: #808080; font-style: normal; text-shadow: var(--dot) var(--dot) 0 #202020; }
+.caret { position: absolute; top: 0; font-weight: normal; animation: caret 0.6s steps(1) infinite; }
+.caret.thin { top: calc(50% - var(--dot) * 5); width: var(--dot); height: calc(var(--dot) * 10); background: #d0d0d0; }
+@keyframes caret { 50% { opacity: 0; } }
+
+.chat-suggestions,
+.chat-hint { position: absolute; left: calc(var(--px) * (3 + var(--x, 0))); bottom: calc(var(--px) * 15); max-width: calc(100% - var(--px) * 4); }
+.chat-suggestions { max-height: calc(var(--px) * 120); overflow: hidden; background: rgba(0, 0, 0, 0.82); }
+.chat-suggestions button { display: block; width: 100%; height: calc(var(--px) * 12); padding: 0 var(--px); text-align: left; line-height: calc(var(--px) * 12); white-space: nowrap; color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; outline: none; }
+.chat-suggestions [aria-selected="true"] { color: #ff0; text-shadow: var(--px) var(--px) 0 #3f3f00; }
+/* More above or below: the game's dotted line. */
+.chat-suggestions:is(.above, .below)::after { content: ""; position: sticky; bottom: 0; display: block; height: var(--px); margin-top: calc(var(--px) * -1); background: repeating-linear-gradient(90deg, #fff 0 var(--px), transparent 0 calc(var(--px) * 2)); visibility: hidden; }
+.chat-suggestions.below::after { visibility: visible; }
+.chat-suggestions.above::before { content: ""; position: sticky; top: 0; display: block; height: var(--px); margin-bottom: calc(var(--px) * -1); background: repeating-linear-gradient(90deg, #fff 0 var(--px), transparent 0 calc(var(--px) * 2)); }
+.chat-hint { width: max-content; background: rgba(0, 0, 0, 0.82); }
+.chat-hint p { padding: 0 var(--px); line-height: calc(var(--px) * 12); }
+
+/* The colours of the game. */
+.white { color: #fff; }
+.chat .gray, .tooltip .gray { color: #aaa; text-shadow: var(--px) var(--px) 0 #2a2a2a; }
+.darkgray { color: #555; text-shadow: var(--px) var(--px) 0 #151515; }
+.chat-log .darkgray { color: #8a8a8a; text-shadow: var(--px) var(--px) 0 #222; } /* readable on a bright day */
+.red { color: #f55; text-shadow: var(--px) var(--px) 0 #3f1515; }
+.gold { color: #fa0; text-shadow: var(--px) var(--px) 0 #2a2a00; }
+.yellow { color: #ff5; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+.green { color: #5f5; text-shadow: var(--px) var(--px) 0 #153f15; }
+.darkgreen { color: #0a0; text-shadow: var(--px) var(--px) 0 #002a00; }
+.aqua { color: #5ff; text-shadow: var(--px) var(--px) 0 #153f3f; }
+.blue { color: #55f; text-shadow: var(--px) var(--px) 0 #15153f; }
+.pink { color: #f5f; text-shadow: var(--px) var(--px) 0 #3f153f; }
+.purple { color: #a0a; text-shadow: var(--px) var(--px) 0 #2a002a; }
+.italic { font-style: italic; }
+.underline { text-decoration: underline; text-decoration-thickness: var(--px); }
+
+/* ---------- Toasts ---------- */
+
+.toasts {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 60;
+  width: calc(var(--px) * 160);
+  pointer-events: none;
+}
+
+.mc-toast {
+  position: absolute;
+  right: 0;
+  width: calc(var(--px) * 160);
+  height: calc(var(--px) * 32);
+  background: url(../assets/minecraft/textures/gui/sprites/toast/advancement.png) 0 0 / 100% 100%;
+  text-shadow: none;
+  white-space: nowrap;
+  transform: translateX(100%);
+}
+
+.mc-toast.in { transform: none; transition: transform 0.6s cubic-bezier(0.5, 0, 0.75, 0.5); }
+.mc-toast.out { transform: translateX(100%); transition: transform 0.6s cubic-bezier(0.25, 0.5, 0.5, 1); }
+.mc-toast .item { position: absolute; top: calc(var(--px) * 8); left: calc(var(--px) * 8); }
+.mc-toast p { position: absolute; left: calc(var(--px) * 30); }
+.mc-toast .kind { top: calc(var(--px) * 6); color: #ff0; }
+.mc-toast .kind.challenge { color: #f8f; }
+.mc-toast .name { top: calc(var(--px) * 17); }
+/* A title of two lines takes turns with the kind line, as in the game. */
+.mc-toast.long .kind { top: calc(var(--px) * 10); animation: first-half 1.5s linear forwards; }
+.mc-toast.long .name { top: calc(var(--px) * 7); line-height: calc(var(--px) * 9); animation: second-half 0.3s 1.5s linear both; white-space: pre; }
+
+@keyframes first-half {
+  80% { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes second-half {
+  from { opacity: 0; }
+}
+
+.mc-toast.tutorial { background-image: url(../assets/minecraft/textures/gui/sprites/toast/tutorial.png); color: #000; }
+.mc-toast.tutorial .icon { position: absolute; top: calc(var(--px) * 6); left: calc(var(--px) * 6); width: calc(var(--px) * 20); height: calc(var(--px) * 20); }
+.mc-toast.tutorial .name { top: calc(var(--px) * 6); color: #500050; }
+.mc-toast.tutorial .text { top: calc(var(--px) * 17); }
+.icon-keys { background-image: url(../assets/minecraft/textures/gui/sprites/toast/movement_keys.png); }
+.icon-mouse { background-image: url(../assets/minecraft/textures/gui/sprites/toast/mouse.png); }
+.mc-toast.tutorial .icon:is(.icon-allay, .icon-emerald, .icon-compass) { top: calc(var(--px) * 8); left: calc(var(--px) * 8); width: calc(var(--px) * 16); height: calc(var(--px) * 16); }
+.icon-allay { background-image: url(../assets/minecraft/textures/item/allay_spawn_egg.png); }
+.icon-emerald { background-image: url(../assets/minecraft/textures/item/emerald.png); }
+.icon-compass { background-image: url(../assets/minecraft/textures/item/compass_00.png); }
+
+/* ---------- The way to the simple view (src/features/simple.js) ----------
+   Top left, where apps keep the way back: clear of the hotbar, the chat, the thumbs, the buttons of the top edge, the
+   toasts at the right and the music at the bottom right. Above the menus, so that after Esc it is still where it was.
+   The offer hangs right under the button, however many lines the button takes. */
+body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px) * 16); }
+.touch { --corner-top: max(6px, var(--top)); --corner-h: max(var(--px) * 16, 44px); }
+.simple-box {
+  position: fixed;
+  z-index: 52;
+  top: var(--corner-top);
+  left: calc(var(--left) + var(--px) * 2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--px) * 3);
+  pointer-events: none;
+}
+.simple-box > * { pointer-events: auto; }
+.simple-corner {
+  --h: var(--corner-h);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--px) * 4);
+  width: auto;
+  max-width: calc(var(--cx) - var(--px) * 4);
+  padding: 0 calc(var(--px) * 4);
+}
+/* While the game holds the cursor a click cannot reach the button: the key that frees it. */
+.simple-corner kbd { display: none; padding: 0 var(--px); background: rgba(0, 0, 0, 0.45); color: #c8c8c8; font: inherit; text-shadow: var(--px) var(--px) 0 #282828; }
+.locked .simple-corner kbd { display: inline; }
+/* Left of the chat and pause buttons, each 18 sprite pixels and 6px wide (src/touch.js). Where even that is too narrow,
+   an upright small phone, the words take two lines rather than lose their end. */
+.touch .simple-box { left: max(10px, var(--left)); }
+.touch .simple-corner {
+  height: auto;
+  min-height: var(--h);
+  max-width: calc(var(--cx) - var(--dot, 2px) * 18 - 12px - max(10px, var(--left)));
+  padding: var(--px) calc(var(--px) * 2);
+  line-height: calc(var(--px) * 8);
+  white-space: normal;
+  text-align: center;
+}
+/* Menus and the open chat of a phone have the screen to themselves; the pause menu has the same button. */
+.touch:is(.in-menu, .chatting) .simple-box { visibility: hidden; }
+/* A phone held sideways gives a panel of the portfolio nearly the whole height (src/panels.js): the button would sit on
+   its title. It comes back with the panel's cross. */
+@media (orientation: landscape) and (max-height: 559px) { .touch.reading .simple-box { visibility: hidden; } }
+
+/* Once a visit, to whoever seems lost, in the white of the game's tutorial hints. */
+.simple-offer {
+  width: min(var(--px) * 232, 100vw - var(--left) - var(--right) - var(--px) * 4); /* both buttons in one row where there is room */
+  padding: calc(var(--px) * 4) calc(var(--px) * 5) calc(var(--px) * 5);
+  border: calc(var(--px) * 3) solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/toast/tutorial.png) 3 fill / calc(var(--px) * 3) / 0 stretch;
+  color: #000;
+  text-shadow: none;
+  opacity: 0;
+  transform: translateY(calc(var(--px) * -6));
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.simple-offer.in { opacity: 1; transform: none; }
+.simple-offer .name { color: #500050; }
+.simple-offer .text { margin: calc(var(--px) * 2) 0 calc(var(--px) * 6); }
+.simple-offer-buttons { display: flex; flex-wrap: wrap; gap: calc(var(--px) * 4); }
+.simple-offer .button { flex: 1 1 auto; width: auto; padding: 0 calc(var(--px) * 3); color: #fff; text-shadow: var(--px) var(--px) 0 #3f3f3f; }
+.touch .simple-offer { width: min(var(--px) * 232, 100vw - 20px); }
+.touch .simple-offer .button { --h: max(var(--px) * 20, 44px); } /* a finger */
+@media (prefers-reduced-motion: reduce) { .simple-offer { transition: none; } }
+
+/* ---------- The player of the music room (src/radio.js) ----------
+   A panel in the frame of the game's tooltip that slides in from the right while the visitor is in the room, and a small one in
+   the lower right corner when the music goes on outside. Both lie above the menus, so that they can be used beside the game's menu too.
+   Two screen pixels to a pixel of the font at any scale of the interface: small, and still sharp. */
+:is(.radio, .radio-mini) {
+  position: fixed;
+  z-index: 55;
+  isolation: isolate;
+  background: #100010; /* under the frame: the chat behind does not show through */
+  font-size: 16px;
+  line-height: 18px;
+  color: #aaa;
+  text-shadow: 2px 2px 0 #2a2a2a;
+}
+:is(.radio, .radio-mini)::before, :is(.radio, .radio-mini)::after {
+  content: "";
+  position: absolute;
+  inset: -22px -24px;
+  z-index: -1;
+  border: 18px solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/tooltip/background.png) 9 fill / 18px stretch;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+:is(.radio, .radio-mini)::after { border-image-source: url(../assets/minecraft/textures/gui/sprites/tooltip/frame.png); border-image-slice: 10; border-image-width: 20px; border-width: 20px; }
+:is(.radio, .radio-mini) :is(p, ol) { margin: 0; }
+:is(.radio, .radio-mini) a { color: #8fd8ff; text-shadow: 2px 2px 0 #23363f; text-decoration: none; }
+:is(.radio, .radio-mini) a:is(:hover, :focus-visible) { text-decoration: underline; outline: none; }
+.radio {
+  right: calc(28px + var(--right));
+  top: calc(var(--top) + 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: clamp(300px, 30vw, 400px);
+  /* From the top down to the hearts: room for the list. A toast of the game may cover its head for a moment. */
+  max-height: calc(100vh - var(--top) - 56px - var(--bottom) - var(--px) * 45);
+  opacity: 0;
+  transform: translateX(calc(100% + 60px));
+  transition: transform 0.6s cubic-bezier(0.25, 0.5, 0.5, 1), opacity 0.6s ease;
+}
+.radio.in { opacity: 1; transform: none; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease; }
+.radio-scroll { display: contents; }
+.radio-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.radio header { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: -4px; }
+.radio-room { flex: 1; min-width: 0; color: #ffe27a; text-shadow: 2px 2px 0 #3f3815; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.radio-x, .radio-key.close) {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  background: url(../assets/minecraft/textures/gui/sprites/widget/cross_button.png) center / 28px no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+:is(.radio-x, .radio-key.close):is(:hover, :focus-visible) { background-image: url(../assets/minecraft/textures/gui/sprites/widget/cross_button_highlighted.png); outline: none; }
+/* The cover beside the name; the lines of the name are cut, not the cover. */
+.radio-now { flex: none; display: flex; gap: 12px; min-height: 64px; }
+:is(.radio-cover, .radio-mini-cover) { flex: none; width: 64px; height: 64px; object-fit: cover; background: #2b2233; outline: 2px solid #120d17; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35); }
+/* No cover: a disc of the game. */
+:is(.radio-cover, .radio-mini-cover).blank { background: #2b2233 url(../assets/minecraft/textures/item/music_disc_cat.png) center / 64px no-repeat; image-rendering: pixelated; }
+.radio-what { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.radio-title { color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.radio-artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Where the recording is: the game's pink boss bar. */
+.radio-time { flex: none; display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.radio-bar { flex: 1; height: 10px; background: url(../assets/minecraft/textures/gui/sprites/boss_bar/pink_background.png) 0 0 / 100% 100%; image-rendering: pixelated; cursor: pointer; }
+.radio-fill { display: block; height: 100%; width: 0; background: url(../assets/minecraft/textures/gui/sprites/boss_bar/pink_progress.png) 0 0 / 364px 100%; image-rendering: pixelated; transition: width 0.25s linear; }
+.radio-keys { flex: none; display: flex; align-items: center; gap: 4px; }
+/* The game's buttons, a glyph of its font on each. */
+.radio-key {
+  flex: none;
+  min-width: 40px;
+  height: 36px;
+  padding: 0 4px;
+  border: 6px solid transparent;
+  border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch;
+  image-rendering: pixelated;
+  font: inherit;
+  line-height: 22px;
+  color: #e0e0e0;
+  text-shadow: 2px 2px 0 #383838;
+  cursor: pointer;
+}
+.radio-key:is(:hover, :focus-visible) { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); color: #ffffa0; outline: none; }
+.radio-key.on { color: #ffe27a; }
+.radio-key.play { min-width: 52px; }
+.radio-yandex { display: block; flex: none; text-align: center; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Before there are recordings: a word of what will be here, over the way to Yandex Music. */
+.radio-empty { flex: none; color: #e0e0e0; }
+:is(.radio-now, .radio-time, .radio-keys, .radio-empty, .radio-yandex, .radio footer)[hidden] { display: none; }
+/* The volume: the game's slider. */
+.radio-volume { flex: 1; min-width: 60px; height: 36px; margin: 0 0 0 4px; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.radio-volume::-webkit-slider-runnable-track { height: 20px; border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/slider.png) 1 fill / 2px stretch; image-rendering: pixelated; }
+.radio-volume::-moz-range-track { height: 16px; border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/slider.png) 1 fill / 2px stretch; image-rendering: pixelated; }
+.radio-volume::-webkit-slider-thumb { width: 12px; height: 28px; margin-top: -6px; border: 0; border-radius: 0; background: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle.png) 0 0 / 100% 100%; image-rendering: pixelated; -webkit-appearance: none; appearance: none; }
+.radio-volume::-moz-range-thumb { width: 12px; height: 28px; border: 0; border-radius: 0; background: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+.radio-volume:is(:hover, :focus-visible)::-webkit-slider-thumb { background-image: url(../assets/minecraft/textures/gui/sprites/widget/slider_handle_highlighted.png); }
+.radio-volume:focus-visible { outline: none; }
+.radio-note { flex: none; color: #ffcf6e; }
+/* The tracks: as many lines as there is room for, the game's scroller beside them. */
+.radio-list { flex: 1 1 auto; min-height: 0; max-height: 280px; margin: 0 -6px 0 0 !important; padding: 0 6px 0 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #c6c6c6 #000; }
+.radio-list::-webkit-scrollbar { width: 12px; background: url(../assets/minecraft/textures/gui/sprites/widget/scroller_background.png) 0 0 / 100% 100%; }
+.radio-list::-webkit-scrollbar-thumb { border: 2px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/scroller.png) 1 fill / 2px stretch; image-rendering: pixelated; }
+.radio-row { display: flex; gap: 8px; width: 100%; min-height: 24px; padding: 3px 4px; border: 0; background: none; font: inherit; color: #e0e0e0; text-shadow: inherit; text-align: left; cursor: pointer; }
+.radio-row:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.08); color: #ffffa0; outline: none; }
+.radio-row.now { color: #ffe27a; background: rgba(255, 226, 122, 0.1); }
+.radio-row.now .radio-n::before { content: "♪ "; }
+.radio-row:disabled { color: #6a6a6a; cursor: default; background: none; }
+.radio-n { flex: none; min-width: 2.2em; color: #777; text-align: right; }
+.radio-row { align-items: center; }
+.radio-row-cover { flex: none; width: 32px; height: 32px; object-fit: cover; background: #1a1a1a; box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a3a3a; }
+.radio-row-cover.blank { visibility: hidden; }
+.radio-row:disabled .radio-row-cover { opacity: 0.45; filter: grayscale(1); }
+.radio-row-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-none { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6a6a6a; } /* the name keeps the rest */
+.radio-row-len { flex: none; color: #8a8a8a; font-variant-numeric: tabular-nums; }
+.radio footer { flex: none; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 2px solid rgba(255, 255, 255, 0.12); }
+.radio-credit { color: #8a8a8a; }
+/* Outside: cover, name, pause, next and the cross, in the lower right corner above the line of the hotbar. */
+.radio-mini {
+  right: calc(28px + var(--right));
+  bottom: calc(var(--bottom) + var(--px) * 22 + 34px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Right of the hunger bar, which ends 91 pixels of the interface right of the middle. */
+  width: clamp(220px, (100vw - var(--px) * 182) / 2 - 76px - var(--right), 420px); /* wide screens: more of the name */
+}
+.radio-mini-cover { width: 44px; height: 44px; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35); }
+.radio-mini-cover.blank { background-size: 32px; }
+.radio-mini-what { flex: 1; min-width: 0; }
+:is(.radio-mini-title, .radio-mini-artist) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-mini-title { color: #fff; }
+/* A name longer than the line slides to its end and back (slide() in src/radio.js). */
+.radio-mini .long { text-overflow: clip; }
+.radio-mini .long > span { display: inline-block; animation: radio-slide var(--time) ease-in-out infinite alternate; }
+@keyframes radio-slide { 0%, 18% { transform: none; } 82%, 100% { transform: translateX(var(--by)); } }
+/* What the game shows for a moment is seen first: meanwhile the small player waits, see below and tick() in src/radio.js. */
+.radio-mini { transition: opacity 0.2s ease, visibility 0.2s; }
+.radio-mini.shy { opacity: 0; visibility: hidden; }
+.radio-mini .radio-key { min-width: 36px; }
+.radio-mini .radio-key.close { min-width: 30px; margin: 0 -6px 0 0; }
+/* On a phone the thumbs have the lower corners and the buttons the middle of the top edge: the panel takes the upper right, and
+   ends above the button that uses the thing in the hand; what does not fit is scrolled. */
+.touch .radio { top: calc(var(--top) + 26px); gap: 6px; max-height: calc(100dvh - var(--top) - 26px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 74px); width: min(380px, 50vw - var(--dot) * 18 - 66px - var(--right)); }
+.touch .radio-scroll { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.touch .radio-body { display: block; }
+.touch :is(.radio-scroll, .radio-body) > * + * { margin-top: 6px !important; }
+.touch .radio-list { max-height: none; overflow: visible; }
+/* Sideways there is room for the name and the buttons; the rest is scrolled to. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch .radio-cover { width: 40px; height: 40px; }
+  .touch .radio-now { min-height: 40px; }
+  .touch .radio-title { -webkit-line-clamp: 1; }
+}
+/* The small one above that button, clear of the jump and of the hotbar. */
+.touch .radio-mini { right: calc(max(12px, env(safe-area-inset-right)) + 20px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dot) * 52 + 84px); width: min(340px, 50vw + 8px); } /* its frame clear of the chat's lines */
+@media (orientation: portrait) {
+  .touch .radio { top: calc(var(--top) + 72px); left: calc(26px + var(--left)); width: auto; max-height: calc(100dvh - var(--top) - 72px - var(--dot) * 52 - max(14px, env(safe-area-inset-bottom)) - 200px); }
+  .touch .radio-mini { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--dot) * 52 + 84px); width: min(330px, 100vw - 56px); }
+  /* The card of a slot of the hotbar comes up just there, for a few seconds. */
+  .touch:has(.item-card.visible) .radio-mini { opacity: 0; visibility: hidden; }
+}
+/* Sideways, a mini-game's scoreboard takes the right side down to that button: the small player crosses to the left, between
+   the lines of the chat and the pad. */
+@media (orientation: landscape) {
+  .touch:has(.sidebar.visible) .radio-mini { left: calc(max(12px, env(safe-area-inset-left)) + 24px); right: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dot) * 66 + 30px); width: min(340px, 60vw - 40px); }
+  .touch:has(.sidebar.visible):has(.item-card.visible) .radio-mini { opacity: 0; visibility: hidden; } /* there it is below the card */
+}
+/* A page being read, or the chat of a phone, has the screen to itself; the music goes on underneath. */
+:is(.reading, .touch.chatting) :is(.radio, .radio-mini) { visibility: hidden; }
+/* With the menu open (Esc; Tab frees the cursor without it, src/radio.js) the panel steps aside to the room right of the buttons, 200 pixels of the
+   interface wide. On a phone the buttons are pressed without the menu, which has the screen to itself. */
+.in-menu:not(.touch) .radio { width: clamp(240px, (100vw - var(--px) * 212) / 2 - 60px, 400px); }
+.in-menu:not(.touch) .radio-mini { width: clamp(200px, (100vw - var(--px) * 212) / 2 - 76px - var(--right), 420px); }
+.in-menu:not(.touch) .radio-mini-cover { display: none; } /* narrow there: the name matters more */
+.in-menu:not(.touch) .radio-none { display: none; } /* the grey of the row says it; the word is in its tooltip */
+.touch.in-menu :is(.radio, .radio-mini) { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .radio, .radio.in { transition: opacity 0.3s ease; }
+  .radio-fill { transition: none; }
+  .radio-mini .long { text-overflow: ellipsis; }
+  .radio-mini .long > span { display: inline; animation: none; }
+}
+
+/* ---------- Touch controls (src/touch.js), as in Pocket Edition ----------
+   --dot is one sprite pixel; buttons are 22 of them wide. */
+.touch-ui {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  --left: max(12px, env(safe-area-inset-left)); --right: max(12px, env(safe-area-inset-right));
+  --bottom: max(14px, env(safe-area-inset-bottom)); --top: max(8px, env(safe-area-inset-top));
+}
+.touch-look { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+.touch-button {
+  width: calc(var(--dot) * 22); height: calc(var(--dot) * 22); padding: 0; border: 0;
+  background: var(--normal) center / 100% 100% no-repeat; image-rendering: pixelated;
+  opacity: 0.6; pointer-events: auto; touch-action: none;
+}
+.touch-button.pressed { background-image: var(--pressed); opacity: 0.8; }
+.touch-pad { position: absolute; left: var(--left); bottom: var(--bottom); display: grid; grid-template-columns: repeat(3, calc(var(--dot) * 22)); touch-action: none; }
+.touch-pad .corner { visibility: hidden; }
+.touch-pad.forward .corner { visibility: visible; }
+.touch-right {
+  position: absolute; right: calc(var(--right) + var(--dot) * 8); bottom: calc(var(--bottom) + var(--dot) * 22);
+  display: grid; gap: calc(var(--dot) * 8);
+}
+.touch-right .up, .touch-right .down, .touch-ui.flying .touch-right .jump { display: none; }
+.touch-ui.flying .touch-right .up, .touch-ui.flying .touch-right .down { display: block; }
+.touch-ui.flying .touch-right { bottom: var(--bottom); }
+/* Chat and menu side by side in the middle, 18 sprite pixels each; a finger gets a little more. */
+.touch-top { position: absolute; top: calc(var(--top) - 6px); left: 50%; transform: translateX(-50%); display: flex; }
+.touch-button.small { display: grid; place-items: center; width: calc(var(--dot) * 18 + 6px); height: calc(var(--dot) * 18 + 12px); background: none; touch-action: manipulation; }
+.touch-button.small span { width: calc(var(--dot) * 18); height: calc(var(--dot) * 18); background: var(--normal) 0 0 / 100% 100%; image-rendering: pixelated; }
+.touch-button.small.pressed span { background-image: var(--pressed); }
+.touch-ui.riding .touch-pad, .touch-ui.riding .touch-right, .touch-ui:not(.riding) .touch-exit, .touch-ui.reading .touch-exit { display: none; }
+.touch-exit { position: absolute; left: 50%; bottom: calc(var(--px) * 72 + env(safe-area-inset-bottom)); width: calc(var(--px) * 130); min-height: 44px; transform: translateX(-50%); pointer-events: auto; touch-action: manipulation; }
+/* In a seat the button of the seat, not the cart's (src/features/sit.js). */
+.touch-ui.seated .touch-exit:not(.touch-stand), .touch-ui:not(.seated) .touch-stand { display: none; }
+/* F5 (src/features/view.js): beside the chat and the menu, so that those two stay in the middle and the top left corner stays free. */
+.touch-top .touch-view { position: absolute; left: 100%; top: 0; }
+/* Uses the thing in the hand, as the right button does: over the jump button, where the right thumb is. */
+.touch-ui.reading .touch-pad, .touch-ui.reading .touch-right, .touch-ui.reading .touch-top { display: none; }
+@media (orientation: portrait) {
+  .touch-ui { --bottom: calc(max(14px, env(safe-area-inset-bottom)) + 92px); }
+}
+
+/* A menu and the chat have the screen for themselves, as in Pocket Edition. */
+:is(.in-menu, .chatting) .touch-ui { visibility: hidden; }
+/* Nothing lies over a panel while it is being read. */
+.reading :is(.chat, .action-bar, .item-name, .item-card, .big-title, .stats, .toasts, .sidebar) { visibility: hidden; }
+
+/* ---------- The rest of the interface on touch screens ---------- */
+
+.touch .crosshair { display: none; }
+/* Seen from the front or from a side the crosshair would not point where the eyes look; F1 hides everything but the world (src/features/view.js). */
+.view-front .crosshair, .view-side .crosshair { display: none; }
+.hud-off :is(#hud > :not(#touch-ui):not(.sleep), .chat:not(.open), .toasts, .simple-box, .radio-mini) { visibility: hidden; }
+.touch .hotbar { z-index: 45; pointer-events: auto; }
+.touch .slot { touch-action: manipulation; }
+.touch .slot.empty { display: none; }
+/* At least 44 CSS pixels high for a finger. */
+.touch .slot::after { content: ""; position: absolute; inset: min(0px, var(--px) * 22 - 48px) 0 0; }
+
+/* The last cell opens the inventory. */
+.slot.more .item { width: calc(var(--px) * 14); height: calc(var(--px) * 4); margin: calc(var(--px) * 6) auto; background: url(../assets/minecraft/textures/gui/controls/elipses.png) 0 0 / 100% 100%; opacity: 0.8; }
+
+/* The chat and menu buttons keep the middle of the top edge, the thumbs the lower corners:
+   chat and toasts stay out of both. */
+.touch .chat:not(.open) .chat-log { top: calc(var(--top) + 4px); bottom: auto; left: var(--left); width: calc(var(--cx) - 66px - var(--left)); max-height: calc(var(--px) * 45); }
+
+@media (orientation: landscape) {
+  .touch:has(.touch-ui.riding) .chat:not(.open) .chat-log { max-height: calc(100vh - var(--px) * 40); } /* no pad in the cart, but a job to read */
+  .touch:has(.touch-ui.riding) .big-title { top: 62%; } /* below the chat */
+  .touch-exit { left: auto; right: calc(var(--right) + 8px); bottom: calc(var(--px) * 46 + var(--bottom)); transform: none; }
+}
+
+/* Open, it is a screen of its own above the keyboard; src/chat.js sets its top and height. Its letters are never
+   below 16px, the size of the line, so that the last words can be read beside it on any phone. --below: the home bar,
+   unless the keys lie over it. */
+.touch .chat.open { --below: var(--bottom); display: flex; flex-direction: column; bottom: auto; height: 100%; padding: 0 var(--right) 0 var(--left); background: rgba(0, 0, 0, 0.72); font-size: max(16px, var(--px) * 8); line-height: max(18px, var(--px) * 9); }
+.touch .chat.keyboard { --below: 0px; }
+/* Behind it the world goes on, without the hotbar and the hearts showing through. Toasts stay: on a phone they are
+   the only place an advancement is told, and the cross is no longer under them. */
+.touch.chatting :is(.hud, .hud *) { visibility: hidden; }
+.chat-head { flex: none; display: flex; align-items: center; justify-content: center; position: relative; height: calc(44px + var(--px) + var(--top)); padding-top: var(--top); border-bottom: var(--px) solid rgba(255, 255, 255, 0.2); }
+.chat-leave { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; line-height: calc(44px - var(--px) * 6); }
+/* Low: no title; the cross stands at the left end of the line, where the thumb is anyway. */
+.low .chat-head { height: 0; padding: 0; border: 0; position: static; }
+.low .chat-head h2 { display: none; }
+.low .chat-leave { left: calc(var(--left) + 4px); bottom: calc(4px + var(--below)); z-index: 1; }
+.touch .low .chat-form { padding-left: 52px; }
+.touch .open.low .chat-log { mask-image: linear-gradient(transparent, #000 12px); } /* a line cut at the top fades out instead */
+.touch .open .chat-log { position: static; flex: 1; width: 100%; max-height: none; min-height: 0; padding: calc(var(--px) * 2) 0; touch-action: pan-y; }
+.touch .open .chat-log p { background: none; padding-bottom: calc(var(--px) * 1); }
+.touch .open .chat-log .tappable { padding-top: 7px; padding-bottom: 7px; }
+.touch .open .chat-link { padding: 12px 0; }
+.touch .chat-form { position: static; flex: none; display: flex; gap: 4px; height: auto; padding: 4px 4px calc(4px + var(--below, var(--bottom))); background: rgba(0, 0, 0, 0.6); }
+.touch .chat-field { --dot: max(2px, var(--px)); position: relative; inset: auto; flex: 1; height: 44px; border: var(--px) solid #a0a0a0; background: #000; }
+.touch .chat-field input,
+.touch .chat-mirror { line-height: calc(44px - var(--px) * 2); left: calc(var(--dot) * 4); width: calc(100% - var(--dot) * 8); } /* 16px or more, or an iPhone zooms in */
+.chat-send { flex: none; width: 56px; height: 44px; border: calc(var(--px) * 3) solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / calc(var(--px) * 3) / 0 repeat; }
+.chat-send::before { content: ""; display: block; width: 28px; height: 24px; margin: auto; background: url(../assets/minecraft/textures/gui/controls/chat_send.png) 0 0 / 100% 100%; }
+.chat-send:active { border-image-source: url(../assets/minecraft/textures/gui/sprites/widget/button_highlighted.png); }
+/* Suggestions a finger can hit: a list, or one line of them when the keyboard leaves little room. */
+.touch .chat-suggestions { position: static; flex: none; max-width: none; max-height: 45%; overflow-y: auto; touch-action: pan-y; }
+.touch .chat-suggestions button { height: 44px; padding: 0 12px; line-height: 44px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.touch .low .chat-suggestions { display: flex; max-height: none; overflow: auto hidden; touch-action: pan-x; scrollbar-width: none; }
+.touch .low .chat-suggestions button { width: auto; flex: none; border: 0; border-right: 1px solid rgba(255, 255, 255, 0.2); }
+.touch .chat-hint { position: static; flex: none; width: auto; padding: 4px 8px; }
+.touch .open .chat-log, .touch .chat-suggestions { user-select: none; }
+.touch.reading .hotbar,
+.touch .menu:not([hidden]) ~ .chat { visibility: hidden; }
+.touch .icon-keys { background-image: url(../assets/minecraft/textures/gui/controls/up.png); }
+.touch .icon-mouse { background-image: url(../assets/minecraft/textures/item/ender_eye.png); }
+
+@media (orientation: portrait) {
+  .touch { --over-pad: calc(max(14px, env(safe-area-inset-bottom)) + 92px + var(--dot) * 66); } /* the upper edge of the pad */
+  .touch .item-card { bottom: calc(var(--over-pad) + var(--px) * 12); } /* above the buttons */
+  .touch :is(.item-name, .action-bar) { bottom: calc(var(--over-pad) + var(--px) * 4); }
+  /* From the top: buttons, a toast, the scoreboard with the chat at its left, the big letters, the time over the pad. */
+  .touch .sidebar { top: calc(var(--top) + 60px + var(--px) * 34); transform: none; }
+  .touch .big-title { top: 43%; }
+  .touch:has(.sidebar.visible) .chat:not(.open) .chat-log { width: calc(100vw - var(--px) * 92); }
+  .touch .toasts { top: calc(var(--top) + 60px); }
+  .touch .chat:not(.open) .chat-log { top: calc(var(--top) + 60px + var(--px) * 34); width: 100vw; max-height: calc(var(--px) * 63); } /* below the toast */
+}
+
+/* ---------- Low windows (phones held sideways): the game's spacing does not fit ---------- */
+
+@media (max-height: 479px) {
+  .big-title { top: 42%; } /* the small line must not touch what is over the hotbar */
+  .title-logo { top: calc(var(--px) * 4); }
+  .splash { top: 50%; transform: rotate(-20deg) scale(calc(1.3 * var(--fit, 1))); animation-name: splash-low; }
+  .title-middle { top: calc(var(--px) * 62); }
+  .touch .title-middle { top: calc(var(--px) * 58); gap: calc(var(--px) * 3); }
+  .touch .title-buttons { row-gap: calc(var(--px) * 3); }
+  .touch .title-choice { margin-bottom: calc(var(--px) * 2); }
+  .touch .title-buttons > .button { --h: max(var(--px) * 20, 40px); } /* still a finger, and room for the captions */
+  .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
+  .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
+  .menu-title { height: calc(var(--px) * 20); line-height: calc(var(--px) * 19); }
+  .menu-footer { min-height: calc(var(--px) * 25); }
+  .menu[data-screen="advancements"] .menu-title,
+  .adv-tab { display: none; }
+}
+/* The lowest windows (a small phone sideways) have no room for the line about the owner under the two answers and their
+   hints: it would cover the version and the credits. The simple view starts with it. */
+@media (max-height: 339px) { .title-about { display: none; } }
+
+/* A pause menu that would run off the window (gui.js marks it): the layout of low windows, and there without its heading. */
+.menu.tight .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
+.menu.tight .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
+@media (max-height: 479px) {
+  .menu.tight .pause-menu { --h: max(var(--px) * 20, 40px); row-gap: calc(var(--px) * 2); } /* 40px is still a finger */
+  .menu.tight .pause-menu h2 { display: none; }
+}
+
+/* ---------- Narrow windows (phones held upright), about 190 GUI pixels wide ---------- */
+
+@media (orientation: portrait) { .title-about .help { display: inline; } }
+@media (orientation: portrait) and (min-width: 641px) { .splash { left: 84%; } } /* a tablet held upright */
+
+@media (orientation: portrait) and (max-width: 640px) {
+  :root { --wide: min(var(--px) * 200, 100vw - var(--px) * 8); }
+
+  .title-logo { top: calc(var(--top) + var(--cy) * 0.16); left: calc(var(--px) * 5); width: calc(100vw - var(--px) * 14); }
+  .title-middle, .touch .title-middle { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); }
+  .title-buttons { width: var(--wide); }
+  /* One answer above the other, each across the whole width. */
+  .title-choice { --choice: var(--wide); flex-direction: column; gap: calc(var(--px) * 6); margin: 0 0 calc(var(--px) * 2); }
+  .title-buttons .half { width: calc(50% - var(--px) * 2); }
+  /* The language beside the two shortest words, which still fit beside it. */
+  .title-buttons .icon-button { position: relative; left: auto; }
+  #options-button, #quit-button { order: 1; }
+  #lang-button { order: 2; }
+  #contact-button, #advancements-button { order: 3; }
+  .title-buttons :is(#contact-button, #advancements-button) { flex: 1; width: auto; }
+  .title-about { width: calc(100vw - var(--px) * 8); max-width: none; height: calc(var(--cy) * 0.42 - var(--px) * 24); align-content: center; }
+  .title-version { bottom: calc(var(--px) * 10 + var(--bottom)); }
+  .splash { top: 108%; left: 72%; transform: rotate(-12deg) scale(calc(1.15 * var(--fit, 1))); animation-name: splash-small; }
+
+  .button.wide { width: var(--wide); }
+  .options-grid { grid-template-columns: auto; }
+  .options-grid > * { width: calc(var(--px) * 180); }
+  .pause-menu { gap: calc(var(--px) * 4); width: var(--wide); grid-template-columns: 1fr 1fr; }
+  .button.third { width: var(--wide); }
+  .pause-menu .wide,
+  .pause-menu .half { width: 100%; }
+  .menu-footer { padding: calc(var(--px) * 6) calc((100vw - var(--wide)) / 2); }
+  .menu-footer .button { flex: 1 1 40%; }
+  .menu-footer .button:first-child:not(.half) { flex-basis: 100%; }
+  .row .key { width: calc(var(--px) * 96); }
+
+  /* The address takes the place of the tags, beside the name there is no room. */
+  .server-address { top: calc(var(--px) * 22); right: auto; left: calc(var(--px) * 37); }
+  .server-motd:not(.role) { display: none; }
+}
+
+.fade {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.fade.show { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash, .caret, .server-ping.pinging { animation: none; }
+  .sliding { animation-timing-function: steps(1); } /* jumps from one end to the other */
+  .mc-toast.in, .mc-toast.out, .fade, .loading-screen { transition: none; }
+}
+
+/* The panel takes the pointer. */
+.reading .crosshair { display: none; }
+
+/* In bed the game goes dark slowly, and wakes up at once. */
+.sleep { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: #101020; transition: opacity 0.5s linear; }
+.sleep.on { opacity: 0.88; transition: opacity 3s linear; }
+
+/* A snowball in the face: the frozen rim of the game, melting away. */
+.frost { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: url("../assets/minecraft/textures/misc/powder_snow_outline.png") center / 100% 100%; image-rendering: pixelated; }
+.frost.melting { transition: opacity 2.2s ease-in 0.3s; }
+
+/* A hit: red at the rims of the screen for a moment (src/features/health.js). */
+.hurt-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(180, 0, 0, 0.5)); }
+.hurt-flash.on { animation: hurt-flash 0.5s ease-out; }
+@keyframes hurt-flash { from { opacity: 1; } to { opacity: 0; } }
+/* On fire, in the eyes of the visitor: the two flames of the game at the bottom corners, 31 pictures of block/fire_1. */
+.burning { position: absolute; inset: 0; display: none; pointer-events: none; overflow: hidden; }
+.burning.on { display: block; }
+.burning i {
+  position: absolute;
+  bottom: -6vh;
+  width: 50vw;
+  height: 50vh;
+  opacity: 0.85;
+  background: url(../assets/minecraft/textures/block/fire_1.png) 0 0 / 100% 3200%;
+  image-rendering: pixelated;
+  animation: burning 1.55s steps(31) infinite;
+}
+.burning i:first-child { left: -12vw; }
+.burning i:last-child { right: -12vw; scale: -1 1; animation-delay: -0.7s; }
+@keyframes burning { to { background-position: 0 100%; } }
+/* Under water, in lava, in powder snow (src/features/inside.js): what the eyes see through, over the fog of src/sky.js. */
+.inside { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.15s; image-rendering: pixelated; }
+[data-inside="water"] .inside { opacity: 0.22; background: linear-gradient(rgba(20, 50, 140, 0.35), rgba(10, 30, 110, 0.5)), url(../assets/minecraft/textures/block/water_still.png) 0 0 / 50vmax 1600vmax; filter: sepia(1) hue-rotate(170deg) saturate(3); }
+[data-inside="lava"] .inside { opacity: 0.85; background: radial-gradient(ellipse at center, rgba(255, 120, 20, 0.55), rgba(160, 30, 0, 0.95)), url(../assets/minecraft/textures/block/lava_still.png) 0 0 / 40vmax 800vmax; }
+[data-inside="powder_snow"] .inside { opacity: 1; background: url(../assets/minecraft/textures/misc/powder_snow_outline.png) center / 100% 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .burning i { animation: none; }
+  .hurt-flash.on { animation-duration: 0.25s; }
+}
+
+/* Sideways the closed chat keeps the top left corner: its lines start below the button to the simple view. */
+@media (orientation: landscape) {
+  body.touch .chat:not(.open) .chat-log { top: calc(var(--corner-top) + var(--corner-h) + 6px); }
+  body.touch:has(.touch-ui.riding) .chat:not(.open) .chat-log { max-height: calc(100vh - var(--px) * 40 - var(--corner-h) - 6px); }
+}
+
+/* ---------- The nickname and the tables (src/features/leaderboards.js) ---------- */
+
+.name-ask { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 6); width: min(var(--px) * 308, 100%); }
+/* On the way in: the answer across the row, the simple view and the way back side by side under it. */
+.name-ask .menu-buttons { width: min(var(--px) * 200, 100%); margin-top: calc(var(--px) * 6); }
+.name-ask .menu-buttons .wide { width: 100%; }
+.name-ask .menu-buttons .half { width: calc(50% - var(--px) * 2); }
+.name-ask .problem { min-height: calc(var(--px) * 9); color: #ff5555; text-shadow: var(--px) var(--px) 0 #3f1515; }
+.name-ask .why { max-width: calc(var(--px) * 220); }
+.menu[data-screen="name"] { background: rgba(0, 0, 0, 0.55); }
+.text-field {
+  box-sizing: border-box;
+  width: min(var(--px) * 200, 100%);
+  height: calc(var(--px) * 20);
+  margin: 0;
+  padding: 0 calc(var(--px) * 4);
+  border: calc(var(--px) * 1) solid #a0a0a0;
+  border-radius: 0;
+  background: #000;
+  color: #e0e0e0;
+  font: calc(var(--px) * 8) / calc(var(--px) * 18) Minecraft, monospace;
+  text-shadow: var(--px) var(--px) 0 #383838;
+  outline: none;
+  appearance: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.text-field:focus { border-color: #fff; }
+.menu-tabs { flex: none; display: flex; justify-content: center; gap: calc(var(--px) * 2); width: min(var(--px) * 312, 100% - var(--px) * 8); margin-bottom: calc(var(--px) * 4); }
+.menu-tabs .button { flex: 1; width: auto; min-width: 0; }
+.menu-tabs .button[aria-pressed="true"] { color: #ffffa0; }
+.menu-tabs .button:not([aria-pressed="true"]) { opacity: 0.75; }
+@media (orientation: portrait) {
+  .menu-tabs { flex-wrap: wrap; }
+  .menu-tabs .button { flex: 1 1 40%; }
+}
+.row.stat.mine { color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+
+/* ---------- The watchlist (src/features/watchlist.js): cards as in the server list, in a grid ---------- */
+
+.watch-filters { display: contents; }
+.watch-tabs { width: min(var(--px) * 420, 100% - var(--px) * 8); }
+.watch-list .scroll { width: min(var(--px) * 420, 100%); padding: calc(var(--px) * 4); }
+.watch-count { margin-bottom: calc(var(--px) * 4); text-align: center; }
+.watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--px) * 128), 1fr)); gap: calc(var(--px) * 2); }
+.watch-card { position: relative; display: flex; gap: calc(var(--px) * 4); min-width: 0; padding: calc(var(--px) * 2); outline: none; }
+.watch-card:is(:hover, :focus-visible) { background: #000; outline: var(--px) solid #808080; outline-offset: calc(var(--px) * -1); }
+.watch-card:focus-visible { outline-color: #fff; }
+/* The poster sits in a slot of the inventory; where it does not load, the slot shows a painting. */
+.watch-frame { position: relative; flex: none; width: calc(var(--px) * 26); height: calc(var(--px) * 39); background: #8b8b8b; box-shadow: inset var(--px) var(--px) #373737, inset calc(var(--px) * -1) calc(var(--px) * -1) #fff; }
+.watch-poster { position: absolute; inset: var(--px); width: calc(100% - var(--px) * 2); height: calc(100% - var(--px) * 2); object-fit: cover; image-rendering: auto; background: #373737; }
+.watch-frame.bare::before { content: ""; position: absolute; left: calc(var(--px) * 5); top: calc(var(--px) * 11.5); width: calc(var(--px) * 16); height: calc(var(--px) * 16); background: url(../assets/minecraft/textures/item/painting.png) 0 0 / 100% 100%; }
+.watch-mark { position: absolute; right: calc(var(--px) * -3); bottom: calc(var(--px) * -2); font-size: calc(var(--px) * 7); line-height: 1; text-shadow: none; }
+.watch-text { display: flex; flex-direction: column; gap: var(--px); min-width: 0; padding-top: var(--px); }
+.watch-name { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word; }
+.watch-other, .watch-state, .watch-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.watch-card.watching .watch-state { color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; }
+.watch-card.planned .watch-state { color: #55ffff; text-shadow: var(--px) var(--px) 0 #153f3f; }
+.watch-card.watched .watch-state { color: #55ff55; text-shadow: var(--px) var(--px) 0 #153f15; }
+.watch-empty { padding: calc(var(--px) * 12) 0; text-align: center; grid-column: 1 / -1; }
+.watch-heading { margin: calc(var(--px) * 14) 0 calc(var(--px) * 4); font: inherit; color: #ffff55; text-shadow: var(--px) var(--px) 0 #3f3f15; text-align: center; }
+.watch-theirs { padding-bottom: calc(var(--px) * 4); }
+.watch-theirs > p { text-align: center; }
+.watch-their { display: flex; flex-wrap: wrap; gap: 0 calc(var(--px) * 4); padding: calc(var(--px) * 3) calc(var(--px) * 2); border-top: var(--px) solid rgba(255, 255, 255, 0.12); text-align: left !important; }
+.watch-their .gray { overflow-wrap: anywhere; }
+.watch-ask { width: min(var(--px) * 308, 100%); }
+.watch-ask .text-field { width: min(var(--px) * 260, 100%); }
+.watch-ask .watch-note { height: calc(var(--px) * 38); padding: calc(var(--px) * 2) calc(var(--px) * 4); line-height: calc(var(--px) * 9); resize: none; }
+.watch-ask .text-field::placeholder { color: #707070; }
+.watch-ask .why { max-width: calc(var(--px) * 260); text-align: center; }
+/* Low windows (phones held sideways): both rows of filters in one, no heading, so that the list keeps some room. */
+@media (max-height: 479px) {
+  .menu[data-screen="watchlist"] .menu-title { display: none; }
+  .watch-filters { display: flex; gap: calc(var(--px) * 4); width: min(var(--px) * 420, 100% - var(--px) * 8); margin-top: calc(var(--px) * 4); }
+  .watch-filters .watch-tabs { flex: 1; width: auto; flex-wrap: nowrap; }
+  .watch-filters .watch-tabs .button { flex: 1 1 0; }
+  .watch-word { display: none; }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .watch-tabs { flex-wrap: nowrap; }
+  .watch-tabs .button { flex: 1 1 0; }
+  .watch-word { display: none; }
+  .watch-grid { grid-template-columns: 1fr; }
+}
+
+/* The AI builder: the screen at the lectern and the gallery (src/features/builder.js). */
+.build-ask { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 5); width: min(var(--px) * 320, 100%); }
+.build-ask .why { max-width: calc(var(--px) * 300); margin: 0; }
+.build-ask .build-note { color: #a0a0a0; text-shadow: var(--px) var(--px) 0 #282828; }
+.build-ask .text-field { width: min(var(--px) * 300, 100%); }
+.build-talk { width: min(var(--px) * 300, 100%); max-height: calc(var(--px) * 70); overflow-y: auto; padding: calc(var(--px) * 3) calc(var(--px) * 4); background: rgba(0, 0, 0, 0.44); text-align: left; }
+.build-talk p { margin: 0 0 calc(var(--px) * 2); overflow-wrap: anywhere; }
+.build-talk .build-plan { color: #ffd24a; text-shadow: var(--px) var(--px) 0 #3f3415; }
+.build-row { display: flex; align-items: center; gap: calc(var(--px) * 3); width: min(var(--px) * 320, 100% - var(--px) * 8); min-height: calc(var(--px) * 24); margin: 0 auto calc(var(--px) * 2); }
+.build-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.build-prompt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.build-by { color: #a0a0a0; text-shadow: var(--px) var(--px) 0 #282828; }
+.build-row .button { flex: none; width: auto; padding: 0 calc(var(--px) * 5); }
+.build-row .build-like { color: #ff8a8a; text-shadow: var(--px) var(--px) 0 #3f1f1f; } /* the heart of the likes */
+.build-more, .build-confirm .button { display: block; margin: calc(var(--px) * 4) auto; }
+.build-confirm { text-align: center; padding: calc(var(--px) * 8); }
+
+/* The pictures of the Montix house (src/features/pictures.js): a grid of small ones, and one large, living or still. */
+.pic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--px) * 74), 1fr)); gap: calc(var(--px) * 3); width: min(var(--px) * 400, 100%); padding: calc(var(--px) * 4); align-content: start; }
+.pic-card { display: flex; flex-direction: column; gap: calc(var(--px) * 2); min-width: 0; padding: calc(var(--px) * 2); background: rgba(0, 0, 0, 0.44); }
+.pic-thumb { display: block; padding: 0; border: calc(var(--px) * 2) solid #3a2817; background: #dbd1bd; cursor: pointer; aspect-ratio: 1; }
+.pic-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pic-thumb:hover, .pic-thumb:focus-visible { border-color: #ffffa0; outline: none; }
+.pic-prompt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-align: left; min-height: 2.4em; }
+.pic-meta { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--px) * 2); min-width: 0; }
+.pic-meta .build-by { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+.pic-meta .button { flex: none; width: auto; padding: 0 calc(var(--px) * 4); }
+.pic-empty, .pic-more, .pic-grid > .build-confirm { grid-column: 1 / -1; }
+.pic-shut { color: #ff5555; text-shadow: var(--px) var(--px) 0 #3f1515; }
+.pic-view { display: flex; flex-direction: column; align-items: center; gap: calc(var(--px) * 4); width: min(var(--px) * 300, 100%); }
+.pic-view p, .pic-view h2 { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.pic-view h2 { font: inherit; }
+.pic-large { position: relative; overflow: hidden; width: min(var(--px) * 220, 100%, 52vh); aspect-ratio: 1; border: calc(var(--px) * 3) solid #3a2817; background: #dbd1bd; }
+.pic-large img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pic-large.living img { animation: pic-drift 26s ease-in-out infinite alternate; }
+.pic-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@keyframes pic-drift { from { transform: scale(1.02) translate(0.8%, 0.6%); } to { transform: scale(1.09) translate(-1.2%, -0.8%); } }
+@media (prefers-reduced-motion: reduce) { .pic-large.living img { animation: none; } }
+
+/* Held upright while playing: a cover asks to turn the phone (src/rotate.js). */
+.rotate { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); background: rgba(16, 12, 24, 0.94) url(../assets/minecraft/textures/gui/menu_background.png) 0 0 / 64px; background-blend-mode: multiply; color: #fff; text-align: center; text-shadow: 2px 2px 0 #3f3f3f; touch-action: none; }
+.rotate[hidden] { display: none; }
+.rotate-phone { width: 46px; height: 80px; border: 4px solid #e0e0e0; border-radius: 8px; box-shadow: 3px 3px 0 #3f3f3f; position: relative; animation: rotate-phone 2.4s ease-in-out infinite; }
+.rotate-phone::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 10px; height: 3px; margin-left: -5px; background: #e0e0e0; }
+@keyframes rotate-phone { 0%, 25% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; transform: rotate(-90deg); } }
+.rotate-title { margin: 8px 0 0; font-size: 22px; color: #ffff55; }
+.rotate-text { margin: 0; max-width: 320px; color: #e0e0e0; line-height: 1.35; }
+.rotate-simple { margin-top: 10px; padding: 8px 14px; border: 6px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch; image-rendering: pixelated; color: #e0e0e0; text-decoration: none; }
+.turn-phone :is(.touch-pad, .touch-buttons, .radio-mini) { visibility: hidden; }
+
+/* The name of the part of the island one walks into (src/features/districts.js): high above the crosshair, half the size of
+   a /title, gone in a moment. */
+.place-title { position: absolute; left: 0; right: 0; top: calc(var(--top) + var(--cy) * 0.36); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.6s ease-in; z-index: 43; }
+.place-title.visible { opacity: 1; transition: opacity 0.25s ease-out; }
+.place-title p { margin: 0; padding: 0 calc(var(--px) * 8); text-shadow: calc(var(--px) * 1.5) calc(var(--px) * 1.5) 0 rgba(0, 0, 0, 0.7); }
+.place-title p:first-child { font-size: calc(var(--px) * 16); line-height: 1.2; color: #ffe27a; }
+.place-title p:last-child { font-size: calc(var(--px) * 8); line-height: 1.5; color: #e0e0e0; }
+.place-title p:last-child:empty { display: none; }
+.touch .place-title { top: calc(var(--top) + var(--dot, 3px) * 26); }
+.reading .place-title, .in-menu .place-title { visibility: hidden; }
+
+/* The map of the island (src/features/overview.js): the island from above with the names of its parts, the places of /tp beside it. */
+.overview { flex: 1; display: flex; align-items: stretch; justify-content: center; gap: calc(var(--px) * 8); width: 100%; min-height: 0; padding: calc(var(--px) * 4) calc(var(--px) * 6); }
+.overview-map { position: relative; flex: none; align-self: center; height: 100%; max-height: 100%; max-width: 68%; aspect-ratio: var(--ratio, 1); border: var(--px) solid rgba(255, 255, 255, 0.25); background: #1d2636; container-type: inline-size; }
+.overview-map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.overview-map .label { position: absolute; transform: translate(-50%, -50%); padding: 0 var(--px); border: none; background: rgba(0, 0, 0, 0.55); color: #fff; font: inherit; font-size: clamp(9px, 2.4cqw, var(--px) * 6); line-height: 1.3; white-space: nowrap; text-shadow: var(--px) var(--px) 0 #3f3f3f; cursor: default; }
+.overview-map button.label { cursor: pointer; }
+.overview-map button.label:is(:hover, :focus-visible) { color: #ffff55; outline: var(--px) solid #fff; }
+.overview-map .you { position: absolute; width: calc(var(--px) * 9); height: calc(var(--px) * 11); margin: calc(var(--px) * -5.5) 0 0 calc(var(--px) * -4.5); background: #ff5555; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); filter: drop-shadow(0 0 var(--px) #000); pointer-events: none; }
+.overview-map .you.under { opacity: 0.55; }
+.overview-list { flex: 0 1 calc(var(--px) * 150); display: flex; flex-direction: column; min-width: 0; overflow-y: auto; font-size: calc(var(--px) * 7); line-height: calc(var(--px) * 9); }
+.overview-list .here { margin: 0 0 calc(var(--px) * 6); color: #ffe27a; }
+.overview-list h3 { margin: 0 0 calc(var(--px) * 2); font: inherit; color: #a0a0a0; }
+.overview-list button { display: flex; justify-content: space-between; gap: calc(var(--px) * 6); padding: var(--px) calc(var(--px) * 3); border: none; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.overview-list button span:last-child { color: #a0a0a0; white-space: nowrap; }
+.overview-list button:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.12); color: #ffff55; outline: none; }
+@media (orientation: portrait) {
+  .overview { flex-direction: column; align-items: center; }
+  .overview-map { height: auto; width: 100%; max-width: 100%; max-height: 62%; }
+  .overview-list { flex: 1; width: 100%; }
+}
+.overview-hint { color: #a0a0a0; }
+/* The map (M) on the other side of the chat and the menu from F5. */
+.touch-top .touch-map { position: absolute; right: 100%; top: 0; }

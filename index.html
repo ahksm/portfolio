@@ -2,10 +2,35 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Abdurakhman Kasymov — Full-Stack Web Developer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
+    <title>Abdurakhman Kasymov — Full-Stack Engineer</title>
+    <meta name="description" content="Portfolio of Abdurakhman Kasymov, full-stack engineer (ERP, B2B SaaS, AI products): a walkable block world with projects, experience and stack." />
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="preload" href="./assets/minecraft/font/minecraft.woff2" as="font" type="font/woff2" crossorigin />
+    <script>if (location.hostname === "www.akasymov.com") location.replace("https://akasymov.com" + location.pathname + location.search + location.hash);</script>
+    <link rel="canonical" href="https://akasymov.com/" />
+    <meta name="theme-color" content="#2b1d13" />
+    <!-- Added to a phone's home screen, the site opens without the browser's bars. -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Akasymov" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- The preview in Telegram and elsewhere is in Russian; /en/simple/ has an English one.
+         The JSON-LD about the owner is added by the build (work/simple-site.mjs). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="akasymov.com" />
+    <meta property="og:url" content="https://akasymov.com/" />
+    <meta property="og:title" content="Абдурахман Касымов — Full-Stack инженер" />
+    <meta property="og:description" content="Моё портфолио в виде мира Minecraft: дома с проектами, шахта с местами работы, кошки и мини-игры." />
+    <meta property="og:image" content="https://akasymov.com/assets/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Летающий остров из блоков: башня, сакуры и стеклянный купол" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image:alt" content="A floating island of blocks with a tower, cherry trees and a glass dome" />
     <script type="importmap">
       {
         "imports": {
@@ -13,106 +38,145 @@
         }
       }
     </script>
+    <script>
+      // --px is the size of one GUI pixel. Like the game's "Auto" GUI scale it is a whole
+      // number of screen pixels: as large as fits 320x240 GUI pixels, at most 4 CSS pixels.
+      // Phones get the largest one that still fits the menus and the hotbar (182 wide).
+      // --cx and --cy are the centre of the window on a whole pixel, so centred sprites stay sharp.
+      // A phone's keyboard that makes the window lower while one types changes nothing: only the chat follows it (src/chat.js).
+      (function setScale() {
+        var w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, step = dpr < 1.5 ? 2 * dpr : dpr, was = setScale.size;
+        onresize = setScale;
+        if (was && w === was[0] && h < was[1] && document.body.matches(".touch.chatting")) return;
+        setScale.size = [w, h];
+        var whole = function (px, steps) { return Math.floor(px * steps + 1e-3) / steps; };
+        var px = whole(Math.min(4, w / 320, h / 240), dpr);
+        if (px < 2) px = whole(w < h ? Math.min(3, w / 184, h / 300) : Math.min(2, w / 330, h / 195), step);
+        var style = document.documentElement.style;
+        style.setProperty("--px", Math.max(1, px) + "px");
+        style.setProperty("--cx", whole(w / 2, dpr) + "px");
+        style.setProperty("--cy", whole(h / 2, dpr) + "px");
+      })();
+    </script>
+    <!-- The loading screen must not wait for the stylesheet, the font or any texture. -->
+    <style>
+      body { margin: 0; background: #ef323d; }
+      .loading-screen { position: fixed; inset: 0; z-index: 100; background: #ef323d; transition: opacity 0.7s linear; }
+      .loading-screen.hidden { opacity: 0; pointer-events: none; }
+      .loading-logo, .loading-bar { position: absolute; left: 50%; width: min(75vw, 100vh); transform: translate(-50%, -50%); }
+      .loading-logo { top: 50%; display: block; }
+      .loading-bar { top: 83.25%; box-sizing: border-box; height: calc(var(--px) * 10); padding: var(--px); border: var(--px) solid #fff; transition: opacity 0.3s linear; }
+      .loading-bar.done { opacity: 0; }
+      .loading-bar-fill { width: 0; height: 100%; background: #fff; transition: width 0.25s linear; }
+      /* For whoever does not want to wait for the world, a slow phone above all: the same portfolio as a plain page. */
+      .loading-simple {
+        position: fixed; z-index: 101; left: 50%; top: calc(83.25% + var(--px) * 5 + 16px); transform: translateX(-50%); padding: 11px 18px;
+        border: 2px solid #fff; color: #fff; font: 600 16px/1.2 system-ui, sans-serif; text-decoration: none; white-space: nowrap; transition: opacity 0.7s linear;
+      }
+      .loading-simple:hover, .loading-simple:focus-visible { background: #fff; color: #ef323d; outline: none; }
+      .loading-screen.hidden + .loading-simple { opacity: 0; pointer-events: none; }
+      .loading-screen[hidden] + .loading-simple { display: none; }
+      @media (max-height: 479px) { .loading-simple { top: calc(83.25% + var(--px) * 5 + 6px); padding: 6px 14px; } }
+    </style>
   </head>
   <body>
+    <div id="loading-screen" class="loading-screen" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100">
+      <svg class="loading-logo" viewBox="0 0 1356 248" fill="none" stroke="#fff" stroke-width="38" role="img" aria-label="Akasymov Studios">
+        <path d="M19 152V76a57 57 0 0 1 57-57h57v133M57 95h57" />
+        <path d="M191 0v152M210 76h38a57 57 0 0 0 57-57V0M248 76a57 57 0 0 1 57 57v19" />
+        <path d="M363 152V76a57 57 0 0 1 57-57h57v133M401 95h57" />
+        <path d="M649 19h-85.500a28.500 28.500 0 0 0 0 57h57a28.500 28.500 0 0 1 0 57H535" />
+        <path d="M707 0v19a57 57 0 0 0 114 0V0M764 76v76" />
+        <path d="M879 152V19h114v133M936 19v95" />
+        <circle cx="1108" cy="76" r="57" />
+        <path d="M1194 0h42l42 95 42-95h36l-60 152h-42z" stroke="none" fill="#fff" />
+        <g stroke-width="13">
+          <path d="M428 202.500h-25a10.500 10.500 0 0 0 0 21h16a10.500 10.500 0 0 1 0 18h-26" />
+          <path d="M468 202.500h46M491 202.500V248" />
+          <path d="M556.500 196v26a18 18 0 0 0 36 0v-26" />
+          <path d="M639.500 202.500h14a19 19 0 0 1 0 39h-14z" />
+          <path d="M722.500 196v52" />
+          <circle cx="786" cy="222" r="19.500" />
+          <path d="M885 202.500h-25a10.500 10.500 0 0 0 0 21h16a10.500 10.500 0 0 1 0 18h-26" />
+        </g>
+      </svg>
+      <div id="loading-bar" class="loading-bar"><div id="loading-bar-fill" class="loading-bar-fill"></div></div>
+    </div>
+    <a id="loading-simple" class="loading-simple simple-link" href="/en/simple/" hreflang="en">Taking a while? Simple view</a>
+    <script>
+      // In the language the game will speak (src/settings.js), before the game is there. Whoever takes it is offered the
+      // plain page first on the next visit (voxelChoice, src/simple-view.js).
+      (function () {
+        var lang = navigator.language || "", link = document.getElementById("loading-simple");
+        link.onclick = function () { try { localStorage.setItem("voxelChoice", "simple"); } catch (e) { /* private mode */ } };
+        try { lang = JSON.parse(localStorage.getItem("voxelSettings")).lang || lang; } catch (e) { /* none saved */ }
+        if (!/^ru/i.test(lang)) return;
+        link.textContent = "Долго? Посмотреть без игры"; link.href = "/simple/"; link.hreflang = "ru";
+      })();
+    </script>
+
+    <link rel="stylesheet" href="./src/styles.css" />
+    <!-- Without JavaScript there is no world, but the two things that matter still open. -->
+    <noscript>
+      <style>:root { --px: 2px; --cx: 50vw; --cy: 50vh; } .loading-screen, .title-buttons { display: none; }</style>
+      <p class="no-script"><a href="/en/simple/">Simple view</a> <a href="./assets/portfolio/resume.pdf">Résumé (PDF)</a> <a href="https://t.me/itskasy">Telegram</a> <a href="mailto:abdurahmankasymov0501@gmail.com">Email</a> <a href="https://github.com/ahksm">GitHub</a></p>
+    </noscript>
+
     <canvas id="world"></canvas>
 
-    <div id="loading-screen" class="loading-screen">
-      <div class="loading-inner">
-        <p class="loading-title">Voxel Portfolio</p>
-        <div class="loading-bar">
-          <div id="loading-bar-fill" class="loading-bar-fill"></div>
-        </div>
-        <p class="loading-status">
-          <span id="loading-label">Loading</span><span id="loading-percent">0%</span>
-        </p>
+    <main id="start-screen" class="title-screen">
+      <h1 class="title-logo">
+        <img src="./assets/gui/logo.webp" alt="Abdurakhman Kasymov: Portfolio Edition" width="1024" height="210" />
+        <span id="splash" class="splash" aria-hidden="true"></span>
+      </h1>
+      <div class="title-middle">
+        <nav class="title-buttons">
+          <!-- The first question, for people who do not play as well: the game, or the same portfolio as a plain page.
+               The one chosen last time comes first (src/gui.js). -->
+          <div id="title-choice" class="title-choice">
+            <div class="choice">
+              <button id="play-button" class="button" type="button" data-t="title.loading" disabled>Loading terrain...</button>
+              <p class="choice-hint"><span data-t="title.playHint">Walk an island of projects</span></p>
+            </div>
+            <div class="choice">
+              <a id="simple-button" class="button simple-link" href="/en/simple/" data-t="title.simple">Simple view</a>
+              <p class="choice-hint"><span data-t="title.simpleHint">All on one page, no game</span></p>
+            </div>
+          </div>
+          <button class="button half" type="button" data-screen="servers" data-t="menu.multiplayer">Multiplayer</button>
+          <a id="resume-button" class="button half" href="./assets/portfolio/resume.pdf" target="_blank" rel="noopener" data-t="menu.resume">Résumé</a>
+          <button id="contact-button" class="button half" type="button" data-screen="contact" data-t="item.contact">Contact</button>
+          <button id="advancements-button" class="button half" type="button" data-screen="advancements" data-t="gui.advancements">Advancements</button>
+          <button id="options-button" class="button half" type="button" data-screen="options" data-t="menu.options">Options...</button>
+          <button id="lang-button" class="button icon-button" type="button" data-label="title.language" aria-label="Русский язык"><span class="icon icon-language"></span></button>
+          <button id="quit-button" class="button half" type="button" data-t="menu.quit">Quit Game</button>
+        </nav>
+        <p class="title-about"><span id="title-about">Full-stack engineer from Tashkent. I build ERP systems, SaaS, mobile apps and AI assistants.</span><span class="help" data-t="title.help">Multiplayer is a list of projects.</span></p>
       </div>
-    </div>
+      <p class="title-version" data-t="title.version">Portfolio 1.21.10</p>
+      <a class="title-credits" href="./credits.html" target="_blank" rel="noopener" data-t="title.credits">Credits</a>
+    </main>
 
-    <section id="start-screen" class="panel start-panel">
-      <p class="eyebrow">Full-Stack Web Developer · AI-first</p>
-      <h1 id="hero-title">Abdurakhman Kasymov</h1>
-      <p class="nickname">@akasymov</p>
-      <p class="summary">
-        Step onto a floating shrine and explore my work. A fox-fire spirit
-        guides you between glowing lanterns — click one to read about me, my
-        projects, my stack, and how to get in touch.
-      </p>
-      <button id="play-button" class="pixel-button" type="button">Enter World</button>
-    </section>
-
-    <div id="hud" class="hud" aria-hidden="true">
-      <div id="tutorial" class="tutorial" hidden></div>
-      <div id="advancement" class="advancement" hidden>
-        <span class="adv-icon"></span>
-        <span class="adv-text"><span class="adv-kicker">Advancement Made!</span><span class="adv-title"></span></span>
-      </div>
+    <div id="hud" class="hud" hidden>
       <div id="crosshair" class="crosshair"></div>
-      <div class="stats">
+      <div id="big-title" class="big-title" role="status"><p></p><p></p></div>
+      <div id="item-name" class="item-name"></div>
+      <div id="card" class="item-card" role="status"></div>
+      <div id="toast" class="action-bar" role="status"></div>
+      <div id="touch-ui" class="touch-ui" hidden></div>
+      <div id="effects" class="effects" aria-hidden="true"></div>
+      <div id="sidebar" class="sidebar" aria-hidden="true"></div>
+      <div id="stats" class="stats" aria-hidden="true">
         <div id="hearts" class="hearts"></div>
         <div id="hunger" class="hunger"></div>
+        <div id="xp" class="xp"><div id="xp-fill" class="xp-fill"></div><span id="xp-level" class="xp-level"></span></div>
       </div>
-      <div id="item-name" class="item-name"></div>
-      <div id="holo-links" class="holo-links" hidden></div>
       <div id="hotbar" class="hotbar"></div>
-      <div id="toast" class="toast"></div>
-
-      <div id="touch-ui" class="touch-ui" hidden>
-        <div id="touch-look" class="touch-look"></div>
-        <div id="touch-stick" class="touch-stick"><span id="touch-thumb" class="touch-thumb"></span></div>
-        <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Jump">▲</button>
-        <button id="touch-sneak" class="touch-btn touch-sneak" type="button" aria-label="Sneak">▼</button>
-        <div id="touch-holo-nav" class="touch-holo-nav" hidden>
-          <button id="touch-prev" class="touch-btn" type="button" aria-label="Previous">◀</button>
-          <button id="touch-close" class="touch-btn" type="button" aria-label="Close">✕</button>
-          <button id="touch-next" class="touch-btn" type="button" aria-label="Next">▶</button>
-        </div>
-      </div>
     </div>
 
-    <div id="rotate-screen" class="rotate-screen" aria-hidden="true">
-      <div class="rotate-inner">
-        <div class="rotate-icon">▭</div>
-        <p class="rotate-title">Rotate your device</p>
-        <p class="rotate-sub">This world plays best in landscape — turn your phone sideways to continue.</p>
-      </div>
-    </div>
-
-    <section id="book-modal" class="book" hidden>
-      <div class="book-page">
-        <div class="book-content">
-          <div id="book-heading" class="book-heading"></div>
-          <div id="book-body" class="book-body"></div>
-          <div id="book-links" class="book-links"></div>
-          <div class="book-footer">
-            <button id="book-prev" class="book-arrow" type="button" aria-label="Previous page">◀</button>
-            <span id="book-pageno" class="book-pageno"></span>
-            <button id="book-next" class="book-arrow" type="button" aria-label="Next page">▶</button>
-          </div>
-        </div>
-      </div>
-      <button id="book-done" class="pixel-button" type="button">Done</button>
-    </section>
-
-    <section id="help-modal" class="panel help-panel" hidden>
-      <p class="eyebrow">Controls</p>
-      <h2>How to explore</h2>
-      <p>
-        Walk up to a glowing lantern and click it to open a panel. Scroll or
-        use ← → to flip pages. Click a link button to open it.
-      </p>
-      <div class="controls-grid">
-        <span>Move</span><strong>W A S D</strong>
-        <span>Look</span><strong>Mouse</strong>
-        <span>Jump</span><strong>Space</strong>
-        <span>Sprint</span><strong>Double-tap W</strong>
-        <span>Open / link</span><strong>Click</strong>
-        <span>Hotbar item</span><strong>Right click</strong>
-        <span>Select slot</span><strong>1 - 9 / wheel</strong>
-      </div>
-      <button id="close-help" class="pixel-button" type="button">Close</button>
-    </section>
-
+    <section id="menu" class="menu" role="dialog" aria-modal="true" hidden></section>
+    <div id="chat" class="chat"></div>
+    <div id="toasts" class="toasts" role="status"></div>
     <div id="fade" class="fade"></div>
 
     <script type="module" src="./src/main.js"></script>

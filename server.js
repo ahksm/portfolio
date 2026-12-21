@@ -19,13 +19,38 @@ const mimeTypes = {
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
   ".mcmeta": "application/json; charset=utf-8",
+  ".webp": "image/webp",
+  ".pdf": "application/pdf",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".ttf": "font/ttf"
 };
 
+// The simple pages, llms.txt and sitemap.xml are files only in the built site (work/simple-site.mjs);
+// here they are made anew for every request, so a change shows at once.
+const MADE = { "/simple/": "simple/index.html", "/en/simple/": "en/simple/index.html", "/llms.txt": "llms.txt", "/llms-full.txt": "llms-full.txt", "/sitemap.xml": "sitemap.xml" };
+async function made(path) {
+  const { CUTS, pictureSource, simpleFiles } = await import(`./work/simple-site.mjs?${Date.now()}`);
+  const picture = (slug) => (pictureSource(slug) ? `/${pictureSource(slug)}` : "");
+  // One size of every render, and a piece cut out of one (CUTS) is the whole of it here: the build makes the others.
+  const island = (name) => `/work/simple-pictures/${CUTS[name]?.from ?? name}.webp`;
+  const tex = (path) => `/assets/minecraft/textures/${path}.png`;
+  const face = (name) => `/assets/fonts/${name}.woff2`;
+  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", face, tex, picture, island, resume: "/assets/portfolio/resume.pdf" })[path];
+}
+
 createServer((request, response) => {
   const url = new URL(request.url || "/", `http://${request.headers.host}`);
+  if (/^\/(en\/)?simple$/.test(url.pathname)) { response.writeHead(308, { Location: `${url.pathname}/` }); response.end(); return; }
+  if (MADE[url.pathname]) {
+    made(MADE[url.pathname]).then((text) => {
+      response.writeHead(200, { "Content-Type": mimeTypes[extname(MADE[url.pathname])], "Cache-Control": "no-store" });
+      response.end(text);
+    }, (error) => { response.writeHead(500); response.end(String(error.stack)); });
+    return;
+  }
   const decodedPath = decodeURIComponent(url.pathname);
   const safePath = normalize(decodedPath).replace(/^(\.\.[/\\])+/, "");
   let filePath = join(root, safePath);

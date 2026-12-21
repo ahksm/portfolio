@@ -1,0 +1,281 @@
+// Builds the map the site loads: the imported island (assets/imported/world.base.json) plus
+// everything in work/map/*.mjs, in the order of their names.
+//
+// Usage: node work/build-map.mjs            (needs assets/minecraft, see npm run fetch-assets)
+// Writes assets/imported/world.json and assets/imported/models.json.
+//
+// Coordinates are those of the game code: from the middle of the island, y = height of the block.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+
+const MC = "assets/minecraft";
+const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+const base = read("assets/imported/world.base.json");
+const deeps = [];
+const banners = read("assets/imported/banners.json").map(({ x, y, z, ...rest }) => ({ ...rest, at: [x - base.center[0], y - base.center[1], z - base.center[2]] }));
+const [cx, cy, cz] = base.center;
+const strip = (ref) => ref.replace(/^minecraft:/, "");
+
+const palette = base.palette.map((entry) => ({ ...entry }));
+const known = new Map(); // "name[props]" -> palette index
+const models = read("assets/imported/models.json");
+
+// "oak_stairs[facing=east,half=top]" -> ["oak_stairs", { facing: "east", half: "top" }]
+export function parse(state) {
+  const [, name, list] = /^([a-z0-9_]+)(?:\[(.*)\])?$/.exec(state) ?? (() => { throw new Error(`bad block: ${state}`); })();
+  return [name, Object.fromEntries((list ?? "").split(",").filter(Boolean).map((pair) => pair.split("=")))];
+}
+
+function addModel(name) {
+  const key = strip(name);
+  if (models[key]?.elements || models[key]?.parent || models[key]?.textures) return;
+  const file = `${MC}/models/${key}.json`;
+  if (!existsSync(file)) { models[key] = {}; return; }
+  models[key] = read(file);
+  if (models[key].parent) addModel(models[key].parent);
+}
+
+const matches = (when, props) => {
+  if (when.OR) return when.OR.some((w) => matches(w, props));
+  if (when.AND) return when.AND.every((w) => matches(w, props));
+  return Object.entries(when).every(([key, value]) => String(value).split("|").includes(String(props[key] ?? "false")));
+};
+
+// What a property is when a map file does not say: the same as a freshly placed block.
+const DEFAULTS = {
+  shape: "straight", half: "bottom", facing: "north", open: "false", powered: "false", hinge: "left", type: "bottom", axis: "y",
+  hanging: "false", candles: "1", part: "foot", face: "floor", attachment: "floor", in_wall: "false", up: "true", has_book: "false",
+  signal_fire: "false", vertical_direction: "up", thickness: "tip", level: "0", age: "0", lit: "false", extended: "false", enabled: "true", triggered: "false", crafting: "false"
+};
+const ownDefaults = (name) => (/campfire$|^redstone_torch$|^redstone_wall_torch$/.test(name) ? { ...DEFAULTS, lit: "true" } : /rail$/.test(name) ? { ...DEFAULTS, shape: "north_south" } : /_door$/.test(name) ? { ...DEFAULTS, half: "lower" } : DEFAULTS);
+
+// Things the game has no block model for (signs, strings of lights, wreaths): models written by the map files.
+// define("wreath", { textures, elements }) makes "wreath" a block; its model faces south and is turned with [facing=...].
+const own = new Map();
+export function define(name, model) { models[`custom/${name}`] = model; own.set(name, `custom/${name}`); }
+const TURN = { south: 0, west: 90, north: 180, east: 270 };
+
+export function paletteIndex(state) {
+  if (known.has(state)) return known.get(state);
+  const [name, given] = parse(state);
+  const add = (props, parts) => {
+    palette.push({ name, props: Object.keys(props).length ? props : null, parts });
+    known.set(state, palette.length - 1);
+    return palette.length - 1;
+  };
+  if (own.has(name)) return add(given, [{ model: own.get(name), x: 0, y: TURN[given.facing ?? "south"] }]);
+  if (/^bubble_column_(up|down)$/.test(name)) return add({}, [{ model: "block/water", x: 0, y: 0 }]);
+  const file = `${MC}/blockstates/${name}.json`;
+  if (!existsSync(file)) throw new Error(`no such block: ${name}`);
+  const { variants, multipart } = read(file), defaults = ownDefaults(name);
+  let picked = [], props = given;
+  if (multipart) picked = multipart.filter((part) => !part.when || matches(part.when, { ...defaults, ...given })).map((part) => part.apply);
+  else {
+    let best = -1;
+    for (const [key, apply] of Object.entries(variants)) {
+      const pairs = key.split(",").filter(Boolean).map((pair) => pair.split("="));
+      if (!pairs.every(([k, v]) => given[k] === undefined || given[k] === v)) continue;
+      const score = pairs.filter(([k, v]) => defaults[k] === v).length;
+      if (score > best) { best = score; picked = [apply]; props = { ...given, ...Object.fromEntries(pairs) }; }
+    }
+    if (!picked.length) throw new Error(`no variant for ${state}`);
+  }
+  return add(props, picked.map((apply) => (Array.isArray(apply) ? apply[0] : apply)).map(({ model, x = 0, y = 0 }) => { addModel(model); return { model: strip(model), x, y }; }));
+}
+
+const key = (x, y, z) => `${x},${y},${z}`;
+const cells = new Map(base.blocks.map(([x, y, z, p]) => [key(x - cx, y - cy, z - cz), p]));
+const festive = new Map();
+const dynamic = new Map();
+const needed = new Map(); // state -> palette index
+const swept = new Set(); // columns where the ground is kept free of snow
+const snowed = new Set(); // columns whose roof is white all over, wherever the snow would lie in patches
+const touched = { base: new Set(), festive: new Set() }; // cells the map files have set
+let decorating = false;
+
+// What the files in work/map/ get. A block is a string such as "spruce_log[axis=x]", null is air.
+export const map = {
+  // The palette entry at a place ({ name, props }) or null; decorations are included while decorating.
+  get(x, y, z) {
+    const k = key(x, y, z), p = decorating && festive.has(k) ? festive.get(k) : cells.get(k) ?? -1;
+    return p < 0 ? null : palette[p];
+  },
+  name(x, y, z) { return map.get(x, y, z)?.name ?? null; },
+  set(x, y, z, state) {
+    if (![x, y, z].every(Number.isInteger)) throw new Error(`not whole: ${x}, ${y}, ${z}`);
+    const p = state === null ? -1 : paletteIndex(state), k = key(x, y, z);
+    if (decorating) { festive.set(k, p); touched.festive.add(k); return; }
+    touched.base.add(k);
+    if (p < 0) cells.delete(k); else { cells.set(k, p); festive.delete(k); } // what is built later pushes decorations out
+  },
+  // Every block of a box, both corners included. state may be a function of (x, y, z); undefined leaves the block.
+  fill([x0, y0, z0], [x1, y1, z1], state) {
+    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x += 1) for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y += 1) for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z += 1) {
+      const value = typeof state === "function" ? state(x, y, z) : state;
+      if (value !== undefined) map.set(x, y, z, value);
+    }
+  },
+  // A New Year decoration, there only in December and January: one block, or everything that a function sets.
+  festive(build, ...rest) { decorating = true; try { if (typeof build === "function") build(); else map.set(build, ...rest); } finally { decorating = false; } },
+  // A block that changes in the game: game.setBlock(id, state). states: { closed: "oak_door[...]", open: ... }, null is air.
+  dynamic(id, at, states, initial = Object.keys(states)[0]) {
+    if (dynamic.has(id)) throw new Error(`two changing blocks are called ${id}`);
+    cells.delete(key(...at));
+    dynamic.set(id, { id, at, states: Object.fromEntries(Object.entries(states).map(([name, state]) => [name, state === null ? -1 : paletteIndex(state)])), initial });
+  },
+  define,
+  model: (name) => models[`custom/${name}`], // a model defined before, to make another one out of it
+  // A cloth of the game with patterns, [code, dye] as in src/banners.js, on a wall or across a corner (turn: degrees as the yaw of the game,
+  // 315 looks south-east). off: how far behind the middle of its place it hangs, size: 1 is the banner of the game.
+  banner(at, turn, base, patterns = [], { off, size } = {}) { banners.push({ at, turn, base, patterns: patterns.map(([p, c]) => ({ p, c })), wall: true, ...(off === undefined ? {} : { off }), ...(size ? { size } : {}) }); },
+  // A room of its own under the ground that is not part of the mine: the world draws it with what lies below.
+  deep(x, y, z) { deeps.push([x, y, z]); },
+  // Takes down the cloths for which take(banner) is true and returns them.
+  unhang(take) { const down = banners.filter(take); for (const one of down) banners.splice(banners.indexOf(one), 1); return down; },
+  // Blocks that only the code of the site uses (src/features/): the world knows them although they stand nowhere.
+  need(...states) { for (const state of states) needed.set(state, paletteIndex(state)); },
+  // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.
+  // It stands open at first, so that a house is never locked. facing: where someone looks who walks in. Returns what places.DOORS wants.
+  door(id, [x, y, z], kind, facing, hinge = "left", initial = "open") {
+    const half = (name) => Object.fromEntries(["false", "true"].map((open) => [open === "true" ? "open" : "closed", `${kind}[facing=${facing},half=${name},hinge=${hinge},open=${open}]`]));
+    map.dynamic(id, [x, y, z], half("lower"), initial);
+    map.dynamic(`${id}.top`, [x, y + 1, z], half("upper"), initial);
+  },
+  // Rails along a list of neighbouring [x, y, z]; every block's shape follows from the ones before and after it.
+  rails(path, kind = () => "rail") {
+    path.forEach(([x, y, z], i) => {
+      const before = path[i - 1], after = path[i + 1], sides = [before, after].filter(Boolean).map(([a, b, c]) => {
+        if (Math.abs(a - x) + Math.abs(c - z) !== 1 || Math.abs(b - y) > 1) throw new Error(`the rails break at ${x}, ${y}, ${z}`);
+        return { side: a > x ? "east" : a < x ? "west" : c > z ? "south" : "north", up: b > y };
+      });
+      const straight = sides.length < 2 || /^(east,west|west,east|north,south|south,north)$/.test(sides.map((s) => s.side).join());
+      const high = sides.find((s) => s.up);
+      if (!straight && high) throw new Error(`a curve cannot climb at ${x}, ${y}, ${z}`);
+      const ns = sides.find((s) => /th$/.test(s.side))?.side, ew = sides.find((s) => /st$/.test(s.side))?.side;
+      const shape = high ? `ascending_${high.side}` : straight ? (ns ? "north_south" : "east_west") : `${ns}_${ew}`;
+      const name = straight ? kind(i) : "rail";
+      map.set(x, y, z, `${name}[shape=${shape}${name === "rail" ? "" : ",powered=true"}]`);
+    });
+  },
+  // Somebody has swept here: no snow on the ground of this column (roofs over it keep theirs).
+  sweep(x, z) { swept.add(`${x},${z}`); },
+  isSwept: (x, z) => swept.has(`${x},${z}`),
+  // A small roof that should look snowed in: the snow lies on all of it (src/world.js), not only where its pattern says.
+  snow(x, z) { snowed.add(`${x},${z}`); },
+  each(fn) { for (const [k, p] of cells) fn(...k.split(",").map(Number), palette[p]); },
+  // Moves blocks, decorations and changing blocks: where(x, y, z, name) gives the new place, null removes, undefined leaves.
+  move(where) {
+    for (const [layer, marks] of [[cells, touched.base], [festive, touched.festive]]) {
+      const landed = [];
+      for (const [k, p] of [...layer]) {
+        const to = where(...k.split(",").map(Number), p < 0 ? null : palette[p].name);
+        if (to === undefined) continue;
+        layer.delete(k);
+        const marked = marks.delete(k);
+        if (to) landed.push([key(...to), p, marked]);
+      }
+      for (const [k, p, marked] of landed) { layer.set(k, p); if (marked) marks.add(k); }
+    }
+    for (const d of dynamic.values()) d.at = where(...d.at, "") ?? d.at;
+    for (const b of banners) b.at = where(...b.at, "wall_banner") ?? b.at; // ours as well, whatever hangs there
+  }
+};
+
+for (const file of readdirSync("work/map").filter((name) => name.endsWith(".mjs")).sort()) {
+  const before = cells.size;
+  await (await import(new URL(`./map/${file}`, import.meta.url))).default(map);
+  console.log(`${file}: ${cells.size - before >= 0 ? "+" : ""}${cells.size - before} blocks, ${festive.size} decorations, ${dynamic.size} changing`);
+}
+
+// ---- Fences, walls, bars, panes and stairs join their neighbours by themselves, as in the game ----
+const SIDES = { north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
+const OPPOSITE = { north: "south", south: "north", west: "east", east: "west" };
+const LEFT = { north: "west", west: "south", south: "east", east: "north" };
+const full = new Map(); // palette index -> is it a whole cube
+function isFull(p) {
+  if (full.has(p)) return full.get(p);
+  const { name, parts } = palette[p];
+  let cube = false;
+  for (const { model } of parts) for (let m = model; m; m = models[m]?.parent && strip(models[m].parent)) if (models[m]?.elements) {
+    cube ||= models[m].elements.some(({ from, to }) => from.every((v) => v <= 0) && to.every((v) => v >= 16)); break;
+  }
+  cube &&= !/_leaves$|^barrier$|shulker_box$|^(carved_)?pumpkin$|^melon$/.test(name);
+  full.set(p, cube);
+  return cube;
+}
+function join(layer) {
+  const at = (x, y, z) => { const k = key(x, y, z), d = dynamicAt.get(k); if (d !== undefined) return d; return layer === festive && festive.has(k) ? festive.get(k) : cells.get(k) ?? -1; };
+  const kinds = {
+    fence: (n, wood) => /_fence$/.test(n) && /nether/.test(n) === wood,
+    bars: (n) => /_bars$|glass_pane$/.test(n)
+  };
+  const todo = new Set();
+  for (const k of layer === festive ? touched.festive : touched.base) {
+    const [x, y, z] = k.split(",").map(Number);
+    todo.add(k);
+    for (const [dx, dy, dz] of [...Object.values(SIDES), [0, -1, 0]]) todo.add(key(x + dx, y + dy, z + dz));
+  }
+  for (const k of todo) {
+    if (!layer.has(k) || layer.get(k) < 0) continue;
+    const p = layer.get(k), { name, props } = palette[p], [x, y, z] = k.split(",").map(Number);
+    const next = {};
+    const side = (s) => { const q = at(x + SIDES[s][0], y, z + SIDES[s][2]); return q < 0 ? null : { p: q, ...palette[q] }; };
+    const solidSide = (n, s) => isFull(n.p) || (/_stairs$/.test(n.name) && n.props.facing === OPPOSITE[s] && /straight|inner/.test(n.props.shape)) || (/_slab$/.test(n.name) && n.props.type === "double");
+    if (/_fence$/.test(name)) {
+      for (const s of Object.keys(SIDES)) { const n = side(s); next[s] = String(Boolean(n && (kinds.fence(n.name, /nether/.test(name)) || (/_fence_gate$/.test(n.name) && [LEFT[s], OPPOSITE[LEFT[s]]].includes(n.props?.facing)) || solidSide(n, s)))); }
+    } else if (/_bars$/.test(name)) {
+      for (const s of Object.keys(SIDES)) { const n = side(s); next[s] = String(Boolean(n && (kinds.bars(n.name) || /_wall$/.test(n.name) || solidSide(n, s)))); }
+    } else if (/_wall$/.test(name)) {
+      const above = at(x, y + 1, z), over = above >= 0 ? palette[above] : null;
+      for (const s of Object.keys(SIDES)) {
+        const n = side(s), joined = n && (/_wall$/.test(n.name) || kinds.bars(n.name) || (/_fence_gate$/.test(n.name) && [LEFT[s], OPPOSITE[LEFT[s]]].includes(n.props?.facing)) || solidSide(n, s));
+        next[s] = !joined ? "none" : over && (isFull(above) || (/_wall$/.test(over.name) && /_wall$/.test(n.name))) ? "tall" : "low";
+      }
+      const line = (a, b) => next[a] !== "none" && next[b] !== "none" && next[LEFT[a]] === "none" && next[LEFT[b]] === "none";
+      next.up = String(!((line("north", "south") || line("east", "west")) && (!over || !/_wall$|torch|lantern|_fence$|head|skull|candle|chain|banner/.test(over.name))));
+    } else if (/_stairs$/.test(name)) {
+      const { facing, half } = props, look = (s) => { const n = side(s); return n && /_stairs$/.test(n.name) && n.props.half === half ? n.props.facing : null; };
+      const free = (s) => look(s) !== facing, across = (s) => s && s !== facing && s !== OPPOSITE[facing];
+      const front = look(facing), back = look(OPPOSITE[facing]);
+      next.shape = across(front) && free(OPPOSITE[front]) ? (front === LEFT[facing] ? "outer_left" : "outer_right") : across(back) && free(back) ? (back === LEFT[facing] ? "inner_left" : "inner_right") : "straight";
+    } else continue;
+    const merged = { ...props, ...next };
+    if (Object.entries(merged).every(([a, v]) => props?.[a] === v)) continue;
+    layer.set(k, paletteIndex(`${name}[${Object.entries(merged).map((pair) => pair.join("=")).join()}]`));
+  }
+}
+const dynamicAt = new Map([...dynamic.values()].map((d) => [key(...d.at), d.states[d.initial]]));
+join(cells);
+join(festive);
+
+// Leave out palette entries and models that are not used any more.
+const used = new Map(), compact = [];
+const use = (p) => { if (p < 0) return -1; if (!used.has(p)) { used.set(p, compact.length); compact.push(palette[p]); } return used.get(p); };
+const rows = (cellMap) => [...cellMap].map(([k, p]) => { const [x, y, z] = k.split(",").map(Number); return [x + cx, y + cy, z + cz, use(p)]; });
+// Light without a lamp ("light" in work/map) is no block for the world.
+const glow = [];
+for (const [k, p] of [...cells]) if (palette[p].name === "light") { const [x, y, z] = k.split(",").map(Number); glow.push([x + cx, y + cy, z + cz, Number(palette[p].props?.level ?? 13)]); cells.delete(k); }
+const blocks = rows(cells), decorations = rows(festive);
+const changing = [...dynamic.values()].map((d) => ({ ...d, states: Object.fromEntries(Object.entries(d.states).map(([name, p]) => [name, use(p)])) }));
+const needs = Object.fromEntries([...needed].map(([state, p]) => [state, use(p)]));
+// Every door, trapdoor and gate that a hand can move, and what it turns into.
+const toggles = [];
+for (const entry of [...compact]) {
+  if (!entry.props?.open || !/_(door|trapdoor|fence_gate)$/.test(entry.name) || /^iron/.test(entry.name)) continue;
+  const props = { ...entry.props, open: entry.props.open === "true" ? "false" : "true" };
+  const twin = compact.findIndex((e) => e.name === entry.name && e.props && Object.keys({ ...props, ...e.props }).every((k) => e.props[k] === props[k]));
+  toggles.push([compact.indexOf(entry), twin >= 0 ? twin : use(paletteIndex(`${entry.name}[${Object.entries(props).map((pair) => pair.join("=")).join()}]`))]);
+}
+const all = [...blocks, ...decorations, ...changing.map(({ at: [x, y, z] }) => [x + cx, y + cy, z + cz])];
+const bounds = { lo: [0, 1, 2].map((i) => all.reduce((m, b) => Math.min(m, b[i]), Infinity)), hi: [0, 1, 2].map((i) => all.reduce((m, b) => Math.max(m, b[i]), -Infinity)) };
+const keep = {}, want = (name) => { const k = strip(name); if (!models[k] && existsSync(`${MC}/models/${k}.json`)) addModel(k); if (keep[k] || !models[k]) return; keep[k] = models[k]; if (models[k].parent) want(models[k].parent); };
+for (const { parts } of compact) for (const { model } of parts) want(model);
+for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_block_snow", "block/ice"]) { addModel(name); want(name); } // src/world.js
+
+// The cloth on the walls, where there still is a wall.
+const behind = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] };
+const hanging = banners.filter(({ at: [x, y, z], facing: f, turn, wall }) => turn !== undefined || wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
+
+writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, deeps: deeps.map(([x, y, z]) => [x + cx, y + cy, z + cz]), swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), snowed: [...snowed].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging }));
+writeFileSync("assets/imported/models.json", JSON.stringify(keep));
+console.log(`${hanging.length} of ${banners.length} banners`);
+console.log(`${blocks.length} blocks, ${compact.length} kinds, ${Object.keys(keep).length} models, from ${bounds.lo.map((v, i) => v - base.center[i])} to ${bounds.hi.map((v, i) => v - base.center[i])}`);

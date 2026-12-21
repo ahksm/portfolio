@@ -1,90 +1,408 @@
-# Voxel Portfolio
+# akasymov.com
 
-A playable, Minecraft-styled portfolio. You explore a world of floating sky
-islands: a central hub with bridges to four section islands (Projects, About,
-Skills, Contact). Each island has a **lectern** whose book opens a Minecraft
-written-book GUI with that section's content. A **nether portal** on the hub
-travels to a nether dimension, and a **lever** opens a mechanical hatch to a
-secret treasure vault below the hub.
+A portfolio you walk through: a Minecraft island in the browser (Three.js, plain ES modules, no
+framework), decorated for New Year. Every part of the résumé is a place: a house for each project, a mine
+ride past every job, a forge of skills, a wall of ore for the commits, a tower with the contacts. The compass
+in the last slot goes anywhere, the chat is a console. English and Russian.
 
-It uses authentic Minecraft assets — block/item/GUI textures, the bitmap font,
-and sounds/music — imported from a local Minecraft installation, rendered with
-Three.js.
+## Run it
 
-## Run
+Needs Node.js 22 or newer. Works on Windows, macOS and Linux.
 
 ```bash
 npm install
-npm run start
+npm run fetch-assets     # once: downloads the game's textures, font and models
+npm start                # http://localhost:4173, straight from the source files
 ```
 
-Open `http://localhost:4173`.
+`fetch-assets` also needs Python 3 with three packages: `python3 -m pip install pillow fonttools brotli`.
 
-## Controls
+The Minecraft files land in `assets/minecraft/`. That folder is git-ignored on purpose: the files
+belong to Mojang and Microsoft, so this repository does not hand them out. They come from Mojang's own
+servers (client 1.21.10 and the Bedrock sample pack for the touch buttons; the chat and pause buttons are not in
+that pack and are drawn in `src/touch.js`).
 
-- `W A S D` to move, mouse to look, `Space` to jump
-- `E` (or click) to interact — read a lectern's book, pull the lever
-- Left click to mine a block, right click to place the selected block
-- `1`–`9` to pick a block from the hotbar
-- Walk into the nether portal to travel between dimensions
-- Pull the lever on the hub to open the secret vault hatch, then drop in
-- Toggle music/sound with the `♪` button (top-right)
+## Build and deploy
 
-Fall off an island and you respawn back at the hub.
-
-## Customize
-
-Edit the `portfolio` object near the top of `src/main.js`:
-
-- `owner` / `role` — shown on the hub sign and start screen
-- `links` — email, GitHub, LinkedIn, resume (the Contact book)
-- `projects` — `title`, `blurb`, `tags`, `live`, `code` (the Projects book)
-- `skills` — list shown in the Skills book
-- `about` — lines shown in the About book
-
-The island layout lives in the `SECTIONS` array just below it.
-
-## Minecraft assets
-
-Game assets live under `assets/minecraft/`, mirroring the layout inside a
-Minecraft client jar:
-
-```text
-assets/minecraft/textures/block/   block textures + manifest.json
-assets/minecraft/textures/item/    item textures + manifest.json
-assets/minecraft/textures/gui/     HUD/GUI sprites (hotbar, crosshair, hearts…)
-assets/minecraft/textures/font/    bitmap font atlases (ascii.png, accented.png…)
-assets/minecraft/font/             font definition JSON (glyph layouts)
-assets/minecraft/sounds/           sounds + music/ + records/ (.ogg)
-assets/minecraft/sounds/audio-manifest.json   curated SFX + music playlists
+```bash
+npm run build            # writes dist/ (the site) and .cloudflare/output/ (what gets uploaded)
+npm run deploy           # builds, then uploads with the Cloudflare CLI (first time: npx cf auth login)
 ```
 
-How they are used:
+Check without uploading: `npm run build && npx cf deploy --prebuilt --dry-run`.
+To look at the built site: `cd dist && PORT=4174 node ../server.js`.
 
-- **Textures** — `src/main.js` loads real block PNGs from
-  `assets/minecraft/textures/block/`. Grass tops and leaves ship grayscale and
-  are tinted with the classic plains biome colors at runtime. Any block named in
-  `manifest.json` is loaded; anything missing falls back to a procedural texture.
-- **Font** — `src/font.js` reads the `ascii.png` glyph atlas, measures each
-  glyph's width, and renders authentic variable-width text (with the drop
-  shadow) for in-world signs and the start-screen title.
-- **GUI** — the hotbar selection frame, crosshair, and hearts use the real HUD
-  sprites; hotbar slots show real block-face textures.
-- **Audio** — `src/audio.js` plays dig/place sounds per block material, UI
-  clicks, portal effects, and a shuffled background-music playlist. The mute
-  toggle (♪) is in the top-right of the HUD.
+`work/deploy.mjs` goes in two steps, first the new files under the old page, then the new page, and keeps the files of the
+last versions online (`.versions/`, not in git): a page that is already open goes on asking for the files it came from.
 
-### Re-importing from your Minecraft install
+A merge into `deploy/akasymov-com` puts the site online by itself (`.github/workflows/deploy.yml`, by hand: Actions > Run workflow): it builds the map and the site and runs `work/deploy.mjs`, with `assets/minecraft/` and `.versions/` kept in the Actions cache.
+It needs the repository secret `CLOUDFLARE_API_TOKEN`; a new file in `worker/migrations/` is not applied by it, so apply that before the merge.
 
-`work/import-minecraft-assets.ps1` extracts block/item/GUI/font textures, the
-font JSON, and every sound from the newest installed version:
+What the build does (`work/build-site.mjs`):
 
-```powershell
-powershell -ExecutionPolicy Bypass -File work\import-minecraft-assets.ps1
+- bundles `src/main.js` and gives JS and CSS a content hash in their names;
+- copies only the textures that the code, CSS, pages and models mention. A texture is found if it appears
+  as a quoted path (`"gui/sprites/widget/button"`), as `textures/….png`, or as `icon: "item_name"`;
+- puts the textures of all blocks into one picture as well (`textures/blocks.png`), because 400 small files took a
+  phone seconds, and asks for the large files together with the code (`src/early.js`);
+- serves all heavy files from `/a/<hash>/…`, so browsers may keep them for a year and still see every
+  change. The code keeps saying `./assets/…`; the build rewrites it and stops if an address is missed;
+- turns the pictures in `assets/portfolio/` into WebP, so replacing a PNG is enough;
+- saves a snapshot of the public GitHub activity for when GitHub does not answer;
+- writes the simple mode (`work/simple-site.mjs`): the portfolio as one page without the game, `/simple/` in Russian
+  and `/en/simple/` in English, and for search engines and AI assistants `/llms.txt`, `/llms-full.txt` and `/sitemap.xml`.
+  `npm start` makes them on every request; `node work/check-simple.mjs` builds them into a temporary folder and checks them.
+
+## Change the content
+
+| What | Where |
+| --- | --- |
+| Name, projects, skills, experience, contacts | `src/portfolio.js` |
+| Screenshot of a project | `assets/portfolio/<slug>.png`, 3:2; for the English simple page `<slug>-en.png` if there is one (`smari-en.png` is drawn by `work/build-smari-card.py`), otherwise a screenshot listed in `RUSSIAN_PICTURES` of `work/simple-site.mjs` is marked "Screenshot in Russian" |
+| Résumé | `assets/portfolio/resume.pdf`, published as `/resume.pdf` |
+| The sections that can be opened | `SECTIONS` in `src/main.js` |
+| Places one can teleport to: hotbar, compass, `/tp`, and `/#tp=<id>` in the address (a place or a project's house; the simple page links to them) | `WARPS` in `src/places.js` |
+| What villagers, cats and animals say | `src/features/villagers.js`, `cats.js`, `animals.js` |
+| What the allay writes in the chat where the visitor arrives | `TEXT` and `HOUSE` in `src/features/tour.js`; its own lines (hello, next stop, the end of the tour) are `TEXT` in `src/features/companion.js` |
+| What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
+| Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
+| Picture for link previews | `assets/og.jpg`, 1200×630 |
+| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
+| Pictures of the island on the simple page | `work/simple-pictures/`: renders of the game, `hero-*-close` (the island near, for phones and most screens) and `hero-*-wide` (with the sky around, for very wide screens), by day and by night, and `place-*` for every place of `PLACES` in `work/simple-site.mjs` (`-ru`/`-en` where writing is in sight); the build makes the sizes |
+| The ways to the simple mode: the two answers of the title screen, the link of the loading screen, the button in the top left corner, the offer to whoever seems lost, the button under the nickname question | `#title-choice` and `#loading-simple` in `index.html`, `src/features/simple.js`, the "name" screen in `src/features/leaderboards.js`; the last choice is kept by `src/simple-view.js` |
+| Who may crawl the site | `robots.txt` |
+| The watchlist: the cinema, `/watchlist`, the simple page | `data/watchlist.json` |
+
+A project with `paused: true` gets an "On hold" mark and no link; without `live` there is no link either.
+
+The watchlist is `data/watchlist.json`, one title per line. To change a status, edit `"status"` on its line: `"watching"`,
+`"planned"` or `"watched"`; for "watching" put the season and episode in `"season"` and `"episode"` (a number or `null`).
+Keep the lines in the order watching, planned, watched, then run `node work/check-simple.mjs`, which checks the file.
+
+## Files
+
+| File | Job |
+| --- | --- |
+| `src/main.js` | starts everything, makes the `game` object, keys, mouse, hotbar |
+| `src/hand.js` | the thing in the hand, drawn as the game draws a held item |
+| `src/stay.js` | where the visitor was: a reload goes on there, with the game menu open |
+| `src/features/` | what happens on the island, one file per thing; `index.js` lists them |
+| `src/places.js` | where things are: read by the features and by the map builder |
+| `src/player.js`, `src/interact.js` | walking, swimming, flying; what one points at |
+| `src/gui.js`, `src/lang.js`, `src/styles.css` | title screen, menus, toasts, HUD; the texts |
+| `src/progress.js` | advancements and statistics, kept in the browser |
+| `src/chat.js`, `src/command-parser.js`, `src/commands.js` | the chat, how commands are read, the commands |
+| `src/touch.js` | the buttons on phones, as in Pocket Edition |
+| `src/world.js`, `src/blockmodels.js` | the world mesh, its light and collisions |
+| `src/sky.js`, `src/postfx.js` | sky, snow, shaders |
+| `src/reader.js`, `src/panels.js` | the panels of the portfolio and the name tags; what is drawn on them |
+| `src/entities.js`, `src/poses.js` | creatures: the game's shapes and skins in one draw call, how they move |
+| `src/mobs.js` | legs and eyes for them: where one can stand, the way there, walking, looking |
+| `src/particles.js` | the game's particles, fireworks included |
+| `src/features/` | what lives on the island: villagers, the owner, cats, animals, the allay, travel; what can be done: `blocks.js` (doors, levers, the bell, fires, beds), `forge.js`, `elytra.js`, `birthday.js`, `health.js` (hearts, fire, lava, death), `inside.js` (the view from under water, in lava or powder snow); what one remembers: `herobrine.js` (the shrine), `memories.js` (17 small scenes, their places are `MEMORIES` in `src/places.js`); `watchlist.js` (the watchlist screen and the cinema of `work/map/89-cinema.mjs`) |
+| `src/github.js` | gets the GitHub activity for the page |
+| `src/audio.js` | plays the sounds of the game, see below |
+| `src/blocksounds.js` | which sound every block has |
+| `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
+| `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
+| `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
+| `worker/` | the Cloudflare Worker: `/api/...`, the owner's pages under `/admin/...` and the 404 answer |
+| `work/` | tools: asset download, font, world import, map, build |
+| `work/music/` | the scores of the music and the scripts that render them |
+
+`/api/github` reads only public data of one account, without a token, keeps the answer for an hour and
+falls back to the last good one. `/api/playlist` does the same for the playlist of the music room, see below.
+
+## The map
+
+`work/import-world.mjs` made `assets/imported/world.base.json` out of a downloaded world. Everything else is
+built on top of it:
+
+```bash
+node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json
 ```
 
-Pass `-MinecraftDir` or `-VersionName` to target a specific install/version.
-After importing, regenerate the curated audio playlists if sounds changed.
+The files of `work/map/` run in the order of their names; each exports a function that gets `map` with
+`set(x, y, z, "oak_stairs[facing=east]")`, `festive` (only there from December 1 to January 14), `dynamic` (a block with
+states that the site can switch) and `name` (what stands there). Snow lies on roofs in patches; `snow(x, z)` covers the
+roof of a column all over (the music room's, which its cherry would otherwise leave bare). Shapes used more than once, such as lamps and
+stalls, are in `work/map-lib.mjs`. Coordinates come from `src/places.js`, so that the map and the features
+cannot disagree. `?festive=1` and `?festive=0` in the address show the island with and without the decorations.
 
-> Note: Minecraft assets are Mojang's property. They are bundled here for a
-> personal project; do not redistribute them.
+## Features
+
+A feature is a function that gets `game` (see `src/main.js`) and adds its part. The most used things:
+`game.onTick(fn)` (20 times a second) and `game.onFrame(fn)`, `game.on("snowball", fn)` and `game.emit`,
+`game.say(name, text)`, `game.hang(mesh)`, `game.setBlock(id, state)`, `game.changeBlocks([...])`,
+`game.particles.burst(...)`, `game.audio.play(...)`, `game.gui.title(...)`, `game.gui.award("id")`,
+`game.interact.addTarget(...)`, `game.travel.to("cats")`. Texts stay in the file of the feature as `{ en, ru }`.
+
+## Mini-games
+
+`src/games.js` holds what they share: the scoreboard, the clock, the hotbar of a game, the title at the end, the
+best result. A game describes itself with `game.games.add({ id, name, begin, tick, end, rows, leash, ... })` and calls
+`run.win(result)` or `run.lose(text, result)`. The five so far are in `src/features/`: `parkour.js` (its course is
+`src/course.js`), `dropper.js` (`src/dropper-levels.js`), `tntrun.js`, `range.js`, and `lucky.js`, where a new surprise is
+one more function in `SURPRISES`. Blocks that come and go are put by `src/blocks.js`; a state that stands nowhere on
+the map has to be asked for with `map.need("sand")` in `work/map/70-games.mjs` or `86-lucky.mjs`. After a change of
+the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: they play both through without a browser.
+`node work/check-views.mjs` says what stands between the places where one arrives and the boards and the clock.
+`node work/check-props.mjs` lists the things (lucky blocks, chests, lanterns, glass cases...) that stand in the middle of
+a way between the doors, the warps and the spawn, or leave less than two blocks of it to pass; it must end with "0 things in the way".
+
+## Commands
+
+T or Enter opens the chat, `/` opens it with a slash; on phones there is a button at the top. `/help` lists
+everything. The grammar, the suggestions and the error messages are those of the game. A new command:
+
+```js
+game.commands.add({
+  name: "pizza", help: { en: "orders a pizza", ru: "заказать пиццу" },
+  args: [arg.choice("size", ["small", "large"]), arg.integer("count", { min: 1, optional: true })],
+  run: ({ size, count = 1 }) => game.gui.chat(`${count} x ${size}`)
+});
+```
+
+Several forms of one command: `forms: [{ args, run }, ...]`. The kinds of arguments are in
+`src/command-parser.js`. Whatever is typed or comes from GitHub is put on the page as text, never as HTML.
+
+## Who answers
+
+Plain words in the chat go to whoever stands nearest, a villager or the allay. `/api/talk` (`worker/talk.js`) lets an AI
+model play them; what each of them knows comes from `src/portfolio.js`, how they talk is in `worker/people.js`. They
+chat like neighbours, not like an advert: his work, a link or `/hire` comes up when the visitor asks for it, and "what
+is there to do?" gets two or three places with their `/tp`. Swearing at them gets a comeback that makes sense, with a
+mild word of their own (бля, хрен) to pick from; swearing from delight ("охуенный остров") is taken as the compliment it
+is (`rough()` in `worker/talk.js`). `tidy()` keeps only the line itself: a model's notes to itself, stage directions or
+English words inside a Russian answer are dropped, or the model is asked again; his tools, the sites smari takes links
+from and commands stay. A long answer ends at the last whole sentence within about 220 characters (a joke gets more), so
+that it fits the chat on a phone. They do things too: the model writes `[name]` or `[name word]` behind its line,
+`worker/deeds.js` lets through what this one may do, `src/features/deeds.js` does it, in the world of that visitor only;
+`[lead commits]` and `[tp commits]` take the visitor to a place of `/tp`, led by the allay or at once. With every
+question goes where the visitor is (`src/features/where.js`: the named boxes of `REGIONS` in `src/places.js`, what
+stands or walks near, what is under the crosshair), so that "where am I?" and "what is this?" have an answer. Without an
+answer from the server `src/features/plain.js` finds out from the words what was asked for.
+
+The first model asked is akasymov's own (`worker/own.js`: its computer calls the Worker, nothing is open on it), then
+the free ones of Workers AI. Names and best results are in `worker/players.js`, the note about a visit is
+`worker/visits.js`; both use the D1 tables of `worker/migrations/`.
+
+## The free share of Workers AI
+
+Workers AI gives the whole account 10,000 neurons a day, counted by UTC days (00:00 UTC is 05:00 in Tashkent), and the same
+share pays for the talk when akasymov's computer is off, the nicknames, the builder and the pictures. Once it is gone, every
+call answers 4006 until midnight UTC. So every call of `env.AI` goes through `metered()` of `worker/budget.js` (wrapped round
+`env` in `worker/index.js`, by the address: `/api/pictures` counts as pictures, `/api/talk` as the talk, `/api/plan` and
+`/api/builds` as the builder, the rest as the nicknames):
+
+- every call adds its estimate to the D1 table `ai_budget` (one row per UTC day and kind, one UPSERT after the answer, in
+  `ctx.waitUntil`). The estimates come from Cloudflare's price list, written down in `PRICES`: language models by the tokens the
+  answer reports, FLUX.2 [klein] about 104 for a picture of 768 px, FLUX.1 [schnell] about 77;
+- the talk, the nicknames and the builder stop asking Workers AI at 7,000 (`LIMITS.others`): they fall back to the owner's model,
+  to the list of words or to "busy", as they did when the cloud did not answer. The pictures stop at 9,500, so that about 25
+  pictures stay possible on a day of much talk;
+- a 4006 closes the day at once for everything, in the isolate and in the ledger (`kind = 'out'`), so nothing asks again;
+- an isolate reads the ledger at most every 30 seconds and adds its own calls meanwhile;
+- `/admin/home` says "ИИ сегодня: ~N из 10 000 нейронов: жители …, ники …, постройки …, картинки …", and what has stopped asking
+  Workers AI until 05:00.
+
+The allay used to speak its lines aloud as well; the owner found the voice grating, so it writes in the chat only, and
+`/api/speak` is gone. The D1 table `voices` it left behind is not read any more.
+
+## The owner's buttons
+
+The bot that writes to akasymov takes no updates: another program of his reads them with `getUpdates`, and a webhook would
+break it. So every button under its messages is a link to a page under `/admin/...` that only the Worker can sign
+(`worker/admin.js`: an HMAC over the action, its parameters and an expiry of 14 days, 30 for the panel below, with a key
+derived from `TELEGRAM_TOKEN`). Opening a link only shows what would happen; the button on the page does it. Every page ends
+with a link to the panel, and a link that does not work offers to send a fresh one.
+
+- The panel (`worker/panel.js`): `/admin` is public and has one button, "Прислать ссылку в Telegram": the bot sends the owner a
+  link to `/admin/home` (`sendMessage` only), at most one a minute and ten a day, and the page says the same to anybody
+  (`ADMIN_LIMIT` per address as well). `/admin/home` leads to the builds, the pictures, the nicknames and the watchlist suggestions, and says how much of the day's free share of
+  Workers AI is spent.
+- `/admin/builds` (also the button "Все постройки" under every new build): every build of the AI builder, newest first, 50 a
+  page, with tabs for the general gallery, 18+ and the hidden ones, search by words, nickname or number, and a small picture of
+  each drawn from its plan by the builder's own code (`src/sketch.js`: from above the south-east corner and from the south).
+  The owner's browser draws it (`src/sketch-page.js`, bundled by `work/build-site.mjs`, which tells the Worker its hashed
+  address): in the Worker a sculpture took about 20 ms of CPU, twice what a request may take on Workers Free.
+  "Убрать" (asked first, also for several ticked at once) hides a build from the gallery, the plot, `/api/builds/:id` and likes;
+  the row stays (`builds.removed`) and "Вернуть" brings it back. "Удалить навсегда", for hidden ones only, deletes the row, its
+  likes and the words and plan of its ticket, so it cannot be saved again. A visitor whose browser kept a hidden build from the
+  gallery loses it from the plot at the next visit.
+- `/admin/pictures` (`worker/pictures-admin.js`, also "Все картины" under every new picture): the pictures of the Montix house
+  the same way, with tabs for the general gallery (the only ones on the walls), 18+ and the hidden ones, and each picture
+  itself through `/admin/picture-image`, signed like the page: a hidden picture is served nowhere else.
+
+- Under a visit: "Сменить ник" and "Все ники" (`worker/rename.js`). The new name obeys the rules of a name a visitor picks,
+  the old one cannot be taken again, and the visitor's page takes the new name within a minute with a notice in the chat.
+  "Все ники" shows what the AI has said of each name and has a button "Разобрать ники ИИ" (`/admin/nicks`): it asks the AI
+  about every name from before, ten at a press, and presses again by itself until none is left.
+- Visitors may suggest a title for the watchlist (`worker/watch.js`): `POST /api/watch/suggest { title, comment, lang }`
+  -> `{ ok: true }`, 400 or 429; the owner gets "Одобрить" / "Отклонить"; `GET /api/watch/suggested` lists what he has approved.
+
+The tables `renames`, `watch_suggestions`, `nicks`, `admin_links` and `ai_budget`, and the columns `players.rated`,
+`builds.removed`, `pictures.adult` and `pictures.removed`, are made by the Worker itself when they are first needed.
+
+## Nicknames and 18+
+
+An AI looks at every new or changed nickname (`worker/nick.js`, called from `rate()` in `worker/players.js`): the owner's own
+model first, then Qwen and Gemma of Workers AI, with a short English question that wants `{"class": ...}` back.
+
+- `ok`: as it is.
+- `adult` (swearing, sexual, crude): the name is kept and the visitor plays with it as usual. Everybody else sees
+  "Игрок 18+ #tag" / "Player 18+ #tag" in the tables and under watchlist suggestions, unless their browser shows 18+; the
+  owner's message about a visit shows the real name with "(18+)".
+- `refused` (slurs, hate against a group, a real person with an insult, threats, crimes): the name is not taken and the
+  visitor is asked for another. An old name refused later is shown as "Player #tag" to everybody, and the visitor's page asks
+  for a new one.
+
+The answer is kept by the name as it is compared (table `nicks`), so a name is asked about once; names from before are asked
+about when they are next shown. When no model answers, a list of words decides and the name is asked about again an hour
+later; the sure part of that list also overrules a model that says `ok`. Questions are limited: 8 a minute from one address
+(`NICK_LIMIT`), and a day 10 to Qwen, 40 to the cloud, 600 in all, because the cloud's free share is the talk's as well.
+
+Whether a browser shows 18+ is `localStorage.voxelAdult === "1"`, set only after the visitor has said "I am 18 or older"
+(Options, "Show 18+"); every part that shows 18+ things reads that key itself (`ADULT` in `src/settings.js`). The tables then
+ask `/api/scores?adult=1`. `shown()` in `worker/players.js` is the one place that decides what others see of a name.
+
+## Seats and views
+
+What can be sat on is decided in one place, `SEATS` in `src/seats.js`, by the name of the block: cushions (`cushion_*`,
+the cinema's `cushion_cinema` and `cushion_cinema_low` among them), stools, chairs, sofas and benches, and a flat stair
+that stands as a bench on a floor: a whole block under it, a floor before it that goes on beside the legs, nothing but
+air, a carpet or a table top where the legs go (a lower slab there makes it the edge of a roof or an awning), and no
+flight of steps. In the cinema (`CINEMA.box` in `src/places.js`) every seat from which the screen can be seen faces the
+screen; the cashier's stool behind the lobby wall faces the desk. `[seat=true]` on a stair or a slab makes it a seat,
+`[seat=false]` takes one away. `src/features/sit.js` sits down on a right click or a tap, within reach and no higher than a
+step above the feet; Shift, Space or the button "Stand Up" gets up. After a change of the map `node work/check-seats.mjs`
+counts the seats by place and must end with "0 seats that are not right" (a block in the sitter's body, or nowhere to
+stand up); `--all` lists every seat. It does not see the presents of `PRESENTS`: a chest before a seat takes it away.
+
+F5 changes the view as in the game: from the eyes, from behind, from the front (`src/features/view.js`, with the body of
+the visitor and its skin; the camera comes closer where a wall is in between, and where there is no room at all, on a
+bench against a wall, it looks at the player from a side with room). On a phone the camera button at the top does the
+same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads the page as usual.
+
+## The glass cases
+
+Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,
+`work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
+their own in `src/features/genesis.js`.
+
+## The Montix pictures
+
+In the Montix house a visitor writes at the lectern before the altar what to draw (`/tp montix`). The client is
+`src/features/pictures.js`, the Worker `worker/pictures.js`, the frames and the lectern `PICTURES` in `src/places.js`.
+
+- A language model sorts the request and puts it into English (`SORTING`), the owner's own model first when its line is up, so
+  that a picture costs only its painting. Its word is one of four:
+  - `ok`: for everybody, on the walls and in the gallery;
+  - `adult`: drawn, but shown only in the gallery's 18+ tab, behind the same question as the builds' 18+ (`src/adult.js`), never
+    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. People in such a
+    picture are drawn clothed: the painter gets ", no nudity, fully clothed" with it;
+  - `explicit`: not drawn, the visitor reads «Откровенное здесь не рисуют»: nudity, genitals in any form, sex, fetish, underwear;
+  - `refused`: not drawn, «Такое рисовать не буду»: anything flirty or sexual with someone who looks like a child, a real person
+    in a sexual, humiliating or violent scene, hate symbols, crimes.
+
+  Word rules (`listed()`) read both the visitor's words and the English and only make the word stricter, so a model talked into
+  "ok" does not pass a nude through; without a model's word nothing is drawn. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1
+  [schnell] stands in when klein does not answer.
+- The bytes live in D1 (table `pictures`, made by the Worker; `adult` and `removed` were added later), 768 px and 256 px for the
+  walls. `IMAGES` (the Images binding; its free plan transforms 5,000 a month and never bills) makes them JPEG; without it the
+  original is kept. Images are cached at the edge for a day.
+- Limits: 3 a minute from one address (`PICTURE_LIMIT`, namespace 7040); a day 4 for one player, or for one visit of whoever
+  has no name; 8 for all who send neither, together; 8 in any hour and 24 in all; 120 sorted requests; and the free share of
+  Workers AI, see above. When the day is over the answer is 429 `{ error: "today", until }` (`mine: true` for the visitor's own
+  share), and the page says when pictures come back in the visitor's own time: «Бесплатные рисунки на сегодня кончились. Снова
+  можно с 05:00»; until then the lectern says it at once and does not take a request. A failure that passes stays «Попробуйте
+  через минуту».
+- The walls show the 3 newest general pictures (north-east) and the 3 most liked of the rest (north-west, over the screens); they
+  load only when one is near the house. A frame opens its picture, and the picture the gallery (New, Best, 18+), with likes; so
+  does the lectern. `GET /api/pictures?adult=1` lists the 18+ ones, which no other list has.
+- A name deleted by its player (or gone after 90 days) goes from the pictures too; one marked 18+ shows as "Player 18+ #tag".
+- There are no videos: a picture may be shown as a "living picture", slow drift and snow or light in the browser.
+- The owner gets every new picture quietly in Telegram with "Убрать", "В 18+" or "В общую" and "Все картины" (signed links,
+  see above).
+
+## The mine
+
+`work/map/89-grotto.mjs` grows the lush caves by the rules of the game's own world generation: moss patches on floor and
+ceiling, clay pools, azaleas with their roots, cave vines, spore blossoms, dripstone, glow lichen. `89-miners.mjs` lays the
+trodden ways and puts down what the miners use; the shapes are in `01-furniture-mine.mjs`.
+
+## Hearts, lava, water
+
+`src/features/health.js` gives the visitor the ten hearts of survival, with the game's numbers: lava takes 4 points every half
+second and sets them on fire, a fire block 1 every half second, burning 1 a second for 8 seconds after, a magma block 1 every
+half second unless one sneaks (not under water: the bubble lift of the tower ends on magma). Water puts the fire out. Whoever is not hurt for 3 seconds gets a point back every 2. At nothing
+left the death screen says what it was, and "Respawn" takes them to the last place they stood on with nothing hot within two
+blocks (the spawn at first). Creative and spectator mode, flight, a minecart or a seat, and the mini-games keep everyone
+unhurt. In lava one moves slowly, as in the game, and walking back against the edge lifts one out (`wade()` in
+`src/player.js`), no jump needed. Nobody walks into lava or fire by mistake: `work/map/92-hot.mjs` puts a low wall wherever one
+more step from a place one can walk to would go into it (the rules are in `work/hot.mjs`), and `node work/check-lava.mjs`
+checks the built world from the spawn and every warp. By the hall of skills the diamond stands out in the pool and a wall
+runs along the way (`work/map/86-nostalgia.mjs`).
+`src/features/inside.js` looks at where the camera is (behind the head with F5): under water the fog of `src/sky.js`
+(`uMedium`) closes in to a few blocks of blue and sounds go dull, in lava to about one block of orange, in powder snow to two of
+white. `node work/check-signs.mjs` lists every sign, board and banner with nothing to hang or stand on.
+
+## Sounds and music
+
+`npm run fetch-assets` also downloads the original sounds (`work/fetch-minecraft-sounds.py`, needs `ffmpeg`) into
+`assets/minecraft/sounds/`, which is not in git. They are packed by subject; the site fetches a pack when it needs it.
+
+- `audio.play("entity.fox.ambient", { at: [x, y, z], volume, pitch, loop })` takes the game's names, whole or short
+  (`"fox_ambient"`, `"chest_open"`). Loudness and pitch are already those of the game, the options multiply them.
+- `audio.blockSound("oak_planks", "step" | "fall" | "dig" | "break" | "place", at)` finds the sound of a block.
+- A sound that is missing: add its event to `PACKS` in the download script and run it again.
+- `node work/check-sounds.mjs http://localhost:4173` plays everything once in a browser and reports what stayed silent.
+
+The music in `assets/music/` was written for this site. The scores are in `work/music/pieces.py`; `score.py` checks
+them on paper, `render.py <folder of the Salamander Grand>` plays them into MP3 files.
+
+## The music room
+
+A small house by the lantern path to the hot spring (`work/map/91-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
+where the owner's own recordings play. `src/features/playlist.js` fills two boards with his Yandex Music playlist (the address
+is `links.music` in `src/portfolio.js`): its name with a link to it and the list of its tracks; on the way in the player of
+`src/radio.js` slides out. It plays his recordings in full, in the order of that playlist, and its button «Слушать в Яндекс
+Музыке» opens the playlist itself, where it can be heard; without any recordings yet the panel says so and shows only that
+button. On a computer Tab frees the cursor for its buttons without the game's menu; a click on the game takes it back. The
+player goes on when the visitor leaves, as a small one in the lower right corner, until it is closed (a name too long for it
+slides to its end and back; on a phone it hides while the card of a hotbar slot or, held sideways, a big title is shown, and
+moves to the left while a mini-game's scoreboard takes the right side); while it plays, the game's music and the note blocks
+keep quiet. Its sound goes through the game's music channel, so the game's mute and music volume apply, and it starts only
+after a click on the page, as browsers want.
+
+`GET /api/playlist` (`worker/playlist.js`) reads the public playlist from `api.music.yandex.net/playlist/<uuid>`, without a
+login, and passes on only the name, the tracks (title, artists, length, album and the address of its cover) and the revision.
+The answer is kept in the data centre's cache and renewed in the background after five minutes, and every 20 minutes by the
+cron, so the owner's additions and removals show by themselves; if Yandex does not answer, the last good list stays for 30
+days (D1, then the copy the build keeps in `assets/playlist.json`). `work/fixtures/yandex-playlist.json` is a real answer, cut
+to six tracks and without the account, for `node work/check-worker.mjs`.
+
+He uploads his recordings on `/admin/music` (`worker/music.js`, a signed page like the others): MP3, M4A/AAC, OGG/Opus, FLAC or
+WAV, up to 60 MB a file, as the Worker takes bodies up to 100 MB. Several files can be picked at once: each gets a card, they
+go one after another with a bar each, one that fails keeps its card and its reason while the rest go on, and a line at the end
+says what came of it. The page reads the title, the artist, the cover and the length from each file before it goes, and finds
+the track of the playlist it is a recording of (`worker/match.js`, run in his browser): the same name after folding (case, ё,
+punctuation, the two alphabets of Russian names), then without brackets, guests, version words and words such as «кавер» or
+"cover", then a close one; where it is not sure, it links nothing and offers the three closest. A track has one recording at
+most (a unique index in D1; another one is warned and takes the track over only when he says so). Every recording shows its
+track, with a searchable list of the playlist to change it or to take it away; «Подобрать пары» looks again for the ones without
+a track, and «Осталось записать: N из 122» lists the tracks that have none yet. The room plays them in the playlist's order
+(recordings without a track after the rest, in the order they came) and follows it when the playlist changes; once he moves one
+by hand (arrows, or dragging on a computer) the order is his, and «Как в плейлисте» brings the playlist's back. A recording of a
+track without a cover of its own shows the track's cover from Yandex Music, and an empty title is the track's. He can also edit,
+hide, replace and delete. Every change is a POST to the signed address; an upload is the file itself as the body, refused by the
+signature before a byte is read and by its first bytes, not its name, and streamed into R2 (`MUSIC`, the bucket
+`akasymov-music`). What is known of them is the D1 table `recordings` (and the row `recordings-order` of `kept`), made by the
+Worker. `GET /api/music` lists the visible ones in the room's order, `GET /api/music/<id>?v=<version>` plays one with Range and
+`GET /api/music/<id>/cover` is its picture; the version changes with the file, so a replaced file is fetched again.
+`node work/check-music.mjs` (run by `check-worker.mjs` too) tries all of it with D1 and R2 in memory, the matcher on the real
+titles of the playlist among it.
+
+## Licences
+
+See `credits.html`. The site is a personal, non-commercial page and is not connected with Mojang or Microsoft.

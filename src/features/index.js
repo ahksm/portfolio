@@ -40,7 +40,6 @@ import { study } from "./study.js";
 import { playlist } from "./playlist.js";
 import { onsen } from "./onsen.js";
 import { guides } from "./guides.js";
-import { hole } from "./hole.js";
 import { birthday } from "./birthday.js";
 import { signs } from "./signs.js";
 import { commits } from "./commits.js";
@@ -52,18 +51,20 @@ import { leaderboards } from "./leaderboards.js";
 import { builder } from "./builder.js";
 import { pictures } from "./pictures.js";
 import { lucky } from "./lucky.js";
-import { nostalgia } from "./nostalgia.js";
 import { herobrine } from "./herobrine.js";
 import { memories } from "./memories.js";
 import { watchlist } from "./watchlist.js";
 import { simpleView } from "./simple.js";
 import { sit } from "./sit.js";
 import { view } from "./view.js";
+import { health } from "./health.js";
+import { inside } from "./inside.js";
 import { districts } from "./districts.js";
 import { overview } from "./overview.js";
 
 export const features = [
   life, daytime, weather, powers, welcome, footsteps, ambience, noteblocks, travel, villagers, owner, cats, animals,
-  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, guides, blocks, stage, pavilion, smari, forge, lush, onsen, genesis, stands, study, playlist, hole, birthday, commits, parkour, dropper, tntrun, range, leaderboards, builder, pictures, lucky, nostalgia, herobrine, memories, things, deeds, compass, districts, overview, where, talk, consoleCommands, visits, watchlist, simpleView,
-  sit, view // after everything that has seats or targets of its own
+  companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, guides, blocks, stage, pavilion, smari, forge, lush, onsen, genesis, stands, study, playlist, birthday, commits, parkour, dropper, tntrun, range, leaderboards, builder, pictures, lucky, herobrine, memories, things, deeds, compass, districts, overview, where, talk, consoleCommands, visits, watchlist, simpleView,
+  sit, view, // after everything that has seats or targets of its own
+  health, inside // after view: they look through game.sight, and health asks powers, games and the minecart
 ];

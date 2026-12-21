@@ -12,13 +12,19 @@ export default function nostalgia(map) {
   const clear = (from, to) => map.fill(from, to, (x, y, z) => (map.name(x, y, z) ? null : undefined));
   const sign = ([x, y, z, facing]) => map.set(x, y, z, `notice_sign[facing=${facing}]`);
 
-  hole(); generator(); field(); cake(); booth(); tnt(); tree(); firstNight(); shrine();
+  generator(); field(); cake(); booth(); tnt(); tree(); firstNight(); shrine();
 
   // A chest in the dirt hut, as it should be; what is in it is no surprise.
   map.set(...M.chest.at, null);
-  // The diamond one sees, and the lava one sees a second later.
+  // The diamond one sees, and the lava one sees a second later: on obsidian out in the pool by the hall of skills, behind
+  // a low wall along the way, so that one reaches it with the hand and not with the feet. Before the generator the wall is
+  // a thin fence, like the one of the station beside it: its cobblestone is clicked over it (src/features/memories.js),
+  // and nobody stands on the cobblestone next to the lava.
   const [dx, dy, dz] = M.diamond;
   map.set(dx, dy - 1, dz, "obsidian"); map.set(dx, dy, dz, "diamond_block");
+  const [fx, , edge] = M.generator.fence; // the last row of the way before the pool
+  map.set(...M.generator.fence, "spruce_fence");
+  map.fill([fx + 1, dy, edge], [dx + 1, dy, edge], "tuff_brick_wall");
   // Somebody was here.
   const [nx, ny, nz] = M.notch;
   map.set(nx, ny, nz, "mossy_cobblestone");
@@ -29,16 +35,6 @@ export default function nostalgia(map) {
   ground([px, py - 2, pz], [px, py - 1, pz], "dirt");
   map.fill([px, py, pz], [px, top, pz], "dirt"); map.set(px, top + 1, pz, "torch");
 
-  // Straight down, five blocks, with a ladder for the regret.
-  function hole() {
-    const [x, y, z] = M.hole.top, [, low] = M.hole.bottom;
-    ground([x - 1, low - 1, z - 1], [x + 1, y - 1, z + 1]);
-    map.fill([x, low, z], [x, y + 2, z], null);
-    map.set(x, y + 1, z + 1, null); map.set(x, y, z + 1, "grass_block"); // a step in front of it hid the hole
-    map.set(x, low - 1, z, "magma_block"); map.set(x, low - 2, z, "stone");
-    for (let h = low; h <= y; h += 1) map.set(x, h, z, "ladder[facing=west]");
-    sign(M.hole.sign);
-  }
   // Water, a gap, lava: an endless supply of houses.
   function generator() {
     const { water: [wx, y, z], cobble, lava } = M.generator;
@@ -153,7 +149,7 @@ export default function nostalgia(map) {
     }
     for (let h = y - 1; map.name(x, h, z) && SOFT.test(map.name(x, h, z)); h -= 1) map.set(x, h, z, null);
   }
-  // Behind the portal: a burrow with a torch, and a bed on netherrack that nobody should lie down in.
+  // Behind the hut: a burrow with a torch, and a bed on netherrack that nobody should lie down in.
   function firstNight() {
     const [x, y, z] = M.night.dirt;
     const nether = blend({ netherrack: 6, magma_block: 1, blackstone: 1 });

@@ -88,7 +88,7 @@ const stack = (top, bottom) => {
 skins.sheep = stack(await picture(`${JAR}/entity/sheep/sheep.png`), await picture(`${JAR}/entity/sheep/sheep_wool.png`));
 skins.pig = stack(await picture(`${JAR}/entity/pig/temperate_pig.png`), await picture(`${JAR}/entity/equipment/pig_saddle/saddle.png`));
 skins.chicken = await picture(`${JAR}/entity/chicken/temperate_chicken.png`);
-skins.steve = await picture(`${ROOT}/programmer_art/textures/entity/player/wide/steve.png`); // the old one: src/features/nostalgia.js paints his eyes
+skins.steve = await picture(`${ROOT}/programmer_art/textures/entity/player/wide/steve.png`); // the old one: src/features/herobrine.js paints his eyes
 for (const coat of ["lucy", "cyan", "blue"]) skins[`axolotl/${coat}`] = await picture(`${PACK}/axolotl/axolotl_${coat}.png`);
 skins["bat/bat"] = await picture(`${PACK}/bat_v2.png`);
 

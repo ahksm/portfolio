@@ -1,16 +1,23 @@
-// The owner's own recordings, played in full in the music room (src/radio.js, the tab «Мои записи»). He uploads them on a
-// signed page, /admin/music; the files lie in R2 (MUSIC, the bucket akasymov-music), what is known of them in D1 (recordings).
+// The owner's own recordings, the music of the music room (src/radio.js). He uploads them on a signed page, /admin/music; the
+// files lie in R2 (MUSIC, the bucket akasymov-music), what is known of them in D1 (recordings). He records covers of his
+// Yandex Music playlist (worker/playlist.js): a recording may be linked to one of its tracks (recordings.track, one recording
+// a track), and the room plays them in the playlist's order, unless he has set an order by hand.
 //   GET /api/music                   -> [{ id, title, artist, ms, type, src, cover }], the visible ones in order; src and cover
-//                                       carry the version of the file, so a replaced file is fetched again; cover: null without one
+//                                       carry the version of the file, so a replaced file is fetched again; cover: his own, or
+//                                       the cover of the linked track on Yandex Music, or null
 //   GET /api/music/<id>?v=<version>  -> the audio, with Range (206); hidden, deleted or unknown: 404
 //   GET /api/music/<id>/cover?v=…    -> the picture, 400x400
 // The page changes things only with POSTs to its own signed address (admin.js checks the signature before anything is read);
 // the header X-Music says what:
-//   upload  (body: the file; X-Meta: {title, artist, ms})  -> { id, list }   replace (X-Id, X-Meta: {ms}) -> { list }
-//   cover   (X-Id, body: the picture)                      -> { list }        picture (X-Id) -> the picture, hidden ones too
-//   edit {id, title, artist}, hide {id, hidden}, order {ids}, uncover {id}, delete {id}  (JSON bodies)  -> { list }
-// Files go into R2 as they come, not into memory; what a file is, is told by its first bytes, never by its name.
+//   upload  (body: the file; X-Meta: {title, artist, ms, track, move}) -> { id, list, hand, linked, taken }
+//   replace (X-Id, X-Meta: {ms}) -> { list, hand }   cover (X-Id, body: the picture) -> { list, hand }   picture (X-Id) -> the picture, hidden ones too
+//   edit {id, title, artist}, hide {id, hidden}, order {ids}, uncover {id}, delete {id}, link {id, track, move}, match {pairs},
+//   sort {}  (JSON bodies)  -> { list, hand }
+// Which track a file is, is found by the page (worker/match.js); here it is only checked. Files go into R2 as they come, not
+// into memory; what a file is, is told by its first bytes, never by its name.
 import { escape, tables } from "./admin.js";
+import { matching } from "./match.js";
+import { KEPT, known } from "./playlist.js";
 
 export const LARGEST = 60 * 1024 * 1024; // the Worker takes bodies up to 100 MB on the free plan; a file must fit with room to spare
 const PICTURE = 2 * 1024 * 1024, NOTE = 64 * 1024; // a cover (the page sends 400x400 JPEGs of about 50 KB), a JSON body
@@ -20,9 +27,23 @@ export const RECORDINGS = [
   `CREATE TABLE IF NOT EXISTS recordings (
     id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, artist TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
     bytes INTEGER NOT NULL, type TEXT NOT NULL, file TEXT NOT NULL, cover TEXT, position INTEGER NOT NULL,
-    hidden INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL)`,
+    hidden INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL, track TEXT)`,
   "CREATE INDEX IF NOT EXISTS recordings_position ON recordings (hidden, position)"
 ];
+// recordings.track, the playlist track a recording is of, came later: added once per database and isolate ("duplicate
+// column": it is there already). A track has one recording at most, which the unique index keeps even against two pages.
+const TRACK = "ALTER TABLE recordings ADD COLUMN track TEXT";
+const LATER = ["CREATE UNIQUE INDEX IF NOT EXISTS recordings_track ON recordings (track) WHERE track IS NOT NULL", KEPT];
+const made = new WeakMap(); // database -> its table is ready
+export function ready(env) {
+  if (!made.has(env.DB)) {
+    made.set(env.DB, tables(env, RECORDINGS)
+      .then(() => env.DB.prepare(TRACK).run().catch((error) => { if (!/duplicate column/i.test(error.message)) throw error; }))
+      .then(() => tables(env, LATER))
+      .catch((error) => { made.delete(env.DB); throw error; }));
+  }
+  return made.get(env.DB);
+}
 
 // ---------- What a file is, by its first bytes ----------
 
@@ -54,25 +75,45 @@ export function drawing(bytes) {
 
 const nothing = () => Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
 const version = (key) => key.slice(key.lastIndexOf("/") + 1);
-const shown = (row) => ({
+const own = (row) => (row.cover ? `/api/music/${row.id}/cover?v=${version(row.cover)}` : null);
+// A recording of a track without a cover of its own shows the track's cover from Yandex Music.
+const shown = (row, track) => ({
   id: row.id, title: row.title, artist: row.artist, ms: row.ms, type: row.type,
-  src: `/api/music/${row.id}?v=${version(row.file)}`, cover: row.cover ? `/api/music/${row.id}/cover?v=${version(row.cover)}` : null
+  src: `/api/music/${row.id}?v=${version(row.file)}`, cover: own(row) ?? (track?.cover || null)
 });
+
+// How the room orders them: by hand once the owner has moved one (kept, the row 'recordings-order'), otherwise as his
+// playlist on Yandex Music: those of its tracks by their place in it, then the rest in the order they came.
+export async function byHand(env) {
+  const row = await env.DB.prepare("SELECT data FROM kept WHERE name = 'recordings-order'").first();
+  return row?.data === "hand";
+}
+const setHand = (env, hand) => (hand
+  ? env.DB.prepare("INSERT INTO kept (name, at, data) VALUES ('recordings-order', ?, 'hand') ON CONFLICT (name) DO UPDATE SET at = excluded.at, data = excluded.data").bind(Date.now())
+  : env.DB.prepare("DELETE FROM kept WHERE name = 'recordings-order'")).run();
+/** rows in the order of position -> in the room's order. */
+export function arranged(rows, tracks, hand) {
+  if (hand) return rows;
+  const at = new Map((tracks ?? []).map(({ id }, i) => [id, i])), place = (row) => at.get(row.track) ?? Infinity;
+  return [...rows].sort((a, b) => place(a) - place(b) || a.id - b.id);
+}
 
 export async function music(request, env) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   const url = new URL(request.url);
   if (url.pathname === "/api/music") {
-    let rows = [];
+    let list = [];
     if (env.DB && env.MUSIC) {
-      await tables(env, RECORDINGS);
-      ({ results: rows } = await env.DB.prepare("SELECT * FROM recordings WHERE hidden = 0 ORDER BY position, id").all());
+      await ready(env);
+      const { results: rows } = await env.DB.prepare("SELECT * FROM recordings WHERE hidden = 0 ORDER BY position, id").all();
+      const tracks = rows.some((row) => row.track) ? await known(env, url) : [], of = new Map(tracks.map((track) => [track.id, track]));
+      list = arranged(rows, tracks, rows.length > 1 && await byHand(env)).map((row) => shown(row, of.get(row.track)));
     }
-    return Response.json(rows.map(shown), { headers: { "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff" } });
+    return Response.json(list, { headers: { "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff" } });
   }
   const [, id, cover] = /^\/api\/music\/(\d{1,9})(\/cover)?$/.exec(url.pathname) ?? [];
   if (!id || !env.DB || !env.MUSIC) return nothing();
-  await tables(env, RECORDINGS);
+  await ready(env);
   const row = await env.DB.prepare("SELECT * FROM recordings WHERE id = ? AND hidden = 0").bind(Number(id)).first();
   if (!row || (cover && !row.cover)) return nothing();
   return cover ? picture(env, row.cover, url) : sound(request, env, row, url);
@@ -133,18 +174,37 @@ const WRONG = {
   broken: [400, "Файл дошёл не целиком. Попробуйте ещё раз."],
   title: [400, "Нужно название."],
   nobody: [404, "Такой записи уже нет. Обновите страницу."],
-  bad: [400, "Сайт не понял запрос. Обновите страницу."]
+  bad: [400, "Сайт не понял запрос. Обновите страницу."],
+  track: [400, "Такого трека в плейлисте уже нет. Обновите страницу."],
+  taken: [409, "У этого трека уже есть запись."]
 };
-const wrong = (code) => reply({ error: code, text: WRONG[code][1] }, WRONG[code][0]);
+const wrong = (code, text = WRONG[code][1], more = {}) => reply({ error: code, text, ...more }, WRONG[code][0]);
 const line = (text) => String(text ?? "").normalize("NFC").replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, LONGEST).trim();
 const length = (ms) => (Number.isSafeInteger(ms) && ms > 0 && ms < 24 * 3600 * 1000 ? ms : 0);
 const key = (folder) => `${folder}/${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(9)))).replace(/\+/g, "-").replace(/\//g, "_")}`;
 
-/** Everything, hidden ones too, as the page lists it. */
-export async function everything(env) {
+/** Everything, hidden ones too, in the room's order, as the page lists it: cover is his own only, track the linked one. */
+export async function everything(env, tracks = []) {
   const { results } = await env.DB.prepare("SELECT * FROM recordings ORDER BY position, id").all();
-  return results.map((row) => ({ ...shown(row), bytes: row.bytes, hidden: Boolean(row.hidden), added: row.added }));
+  return arranged(results, tracks, await byHand(env)).map((row) => ({ ...shown(row), cover: own(row), track: row.track ?? null, bytes: row.bytes, hidden: Boolean(row.hidden), added: row.added }));
 }
+const state = async (env, tracks, more = {}) => reply({ list: await everything(env, tracks), hand: await byHand(env), ...more });
+const positions = (env, ids) => (ids.length ? env.DB.batch(ids.map((id, i) => env.DB.prepare("UPDATE recordings SET position = ? WHERE id = ?").bind(i + 1, id))) : null);
+// In an order set by hand, a recording that gets a track goes where the playlist has it: before the first recording of a
+// later track, else after the last one of an earlier track; the rest stays as the owner left it.
+async function place(env, id, tracks) {
+  if (!await byHand(env)) return;
+  const at = new Map(tracks.map((track, i) => [track.id, i])), { results } = await env.DB.prepare("SELECT id, track FROM recordings ORDER BY position, id").all();
+  const me = results.find((row) => row.id === id), rest = results.filter((row) => row.id !== id);
+  if (!me || !at.has(me.track)) return;
+  let i = rest.findIndex((row) => at.has(row.track) && at.get(row.track) > at.get(me.track));
+  if (i < 0) i = rest.findLastIndex((row) => at.has(row.track)) + 1;
+  rest.splice(i, 0, me);
+  await positions(env, rest.map((row) => row.id));
+}
+// Who has a track already: { id, title } of the other recording, or null.
+const holder = (env, track, id = 0) => env.DB.prepare("SELECT id, title FROM recordings WHERE track = ? AND id != ?").bind(track, id).first();
+const takenText = (other) => `У этого трека уже есть запись «${other.title}».`;
 const find = (env, id) => (Number.isSafeInteger(id) && id > 0 ? env.DB.prepare("SELECT * FROM recordings WHERE id = ?").bind(id).first() : null);
 const idOf = (request) => Number(request.headers.get("X-Id"));
 function meta(request) {
@@ -190,19 +250,24 @@ async function json(request) {
 }
 
 const OPS = {
-  async upload(env, request) {
-    const about = meta(request), title = line(about?.title);
+  // track: the playlist track the page found or was told; taken by another recording, the new one comes without it, unless
+  // move says the owner agreed to take it over.
+  async upload(env, request, tracks) {
+    const about = meta(request), track = tracks.find(({ id }) => id === about?.track) ?? null, title = line(about?.title) || line(track?.title);
     if (!title) return wrong("title");
     const put = await store(env, request, "audio", LARGEST, kind);
     if (put.error) return wrong(put.error);
+    let row;
     try {
-      const row = await env.DB.prepare(`INSERT INTO recordings (title, artist, ms, bytes, type, file, position, added)
-        VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM recordings), ?) RETURNING id`)
-        .bind(title, line(about.artist), length(about.ms), put.bytes, put.type, put.key, Date.now()).first();
-      return reply({ id: row.id, list: await everything(env) });
+      if (track && about.move === true) await env.DB.prepare("UPDATE recordings SET track = NULL WHERE track = ?").bind(track.id).run();
+      row = await env.DB.prepare(`INSERT INTO recordings (title, artist, ms, bytes, type, file, position, added, track)
+        VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM recordings), ?, CASE WHEN EXISTS (SELECT 1 FROM recordings WHERE track = ?) THEN NULL ELSE ? END)
+        RETURNING id, track`).bind(title, line(about.artist), length(about.ms), put.bytes, put.type, put.key, Date.now(), track?.id ?? null, track?.id ?? null).first();
     } catch (error) { await env.MUSIC.delete(put.key); throw error; }
+    if (row.track) await place(env, row.id, tracks);
+    return state(env, tracks, { id: row.id, linked: row.track ?? null, taken: Boolean(track && !row.track) });
   },
-  async replace(env, request) {
+  async replace(env, request, tracks) {
     const row = await find(env, idOf(request));
     if (!row) return wrong("nobody");
     const put = await store(env, request, "audio", LARGEST, kind);
@@ -210,9 +275,9 @@ const OPS = {
     const after = await env.DB.prepare("UPDATE recordings SET file = ?, type = ?, bytes = ?, ms = ? WHERE id = ? RETURNING id")
       .bind(put.key, put.type, put.bytes, length(meta(request)?.ms), row.id).first();
     await env.MUSIC.delete(after ? row.file : put.key); // deleted meanwhile: the new file goes too
-    return after ? reply({ list: await everything(env) }) : wrong("nobody");
+    return after ? state(env, tracks) : wrong("nobody");
   },
-  async cover(env, request) {
+  async cover(env, request, tracks) {
     const row = await find(env, idOf(request));
     if (!row) return wrong("nobody");
     const put = await store(env, request, "covers", PICTURE, drawing);
@@ -220,7 +285,7 @@ const OPS = {
     const after = await env.DB.prepare("UPDATE recordings SET cover = ? WHERE id = ? RETURNING id").bind(put.key, row.id).first();
     if (!after) { await env.MUSIC.delete(put.key); return wrong("nobody"); }
     if (row.cover) await env.MUSIC.delete(row.cover);
-    return reply({ list: await everything(env) });
+    return state(env, tracks);
   },
   // The page shows the covers of hidden recordings too, which the public address does not give.
   async picture(env, request) {
@@ -228,33 +293,71 @@ const OPS = {
     if (!object) return wrong("nobody");
     return new Response(object.body, { headers: { "Content-Type": object.httpMetadata?.contentType ?? "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   },
-  async edit(env, request) {
+  // An empty title of a recording of a track is the track's.
+  async edit(env, request, tracks) {
     const data = await json(request);
     if (!data) return wrong("bad");
-    const row = await find(env, data.id), title = line(data.title);
+    const row = await find(env, data.id), title = line(data.title) || line(tracks.find(({ id }) => id === row?.track)?.title);
     if (!row) return wrong("nobody");
     if (!title) return wrong("title");
     await env.DB.prepare("UPDATE recordings SET title = ?, artist = ? WHERE id = ?").bind(title, line(data.artist), row.id).run();
-    return reply({ list: await everything(env) });
+    return state(env, tracks);
   },
-  async hide(env, request) {
+  async hide(env, request, tracks) {
     const data = await json(request), row = data && await find(env, data.id);
     if (!data || typeof data.hidden !== "boolean") return wrong("bad");
     if (!row) return wrong("nobody");
     await env.DB.prepare("UPDATE recordings SET hidden = ? WHERE id = ?").bind(data.hidden ? 1 : 0, row.id).run();
-    return reply({ list: await everything(env) });
+    return state(env, tracks);
   },
-  // ids: the new order; recordings it leaves out follow in their old order.
-  async order(env, request) {
+  // ids: the new order, set by hand from now on; recordings it leaves out follow in the order they had.
+  async order(env, request, tracks) {
     const data = await json(request), ids = data?.ids;
     if (!Array.isArray(ids) || ids.length > 1000 || !ids.every((id) => Number.isSafeInteger(id))) return wrong("bad");
-    const { results } = await env.DB.prepare("SELECT id FROM recordings ORDER BY position, id").all();
-    const known = new Set(results.map(({ id }) => id)), first = [...new Set(ids)].filter((id) => known.has(id));
-    const all = [...first, ...results.map(({ id }) => id).filter((id) => !first.includes(id))];
-    if (all.length) await env.DB.batch(all.map((id, i) => env.DB.prepare("UPDATE recordings SET position = ? WHERE id = ?").bind(i + 1, id)));
-    return reply({ list: await everything(env) });
+    const was = (await everything(env, tracks)).map(({ id }) => id), first = [...new Set(ids)].filter((id) => was.includes(id));
+    await positions(env, [...first, ...was.filter((id) => !first.includes(id))]);
+    await setHand(env, true);
+    return state(env, tracks);
   },
-  async uncover(env, request) {
+  // «Как в плейлисте»: back to the playlist's order, which then follows the playlist by itself.
+  async sort(env, request, tracks) {
+    await setHand(env, false);
+    await positions(env, (await everything(env, tracks)).map(({ id }) => id));
+    return state(env, tracks);
+  },
+  // track: a track of the playlist, or null for none. One that has another recording is refused (409, with its title),
+  // unless move: the owner agreed to take it over.
+  async link(env, request, tracks) {
+    const data = await json(request), row = data && await find(env, data.id);
+    if (!data || !(data.track === null || typeof data.track === "string")) return wrong("bad");
+    if (!row) return wrong("nobody");
+    if (data.track === null) {
+      await env.DB.prepare("UPDATE recordings SET track = NULL WHERE id = ?").bind(row.id).run();
+      return state(env, tracks);
+    }
+    if (!tracks.some(({ id }) => id === data.track)) return wrong("track");
+    const other = await holder(env, data.track, row.id);
+    if (other && data.move !== true) return wrong("taken", takenText(other), { other: other.id });
+    if (other) await env.DB.prepare("UPDATE recordings SET track = NULL WHERE id = ?").bind(other.id).run();
+    try { await env.DB.prepare("UPDATE recordings SET track = ? WHERE id = ?").bind(data.track, row.id).run(); } catch (error) {
+      if (!/unique/i.test(error.message)) throw error;
+      return wrong("taken"); // another page took it meanwhile
+    }
+    await place(env, row.id, tracks);
+    return state(env, tracks);
+  },
+  // pairs: [[recording, track], …] the page found for recordings without a track; only free tracks of unlinked ones are taken.
+  async match(env, request, tracks) {
+    const data = await json(request), pairs = data?.pairs;
+    if (!Array.isArray(pairs) || pairs.length > 1000 || !pairs.every((pair) => Array.isArray(pair) && Number.isSafeInteger(pair[0]) && typeof pair[1] === "string")) return wrong("bad");
+    const { results } = await env.DB.prepare("SELECT id, track FROM recordings").all(), known = new Set(tracks.map(({ id }) => id));
+    const used = new Set(results.map(({ track }) => track).filter(Boolean)), bare = new Set(results.filter(({ track }) => !track).map(({ id }) => id)), take = [];
+    for (const [id, track] of pairs) if (bare.has(id) && known.has(track) && !used.has(track)) { take.push([id, track]); used.add(track); bare.delete(id); }
+    if (take.length) await env.DB.batch(take.map(([id, track]) => env.DB.prepare("UPDATE recordings SET track = ? WHERE id = ? AND track IS NULL").bind(track, id)));
+    for (const [id] of take) await place(env, id, tracks);
+    return state(env, tracks, { linked: take.length });
+  },
+  async uncover(env, request, tracks) {
     const data = await json(request), row = data && await find(env, data.id);
     if (!data) return wrong("bad");
     if (!row) return wrong("nobody");
@@ -262,15 +365,15 @@ const OPS = {
       await env.DB.prepare("UPDATE recordings SET cover = NULL WHERE id = ?").bind(row.id).run();
       await env.MUSIC.delete(row.cover);
     }
-    return reply({ list: await everything(env) });
+    return state(env, tracks);
   },
-  async delete(env, request) {
+  async delete(env, request, tracks) {
     const data = await json(request);
     if (!data) return wrong("bad");
     const row = Number.isSafeInteger(data.id) ? await env.DB.prepare("DELETE FROM recordings WHERE id = ? RETURNING file, cover").bind(data.id).first() : null;
     if (!row) return wrong("nobody");
     await env.MUSIC.delete([row.file, row.cover].filter(Boolean));
-    return reply({ list: await everything(env) });
+    return state(env, tracks);
   }
 };
 
@@ -316,42 +419,70 @@ span.art { display: flex; align-items: center; justify-content: center; color: v
 .edit .row { display: grid; grid-template-columns: 1fr 1fr; }
 .edit .row .go { grid-column: 1 / -1; }
 .mark { color: var(--bad); }
+.pair { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.pair .thing { gap: 10px; }
+.pair p { margin: 0; }
+.pair > p.muted { margin-top: 8px; font-size: 14px; }
+img.mini { flex: none; width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--line); }
+img.mini.none { visibility: hidden; }
+button.link { flex: none; width: auto; margin: 0; padding: 8px 12px; font-weight: 500; background: var(--bg); color: var(--fg); border: 1px solid var(--line); }
+.offers, .options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; } /* long names are cut, not the card */
+.offers button, .option { display: flex; gap: 10px; align-items: center; width: 100%; margin: 0; padding: 6px 8px; text-align: left; font-size: 15px; font-weight: 400; line-height: 1.3; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; }
+.option.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.offers button.sure, .option.sure { border-color: var(--bad); color: var(--bad); }
+.picker { margin-top: 10px; }
+.picker input { padding: 9px 10px; }
+.options { max-height: 320px; overflow: auto; margin-top: 8px; padding: 0; list-style: none; overscroll-behavior: contain; }
+#list .muted { text-align: left; } /* not the right-aligned notes of the plain lists */
+.options > li, #left li { display: block; padding: 0; border: 0; }
+#left summary { cursor: pointer; font-weight: 600; }
+#left ol { margin: 10px 0 0; padding: 0; list-style: none; max-height: 360px; overflow: auto; }
+#left li { padding: 5px 0; font-size: 15px; border-top: 1px solid var(--line); }
+#left li:first-child { border-top: 0; }
+#tools { align-items: center; margin: 0 0 12px; }
+#tools[hidden] { display: none; }
+#tools p { margin: 0; flex: 1 1 100%; }
+#going { margin: 8px 0 0; }
 .file { display: none; }
 .said { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 2; max-width: 32rem; margin: 0 auto; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid currentColor; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); cursor: pointer; }
 </style>`;
 
 export const pages = {
   music: {
-    async show(env) {
-      const list = env.DB && env.MUSIC ? (await tables(env, RECORDINGS), await everything(env)) : [];
-      const data = JSON.stringify({ list, largest: LARGEST, ready: Boolean(env.DB && env.MUSIC) }).replace(/</g, "\\u003c");
+    async show(env, signed) {
+      const on = Boolean(env.DB && env.MUSIC), tracks = on ? await known(env, signed.url) : [];
+      const list = on ? (await ready(env), await everything(env, tracks)) : [], hand = on && await byHand(env);
+      const playlist = tracks.map(({ id, title, artists, cover }) => ({ id, title, artists, cover }));
+      const data = JSON.stringify({ list, hand, playlist, largest: LARGEST, ready: on }).replace(/</g, "\\u003c");
       return {
         title: "Мои записи",
         body: STYLE
           + `<p class="card">Загружайте только свои записи или те, на которые у вас есть права.</p>`
           + (env.MUSIC ? "" : `<p class="card bad">${escape(WRONG.storage[1])}</p>`)
           + `<label class="pick">Выбрать файлы<input id="files" type="file" multiple accept="${FORMATS}"></label>`
-          + `<p class="muted">MP3, M4A, AAC, OGG, Opus или FLAC, до 60 МБ каждый. WAV тоже можно, но он большой: тот же трек в MP3 или M4A меньше в 5–10 раз. Название, исполнитель и обложка берутся из файла, всё можно поправить.</p>`
-          + `<div id="queue"></div><button id="send" type="button" hidden>Загрузить</button><p id="said" role="status" hidden></p>`
-          + `<h2 id="count">На сайте</h2><ul id="list"></ul>`
+          + `<p class="muted">Можно сразу несколько. MP3, M4A, AAC, OGG, Opus или FLAC, до 60 МБ каждый. WAV тоже можно, но он большой: тот же трек в MP3 или M4A меньше в 5–10 раз. Название, исполнитель и обложка берутся из файла, пара в плейлисте находится по названию; всё можно поправить.</p>`
+          + `<div id="queue"></div><button id="send" type="button" hidden>Загрузить</button><p id="going" class="muted" hidden></p><p id="said" role="status" hidden></p>`
+          + `<details id="left" class="card" hidden><summary id="left-count"></summary><ol id="left-list"></ol></details>`
+          + `<h2 id="count">На сайте</h2><div id="tools" class="row" hidden></div><ul id="list"></ul>`
           + `<noscript><p class="card bad">Страница работает только с JavaScript.</p></noscript>`,
-        script: `(${page})(${data});`,
-        allow: "img-src 'self' blob:; media-src blob:; connect-src 'self'"
+        // The matcher (worker/match.js) goes as its own text, as the page does.
+        script: `(${page})(${data}, (${matching})());`,
+        allow: "img-src 'self' blob: https://avatars.yandex.net; media-src blob:; connect-src 'self'"
       };
     },
     async take(env, signed, request) {
       const op = request.headers.get("X-Music");
       if (!Object.hasOwn(OPS, op ?? "")) return wrong("op");
       if (!env.DB || !env.MUSIC) return wrong("storage");
-      await tables(env, RECORDINGS);
-      return OPS[op](env, request);
+      await ready(env);
+      return OPS[op](env, request, await known(env, signed.url));
     }
   }
 };
 
 // What runs on the page, in the owner's browser. It is sent as its own text (page.toString()), so it uses nothing from this
-// file: only its argument and what a browser has.
-function page({ list, largest, ready }) {
+// file: only its arguments, the data and the matcher of worker/match.js, and what a browser has.
+function page({ list, hand, playlist, largest, ready }, match) {
   const MB = 1024 * 1024, address = location.pathname + location.search;
   const $ = (id) => document.getElementById(id);
   const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.filter((child) => child != null)); return node; };
@@ -376,7 +507,7 @@ function page({ list, largest, ready }) {
       xhr.onload = () => {
         const data = xhr.response;
         if (xhr.status >= 200 && xhr.status < 300) return done({ data });
-        done({ error: data?.text ?? LINK[xhr.status] ?? `Сайт ответил ${xhr.status}. Попробуйте ещё раз.` });
+        done({ error: data?.text ?? LINK[xhr.status] ?? `Сайт ответил ${xhr.status}. Попробуйте ещё раз.`, status: xhr.status, data });
       };
       xhr.onerror = () => done({ error: LINK[0] });
       xhr.send(json ? JSON.stringify(json) : body ?? null);
@@ -385,10 +516,10 @@ function page({ list, largest, ready }) {
   // What went wrong, or right, in a line that stays at the bottom of the screen, wherever the button was.
   const said = $("said");
   let fading = 0;
-  const tell = (text, bad = true) => {
+  const tell = (text, bad = true, stay = false) => {
     said.textContent = text; said.className = `said ${bad ? "bad" : "good"}`; said.hidden = !text;
     clearTimeout(fading);
-    if (text && !bad) fading = setTimeout(() => { said.hidden = true; }, 4000);
+    if (text && !bad && !stay) fading = setTimeout(() => { said.hidden = true; }, 4000);
   };
   said.addEventListener("click", () => { said.hidden = true; });
 
@@ -574,22 +705,128 @@ function page({ list, largest, ready }) {
   }
   const choose = (accept, run, multiple = false) => { const input = el("input", { type: "file", accept, multiple, className: "file" }); input.addEventListener("change", () => { if (input.files.length) run(multiple ? [...input.files] : input.files[0]); input.remove(); }); document.body.append(input); input.click(); };
 
+  // ---- The playlist: which track a recording is of ----
+  const tracks = match.prepare(playlist), byId = new Map(playlist.map((track) => [track.id, track])), number = new Map(playlist.map((track, i) => [track.id, i + 1]));
+  const small = (track) => (track?.cover ? track.cover.replace("/200x200", "/100x100") : "");
+  const named = (track) => (track.artists ? `${track.title} — ${track.artists}` : track.title);
+  // Who has a track: a recording on the site (its id) or a file in the queue (the item), with its title.
+  function holders() {
+    const map = new Map();
+    for (const row of list) if (row.track) map.set(row.track, { owner: row.id, title: row.title });
+    for (const item of queue) if (item.track && !item.problem && !map.has(item.track)) map.set(item.track, { owner: item, title: item.title });
+    return map;
+  }
+  const holderOf = (track, self) => { const one = holders().get(track); return one && one.owner !== self ? one.title : ""; };
+  const thumb = (track, lazy = false) => { const img = el("img", { className: "mini", alt: "", loading: lazy ? "lazy" : "eager", referrerPolicy: "no-referrer" }); const src = small(track); if (src) img.src = src; else img.classList.add("none"); return img; };
+  let picking = null, query = ""; // the recording or file whose picker is open, and what was typed in it
+  // The list of tracks to pick from: search, the tracks with the one that is chosen marked and the taken ones said, "none".
+  function picker(self, current, pick) {
+    const input = el("input", { type: "search", value: query, placeholder: "Название или исполнитель", ariaLabel: "Найти трек в плейлисте" });
+    const options = el("ol", { className: "options" });
+    const fill = () => {
+      query = input.value;
+      const found = match.search(input.value, tracks);
+      options.replaceChildren(...found.slice(0, 60).map((track) => {
+        const other = holderOf(track.id, self);
+        const option = el("button", { type: "button", className: `option${track.id === current ? " on" : ""}` }, thumb(track, true),
+          el("span", { className: "what" }, el("b", { textContent: `${number.get(track.id)}. ${track.title}` }), el("span", { className: "muted", textContent: [track.artists, other && `уже есть: «${other}»`].filter(Boolean).join(" · ") })));
+        option.addEventListener("click", () => pick(track, other, option));
+        return el("li", {}, option);
+      }), ...[found.length > 60 ? el("li", { className: "muted", textContent: `И ещё ${found.length - 60}: уточните поиск.` }) : null, found.length ? null : el("li", { className: "muted", textContent: "Такого трека в плейлисте нет." })].filter(Boolean));
+    };
+    input.addEventListener("input", fill);
+    fill();
+    const none = el("button", { type: "button", textContent: "Без пары" }), close = el("button", { type: "button", textContent: "Закрыть" });
+    none.addEventListener("click", () => pick(null, "", none));
+    close.addEventListener("click", () => { picking = null; query = ""; redrawPicker(); });
+    if (matchMedia("(pointer: fine)").matches) requestAnimationFrame(() => input.focus());
+    return el("div", { className: "picker" }, input, options, el("div", { className: "row" }, current ? none : null, close));
+  }
+  let redrawPicker = () => {};
+  // The line under a recording or a file: its track, or none with the closest ones to take at a press, and the picker.
+  function pairLine(self, current, guess, pick) {
+    const box = el("div", { className: "pair" }), track = current && byId.get(current);
+    const open = el("button", { type: "button", className: "link", textContent: current ? "Сменить" : "Выбрать трек" });
+    open.addEventListener("click", () => { picking = picking === self ? null : self; query = ""; redrawPicker(); });
+    if (track) box.append(el("div", { className: "thing" }, thumb(track), el("div", { className: "what" }, el("span", { className: "muted", textContent: `№ ${number.get(track.id)} в плейлисте` }), el("b", { textContent: named(track) })), open));
+    else {
+      const offers = (guess?.suggestions ?? []).filter(({ id }) => byId.has(id));
+      // Why there is none: the track is someone else's, or several tracks fit as well (one name, no artist to tell them apart).
+      const lines = [current ? "Этого трека в плейлисте больше нет." : "Пары в плейлисте нет."];
+      if (guess?.taken) lines.push(`Похоже на «${byId.get(guess.taken)?.title}», но у него уже есть запись «${holderOf(guess.taken, self)}». Чтобы пара перешла сюда, выберите трек.`);
+      else if (offers.filter(({ score }) => score >= match.SURE).length > 1) lines.push("Подходят несколько треков с таким названием: выберите нужный.");
+      box.append(el("div", { className: "thing" }, el("p", { className: "muted what", textContent: lines.join(" ") }), open));
+      if (offers.length) {
+        box.append(el("p", { className: "muted", textContent: "Похоже на:" }), el("div", { className: "offers" }, ...offers.map(({ id, score }) => {
+          const b = el("button", { type: "button" }, thumb(byId.get(id)), el("span", { textContent: `${named(byId.get(id))} · ${Math.round(score * 100)} %` }));
+          b.addEventListener("click", () => pick(byId.get(id), holderOf(id, self), b));
+          return b;
+        })));
+      }
+    }
+    if (picking === self) box.append(picker(self, current, pick));
+    return box;
+  }
+
   // ---- Files picked, before and while they go ----
   const queue = [];
   const paint = (img, blob) => { if (img.dataset.url) URL.revokeObjectURL(img.dataset.url); img.dataset.url = blob ? URL.createObjectURL(blob) : ""; if (blob) img.src = img.dataset.url; else img.removeAttribute("src"); img.hidden = !blob; };
-  async function add(file) {
-    const head = await read(file, 0, 12), type = kind(head);
-    const item = { file, type, title: file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim(), artist: "", ms: 0, cover: null, state: "ready" };
-    item.problem = !type ? "Это не аудиофайл: подойдут MP3, M4A, AAC, OGG, Opus, FLAC и WAV." : file.size > largest ? `Файл ${megabytes(file.size)}, а сайт принимает до 60 МБ. Сожмите его в MP3 или M4A.` : "";
+  // Files are read one at a time, so that fifty of them do not take the phone's memory at once; each card shows at once.
+  let reading = Promise.resolve();
+  function add(file) {
+    // named: the title the file name gives. A title from the name follows the pair (the track's title) until one is typed;
+    // one from the tags stays.
+    const named = file.name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim();
+    const item = { file, type: "", named, title: named, typed: false, tagged: false, artist: "", ms: 0, cover: null, state: "reading", track: null, chosen: false, move: false };
     queue.push(item);
     draw(item);
-    if (item.problem) return;
-    const [found, ms] = await Promise.all([tags(file, type), duration(file)]);
-    item.ms = ms || found.ms || 0; // the browser's own measure first; the file's header where it cannot play the file
-    if (found.title) item.title = found.title.slice(0, 200);
-    if (found.artist) item.artist = found.artist.slice(0, 200);
-    if (found.picture) item.cover = await square(found.picture);
+    item.read = reading = reading.then(() => fill(item)).catch(() => { item.state = "ready"; draw(item); });
+  }
+  async function fill(item) {
+    const { file } = item;
+    item.type = kind(await read(file, 0, 12));
+    item.problem = !item.type ? "Это не аудиофайл: подойдут MP3, M4A, AAC, OGG, Opus, FLAC и WAV." : file.size > largest ? `Файл ${megabytes(file.size)}, а сайт принимает до 60 МБ. Сожмите его в MP3 или M4A.` : "";
+    if (!item.problem && queue.includes(item)) {
+      const [found, ms] = await Promise.all([tags(file, item.type), duration(file)]);
+      item.ms = ms || found.ms || 0; // the browser's own measure first; the file's header where it cannot play the file
+      if (found.title) { item.title = found.title.slice(0, 200); item.tagged = true; }
+      if (found.artist) item.artist = found.artist.slice(0, 200);
+      if (found.picture) item.cover = await square(found.picture);
+    }
+    item.state = "ready";
+    guessAll();
     draw(item);
+  }
+  // The pairs of the files that were not given one by hand, in the order of the queue: an earlier file takes a track first.
+  function guessAll() {
+    const open = queue.filter((item) => !item.chosen && !item.problem && item.state !== "reading");
+    for (const item of open) item.track = null;
+    for (const item of open) {
+      item.guess = match.best({ title: given(item), artist: item.artist }, tracks, { taken: new Map([...holders()].map(([track, one]) => [track, one.owner])), self: item });
+      item.track = item.guess.id;
+    }
+    for (const item of queue) { follow(item); drawPair(item); }
+  }
+  // What the file calls itself: the typed title, the tags' one, or the name of the file.
+  const given = (item) => ((item.typed || item.tagged) && item.title.trim()) || item.named;
+  function follow(item) {
+    const track = item.track && byId.get(item.track);
+    if (item.field) item.field.placeholder = track ? track.title : "Название";
+    if (item.typed || item.tagged) return;
+    item.title = track ? track.title : item.named;
+    if (item.field && item.field.value !== item.title) item.field.value = item.title;
+  }
+  // The same file on the site already: of the same size, and of the same name or the track this one is sure of.
+  const twin = (item) => list.find((row) => row.bytes === item.file.size && (match.fold(row.title) === match.fold(given(item)) || (item.guess?.taken && row.track === item.guess.taken)));
+  let later = 0;
+  const soon = () => { clearTimeout(later); later = setTimeout(guessAll, 300); };
+  function drawPair(item) {
+    if (!item.pair) return;
+    const note = item.move && item.track && holderOf(item.track, item) ? el("p", { className: "bad", textContent: `У этого трека уже есть запись «${holderOf(item.track, item)}»: при загрузке пара перейдёт к новой.` }) : null;
+    const same = item.problem || item.state === "reading" ? null : twin(item);
+    item.pair.replaceChildren(...(item.problem || item.state === "reading" ? [] : [pairLine(item, item.track, item.chosen ? null : item.guess, (track, other) => {
+      item.track = track?.id ?? null; item.chosen = true; item.move = Boolean(track && other); picking = null; query = ""; guessAll();
+    }), note, same ? el("p", { className: "bad", textContent: `Такой же файл уже есть на сайте: «${same.title}». Если он не нужен второй раз, уберите его отсюда.` }) : null].filter(Boolean)));
   }
   function draw(item) {
     const card = item.card ?? (item.card = el("div", { className: "card" }));
@@ -599,55 +836,88 @@ function page({ list, largest, ready }) {
     pic.lastChild.hidden = Boolean(item.cover);
     pic.classList.toggle("has", Boolean(item.cover));
     pic.addEventListener("click", () => choose("image/*", async (file) => { const cover = await square(file); if (cover) { item.cover = cover; draw(item); } else tell("Эту картинку не получилось открыть."); }));
-    const title = el("input", { value: item.title, placeholder: "Название", maxLength: 200, ariaLabel: "Название" });
+    const title = item.field = el("input", { value: item.title, placeholder: "Название", maxLength: 200, ariaLabel: "Название" });
     const artist = el("input", { value: item.artist, placeholder: "Исполнитель", maxLength: 200, ariaLabel: "Исполнитель" });
-    title.addEventListener("input", () => { item.title = title.value; });
-    artist.addEventListener("input", () => { item.artist = artist.value; });
-    const facts = [clock(item.ms), megabytes(item.file.size), NAMES[item.type]].filter(Boolean).join(" · ");
+    title.addEventListener("input", () => { item.title = title.value; item.typed = true; soon(); });
+    artist.addEventListener("input", () => { item.artist = artist.value; soon(); });
+    const facts = item.state === "reading" ? "Читаю файл…" : [clock(item.ms), megabytes(item.file.size), NAMES[item.type]].filter(Boolean).join(" · ");
     const remove = el("button", { type: "button", textContent: "Убрать" });
-    remove.addEventListener("click", () => { queue.splice(queue.indexOf(item), 1); card.remove(); buttons(); });
-    const busy = item.state === "sending";
+    remove.addEventListener("click", () => { const at = queue.indexOf(item); if (at >= 0) queue.splice(at, 1); card.remove(); guessAll(); buttons(); });
+    const busy = item.state === "sending", plain = item.problem || item.state === "reading";
+    item.pair = el("div");
     card.replaceChildren(...[
-      el("div", { className: "thing" }, item.problem ? null : pic, el("div", { className: "fields" }, el("b", { textContent: item.file.name }), item.problem ? null : title, item.problem ? null : artist)),
+      el("div", { className: "thing" }, plain ? null : pic, el("div", { className: "fields" }, el("b", { textContent: item.file.name }), plain ? null : title, plain ? null : artist)),
       el("p", { className: "muted", textContent: facts }),
       item.type === "audio/wav" && !item.problem ? el("p", { className: "muted", textContent: "WAV большой: в MP3 или M4A тот же трек займёт в 5–10 раз меньше и быстрее загрузится у слушателей." }) : null,
+      item.pair,
       item.problem || item.error ? el("p", { className: "bad", textContent: item.problem || item.error }) : null,
       busy ? el("div", { className: "bar" }, item.bar = el("span")) : null,
       busy ? null : el("div", { className: "row" }, remove)
     ].filter(Boolean));
     for (const input of card.querySelectorAll("input, button")) input.disabled = busy;
+    follow(item);
+    drawPair(item);
     if (!card.isConnected) $("queue").append(card);
     buttons();
   }
+  let running = false;
   const waiting = () => queue.filter((item) => !item.problem && item.state !== "sending");
   function buttons() {
     const count = waiting().length, go = $("send");
     go.hidden = !count || !ready;
-    go.disabled = queue.some((item) => item.state === "sending");
-    go.textContent = count > 1 ? `Загрузить (${count})` : "Загрузить";
+    go.disabled = running;
+    go.textContent = running ? "Загружается…" : count > 1 ? `Загрузить (${count})` : "Загрузить";
   }
+  // One file after another; one that fails keeps its card and its reason, and the rest go on. At the end, what came of it.
   async function upload() {
+    if (running) return;
+    running = true;
     tell("", false);
-    for (const item of waiting()) {
-      if (!item.title.trim()) item.title = item.file.name.replace(/\.[^.]+$/, "");
+    const tried = new Set(), sent = [], failed = [], going = $("going");
+    buttons();
+    for (;;) {
+      const item = queue.find((one) => !one.problem && !tried.has(one));
+      if (!item) break;
+      tried.add(item);
+      await item.read; // its tags and its pair first
+      if (!queue.includes(item) || item.problem) continue;
+      if (!item.title.trim()) item.title = byId.get(item.track)?.title ?? item.named;
       item.state = "sending"; item.error = "";
+      going.hidden = false;
+      going.textContent = `Загружается ${tried.size} из ${tried.size + queue.filter((one) => !one.problem && !tried.has(one)).length}: «${item.title}»`;
       draw(item);
-      const sent = await send("upload", { body: item.file, meta: { title: item.title, artist: item.artist, ms: item.ms }, progress: (part) => { item.bar.style.width = `${Math.round(part * 100)}%`; } });
-      if (sent.error) { item.state = "ready"; item.error = sent.error; draw(item); continue; }
-      let after = sent.data.list;
+      const answer = await send("upload", { body: item.file, meta: { title: item.title, artist: item.artist, ms: item.ms, track: item.track, move: item.move }, progress: (part) => { item.bar.style.width = `${Math.round(part * 100)}%`; } });
+      if (answer.error) { item.state = "ready"; item.error = answer.error; failed.push(item); draw(item); continue; }
+      let after = answer.data;
       if (item.cover) {
-        const covered = await send("cover", { id: sent.data.id, body: item.cover });
-        if (covered.error) tell(`«${item.title}» загружена, но обложка нет: ${covered.error}`); else after = covered.data.list;
+        const covered = await send("cover", { id: answer.data.id, body: item.cover });
+        if (covered.error) item.coverError = covered.error; else after = covered.data;
       }
+      // taken: its track had a recording, so it came without a pair; the page knew it already (no track sent) or the server
+      // found it (another page took the track meanwhile).
+      sent.push({ title: item.title, linked: answer.data.linked, taken: answer.data.taken || (!item.chosen && !item.track && Boolean(item.guess?.taken)), cover: item.coverError });
       queue.splice(queue.indexOf(item), 1);
       paint(item.card.querySelector("img") ?? el("img"), null);
       item.card.remove();
       show(after);
+      guessAll();
     }
+    running = false;
+    going.hidden = true;
     buttons();
+    if (!sent.length && !failed.length) return;
+    const linked = sent.filter((one) => one.linked).length, words = [];
+    words.push(failed.length ? `Загружено ${sent.length} из ${sent.length + failed.length}.` : `Загружено: ${sent.length}.`);
+    if (sent.length) words.push(`С парой в плейлисте: ${linked}, без пары: ${sent.length - linked}.`);
+    const taken = sent.filter((one) => one.taken);
+    if (taken.length) words.push(`${taken.length === 1 ? `«${taken[0].title}» без пары: у её трека уже есть запись.` : `Без пары, потому что у их треков уже есть записи: ${taken.map((one) => `«${one.title}»`).join(", ")}.`} Пару можно перенести в карточке записи, а лишнюю запись удалить.`);
+    const covers = sent.filter((one) => one.cover);
+    if (covers.length) words.push(`Без обложки остались: ${covers.map((one) => `«${one.title}»`).join(", ")}.`);
+    if (failed.length) words.push(`Не загрузились: ${failed.map((one) => `«${one.title}»`).join(", ")}. Причина в карточке, «Загрузить» попробует ещё раз.`);
+    tell(words.join(" "), failed.length > 0, true);
   }
   $("send").addEventListener("click", upload);
-  $("files").addEventListener("change", async (event) => { const files = [...event.target.files]; event.target.value = ""; for (const file of files) await add(file); });
+  $("files").addEventListener("change", (event) => { const files = [...event.target.files]; event.target.value = ""; for (const file of files) add(file); });
 
   // ---- What is on the site ----
   const pictures = new Map(); // cover address -> a blob URL of it
@@ -660,10 +930,10 @@ function page({ list, largest, ready }) {
     if (button) button.disabled = true;
     const sent = await send(op, { json });
     if (button) button.disabled = false;
-    if (sent.error) { tell(sent.error); return false; }
+    if (sent.error) { tell(sent.error); return sent; }
     tell("", false);
-    show(sent.data.list);
-    return true;
+    show(sent.data);
+    return sent;
   }
   function move(id, to) {
     const ids = list.map((row) => row.id), from = ids.indexOf(id);
@@ -671,16 +941,52 @@ function page({ list, largest, ready }) {
     ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id);
     if (ids.join() !== list.map((row) => row.id).join()) change("order", { ids });
   }
+  // A track for a recording on the site; one that has another recording asks again on the button that was pressed.
+  async function link(one, track, other, button) {
+    picking = null; query = "";
+    if (track && other && button.dataset.sure !== "1") {
+      button.dataset.sure = "1";
+      button.classList.add("sure");
+      button.replaceChildren(el("span", { textContent: `У этого трека уже есть «${other}». Нажмите ещё раз, чтобы перенести пару сюда.` }));
+      picking = one.id;
+      return;
+    }
+    await change("link", { id: one.id, track: track?.id ?? null, move: Boolean(track && other) }, button);
+  }
+  // Pairs for the recordings that have none, found the same way as for new files.
+  async function rematch(button) {
+    const taken = new Map(list.filter((row) => row.track).map((row) => [row.track, row.id])), pairs = [];
+    for (const row of list.filter((one) => !one.track)) {
+      const found = match.best({ title: row.title, artist: row.artist }, tracks, { taken });
+      if (found.id) { pairs.push([row.id, found.id]); taken.set(found.id, row.id); }
+    }
+    const bare = list.filter((one) => !one.track).length;
+    if (!pairs.length) { tell(`Для ${bare === 1 ? "записи без пары" : `${bare} записей без пары`} новых пар не нашлось. Трек можно выбрать в карточке.`, true, true); return; }
+    const sent = await change("match", { pairs }, button);
+    if (!sent.error) tell(`Нашлись пары: ${sent.data.linked}. Без пары осталось: ${list.filter((one) => !one.track).length}.`, false, true);
+  }
   const drags = matchMedia("(pointer: fine)").matches;
   let dragged = null;
   function show(next) {
-    list = next;
-    const visible = list.filter((row) => !row.hidden).length;
+    ({ list, hand } = Array.isArray(next) ? { list: next, hand } : next);
+    const visible = list.filter((row) => !row.hidden).length, bare = list.filter((row) => !row.track).length;
     $("count").textContent = list.length ? `На сайте ${visible} из ${list.length}` : "На сайте";
-    $("list").replaceChildren(...(list.length ? list.map(row) : [el("li", { className: "muted", textContent: "Пока ничего. Загруженные записи появятся здесь и в музыкальной комнате, на вкладке «Мои записи»." })]));
+    $("list").replaceChildren(...(list.length ? list.map(row) : [el("li", { className: "muted", textContent: "Пока ничего. Загруженные записи появятся здесь и в плеере музыкальной комнаты." })]));
+    // The order and the pairs: what they are and the buttons that change them.
+    const sort = el("button", { type: "button", textContent: "Как в плейлисте" }), again = el("button", { type: "button", textContent: `Подобрать пары (без пары: ${bare})` });
+    sort.addEventListener("click", () => change("sort", {}, sort));
+    again.addEventListener("click", () => rematch(again));
+    $("tools").replaceChildren(...[el("p", { className: "muted", textContent: hand ? "Порядок задан вручную." : "Порядок как в плейлисте; записи без пары в конце." }), hand ? sort : null, bare && playlist.length ? again : null].filter(Boolean));
+    $("tools").hidden = list.length < 1;
+    // What is left to record.
+    const left = match.remaining(list, playlist);
+    $("left").hidden = !playlist.length;
+    $("left-count").textContent = `Осталось записать: ${left.length} из ${playlist.length}`;
+    $("left-list").replaceChildren(...left.map((track) => el("li", {}, el("span", { textContent: `${number.get(track.id)}. ${named(track)}` }))));
   }
   function row(one, i) {
-    const img = one.cover ? el("img", { className: "art", alt: "" }) : el("span", { className: "art", textContent: "♪" });
+    const track = one.track && byId.get(one.track);
+    const img = one.cover ? el("img", { className: "art", alt: "" }) : track?.cover ? el("img", { className: "art", alt: "", src: small(track), referrerPolicy: "no-referrer" }) : el("span", { className: "art", textContent: "♪" });
     if (one.cover) cover(img, one);
     const up = el("button", { type: "button", textContent: "↑", ariaLabel: "Выше", disabled: i === 0 }), down = el("button", { type: "button", textContent: "↓", ariaLabel: "Ниже", disabled: i === list.length - 1 });
     up.addEventListener("click", () => move(one.id, i - 1));
@@ -688,10 +994,12 @@ function page({ list, largest, ready }) {
     const facts = [one.artist, clock(one.ms), megabytes(one.bytes)].filter(Boolean).join(" · ");
     const what = el("div", { className: "what" }, el("b", { textContent: one.title }), el("span", { className: "muted", textContent: facts }), one.hidden ? el("span", { className: "mark", textContent: "скрыта с сайта" }) : null);
     const edit = el("button", { type: "button", textContent: open === one.id ? "Свернуть" : "Изменить" });
-    edit.addEventListener("click", () => { open = open === one.id ? null : one.id; show(list); });
+    edit.addEventListener("click", () => { open = open === one.id ? null : one.id; show({ list, hand }); });
     const hide = el("button", { type: "button", textContent: one.hidden ? "Показать на сайте" : "Скрыть с сайта" });
     hide.addEventListener("click", () => change("hide", { id: one.id, hidden: !one.hidden }, hide));
-    const card = el("div", { className: `card track${one.hidden ? " off" : ""}` }, el("div", { className: "thing" }, img, what, el("div", { className: "step" }, up, down)), el("div", { className: "row" }, edit, hide));
+    const guess = one.track ? null : match.best({ title: one.title, artist: one.artist }, tracks, { taken: new Map(list.filter((r) => r.track).map((r) => [r.track, r.id])), self: one.id });
+    const card = el("div", { className: `card track${one.hidden ? " off" : ""}` }, el("div", { className: "thing" }, img, what, el("div", { className: "step" }, up, down)),
+      playlist.length ? pairLine(one.id, one.track, guess, (picked, other, button) => link(one, picked, other, button)) : null, el("div", { className: "row" }, edit, hide));
     if (open === one.id) card.append(editing(one));
     const item = el("li", {}, card);
     if (drags) {
@@ -704,10 +1012,12 @@ function page({ list, largest, ready }) {
     }
     return item;
   }
+  redrawPicker = () => { show({ list, hand }); for (const item of queue) drawPair(item); };
   function editing(one) {
-    const title = el("input", { value: one.title, maxLength: 200, id: `t${one.id}` }), artist = el("input", { value: one.artist, maxLength: 200, id: `a${one.id}` });
+    const track = one.track && byId.get(one.track);
+    const title = el("input", { value: one.title, maxLength: 200, id: `t${one.id}`, placeholder: track ? track.title : "" }), artist = el("input", { value: one.artist, maxLength: 200, id: `a${one.id}` });
     const save = el("button", { type: "button", className: "go", textContent: "Сохранить" });
-    save.addEventListener("click", async () => { if (await change("edit", { id: one.id, title: title.value, artist: artist.value }, save)) { open = null; show(list); } });
+    save.addEventListener("click", async () => { if (!(await change("edit", { id: one.id, title: title.value, artist: artist.value }, save)).error) { open = null; show({ list, hand }); } });
     const picture = el("button", { type: "button", textContent: one.cover ? "Другая обложка" : "Добавить обложку" });
     picture.addEventListener("click", () => choose("image/*", async (file) => {
       const blob = await square(file);
@@ -715,7 +1025,7 @@ function page({ list, largest, ready }) {
       picture.disabled = true;
       const sent = await send("cover", { id: one.id, body: blob });
       picture.disabled = false;
-      if (sent.error) tell(sent.error); else show(sent.data.list);
+      if (sent.error) tell(sent.error); else show(sent.data);
     }));
     const bare = one.cover ? el("button", { type: "button", textContent: "Убрать обложку" }) : null;
     bare?.addEventListener("click", () => change("uncover", { id: one.id }, bare));
@@ -728,7 +1038,7 @@ function page({ list, largest, ready }) {
       swap.disabled = true; progress.hidden = false;
       const sent = await send("replace", { id: one.id, body: file, meta: { ms: (await duration(file)) || (await tags(file, type)).ms || 0 }, progress: (part) => { bar.style.width = `${Math.round(part * 100)}%`; } });
       swap.disabled = false; progress.hidden = true;
-      if (sent.error) tell(sent.error); else { tell(`Файл «${one.title}» заменён.`, false); show(sent.data.list); }
+      if (sent.error) tell(sent.error); else { tell(`Файл «${one.title}» заменён.`, false); show(sent.data); }
     }));
     // Asked again on the button itself, not in a line at the bottom, which would lie over it on a phone: confirm() is
     // answered "no" without a word by some in-app browsers.
@@ -740,10 +1050,11 @@ function page({ list, largest, ready }) {
       sure = setTimeout(() => { sure = 0; remove.textContent = "Удалить"; remove.classList.remove("sure"); }, 6000);
     });
     return el("div", { className: "edit" },
-      el("label", { htmlFor: title.id, textContent: "Название" }), title, el("label", { htmlFor: artist.id, textContent: "Исполнитель" }), artist,
+      el("label", { htmlFor: title.id, textContent: "Название" }), title, track ? el("p", { className: "muted", textContent: "Пустое название — как у трека в плейлисте." }) : null,
+      el("label", { htmlFor: artist.id, textContent: "Исполнитель" }), artist,
       el("div", { className: "row" }, save, picture, bare, swap, remove), progress);
   }
-  show(list);
+  show({ list, hand });
   buttons();
   if (!ready) $("files").disabled = true;
 }

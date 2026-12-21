@@ -6,7 +6,7 @@
 // does every animal appear in the open.
 // Usage: node work/check-props.mjs [--all] [--json out.json]     --all: also the things beside the ways that are fine
 import { readFileSync, writeFileSync } from "node:fs";
-import { ANIMALS, BELL, CATS, HOUSES, LUCKY, MEMORIES, MINE, ONSEN, OWNER, PORTAL, PRESENTS, SPAWN, STAGE, WARPS } from "../src/places.js";
+import { ANIMALS, BELL, CATS, HOUSES, LUCKY, MEMORIES, MINE, ONSEN, OWNER, PRESENTS, SPAWN, STAGE, WARPS } from "../src/places.js";
 
 const load = (file) => {
   const { center: [cx, cy, cz], palette, blocks, festive = [], dynamic = [] } = JSON.parse(readFileSync(file, "utf8")), cells = new Map();
@@ -81,7 +81,7 @@ const what = ([x, y, z]) => [name(x, y, z), name(x, y + 1, z)].filter(thing).joi
 // The free place nearest to a point; a thing one goes to (a drum, a tub) is looked at from beside it.
 const near = ([x, y, z]) => { const [a, h, b] = [Math.round(x), Math.round(y + 0.5), Math.round(z)]; for (let r = 0; r <= 2; r += 1) for (let i = -r; i <= r; i += 1) for (let j = -r; j <= r; j += 1) { const n = bareAt(a + i, h, b + j); if (n && !what(n.at)) return n; } return null; };
 const PLACES = [
-  ["spawn", SPAWN.feet], ["owner", OWNER.feet], ["mine entrance", MINE.entrance.feet], ["mine exit", MINE.exit.feet], ["cat cafe", CATS.feet], ["portal", PORTAL.feet],
+  ["spawn", SPAWN.feet], ["owner", OWNER.feet], ["mine entrance", MINE.entrance.feet], ["mine exit", MINE.exit.feet], ["cat cafe", CATS.feet],
   ...HOUSES.map((h) => [`door of ${h.project}`, h.door.feet]),
   ...WARPS.map((w) => [`warp ${w.id}`, w.feet]),
   ["bell", BELL.at], ["drum", STAGE.drum], ["hot spring", ONSEN.shishi] // what one goes to and plays with

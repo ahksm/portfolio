@@ -325,6 +325,7 @@ const game = {
   // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered(), left() to the title screen
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
   // touched(target): a creature, a thing or a block has been used; entered(), used(item), slot(item), gamemode(mode), key(code, event): a key nothing else has taken
+  // died(cause), respawned(): src/features/health.js
   emit, playing, respawn, face, showCard: () => showCard(true), selectSlot: (index) => selectSlot(index),
   get slot() { return selected; }, // the slot in the hand
   get sight() { return sight; }, // the camera of the picture; `camera` stays the eyes
@@ -350,8 +351,8 @@ const game = {
     gui.selectSlot(selected);
     emit("slot", HOTBAR[selected]);
   },
-  // /kill: the screen everybody knows, then the spawn.
-  die() { dead = true; audio.play("hurt"); gui.chat(t("death.kill", t("chat.player"))); gui.open("death"); },
+  // /kill, lava, fire: the screen everybody knows, then the spawn, or { feet, yaw } (src/features/health.js: the last safe place).
+  die(cause = "death.kill", back = null) { dead = back ?? true; gui.cause = cause; audio.play("hurt"); gui.chat(t(cause, t("chat.player"))); gui.open("death"); emit("died", cause); },
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
   warp(feet, yaw, pitch = 0) {
@@ -431,7 +432,12 @@ let dead = false;
 function screenChanged(name) {
   menuOpen = name !== null;
   if (!ready) return;
-  if (!name && dead) { dead = false; respawn(); face(SPAWN.yaw); }
+  if (!name && dead) {
+    const back = dead;
+    dead = false;
+    if (back.feet) game.warp(back.feet, back.yaw); else { respawn(); face(SPAWN.yaw); }
+    emit("respawned");
+  }
   if (name === "title" && !playerView) { // not when a menu goes back to the title screen
     playerView = camera.quaternion.clone();
     reader.close();

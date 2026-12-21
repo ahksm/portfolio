@@ -8,7 +8,7 @@ const SAYS = {
     "Hi! I'm Abdurakhman. Look around, you can touch anything.",
     "Start with the houses, there's a project of mine in each one.",
     "Tashkent never gets this much snow, so I made my own.",
-    "Jump into the hole in the plaza, it's the quickest way down to the mine.",
+    "The way down to the mine is the gate in the north-east.",
     "If you're here about work, my contacts are at the top of the tower.",
     "The orange cat next to me is Commit, you can pet her."
   ],
@@ -16,7 +16,7 @@ const SAYS = {
     "Привет! Я Абдурахман. Осматривайтесь, трогать можно всё.",
     "Начните с домов, в каждом мой проект.",
     "В Ташкенте столько снега не бывает, вот и сделал свой.",
-    "Прыгните в дыру на площади, так быстрее всего попасть в шахту.",
+    "Вход в шахту — через ворота на северо-востоке.",
     "Если вы по работе, мои контакты на вершине башни.",
     "Рыжую кошку рядом со мной зовут Коммит, её можно погладить."
   ]

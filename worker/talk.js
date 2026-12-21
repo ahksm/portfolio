@@ -10,9 +10,11 @@ import { PEOPLE, instructions } from "./people.js";
 import { portfolio } from "../src/portfolio.js";
 
 const OWN = "own", QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26b-a4b-it";
-// Qwen and Gemma together stay below the free 10,000 neurons a day: a reply costs about 125 with Qwen and 27 with Gemma.
+// Qwen and Gemma together stay below the free 10,000 neurons a day: a reply costs about 155 with Qwen and 32 with Gemma.
 const DAILY = { qwen: 40, cloud: 200, all: 1500, visit: 120 };
-const PATIENCE = 4500, LIMIT = 13000; // ms: before Gemma is asked as well; before the visitor hears nothing more
+// ms: before Gemma is asked as well; before the visitor hears nothing more (the page waits 33 s, src/features/talk.js);
+// the own model alone, before the cloud is asked (the computer drops a question it cannot answer in time, worker/own.js)
+const PATIENCE = 4500, LIMIT = 30000, OWN_ALONE = 20000;
 // Snow is the island's usual weather and goes without saying: named in every note, it was in a third of the answers.
 const NOW = [
   { day: "it is day", sunset: "the sun is going down", night: "it is night" }, { clear: "clear sky, no snow", snow: "", thunder: "a thunderstorm" },
@@ -113,7 +115,7 @@ export function tidy(text, who, question, lang) {
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   // Its instructions. The headings only in capitals: "here is what you can do" is an answer.
-  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters|as rough but smarter|quick-witted neighbour|one clear point|хрен, нахрена|hell, bloody|from delight, it is no attack/i.test(line)) return "";
+  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters|as rough but smarter|quick-witted neighbour|one clear point|нахрен, заебал, охуел|хрен, нахрена|hell, bloody|бля, нахрен, охуеть|talks casually|from delight, it is no attack/i.test(line)) return "";
   if (/\ba visitor (?:asks|asked|says|wants|writes|is (?:asking|rude|swearing|saying|being|greeting))\b|\b(?:asks|asked) for a joke\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
   line = line.replace(/\s*Answer in the language of the [^.]*\.?/gi, " ").replace(/ {2,}/g, " ").trim(); // the note before the message, said again
   // It thinks aloud, or says the question again and starts anew: what came before that can stay.
@@ -157,12 +159,15 @@ export const INSULTS = /(?<!\p{L})(?:туп(?:ой|ая|ое|ица|ые)|деб
 // gave a mat word in about half the comebacks, made of sense.
 export const ATTACK = /(?<!\p{L})(?:(?:иди|идите|пош[её]л|пошла|вали|валите|отвали|fuck (?:you|off|u)|screw you|you suck)(?!\p{L})|отъеб|заеб(?:ал|ыва)|съеб|уеб|ебал|[оа]ху[её]л|хуесос|муда[кч]|мудил|долбо|пидо?р)/iu;
 export const PRAISE = /(?<!\p{L})(?:[оа]ху(?:[её]н|[её]ть|ит)|офиге|охрене|заебись|зашибись|пиздат|круто|круть|красив|класс|кайф|прикольн|шикарн|обалде|супер|awesome|cool|nice|great|amazing|beautiful|gorgeous|love|wow|epic|incredible|insane|dope|best)/iu;
+// Casual talk without swearing ("чё как, бро", "ахах ну ты даёшь", "lol"): the villager may tease and swear lightly too.
+export const CASUAL = /(?<!\p{L})(?:ты|тебя|тебе|чё|че|чо|бро|братан|брат|брателло|ахах\p{L}*|хаха\p{L}*|лол|кек|кринж|норм|збс|ваще|щас|bro|dude|lol|lmao|haha\p{L}*)(?!\p{L})/iu;
 export function rough(text) {
   const mat = /\p{Script=Cyrillic}/u.test(text) ? "Russian mat" : "swear";
-  if (SWEARS.test(text) && (ATTACK.test(text) || INSULTS.test(text))) return `The visitor swears at you. Answer as rough but smarter, like a quick-witted neighbour: one or two short sentences with one clear point and one ${mat} word of your own in them (${mat === "swear" ? "damn, hell, bloody, arse" : "бля, хрен, нахрена, заебал"}). Do not repeat their words, no threats.`;
+  if (SWEARS.test(text) && (ATTACK.test(text) || INSULTS.test(text))) return `The visitor swears at you. Answer as rough but smarter, like a quick-witted neighbour: one or two short sentences with one clear point and one ${mat} word of your own in them (${mat === "swear" ? "damn, hell, bloody, arse" : "бля, нахрен, заебал, охуел"}). Do not repeat their words, no threats.`;
   if (SWEARS.test(text)) return PRAISE.test(text) ? `The visitor swears from delight, it is no attack: answer the compliment itself in the same easy words, a light ${mat} word of your own is fine.`
     : `The visitor swears, but not at you: answer in the same rough, easy words, a ${mat} word of your own is fine.`;
-  return INSULTS.test(text) ? "The visitor is rude to you: hit back in one or two short sentences that make sense, just as hard and smarter, a strong word of your own included." : "";
+  if (INSULTS.test(text)) return "The visitor is rude to you: hit back in one or two short sentences that make sense, just as hard and smarter, a strong word of your own included.";
+  return CASUAL.test(text) ? `The visitor talks casually: answer as a friend would, tease them a little, a light ${mat} word is fine.` : "";
 }
 // The own model answered English insults in Russian more often than not: a message without Cyrillic on the English site says so outright.
 const tongue = (text, lang) => (lang === "en" && !/\p{Script=Cyrillic}/u.test(text) ? "Answer in the language of the message below, which is not Russian." : "Answer in the language of the message below.");
@@ -187,15 +192,17 @@ async function ask(env, model, talk, again = model === OWN) { // the own one is 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 /** The first good result of run(model). They are asked one after the other: the next one as soon as the one before has
- * failed or takes too long. Also for other questions than talk (the plans of the builder, worker/builds.js). */
-export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT } = {}) {
+ * failed or takes too long. own: ms the own model has alone before the cloud is asked (it is free; a line that is down
+ * fails at once), patience: ms each cloud model has before the next. Also for other questions than talk (the plans of
+ * the builder, worker/builds.js). */
+export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT, own = Math.max(patience, Math.round(limit * 2 / 3)) } = {}) {
   const models = [env.OWN && OWN, qwen && QWEN, gemma && GEMMA].filter(Boolean), answers = [];
   let answered = false, turn = Promise.resolve();
   for (const model of models) {
     const before = turn;
     const answer = before.then(() => { if (answered) throw new Error("not needed"); return run(model); }).then((made) => { answered = true; return made; });
     answers.push(answer);
-    turn = Promise.race([before.then(() => wait(patience)), answer.catch(() => {})]);
+    turn = Promise.race([before.then(() => wait(model === OWN ? own : patience)), answer.catch(() => {})]);
   }
   return Promise.race([Promise.any(answers), wait(limit).then(() => { throw new Error("too slow"); })]);
 }
@@ -218,7 +225,7 @@ export async function talk(request, env, ctx) {
 
   const started = Date.now();
   let said;
-  try { said = await reply({ AI: env.AI, OWN: own(env, ctx) }, asked, { qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) }); }
+  try { said = await reply({ AI: env.AI, OWN: own(env, ctx, "talk") }, asked, { own: OWN_ALONE, qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) }); }
   catch (error) {
     console.warn("talk:", error.errors?.map((e) => e.message).join("; ") ?? error.message);
     return sorry("nobody answers", 503);

@@ -19,7 +19,7 @@ import { clean } from "../worker/watch.js";
 import { hide as hideBuilds, requests } from "../worker/builds.js";
 import { known as colourKnown, sketch, sketchBlocks } from "../src/sketch.js";
 import { CELLS, LIMITS as HAND, VOLUME, cellOf, pack, placeOf, unpack } from "../src/handmade.js";
-import { BLOCKS, NAMES as CATALOG, TABS, search as searchBlocks } from "../src/creative.js";
+import { BLOCKS, ALLOWED as HANDY, NAMES as CATALOG, TABS, search as searchBlocks } from "../src/creative.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
 import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, brief, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
@@ -1468,8 +1468,11 @@ const tests = {
     assert.equal(unpack({ ...hand, runs: `${hand.runs}.0` }).error, "shape", "one cell more");
     assert.equal(unpack({ ...hand, palette: [...hand.palette, ...Array(HAND.palette).fill("stone")] }).error, "big");
     assert.equal(unpack({ ...hand, palette: ["stone[facing=<b>]", ...hand.palette.slice(1)] }).error, "shape");
-    assert.equal(unpack({ ...hand, palette: ["command_block", ...hand.palette.slice(1)] }, CATALOG).error, "block");
-    assert.equal(unpack(hand, CATALOG).error, undefined);
+    assert.equal(unpack({ ...hand, palette: ["stand_genesis", ...hand.palette.slice(1)] }, HANDY).error, "block");
+    assert.equal(unpack({ ...hand, palette: ["bed_red_head[facing=south]", "oak_wall_sign[facing=east]", ...hand.palette.slice(2)] }, HANDY).error, undefined, "the other halves of what is in the catalogue");
+    // Every kind the page can put (made by work/build-map.mjs) passes the checks of the form, and is of a known block.
+    for (const state of Object.keys(JSON.parse(readFileSync("assets/imported/hand.json", "utf8")).states)) assert.equal(unpack({ ...hand, palette: [state, ...hand.palette.slice(1)] }, HANDY).error, undefined, state);
+    assert.equal(unpack(hand, HANDY).error, undefined);
     assert.match(sketchBlocks(unpack(hand).cells.flatMap((state, i) => (state ? [[...placeOf(i), state]] : []))), /^<svg/);
     // Kept: sorted by its title, in the gallery as one more build, said to the owner with buttons, and not for a while.
     const ai = (word) => ({ async run(model, { messages }) { return says(messages[0].content === SORTING ? word : "{}")(); } });
@@ -1505,10 +1508,14 @@ const tests = {
     for (let i = 0; i < 9; i += 1) assert.equal((await call(env, post("/api/builds/hand", { title: `дом ${i}`, hand, visit }))).status, 200);
     const over = await call(env, post("/api/builds/hand", { title: "ещё", hand, visit }));
     assert.equal(over.status, 429); assert.equal((await over.json()).error, "today");
+    // And a day of everybody for sixty, whatever visits they make up.
+    const full = { ...env, DB: database() };
+    for (let i = 0; i < 60; i += 1) assert.equal((await call(full, post("/api/builds/hand", { title: `дом ${i}`, hand, visit: `${"v".repeat(20)}${i}` }))).status, 200);
+    assert.equal((await call(full, post("/api/builds/hand", { title: "ещё", hand, visit: "w".repeat(20) }))).status, 429);
   },
 
   "the picture knows the colour of every block the builder places"() {
-    const unknown = [...new Set(buildStates().filter((state) => !colourKnown(state)))];
+    const unknown = [...new Set([...buildStates(), ...HANDY].filter((state) => !colourKnown(state)))]; // the AI's and those for building by hand
     assert.deepEqual(unknown, []);
     const svg = sketch(TEA);
     assert.match(svg, /^<svg[^>]+>[\s\S]*<\/svg>$/); assert(svg.length < 40000, svg.length);

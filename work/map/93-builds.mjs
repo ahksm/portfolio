@@ -4,9 +4,9 @@
 // every state they may use is asked for here, so that the world knows it.
 import { blend, chance } from "../map-lib.mjs";
 import { BUILDS } from "../../src/places.js";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { states } from "../../src/builder.js";
-import { BLOCKS, FURNITURE_NAMES, WALLED } from "../../src/creative.js";
+import { BLOCKS, FURNITURE_NAMES, HEADS, WALLED } from "../../src/creative.js";
 
 const ROCK = blend({ stone: 5, andesite: 2, tuff: 2, cobblestone: 1 }, 93);
 
@@ -70,31 +70,42 @@ export default function builds(map) {
   // Every block a build may use, and every block of the catalogue in the ways a hand puts it.
   const all = states();
   map.need(...all);
-  const hand = [...BLOCKS.map(({ name }) => name), ...Object.values(WALLED)].flatMap(ways);
+  const hand = [...BLOCKS.map(({ name }) => name), ...Object.values(WALLED), ...Object.values(HEADS)].flatMap(ways);
   map.later(...hand);
   console.log(`  the builder's plot, ${all.length} states for its builds, ${hand.length} for building by hand`);
 }
 
 // The states of a block a hand may put (src/features/creative.js): turned four ways, top or bottom, along any axis, the
-// two halves of a door, on a floor, a wall or a ceiling (buttons, levers), rails both ways; fences, panes and walls joined
-// to any of their four sides. The rest as a block is first placed.
+// two halves of a door, open and shut with its hinge on either side, the corners of stairs, on a floor, a wall or a
+// ceiling (buttons, levers), rails both ways; fences, panes and walls joined to any of their four sides; vines and lichen
+// on one side. The rest as it looks best standing by itself (BEST): grown, lit, full of books.
 const TURNED = ["north", "east", "south", "west"];
 const SIDES = [...Array(16).keys()].map((bits) => TURNED.map((side, i) => [side, (bits >> i) & 1]));
+const GROWN = { wheat: 7, carrots: 7, potatoes: 7, melon_stem: 7, pumpkin_stem: 7, beetroots: 3, nether_wart: 3, sweet_berry_bush: 3, cocoa: 2, torchflower_crop: 1 };
+const BEST = (name) => ({
+  ...(GROWN[name] ? { age: GROWN[name] } : {}), ...(/candle(_cake)?$|^redstone_lamp$|copper_bulb$/.test(name) ? { lit: true } : {}),
+  ...({
+    leaf_litter: { segment_amount: 4 }, pink_petals: { flower_amount: 4 }, wildflowers: { flower_amount: 4 }, big_dripleaf: { tilt: "none" }, respawn_anchor: { charges: 4 }, water_cauldron: { level: 3 }, powder_snow_cauldron: { level: 3 },
+    pale_moss_carpet: { bottom: true }, turtle_egg: { eggs: 3 }, chiseled_bookshelf: Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [`slot_${i}_occupied`, true])), redstone_wire: Object.fromEntries(TURNED.map((side) => [side, "side"])), end_portal_frame: { eye: true }, cave_vines: { berries: true }
+  })[name]
+});
 function ways(name) {
-  if (FURNITURE_NAMES.has(name)) return TURNED.map((facing) => `${name}[facing=${facing}]`);
+  if (FURNITURE_NAMES.has(name) || !existsSync(`assets/minecraft/blockstates/${name}.json`) || Object.values(WALLED).includes(name) && !/torch/.test(name)) return TURNED.map((facing) => `${name}[facing=${facing}]`);
+  if (/^(vine|glow_lichen|sculk_vein|resin_clump)$/.test(name)) return [...TURNED, "up", ...(name === "vine" ? [] : ["down"])].map((side) => `${name}[${side}=true]`);
   const { variants, multipart } = JSON.parse(readFileSync(`assets/minecraft/blockstates/${name}.json`, "utf8"));
   const values = {};
   const note = (key, value) => { for (const one of String(value).split("|")) (values[key] ??= new Set()).add(one); };
   if (variants) for (const key of Object.keys(variants)) for (const pair of key.split(",").filter(Boolean)) note(...pair.split("="));
-  else for (const part of multipart) for (const when of [part.when?.OR ?? part.when ?? {}].flat()) for (const [key, value] of Object.entries(when)) note(key, value);
+  else for (const part of multipart) for (const when of [part.when?.OR ?? part.when?.AND ?? part.when ?? {}].flat()) for (const [key, value] of Object.entries(when)) note(key, value);
   if (/(fence|_pane|_bars|_wall)$/.test(name) && values.north) {
     const on = values.north.has("low") ? "low" : "true", off = values.north.has("none") ? "none" : "false";
     return SIDES.map((sides) => `${name}[${[...sides.map(([side, joined]) => `${side}=${joined ? on : off}`), ...(values.up ? ["up=true"] : [])].join(",")}]`);
   }
-  const KEPT = { facing: null, half: null, axis: null, hanging: null, face: null, type: ["bottom", "top"], shape: ["north_south", "east_west"] };
-  let list = [[]];
+  const opens = /_door$|_trapdoor$|_fence_gate$/.test(name), best = BEST(name);
+  const KEPT = { facing: null, half: null, axis: null, hanging: null, face: null, type: ["bottom", "top", "double"], shape: /_stairs$/.test(name) ? null : ["north_south", "east_west"], open: opens ? null : [], hinge: opens ? null : [], powered: name === "lever" ? null : [] };
+  let list = [Object.entries(best).map(([key, value]) => `${key}=${value}`)];
   for (const [key, keep] of Object.entries(KEPT)) {
-    if (!values[key]) continue;
+    if (!values[key] || best[key] !== undefined) continue;
     const pick = [...values[key]].filter((value) => !keep || keep.includes(value));
     if (pick.length > 1) list = list.flatMap((props) => pick.map((value) => [...props, `${key}=${value}`]));
   }

@@ -242,11 +242,14 @@ async function entityTiles(layers, texturesBase) {
     }
     layers.add(name, [x.getImageData(0, 0, PX, PX).data], "solid");
   };
-  const [ender, shulker] = await Promise.all(["entity/chest/ender", "entity/shulker/shulker_purple"].map((p) => image(`${texturesBase}/${p}.png`)));
+  const [ender, shulker, normal] = await Promise.all(["entity/chest/ender", "entity/shulker/shulker_purple", "entity/chest/normal"].map((p) => image(`${texturesBase}/${p}.png`)));
   const chestSide = (sx) => [[sx, 33, 14, 10, 1, 6, true], [sx, 14, 14, 5, 1, 2, true]];
   compose("chest/top", ender, [[28, 0, 14, 14, 1, 1]]);
   compose("chest/front", ender, [...chestSide(42), [1, 1, 2, 4, 7, 5]]);
   compose("chest/side", ender, chestSide(0));
+  compose("chest/oak_top", normal, [[28, 0, 14, 14, 1, 1]]);
+  compose("chest/oak_front", normal, [...chestSide(42), [1, 1, 2, 4, 7, 5]]);
+  compose("chest/oak_side", normal, chestSide(0));
   compose("shulker/top", shulker, [[16, 0, 16, 16, 0, 0]]);
   compose("shulker/side", shulker, [[0, 44, 16, 8, 0, 8], [0, 16, 16, 12, 0, 0]]);
   layers.add("lucky/side", [luckyTile()], "solid");
@@ -269,6 +272,7 @@ const box = (from, to, side, top, front = side) => ({
 });
 const ENTITY_MODELS = {
   ender_chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top", "chest/front"),
+  trapped_chest: box([1, 0, 1], [15, 14, 15], "chest/oak_side", "chest/oak_top", "chest/oak_front"), // a chest put by hand (src/features/creative.js)
   purple_shulker_box: box([0, 0, 0], [16, 16, 16], "shulker/side", "shulker/top"),
   chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top") // src/features/presents.js draws it, this is what one bumps into
 };
@@ -592,8 +596,9 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const layers = new TextureLayers(texturesBase);
   await entityTiles(layers, texturesBase);
   const wanted = new Set(["block/water_still", "block/water_flow", "block/lava_still"]);
-  // A kind of block made ready: its faces, what one bumps into, the pictures it needs (into `wanted`). extend() uses it too.
-  async function prepare(type) {
+  // A kind of block made ready: its faces, what one bumps into, the pictures it needs (into `wanted`). models: of its parts,
+  // merged with their parents. extend() uses it too.
+  function prepare(type, models) {
     const { name } = type;
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
     type.emit = emission(name, type.props);
@@ -603,10 +608,10 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
     type.quads = []; type.boxes = []; type.skins = []; // skins: the pictures on each box, for sightBox()
     const tall = type.tall = /_fence$|_wall$|_fence_gate$/.test(name);
-    for (const part of type.parts) {
+    for (const [i, part] of type.parts.entries()) {
       let model = ENTITY_MODELS[name], { x, y } = part;
       if (model) y = FACING[type.props?.facing] ?? 0;
-      else model = part.own ?? await baker.model(part.model);
+      else model = part.own ?? models[i];
       type.boxes.push(...modelBoxes(model, x, y, tall));
       if (tall) (type.outline ??= []).push(...modelBoxes(model, x, y, false)); // what one points at: the shape, not the 1.5 one bumps into
       type.skins.push(...modelSkins(model));
@@ -617,7 +622,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (/^guide_sign/.test(name)) type.boxes = []; // the arrows of a signpost are turned; the feature that writes on them makes them clickable
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
-  for (const type of palette) await prepare(type);
+  for (const type of palette) prepare(type, await Promise.all(type.parts.map((part) => (part.own || ENTITY_MODELS[type.name] ? null : baker.model(part.model)))));
   // The pictures of the blocks for building by hand (src/features/creative.js), whose kinds come later (extend()): a few
   // hundred small tiles now, so that the array of pictures never has to grow, and none of the work of their kinds.
   for (const tex of data.later?.textures ?? []) wanted.add(tex);
@@ -1044,7 +1049,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   // again into a small mesh of its own, one for every part of the world.
   const patches = new Map(); // key -> { cells }
   const patched = new Set();
-  const stateOf = (what) => (what === null ? 0 : typeof what === "number" ? what : (data.needs?.[what] ?? -2) + 1);
+  const stateOf = (what) => {
+    if (what === null) return 0;
+    if (typeof what === "number") return what;
+    if (waiting.has(what)) learn(what);
+    return (data.needs?.[what] ?? -2) + 1;
+  };
   function fold(cellsToFold) {
     for (const { geometry, cells: owners } of parts) {
       const { position } = geometry.attributes;
@@ -1166,32 +1176,31 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
 
   /**
-   * More kinds after the start: { "name[props]": { name, props, parts } } (assets/imported/hand.json), so that change() can
-   * put them. Their pictures were loaded at the start (data.later); a kind that wants another picture is left out, as the
-   * array of pictures cannot grow. Returns how many were added.
+   * More kinds after the start (assets/imported/hand.json: { models: [name], states: { "name[props]": [model, x, y, ...] },
+   * props: { state: what the name leaves out }, own: { model: json } }), so that change() can put them. There are thousands and a visitor uses a few dozen, so each is made ready only when it is first asked for
+   * (learn()). Their pictures were loaded at the start (data.later): the array of pictures cannot grow.
    */
-  async function extend(states) {
+  const waiting = new Map(); // state -> what is known of it until somebody needs it
+  function extend({ models, states, props, own }) {
     data.needs ??= {};
-    let added = 0;
-    for (const [state, { name, props, parts }] of Object.entries(states)) {
-      if (data.needs[state] !== undefined) continue;
-      const type = { name, props, parts };
-      try { await prepare(type); } catch (error) { console.warn("no such block:", state, error.message); continue; }
-      paint(type);
-      if (type.quads.some((q) => !layers.info.has(q.tex)) || ((type.glass || type.pane) && !layers.info.has(`${type.tex}#`))) { console.warn("no picture for", state); continue; }
-      finish(type);
-      palette.push(type);
-      data.needs[state] = palette.length - 1;
-      added += 1;
-    }
-    if (added) {
-      const more = new Uint8Array(palette.length + 1);
-      more.set(dimming);
-      palette.forEach((type, i) => { more[i + 1] = type.stopsLight ? 16 : type.leaves ? 1 : 0; });
-      dimming = more;
-      named = null;
-    }
-    return added;
+    baker.ingest(own);
+    for (const [state, parts] of Object.entries(states)) if (data.needs[state] === undefined) waiting.set(state, () => {
+      const [, name, list] = /^(\w+)(?:\[(.*)\])?$/.exec(state), said = props[state] ?? (list ? Object.fromEntries(list.split(",").map((pair) => pair.split("="))) : null);
+      return { name, props: said, parts: Array.from({ length: parts.length / 3 }, (_, i) => ({ model: models[parts[i * 3]], x: parts[i * 3 + 1], y: parts[i * 3 + 2] })) };
+    });
+  }
+  function learn(state) {
+    const type = waiting.get(state)(), { parts } = type;
+    waiting.delete(state);
+    prepare(type, parts.map((part) => baker.modelNow(part.model)));
+    paint(type);
+    if (type.quads.some((q) => !layers.info.has(q.tex)) || ((type.glass || type.pane) && !layers.info.has(`${type.tex}#`))) { console.warn("no picture for", state); return; }
+    finish(type);
+    palette.push(type);
+    data.needs[state] = palette.length - 1;
+    if (dimming.length <= palette.length) { const more = new Uint8Array(palette.length * 2); more.set(dimming); dimming = more; }
+    dimming[palette.length] = type.stopsLight ? 16 : type.leaves ? 1 : 0;
+    named?.set(palette.length, state);
   }
 
   const texture = layers.texture();

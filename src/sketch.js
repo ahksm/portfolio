@@ -7,6 +7,7 @@
 //   sketch(plan) -> "<svg ...>...</svg>"   (about 20 KB; the plan as clean() in src/plan.js leaves it, as the gallery builds it)
 //   sketchBlocks([[x, y, z, state], ...])   the same of blocks: a build made by hand (src/handmade.js)
 import { SIZE, build } from "./builder.js";
+import { AVERAGE } from "./sketch-colours.js"; // of the blocks for building by hand
 
 // Too small to read in a picture this size: drawn as air, so what stands behind them shows.
 const SMALL = /^(allium|azure_bluet|cornflower|dandelion|lily_of_the_valley|oxeye_daisy|poppy|pink_petals|fern|large_fern|short_grass|dead_bush|crimson_roots|crimson_fungus|nether_sprouts|seagrass|sugar_cane|sweet_berry_bush|cocoa|lily_pad|snow|end_rod|iron_chain|ladder|lantern|soul_lantern|flower_pot|campfire|lightning_rod|daruma|chochin_\w+|wa_andon|wa_bonsai|cup_wa_tea)$|_carpet$|_pressure_plate$/;
@@ -28,7 +29,7 @@ const COLOURS = [
   [/^dark_oak/, "#4a3018"], [/^spruce/, "#725430"], [/^birch/, "#c0af79"], [/^jungle/, "#a0734d"], [/^acacia/, "#a85a32"], [/^mangrove/, "#763631"], [/^cherry/, "#e2b2a6"],
   [/^bamboo/, "#c4af52"], [/^crimson_nylium$/, "#831f1f"], [/^crimson/, "#653147"], [/^warped/, "#2b6963"], [/^oak/, "#a2834f"],
   [/^shoji_wall$/, "#ede4cf"], [/^bookshelf$|^wa_shelf_books$/, "#745a36"], [/^crafting_table$/, "#81613a"], [/^barrel$|^wa_cask$/, "#86643b"], [/^lectern$/, "#ad8a51"],
-  [/^wa_sack/, "#b9a37a"], [/^wa_table$/, "#6b4a2a"], [/^cushion_wa_red/, "#9a3b2b"], [/^cushion_wa_indigo/, "#2f3d6b"], [/^cushion_wa_ochre/, "#b08a3a"], [/^wa_tansu$/, "#7a4f2e"], [/^wa_taiko$/, "#9a3b2b"], [/^wa_bar$/, "#6b4a2a"], [/^wa_toro$/, "#8e8e86"], [/^red_bed$|^enchanting_table$/, "#8b2828"],
+  [/^wa_sack/, "#b9a37a"], [/^wa_table$/, "#6b4a2a"], [/^cushion_wa_red/, "#9a3b2b"], [/^cushion_wa_indigo/, "#2f3d6b"], [/^cushion_wa_ochre/, "#b08a3a"], [/^wa_tansu$/, "#7a4f2e"], [/^wa_taiko$/, "#9a3b2b"], [/^wa_bar$/, "#6b4a2a"], [/^wa_toro$/, "#8e8e86"], [/^enchanting_table$/, "#8b2828"],
   [/furnace$|^smoker$/, "#6e6e6e"], [/^anvil$/, "#444444"], [/^grindstone$/, "#8e8e8e"], [/^smithing_table$/, "#3a3b4a"], [/^lodestone$/, "#77787b"],
   [/^gilded_blackstone$/, "#382b26"], [/polished_blackstone/, "#332d34"], [/^blackstone/, "#2a2329"], [/^obsidian$/, "#0f0b19"], [/^basalt$/, "#505055"], [/^tuff$/, "#6c6d66"], [/^calcite$/, "#dfe0dc"],
   [/^deepslate_tile/, "#363637"], [/deepslate/, "#4a4a4d"],
@@ -39,17 +40,22 @@ const COLOURS = [
   [/^oxidized_/, "#4fab90"], [/copper/, "#bf6b50"], [/^iron_(block|bars)$/, "#d0d0d0"], [/^gold_block$/, "#f6d03d"], [/^diamond_block$/, "#62ede4"], [/^emerald_block$/, "#2acb57"],
   [/^pearlescent_froglight$/, "#f3e6e6"], [/^verdant_froglight$/, "#d4e8b6"]
 ];
-const DYED = new RegExp(`^(${Object.keys(DYES).sort((a, b) => b.length - a.length).join("|")})_(concrete|wool|terracotta|stained_glass(_pane)?|bed)$`);
+const DYED = new RegExp(`^(${Object.keys(DYES).sort((a, b) => b.length - a.length).join("|")})_(concrete|concrete_powder|wool|terracotta|glazed_terracotta|stained_glass(_pane)?|shulker_box|banner|wall_banner)$`);
 const FALLBACK = "#8a8a8a";
 
 /** The colour of a state as "#rrggbb", null for what is not drawn; FALLBACK for a name no rule knows. */
 export function colour(state) {
   if (!state) return null;
   const name = state.replace(/\[.*$/, "");
+  const said = rule(name);
+  return said !== undefined ? said : AVERAGE.has(name) ? AVERAGE.get(name) : FALLBACK;
+}
+/** What the rules above say of a name: a colour, null for what is not drawn, undefined when none knows it. */
+export function rule(name) {
   if (SMALL.test(name)) return null;
-  const dyed = DYED.exec(name);
-  if (dyed) return dyed[2].startsWith("stained_glass") ? mix(DYES[dyed[1]], "#ffffff", 0.45) : DYES[dyed[1]];
-  return COLOURS.find(([rule]) => rule.test(name))?.[1] ?? FALLBACK;
+  const dyed = DYED.exec(name) ?? /^bed_()(\w+)_(head|foot)$/.exec(name);
+  if (dyed) return dyed[1] ? (dyed[2].startsWith("stained_glass") ? mix(DYES[dyed[1]], "#ffffff", 0.45) : DYES[dyed[1]]) : DYES[dyed[2]];
+  return COLOURS.find(([test]) => test.test(name))?.[1];
 }
 export const known = (state) => colour(state) !== FALLBACK;
 

@@ -28,7 +28,7 @@ import { first, MODELS } from "./talk.js";
 
 // Plans cost more of the free share than lines of talk: a few cloud answers a day, the own model as many as it likes. The
 // cloud is counted by the answers asked of it, a plan or not (one plan may take two: whole, then brief).
-const DAILY = { qwen: 10, cloud: 30, all: 400, visit: 15, saves: 20, hand: 10 };
+const DAILY = { qwen: 10, cloud: 30, all: 400, visit: 15, saves: 20, hand: 10, hands: 60 }; // hand: builds by hand of one visit, hands: of everybody (a visit is easy to make up)
 const PATIENCE = 6000, LIMIT = 22000; // ms: the sorting, a word
 // A plan of twenty shapes is 500 tokens and more. The cloud models get room for all of it at once; the owner's model writes
 // 160 tokens an answer (its line on his computer), about 3.5 seconds, and is asked to go on where it stopped. It is free and
@@ -259,10 +259,8 @@ async function keepHand(request, env, ctx) {
   if (!cells) return reply({ error, ...(block ? { block } : {}) }, 400);
   if (!filled(cells)) return reply({ error: "empty" }, 400);
   const visit = /^[\w-]{16,40}$/.test(asked.visit ?? "") ? asked.visit : null;
-  if (visit) {
-    const kept = await env.DB.prepare("SELECT COUNT(*) AS n FROM builds WHERE model = 'hand' AND visit = ? AND created >= ?").bind(visit, today()).first();
-    if (kept?.n >= DAILY.hand) return reply({ error: "today" }, 429);
-  }
+  const kept = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(visit = ?) AS mine FROM builds WHERE model = 'hand' AND created >= ?").bind(visit, today()).first();
+  if (kept?.n >= DAILY.hands || kept?.mine >= DAILY.hand) return reply({ error: "today" }, 429);
   // The title is all the words there are: sorted as a request is, before everybody sees it.
   const left = await share(env, null), models = modelsOf(env, ctx);
   const word = await first(models, (model) => sort(models, model, [title], null), { qwen: left.qwen, gemma: left.gemma, patience: PATIENCE, limit: LIMIT }).catch(quiet);

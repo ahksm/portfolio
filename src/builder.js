@@ -310,7 +310,10 @@ function furnish(g, s, room, x0, z0, x1, z1, y, { door, top }) {
   else if (room === "shop" || room === "bar") { along(back, ["barrel[facing=south]", "barrel[facing=up]", "smoker[facing=south,lit=true]", "barrel[facing=south]", "barrel[facing=up]"]); for (let x = x0 + 1; x < x1; x += 1) if (free(x, back + 2)) g.set(x, y, back + 2, `${stairs(wood)}[facing=north,half=top]`); }
   else if (room === "bedroom" || room === "home") {
     along(back, ["bookshelf", "barrel[facing=up]", "crafting_table", "furnace[facing=south,lit=true]", "flower_pot", "bookshelf"]);
-    if (free(x1, z0 + 2) && free(x1, z0 + 3)) { g.set(x1, y, z0 + 2, "red_bed[facing=north,part=head]"); g.set(x1, y, z0 + 3, "red_bed[facing=north,part=foot]"); }
+    if (free(x1, z0 + 2) && free(x1, z0 + 3)) { // the bed of work/map/00-blocks.mjs: the game's own is drawn as a creature
+      const quilt = { modern: "white", ice: "light_blue", dark: "purple", ocean: "cyan" }[s.name] ?? "red";
+      g.set(x1, y, z0 + 2, `bed_${quilt}_head[facing=south]`); g.set(x1, y, z0 + 3, `bed_${quilt}_foot[facing=south]`);
+    }
   }
   if (room !== "library" && room !== "workshop") { const cz = Math.min(z1 - 1, z0 + 2); if (free(x0 + 1, cz)) { g.set(x0 + 1, y, cz, table); g.set(x0 + 1, y + 1, cz, `${s.wood === "crimson" ? "crimson" : "oak"}_pressure_plate`); if (free(x0 + 1, cz + 1)) g.set(x0 + 1, y, cz + 1, chair("north")); if (free(x0 + 2, cz)) g.set(x0 + 2, y, cz, chair("west")); } }
 }

@@ -582,6 +582,8 @@ function useAt(at, button) {
 let wheelSum = 0; // trackpads send many small steps
 window.addEventListener("wheel", (event) => {
   if (gui.screen || gui.box.open) return;
+  // In the music room the wheel scrolls the player's list of tracks (src/radio.js) instead of the hotbar.
+  if (controls.isLocked && game.wheel?.(event.deltaY * (event.deltaMode ? 40 : 1))) { wheelSum = 0; return; }
   wheelSum += event.deltaY * (event.deltaMode ? 40 : 1);
   if (Math.abs(wheelSum) < 50) return;
   const step = Math.sign(wheelSum);

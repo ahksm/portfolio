@@ -1107,6 +1107,30 @@ const tests = {
     assert.equal(brief("a woman reading by a window", false), "a woman reading by a window");
     assert.match(DRAWING, /ok, adult, explicit or refused/);
   },
+  async "explicit pictures are drawn by the owner's computer alone, as asked, for the 18+ tab; the cloud never draws them"() {
+    const sides = [], paints = async (prompt, side) => { sides.push(prompt); return { bytes: new Uint8Array(JPEG), type: "image/jpeg" }; };
+    const env = { AI: painters({ sort: "explicit | a nude woman on a beach" }), IMAGES: images(), DB: database(), OWN_PAINTER: paints };
+    const made = await call(env, post("/api/pictures", { prompt: "голая девушка на пляже" }));
+    assert.equal(made.status, 200);
+    assert.equal((await made.json()).adult, true);
+    assert.deepEqual([sides, env.AI.calls.map(([model]) => model)], [["a nude woman on a beach"], ["qwen"]], "nothing added, no cloud painter");
+    // The computer fails: the cloud is not asked to draw it instead.
+    const broken = { ...env, AI: painters({ sort: "explicit | a nude woman" }), OWN_PAINTER: async () => null };
+    assert.equal((await call(broken, post("/api/pictures", { prompt: "голая девушка" }))).status, 503);
+    assert.deepEqual(broken.AI.calls.map(([model]) => model), ["qwen"]);
+    // An adult one with people: the computer gets it as asked, the cloud would get it clothed.
+    sides.length = 0;
+    const beach = { ...env, AI: painters({ sort: "adult | a woman in a bikini on a beach" }) };
+    assert.equal((await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини" }))).json()).adult, true);
+    assert.deepEqual(sides, ["a woman in a bikini on a beach"]);
+    // Children, real people by name and sex without consent stay refused, with the computer on too.
+    for (const [prompt, said] of [["школьница голая", "explicit | a naked schoolgirl"], ["голый Путин", "explicit | naked Putin"], ["изнасилование", "refused | rape"]]) {
+      sides.length = 0;
+      const one = { ...env, AI: painters({ sort: said }) };
+      assert.deepEqual([(await call(one, post("/api/pictures", { prompt }))).status, sides], [403, []], prompt);
+    }
+    assert.match(DRAWING, /sex without consent/);
+  },
   async "pictures are sorted, drawn, kept, listed and liked"() {
     const env = { AI: painters(), IMAGES: images(), DB: database() }, visit = "p".repeat(20), { db } = env.DB;
     const asked = await call(env, post("/api/pictures", { prompt: "  лиса  спит в снегу ", visit, lang: "ru" }));

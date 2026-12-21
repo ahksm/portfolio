@@ -23,7 +23,7 @@ export const PEOPLE = {
   montix: { name: { en: "Montix film director", ru: "Режиссёр Montix" }, knows: "montix",
     who: "a villager who directs pictures and videos made by AI in the Montix house",
     manner: "a little vain about his work, sees everything as a shot",
-    more: "Here a visitor can have a picture drawn: they write what to draw at the lectern before the altar, an AI draws it, and it hangs on the wall with the newest ones; the most liked hang over the painted screens. Nothing explicit is drawn. The pictures move a little by themselves, living pictures; real videos are made on the Montix site." },
+    more: "Here a visitor can have a picture drawn: they write what to draw at the lectern before the altar, an AI draws it, and it hangs on the wall with the newest ones; the most liked hang over the painted screens. Explicit pictures are drawn only while the owner's computer is on, and go to the 18+ tab only. The pictures move a little by themselves, living pictures; real videos are made on the Montix site." },
   ironlab: { name: { en: "IronLab blacksmith", ru: "Кузнец IronLab" }, knows: "ironlab",
     who: "a smith villager in the IronLab house; sites, CRMs and bots are what he forges",
     manner: "few words, warm, likes a thing made properly" },

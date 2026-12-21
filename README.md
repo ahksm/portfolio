@@ -299,11 +299,13 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
   that a picture costs only its painting. Its word is one of four:
   - `ok`: for everybody, on the walls and in the gallery;
   - `adult`: drawn, but shown only in the gallery's 18+ tab, behind the same question as the builds' 18+ (`src/adult.js`), never
-    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. People in such a
-    picture are drawn clothed: the painter gets ", no nudity, fully clothed" with it;
-  - `explicit`: not drawn, the visitor reads «Откровенное здесь не рисуют»: nudity, genitals in any form, sex, fetish, underwear;
+    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. The cloud's
+    painters get ", no nudity, fully clothed" with it when people are in it; the owner's own painter gets the request as it is;
+  - `explicit`: nudity, genitals in any form, sex, fetish, underwear: drawn only by the owner's own painter (FLUX.2 klein on his
+    computer, the request as it is), for the 18+ tab only; while that computer is off, and by the cloud's painters, never: the
+    visitor reads «Откровенное рисует только компьютер хозяина»;
   - `refused`: not drawn, «Такое рисовать не буду»: anything flirty or sexual with someone who looks like a child, a real person
-    in a sexual, humiliating or violent scene, hate symbols, crimes.
+    in a sexual, humiliating or violent scene, sex without consent, hate symbols, crimes.
 
   Word rules (`listed()`) read both the visitor's words and the English and only make the word stricter, so a model talked into
   "ok" does not pass a nude through; without a model's word nothing is drawn. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1

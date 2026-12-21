@@ -30,7 +30,8 @@ const TEXT = {
   away: say("The list did not load", "Список не загрузился"),
   use: say("Use the player", "К плееру"),
   open: say("Open the player", "Открыть плеер"), // before there are recordings: the panel says where the playlist is
-  music: say("Play the music", "Включить музыку")
+  music: say("Play the music", "Включить музыку"),
+  keys: say("P: pause · wheel: tracks · Tab: cursor for the player", "P — пауза · колёсико — треки · Tab — курсор для плеера")
 };
 
 // The English site writes Russian names in Latin letters.
@@ -133,17 +134,24 @@ export function playlist(game) {
     const { x, y, z } = player.pos;
     return x > x0 + 0.5 && x < x1 - 0.5 && z > z0 + 0.5 && z < z1 - 0.5 && y > y0 && y < y1;
   };
-  let ticks = 0, here = false;
+  let ticks = 0, here = false, stopped = false; // stopped: the visitor paused it in the room
   game.onTick(() => {
     ticks += 1;
     const now = !gui.atTitle && inside();
     if (now !== here) {
       here = now;
-      if (here) { sound.show(); if (!sound.on) sound.start({ asked: false }); } else sound.hide();
+      // In the room the recordings start at once, the game's sound turned on if it was off: whoever walks in came to listen.
+      // A press of P or ⏸ inside keeps them paused for the rest of the visit.
+      if (here) {
+        sound.show();
+        if (!sound.on && !stopped) sound.start();
+        if (!game.isTouch) gui.actionBar(pick(TEXT.keys), true);
+      } else sound.hide();
     }
     if (here && (!asked || Date.now() - asked > RENEW)) load();
     else if (!asked && ticks % 20 === 0 && player.pos.distanceTo({ x: (x0 + x1) / 2, y: y0, z: (z0 + z1) / 2 }) < NEAR) load();
     sound.tick(here);
+    if (here && sound.on && !sound.playing) stopped = true;
     if (!here) return;
     if (list && (turned += 1 / 20) > TURN) turn();
     if (sound.playing && ticks % 24 === 0) particles?.burst("note", [RECORDS.turntable[0], RECORDS.turntable[1] + 0.8, RECORDS.turntable[2]], { color: [Math.random(), 0.6, 1 - Math.random() * 0.5] });

@@ -3,6 +3,7 @@
 //
 //   const board = game.signs.write({ at, width, height, yaw, lines: () => [{ text, size, color }, ...], pad })
 //   board.redraw() after lines() would return something else; board.remove()
+//   game.signs.writeAll([{ at, width, height, yaw, lines, ... }, ...]): boards that share one texture and one draw call
 //
 // Letters glow like a sign rubbed with a glow ink sac: full colour in the dark, with a dark edge around them.
 import * as THREE from "three";
@@ -73,20 +74,53 @@ export async function signs(game) {
   let ready = false;
   const boards = new Set();
 
-  function write({ at: [x, y, z], width, height, yaw, lines, pad = 0.1, off = 0.02, most = Infinity }) {
+  // How large the letters of a board are and how big its picture: as large as they fit, every line centred.
+  function layout({ width, height, lines, pad = 0.1, most = Infinity }) {
+    const rows = lines().map((row) => ({ size: 1, color: "#ffffff", ...row }));
+    const high = height - 2 * pad, long = width - 2 * pad;
+    const measured = () => [rows.reduce((sum, { size, gap = 0 }) => sum + LINE * size + gap, 2), Math.max(...rows.map(({ text, size }) => measure(text) * size)) + 4];
+    let [tall, wide] = measured();
+    const unit = Math.min(most, high / tall, long / wide); // blocks per pixel of the font, most: for boards that should look alike
+    // Where a long line keeps everything small, the name above it may still be large.
+    const title = rows.find(({ grow }) => grow);
+    while (title && (tall + LINE / 4) * unit <= high && measure(title.text) * (title.size + 0.25) * unit <= long) { title.size += 0.25; [tall] = measured(); }
+    return { rows, tall, unit, w: Math.ceil((width / unit) * PIXEL), h: Math.ceil((height / unit) * PIXEL) };
+  }
+  // The letters of a board into its picture.
+  function paint(ctx, { width, height }, { rows, tall, unit }) {
+    ctx.textBaseline = "alphabetic";
+    let top = (height / unit - tall) / 2 + 1;
+    for (const { text, size, color, gap = 0 } of rows) {
+      const left = (width / unit - measure(text) * size) / 2;
+      ctx.font = `${8 * size * PIXEL}px Minecraft`;
+      const put = (dx, dy) => ctx.fillText(text, Math.round((left + dx * size) * PIXEL), Math.round((top + (7 + dy) * size) * PIXEL));
+      ctx.fillStyle = darker(color);
+      for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) if (dx || dy) put(dx, dy);
+      ctx.fillStyle = color;
+      put(0, 0);
+      top += LINE * size + gap;
+    }
+  }
+  function canvasTexture() {
     const canvas = document.createElement("canvas"), texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.magFilter = THREE.NearestFilter;
     texture.premultiplyAlpha = true;
     texture.anisotropy = 8;
-    // Before the glass and paper of the world (renderOrder 1), and its letters keep their depth: a window in front of a
-    // board covers it, a board in front of a window is not painted over, and nothing shows through a paper wall.
-    // Pushed towards the eye by more steps of the depth buffer than any model is (up to 16, sky.js), so that it never
-    // sinks into the wall or the wooden board it hangs on, however far away.
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.ShaderMaterial({
-      uniforms: { ...light, uMap: { value: texture } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -24
-    }));
+    return { canvas, texture };
+  }
+  // Before the glass and paper of the world (renderOrder 1), and its letters keep their depth: a window in front of a
+  // board covers it, a board in front of a window is not painted over, and nothing shows through a paper wall.
+  // Pushed towards the eye by more steps of the depth buffer than any model is (up to 16, sky.js), so that it never
+  // sinks into the wall or the wooden board it hangs on, however far away.
+  const material = (texture) => new THREE.ShaderMaterial({
+    uniforms: { ...light, uMap: { value: texture } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -24
+  });
+
+  function write({ at: [x, y, z], width, height, yaw, lines, pad = 0.1, off = 0.02, most = Infinity }) {
+    const { canvas, texture } = canvasTexture();
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material(texture));
     const turn = THREE.MathUtils.degToRad(yaw);
     mesh.position.set(x - Math.sin(turn) * off, y, z + Math.cos(turn) * off);
     mesh.rotation.y = -turn;
@@ -94,33 +128,13 @@ export async function signs(game) {
     game.hang(mesh, y);
     const board = {
       mesh,
-      // As large as it fits; every line is centred.
       redraw() {
         if (!ready) return;
-        const rows = lines().map((row) => ({ size: 1, color: "#ffffff", ...row }));
-        const high = height - 2 * pad, long = width - 2 * pad;
-        const measured = () => [rows.reduce((sum, { size, gap = 0 }) => sum + LINE * size + gap, 2), Math.max(...rows.map(({ text, size }) => measure(text) * size)) + 4];
-        let [tall, wide] = measured();
-        const unit = Math.min(most, high / tall, long / wide); // blocks per pixel of the font, most: for boards that should look alike
-        // Where a long line keeps everything small, the name above it may still be large.
-        const title = rows.find(({ grow }) => grow);
-        while (title && (tall + LINE / 4) * unit <= high && measure(title.text) * (title.size + 0.25) * unit <= long) { title.size += 0.25; [tall] = measured(); }
-        const w = Math.ceil((width / unit) * PIXEL), h = Math.ceil((height / unit) * PIXEL);
-        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; texture.dispose(); }
+        const laid = layout({ width, height, lines, pad, most });
+        if (canvas.width !== laid.w || canvas.height !== laid.h) { canvas.width = laid.w; canvas.height = laid.h; texture.dispose(); }
         const ctx = canvas.getContext("2d");
-        ctx.clearRect(0, 0, w, h);
-        ctx.textBaseline = "alphabetic";
-        let top = (height / unit - tall) / 2 + 1;
-        for (const { text, size, color, gap = 0 } of rows) {
-          const left = (width / unit - measure(text) * size) / 2;
-          ctx.font = `${8 * size * PIXEL}px Minecraft`;
-          const put = (dx, dy) => ctx.fillText(text, Math.round((left + dx * size) * PIXEL), Math.round((top + (7 + dy) * size) * PIXEL));
-          ctx.fillStyle = darker(color);
-          for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) if (dx || dy) put(dx, dy);
-          ctx.fillStyle = color;
-          put(0, 0);
-          top += LINE * size + gap;
-        }
+        ctx.clearRect(0, 0, laid.w, laid.h);
+        paint(ctx, { width, height }, laid);
         texture.needsUpdate = true;
       },
       remove() { boards.delete(board); mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); texture.dispose(); }
@@ -129,7 +143,85 @@ export async function signs(game) {
     board.redraw();
     return board;
   }
-  game.signs = { write };
+
+  // Many small boards in one picture and one mesh, so in one draw call: the arrows of a signpost, each with a face on both
+  // sides, were two draw calls an arrow. Each item is what write() takes; the letters are laid out the same way.
+  function writeAll(items) {
+    const { canvas, texture } = canvasTexture(), geometry = new THREE.BufferGeometry();
+    const position = new Float32Array(items.length * 12), index = [];
+    items.forEach(({ at: [x, y, z], width, height, yaw, off = 0.02 }, i) => {
+      const turn = THREE.MathUtils.degToRad(yaw), cx = x - Math.sin(turn) * off, cz = z + Math.cos(turn) * off;
+      const rx = Math.cos(turn) * width / 2, rz = Math.sin(turn) * width / 2, h = height / 2; // to the right as one faces it
+      position.set([cx - rx, y - h, cz - rz, cx + rx, y - h, cz + rz, cx + rx, y + h, cz + rz, cx - rx, y + h, cz - rz], i * 12);
+      index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    });
+    geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(items.length * 8), 2));
+    geometry.setIndex(index);
+    geometry.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geometry, material(texture));
+    mesh.renderOrder = 0.5;
+    game.hang(mesh, Math.max(...items.map(({ at }) => at[1])));
+    const board = {
+      mesh,
+      // The pictures of the items side by side in rows, like books on shelves: one under another they grew past what the
+      // graphics of a phone takes (4096 pixels).
+      redraw() {
+        if (!ready) return;
+        const laid = items.map((item) => layout(item)), widest = Math.max(1024, ...laid.map((l) => l.w)), spots = [];
+        let left = 0, top = 0, row = 0, w = 0;
+        for (const l of laid) {
+          if (left && left + l.w > widest) { top += row; left = 0; row = 0; }
+          spots.push([left, top]);
+          left += l.w; row = Math.max(row, l.h); w = Math.max(w, left);
+        }
+        const h = top + row;
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; texture.dispose(); }
+        const ctx = canvas.getContext("2d"), uv = geometry.getAttribute("uv");
+        ctx.clearRect(0, 0, w, h);
+        laid.forEach((l, i) => {
+          const [x, y] = spots[i], u0 = x / w, u1 = (x + l.w) / w, v0 = 1 - (y + l.h) / h, v1 = 1 - y / h;
+          ctx.save(); ctx.translate(x, y);
+          paint(ctx, items[i], l);
+          ctx.restore();
+          uv.array.set([u0, v0, u1, v0, u1, v1, u0, v1], i * 8);
+        });
+        uv.needsUpdate = true;
+        texture.needsUpdate = true;
+      },
+      remove() { boards.delete(board); mesh.removeFromParent(); geometry.dispose(); mesh.material.dispose(); texture.dispose(); }
+    };
+    boards.add(board);
+    board.redraw();
+    return board;
+  }
+  // A board with a picture of its own (the map at the spawn): draw(ctx, w, h) paints its w x h pixels, again when the
+  // language changes; board.redraw() when it should look otherwise.
+  function picture({ at: [x, y, z], width, height, yaw, off = 0.02, size: [w, h], draw }) {
+    const { canvas, texture } = canvasTexture();
+    Object.assign(canvas, { width: w, height: h });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material(texture));
+    const turn = THREE.MathUtils.degToRad(yaw);
+    mesh.position.set(x - Math.sin(turn) * off, y, z + Math.cos(turn) * off);
+    mesh.rotation.y = -turn;
+    mesh.renderOrder = 0.5;
+    game.hang(mesh, y);
+    const board = {
+      mesh,
+      redraw() {
+        if (!ready) return;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, w, h);
+        draw(ctx, w, h);
+        texture.needsUpdate = true;
+      },
+      remove() { boards.delete(board); mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); texture.dispose(); }
+    };
+    boards.add(board);
+    board.redraw();
+    return board;
+  }
+  game.signs = { write, writeAll, picture };
 
   const sized = (yaw, width, height) => (yaw % 90 ? [width * 0.7, height, width * 0.7] : yaw % 180 ? [0.3, height, width] : [width, height, 0.3]);
 

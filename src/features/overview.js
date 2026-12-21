@@ -6,7 +6,7 @@
 // map stays quiet; every block is shaded by its height and darker south-east of what is higher, as on a map of hills.
 import * as THREE from "three";
 import { pick, t } from "../lang.js";
-import { DISTRICTS, WARPS } from "../places.js";
+import { DISTRICTS, ISLAND_MAP, SPAWN, WARPS } from "../places.js";
 import { PASSABLE } from "../world.js";
 
 const TEXT = {
@@ -15,7 +15,9 @@ const TEXT = {
   island: { en: "on the island", ru: "на острове" },
   places: { en: "Teleport", ru: "Телепорт" },
   hint: { en: "M or Esc closes the map", ru: "M или Esc — закрыть карту" },
-  you: { en: "You", ru: "Вы" }
+  you: { en: "You", ru: "Вы" },
+  board: { en: "Island map", ru: "Карта острова" },
+  open: { en: "Open the island map", ru: "Открыть карту острова" }
 };
 
 // Seen through from above: what is small, thin or hangs in the air.
@@ -105,4 +107,32 @@ export function overview(game) {
     ];
   });
   game.openMap = () => gui.open("map");
+
+  // ---- The same map on a board where one arrives (ISLAND_MAP): the island with a few names, large enough to read from there ----
+  if (!game.signs) return;
+  const board = game.signs.picture({ ...ISLAND_MAP, size: [512, 512], draw(ctx, w, h) {
+    ctx.fillStyle = "#1d2636"; ctx.fillRect(0, 0, w, h);
+    if (!picture) return;
+    const head = 44, scale = Math.min((w - 12) / picture.w, (h - head - 8) / picture.d), left = (w - picture.w * scale) / 2, top = head + (h - head - picture.d * scale) / 2;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(picture.canvas, left, top, picture.w * scale, picture.d * scale);
+    const at = (px, pz) => [left + (px - picture.x + 0.5) * scale, top + (pz - picture.z + 0.5) * scale];
+    const text = (words, x, y, size, colour) => {
+      ctx.font = `${size}px Minecraft`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const half = ctx.measureText(words).width / 2 + size * 0.25, cx = Math.min(w - half - 4, Math.max(half + 4, x));
+      ctx.fillStyle = "rgba(0, 0, 0, 0.72)"; ctx.fillRect(cx - half, y - size * 0.66, half * 2, size * 1.24);
+      ctx.fillStyle = colour; ctx.fillText(words, cx, y);
+    };
+    ctx.fillStyle = "#ffe27a"; ctx.font = "32px Minecraft"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(pick(TEXT.board), w / 2, head / 2 + 2);
+    for (const part of DISTRICTS) if (part.short) { const [x, y] = at(...part.label); text(pick(part.short), x, y, 24, "#ffffff"); }
+    const [x, y] = at(SPAWN.feet[0], SPAWN.feet[2]);
+    ctx.fillStyle = "#ff4040"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    text(pick(TEXT.you), x, y + 26, 22, "#ff8a80");
+  } });
+  // Drawn when the page has a moment to spare after the world is there, not while it loads.
+  const paint = () => { picture ??= draw(); board.redraw(); };
+  if (window.requestIdleCallback) window.requestIdleCallback(paint, { timeout: 4000 }); else window.setTimeout(paint, 1500);
+  const [bx, by, bz] = ISLAND_MAP.at;
+  // Turned by half a corner, so a row of small boxes along it (like the arrows of guides.js).
+  for (const s of [-0.75, -0.25, 0.25, 0.75]) game.interact.addTarget({ at: [bx + s * Math.SQRT1_2, by, bz - s * Math.SQRT1_2], size: [0.4, ISLAND_MAP.height, 0.4], reach: 8, label: () => pick(TEXT.open), use: () => gui.open("map") });
 }

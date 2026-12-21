@@ -1,9 +1,9 @@
 // The winter square between the plaza and the northern quarter, on the evening before New Year. The way to the club runs
 // under the clock and between two rows of small paper lanterns; to the left of it one group of three: the fisherman's
-// stall, the mortar for the rice cakes, the stall with sweet rice wine; to the right the ice and behind it the tree.
+// stall, the stall with sweet rice wine; to the right the ice and behind it the tree.
 import { BELL, COUNTDOWN, HOUSES, LUCKY, PRESENTS, TREE } from "../../src/places.js";
 import { LIGHTS } from "./00-blocks.mjs";
-import { garland, glimmer, post, ridge, stand } from "./01-street.mjs";
+import { post, ridge, stand } from "./01-street.mjs";
 import { blend, chance, disc, frame } from "../map-lib.mjs";
 import { BY, EAST, SEAM, between, west } from "../north.mjs";
 
@@ -16,7 +16,7 @@ export default function square(map) {
   ground(map);
   clock(map);
   lanterns(map);
-  fisherman(map); ricecakes(map); amazake(map);
+  fisherman(map); amazake(map);
   tree(map);
   rink(map);
   bell(map);
@@ -59,14 +59,12 @@ function clock(map) {
   // Nothing at its feet: it is the first thing one sees from the pavilion, and the way to the club goes through it.
 }
 
-// Two rows of paper lanterns along the way, one clean curve from pole to pole. The stall has its own, and nothing may hang
-// before its board. Only the east row has lanterns now: the west one hung between the way and the stalls, which have their own
-// (20.12, "too much noise"); its poles stay, they keep the way to the booth of the cinema off the glass case of smari.
+// Two poles of the old rows of lanterns, between the way and the stalls: they keep the way to the booth of the cinema off the glass
+// case of smari. The lanterns are gone (20.12, "too much noise"), and with them the poles on the other side: nothing stands
+// between the way and the tree any more, the street and the square are one open place.
 function lanterns(map) {
-  for (const x of POSTS) {
-    for (const z of [-22, -31]) { stand(map, x, 50, z, "roof_post_foot"); post(map, x, 50, z, 5); map.set(x, 55, z, "dark_oak_slab"); }
-    if (x > 0) { garland(map, [x, 55.1, -13], [x, 54.3, -21], { sag: 1.3 }); garland(map, [x, 54.3, -23], [x, 54.3, -30], { sag: 1.2 }); }
-  }
+  const x = POSTS[0];
+  for (const z of [-22, -31]) { stand(map, x, 50, z, "roof_post_foot"); post(map, x, 50, z, 5); map.set(x, 55, z, "dark_oak_slab"); }
 }
 
 // ---- The fair ----
@@ -96,7 +94,6 @@ function fisherman(map) {
   // The post box stands back, behind the line of the counter: between it and the glass case of smari three blocks stay free,
   // where people go from the way to the club to the cinema (89-ways.mjs).
   for (const [u, v] of [[-1, 0], [5, 2], [5, 3]]) { const [a, b, c] = f.at(u, 0, v); map.set(a, b, c, "packed_mud"); map.sweep(a, c); }
-  f.set(5, 1, 2, "hopper[facing=B]"); f.set(5, 2, 2, "ny_postbox[facing=F]"); f.set(5, 1, 3, "barrel[facing=F]");
   f.set(-1, 1, 0, "ny_tub[facing=F]");
   // The seller gets in by a low gate at either end; without them the gap behind the counter looked like a way through.
   for (const u of [0, 4]) f.set(u, 1, 1, "spruce_fence_gate[facing=R]");
@@ -104,14 +101,6 @@ function fisherman(map) {
   for (const x of [-9, -8]) for (let z = -18; z <= -13; z += 1) if (map.name(x, 49, z) === "grass_block") map.set(x, 49, z, "snow_block"); // a strip of summer was left behind it
   const sign = HOUSES.find((h) => h.project === "smari").sign.at, [x, y, z] = f.at(2, 6, 0);
   if (Math.abs(sign[0] - x) > 0.5 || Math.abs(sign[1] - y) > 0.7 || sign[2] !== z) throw new Error(`the board of smari is at ${x}, ${y}, ${z}`);
-}
-
-// Rice is steamed, beaten in the mortar and made into round cakes.
-function ricecakes(map) {
-  // In the quiet corner between the fish stall and the way west to the cinema, facing that way: one sees them in passing
-  // and the way keeps its width (work/check-props.mjs).
-  stand(map, -8, 50, -22, "ny_usu[facing=north]"); stand(map, -9, 50, -22, "ny_steamer[facing=north]"); stand(map, -9, 50, -21, "ny_keg_red[facing=north]"); stand(map, -8, 50, -21, "ny_kine[facing=north]");
-  map.festive(-9, 51, -21, "ny_kagami[facing=north]");
 }
 
 // Sweet rice wine, hot from the kettle.
@@ -150,10 +139,12 @@ function tree(map) {
   }
   map.festive(...TREE.star, "bulb_star");
   // A red cloth and the presents, close to the trunk.
+  // A few presents on a small red cloth round the trunk; a ring of a dozen was a heap of colour under the lights.
   disc([tx, tz], 2.3, (x, z, d) => {
     if (map.name(x, ty, z) || !map.name(x, ty - 1, z)) return;
     const r = chance(x, ty, z, 24);
-    map.festive(x, ty, z, d > 0.35 && r < 0.5 ? `gift_${GIFTS[Math.floor(chance(x, 1, z, 25) * 3)]}[facing=${["south", "east"][Math.floor(r * 50) % 2]}]` : "red_carpet");
+    if (d > 0.35 && r < 0.24) map.festive(x, ty, z, `gift_${GIFTS[Math.floor(chance(x, 1, z, 25) * 3)]}[facing=${["south", "east"][Math.floor(r * 50) % 2]}]`);
+    else if (d < 0.75) map.festive(x, ty, z, "red_carpet");
   });
 }
 
@@ -165,7 +156,6 @@ function rink(map) {
     if (d <= 1) map.set(x, 49, z, d < 0.5 ? "ice" : "packed_ice");
     else if (rim <= 1 && !(Math.abs(z - cz) < 1.5 && x < cx) && !(Math.abs(x - cx) < 1.6 && z > cz)) map.set(x, 50, z, `snow[layers=${2 + Math.round(chance(x, 50, z, 26))}]`); // a low rim: three to five layers stood round the ice as a white wall
   }
-  glimmer(map, 7, 50, -13, "ny_yukimi"); glimmer(map, 12, 50, -11, "ny_yukimi"); // on the quiet sides of the gaps: people cross the ice from west to east
 }
 
 // A little belfry beside the tree: two posts and a roof, so that the bell hangs free, and a lantern over it.

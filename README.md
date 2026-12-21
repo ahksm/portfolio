@@ -278,6 +278,15 @@ the visitor and its skin; the camera comes closer where a wall is in between, an
 bench against a wall, it looks at the player from a side with room). On a phone the camera button at the top does the
 same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads the page as usual.
 
+## Finding the way
+
+`src/places.js` says where everything that names a place stands, `work/map/88-guides.mjs` builds it, the features write on it
+and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `FLAGS`: tall flags where the way to a place
+turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
+spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
+board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
+of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
+
 ## The glass cases
 
 Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,

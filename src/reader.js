@@ -33,7 +33,8 @@ export function createReader({ camera, renderer, sections, touch, hooks, sees = 
   // ---- Name tags ----
   const tags = [];
   // text: a string, { en, ru } or a function of the language that returns what nameTag() returns.
-  // It floats `y` blocks above `parent` and shows from `range` blocks away. Returns { redraw(), remove() }.
+  // It floats `y` blocks above `parent` and shows from `range` blocks away (a number, or a function asked every frame).
+  // Returns { redraw(), remove() }.
   function addTag(parent, y, text, { range = 14 } = {}) {
     const draw = typeof text === "function" ? text : (lang) => nameTag(text[lang] ?? text.en ?? text);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, opacity: 0 }));
@@ -93,7 +94,7 @@ export function createReader({ camera, renderer, sections, touch, hooks, sees = 
     }
     const drawn = [];
     for (const tag of [...tags].sort((a, b) => a.distance - b.distance)) {
-      const { sprite, box, distance, range } = tag;
+      const { sprite, box, distance } = tag, range = typeof tag.range === "function" ? tag.range() : tag.range;
       const near = box && !open && distance > 1.2 && distance < range && shown(sprite);
       // Asked again every few frames, each tag at its own time; one that has just come near is asked at once. It goes
       // only when two answers in a row say so, so that a line grazing the edge of a wall does not make it blink.

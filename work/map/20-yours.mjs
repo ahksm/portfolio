@@ -81,5 +81,5 @@ function inside(map) {
 }
 
 function garden(map) {
-  map.set(14, 50, 14, "wa_tsukubai[facing=north]");
+  // The stone basin that stood here, at the edge of the east street, is gone: a quieter corner.
 }

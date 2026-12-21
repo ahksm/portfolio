@@ -5,7 +5,7 @@
 // chat about a place, it leads there too (companion.follow).
 import * as THREE from "three";
 import { pick } from "../lang.js";
-import { COMMITS, DROPPER, FORGE, HOUSES, MINE, OWNER, TOWER, WARPS } from "../places.js";
+import { COMMITS, DROPPER, FORGE, HOUSES, ISLAND_MAP, MINE, OWNER, TOWER, WARPS } from "../places.js";
 import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
 import { settings } from "../settings.js";
@@ -139,7 +139,9 @@ export function companion(game) {
   const reach = () => { remove = interact.addTarget(target); };
   reach();
   const named = (lang) => (stop && !mood ? `${NAME[lang]} → ${title(stop)[lang]}` : NAME[lang]);
-  tag = reader.addTag(allay.object, 1, { get en() { return named("en"); }, get ru() { return named("ru"); } }, { range: 12 });
+  // It follows the visitor, so its name was in nearly every view: from afar only while it leads somewhere (the name of the
+  // place is then on it), otherwise only nearer than it hovers beside one (beside()).
+  tag = reader.addTag(allay.object, 1, { get en() { return named("en"); }, get ru() { return named("ru"); } }, { range: () => (stop && !mood ? 12 : 2.5) });
 
   const free = ({ x, y, z }) => !world.solidAt(Math.round(x), Math.round(y), Math.round(z)) && !world.solidAt(Math.round(x), Math.round(y + 0.5), Math.round(z));
   // Whether the visitor can see it there: it never waits behind a corner.
@@ -164,8 +166,14 @@ export function companion(game) {
     return Boolean(behind);
   }
 
-  // It begins on the left: from the spawn the two countdowns are on the right.
-  let side = -1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, trail = 0, lost = 0, hidden = false;
+  // True if it would hover before the board with the map of the island, which is what a newcomer looks at.
+  function covers({ x, z }) {
+    const [mx, , mz] = ISLAND_MAP.at, bx = mx - player.pos.x, bz = mz - player.pos.z, sx = x - player.pos.x, sz = z - player.pos.z, far = Math.hypot(bx, bz);
+    return far < 7 && Math.abs(player.pos.y - ISLAND_MAP.floor) < 1 && bx * sx + bz * sz > 0 && Math.abs(bx * sz - bz * sx) / Math.hypot(sx, sz) < 1.6;
+  }
+
+  // It begins on the right: on the left of the spawn stands the map of the island.
+  let side = 1, aim = AHEAD, sight = 0, dodge = 0, check = 0, away = false, trail = 0, lost = 0, hidden = false;
   allay.think = (delta) => {
     if (leaving > 0 && (leaving -= delta) <= 0) gone = true;
     const playing = Boolean(settings.allay === "off" || gone || game.games?.running || (player.vehicle && !player.vehicle.rest));
@@ -227,7 +235,7 @@ export function companion(game) {
     else if (mood === "stay") goal.copy(spot_);
     else {
       const spot = beside(side);
-      if (!free(spot)) { const other = beside(-side); if (free(other)) side = -side; else spot.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
+      if (!free(spot) || covers(spot)) { const other = beside(-side); if (free(other) && !covers(other)) side = -side; else if (!free(beside(side))) spot.set(player.pos.x + Math.sin(player.yaw) * 1.6, player.pos.y + 1.2, player.pos.z + Math.cos(player.yaw) * 1.6); } // no
       // It stays where it is while the visitor stands and looks around.
       if (goal.distanceTo(spot) > 3.2 || visitor.speed > 1.5 || far > 6 || Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 1) goal.copy(spot);
     }

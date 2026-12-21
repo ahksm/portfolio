@@ -372,7 +372,7 @@ them on paper, `render.py <folder of the Salamander Grand>` plays them into MP3 
 
 ## The music room
 
-A small house by the lantern path to the hot spring (`work/map/91-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
+A small house by the lantern path to the hot spring (`work/map/88-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
 where the owner's own recordings play. `src/features/playlist.js` fills two boards with his Yandex Music playlist (the address
 is `links.music` in `src/portfolio.js`): its name with a link to it and the list of its tracks; on the way in the player of
 `src/radio.js` slides out. It plays his recordings in full, in the order of that playlist, and its button «Слушать в Яндекс

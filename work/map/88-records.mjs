@@ -207,16 +207,13 @@ function porch(map) {
 }
 
 // ---- Before the door, across the path: a knoll with a stack of field stones hid the door; now a forecourt and a small garden ----
-const paved = blend({ polished_andesite: 3, smooth_stone: 2, stone: 1 }, 378);
 function forecourt(map) {
-  const z0 = 25, z1 = 29, x0 = 25, x1 = 30;
+  const z0 = 25, z1 = 28, x0 = 25, x1 = 30; // the way itself, south of it, is laid by 89-ways.mjs
   for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) {
-    const way = z === z1 && x >= 28; // the lantern path itself (work/map/87-garden.mjs)
-    if (way) continue;
     for (let y = F + 1; y <= F + 4; y += 1) if (!/leaves|_log$|_wood$/.test(map.name(x, y, z) ?? "")) map.set(x, y, z, null);
-    // The path widens before the door; behind it raked gravel in a rim of moss.
+    // Raked gravel in a rim of moss.
     const rim = z === z0 || x === x0 || x === x1 || z === z1 - 1;
-    map.set(x, F, z, z === z1 ? `${paved(x, F, z)}[warm=true]` : rim ? (chance(x, 3, z, 379) < 0.6 ? "moss_block" : "mossy_cobblestone") : "gravel");
+    map.set(x, F, z, rim ? (chance(x, 3, z, 379) < 0.6 ? "moss_block" : "mossy_cobblestone") : "gravel");
     for (let y = F - 1; y > F - 4 && !map.name(x, y, z); y -= 1) map.set(x, y, z, rock(x, y, z));
   }
   // A stone lantern for the door, a round stone, and a small pine clipped into clouds, leaning towards the house.
@@ -225,10 +222,10 @@ function forecourt(map) {
   map.set(29, F + 1, 26, "spruce_wood"); map.set(29, F + 2, 26, "spruce_wood"); map.set(28, F + 3, 27, "spruce_wood");
   for (const [x, y, z, r] of [[29, F + 3, 26, 1.2], [28, F + 4, 27, 1.5], [28, F + 5, 27, 0.8], [30, F + 2, 25, 0.8]]) {
     for (let a = x - 2; a <= x + 2; a += 1) for (let b = z - 2; b <= z + 2; b += 1) {
-      if (Math.hypot(a - x, b - z) <= r && a >= x0 && a <= x1 && b >= z0 && b < z1 - 1 && !map.name(a, y, b)) map.set(a, y, b, "spruce_leaves[persistent=true]");
+      if (Math.hypot(a - x, b - z) <= r && a >= x0 && a <= x1 && b >= z0 && b < z1 && !map.name(a, y, b)) map.set(a, y, b, "spruce_leaves[persistent=true]");
     }
   }
-  for (const [x, z] of [[26, 26], [27, 28], [30, 27]]) if (!map.name(x, F + 1, z)) map.set(x, F + 1, z, "pink_petals[flower_amount=2,facing=east]");
+  for (const [x, z] of [[26, 26], [30, 27]]) if (!map.name(x, F + 1, z)) map.set(x, F + 1, z, "pink_petals[flower_amount=2,facing=east]");
 }
 
 // ---- The garden on the west side: raked gravel and moss, a stone lantern, a water basin, a small pine, bamboo at the edge ----

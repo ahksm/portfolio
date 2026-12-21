@@ -48,7 +48,7 @@ export const WARPS = [
 ];
 
 // The owner of the portfolio, who greets visitors. feet, yaw.
-export const OWNER = { feet: [5, 49.5, -15], yaw: 35 };
+export const OWNER = { feet: [6, 49.5, -16], yaw: 35 };
 
 // The New Year tree: foot of the trunk and the star on top.
 export const TREE = { at: [12, 50, -27], star: [12, 66, -27] };
@@ -65,18 +65,18 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 // Each stands beside a street, its back to a wall and its front to where people come from: none in a passage, a gate or a shop front.
 export const STANDS = [
   { project: "sorevis", at: [-18, 50, -1], face: [1, 0] }, { project: "ayalito", at: [10, 50, 8], face: [1, 0] }, { project: "ironlab", at: [10, 50, 0], face: [1, 0] },
-  { project: "kartext", at: [-16, 50, 12], face: [1, 0] }, { project: "montix", at: [-12, 50, -15], face: [0, 1] }, { project: "smari", at: [-3, 50, -21], face: [0, 1] }, { project: "anilay", at: [5, 50, -33], face: [0, 1] }
+  { project: "kartext", at: [-18, 50, 12], face: [1, 0] }, { project: "montix", at: [-12, 50, -15], face: [0, 1] }, { project: "smari", at: [-4, 50, -21], face: [0, 1] }, { project: "anilay", at: [6, 50, -32], face: [-1, 0] }
 ];
 
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
-  { project: "sorevis", villager: { feet: [-16, 49.5, 2], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
-  { project: "ayalito", villager: { feet: [16, 49.5, 9], yaw: 90 }, sign: { at: [17.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
-  { project: "anilay", villager: { feet: [2, 49.5, -33], yaw: 25 }, sign: { at: [-2, 58.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-1, 49.5, -26], yaw: 176 } },
+  { project: "sorevis", villager: { feet: [-17, 49.5, 2], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
+  { project: "ayalito", villager: { feet: [18, 50.5, 8], yaw: 90 }, sign: { at: [17.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
+  { project: "anilay", villager: { feet: [-5, 49.5, -33], yaw: 315 }, sign: { at: [-2, 58.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-1, 49.5, -26], yaw: 176 } },
   { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } }, // a stall on the northern square
-  { project: "montix", villager: { feet: [-14, 49.5, -12], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
-  { project: "ironlab", villager: { feet: [17, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
-  { project: "kartext", villager: { feet: [-8, 49.5, 16], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 }, view: { feet: [-11, 49.5, 10.5], yaw: 0, pitch: -8 } },
+  { project: "montix", villager: { feet: [-15, 49.5, -10], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
+  { project: "ironlab", villager: { feet: [18, 49.5, 2], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
+  { project: "kartext", villager: { feet: [-8, 49.5, 17], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 }, view: { feet: [-14, 49.5, 9.5], yaw: 340, pitch: -8 } },
   { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 55, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } },
   { project: "genesis", villager: { feet: [40, 55.5, -17.4], yaw: 75 }, sign: { at: [40.49, 59, -13], width: 5, height: 1, yaw: 90 }, door: { feet: [38, 55.5, -13], yaw: 270 } }
 ];
@@ -146,7 +146,7 @@ export const stationOf = (portfolio, { job, project }) => {
 // 270 east, or half way between), up: its lower edge above the ground, long: from the middle of the post to the point.
 // The lowest arrows hang at 1.875, over the head of whoever walks below them. Whoever clicks an arrow is led there.
 export const GUIDES = [
-  { at: [-3, 50, -11], arrows: [ // on the plaza, where the bridge of the spawn comes down
+  { at: [-4, 50, -13], arrows: [ // where the west street leaves the main one, before the stairs of the spawn
     { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "parkour", yaw: 90, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } },
     { to: "tntrun", yaw: 270, up: 2.3125, long: 1.9, words: { en: "TNT Run, commits", ru: "TNT Run, коммиты" } }, { to: "range", yaw: 180, up: 2.3125, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
     { to: "tower", yaw: 315, up: 1.875, long: 1.5, words: { en: "Contact", ru: "Контакты" } }, { to: "builds", yaw: 225, up: 1.875, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }
@@ -155,24 +155,24 @@ export const GUIDES = [
     { to: "mine", yaw: 90, up: 2.3125, long: 1.9, words: { en: "Cart: experience", ru: "Вагонетка: опыт" } }, { to: "forge", yaw: 270, up: 2.3125, long: 1.6, words: { en: "Skills", ru: "Навыки" } },
     { to: "commits", yaw: 135, up: 1.875, long: 1.6, words: { en: "Commits", ru: "Коммиты" } }, { to: "tntrun", yaw: 0, up: 1.875, long: 1.6, words: { en: "TNT Run", ru: "TNT Run" } }
   ] },
-  { at: [5, 50, 21], arrows: [ // beside the bench where the street from the southern stairs of the spawn meets the stairs of the tower
+  { at: [6, 50, 21], arrows: [ // beside the bench where the street from the southern stairs of the spawn meets the stairs of the tower
     { to: "tower", yaw: 45, up: 2.75, long: 1.5, words: { en: "Contact", ru: "Контакты" } }, { to: "dropper", yaw: 90, up: 2.3125, long: 1.6, words: { en: "Dropper", ru: "Дроппер" } },
     { to: "garden", yaw: 270, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }, { to: "parkour", yaw: 90, up: 1.875, long: 1.6, words: { en: "Parkour", ru: "Паркур" } }
   ] },
-  { at: [13, 50, -14], arrows: [ // where the east street comes onto the winter square, beside the gate of the mine
+  { at: [15, 50, -10], arrows: [ // where the north street meets the one to the gate of the mine
     { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
     { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "garden", yaw: 315, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } },
     { to: "spawn", yaw: 45, up: 1.875, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
   ] },
-  { at: [5, 50, -27], arrows: [ // beside the main street, between it and the tree, where the ways to the cinema, the range and the builder part
+  { at: [6, 50, -24], arrows: [ // beside the main street, between it and the tree, where the ways to the cinema, the range and the builder part
     { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } }, { to: "cinema", yaw: 120, up: 2.75, long: 1.5, words: { en: "Cinema", ru: "Кинозал" } },
     { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "spawn", yaw: 0, up: 2.3125, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
   ] },
-  { at: [-11, 50, 9], arrows: [ // on the west street, left of the western stairs of the spawn
+  { at: [-8, 50, 8], arrows: [ // on the south street beside the lift, left of the western stairs of the spawn
     { to: "parkour", yaw: 45, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } }, { to: "cinema", yaw: 180, up: 2.75, long: 1.5, words: { en: "Cinema", ru: "Кинозал" } },
     { to: "tower", yaw: 315, up: 2.3125, long: 1.5, words: { en: "Contact", ru: "Контакты" } }, { to: "mine", yaw: 225, up: 2.3125, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }
   ] },
-  { at: [17, 50, 10], arrows: [ // on the east street, before the gate of the wood
+  { at: [20, 51, 14], arrows: [ // beside the gate of the wood, facing whoever comes up
     { to: "playlist", yaw: 0, up: 2.75, long: 1.5, words: { en: "Music", ru: "Музыка" } }, { to: "mine", yaw: 180, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } },
     { to: "garden", yaw: 0, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }, { to: "tower", yaw: 90, up: 2.3125, long: 1.5, words: { en: "Contact", ru: "Контакты" } }
   ] }
@@ -192,7 +192,7 @@ export const arrowBoard = ({ at: [x, y, z] }, { yaw, up, long }) => {
 export const FLAGS = [
   { to: "mine", at: [7, 50, -13], yaw: 0, side: 1, colour: "orange", words: { en: "MINE", ru: "ШАХТА" } }, // in the north view, right of the clock
   { to: "parkour", at: [-17, 52, 10], yaw: 270, side: 1, colour: "green", words: { en: "PARKOUR", ru: "ПАРКУР" } }, // in the west view, on the wall of the garden of Sorevis
-  { to: "playlist", at: [18, 52, 11], yaw: 90, side: 1, colour: "purple", words: { en: "MUSIC", ru: "МУЗЫКА" } } // in the east view, at the gate of the wood
+  { to: "playlist", at: [20, 51, 11], yaw: 90, side: 1, colour: "purple", words: { en: "MUSIC", ru: "МУЗЫКА" } } // in the east view, at the gate of the wood
 ];
 // The cloth: how wide and high, how far over the ground it begins, how thick.
 export const FLAG = { wide: 1, high: 5.25, low: 2.5, thick: 1 / 16 };
@@ -218,7 +218,7 @@ export const TOWER = { feet: [4, 80.5, 30], yaw: 180, elytra: [0, 81, 28], butto
 
 // Twelve hidden presents: at = block of the chest, yaw = where its lock points.
 export const PRESENTS = [
-  { at: [12, 50, -30], yaw: 180 }, // behind the trunk of the tree
+  { at: [13, 50, -28], yaw: 180 }, // behind the trunk of the tree
   { at: [-29, 50, -12], yaw: 0 }, // at the far end of the long room of Sorevis
   { at: [30, 55, 17], yaw: 90 }, // in the store of the coffee machines
   { at: [4, 52, -48], yaw: 45 }, // beside the stage of the theatre
@@ -256,14 +256,14 @@ export const ANIMALS = [
   { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the dirt hut
   // The cats that do not live in the café.
   // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
-  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [5, 49.5, -12], yaw: 200, roam: 2 },
+  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [7, 49.5, -10], yaw: 200, roam: 2 },
   { kind: "cat", cat: "houses", feet: [4, 51.5, 23], yaw: 0, roam: 4 }, { kind: "cat", cat: "spawn", feet: [6, 50.5, -3], yaw: 300, roam: 4 }
 ];
 
 // The hot spring in the south-east, built by work/map/87-garden.mjs: the bamboo that tips over (one of map.dynamic()).
 export const ONSEN = { shishi: [43, 50, 25] };
 
-// The music room under the south-eastern cherry (work/map/91-records.mjs, src/features/playlist.js). box: both corners of the
+// The music room under the south-eastern cherry (work/map/88-records.mjs, src/features/playlist.js). box: both corners of the
 // house, walls and roof included, its floor at the bottom; door: the lower block of the doorway; turntable: the block of the record
 // player; name: the board with the name of the playlist, tracks: the wall with the list, sign: the name over the door
 // (at: the middle of its face, width and height in blocks, yaw it faces).
@@ -325,7 +325,7 @@ export const CINEMA = {
   feet: [-17, 50.5, -44], yaw: 90
 };
 // Every campfire and where it burns: smoke, crackle, warm hands.
-export const CAMPFIRES = [[18, 50, -22], [3, 50, 19], [-2, 53, 33]];
+export const CAMPFIRES = [[18, 50, -22], [-8, 50, 15], [-2, 53, 33]];
 
 // ---- Mini-games. They are built by work/map/70-games.mjs; their room is kept free by the files before it. ----
 // Parkour: checkpoints in order, start first, finish last (feet), and how far below them a fall counts.
@@ -353,7 +353,7 @@ export const TNTRUN = {
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks, each beside a way and never on it (work/check-props.mjs).
-export const LUCKY = [[8, 50, 10], [-9, 50, 1], [19, 50, -32], [-7, 50, -14], [10, 52, -50], [16, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
+export const LUCKY = [[8, 50, 16], [-9, 50, 1], [19, 50, -32], [-7, 50, -14], [5, 52, -54], [22, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
@@ -371,7 +371,7 @@ export const MEMORIES = {
   generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8], fence: [15, 35, 7] }, // the fence keeps feet off the cobblestone beside the lava
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-6, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
+  sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-6, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -31], roam: 3 },
   booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },

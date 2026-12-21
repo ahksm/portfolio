@@ -22,7 +22,6 @@ const patches = (weights, salt) => {
 const rock = patches({ cobblestone: 3, mossy_cobblestone: 2, andesite: 3, stone: 2, tuff: 1 }, 301);
 const wall = patches({ cobblestone: 5, mossy_cobblestone: 2, andesite: 2, stone: 1 }, 302);
 const paved = patches({ polished_andesite: 3, stone: 2, smooth_stone: 2, andesite: 1 }, 303);
-const step = patches({ stone_brick_stairs: 5, mossy_stone_brick_stairs: 2, andesite_stairs: 1 }, 305);
 const wet = patches({ andesite: 3, tuff: 2, mossy_cobblestone: 2, stone: 2, moss_block: 1 }, 307);
 
 export default function garden(map) {
@@ -73,15 +72,9 @@ function ground(map) {
 
 // ---- The way there ----
 function path(map, { column }) {
-  // The part that was there already, up from the plaza: swept in the middle.
-  for (let z = 12; z <= 25; z += 1) for (let x = 15; x <= 18; x += 1) {
-    const y = z < 16 ? 50 : 51, n = map.name(x, y, z);
-    if (!n || !/^(coarse_dirt|podzol|gravel|rooted_dirt|dirt_path)$/.test(n)) continue;
-    if (chance(x >> 1, 0, z >> 1, 313) < 0.8) map.set(x, y, z, chance(x, 1, z, 314) < 0.45 ? `${paved(x, y, z)}[warm=true]` : `${n}[warm=true]`);
-  }
-  // Stepping stones, left, right, left, with snow between them.
-  const flat = (x0, x1, z0, z1, y) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) column(x, z, y, (x + z) % 2 === 0 || chance(x, y, z, 316) < 0.3 ? `${paved(x, y, z)}[warm=true]` : chance(x, y, z, 317) < 0.5 ? "gravel" : "coarse_dirt"); };
-  const stairs = (x0, x1, z0, z1, y, up) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) column(x, z, y, `${step(x, y, z)}[facing=${up}]`); };
+  // Only the shape of the hill: its slabs, treads and kerb are laid by 89-ways.mjs.
+  const flat = (x0, x1, z0, z1, y) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) column(x, z, y, "stone"); };
+  const stairs = (x0, x1, z0, z1, y, up) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) column(x, z, y, `stone_brick_stairs[facing=${up}]`); };
   flat(17, 20, 26, 27, 51);
   stairs(19, 20, 28, 28, 52, "south"); stairs(19, 20, 29, 29, 53, "south");
   flat(19, 20, 30, 31, 53);
@@ -220,7 +213,7 @@ function pine(map) {
 function things(map, { top }) {
   const floor = (x, z) => { let y = 58; while (y > 40 && (!map.name(x, y, z) || /leaves|grass$|snow/.test(map.name(x, y, z)))) y -= 1; return y; };
   const toro = (x, z, tall = 1) => { const y = floor(x, z); map.fill([x, y + 1, z], [x, y + tall, z], "andesite_wall"); map.set(x, y + tall + 1, z, "toro_head"); };
-  for (const [x, z, tall] of [[19, 14], [16, 26], [21, 28], [24, 32], [28, 32], [31, 31], [34, 28], [34, 31], [38, 31], [38, 27], [43, 29]]) toro(x, z, tall);
+  for (const [x, z, tall] of [[15, 26], [22, 28], [31, 27], [34, 27], [38, 32], [38, 26], [43, 29]]) toro(x, z, tall);
   map.set(47, G + 2, 24, "toro_low");
   // A low bamboo fence where the garden ends.
   plan((c, x, z) => { if (/[sp]/.test(c) && z > 24 && x > 42 && around(x, z) && !map.name(x, G + 1, z)) { map.set(x, G, z, wall(x, G, z)); map.set(x, G + 1, z, "bamboo_fence"); } });

@@ -1,4 +1,4 @@
-// The music room under the south-eastern cherry (work/map/91-records.mjs). Two boards show the owner's Yandex Music playlist,
+// The music room under the south-eastern cherry (work/map/88-records.mjs). Two boards show the owner's Yandex Music playlist,
 // read from /api/playlist (worker/playlist.js), which follows it on Yandex: a track the owner adds or takes out shows up here
 // within minutes. Inside, the player of src/radio.js slides out and plays his own recordings in full (/api/music,
 // worker/music.js), in the order of that playlist; the playlist itself is a button away, on Yandex Music. The player goes on

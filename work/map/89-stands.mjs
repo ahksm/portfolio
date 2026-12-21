@@ -104,6 +104,7 @@ export default function stands(map) {
     }
     cells.forEach((elements, n) => map.define(`stand_${project}_${n}`, { textures: Object.fromEntries([...new Set(elements.flatMap((e) => Object.values(e.faces).map((f) => f.texture.slice(1))))].map((t) => [t, `block/${t}`])), elements }));
   }
+  map.fill([-18, 50, 11], [-17, 52, 13], null); // a niche in the garden wall of Sorevis for the case of Kartext, off the west street
   for (const { project, at: [x, y, z], face: [fx, fz] } of STANDS) {
     const facing = fx > 0 ? "east" : fx < 0 ? "west" : fz > 0 ? "south" : "north", [rx, rz] = [fz, -fx];
     for (let i = 0; i < 3; i += 1) for (let k = 0; k < 2; k += 1) {

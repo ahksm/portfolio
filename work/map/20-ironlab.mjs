@@ -21,7 +21,7 @@ function entrance(map, sign) {
   map.fill([22, 50, -1], [22, 51, -1], "wa_koshi[facing=west]"); map.fill([22, 50, 3], [22, 51, 3], (x, y, z) => map.name(x, y, z) ?? "wa_koshi[facing=west]");
   kanban(map, sign, { ends: false, lamp: null });
   map.set(21, 52, -2, "wa_chochin_red"); map.set(21, 53, -2, "dark_oak_slab");
-  map.set(20, 51, -1, "wa_toro"); map.set(21, 51, -1, "wa_bonsai[facing=south]");
+  map.set(21, 51, -1, "wa_bonsai[facing=south]"); // no stone lantern before it: it stood between the door and the name, and the red one hangs over the door
 }
 
 function room(map) {

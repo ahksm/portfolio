@@ -435,13 +435,14 @@ export function builder(game) {
   });
   /** The best build of the gallery stands on an empty plot; SHOWCASE when the gallery cannot be asked. */
   async function showcase() {
-    if (placed.size || state.plan) return;
+    const free = () => !placed.size && !state.plan && !game.creative?.begun;
+    if (!free()) return;
     const best = await call("/api/builds?sort=top&page=0");
     const first = best?.status === 200 ? best.data.builds[0] : null;
     const answer = first ? await call(`/api/builds/${first.id}`) : null;
-    if (answer?.status === 200 && answer.data.plan?.hand && game.creative) { if (!placed.size && !state.plan) { state.shown = answer.data.id; game.creative.load(answer.data, { quiet: true }); } return; }
+    if (answer?.status === 200 && answer.data.plan?.hand && game.creative) { if (free()) { state.shown = answer.data.id; game.creative.load(answer.data, { quiet: true }); } return; }
     const plan = (answer?.status === 200 && clean(answer.data.plan)) || SHOWCASE;
-    if (!placed.size && !state.plan) { state.shown = answer?.data?.id ?? null; show(plan, { instant: Math.hypot(player.pos.x - (cx + W / 2), player.pos.z - (cz + D / 2)) > 40 }); }
+    if (free()) { state.shown = answer?.data?.id ?? null; show(plan, { instant: Math.hypot(player.pos.x - (cx + W / 2), player.pos.z - (cz + D / 2)) > 40 }); }
   }
 
   /** An empty plot and nothing asked: what "Clear" does. */

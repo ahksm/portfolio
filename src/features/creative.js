@@ -12,7 +12,7 @@
 // Blocks go through game.builder.put(), so the world draws again only the parts it touches (world.change()).
 // The list of the 8000 kinds of blocks for this comes only when somebody is near the plot (assets/imported/hand.json,
 // world.extend()), and each kind is made ready when it is first put or shown: all of them at once took 8 s and 90 MB.
-//   game.creative: { active, ready, blocksReady(), press(button), takes(x, y, z), start(), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
+//   game.creative: { active, ready, begun, blocksReady(), press(button), takes(x, y, z), start(), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
 import { span } from "../chat.js";
 import { pick } from "../lang.js";
 import { BUILDS } from "../places.js";
@@ -399,7 +399,7 @@ export function creative(game) {
   }
 
   // ---------- On the plot or off it ----------
-  let active = false, told = false;
+  let active = false, told = false, begun = false; // begun: came to build, so nothing of the gallery is put in the way
   const onPlot = (margin) => {
     const { x, y, z } = player.pos;
     return x > cx - 0.5 - margin && x < cx + W - 0.5 + margin && z > cz - 0.5 - margin && z < cz + D - 0.5 + margin && y > cy - 1 && y < cy + H + 4;
@@ -675,6 +675,7 @@ export function creative(game) {
 
   /** On to the plot, to the first free place along its south edge: the button at the lectern (src/features/builder.js). */
   function start() {
+    begun = true;
     for (let z = D - 2; z > 0; z -= 1) for (let x = 2; x < W - 1; x += 1) {
       const [X, Y, Z] = toWorld(x, 0, z);
       if ([0, 1].some((up) => world.nameAt(X, Y + up, Z))) continue;
@@ -685,5 +686,5 @@ export function creative(game) {
   }
   // Stairs on the plot are for building, not for sitting; with Shift chairs and cushions are too (src/features/sit.js).
   const takes = (x, y, z) => active && cellAt([x, y, z]) >= 0 && (player.sneaking || /_stairs$/.test(world.nameAt(x, y, z) ?? ""));
-  game.creative = { get active() { return active; }, get ready() { return ready; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, cells, slots };
+  game.creative = { get active() { return active; }, get ready() { return ready; }, get begun() { return begun || changed; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, cells, slots };
 }

@@ -22,6 +22,7 @@ export const ABOUT = {
   ironlab: { en: "Website, CRM and bot", ru: "Сайт, CRM и бот" },
   genesis: { en: "People start from scratch", ru: "Люди начинают с нуля" },
   smari: { en: "Downloads videos from a link", ru: "Скачает видео по ссылке" },
+  invitebloom: { en: "Online invitations", ru: "Онлайн-приглашения" },
   kartext: { en: "AI for sellers, on hold", ru: "ИИ для продавцов, на паузе" },
   yours: { en: "This house is still free", ru: "Этот дом свободен" }
 };

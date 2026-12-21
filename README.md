@@ -129,6 +129,19 @@ roof of a column all over (the music room's, which its cherry would otherwise le
 stalls, are in `work/map-lib.mjs`. Coordinates come from `src/places.js`, so that the map and the features
 cannot disagree. `?festive=1` and `?festive=0` in the address show the island with and without the decorations.
 
+### The ways
+
+One paving for the whole surface: pale smooth slabs, a dark kerb on both sides, flat snow behind it. `PLAN` in
+`work/map/89-ways.mjs` lists the ways (points, a width of 5, 3 or 2 blocks, landings, steps); the kerb, the open mouths, the
+corners and the snow follow from it. To change a way, change its line there, and nothing else.
+
+- Nothing stands on the slabs or on the kerb. The build stops with `N things stand on the ways: ...` and names each thing
+  and its place: move it one block behind the kerb. Places from `src/places.js` that only the page fills (villagers, lucky
+  blocks, presents, fires) are checked by `work/check-paving.mjs`.
+- `node work/check-paving.mjs` measures the built map: what lies on the ways, the narrowest place of every way, gaps of the
+  kerb, the snow within two blocks, the farthest place from a light. It exits 1 when something is wrong; `--all` lists places.
+- `WAYS=1 node work/build-map.mjs` prints which walls are the edge of a way, `KERB=<block>` tries another stone for the kerb.
+
 ## Features
 
 A feature is a function that gets `game` (see `src/main.js`) and adds its part. The most used things:
@@ -291,7 +304,7 @@ and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `
 turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
 spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
 board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
-of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
+of these build the map and run `work/check-props.mjs` and `work/check-paving.mjs`: nothing may stand on a way or on its kerb.
 
 ## The glass cases
 

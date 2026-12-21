@@ -1,4 +1,4 @@
-// The music room under the south-eastern cherry, by the lantern path to the hot spring: a small Japanese house where the
+// The music room under the south-eastern cherry, by the way to the hot spring: a small Japanese house where the
 // playlist of the owner plays (src/features/playlist.js). Shelves of records, a record player under a round window over
 // the void, two speakers, cushions round a low table; the name of the playlist over the records, the list of its tracks
 // on the opposite wall. Its door looks onto the path.

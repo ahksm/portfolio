@@ -93,7 +93,7 @@ const AWAY = [[-15, -15, 50, 51, -31, -31], [14, 17, 50, 51, 11, 13], [18, 18, 5
 // The old mixed floors that a way touches become calm too, one stone and no patches: the porch of IronLab, the floor under the
 // noren of Sorevis and its two flower beds, the porch of the dropper, the terrace of Genesis, the floor of the range.
 // [x0, x1, z0, z1, state, y, which blocks: all of them where nothing is said]
-const FLOORS = [[18, 22, 0, 2, "polished_andesite", 49], [-23, -21, 2, 6, "polished_andesite", 49, /diorite/], [-18, -17, 0, 1, "polished_andesite", 49], [-18, -17, 7, 8, "polished_andesite", 49],
+const FLOORS = [[18, 22, 0, 2, "polished_andesite", 49], [-15, -9, 17, 17, KERB, 49, /grass_block|andesite|cobblestone|stone$|prismarine|diorite/], [-23, -21, 2, 6, "polished_andesite", 49, /diorite/], [-18, -17, 0, 1, "polished_andesite", 49], [-18, -17, 7, 8, "polished_andesite", 49],
   [-6, -4, 18, 20, "polished_andesite", 49, /diorite/], [36, 43, -18, -9, "stone_bricks[warm=true]", 55, /cracked|mossy|gravel|tuff/], [-1, 10, -55, -52, "cyan_terracotta", 51, /cracked|andesite|clay/]];
 // The edge of the pit where the steps to the dropper go down; a low fence stands on it, so that one sees the pit from the street.
 const COPING = [[-6, -6, 14, 17]];

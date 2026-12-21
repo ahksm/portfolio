@@ -240,7 +240,7 @@ export const ANIMALS = [
   { kind: "fox", feet: [32, 54.5, 24], yaw: 230, roam: 4 }, // Alice: the lawn above the hot spring
   { kind: "fox", feet: [-17, 51.63, -29], yaw: 90, roam: 4 }, // Patrick: west of the square, the chicken of the memories has the corner
   { kind: "fox", feet: [15, 52.5, -43], yaw: 180, roam: 4 }, // Spark: the snow by the igloo
-  { kind: "snow_golem", feet: [7, 49.63, -21], yaw: 330, roam: 2 }, { kind: "snow_golem", feet: [6, 51.5, -55], yaw: 180, roam: 2 }, // on the square, at the range
+  { kind: "snow_golem", feet: [-8, 49.63, -11], yaw: 330, roam: 1.5 }, { kind: "snow_golem", feet: [6, 51.5, -55], yaw: 180, roam: 2 }, // on the square, at the range
   { kind: "rabbit", feet: [48, 47.63, 4], yaw: 0, roam: 3 }, // Fluff: the meadow under the eastern houses
   { kind: "rabbit", feet: [-9, 53.5, 29], yaw: 120, roam: 4 }, // Snowflake: the grass west of the cat café
   { kind: "rabbit", feet: [18, 49.5, -33], yaw: 200, roam: 3 }, // Ears: by the wheat
@@ -253,7 +253,7 @@ export const ANIMALS = [
   { kind: "wolf_baby", feet: [1, 51.5, 38], yaw: 120, roam: 3 }, // Bobik, beside Tuzik
   { kind: "rabbit_baby", feet: [45, 47.5, 0], yaw: 30, roam: 3 }, // beside Fluff
   { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square
-  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the dirt hut
+  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 2 }, // Gary, round the corner from the dirt hut
   // The cats that do not live in the café.
   // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
   { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [8, 49.5, -13], yaw: 200, roam: 2 },
@@ -371,7 +371,7 @@ export const MEMORIES = {
   generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8], fence: [15, 35, 7] }, // the fence keeps feet off the cobblestone beside the lava
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-6, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -31], roam: 3 },
+  sheep: { feet: [19, 49.5, -27], roam: 1.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-6, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -31], roam: 3 },
   booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },

@@ -44,7 +44,7 @@ for (const { x, z, y, way, round } of slabs.values()) for (let a = -1; a <= 1; a
 const kinds = { kerb: [], curb: [], wall: [], floor: [], gate: [], water: [], gap: [] };
 for (const e of edge.values()) {
   const { x, z, y, way } = e, n = name(x, y, z), over = name(x, y + 1, z);
-  e.kind = over === KERB ? "curb" : n === KERB ? "kerb" : within(OPEN, x, z) ? "floor" : GATES.some(([a, b]) => a === x && b === z) ? "gate" : /^bubble_column|^water/.test(n ?? "") ? "water" : over && !LOOSE.test(over) ? "wall" : "gap";
+  e.kind = over === KERB ? "curb" : within(OPEN, x, z) ? "floor" : n === KERB ? "kerb" : GATES.some(([a, b]) => a === x && b === z) ? "gate" : /^bubble_column|^water/.test(n ?? "") ? "water" : over && !LOOSE.test(over) ? "wall" : "gap";
   if (e.kind === "kerb" && over && !LOOSE.test(over)) faults.push(`"${way}": ${over} stands on the kerb at ${x}, ${y + 1}, ${z}`);
   if (e.kind === "gap") faults.push(`"${way}": a gap of the kerb at ${x}, ${y}, ${z}: ${n ?? "nothing"} under ${over ?? "nothing"}`);
   kinds[e.kind].push(`${x},${z}`);
@@ -77,7 +77,7 @@ console.log(`the way to the next light, the farthest place of every way: ${[...d
 for (const [way, { d, at: k }] of dark) if (d > WALK) faults.push(`"${way}" is dark at ${k}: ${d.toFixed(1)} blocks to the next light`);
 
 // ---- Who and what the game itself puts there: nobody stands on a way, no box and no fire ----
-const people = [...HOUSES.map(({ project, villager }) => [`the villager of ${project}`, villager.feet]), ["the owner", OWNER.feet], ...ANIMALS.filter((a) => !a.roam).map((a) => [a.kind, a.feet]),
+const people = [...HOUSES.map(({ project, villager }) => [`the villager of ${project}`, villager.feet]), ["the owner", OWNER.feet], ...ANIMALS.map((a) => [`the home of a ${a.kind}`, a.feet]),
   ...LUCKY.map((p) => ["a lucky block", p]), ...PRESENTS.map((p) => ["a present", p.at]), ...CAMPFIRES.map((p) => ["a fire", p])];
 for (const [who, p] of people) {
   const x = Math.round(p[0]), z = Math.round(p[2]), c = slab(x, z) ?? edge.get(`${x},${z}`);

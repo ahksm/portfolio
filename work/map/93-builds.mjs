@@ -15,7 +15,7 @@ export default function builds(map) {
   const land = new Map(); // "x,z" -> steps to the edge
   const add = (x, z) => land.set(`${x},${z}`, 0);
   for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) add(x, z);
-  for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z)) add(x, z);
+  for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z) || !map.name(x, y - 1, z)) add(x, z); // the way to the plot (89-ways.mjs) lies there already and needs rock under it
   // How far every column is from the open air: deeper rock in the middle.
   let ring = [...land.keys()].filter((k) => { const [x, z] = k.split(",").map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !land.has(`${x + a},${z + b}`) && !map.name(x + a, y, z + b)); });
   for (let step = 1; ring.length && step < 20; step += 1) {

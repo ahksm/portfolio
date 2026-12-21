@@ -28,7 +28,7 @@ export const PLAN = [
   // From the landing under the clock to the forecourt of the club, where the way goes on through the red gate.
   { name: "main street", wide: 5, line: [[1, -13], [1, -29]] },
   { name: "forecourt of the club", boxes: [[-3, 3, -32, -30], [-3, -1, -33, -33]] },
-  { name: "north landing", boxes: [[-2, 4, -12, -10], [-2, -2, -9, -9], [4, 4, -9, -9]] },
+  { name: "north landing", boxes: [[-2, 4, -12, -11], [-3, -2, -10, -9], [4, 5, -10, -9], [-1, 3, -10, -10]] },
   // One straight line from Montix past the landing to the stair of Genesis.
   { name: "north street, west", wide: 3, line: [[-2, -7], [-12, -7]] },
   { name: "north street, east", wide: 3, line: [[4, -7], [21, -7]] },
@@ -36,11 +36,12 @@ export const PLAN = [
   { name: "door of Montix", boxes: [[-15, -14, -13, -12]] },
   // Down past Sorevis and the west bridge to Kartext and the steps of the parkour.
   { name: "west street", wide: 3, line: [[-12, -7], [-12, 0], [-14, 0], [-14, 12]] },
-  { name: "door of Sorevis", boxes: [[-19, -16, 3, 5]] },
+  { name: "door of Sorevis", boxes: [[-20, -16, 3, 5]] },
   { name: "yard of Kartext", boxes: [[-15, -11, 13, 16]] },
   // Round the south of the pavilion: past the lift and the gate of the dropper to the south stairs, and on to the east street.
   { name: "south street, west", wide: 3, line: [[-12, 11], [-4, 11]] },
   { name: "by the dropper", wide: 2, line: [[-3, 11], [-3, 17]] },
+  { name: "gate of the dropper", narrow: true, boxes: [[-4, -4, 17, 17]] }, // the steps down are one block wide themselves
   { name: "south landing", boxes: [[-3, 2, 18, 20], [3, 6, 18, 19], [-4, -4, 19, 19], [0, 2, 21, 21]] },
   { name: "by the mine exit", wide: 3, line: [[5, 14], [5, 17]] },
   { name: "south street, east", wide: 3, line: [[5, 12], [13, 12]] },
@@ -50,6 +51,7 @@ export const PLAN = [
   { name: "before the gate of the wood", boxes: [[14, 18, 12, 13], [14, 17, 11, 11]] },
   { name: "stair of Genesis", wide: 3, line: [], steps: [[22, 22, -8, -6, 50, "east"], [24, 24, -8, -6, 51, "east"], [26, 26, -8, -6, 52, "east"], [28, 28, -8, -6, 53, "east"], [31, 31, -8, -6, 54, "east"], [32, 32, -8, -6, 55, "east"]],
     boxes: [[23, 23, -8, -6, 50], [25, 25, -8, -6, 51], [27, 27, -8, -6, 52], [29, 30, -8, -6, 53], [33, 35, -8, -6, 55]] },
+  { name: "door of Genesis", y: 55, boxes: [[34, 36, -10, -9], [36, 37, -12, -10]] },
   // North to the gate of the mine, and behind the ice back to the main street.
   { name: "mine street", wide: 3, line: [[18, -9], [18, -20]] },
   { name: "gate of the mine", boxes: [[20, 20, -15, -14]] },
@@ -63,6 +65,7 @@ export const PLAN = [
   { name: "walk behind the club", wide: 3, y: 51, line: [[9, -42], [9, -51]] },
   // Down to the plot where the AI builds, past the snow house.
   { name: "to the builder", wide: 2, y: 48, line: [[12, -35], [25, -35]], steps: [[11, 11, -35, -34, 49, "west"]] },
+  { name: "before the plot", y: 48, boxes: [[24, 25, -36, -36], [24, 28, -38, -36]] },
   { name: "door of the snow house", y: 48, boxes: [[15, 17, -37, -36]] },
   { name: "cinema", wide: 2, line: [[-3, -28], [-14, -28], [-14, -42]] },
   { name: "door of the cinema", wide: 2, line: [[-15, -34], [-19, -34]] },
@@ -77,24 +80,29 @@ export const PLAN = [
     steps: [[31, 31, 29, 30, 55, "west"], [36, 36, 29, 30, 54, "west"], [37, 37, 29, 30, 53, "west"], [39, 39, 28, 29, 52, "west"], [40, 40, 28, 29, 51, "west"], [41, 41, 28, 29, 50, "west"]] }
 ];
 // Floors of houses, bridges and gates that a way runs onto: no kerb across them. [x0, x1, z0, z1]
-const OPEN = [[-2, 4, 23, 27], [19, 32, 32, 33], [18, 22, -1, 2], [-22, -20, 3, 5], [-18, -16, -16, -12], [-15, -14, -14, -14], [-16, -10, 17, 17], [-12, -12, -26, -24], [21, 21, -16, -14], [36, 40, -14, -5], [15, 17, -38, -38], [7, 11, -52, -52], [-15, -15, -42, -41], [43, 44, 26, 29], [-5, -4, 17, 20], [-19, -16, -35, -35]];
+export const OPEN = [[-2, 4, 23, 27], [19, 32, 32, 33], [18, 22, -1, 2], [-23, -21, 3, 5], [-18, -16, -16, -12], [-15, -14, -14, -14], [-16, -10, 17, 17], [-12, -12, -26, -24], [21, 21, -16, -14], [36, 40, -8, -5], [38, 43, -18, -9], [27, 48, -39, -39], [15, 17, -38, -38], [7, 11, -52, -52], [-15, -15, -42, -41], [43, 44, 26, 29], [-6, -4, 18, 20], [-5, -5, 14, 17], [-19, -16, -35, -35]];
 // The posts of a gate end the kerb on both sides on one line; the rails of the mine cross it.
-const GATES = [[-4, -33], [0, -33], [7, -37], [11, -37], [15, 15], [19, 15], [35, 28], [35, 31], [-1, 22], [3, 22]];
+export const GATES = [[-4, -33], [0, -33], [7, -37], [11, -37], [15, 15], [19, 15], [35, 28], [35, 31], [-1, 22], [3, 22]];
 // The rail of a terrace is an edge of its own.
 const RAILS = [[11, 11, -52, -41]];
 // Here the square ends a block above the way to the builder: its edge gets the curb, it is not cut back.
 const TERRACE = [[11, 20, -33, -33]];
 // What stood in the way of a way: the old steps to the wood (its street goes on at one height to the gate), the ragged foot of
 // the steps to the parkour, a hedge over the stair of Genesis. [x0, x1, y0, y1, z0, z1]
-const AWAY = [[14, 17, 50, 51, 11, 13], [18, 18, 50, 52, 11, 13], [-15, -13, 50, 50, 15, 16], [-15, -15, 50, 50, 17, 17], [22, 36, 51, 57, -9, -9, /leaves/], [22, 36, 51, 57, -5, -5, /leaves/]];
-// The floor before a house that a street touches: one stone. [x0, x1, z0, z1, state]
-const FLOORS = [[18, 22, 0, 2, "polished_andesite"]];
+const AWAY = [[-15, -15, 50, 51, -31, -31], [14, 17, 50, 51, 11, 13], [18, 18, 50, 52, 11, 13], [-15, -13, 50, 50, 15, 16], [-15, -15, 50, 50, 17, 17], [22, 36, 51, 57, -9, -9, /leaves/], [22, 36, 51, 57, -5, -5, /leaves/]];
+// The old mixed floors that a way touches become calm too, one stone and no patches: the porch of IronLab, the floor under the
+// noren of Sorevis and its two flower beds, the porch of the dropper, the terrace of Genesis, the floor of the range.
+// [x0, x1, z0, z1, state, y, which blocks: all of them where nothing is said]
+const FLOORS = [[18, 22, 0, 2, "polished_andesite", 49], [-23, -21, 2, 6, "polished_andesite", 49, /diorite/], [-18, -17, 0, 1, "polished_andesite", 49], [-18, -17, 7, 8, "polished_andesite", 49],
+  [-6, -4, 18, 20, "polished_andesite", 49, /diorite/], [36, 43, -18, -9, "stone_bricks[warm=true]", 55, /cracked|mossy|gravel|tuff/], [-1, 10, -55, -52, "cyan_terracotta", 51, /cracked|andesite|clay/]];
+// The edge of the pit where the steps to the dropper go down; a low fence stands on it, so that one sees the pit from the street.
+const COPING = [[-6, -6, 14, 17]];
 // Rooms at the height of a way: no snow is laid in them.
-const INSIDE = [[-30, -17, 1, 8], [-30, -16, -30, -13], [-30, -15, -44, -35], [21, 32, -17, -12], [18, 32, -2, 3], [-13, -8, -27, -23], [-5, 7, -5, 13], [7, 17, 15, 26], [13, 19, -44, -38]];
+const INSIDE = [[-30, -17, 1, 8], [-30, -16, -29, -13], [-30, -15, -44, -35], [21, 32, -17, -12], [18, 32, -2, 3], [-13, -8, -27, -23], [-5, 7, -5, 13], [9, 17, 16, 26], [11, 17, 15, 15], [13, 19, -44, -38]];
 // Lanterns, always behind the kerb and never before a stall or in a mouth: tall ones in pairs on the main street, low ones on the
 // other ways, a light at least every eight blocks. The fires, the lamps of the houses and the lights of the tree do the rest.
 const TALL = [[-3, 50, -15], [5, 50, -15], [-3, 50, -23], [5, 50, -23]];
-const LOW = [[-6, 50, -10], [-6, 50, -4], [8, 50, -4], [6, 50, -10], [-9, 50, -3], [-11, 50, 7], [12, 50, -3], [12, 50, 9], [8, 50, 15], [15, 50, -13], [9, 50, -22], [14, 50, -17], [6, 50, -35], [-7, 50, -25], [-11, 50, -30], [-11, 50, -36], [20, 50, -31]];
+const LOW = [[-6, 50, -10], [-6, 50, -4], [8, 50, -4], [7, 50, -10], [-9, 50, -3], [-11, 50, 7], [12, 50, -3], [12, 50, 9], [8, 50, 15], [15, 50, -13], [9, 50, -22], [14, 50, -17], [6, 50, -35], [-7, 50, -25], [-11, 50, -30], [-11, 50, -36], [20, 50, -31], [21, 49, -37]];
 
 const SIDES = ["down", "up", "north", "south", "west", "east"];
 const box = (from, to, texture) => ({ from, to, faces: Object.fromEntries(SIDES.map((side) => [side, { texture: `#${texture}` }])) });
@@ -130,6 +138,8 @@ export function cells() {
 // Earth, rock and the stones the old plaza was laid with: slabs and kerb take their place, snow covers them.
 const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|rooted_dirt|dirt_path|farmland|snow_block|moss_block|gravel|clay|mud|packed_mud|stone|andesite|polished_andesite|cobblestone|mossy_cobblestone|tuff|polished_tuff|tuff_bricks|smooth_stone|diorite|polished_diorite|granite|cyan_terracotta|(cracked_|mossy_)?stone_bricks|(polished|cobbled)_deepslate|cobbled_deepslate_slab|(cracked_)?deepslate_tiles|mud_bricks|glowstone|packed_ice|ice|stripped_spruce_(log|wood)|spruce_planks)$/;
 const EARTH = /^(grass_block|dirt|coarse_dirt|podzol|rooted_dirt|snow_block|moss_block|gravel|clay|stone|andesite|polished_andesite|cobblestone|mossy_cobblestone|tuff|granite|cyan_terracotta|cracked_stone_bricks)$/;
+// The walls of stone along a way: their lowest row takes the dark stone of the kerb, so that the line goes on along their foot.
+const MASONRY = /^((cracked_|mossy_)?stone_bricks|smooth_stone|polished_(andesite|diorite|tuff))$/;
 // What lies or grows on the ground and goes when a way comes.
 const SOFT = /^(short_grass|tall_grass|fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium|snow|white_carpet|leaf_litter|pink_petals|wheat|light)$|^ny_(tobi|stones|petals)/;
 // Things that somebody has put down: they may not stand on a slab or on the kerb.
@@ -152,7 +162,7 @@ export default function ways(map) {
 let laid = null; // for clear() below
 function lay(map) {
   for (const [x0, x1, y0, y1, z0, z1, what] of AWAY) map.fill([x0, y0, z0], [x1, y1, z1], (x, y, z) => (!what || what.test(map.name(x, y, z) ?? "") ? null : undefined));
-  for (const [x0, x1, z0, z1, state] of FLOORS) map.fill([x0, 49, z0], [x1, 49, z1], state);
+  for (const [x0, x1, z0, z1, state, y, what] of FLOORS) map.fill([x0, y, z0], [x1, y, z1], (x, h, z) => (!what || what.test(map.name(x, h, z) ?? "") ? state : undefined));
   for (const z of [16, 17]) map.set(-16, 50, z, "smooth_stone_slab"); // the parkour begins in one straight row
   const slabs = cells(), kerb = new Map(), wrong = [], count = { dug: 0, walls: new Map(), foot: 0, snow: 0 };
   const at = (x, z) => slabs.get(key(x, z));
@@ -188,17 +198,19 @@ function lay(map) {
     }
     const over = there(map, x, y + 1, z);
     if (over && over !== "rail" && !HUNG.test(over)) {
-      if (THING.test(over) && !within(RAILS, x, z)) wrong.push(`${over} at ${x}, ${y + 1}, ${z} on the kerb of "${ROUND.map(([a, b]) => at(x + a, z + b)).find(Boolean).way}"`);
+      if (MASONRY.test(over)) { map.set(x, y + 1, z, KERB); kerb.set(k, { x, z, y: y + 1, kind: "foot" }); count.foot += 1; }
+      else if (THING.test(over) && !within(RAILS, x, z)) wrong.push(`${over} at ${x}, ${y + 1}, ${z} on the kerb of "${ROUND.map(([a, b]) => at(x + a, z + b)).find(Boolean).way}"`);
       else { kerb.set(k, { x, z, y, kind: "wall" }); count.walls.set(over, [...(count.walls.get(over) ?? []), k]); }
       continue;
     }
     put(x, y, z, KERB); kerb.set(k, { x, z, y, kind: "kerb" });
   }
   if (wrong.length) throw new Error(`${wrong.length} things stand on the ways:\n  ${wrong.join("\n  ")}`);
+  for (const [x0, x1, z0, z1] of COPING) for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) if (!kerb.has(key(x, z))) { wipe(x, 50, z); put(x, 49, z, KERB); kerb.set(key(x, z), { x, z, y: 49, kind: "coping" }); map.set(x, 50, z, "dark_oak_fence"); }
 
   // ---- The snow beside it: one layer on a white ground at the height of the kerb, whatever the noise of the world would lay
   // there: the whole plaza (y 49), and two blocks to each side elsewhere. It spreads from the kerb and stops at walls. ----
-  let ring = [...kerb.values()].filter(({ kind }) => kind === "kerb");
+  let ring = [...kerb.values()].filter(({ kind }) => kind === "kerb" || kind === "coping");
   const done = new Set(ring.map(({ x, z }) => key(x, z)));
   for (let far = 1; ring.length; far += 1) {
     const next = [];

@@ -70,7 +70,7 @@ export const STANDS = [
 
 // The house of "yours" is free: it leads to the contacts.
 export const HOUSES = [
-  { project: "sorevis", villager: { feet: [-17, 49.5, 2], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
+  { project: "sorevis", villager: { feet: [-17, 49.5, 1], yaw: 270 }, sign: { at: [-18.23, 57.53, 4], width: 4.8, height: 1.8, yaw: 270 }, door: { feet: [-13.2, 49.5, 4], yaw: 90 } },
   { project: "ayalito", villager: { feet: [18, 50.5, 8], yaw: 90 }, sign: { at: [17.49, 55.5, 6], width: 5, height: 2, yaw: 90 }, door: { feet: [16, 49.5, 6], yaw: 270 } },
   { project: "anilay", villager: { feet: [-5, 49.5, -33], yaw: 315 }, sign: { at: [-2, 58.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-1, 49.5, -26], yaw: 176 } },
   { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } }, // a stall on the northern square
@@ -223,7 +223,7 @@ export const PRESENTS = [
   { at: [30, 55, 17], yaw: 90 }, // in the store of the coffee machines
   { at: [4, 52, -48], yaw: 45 }, // beside the stage of the theatre
   { at: [16, 49, -43], yaw: 0 }, // in the igloo
-  { at: [10, 52, -52], yaw: 90 }, // behind the snowballs
+  { at: [10, 52, -53], yaw: 90 }, // behind the snowballs
   { at: [20, 52, 20], yaw: 270 }, // in the hut
   { at: [39, 49, 16], yaw: 180 }, // behind the bathhouse of the hot spring, on the south-eastern slope
   { at: [10, 35, 3], yaw: 180 }, // at the station of the mine
@@ -256,7 +256,7 @@ export const ANIMALS = [
   { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the dirt hut
   // The cats that do not live in the café.
   // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
-  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [7, 49.5, -10], yaw: 200, roam: 2 },
+  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [8, 49.5, -13], yaw: 200, roam: 2 },
   { kind: "cat", cat: "houses", feet: [4, 51.5, 23], yaw: 0, roam: 4 }, { kind: "cat", cat: "spawn", feet: [6, 50.5, -3], yaw: 300, roam: 4 }
 ];
 

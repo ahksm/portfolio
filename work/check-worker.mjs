@@ -402,6 +402,10 @@ const tests = {
     { const { ask, state, painter, talk } = two({ paint: 0, talk: 65_000 }), last = talk.attachment.at;
       assert.equal((await ask({ kind: "talk", wait: 2000, messages })).status, 503); assert.deepEqual([talk.closed, painter.closed], [[1011, "silent"], null]);
       assert.equal(state.kept.get("lost"), last, "the talk line is gone, whatever the painting line does"); }
+    { // The talk line went first: the painting line dying later does not move the start of that outage.
+      const { ask, state, talk } = two({ paint: 95_000, talk: 300_000 }), last = talk.attachment.at;
+      assert.equal((await ask({ kind: "talk", wait: 2000, messages })).status, 503); assert.equal((await ask(draw)).status, 503);
+      assert.equal(state.kept.get("lost"), last); }
   },
   async "the object counts a line only while it is heard, and nobody waits for a line that has gone"() {
     const now = Date.now(), messages = [{ role: "user", content: "привет" }];

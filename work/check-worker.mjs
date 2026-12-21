@@ -329,24 +329,25 @@ const tests = {
   async "PC first: the cloud is not asked while the own model answers within its window"() {
     // The talk's numbers scaled down: the own model 600 ms alone (20 s), the cloud models 50 ms apart (4.5 s), 2 s in all (30 s).
     // The gaps are wide, so that a busy computer does not decide who is first.
+    // performance.now(), not Date.now(): the clock of a WSL computer is set back by up to a second every now and then.
     const options = { own: 600, patience: 50, limit: 2000 }, late = (text, ms) => () => quick(ms).then(() => text);
     for (const ms of [1, 60, 200]) {
       const AI = models({ qwen: says("q"), gemma: says("g") });
       assert.equal((await reply({ AI, OWN: late("Свой.", ms) }, one, options)).model, "own", `${ms} ms`);
       await quick(700); assert.deepEqual(AI.calls, [], `the own model in ${ms} ms: the cloud is not asked, not even later`);
     }
-    { const AI = models({ qwen: says("q"), gemma: says("g") }), started = Date.now();
+    { const AI = models({ qwen: says("q"), gemma: says("g") }), started = performance.now();
       assert.equal((await reply({ AI, OWN: late("Свой.", 1500) }, one, options)).line, "q", "past its window the cloud answers");
-      assert.deepEqual(AI.calls, ["qwen"]); assert(Date.now() - started >= 590, "but only after the window"); }
-    { const AI = models({ qwen: says("q"), gemma: says("g") }), started = Date.now();
-      assert.equal((await reply({ AI, OWN: async () => { throw new Error("own: no line"); } }, one, { own: 20000 })).line, "q"); assert(Date.now() - started < 1000, "no line: the cloud at once"); }
+      assert.deepEqual(AI.calls, ["qwen"]); assert(performance.now() - started >= 590, "but only after the window"); }
+    { const AI = models({ qwen: says("q"), gemma: says("g") }), started = performance.now();
+      assert.equal((await reply({ AI, OWN: async () => { throw new Error("own: no line"); } }, one, { own: 20000 })).line, "q"); assert(performance.now() - started < 1000, "no line: the cloud at once"); }
     // Through the real own() and the object: no computer on the line is a 503 at once, and the cloud answers at once.
-    { const { ctx } = lineObject(), AI = models({ qwen: says("q"), gemma: says("g") }), started = Date.now();
-      assert.equal((await reply({ AI, OWN: ownLine({ OWN_KEY: "k" }, ctx, "talk") }, one, { own: 20000 })).line, "q"); assert(Date.now() - started < 1000, "503: the cloud at once"); }
+    { const { ctx } = lineObject(), AI = models({ qwen: says("q"), gemma: says("g") }), started = performance.now();
+      assert.equal((await reply({ AI, OWN: ownLine({ OWN_KEY: "k" }, ctx, "talk") }, one, { own: 20000 })).line, "q"); assert(performance.now() - started < 1000, "503: the cloud at once"); }
     // A full queue on the computer answers null at once: the cloud at once as well.
-    { const { connect, ctx } = lineObject(), AI = models({ qwen: says("q"), gemma: says("g") }), started = Date.now();
+    { const { connect, ctx } = lineObject(), AI = models({ qwen: says("q"), gemma: says("g") }), started = performance.now();
       connect({ answer: () => null });
-      assert.equal((await reply({ AI, OWN: ownLine({ OWN_KEY: "k" }, ctx, "talk") }, one, { own: 20000 })).line, "q"); assert(Date.now() - started < 1000, "null: the cloud at once"); }
+      assert.equal((await reply({ AI, OWN: ownLine({ OWN_KEY: "k" }, ctx, "talk") }, one, { own: 20000 })).line, "q"); assert(performance.now() - started < 1000, "null: the cloud at once"); }
     // A name a visitor waits for: the own model has its 8 s, then the cloud (here scaled down); a name in the background never gets the cloud.
     { const AI = judge({ Kind_Kate: "adult" });
       assert.deepEqual(await classify({ AI, OWN: late('{"class":"ok"}', 30) }, "Kind_Kate", { own: 600, patience: 10, limit: 2000 }), { rated: "ok", by: "own", said: "ok" }); assert.equal(AI.calls.length, 0);

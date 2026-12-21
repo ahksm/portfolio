@@ -167,7 +167,7 @@ function mineEntrance(map) {
   map.set(22, 50, -12, "barrel[facing=up]"); map.set(22, 50, -17, "barrel[facing=north]");
 }
 
-// Out in the snow, away from the streets: boulders, mushrooms, small firs. Not on polished andesite: that is the paving of paths.
+// Out in the snow, away from the streets: boulders, mushrooms, small firs that keep their branches off the streets. Not on polished andesite: that is the paving of paths.
 const isLeafy = (n) => /leaves|wood$|log$|wool$|icicle|^bulb|^string|vine/.test(n);
 function scatter(map) {
   const quiet = [...HOUSES.flatMap((h) => [h.villager.feet, h.door.feet]), ...WARPS.map((w) => w.feet), SPAWN.feet, ...PRESENTS.map((p) => p.at), ...LUCKY];
@@ -178,7 +178,7 @@ function scatter(map) {
     const roofed = (h) => h < 84 && ((map.name(x, h, z) && !isLeafy(map.name(x, h, z))) || roofed(h + 1));
     if (roofed(63)) continue; // the floor of a room is no ground
     const r = chance(x, 0, z, 42);
-    if (r < 0.012) { map.fill([x, y + 1, z], [x, y + 2, z], "spruce_log"); for (const [h, w] of [[3, 2], [4, 1], [5, 1]]) disc([x, z], w + 0.3, (a, b) => { if (!map.name(a, y + h, b)) map.set(a, y + h, b, "spruce_leaves[persistent=true]"); }); map.set(x, y + 3, z, "spruce_log"); map.set(x, y + 6, z, "spruce_leaves[persistent=true]"); }
+    if (r < 0.012) { map.fill([x, y + 1, z], [x, y + 2, z], "spruce_log"); for (const [h, w] of [[3, 2], [4, 1], [5, 1]]) disc([x, z], w + 0.3, (a, b) => { if (!map.name(a, y + h, b) && !(Math.abs(a) < 21 && Math.abs(b) < 21)) map.set(a, y + h, b, "spruce_leaves[persistent=true]"); }); map.set(x, y + 3, z, "spruce_log"); map.set(x, y + 6, z, "spruce_leaves[persistent=true]"); }
     else if (r < 0.02) map.set(x, y + 1, z, "cobblestone"); else if (r < 0.026) map.set(x, y + 1, z, "mossy_cobblestone_slab"); else if (r < 0.034) map.set(x, y + 1, z, "sweet_berry_bush[age=3]"); else if (r < 0.038) map.set(x, y + 1, z, "lantern");
   }
 }

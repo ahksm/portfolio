@@ -7,7 +7,7 @@
 // src/places.js, data/watchlist.json and assets/playlist.json; the pictures of the island are renders of the game in
 // work/simple-pictures/, the fonts are in assets/fonts/ (OFL, see credits.html). work/build-site.mjs writes these files
 // into dist/; server.js makes them on every request while one works on them.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { portfolio } from "../src/portfolio.js";
@@ -265,6 +265,7 @@ export const CUTS = Object.fromEntries(["day", "night"].flatMap((time) => [
 ]));
 export const widthsOf = (name) => CUTS[name]?.widths ?? (name.endsWith("-wide") ? [1280, 1920, 2400] : name.endsWith("-close") ? [600, 900, 1200, 1800] : [480, 720, 960]);
 const PROJECT_WIDTHS = [720, 1080, 1536]; // the pictures of the projects, 3:2
+const CARD_WIDTH = 480; // the same on the cards of the stage, on a phone
 
 // The fonts of assets/fonts/: Noto Serif Display (condensed), Geist, Geist Mono, each cut into Latin and Cyrillic, so that
 // the English page never asks for the Cyrillic files.
@@ -706,7 +707,7 @@ html.on-stage .stage-loader:not([hidden]) { display: grid; place-items: center; 
 @media (max-width: 399px) {
   .gate.big { font-size: 16px; min-height: 56px; }
 }
-@media (max-width: 379px) {
+@media (max-width: 419px) { /* no room for its words beside the way to the stage; the door in the name says them right below */
   .mast .gate { padding: 8px 12px; font-size: 24px; }
   .mast .gate span:not(.block) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
@@ -757,8 +758,8 @@ function stageData(lang, { css, picture, island, resume }) {
   return {
     lang, css, say,
     projects: [
-      ...portfolio.projects.map((item) => ({ slug: item.slug, title: item.title, card: picture(shotOf(item.slug, lang), 720), places: places(item.slug) })),
-      { slug: "yours", title: of(SIGNS.yours, lang), card: island(YOURS, 720), places: [] }
+      ...portfolio.projects.map((item) => ({ slug: item.slug, title: item.title, card: picture(shotOf(item.slug, lang), 720), small: picture(shotOf(item.slug, lang), CARD_WIDTH), places: places(item.slug) })),
+      { slug: "yours", title: of(SIGNS.yours, lang), card: island(YOURS, 720), small: island(YOURS, CARD_WIDTH), places: [] }
     ],
     skills: skills(lang).map(([name, text]) => ({ name, text })),
     experience: jobs.map((job) => ({ name: of(job.company, lang), text: `${of(job.role, lang)}, ${of(job.dates, lang)}` })),
@@ -1422,7 +1423,7 @@ export async function writeSimpleSite(out, base) {
   mkdirSync(`${out}${folder}`, { recursive: true });
   for (const file of portfolio.projects.flatMap(({ slug }) => [fileOf(slug), `${fileOf(slug)}-en`])) {
     if (!pictureSource(file)) continue;
-    for (const width of PROJECT_WIDTHS) {
+    for (const width of [CARD_WIDTH, ...PROJECT_WIDTHS]) {
       await sharp(here(pictureSource(file))).resize({ width, height: width * 2 / 3, fit: "cover" }).webp({ quality: width > 1080 ? 74 : 78 }).toFile(`${out}${picture(file, width)}`);
     }
   }
@@ -1433,7 +1434,8 @@ export async function writeSimpleSite(out, base) {
   for (const [name, { from, extract }] of Object.entries(CUTS)) {
     for (const width of widthsOf(name)) await sharp(here(`work/simple-pictures/${from}.webp`)).extract(extract).resize({ width }).webp({ quality: 70 }).toFile(`${out}${island(name, width)}`);
   }
-  for (const [to, from] of [...TEXTURES.map((path) => [`${out}${tex(path)}`, here(`assets/minecraft/textures/${path}.png`)]), ...FONTS.map((name) => [`${out}${face(name)}`, here(`assets/fonts/${name}.woff2`)])]) {
+  const models = existsSync(here("assets/stage")) ? readdirSync(here("assets/stage")) : [];
+  for (const [to, from] of [...models.map((name) => [`${out}${base}/stage/${name}`, here(`assets/stage/${name}`)]), ...TEXTURES.map((path) => [`${out}${tex(path)}`, here(`assets/minecraft/textures/${path}.png`)]), ...FONTS.map((name) => [`${out}${face(name)}`, here(`assets/fonts/${name}.woff2`)])]) {
     if (existsSync(to)) continue;
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);

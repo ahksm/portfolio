@@ -45,7 +45,7 @@ const DRIFT = 0.075; // places a second the helix winds by itself
 // What fits into this window: on a computer he takes seven tenths of the height, on a phone he must fit its width.
 function viewOf(width, height) {
   const wide = width / height, narrow = wide < 0.85, tall = Math.max(5.9, 3.35 / (0.86 * wide));
-  return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.35 : 3.05, rise: narrow ? 1.24 : 0.88, step: 98 * Math.PI / 180, front: narrow ? -1.6 : -1.15, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
+  return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.15 : 3.05, rise: narrow ? 1.09 : 0.88, step: 98 * Math.PI / 180, front: narrow ? -1.6 : -1.15, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
 }
 
 export async function makeStage({ root, data, say, lang, calm, phone, progress, onList, onPage, onFail }) {
@@ -104,12 +104,12 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     dress();
   }
   function turnColours() { blendInto(was, live, live, 0); mixed = calm ? 1 : 0; }
+  const bars = [...document.querySelectorAll('meta[name="theme-color"]')].map((node) => [node, node.content]); // the browser's own bar on a phone
   // The page's own colours follow: the words turn into the opposite of what is behind them, or into the ink.
   function dress() {
     const now = zeroAim ? section.zero : section.palette;
     root.style.setProperty("--st-paper", now.paper); root.style.setProperty("--st-ink", now.ink); root.dataset.blend = now.blend; root.classList.toggle("zero", Boolean(zeroAim));
-    const back = zeroAim ? section.palette : section.zero; root.style.setProperty("--st-other", back.paper);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", now.paper);
+    for (const [node] of bars) node.content = now.paper;
   }
   const smooth = (k) => k * k * (3 - 2 * k);
   function colours(dt) {
@@ -128,15 +128,18 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (section?.id === id && !entrance) { if (place !== null) input.jump(place); return; }
     const turn = ++going;
     if (write) address.write(id);
-    root.dataset.words = "out"; chip.hidden = true; stage.hover = null;
+    if (section) root.dataset.words = "out"; // at the very first there is nothing to take away: all of them come together
+    chip.hidden = true; stage.hover = null;
     const was = made, wasId = section?.id;
     was?.leave(); if (was) leaving = [...leaving.filter((one) => one.made !== was), { made: was, left: LEAVE }];
-    const [next] = await Promise.all([bring(id), was ? new Promise((done) => { setTimeout(done, LEAVE * 500); }) : null]);
+    // A section that cannot be fetched (the line is down, or the site was published anew meanwhile) is still in the page.
+    const [next] = await Promise.all([bring(id).catch((error) => { console.warn(error); return null; }), was ? new Promise((done) => { setTimeout(done, LEAVE * 500); }) : null]);
     if (turn !== going) return;
+    if (!next) { if (!section) throw new Error(`no section ${id}`); onPage(id); return; }
     if (!section) { section = next.module; recolour(section); blendInto(live, dayRead, nightRead, 0); } else { recolour(next.module); section = next.module; dress(); }
     made = next.made; leaving = leaving.filter((one) => one.made !== made); if (made.group) world.add(made.group); root.dataset.section = id;
     input.jump(place ?? -0.16); // it drifts to the front while one looks
-    detail(null); words.show(id, section.words(stage), (i) => { wake(); if (made.current === i && Math.abs(input.turn.aim - input.turn.at) < 0.3) made.openCurrent(i); else made.go(i); });
+    detail(null); words.show(id, section.words(stage), (i) => { wake(); if (made.current === i) made.openCurrent(i); else made.go(i); });
     if (entrance) return;
     figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.2 });
     made.enter();
@@ -195,7 +198,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (n) { event.preventDefault(); input.step(n); wake(); }
     else if (event.key === "Enter" && (event.target === document.body || event.target === root) && made) made.openCurrent(made.current);
   }
-  addEventListener("keydown", keys);
+  addEventListener("keydown", keys); root.addEventListener("wheel", () => wake(), { passive: true });
 
   // ---------- A portrait of the house for the sheet ----------
   async function photo(slug) {
@@ -223,7 +226,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     light(palette);
     made?.pose(weight, palette, time); for (const one of leaving) if (one.made !== made) one.made.pose(weight, palette, time);
     const lit = (made?.glows() ?? []).filter(({ power }) => power > 0.02).sort((a, b) => b.power - a.power), { uGlow, uGlowColour } = figure.uniforms;
-    for (let i = 0; i < 3; i += 1) { if (lit[i]) { uGlow.value[i].set(lit[i].at.x, lit[i].at.y, lit[i].at.z, lit[i].power * palette.glow * 1.5); uGlowColour.value[i].copy(lit[i].colour); } else uGlow.value[i].set(0, 0, 9, 0); }
+    for (let i = 0; i < 3; i += 1) { if (lit[i]) { uGlow.value[i].set(lit[i].at.x, lit[i].at.y, lit[i].at.z, lit[i].power * palette.glow * 2.2); uGlowColour.value[i].copy(lit[i].colour); } else uGlow.value[i].set(0, 0, 9, 0); }
     snow.uniforms.uFlake.value = palette.flake; snow.uniforms.uShare.value = palette.flakes;
     figure.castShadow(renderer);
     renderer.setRenderTarget(target); renderer.render(scene, camera);
@@ -269,6 +272,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     // Nothing has been touched for a while: every second frame is enough for a slow sway.
     const still = input.idle > 6000 && !burst && !peekAim && !over && Math.abs(input.turn.speed) < 0.12;
     skip = still && !skip; if (skip) return;
+    if (calm && input.idle > 1500 && !burst && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
     const dt = (now - last) / 1000; last = now;
     if (dt > 0.0001) frame(Math.min(dt, 0.05));
     // Slow on this machine: fewer pixels, step by step.
@@ -308,10 +312,11 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
       wake();
       if (start.project) setTimeout(() => showProject(start.project), calm ? 0 : 1000);
     },
-    show(yes) { root.hidden = !yes; if (yes) { size(); wake(); } else { hideSheet(); running = false; } },
+    show(yes) { root.hidden = !yes; if (yes) { size(); dress(); wake(); } else { hideSheet(); running = false; for (const [node, was] of bars) node.content = was; } },
     follow: () => { const to = address.read(); if (to.page) return false; if (to.section !== section.id) go(to.section, { write: false }); if (to.project) showProject(to.project); return true; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio, level, programs: renderer.info.programs.length, textures: renderer.info.memory.textures }),
     // For choosing colours by eye: other colours for this section, by day and without weight.
-    paint: (day, night) => { if (day) dayRead = read(day); if (night) nightRead = read(night); wake(); }, frame
+    paint: (day, night) => { if (day) dayRead = read(day); if (night) nightRead = read(night); wake(); },
+    freeze: (yes) => { running = !yes; if (!yes) wake(); }, frame // for measuring: frames only when they are asked for
   };
 }

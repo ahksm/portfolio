@@ -22,7 +22,7 @@
 .st-time { left: calc(var(--st-pad) + 140px); top: var(--st-pad); margin: 0; line-height: 17px; opacity: .55; }
 .st-time b { font-weight: 600; }
 .st-nav { right: calc(var(--st-pad) + 142px); top: var(--st-pad); display: flex; gap: clamp(14px, 1.7vw, 28px); line-height: 17px; }
-.st-nav a { position: relative; opacity: .55; }
+.st-nav a { position: relative; opacity: .62; }
 .st-nav a::before { content: ""; position: absolute; inset: -14px -8px; }
 .st-nav a:hover, .st-nav a[aria-current] { opacity: 1; }
 .st-nav a[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 4px); }
@@ -35,7 +35,7 @@
 .st-items { position: absolute; right: clamp(var(--st-pad), 6.9vw, 132px); top: 50%; transform: translateY(-50%); width: 132px; }
 .st-items[hidden] { display: none; }
 .st-items ol { margin: 0; padding: 0; list-style: none; }
-.st-items button { position: relative; display: block; width: 100%; padding: 4px 0; text-align: left; line-height: 16px; opacity: .5; white-space: nowrap; }
+.st-items button { position: relative; display: block; width: 100%; padding: 4px 0; text-align: left; line-height: 16px; opacity: .58; white-space: nowrap; }
 .st-items li button:hover { opacity: 1; }
 .st-items li button::before { content: ""; position: absolute; left: -15px; top: 8px; width: 6px; height: 8px; background: currentColor; clip-path: polygon(0 0, 33% 0, 33% 25%, 66% 25%, 66% 37%, 100% 37%, 100% 63%, 66% 63%, 66% 75%, 33% 75%, 33% 100%, 0 100%); opacity: 0; transform: translateX(-5px); transition: opacity .2s, transform .25s var(--ease); }
 .st-items button[aria-current] { opacity: 1; }
@@ -43,7 +43,7 @@
 .st-items .st-more { display: none; }
 .st-foot { left: var(--st-pad); bottom: var(--st-pad); display: flex; gap: 22px; line-height: 17px; }
 .st-foot p { margin: 0; opacity: .55; }
-.st-foot a { position: relative; opacity: .55; }
+.st-foot a { position: relative; opacity: .62; }
 .st-foot a::before { content: ""; position: absolute; inset: -14px -9px; }
 .st-foot a:hover { opacity: 1; }
 .st .st-zero { right: var(--st-pad); bottom: calc(var(--st-pad) - 4px); display: flex; align-items: center; gap: 12px; padding: 4px 0; }

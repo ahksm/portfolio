@@ -9,7 +9,8 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0
 const FRAGMENT = /* glsl */`
 uniform sampler2D uPicture;
 uniform vec3 uField, uTop, uFoot;
-uniform float uVeil, uRim, uOpen, uCell, uRound;
+uniform vec2 uVeil; // how thick, and from where to the edge
+uniform float uRim, uOpen, uCell, uRound;
 uniform vec2 uSize;
 varying vec2 vUv;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -31,7 +32,7 @@ void main() {
     colour = sum / weight;
   }
   // Mist of the background's own colour at both edges, so that the small words there can be read over whatever passes.
-  colour = mix(colour, from.y > 0.0 ? uTop : uFoot, uVeil * smoothstep(0.62, 0.94, abs(from.y) * 2.0));
+  colour = mix(colour, from.y > 0.0 ? uTop : uFoot, uVeil.x * smoothstep(uVeil.y, 0.96, abs(from.y) * 2.0));
   if (uOpen < 1.0) { // the field of the loader leaves in squares, from the middle outwards
     vec2 cell = floor(gl_FragCoord.xy / uCell), middle = floor(uSize * 0.5 / uCell);
     float far = length((cell - middle) * uCell) / length(uSize * 0.5), edge = uOpen * 1.5 - far - hash(cell) * 0.42;
@@ -43,7 +44,7 @@ void main() {
 }`;
 
 export function makePost({ phone }) {
-  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? 0.66 : 0.16 }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
+  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? new THREE.Vector2(0.86, 0.6) : new THREE.Vector2(0.62, 0.8) }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const material = new THREE.ShaderMaterial({ name: "post", vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { TAPS: phone ? 10 : 20 }, depthTest: false, depthWrite: false });
@@ -62,11 +63,11 @@ export function makePost({ phone }) {
     },
     // rect: [x, y, width, height] in the pixels of the canvas, y from below
     drawSmall(renderer, rect, round, scale) {
-      const open = uniforms.uOpen.value, veil = uniforms.uVeil.value;
-      uniforms.uPicture.value = small.texture; uniforms.uSize.value.set(rect[2], rect[3]); uniforms.uRound.value = round; uniforms.uOpen.value = 1; uniforms.uVeil.value = 0;
+      const open = uniforms.uOpen.value, veil = uniforms.uVeil.value.x;
+      uniforms.uPicture.value = small.texture; uniforms.uSize.value.set(rect[2], rect[3]); uniforms.uRound.value = round; uniforms.uOpen.value = 1; uniforms.uVeil.value.x = 0;
       renderer.setRenderTarget(null); renderer.setViewport(...rect.map((v) => v / scale)); renderer.autoClear = false;
       renderer.render(scene, camera);
-      renderer.autoClear = true; uniforms.uOpen.value = open; uniforms.uVeil.value = veil;
+      renderer.autoClear = true; uniforms.uOpen.value = open; uniforms.uVeil.value.x = veil;
     },
     dispose() { geometry.dispose(); material.dispose(); picture.dispose(); small?.dispose(); }
   };

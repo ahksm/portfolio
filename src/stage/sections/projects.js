@@ -31,7 +31,7 @@ export default {
     const sheet = cardSheet(view.radius), helix = makeHelix({ slots: count, view });
     const bump = [0, 0.24, -0.2, 0.12, -0.26, 0.28, -0.1, 0.2, -0.18, 0.06]; // not all at one height, or it looks like a screw
     const cards = data.projects.map((project, i) => {
-      const card = makeCard(sheet, project.card, { aniso: stage.phone ? 2 : 8 });
+      const card = makeCard(sheet, stage.phone ? project.small : project.card, { aniso: stage.phone ? 2 : 8 });
       const one = helix.add({ mesh: card.mesh, at: i, up: bump[i % bump.length], card, project, kind: "card", scale: view.cardScale });
       card.mesh.userData.thing = one;
       return one;

@@ -115,7 +115,7 @@ vec4 lit(Look look, vec3 skin) {
   for (int i = 0; i < 3; i++) {
     vec3 to = uGlow[i].xyz - vAt; float far = length(to); to /= far;
     float falls = uGlow[i].w * clamp((dot(n, to) + 0.25) / 1.25, 0.0, 1.0) / (0.35 + far * far * 0.5);
-    c += uGlowColour[i] * falls * air * (base * 1.5 + 0.055 + 0.12 * rim);
+    c += uGlowColour[i] * falls * air * (base * 1.6 + 0.1 + 0.16 * rim);
   }
   vec3 mirror = reflect(-v, n);
   c = mix(c, c * 0.8 + around(mirror) * (0.04 + 0.5 * rim), gloss);

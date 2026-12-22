@@ -2,10 +2,11 @@
 // AI assistants and link previews will read and what a visitor gets: the HTML is well formed, every address leads to a
 // file, JSON-LD parses, the English page has no Cyrillic, every way into the game leads to a place the game knows and
 // wears its pixel font, the first screen is light, robots.txt lets the AI crawlers in; and, where Playwright is found, that
-// no width from 320 to 2560 px gets a page wider than the window.
+// no width from 320 to 2560 px gets a page wider than the window, and that the stage over it (src/stage/) comes up, keeps
+// its words inside the window and off each other, opens every address, and gives the page back to whoever wants the list.
 // usage: node work/check-simple.mjs [folder]. Playwright: the package playwright-core or playwright of the project, or of
 // the folder in PLAYWRIGHT; a browser of its own or the one in CHROMIUM.
-import { createReadStream, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { createReadStream, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -105,11 +106,13 @@ async function layout() {
       for (const width of [320, 360, 390, 414, 600, 768, 820, 1024, 1280, 1440, 1920, 2560]) {
         const phone = width < 1000;
         const context = await browser.newContext({ viewport: { width, height: phone ? 800 : 1000 }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+        await context.addInitScript(() => localStorage.setItem("simpleView", "list")); // the page itself, not the stage over it
         const page = await context.newPage();
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
         await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort()); // pictures of other sites play no part here
         await page.goto(`http://127.0.0.1:${server.address().port}${path}`, { waitUntil: "load" });
+        if (await page.evaluate(() => document.documentElement.classList.contains("on-stage") || !document.querySelector("main").offsetHeight)) fail(`${path} at ${width}px`, "the list was chosen and the page is not there");
         const wide = await page.evaluate(() => {
           const window = document.documentElement.clientWidth, offenders = [];
           for (const element of document.querySelectorAll("body *")) {
@@ -126,9 +129,68 @@ async function layout() {
         await context.close();
       }
     }
+    await stages(browser, `http://127.0.0.1:${server.address().port}`);
     await browser.close();
   }
   server.close();
+}
+
+// The stage in a browser. window.stageForce lets it run without a graphics card, slowly.
+async function stages(browser, site) {
+  const open = async (path, { width = 1440, height = 900, ...more } = {}, list = false) => {
+    const phone = width < 700, context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, ...more }), page = await context.newPage(), errors = [];
+    await context.addInitScript((stored) => { window.stageForce = true; sessionStorage.setItem("stageSeen", "1"); if (stored && !localStorage.getItem("simpleView")) localStorage.setItem("simpleView", stored); }, list ? "list" : null);
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+    await page.goto(`${site}${path}`, { waitUntil: "load" });
+    return { page, context, errors, up: () => page.waitForFunction(() => document.querySelector("#stage").dataset.words === "in", null, { timeout: 60000 }).then(() => true, () => false) };
+  };
+  const covered = (page) => page.evaluate(() => document.documentElement.classList.contains("on-stage"));
+  { // the page as it is for less motion; and is there anything here to draw the stage with
+    const { page, context } = await open("/simple/", { reducedMotion: "reduce" });
+    if (await covered(page) || !await page.evaluate(() => document.querySelector("main").offsetHeight)) fail("/simple/", "the stage covers the page although less motion is wanted");
+    const gl = await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")));
+    await context.close();
+    if (!gl) { console.log("stage not checked: this browser has no WebGL2"); return; }
+  }
+  for (const path of ["/simple/", "/en/simple/"]) {
+    for (const [width, height] of [[320, 568], [360, 740], [430, 932], [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300], [844, 390]]) {
+      const where = `the stage of ${path} at ${width}x${height}`, { page, context, errors, up } = await open(path, { width, height });
+      if (!await up()) { fail(where, `did not come up: ${errors.join(" ")}`); await context.close(); continue; }
+      await page.waitForTimeout(1200);
+      const wrong = await page.evaluate(() => {
+        const seen = [...document.querySelectorAll(".st-mark, .st-time, .st-nav, .st-play, .st-strip, .st-items ol, .st-items .st-more, .st-foot, .st-zero")].filter((node) => node.offsetWidth && getComputedStyle(node).visibility !== "hidden").map((node) => [node.className || "list", node.getBoundingClientRect()]), out = [];
+        for (const [name, box] of seen) if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) out.push(`${name} leaves the window`);
+        for (const [i, [name, a]] of seen.entries()) for (const [other, b] of seen.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${name} lies on ${other}`);
+        const links = [...document.querySelectorAll(".st-nav a")].map((link) => [link.textContent, link.getBoundingClientRect(), link.closest("nav").getBoundingClientRect()]);
+        links.forEach(([name, box, nav], i) => { if (box.height > 24 || box.right > nav.right + 0.5 || (i && box.left < links[i - 1][1].right + 3)) out.push(`"${name}" of the sections has no room`); });
+        return out;
+      });
+      for (const problem of [...wrong, ...errors.map((error) => `script: ${error}`)]) fail(where, problem);
+      await context.close();
+    }
+  }
+  // Addresses, keys, the sheet of a project, the way to the list and back.
+  const { page, context, errors, up } = await open("/simple/#genesis");
+  const at = () => page.evaluate(() => ({ hash: location.hash, sheet: document.querySelector(".st-sheet:not([hidden]) h2")?.textContent ?? null, section: document.querySelector("#stage").dataset.section, focus: document.activeElement?.className ?? "" }));
+  const expect = async (what, test) => { for (let i = 0; i < 60; i += 1) { if (test(await at())) return; await page.waitForTimeout(100); } fail("the stage", `${what}: ${JSON.stringify(await at())}`); };
+  if (!await up()) fail("the stage", "did not come up at #genesis");
+  else {
+    await expect("#genesis opens its sheet", ({ sheet }) => sheet === "Genesis");
+    await page.keyboard.press("ArrowRight"); await expect("the next project", ({ sheet, hash }) => sheet && sheet !== "Genesis" && hash !== "#genesis");
+    await page.keyboard.press("Escape"); await expect("Esc closes the sheet", ({ sheet }) => sheet === null);
+    for (const id of ["skills", "experience", "about", "contact"]) { await page.click(`.st-nav a[href="#${id}"]`); await expect(`#${id}`, ({ hash, section }) => hash === `#${id}` && section === id); await page.waitForTimeout(500); }
+    await page.goBack(); await expect("back to #about", ({ section }) => section === "about");
+    await page.goForward(); await expect("forward to #contact", ({ section }) => section === "contact");
+    await page.click('.st-nav a[href="#projects"]'); await expect("#projects", ({ section }) => section === "projects"); await page.waitForTimeout(600);
+    await page.evaluate(() => document.querySelectorAll(".st-items li button")[3].focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(1500); await page.keyboard.press("Enter");
+    await expect("the row pressed twice opens its project", ({ sheet, focus }) => sheet !== null && /st-|^$/.test(focus)); await page.keyboard.press("Escape"); await expect("and closes", ({ sheet }) => sheet === null);
+    await page.click(".st-list"); if (await covered(page) || await page.evaluate(() => localStorage.getItem("simpleView")) !== "list") fail("the stage", `"As a list" does not give the page`);
+    await page.reload(); if (await covered(page)) fail("the stage", "the choice of the list is forgotten");
+    await page.click(".to-stage"); if (!await up() || !await covered(page)) fail("the stage", "no way back from the list");
+  }
+  for (const error of errors) fail("the stage", `script: ${error}`);
+  await context.close();
 }
 
 // The list itself, which the owner edits by hand: one title per line, known values, watching, then planned, then watched.
@@ -209,17 +271,12 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
     if (+tag > level + 1) fail(name, `<h${tag}> after <h${level}>`);
     level = +tag;
   }
-  // The colours of :root are set nowhere else: the hero once named its width --text, and its buttons lost their borders. Only
-  // "Zero gravity" (html.zero) sets them again, and then every one that the dark scheme of :root sets but --sky, which goes
-  // with the picture of the island: a scheme, not a slip.
+  // The colours of :root are set nowhere else: the hero once named its width --text, and its buttons lost their borders.
   const css = (/<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
   const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), [...body.matchAll(/(--[\w-]+)\s*:/g)].map(([, prop]) => prop)]);
   const palette = new Set(blocks.filter(([selector]) => selector === ":root").flatMap(([, props]) => props));
   if (!palette.has("--ink") || !palette.has("--paper")) fail(name, "no colours in :root");
-  const ZERO = "html.zero";
-  for (const [selector, props] of blocks) if (selector !== ":root" && selector !== ZERO) for (const prop of props) if (palette.has(prop)) fail(name, `"${selector}" sets ${prop}, a colour of :root`);
-  const scheme = blocks.filter(([selector]) => selector === ":root").at(-1)?.[1] ?? [];
-  for (const [selector, props] of blocks) if (selector === ZERO) for (const prop of scheme) if (prop !== "--sky" && !props.includes(prop)) fail(name, `"${ZERO}" leaves ${prop} as it was`);
+  for (const [selector, props] of blocks) if (selector !== ":root") for (const prop of props) if (palette.has(prop)) fail(name, `"${selector}" sets ${prop}, a colour of :root`);
   // The first screen, compressed as it is sent: the page, the fonts this language can ask for (the game's pixel font too),
   // the biggest picture of the door in the name and the block of grass.
   const preload = /<link rel="preload" href="([^"]+)" as="font"/.exec(html)?.[1] ?? "";
@@ -235,6 +292,26 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
     const weight = gzipSync(html).length + faces.reduce((sum, href) => sum + size(href), 0) + biggest + size(grass);
     if (weight > 300 * 1024) fail(name, `the first screen weighs ${Math.round(weight / 1024)} KB`);
     weights.push(`${name} ${Math.round(weight / 1024)} KB (page ${Math.round(gzipSync(html).length / 1024)} KB gzip)`);
+  }
+  // The stage over the page (src/stage/). Without it the page is whole: nothing in the served HTML hides it, only a script does.
+  if (/<html[^>]*class=/.test(html) || !/\.to-stage\[hidden\], \.stage-loader \{ display: none; \}/.test(css)) fail(name, "the page is hidden or the loader shown before any script has run");
+  if (!/<button type="button" class="to-stage"[^>]*hidden>/.test(html)) fail(name, "no hidden button of the way to the stage");
+  if (!/onerror="document\.documentElement\.classList\.remove\('on-stage'\)"/.test(html) || !html.includes("prefers-reduced-motion: reduce") || !html.includes("saveData")) fail(name, "the page does not come back when the stage cannot run or is not wanted");
+  const stage = JSON.parse(/<script type="application\/json" id="stage-data">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "null");
+  if (!stage) fail(name, "no data of the stage");
+  else {
+    for (const id of ["projects", "skills", "experience", "about", "contact"]) if (!html.includes(`id="${id}"`) || !stage.say.sections[id] || !stage[id]?.length) fail(name, `the stage or the page has no #${id}`);
+    for (const { slug } of [...portfolio.projects, { slug: "yours" }]) if (!stage.projects.some((item) => item.slug === slug) || !html.includes(`id="${slug}"`)) fail(name, `no ${slug} on the stage or in the page`);
+    // Everything it loads: the code, the models of the houses, a card for every project. Compressed as it is sent.
+    const file = (href) => { if (!exists(href)) { fail(name, `${href} is missing`); return 0; } const bytes = readFileSync(`${out}${href}`); return /\.(js|css)$/.test(href) ? gzipSync(bytes).length : bytes.length; };
+    const code = readdirSync(`${out}/simple/stage`).map((item) => `/simple/stage/${item}`), models = readdirSync(`${out}${base}/stage`).map((item) => `${base}/stage/${item}`);
+    const places = [...new Set(stage.projects.flatMap((item) => item.places.map(({ src }) => src)))]; for (const src of places) file(src);
+    const sum = (list) => Math.round(list.reduce((all, href) => all + file(href), 0) / 1024), both = sum([...code, stage.css, ...models]) - sum([stage.css]);
+    const wide = both + sum(stage.projects.map(({ card }) => card)), narrow = both + sum(stage.projects.map(({ small }) => small)), boot = html.match(/src="(\/simple\/stage\/boot-[^"]+)"/)?.[1];
+    if (!boot || file(boot) > 5 * 1024) fail(name, "the boot of the stage is missing or no longer small");
+    if (wide > 1200) fail(name, `the stage weighs ${wide} KB`);
+    if (narrow > wide * 0.85) fail(name, `the stage on a phone weighs ${narrow} KB, hardly less than ${wide} KB`);
+    weights.push(`its stage ${wide} KB, on a phone ${narrow} KB`);
   }
   // Not a letter of Cyrillic on the English page: not in the text, the alt texts, the JSON-LD or the script's words.
   if (lang === "en") {
@@ -260,6 +337,7 @@ for (const name of [...RENDERS, ...Object.keys(CUTS)]) {
 for (const name of FONTS) if (!existsSync(`assets/fonts/${name}.woff2`)) fail("assets/fonts", `${name}.woff2 is missing`);
 // The fonts' licences are named where the site names its authors.
 const credits = readFileSync("credits.html", "utf8");
+for (const lang of ["en", "ru"]) if (!/6g-studio\.com[\s\S]{0,200}Evan Fasquelle/.test(new RegExp(`<main lang="${lang}"[\\s\\S]*?</main>`).exec(credits)?.[0] ?? "")) fail("credits.html", `the ${lang} part does not name whose idea the stage is`);
 for (const [font, file] of [["Noto Serif Display", "NotoSerifDisplay-OFL.txt"], ["Geist", "Geist-OFL.txt"]]) {
   if (!credits.includes(font) || !credits.includes(`/assets/licenses/${file}`) || !existsSync(`assets/licenses/${file}`)) fail("credits.html", `no licence of ${font}`);
 }

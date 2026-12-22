@@ -237,4 +237,17 @@
   .st-nav { gap: 12px; right: calc(var(--st-pad) + 134px); }
   .st-legend li:not(:last-child) { display: none; }
 }
+/* On a big screen one sits further away: the small words grow, he is large there anyway. */
+@media (min-width: 1700px) and (min-height: 860px) {
+  .st { font-size: 14.5px; }
+  .st-mark { font-size: 17px; } .st-time { left: calc(var(--st-pad) + 154px); }
+  .st-items { width: 150px; } .st-items button { line-height: 18px; } .st-items li button::before { top: 9px; }
+  .st-chip:not(.pixel) { font-size: 13px; }
+}
+@media (min-width: 2300px) and (min-height: 1100px) {
+  .st { font-size: 17px; }
+  .st-mark { font-size: 19px; } .st-time { left: calc(var(--st-pad) + 168px); }
+  .st-items { width: 172px; } .st-items button { line-height: 21px; } .st-items li button::before { top: 11px; }
+  .st-chip:not(.pixel) { font-size: 15px; }
+}
 @media (prefers-reduced-motion: reduce) { .st *, .st { transition-duration: .01ms !important; transition-delay: 0s !important; } }

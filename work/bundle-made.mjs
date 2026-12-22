@@ -167,6 +167,7 @@ for (const colour of ["", ...COLOURS]) {
   const sheet = `entity/shulker/shulker${colour && `_${colour}`}`, here = { flip: [1, -1, -1], at: [8, 24, 8] };
   await make(`${colour && `${colour}_`}shulker_box`, [
     cuboid(sheet, { uv: [0, 28], at: [-8, 16, -8], size: [16, 8, 16], only: ["up", ...AROUND], cut: [0, 4] }, here), // upside down: its "up" is the floor
+    cuboid(sheet, { uv: [0, 28], at: [-8, 16, -8], size: [16, 8, 16], grow: -0.04, only: AROUND, cut: [3, 8] }, here), // seen through the notches of the lid
     cuboid(sheet, { uv: [0, 0], at: [-8, 8, -8], size: [16, 12, 16], only: ["down", ...AROUND] }, here)
   ], [[0, 0, 0, 16, 16, 16]]);
 }

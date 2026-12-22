@@ -130,7 +130,7 @@ function spyglass() {
   return geometry;
 }
 
-const CELL = 96, ROW = 4; // the pictures for the slots: their size, and how many in a row are drawn at once
+const CELL = 96, ROW = 8, ROWS = 3; // the pictures for the slots: their size, and how many are drawn at once
 /**
  * renderer, world, materials (of the blocks), texturesBase: as elsewhere. Returns {
  *   know(hand): what assets/imported/hand.json says of the blocks,
@@ -148,10 +148,10 @@ export function createItems({ renderer, world, materials, texturesBase }) {
   async function pictureOf(path, tint) {
     flats ??= packedTiles(texturesBase, "flat").catch((error) => { flats = null; throw error; });
     const tiles = Object.keys(looks).length ? (await flats)(path) : null, canvas = document.createElement("canvas");
-    if (tiles) { canvas.width = canvas.height = PX; canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(tiles[0]), PX, PX), 0, 0); } else {
+    if (tiles) { canvas.width = canvas.height = PX; canvas.getContext("2d", { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(tiles[0]), PX, PX), 0, 0); } else {
       const image = await new THREE.ImageLoader().loadAsync(`${texturesBase}/${path}.png`);
       canvas.width = canvas.height = image.width;
-      canvas.getContext("2d").drawImage(image, 0, 0, image.width, image.width, 0, 0, image.width, image.width);
+      canvas.getContext("2d", { willReadFrequently: true }).drawImage(image, 0, 0, image.width, image.width, 0, 0, image.width, image.width);
     }
     if (tint !== undefined) {
       const context = canvas.getContext("2d"), pixels = context.getImageData(0, 0, canvas.width, canvas.width), { data } = pixels;
@@ -181,10 +181,14 @@ export function createItems({ renderer, world, materials, texturesBase }) {
     if (!state || !world.knows(state)) return null;
     // As it stands in the world, no larger than a block, and with its middle in the middle.
     const parts = world.shape(state), box = new THREE.Box3();
-    for (const { geometry } of parts) { geometry.computeBoundingBox(); box.union(geometry.boundingBox); }
+    for (const { geometry } of parts) {
+      geometry.computeBoundingBox(); box.union(geometry.boundingBox);
+      const { normal } = geometry.attributes; // a plant is two crossed planes, which no lamp shines on: lit like the top of a block
+      for (let i = 0; i < normal.count; i += 1) if (Math.abs(normal.getX(i)) > 0.1 && Math.abs(normal.getZ(i)) > 0.1) normal.setXYZ(i, 0, 1, 0);
+    }
     const size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3()), most = Math.max(size.x, size.y, size.z);
-    const fit = most > 1.01 ? 1 / most : most < 0.5 ? Math.min(2, 0.6 / most) : 1;
-    return { display: STANDING, glow, fit: new THREE.Matrix4().makeScale(fit, fit, fit).multiply(new THREE.Matrix4().makeTranslation(most > 1.01 || most < 0.5 ? middle.multiplyScalar(-1) : new THREE.Vector3())), parts };
+    const fit = most > 1.01 ? 1 / most : most < 0.5 ? Math.min(2, 0.6 / most) : 1, out = Math.max(...[box.min, box.max].flatMap((v) => v.toArray().map(Math.abs))) > 0.51;
+    return { display: STANDING, glow, fit: new THREE.Matrix4().makeScale(fit, fit, fit).multiply(new THREE.Matrix4().makeTranslation(fit !== 1 || out ? middle.multiplyScalar(-1) : new THREE.Vector3())), parts };
   }
   function of(what) {
     const key = what.icon ?? `${what.block}|${what.state ?? ""}`;
@@ -230,34 +234,40 @@ export function createItems({ renderer, world, materials, texturesBase }) {
   }
 
   // ---------- Pictures for the slots, a few in every frame ----------
-  const queue = new Map(); // name -> the state it is shown in, where it has no look of its own
-  let drawing = 0, target = null;
+  const queue = new Map(); // name -> [the state it is shown in, where it has no look of its own; when it was asked for]
+  let drawing = 0, target = null, round = 0;
   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -8, 8), slot = lit(), room = new THREE.Group();
   room.matrixAutoUpdate = false; scene.add(room);
   const asked = new Map(); // name -> the callbacks of whoever waits for it
   function icon(name, state, then) {
     if (icons.has(name)) return icons.get(name);
     if (asked.has(name)) { asked.get(name).push(then); return null; }
-    asked.set(name, [then]); queue.set(name, state);
+    asked.set(name, [then]); queue.set(name, [state, round]);
     drawing ||= requestAnimationFrame(draw);
     return null;
   }
   const give = (name, url) => { icons.set(name, url); const list = asked.get(name); asked.delete(name); list?.forEach((then) => then(url)); };
   async function draw() {
-    const batch = [...queue].slice(-ROW * 2), ready = []; // the last ones first: they are what is looked at now
-    for (const [name] of batch) queue.delete(name);
-    for (const [name, state] of batch) {
-      const thing = await of({ block: name, state });
-      if (!thing) give(name, null); else if (thing.canvas) give(name, thing.canvas.toDataURL()); else ready.push([name, thing]);
+    // What was asked for last comes first: it is what is looked at now. As many as fit into a frame, and one row at least.
+    const list = [...queue].sort(([, [, a]], [, [, b]]) => b - a), until = performance.now() + 14;
+    round += 1;
+    while (list.length) {
+      const ready = [];
+      for (const [name, [state]] of list.splice(0, ROW * ROWS)) {
+        queue.delete(name);
+        const thing = await of({ block: name, state });
+        if (!thing) give(name, null); else if (thing.canvas) give(name, thing.canvas.toDataURL()); else ready.push([name, thing]);
+      }
+      if (ready.length) shoot(ready);
+      if (performance.now() > until) break;
     }
-    if (ready.length) shoot(ready);
     drawing = queue.size ? requestAnimationFrame(draw) : 0;
   }
   function shoot(list) {
-    target ??= new THREE.WebGLRenderTarget(CELL * ROW, CELL * 2, { samples: 4, generateMipmaps: false });
+    target ??= new THREE.WebGLRenderTarget(CELL * ROW, CELL * ROWS, { samples: 4, generateMipmaps: false });
     const before = { target: renderer.getRenderTarget(), clear: renderer.autoClear, colour: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(), info: renderer.info.autoReset };
     renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
-    target.scissorTest = false; target.viewport.set(0, 0, CELL * ROW, CELL * 2);
+    target.scissorTest = false; target.viewport.set(0, 0, CELL * ROW, CELL * ROWS);
     renderer.setRenderTarget(target); renderer.clear();
     target.scissorTest = true;
     list.forEach(([, thing], i) => {
@@ -268,11 +278,11 @@ export function createItems({ renderer, world, materials, texturesBase }) {
       room.clear(); room.add(mesh(thing, slot));
       renderer.render(scene, eye);
     });
-    const data = new Uint8Array(CELL * ROW * CELL * 2 * 4);
-    renderer.readRenderTargetPixels(target, 0, 0, CELL * ROW, CELL * 2, data);
+    const data = new Uint8Array(CELL * ROW * CELL * ROWS * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, CELL * ROW, CELL * ROWS, data);
     renderer.setRenderTarget(before.target); renderer.autoClear = before.clear; renderer.setClearColor(before.colour, before.alpha);
     list.forEach(([name], i) => {
-      const canvas = Object.assign(document.createElement("canvas"), { width: CELL, height: CELL }), context = canvas.getContext("2d"), pixels = context.createImageData(CELL, CELL);
+      const canvas = Object.assign(document.createElement("canvas"), { width: CELL, height: CELL }), context = canvas.getContext("2d", { willReadFrequently: true }), pixels = context.createImageData(CELL, CELL);
       for (let y = 0; y < CELL; y += 1) for (let x = 0; x < CELL; x += 1) {
         const from = (((Math.floor(i / ROW) + 1) * CELL - 1 - y) * CELL * ROW + (i % ROW) * CELL + x) * 4, to = (y * CELL + x) * 4, a = data[from + 3]; // the card counts rows from below
         if (!a) continue;
@@ -280,7 +290,7 @@ export function createItems({ renderer, world, materials, texturesBase }) {
         pixels.data[to + 3] = a;
       }
       context.putImageData(pixels, 0, 0);
-      canvas.toBlob((blob) => give(name, blob ? URL.createObjectURL(blob) : null));
+      give(name, canvas.toDataURL()); // toBlob() waits until the page has nothing to do, which a game never has
     });
   }
 

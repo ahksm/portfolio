@@ -7,6 +7,7 @@
 // Coordinates are those of the game code: from the middle of the island, y = height of the block.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { BLOCKS, FURNITURE_NAMES, WALLED } from "../src/creative.js";
+import { CLOTH } from "../src/world.js";
 import { creature } from "./creatures.mjs";
 
 const MC = "assets/minecraft";
@@ -35,6 +36,7 @@ function addModel(name) {
   const file = `${MC}/models/${key}.json`;
   if (!existsSync(file)) { models[key] = {}; return; }
   models[key] = read(file);
+  for (const { faces } of models[key].elements ?? []) for (const face of Object.values(faces ?? {})) if (typeof face.texture === "string" && !/[#/]/.test(face.texture)) face.texture = `#${face.texture}`; // "all" is "#all" (heavy_core)
   if (models[key].parent) addModel(models[key].parent);
 }
 
@@ -327,6 +329,7 @@ for (const [state, { name, props, parts }] of later) { // all of them, also thos
 // which src/items.js shows as it stands. displays: { gui, first, third }, each [rotation, translation, scale], and flat: lit from the front.
 const GRASS = 0x7cbd6b; // the game's grass in a slot
 const PLANTS = { carrots: "carrot", potatoes: "potato", beetroots: "beetroot", wheat: "wheat", cocoa: "cocoa_beans", melon_stem: "melon_seeds", pumpkin_stem: "pumpkin_seeds", sweet_berry_bush: "sweet_berries", cave_vines: "glow_berries", torchflower_crop: "torchflower_seeds", bamboo_sapling: "bamboo", redstone_wire: "redstone", tripwire: "string", water: "water_bucket", lava: "lava_bucket", powder_snow: "powder_snow_bucket", fire: "fire_charge", soul_fire: "fire_charge" };
+const FLAMES = { fire: "block/fire_0", soul_fire: "block/soul_fire_0" }; // no items in the game: as they burn
 const itemOf = (name) => PLANTS[name] ?? (/^bed_(\w+)_foot$/.exec(name) ? `${/^bed_(\w+)_foot$/.exec(name)[1]}_bed` : name);
 const chainOf = (name) => { const chain = []; for (let k = strip(name); k && chain.length < 12;) { const file = `${MC}/models/${k}.json`; const model = existsSync(file) ? read(file) : models[k]; if (!model) break; chain.push(model); k = model.parent ? strip(model.parent) : null; } return chain; };
 const displays = new Map();
@@ -347,15 +350,21 @@ function lookOf(name) {
     // The statue's display turns it upside down, for a model that hangs head down; ours stands, half a block lower.
     const statue = /statue$/.test(name), one = displayOf(item.base);
     if (statue) for (const key of ["gui", "first", "third"]) hand.displays[one][key][0][2] = 0;
+    const cloth = /^(\w+)_banner$/.exec(name)?.[1];
+    if (cloth) return [one, handModel(parts[0].model), CLOTH[cloth]];
     return parts ? [one, statue ? [[handModel(parts[0].model), 0, 0, 0, -8, 0]] : handModel(parts[0].model)] : null;
   }
   const all = item.models ?? [item], first = strip(all[0].model), tint = all[0].tints?.[0], colour = tint ? (/grass$/.test(tint.type) ? GRASS : tint.value & 0xffffff) : undefined;
   const chain = chainOf(first), elements = chain.some((m) => m.elements), said = colour === undefined || colour === 0xffffff ? [] : [colour];
   if (!elements) { // item/generated: a picture
     const textures = Object.assign({}, ...chain.slice().reverse().map((m) => m.textures ?? {}));
-    return textures.layer0 ? [displayOf(first), strip(textures.layer0.sprite ?? textures.layer0), ...said] : null;
+    return textures.layer0 ? [displayOf(first), FLAMES[name] ?? strip(textures.layer0.sprite ?? textures.layer0), ...said] : null;
   }
-  const parts = all.map(({ model, transformation }) => { const cut = `cut/${strip(model).slice(6)}`; addModel(model); return [handModel(models[cut] ? cut : strip(model)), 0, 0, ...(transformation?.translation ?? [0, 0, 0]).map((v) => v * 16)]; });
+  const parts = all.map(({ model, transformation: { translation: [x, y, z] = [0, 0, 0], left_rotation: turn = [0, 0, 0, 1] } = {} }) => {
+    const cut = `cut/${strip(model).slice(6)}`, back = Math.abs(turn[1]) > 0.9; // turned about the corner of the block, half way round (the bed of straw)
+    addModel(model);
+    return [handModel(models[cut] ? cut : strip(model)), 0, back ? 180 : 0, ...(back ? [x - 1, y, z - 1] : [x, y, z]).map((v) => v * 16)];
+  });
   return [displayOf(first), parts.length > 1 ? parts : parts[0][0], ...said];
 }
 for (const { name } of BLOCKS) {

@@ -25,7 +25,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4), litter: rgb(0x8f7a5a), ripe: rgb(0xe0c71c), dust: rgb(0x4b0000) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
 const WHITE = [1, 1, 1];
 
 const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/.test(n);
@@ -54,31 +54,43 @@ function emission(name, props) {
   if (props?.lit === "false") return 0;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
   if (/candle/.test(name)) return props?.lit === "true" ? 3 * Number(props.candles ?? 1) : 0;
-  if (/^(waxed_)?copper_bulb$/.test(name)) return props?.lit === "true" ? 15 : 0;
+  if (/copper_bulb$/.test(name)) return props?.lit === "true" ? /oxidized/.test(name) ? 4 : /weathered/.test(name) ? 8 : /exposed/.test(name) ? 12 : 15 : 0;
   if (/^(redstone_lamp|.*furnace|smoker)$/.test(name)) return props?.lit === "true" ? 14 : 0;
-  if (/^(glowstone|sea_lantern|lava|lantern|jack_o_lantern|shroomlight|campfire|beacon|conduit|end_portal|.*_froglight)$/.test(name)) return 15;
+  if (/^(glowstone|sea_lantern|lava|lava_cauldron|lantern|\w*copper_lantern|respawn_anchor|jack_o_lantern|shroomlight|campfire|beacon|conduit|end_portal|.*_froglight)$/.test(name)) return 15;
   if (/^redstone_(wall_)?torch$/.test(name)) return 7;
   if (/^soul_(wall_)?(torch|lantern|campfire|fire)$/.test(name)) return 10;
   if (/torch$|fire$|^end_rod$/.test(name)) return 14;
-  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, lucky_block: 5, magma_block: 3 }[name] ?? 0;
+  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, sculk_catalyst: 6, vault: 6, trial_spawner: 4, amethyst_cluster: 5, large_amethyst_bud: 4, medium_amethyst_bud: 2, small_amethyst_bud: 1, firefly_bush: 2, lucky_block: 5, magma_block: 3, brown_mushroom: 1, sculk_sensor: 1, calibrated_sculk_sensor: 1, brewing_stand: 1, dragon_egg: 1, end_portal_frame: 1 }[name] ?? 0;
 }
 
 // The dyes of old Japanese cloth, for the parts of the furniture that are marked for it; and mats that are still a little green.
 const DYES = { indigo: 0x35507f, red: 0x9c352c, green: 0x5d6e42, ochre: 0xbf8a3c, brown: 0x70492f };
 
+// What the game dyes its banners with (work/bundle-made.mjs has them white).
+export const CLOTH = {
+  white: 0xf9fffe, light_gray: 0x9d9d97, gray: 0x474f52, black: 0x1d1d21, brown: 0x835432, red: 0xb02e26, orange: 0xf9801d, yellow: 0xfed83d,
+  lime: 0x80c71f, green: 0x5e7c16, cyan: 0x169c9c, light_blue: 0x3ab3da, blue: 0x3c44aa, purple: 0x8932b8, magenta: 0xc74ebd, pink: 0xf38baa
+};
+
 function tintFor(name, props) {
+  const cloth = CLOTH[/^(\w+?)(?:_wall)?_banner$/.exec(name)?.[1]];
+  if (cloth) return rgb(cloth);
   const dye = /^(?:tatami|\w+_wa)_(\w+?)(?:_|$)/.exec(name)?.[1];
   if (dye === "wa") return rgb(0xd9dfab);
   if (DYES[dye]) return rgb(DYES[dye]);
   if (name.startsWith("savanna_")) return TINT.savanna; // under the dome of Genesis it is another climate
   if (props?.lush) return /grass/.test(name) ? TINT.lush : TINT.lushleaf; // down in the cave it is never winter
-  if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
+  if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane|pink_petals|wildflowers)$/.test(name)) return TINT.grass; // of the petals the stems
+  if (name === "water_cauldron") return TINT.cave; // fetched from somewhere warmer
   if (isWater(name)) return props?.warm ? TINT.warm : props?.river ? TINT.river : TINT.water;
   if (name === "wreath") return TINT.spruce;
-  if (/^(cherry|azalea|flowering_azalea)_leaves$/.test(name)) return WHITE; // their pictures have their own colours
+  if (/(cherry|azalea|pale_oak|poplar)_leaves$/.test(name)) return WHITE; // their pictures have their own colours
   if (name === "birch_leaves") return TINT.birch;
   if (name === "spruce_leaves") return TINT.spruce;
   if (/_leaves$|vine|^lily_pad$/.test(name)) return TINT.foliage;
+  if (name === "leaf_litter") return TINT.litter;
+  if (/^(melon|pumpkin)_stem$/.test(name)) return TINT.ripe;
+  if (name === "redstone_wire") return TINT.dust;
   return WHITE;
 }
 

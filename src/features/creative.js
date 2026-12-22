@@ -128,7 +128,7 @@ export function creative(game) {
   const iconState = (name, facing = /_stairs$/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
   // node: the picture of a slot; it keeps the name, so that a picture that comes late does not land on another block.
   function paintIcon(node, name) {
-    const show = (url) => { if (node.dataset.shows === name) Object.assign(node.style, { backgroundImage: url ? `url(${url})` : "", backgroundSize: "100% 100%", imageRendering: url?.startsWith("data:") ? "pixelated" : "auto" }); };
+    const show = (url) => { if (node.dataset.shows === name) Object.assign(node.style, { backgroundImage: url ? `url(${url})` : "", backgroundSize: "100% 100%", imageRendering: game.models.flatOf(name) ? "pixelated" : "auto" }); };
     node.dataset.shows = name ?? "";
     show(name && ready ? game.models.icon(name, iconState(name), show) : null);
   }

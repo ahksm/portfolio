@@ -96,8 +96,9 @@ const BEST = (name) => ({
   })[name]
 });
 const MORE = { candles: ["2", "3", "4"], pickles: ["2", "3", "4"], layers: ["2", "3", "4", "5", "6", "7", "8"] }; // put on itself, as in the game
+const SHORT = /^(purple_shulker_box|ender_chest|trapped_chest|pointed_dripstone)$/; // so they are called in builds saved before they could be turned
 function ways(name) {
-  const turned = TURNED.map((facing) => `facing=${facing}`), all = (list) => list.map((props) => `${name}[${props}]`);
+  const turned = TURNED.map((facing) => `facing=${facing}`), all = (list) => [...(SHORT.test(name) ? [name] : []), ...list.map((props) => (props.length ? `${name}[${props}]` : name))];
   if (!FURNITURE_NAMES.has(name) || creature(name, { type: "single" })) {
     if (/_wall_(sign|hanging_sign|banner|head|skull)$/.test(name)) return all(turned);
     if (/_hanging_sign$/.test(name)) return all([...turned, ...Array.from({ length: 16 }, (_, n) => `attached=true,rotation=${n}`)]); // attached: both chains meet under something narrow
@@ -134,5 +135,5 @@ function ways(name) {
     if (MORE[key] || key === "attachment") list = [...list, ...list.flatMap((props) => pick.map((value) => [...props, `${key}=${value}`]))];
     else if (pick.length > 1) list = list.flatMap((props) => pick.map((value) => [...props, `${key}=${value}`]));
   }
-  return list.map((props) => (props.length ? `${name}[${props.join(",")}]` : name));
+  return all(list);
 }

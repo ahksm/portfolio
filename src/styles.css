@@ -1623,14 +1623,15 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .others-count { position: absolute; top: calc(var(--top) + var(--px) * 2); left: 50%; transform: translateX(-50%); display: flex; gap: calc(var(--px) * 3); align-items: center; height: calc(var(--px) * 11); padding: 0 calc(var(--px) * 3); border: 0; background: rgba(0, 0, 0, 0.4); color: #e0e0e0; font: inherit; text-shadow: inherit; white-space: nowrap; pointer-events: auto; cursor: pointer; }
 .others-count[hidden], .touch .others-count, .others-list[hidden], .round-box[hidden], .touch-who[hidden] { display: none; }
 .others-count kbd, .round-box .button kbd { padding: 0 var(--px); background: rgba(0, 0, 0, 0.45); color: #a0a0a0; font: inherit; }
-.others-list { position: fixed; z-index: 47; top: calc(var(--top) + var(--px) * 16); left: 50%; transform: translateX(-50%); width: min(var(--px) * 230, 100vw - 24px); max-height: calc(100% - var(--px) * 80); overflow: auto; padding: calc(var(--px) * 4); background: rgba(0, 0, 0, 0.78); }
+.others-list { position: fixed; z-index: 47; top: calc(var(--top) + var(--px) * 16); left: 50%; transform: translateX(-50%); width: min(var(--px) * 230, 100vw - 24px); max-height: calc(100% - var(--px) * 80); overflow: auto; padding: calc(var(--px) * 4); background: rgba(0, 0, 0, 0.85); }
 .others-list h2, .round-box h2 { margin: 0 0 calc(var(--px) * 3); font: inherit; color: #ffff55; text-align: center; }
 .others-rows :is(p, button), .round-box .rows p { display: flex; gap: calc(var(--px) * 4); width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; text-align: left; line-height: calc(var(--px) * 11); white-space: nowrap; }
+.others-rows { margin-bottom: calc(var(--px) * 4); }
 .others-rows .me { color: #ffff55; }
 :is(.others-rows, .round-box) .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .others-rows .where { max-width: 50%; overflow: hidden; text-overflow: ellipsis; color: #a0e0ff; }
 .others-rows .far { min-width: calc(var(--px) * 24); color: #a0a0a0; text-align: right; }
-.others-list .tip { margin: calc(var(--px) * 4) 0 0; color: #a0a0a0; text-align: center; }
+.others-list .tip { margin: 0; color: #a0a0a0; text-align: center; }
 .others-buttons, .round-box .buttons { display: flex; gap: calc(var(--px) * 3); justify-content: center; margin-top: calc(var(--px) * 4); }
 :is(.others-buttons, .round-box) .button { width: auto; min-width: calc(var(--px) * 70); padding: 0 calc(var(--px) * 5); pointer-events: auto; }
 .round-box .button kbd { margin-left: calc(var(--px) * 3); color: #c8c8c8; }
@@ -1641,14 +1642,15 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .round-box .place { min-width: calc(var(--px) * 12); color: #ffaa00; }
 .round-box .rows :is(.how, .value) { color: #c0c0c0; }
 .hud-off .others-list, .reading :is(.others-count, .round-box), .in-menu .round-box { visibility: hidden; }
-/* On a phone the number sits left of the button of the map (src/touch.js). */
-.touch-top .touch-who { position: absolute; right: 150%; top: 0; }
-.touch-who b { display: grid; place-items: center; width: calc(var(--dot) * 18); height: calc(var(--dot) * 18); background: rgba(0, 0, 0, 0.55); color: #fff; font-weight: normal; }
+/* On a phone the last of the top row (src/touch.js), right of the camera: at the left an upright phone has the corner button. */
+.touch-top .touch-who { position: absolute; left: 150%; top: 0; }
+.touch-who b { position: absolute; right: 5px; bottom: 8px; padding: 0 2px; background: rgba(0, 0, 0, 0.7); color: #fff; font-weight: normal; line-height: 1.2; }
 .touch :is(.round-box, .others-list) { top: calc(var(--top) + var(--dot) * 18 + 12px); }
 .touch .others-list { max-height: calc(100% - var(--top) - var(--dot) * 18 - 24px); }
-.touch .others-rows button { min-height: 32px; }
+.touch .others-rows :is(p, button) { min-height: 32px; align-items: center; }
 .touch :is(.round-box, .others-buttons) .button { min-height: 44px; line-height: 38px; }
 .touch.chatting :is(.round-box, .others-list) { visibility: hidden; }
+.touch:has(.round-box.board:not([hidden])) .chat:not(.open) .chat-log { visibility: hidden; } /* the chat is under the board there */
 /* On the map (src/features/overview.js). */
 .overview-map button.label.other { z-index: 1; background: rgba(0, 40, 60, 0.75); color: #a0e0ff; }
 

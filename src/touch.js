@@ -24,10 +24,11 @@ const SIGNS = {
   chat: ["..oooooooooo..", ".oo........oo.", ".o..........o.", ".o.o..oo..o.o.", ".o.o..oo..o.o.", ".o..........o.", ".oo........oo.", "..ooo.oooooo..", "....ooo.......", "....oo........"],
   pause: ["..............", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", ".............."],
   view: ["..............", "....oooo......", "..oooooooooo..", "..o........o..", "..o..oooo..o..", "..o..o..o..o..", "..o..oooo..o..", "..o........o..", "..oooooooooo..", ".............."], // F5: the camera
+  who: ["..............", "......oooo....", ".....o....o...", ".....o....o...", "......oooo....", "....oooooooo..", "...o........o.", "...o........o.", "...oooooooooo.", ".............."], // who is on the island (src/features/company.js)
   map: ["..............", ".ooooo...oooo.", ".o...ooooo..o.", ".o...o...o..o.", ".o...o.o.o..o.", ".o...o...o..o.", ".o...o...o..o.", ".ooooo...oooo.", ".....ooooo....", ".............."] // M: the island map, a sheet folded in three
 };
 const PAINT = { up: { "#": "#000", a: "#808080", b: "#505051", c: "#111113", d: "#39393c", o: "#000" }, down: { "#": "#000", a: "#a8a8a8", b: "#808081", c: "#5c5c5e", d: "#77777a", o: "#fff" } };
-function drawButton(sign, state) {
+export function drawButton(sign, state) {
   const canvas = Object.assign(document.createElement("canvas"), { width: 18, height: 18 }), context = canvas.getContext("2d");
   const rows = (lines, dx, dy) => lines.forEach((line, y) => [...line].forEach((letter, x) => { if (PAINT[state][letter]) { context.fillStyle = PAINT[state][letter]; context.fillRect(x + dx, y + dy, 1, 1); } }));
   rows(FRAME, 0, 0);

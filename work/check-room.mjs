@@ -260,7 +260,7 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   // Somebody whose page stands still in a menu does not win by waiting.
   read(a); read(b);
   say(a, "open", "tntrun"); say(b, "join", "tntrun"); say(c, "join", "tntrun"); say(a, "go", "tntrun");
-  steps([a, b], 12, 60);
+  steps([a, b], 18, 60);
   assert.deepEqual(kinds(read(a).events, "o").map(([, game, id, how]) => [game, id, how]), [["tntrun", 3, "out"]]);
   steps([a], 9, 80);
   assert.equal(kinds(read(a).events, "W")[0][2][0][1], 1);

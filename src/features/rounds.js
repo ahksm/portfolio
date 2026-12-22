@@ -41,6 +41,8 @@ const HERE = 12; // blocks: whoever joins from this near stays where they are
 const CALM = 60000; // ms after a lobby without others before the next one opens by itself
 const COUNT = 60; // ticks of the countdown for the races (TNT Run and the range have their own)
 const BOARD = 15000; // ms the results stay
+const ROWS = 8; // places on the board; one's own is there in any case
+const TITLE = 3200; // ms the big letters of the game's own end stay (src/games.js); the board comes after them
 const STEPS = 3; // ticks: the blocks stepped on in TNT Run go to the room together
 
 export function rounds(game) {
@@ -175,6 +177,7 @@ export function rounds(game) {
   game.on("game", (id, state) => {
     if (!mine?.run || id !== mine.game || state === "start") return; // no run yet: a game played alone is ending under the round
     const { run, ticks, steps } = mine;
+    ended = performance.now();
     if (steps.length) multi.send(["T", ...steps.slice(0, 24)]);
     mine = null;
     if (id === "tntrun" && state === "win") return; // the room has said so itself
@@ -182,8 +185,15 @@ export function rounds(game) {
     else if (state === "win" && id !== "tntrun") multi.send(["done", id, ticks, Number.isInteger(run.result) ? run.result : ticks]);
     else multi.send(["out", id, ticks, Number.isInteger(run.ticks) ? run.ticks : ticks]);
   });
+  // The room has put this visitor out of TNT Run (the page stood still in a menu): the run is over here too.
+  function over(id) {
+    const run = mine?.game === id ? mine.run : null;
+    if (id !== "tntrun" || !run || game.games.running !== run) return;
+    mine = null; ended = performance.now();
+    run.lose(clock(run.ticks), run.ticks);
+  }
   multi.listen("o", ([, id, them, how, ticks]) => {
-    if (them === multi.me) return;
+    if (them === multi.me) { over(id); return; }
     const lobby = lobbies.get(id);
     if (!lobby?.ids.includes(multi.me)) return;
     if (how !== "done") lobby.alive = Math.max(1, (lobby.alive ?? lobby.ids.length) - 1);
@@ -196,24 +206,25 @@ export function rounds(game) {
   multi.listen("T", (event) => { for (let i = 2; i + 2 < event.length; i += 3) game.tntrun?.doom([event[i], event[i + 1], event[i + 2]]); });
   multi.listen("W", ([, id, rows]) => {
     const lobby = lobbies.get(id);
+    over(id);
     lobbies.delete(id);
     if (mine?.game === id) mine = null;
     if (id === "tntrun") game.tntrun?.watch(false);
-    if (lobby?.ids.includes(multi.me) || rows.some((row) => row[1] === multi.me)) results = { id, rows, until: performance.now() + BOARD };
+    if (lobby?.ids.includes(multi.me) || rows.some((row) => row[1] === multi.me)) { const from = Math.max(performance.now(), ended + TITLE); results = { id, rows, from, until: from + BOARD }; }
     const line = rows.slice(0, 3).map(([place, them, nick, mask]) => `${place}. ${nameIn(them, nick, mask)}`).join(", ");
     gui.chat(span(`${fill(TEXT.results, { "%g": pick(name(id)) })}: ${line}`, "gold"));
     draw();
   });
   game.on("key", (code) => {
     if (code !== "KeyJ") return;
-    if (results) { call(results.id); return; }
+    if (results && performance.now() >= results.from) { call(results.id); return; }
     const shown = offer();
     if (!shown) return;
     if (shown.mine && shown.lobby.host === multi.me) multi.send(["go", shown.id]); else if (!shown.mine) join(shown.id);
   });
 
   // ---- The box at the top: the invitation, the lobby, the board ----
-  let results = null;
+  let results = null, ended = -Infinity; // the last round's places; when one's own part in it was over
   const box = document.createElement("div");
   box.className = "round-box";
   box.hidden = true;
@@ -238,20 +249,20 @@ export function rounds(game) {
   function draw() {
     const now = performance.now();
     if (results && now > results.until) results = null;
-    const shown = offer();
+    const shown = offer(), board = results && now >= results.from;
     let key = "";
-    if (results) key = `w${results.id}${results.until}`;
+    if (board) key = `w${results.id}${results.until}`;
     else if (shown) key = `${shown.id}${shown.mine}${shown.lobby.ids.length}${shown.lobby.host}${multi.nameOf(shown.lobby.host)}`;
-    const left = shown && !results ? `${fill(TEXT.players, { "%n": shown.lobby.ids.length })} · ${Math.max(0, Math.ceil((shown.lobby.until - now) / 1000))}${pick(TEXT.s)}` : "";
+    const left = shown && !board ? `${fill(TEXT.players, { "%n": shown.lobby.ids.length })} · ${Math.max(0, Math.ceil((shown.lobby.until - now) / 1000))}${pick(TEXT.s)}` : "";
     if (key === drawn) { if (seconds && seconds.textContent !== left) seconds.textContent = left; return; }
     drawn = key;
     seconds = null;
     box.hidden = !key;
-    box.classList.toggle("board", Boolean(results));
-    if (results) {
+    box.classList.toggle("board", Boolean(board));
+    if (board) {
       const { id, rows } = results;
       const table = el("div", "rows");
-      for (const [place, them, nick, mask, how, ticks, result] of rows) {
+      for (const [place, them, nick, mask, how, ticks, result] of rows.filter((row, i) => i < ROWS || row[1] === multi.me)) {
         const value = id === "range" ? (result === null ? "—" : fill(TEXT.points, { "%n": result })) : how === "done" || how === "won" || (id === "tntrun" && ticks) ? clock(ticks) : "—";
         const row = el("p", them === multi.me ? "me" : "");
         row.append(el("span", "place", `${place}.`), el("span", "who", nameIn(them, nick, mask)), el("span", "how", pick(TEXT.how[how] ?? TEXT.how.out)), el("span", "value", value));

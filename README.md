@@ -106,6 +106,7 @@ Keep the lines in the order watching, planned, watched, then run `node work/chec
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
 | `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
+| `src/features/multi.js`, `src/features/company.js`, `src/features/rounds.js`, `src/track.js` | the other visitors on the island: the line to the room and their bodies, who is where, the shared rounds, how a few positions a second become a walk; see "Playing together" |
 | `worker/` | the Cloudflare Worker: `/api/...`, the owner's pages under `/admin/...` and the 404 answer |
 | `work/` | tools: asset download, font, world import, map, build |
 | `work/music/` | the scores of the music and the scripts that render them |
@@ -149,6 +150,31 @@ the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: the
 `node work/check-views.mjs` says what stands between the places where one arrives and the boards and the clock.
 `node work/check-props.mjs` lists the things (lucky blocks, chests, lanterns, glass cases...) that stand in the middle of
 a way between the doors, the warps and the spawn, or leave less than two blocks of it to pass; it must end with "0 things in the way".
+
+## Playing together
+
+Whoever is on the island at the same time sees each other: bodies with names over them, the chat (everybody reads it, and a
+line floats over the head for a few seconds), snowballs, a wave (G). «На острове: N» at the top or Tab shows who is where, on a
+phone the button with a head in the top row; `/tp name` goes to somebody. Parkour, the dropper, TNT Run and the range can be
+played by several at once: starting one with somebody within reach, or «Позвать всех» in the hotbar of the game, opens a lobby
+of 20 seconds, the others get an invitation (J or its button takes them to the start), all start after one countdown, and a board
+shows the places. A game alone is as before, and its results go to the same tables either way.
+
+- The room is `worker/room.js`: a Durable Object with hibernating WebSockets behind `GET /api/room` (Origin checked, 12 new lines a
+  minute from one address by `ROOM_LIMIT`), one for 40 people, then the next. It checks every message by type, size and rate, closes a line
+  that floods or has been silent for two minutes, gathers what has happened and sends it once in 150 ms. It decides what must be
+  the same for all: who is in a round, when it starts, which blocks of TNT Run fall, who was last, and the clock when a page's own is
+  off. Lines of the chat pass the word lists of `worker/nick.js` and `worker/talk.js`, no AI is asked. A visitor is known to the others by a
+  number and the nickname that `shown()` allows, nothing else; nothing said in the chat is stored or sent to Telegram, the note about a
+  visit only counts («Играли вместе: N»).
+- What it costs on the free plan is worked out at the top of that file and in its `cost()`: 5 requests an hour for somebody alone (a ping
+  every 45 s that does not wake the room), about 400 for an hour among others, so a free day holds some 245 such hours. Past `ROOM.daily`
+  messages the others stand still until the next day (UTC), and the chat goes on.
+- Two switches: `/admin/room` (from the panel, at once, kept in the table `settings`) and `ROOM=off` in the Worker's variables. Without the
+  room the island is the one-visitor island it always was.
+- `npm start` runs the same room code on `ws` (`server.js`, `ROOM=off` works there too): open two windows, one of them private.
+  `node work/check-room.mjs`, also part of `work/check-worker.mjs`, plays visitors on fake sockets: joining, batching, limits, floods, words, rounds,
+  the switches, the costs, and the smoothness of `src/track.js`.
 
 ## Commands
 

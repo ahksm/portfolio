@@ -5,6 +5,7 @@ import { span } from "../chat.js";
 import { arg } from "../command-parser.js";
 import { pick } from "../lang.js";
 import { WARPS } from "../places.js";
+import { drawButton, onTap } from "../touch.js";
 
 const TEXT = {
   here: { en: "On the island: %n", ru: "На острове: %n" },
@@ -17,7 +18,8 @@ const TEXT = {
   waved: { en: "* You wave", ru: "* Вы машете рукой" },
   close: { en: "Close", ru: "Закрыть" },
   tap: { en: "Tap a name to teleport to them", ru: "Нажмите на имя, чтобы телепортироваться к игроку" },
-  keys: { en: "/tp name: teleport to them. G: wave", ru: "/tp имя — телепорт к игроку. G — помахать" },
+  keys: { en: "/tp name: go to them", ru: "/tp имя — перейти к игроку" },
+  waveKey: { en: "G: wave", ru: "G — помахать" },
   first: {
     en: "Other visitors are on the island now. You see each other, and everybody here reads what you write in the chat.",
     ru: "Сейчас на острове есть другие посетители. Вы видите друг друга, а всё, что вы пишете в чат, читают все, кто здесь."
@@ -69,10 +71,14 @@ export function company(game) {
   const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
   const press = (className, text, run) => { const node = el("button", className, text); node.type = "button"; node.onclick = run; return node; };
   const show = () => showList(list.hidden && others.size > 0);
-  const counter = press("others-count", undefined, show), count = el("span"), opener = press("touch-button small touch-who", undefined, show), number = el("b");
+  const counter = press("others-count", undefined, show), count = el("span"), opener = el("button", "touch-button small touch-who"), face = el("span"), number = el("b");
   counter.hidden = opener.hidden = true;
   counter.append(count, el("kbd", "", "Tab"));
-  opener.append(number);
+  // On a phone a button like the others of the top row, with the number in its corner.
+  opener.type = "button";
+  face.style.setProperty("--normal", drawButton("who", "up"));
+  opener.append(face, number);
+  onTap(opener, show);
   document.querySelector("#hud").append(counter);
   document.querySelector(".touch-top")?.append(opener);
   const list = el("div", "others-list");
@@ -103,7 +109,7 @@ export function company(game) {
     }
     const foot = el("div", "others-buttons");
     if (game.isTouch) foot.append(press("button", pick(TEXT.wave), () => { wave(); showList(false); }), press("button", pick(TEXT.close), () => showList(false)));
-    list.replaceChildren(el("h2", "", fill(TEXT.here, { "%n": others.size + 1 })), rows, el("p", "tip", pick(game.isTouch ? TEXT.tap : TEXT.keys)), ...(game.isTouch ? [foot] : []));
+    list.replaceChildren(el("h2", "", fill(TEXT.here, { "%n": others.size + 1 })), rows, ...(game.isTouch ? [TEXT.tap] : [TEXT.keys, TEXT.waveKey]).map((text) => el("p", "tip", pick(text))), ...(game.isTouch ? [foot] : []));
   }
   function showList(on) {
     list.hidden = !on;

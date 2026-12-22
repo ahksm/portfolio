@@ -269,7 +269,7 @@ export function tntrun(game) {
       if ((run.splash -= 1)) return;
       const others = alive();
       run.warp(TNTRUN.start, 270, 12);
-      if (run.shared) run.lose(clock(run.ticks), run.ticks); // the room tells the places
+      if (run.shared) { gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": Math.max(1, run.shared.alive - 1) }), "yellow")); run.lose(clock(run.ticks), run.ticks); } // the room tells the places
       else if (others) run.lose(fill(TEXT.place, { "%n": others + 1, "%m": pack.length + 1, "%s": clock(run.ticks) }), run.ticks); else run.win();
       return;
     }
@@ -284,7 +284,7 @@ export function tntrun(game) {
     if (beside || (pos.y < LOW.y - 1 && (player.inWater || player.onGround)) || (player.onGround && pos.y > TOP.y + 0.9)) {
       run.hold = true; run.splash = 14;
       if (!player.inWater) audio.play("oof");
-      gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": run.shared ? Math.max(0, run.shared.alive - 1) : alive() }), "yellow"));
+      if (!run.shared) gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": alive() }), "yellow"));
     }
   }
   // Space once more in the air, or the feather: three times a game.

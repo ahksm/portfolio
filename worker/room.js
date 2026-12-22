@@ -47,6 +47,7 @@ export const ROUNDS = { tntrun: { most: 240000 }, parkour: { most: 600000 }, dro
 export const EMOTES = ["wave"];
 const COUNTDOWN = 60; // ticks of the countdown on the pages before a round's clock runs (src/features/rounds.js, tntrun.js, range.js)
 const SLACK = 60; // ticks a page's clock may differ from the room's: more, and the room's counts (a menu stops the page's)
+const SETTLE = 6000; // ms more at the start: a slow phone builds the floors and counts down late
 const FROZEN = 7000; // ms: in TNT Run a floor carries nobody that long, so whoever steps on nothing new has a page that stands still
 
 /** What the room costs: hours of one visitor, the share of them on the move, and whether others are there. */
@@ -350,7 +351,7 @@ export class Room {
     if (round.players.size < 2) { this.rounds.delete(round.game); this.event(["X", round.game, "alone"]); return; }
     Object.assign(round, { phase: "run", started: this.now() });
     round.timer = this.later(() => this.end(round), ROUNDS[round.game].most);
-    if (round.game === "tntrun") { for (const one of round.players.values()) one.stepped = round.started + COUNTDOWN * 50; this.thaw(round); }
+    if (round.game === "tntrun") { for (const one of round.players.values()) one.stepped = round.started + COUNTDOWN * 50 + SETTLE; this.thaw(round); }
     this.event(["R", round.game, [...round.players.keys()], round.seed]);
   }
   // Somebody whose page stands still (a menu, a hidden tab) does not fall and would win by waiting: they are out.

@@ -99,7 +99,7 @@ export default {
           const d = n - at, i = ((n % count) + count) % count, y = top + d * line + gap * (d <= 0 ? 0 : d >= 1 ? 1 : ease(d));
           if (y < -line || y > height + line) continue;
           const under = clamp((foot - y) / line), strong = (FAINT + (1 - FAINT) * ease(clamp(1 - Math.abs(d) * 1.7))) * under, show = clamp(shown * 2.1 - Math.abs(y - top) / height * 1.1);
-          const off = Math.sin(time * 0.5 + n * 1.9) * free * size * 0.5, tilt = Math.sin(time * 0.37 + n * 2.7) * free * 0.032; // so far and no further, or they lie on each other
+          const off = Math.sin(time * 0.5 + n * 1.9) * free * size * (narrow ? 0.28 : 0.5), tilt = Math.sin(time * 0.37 + n * 2.7) * free * 0.032; // so far and no further, or they lie on each other
           const x = pad + wave(y, 0), wide = letters.width(count + i), late = narrow ? line * 0.5 : 0;
           letters.put(i, x + off, y + off * 0.16, { strong, show, tilt });
           letters.put(count + i, width - pad - wave(y + late, 1) - wide - off, y + late - off * 0.16, { strong: narrow ? FAINT * clamp(Math.abs(d) * 2) * clamp((foot - y - late) / line) : strong, show, tilt: -tilt });

@@ -115,13 +115,19 @@ export default {
       pose(zero, palette, time) {
         if (!lines.length || !sides) return;
         const { width, height } = view, loose = ease(zero), at = stage.turn.at * slot, ink = palette.ink;
+        const free = view.narrow ? 5 : 14; // the name has no room to float on a phone
         const show = (y) => clamp(shown * 1.9 - 0.9 * clamp(y / height));
         for (const one of [giant, letters]) { one.uniforms.uInk.value.copy(ink); one.uniforms.uShift.value.set(-stage.camera.position.x * 14, stage.camera.position.y * 14); }
+        if (view.narrow && target) {
+          // The text passes in front of him there: light letters need darker ice.
+          const gone = ((at % long) + long) % long, over = ease(clamp(Math.min(gone, long - gone) / (height * 0.4)));
+          figure.tune({ shade: 1 - 0.62 * over * loose });
+        }
         giant.begin(); letters.begin();
         // Everything that is in the window now, of this round and of the one before or after it.
         for (let round = Math.floor((at - height) / long); round <= Math.ceil((at + height) / long); round += 1) {
           const from = round * long - at;
-          for (const { line, x, y } of big) { const down = y + from; if (down > -height * 0.4 && down < height * 1.4) giant.put(line, x + Math.sin(time * 0.3 + line * 2) * 14 * loose, down + Math.sin(time * 0.4 + line) * 10 * loose, { show: show(down), tilt: Math.sin(time * 0.23 + line * 2.4) * 0.03 * loose }); }
+          for (const { line, x, y } of big) { const down = y + from; if (down > -height * 0.4 && down < height * 1.4) giant.put(line, x + Math.sin(time * 0.3 + line * 2) * free * loose, down + Math.sin(time * 0.4 + line) * 10 * loose, { show: show(down), tilt: Math.sin(time * 0.23 + line * 2.4) * 0.03 * loose }); }
           for (const { line, y, side, pad, gap, wide } of lines) {
             const down = y + from; if (down < -step || down > height + step) continue;
             const long2 = letters.width(line), drift = Math.sin(time * 0.6 + line * 1.7) * size * 0.16 * loose;

@@ -754,7 +754,7 @@ const STAGE_WORDS = {
   copper: { en: "Copper: the older the job, the greener it gets", ru: "Медь: чем раньше работа, тем она зеленее" },
   hit: { en: "Hit the ice", ru: "Ударьте по льду" }, more: { en: "%s more", ru: "Ещё %s" }, less: { en: "Less", ru: "Свернуть" },
   scroll: { en: "Scroll to read about me", ru: "Крутите колесо, там обо мне" }, swipe: { en: "Swipe up to read about me", ru: "Листайте вверх, там обо мне" },
-  copy: { en: "Copy", ru: "Скопировать" }, copied: { en: "Copied", ru: "Скопировано" }, write: { en: "Write", ru: "Написать" }
+  copy: { en: "Copy", ru: "Скопировать" }, copied: { en: "Copied", ru: "Скопировано" }
 };
 // Places of the island that belong to a project: its sheet shows them after its own picture.
 const PLACE_OF = { sorevis: "projects", ayalito: "mine", genesis: "genesis", montix: "montix" };

@@ -158,7 +158,7 @@ vec4 lit(Look look, vec3 skin, vec4 own) {
     float vein = step(0.8, hash2(floor(vRest.xy * 1.0) + floor(vRest.z) * 7.0)) * 0.1 + smoothstep(0.1, 0.0, min(seam.x, seam.y)) * 0.05;
     float bevel = clamp(length(off), 0.0, 1.0);
     ice += (look.rim.rgb * (vein + bevel * 0.2) + around(mirror) * (0.07 + 0.6 * rim)) * (0.55 + 0.45 * sun) + uKey * pow(max(0.0, dot(normalize(uKeyWay + v), n)), 70.0) * 0.6;
-    ice = mix(ice, look.rim.rgb * 1.15, crack.x * 0.85);
+    ice = mix(ice, look.rim.rgb * 1.15, crack.x * 0.85) * look.tint.a; // a: darker while light words pass in front of him
     c = mix(c, ice, clear);
   }
   c = c / (1.0 + max(vec3(0.0), c - 0.55) * 0.55); // bright things keep their colour

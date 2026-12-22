@@ -183,11 +183,13 @@ export function makeFigure({ phone }) {
     target.two.set(one.two ? 1 : 0, one.two?.share ?? 0, one.two?.light ?? 0, 0);
     if (one.two) for (const k of [0, 1, 2]) { target[`one${k}`].set(one.two.one[k]); target[`other${k}`].set(one.two.other[k]); }
   };
-  // Another share of the second stuff, or another second stuff (three colours), of the look he has or is getting.
-  function tune({ share, other, light }) {
+  // Another share of the second stuff, or another second stuff (three colours), of the look he has or is getting;
+  // shade: how much of its light the ice keeps.
+  function tune({ share, other, light, shade: dim }) {
     for (const target of sweep ? [uniforms.uB.value] : [uniforms.uA.value, uniforms.uB.value]) {
       if (share !== undefined) target.two.y = share;
       if (light !== undefined) target.two.z = light;
+      if (dim !== undefined) target.tint.w = dim;
       if (other) other.forEach((colour, k) => target[`other${k}`].copy(colour));
     }
   }

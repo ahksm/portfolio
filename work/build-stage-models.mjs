@@ -1,19 +1,22 @@
 // The small buildings, ores and items for the stage of the simple mode (src/stage/models.js reads them).
 //
-// Usage: node work/build-map.mjs && node work/build-stage-models.mjs [name ...]
-//        STAGE_OUT=<folder> writes somewhere else than assets/stage/ (to look at them first)
+// Usage: node work/build-map.mjs && node work/build-stage-models.mjs [name ...]   ("things" is the ores and items)
+//        STAGE_OUT=<folder> writes somewhere else than assets/stage/, STAGE_ISLAND=<folder> reads another island than
+//        assets/imported/ (git checkout -- assets/imported afterwards: the island there is built by the deploy)
+// What an ore or an item stands for is written in the tables of src/stage/models.js, the page names them with it.
 // Writes <project>.bin for every project, ores.bin, items.bin, and their pictures buildings.webp and things.webp.
 // With names only those buildings are cut anew; the shared picture needs all of them, so this is only for looking.
 //
 // A house is cut out of the island as the game draws it: the blocks of its box go through src/world.js, the mesher of the
 // game, which lays the snow, joins the glass and bakes the light into the corners as if nothing stood around it. Then:
-//   1. what no eye outside can see is thrown away (every face is looked for from many sides, see visible());
-//   2. faces that continue each other in picture and light become one;
-//   3. the corners go into whole steps of 1/128 of a block, the pictures into one sheet, and gzip does the rest.
+//   1. a block with much relief (windows, shelves, fences) becomes a picture of itself on each side, see flattened();
+//   2. what no eye outside can see is thrown away (every face is looked for from many sides, see visible());
+//   3. faces that continue each other in picture and light become one;
+//   4. the corners go into whole steps of 1/128 of a block, the pictures into one sheet, and gzip does the rest.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import sharp from "sharp";
-import { HOUSES } from "../src/places.js";
+import { FORGE, HOUSES } from "../src/places.js";
 import { portfolio } from "../src/portfolio.js";
 
 const OUT = process.env.STAGE_OUT ?? "assets/stage";
@@ -210,7 +213,7 @@ function visible(faces, lowest = -0.45) {
 
 // ---------- Faces that continue each other become one ----------
 
-const NEARLY = Number(process.env.NEARLY ?? 0.14); // so much of the light may differ from what the larger face shows there
+const NEARLY = 0.14; // so much of the light may differ from what the larger face shows there
 const round = (v, k = 1e4) => Math.round(v * k) / k + 0;
 function merged(faces) {
   const groups = new Map(), rest = [];
@@ -295,61 +298,59 @@ function pictured(list) {
   return out;
 }
 function pictureFrom(n, list, at, N) {
-  {
-    const axis = n.findIndex(Boolean), S = axis === 1 ? 0 : (axis === 0 ? 2 : 0), T = axis === 1 ? 2 : 1, toward = list.filter((f) => dot(normalOf(f), n) > 0.05);
-    const depth = new Float32Array(N * N).fill(-Infinity), who = new Int16Array(N * N).fill(-1), texel = new Int16Array(N * N);
-    toward.forEach((f, id) => {
-      const e = sub(f.p[1], f.p[0]), g = sub(f.p[3], f.p[0]), det = e[S] * g[T] - e[T] * g[S];
-      if (Math.abs(det) < 1e-9) return;
-      const s0 = Math.min(...f.p.map((p) => p[S])) - at[S] + 0.5, s1 = Math.max(...f.p.map((p) => p[S])) - at[S] + 0.5, t0 = Math.min(...f.p.map((p) => p[T])) - at[T] + 0.5, t1 = Math.max(...f.p.map((p) => p[T])) - at[T] + 0.5;
-      for (let j = Math.max(0, Math.floor(t0 * N)); j < Math.min(N, t1 * N); j += 1) for (let i = Math.max(0, Math.floor(s0 * N)); i < Math.min(N, s1 * N); i += 1) {
-        const x = (i + 0.5) / N - 0.5 + at[S] - f.p[0][S], y = (j + 0.5) / N - 0.5 + at[T] - f.p[0][T], a = (x * g[T] - y * g[S]) / det, b = (e[S] * y - e[T] * x) / det;
-        if (a < 0 || b < 0 || a > 1 || b > 1) continue;
-        const high = (f.p[0][axis] + a * e[axis] + b * g[axis]) * n[axis], k = j * N + i;
-        if (high <= depth[k]) continue;
-        const [u, v] = [0, 1].map((q) => f.uv[0][q] + a * (f.uv[1][q] - f.uv[0][q]) + b * (f.uv[3][q] - f.uv[0][q])), m = (((Math.floor(v * PX) % PX) + PX) % PX) * PX + (((Math.floor(u * PX) % PX) + PX) % PX);
-        if (!tiles[f.tile][m * 4 + 3]) continue;
-        depth[k] = high; who[k] = id; texel[k] = m;
-      }
-    });
-    // The depth most of it lies at.
-    const heights = new Map(); let all = 0;
-    for (let k = 0; k < N * N; k += 1) if (who[k] >= 0) { const h = Math.round(depth[k] * 32); heights.set(h, (heights.get(h) ?? 0) + 1); all += 1; }
-    if (!all) return null;
-    const near = (h) => [...heights].reduce((sum, [d, c]) => sum + (Math.abs(d - h) <= 5 ? c : 0), 0), [best] = [...heights.keys()].sort((a, b) => near(b) - near(a) || b - a);
-    if (near(best) < all * 0.72) return null;
-    const glow = Math.max(...toward.map((f) => f.glow)), tile = new Uint8Array(PX * PX * 4), shade = SHADES(n);
-    for (let y = 0; y < PX; y += 1) for (let x = 0; x < PX; x += 1) {
-      let hit = 0; const sum = [0, 0, 0];
-      for (let j = 0; j < FINE; j += 1) for (let i = 0; i < FINE; i += 1) {
-        const k = (y * FINE + j) * N + x * FINE + i;
-        if (who[k] < 0) continue;
-        const f = toward[who[k]], t = tiles[f.tile]; hit += 1;
-        for (let c = 0; c < 3; c += 1) sum[c] += (t[texel[k] * 4 + c] / 255) ** 2.2 * f.tint[c] * (glow && f.glow < glow ? 0.6 : 1);
-      }
-      if (hit * 2 >= FINE * FINE) tile.set([...sum.map((v) => Math.round((v / hit) ** (1 / 2.2) * 255)), 255], ((PX - 1 - y) * PX + x) * 4);
+  const axis = n.findIndex(Boolean), S = axis === 1 ? 0 : (axis === 0 ? 2 : 0), T = axis === 1 ? 2 : 1, toward = list.filter((f) => dot(normalOf(f), n) > 0.05);
+  const depth = new Float32Array(N * N).fill(-Infinity), who = new Int16Array(N * N).fill(-1), texel = new Int16Array(N * N);
+  toward.forEach((f, id) => {
+    const e = sub(f.p[1], f.p[0]), g = sub(f.p[3], f.p[0]), det = e[S] * g[T] - e[T] * g[S];
+    if (Math.abs(det) < 1e-9) return;
+    const s0 = Math.min(...f.p.map((p) => p[S])) - at[S] + 0.5, s1 = Math.max(...f.p.map((p) => p[S])) - at[S] + 0.5, t0 = Math.min(...f.p.map((p) => p[T])) - at[T] + 0.5, t1 = Math.max(...f.p.map((p) => p[T])) - at[T] + 0.5;
+    for (let j = Math.max(0, Math.floor(t0 * N)); j < Math.min(N, t1 * N); j += 1) for (let i = Math.max(0, Math.floor(s0 * N)); i < Math.min(N, s1 * N); i += 1) {
+      const x = (i + 0.5) / N - 0.5 + at[S] - f.p[0][S], y = (j + 0.5) / N - 0.5 + at[T] - f.p[0][T], a = (x * g[T] - y * g[S]) / det, b = (e[S] * y - e[T] * x) / det;
+      if (a < 0 || b < 0 || a > 1 || b > 1) continue;
+      const high = (f.p[0][axis] + a * e[axis] + b * g[axis]) * n[axis], k = j * N + i;
+      if (high <= depth[k]) continue;
+      const [u, v] = [0, 1].map((q) => f.uv[0][q] + a * (f.uv[1][q] - f.uv[0][q]) + b * (f.uv[3][q] - f.uv[0][q])), m = (((Math.floor(v * PX) % PX) + PX) % PX) * PX + (((Math.floor(u * PX) % PX) + PX) % PX);
+      if (!tiles[f.tile][m * 4 + 3]) continue;
+      depth[k] = high; who[k] = id; texel[k] = m;
     }
-    if (!tile.some((v, k) => k % 4 === 3 && v)) return null;
-    // Its light: at every corner that of the nearest corner there was.
-    const pins = toward.filter((f) => dot(normalOf(f), n) > 0.9).flatMap((f) => f.p.map((p, i) => [p[S], p[T], f.light[i], f.lamp[i]]));
-    const ring = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([s, t]) => { const p = []; p[axis] = (best / 32) * n[axis]; p[S] = at[S] + s; p[T] = at[T] + t; return { p, uv: [s + 0.5, 0.5 - t] }; });
-    const look = ring.map(({ p }) => pins.reduce((b, q) => { const d = (q[0] - p[S]) ** 2 + (q[1] - p[T]) ** 2; return d < b.d ? { d, q } : b; }, { d: Infinity, q: [0, 0, shade, 0] }).q);
-    const face = { ...list[0], p: ring.map((r) => r.p), uv: ring.map((r) => r.uv), tile: tileOf(tile), tint: [1, 1, 1], glow, light: look.map((q) => q[2]), lamp: look.map((q) => q[3]) };
-    if (dot(normalOf(face), n) < 0) for (const key of ["p", "uv", "light", "lamp"]) face[key] = [...face[key]].reverse();
-    return face;
+  });
+  // The depth most of it lies at.
+  const heights = new Map(); let all = 0;
+  for (let k = 0; k < N * N; k += 1) if (who[k] >= 0) { const h = Math.round(depth[k] * 32); heights.set(h, (heights.get(h) ?? 0) + 1); all += 1; }
+  if (!all) return null;
+  const near = (h) => [...heights].reduce((sum, [d, c]) => sum + (Math.abs(d - h) <= 5 ? c : 0), 0), [best] = [...heights.keys()].sort((a, b) => near(b) - near(a) || b - a);
+  if (near(best) < all * 0.72) return null;
+  const glow = Math.max(...toward.map((f) => f.glow)), tile = new Uint8Array(PX * PX * 4), shade = SHADES(n);
+  for (let y = 0; y < PX; y += 1) for (let x = 0; x < PX; x += 1) {
+    let hit = 0; const sum = [0, 0, 0];
+    for (let j = 0; j < FINE; j += 1) for (let i = 0; i < FINE; i += 1) {
+      const k = (y * FINE + j) * N + x * FINE + i;
+      if (who[k] < 0) continue;
+      const f = toward[who[k]], t = tiles[f.tile]; hit += 1;
+      for (let c = 0; c < 3; c += 1) sum[c] += (t[texel[k] * 4 + c] / 255) ** 2.2 * f.tint[c] * (glow && f.glow < glow ? 0.6 : 1);
+    }
+    if (hit * 2 >= FINE * FINE) tile.set([...sum.map((v) => Math.round((v / hit) ** (1 / 2.2) * 255)), 255], ((PX - 1 - y) * PX + x) * 4);
   }
+  if (!tile.some((v, k) => k % 4 === 3 && v)) return null;
+  // Its light: at every corner that of the nearest corner there was.
+  const pins = toward.filter((f) => dot(normalOf(f), n) > 0.9).flatMap((f) => f.p.map((p, i) => [p[S], p[T], f.light[i], f.lamp[i]]));
+  const ring = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([s, t]) => { const p = []; p[axis] = (best / 32) * n[axis]; p[S] = at[S] + s; p[T] = at[T] + t; return { p, uv: [s + 0.5, 0.5 - t] }; });
+  const look = ring.map(({ p }) => pins.reduce((b, q) => { const d = (q[0] - p[S]) ** 2 + (q[1] - p[T]) ** 2; return d < b.d ? { d, q } : b; }, { d: Infinity, q: [0, 0, shade, 0] }).q);
+  const face = { ...list[0], p: ring.map((r) => r.p), uv: ring.map((r) => r.uv), tile: tileOf(tile), tint: [1, 1, 1], glow, light: look.map((q) => q[2]), lamp: look.map((q) => q[3]) };
+  if (dot(normalOf(face), n) < 0) for (const key of ["p", "uv", "light", "lamp"]) face[key] = [...face[key]].reverse();
+  return face;
 }
 const SHADES = (n) => (n[1] > 0 ? 1 : n[1] < 0 ? 0.5 : n[0] ? 0.68 : 0.86);
 
 // ---------- Packing ----------
 
-const STEP = 128; // of a block
+const STEP = 128; // of a block; items and ores are small and take finer ones
 // models: [{ id, faces, high }], high: how many blocks are one unit (the height of the thing itself if there is none).
 function pack(models, layerOf) {
   const heads = [], body = [];
-  for (const { id, faces, high } of models) {
+  for (const { id, faces, high, step = STEP } of models) {
     const [lo, hi] = extent(faces);
-    const whole = (v, k) => Math.round((v - lo[k]) * STEP), sorted = faces.map((f) => {
+    const whole = (v, k) => Math.round((v - lo[k]) * step), sorted = faces.map((f) => {
       const p = f.p.map((q) => q.map(whole)), n = normalOf(f), straight = n.findIndex((v) => Math.abs(v) > 0.9999), w = f.uv.map((q) => q.map((v) => Math.round(v * 256)));
       // One step over its edges: between large and small faces side by side the background would glitter through.
       if (straight >= 0) { const m = [0, 1, 2].map((k) => (p[0][k] + p[2][k]) / 2); for (const q of p) for (let k = 0; k < 3; k += 1) if (k !== straight && !f.exact) q[k] += Math.sign(q[k] - m[k]); }
@@ -365,7 +366,7 @@ function pack(models, layerOf) {
     const column = (get) => { const out = Buffer.alloc(n); let before = 0; for (let i = 0; i < n; i += 1) { const v = get(sorted[i]) & 255; out[i] = (v - before) & 255; before = v; } body.push(out); };
     for (let k = 0; k < 16; k += 1) { column((f) => f.shorts[k]); column((f) => f.shorts[k] >> 8); }
     for (let k = 0; k < 13; k += 1) column((f) => f.bytes[k]);
-    heads.push({ id, faces: n, unit: unit / STEP, middle: size.map((v) => Math.round(v * STEP) / 2), size: size.map((v) => round(v * unit, 1e3)) });
+    heads.push({ id, faces: n, unit: unit / step, middle: size.map((v) => Math.round(v * step) / 2), size: size.map((v) => round(v * unit, 1e3)) });
   }
   const head = Buffer.from(JSON.stringify({ models: heads })), long = Buffer.alloc(4);
   long.writeUInt32LE(head.length);
@@ -375,7 +376,9 @@ function pack(models, layerOf) {
 async function sheet(file, list) {
   const wide = 16, high = Math.ceil(list.length / wide), raw = Buffer.alloc(wide * high * PX * PX * 4);
   list.forEach((id, i) => { for (let y = 0; y < PX; y += 1) Buffer.from(tiles[id].buffer).copy(raw, ((Math.floor(i / wide) * PX + y) * wide * PX + (i % wide) * PX) * 4, y * PX * 4, (y + 1) * PX * 4); });
-  const made = await sharp(raw, { raw: { width: wide * PX, height: high * PX, channels: 4 } }).webp({ lossless: true, effort: 6 }).toBuffer();
+  // 256 colours for all of them make a third of the file, and nobody sees the difference.
+  const few = await sharp(raw, { raw: { width: wide * PX, height: high * PX, channels: 4 } }).png({ palette: true, colours: 256, quality: 100, effort: 10, dither: 0 }).toBuffer();
+  const made = await sharp(few).webp({ lossless: true, effort: 6 }).toBuffer();
   writeFileSync(`${OUT}/${file}`, made);
   return made.length;
 }
@@ -409,7 +412,7 @@ function patches(rows) {
   return out;
 }
 // The name on the board of a house, as the game writes it there (src/features/signs.js): letters that glow a little.
-function written(text, { at: [x, y, z], width, height, yaw }, { ink = 0xfff3d6, off = 0.05, fill = 0.86 } = {}) {
+function written(text, { at: [x, y, z], width, height, yaw }, { ink = 0xfff3d6, rim = 0x2a1c12, off = 0.05, fill = 0.86 } = {}) {
   const rows = letters(text), high = rows.findLastIndex((row) => row.some(Boolean)) + 1, wide = rows[0].length, size = Math.min((height * fill) / high, (width * fill) / wide);
   const turn = (yaw * Math.PI) / 180, right = [Math.cos(turn), 0, Math.sin(turn)], out = [-Math.sin(turn), 0, Math.cos(turn)];
   const point = (a, b, d) => [x + right[0] * a + out[0] * d, y + b, z + right[2] * a + out[2] * d], faces = [];
@@ -419,13 +422,13 @@ function written(text, { at: [x, y, z], width, height, yaw }, { ink = 0xfff3d6, 
       faces.push({ exact: true, name: "sign", p: [point(x0, y0, d), point(x1, y0, d), point(x1, y1, d), point(x0, y1, d)], uv: [[0, 1], [1, 1], [1, 0], [0, 0]], tile: PLAIN, tint: colour(tint), glow: tint === ink ? 1 : 0, light: [1, 1, 1, 1], lamp: [0, 0, 0, 0] });
     }
   };
-  layer(patches(rows), 0x2a1c12, off, size * 0.5);
+  if (rim !== null) layer(patches(rows), rim, off, size * 0.5);
   layer(patches(rows), ink, off + 0.03, 0);
   return faces;
 }
 // A board of its own for a name: dark wood with a lighter rim.
 const wood = async (name) => tileOf((await picture(`${MC}/textures/block/${name}.png`)).data);
-const DARK = await wood("dark_oak_planks"), RIM = await wood("stripped_dark_oak_log");
+const DARK = await wood("dark_oak_planks"), RIM = await wood("stripped_dark_oak_log"), SNOW = await wood("snow");
 function board({ at: [x, y, z], width, height, yaw }) {
   const turn = (yaw * Math.PI) / 180, right = [Math.cos(turn), 0, Math.sin(turn)], out = [-Math.sin(turn), 0, Math.cos(turn)], faces = [];
   const box = (w, h, d, from, tile) => {
@@ -493,7 +496,8 @@ function turned(faces, degrees) {
 //   ground         height of the plate under it, wide: how far the plate reaches past the walls; bare: no plate
 //   own            a function that builds it, more: one that adds drawings; cloths: banners, [pattern, dye] as in src/banners.js
 //   front          the yaw its front looks to; pane: what is behind glass, null: one looks through; clear: no snow on glass and
-//                  its frame; sign: another place for the name than on the island, board: it brings its own board
+//                  its frame; sign: another place for the name than on the island, board: it brings its own board,
+//                  both: the name is on the back as well
 const INSIDE = /^(tansu|scroll_rack|brush_rack|cup_|chabudai|cushion|futon|manga|wa_stool|wa_bar|wa_tools|wa_plan|wa_shelf|mirror|barber|screen_|easel|kotatsu|tatami|boards_|scroll_|string_|shoe_shelf|vat_|towel_rail|ema_|leaf_litter|candle|water_cauldron|smoker|furnace|crafting_table|shoji_screen|decorated_pot|ranma|andon|stool)/; // what a visitor finds in the rooms
 const STREET = /^(cherry_leaves|pink_wool|icicle|guide|stand|lucky|cake_layer|candy|gift|sack|deer|packed_ice|rug|cloth_banner_number|cloth_banner_flag|head_|short_grass|dandelion|poppy|oxeye|azure)/; // trees of the neighbours, signposts, the sleigh and other things that lie about
 
@@ -544,7 +548,8 @@ function letter() {
   return [
     ...slab(size[0], size[1], 52, 0.6, 0.7, 0xe9dcc4), top(size[0], 52 + size[1] / 2, 0.6, 0.7, 0xfffaf0),
     ...[0, 180].flatMap((yaw) => drawn(LETTER, paper, { at: [0, 52, 0.6], width: size[0], yaw, off: 0.37, glow: 0.35 })),
-    ...slab(7.4, 4.6, 55.2, 0.15, 0.2, 0xffffff), top(7.4, 57.5, 0.15, 0.2, 0xffffff) // the card that comes out of it
+    ...slab(7.4, 4.6, 55.2, 0.15, 0.2, 0xffffff), top(7.4, 57.5, 0.15, 0.2, 0xffffff), // the card that comes out of it
+    ...[0, 180].flatMap((yaw) => written("InviteBloom", { at: [0, 55.75, 0.15], width: 7.2, height: 1.6, yaw }, { ink: 0xc7362a, rim: null, off: 0.13 }))
   ];
 }
 
@@ -555,14 +560,17 @@ const HOUSE = {
     out: { x: [[-30, -28]], z: [[-8, -2], [10, 12]] }, ground: 49, front: 270
   },
   ayalito: { // three coffee machines from its hall stand before the door: they are what the project is about
-    boxes: [[[17, 50, -2], [45, 80, 22]]], drop: (x, y, z, name) => INSIDE.test(name) || x < 20 && (z > 9 || z < 2) || x < 22 && y < 55 && (z > 10 || z < 2) || x > 34 && (z < 2 || z > 14) || /^(jungle_leaves|spruce_leaves)$/.test(name),
+    boxes: [[[17, 50, -2], [45, 80, 22]]], drop: (x, y, z, name) => INSIDE.test(name) || x < 20 && (z > 9 || z < 2) || x < 22 && y < 55 && (z > 10 || z < 2) || x > 34 && (z < 2 || z > 14) || /^(jungle_leaves|spruce_leaves|acacia_door|jungle_slab)$/.test(name),
     out: { x: [[36, 41]], z: [[14, 17]] }, ground: 49, front: 90,
     set: Object.fromEntries(["cream", "red", "green"].flatMap((c, i) => [["low", 50], ["top", 51]].map(([half, y]) => [`19,${y},${11 + i}`, `wa_vending_${c}_${half}[facing=west]`])))
   },
   anilay: { boxes: [[[-13, 50, -52], [7, 80, -33]]], ground: 49, front: 0 },
-  montix: { boxes: [[[-37, 50, -28], [-10, 80, -13]]], ground: 49, front: 315 },
+  montix: { // without the rock it leans on
+    boxes: [[[-37, 50, -28], [-10, 80, -13]]], drop: (x, y, z, name) => INSIDE.test(name) || x < -29 || y < 58 && z < -17 && x < -46 - z, ground: 49, front: 315,
+    cloths: island.banners.filter(({ at: [x, , z] }) => x > -26 && x < -21 && z < -19 && z > -24).slice(2).map((one, i) => ({ ...one, at: [-27.9 + i * 1.9, 53.5, -11.9], turn: 0, facing: "south", size: 1.7 })) // the pictures from its screens, on the wall that stood against the next house
+  },
   ironlab: { // on the island a dojo in a cellar, which has no outside: its windows, door, lantern and weights in a hall of their own
-    own: dojo, ground: 49, sign: { at: [0, 56.1, 4.2], width: 7, height: 1.9, yaw: 0 }, board: true,
+    own: dojo, ground: 49, sign: { at: [0, 56.3, 4.75], width: 7, height: 1.9, yaw: 0 }, board: true, both: true,
     cloths: [-3.5, 3.5].map((x) => ({ at: [x, 53.2, 4.4], facing: "south", base: 1, patterns: [{ p: "lud", c: 0 }, { p: "cs", c: 15 }] }))
   },
   smari: { boxes: [[[-8, 50, -19], [-5, 57, -15]]], ground: 49, front: 270 },
@@ -572,11 +580,11 @@ const HOUSE = {
     sign: { at: [-11, 56.9, 18.95], width: 6.4, height: 1.7, yaw: 180 }, board: true
   },
   invitebloom: { // has no house on the island: a letter as large as one under an arch in blossom
-    own: arch, ground: 49, sign: { at: [0, 56.2, 0.3], width: 6.6, height: 1.5, yaw: 0 }, more: letter
+    own: arch, ground: 49, more: letter
   },
   genesis: { // the savanna under its dome, without the gallery around it and the storey between
     boxes: [[[45, 48, -23], [65, 76, -3]]], drop: (x, y, z, name) => Math.hypot(x - 55, z + 13) > 9.3 || y > 55 && Math.hypot(x - 55, z + 13) > 8.8 && y < 63,
-    out: { y: [[54, 62]] }, pane: null, clear: true, ground: null, front: 90, sign: { at: [46, 51, -13], width: 8, height: 2, yaw: 90 }, board: true
+    out: { y: [[52, 62]] }, pane: null, clear: true, ground: 47, front: 90, sign: { at: [45.9, 49.3, -13], width: 7.6, height: 2, yaw: 90 }, board: true
   }
 };
 const signOf = (id) => HOUSES.find((h) => h.project === id)?.sign;
@@ -628,15 +636,16 @@ async function house(id) {
     mid[axis] = twice[AXES[axis]];
     for (const [k, p] of [...blocks]) { const [x, y, z] = k.split(",").map(Number), there = spot(2 * mid[0] - x, y, 2 * mid[2] - z); if (!blocks.has(there)) blocks.set(there, turnedAbout(p)); }
   }
-  blocks = largest(blocks);
+  if (!plan.own) blocks = largest(blocks);
   if (ground !== null) plate(blocks, ground, wide);
   let faces = await mesh(blocks, pane);
+  if (ground !== null) for (const f of faces) if (f.name === "grass_block" && f.at[1] === ground && normalOf(f)[1] > 0.9) Object.assign(f, { tile: SNOW, tint: [1, 1, 1] }); // snow lies under the eaves too
   if (clear) { const glass = new Set([...blocks].filter(([, p]) => /glass|copper/.test(palette[p].name)).map(([k]) => k)); faces = faces.filter((f) => f.name !== "snow" || !glass.has(spot(f.at[0], f.at[1] - 1, f.at[2]))); }
   const sign = plan.sign ?? signOf(id);
   if (sign) {
     const text = plan.title ?? portfolio.projects.find((p) => p.slug === id).title.replace(/ ERP$/, ""), add = (one) => faces.push(...written(text, one, { off: plan.board ? 0.16 : 0.05 }), ...(plan.board ? board(one) : []));
     add({ ...sign, at: moved(sign.at) });
-    if (twice) { const [lo, hi] = [Math.min, Math.max].map((f) => [0, 2].map((k) => f(...[...blocks.keys()].map((q) => Number(q.split(",")[k]))))), at = moved(sign.at); add({ ...sign, at: [lo[0] + hi[0] - at[0], at[1], lo[1] + hi[1] - at[2]], yaw: sign.yaw + 180 }); }
+    if (twice || plan.both) { const [lo, hi] = [Math.min, Math.max].map((f) => [0, 2].map((k) => f(...[...blocks.keys()].map((q) => Number(q.split(",")[k]))))), at = moved(sign.at); add({ ...sign, at: [lo[0] + hi[0] - at[0], at[1], lo[1] + hi[1] - at[2]], yaw: sign.yaw + 180 }); }
   }
   for (const banner of island.banners) if (!plan.bannerless && boxes.some((box) => inBox(...banner.at.map(Math.round), box))) faces.push(...await cloth({ ...banner, at: moved(banner.at) }));
   for (const one of plan.cloths ?? []) faces.push(...await cloth(one));
@@ -649,21 +658,77 @@ function plate(blocks, ground, wide) {
   const lo = ways.map((way) => Math.min(...feet.map(([x, , z]) => way(x, z))) - wide), hi = ways.map((way) => Math.max(...feet.map(([x, , z]) => way(x, z))) + wide);
   for (let x = lo[0]; x <= hi[0]; x += 1) for (let z = lo[1]; z <= hi[1]; z += 1) if (ways.every((way, i) => way(x, z) >= lo[i] - 0.01 && way(x, z) <= hi[i] + 0.01)) blocks.set(spot(x, ground, z), snowy);
 }
+const LEAST = 18; // points: what never shows more than this from any side is not missed. Names, banners and thin chains stay.
 function finish(id, faces, front = 0) {
-  const all = faces.length;
-  const seenOnly = (least) => { const seen = visible(faces); faces = faces.filter((f, i) => seen[i] > least || (f.exact && seen[i])); };
-  if (!process.env.STAGE_RAW) { faces = flattened(faces); seenOnly(Number(process.env.LEAST ?? 16)); }
-  const outside = faces.length;
-  faces = merged(faces);
-  console.log(`${id}: ${all} faces, ${outside} seen from outside, ${faces.length} after joining (${faces.length * 2} triangles)`);
-  if (process.env.STAGE_COUNT) { const sum = {}; for (const f of faces) sum[f.name] = (sum[f.name] ?? 0) + 1; console.log(Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 40).map((e) => e.join(" ")).join(", ")); }
-  return { id, faces: turned(faces, front) };
+  const flat = flattened(faces), seen = visible(flat), outside = flat.filter((f, i) => seen[i] > (f.exact || /chain/.test(f.name) ? 0 : LEAST)), joined = merged(outside);
+  console.log(`${id}: ${faces.length} faces, ${outside.length} seen from outside, ${joined.length} after joining (${joined.length * 2} triangles)`);
+  return { id, faces: turned(joined, front) };
+}
+
+// ---------- Ores and items: pixels with a depth ----------
+
+const { ITEMS, ORES } = await import("../src/stage/models.js"); // what there is and what it stands for: the table is there, the page needs it too
+const NONE = [0, 0, 0, 0];
+// The pixels of a mask as boxes of a depth, in pixels: seen from the front, each side only where the mask ends.
+// at(x, y, z) puts a corner to its place, y goes down like in the picture.
+function boxes(mask, tile, { back, front, glow = () => 0, both = false, at }) {
+  const on = (x, y) => Boolean(mask[y]?.[x]), faces = [], face = (ring, uv, light, g) => faces.push({ name: "pixels", p: ring.map((q) => at(...q)), uv: uv.map(([u, v]) => [u / PX, v / PX]), tile, tint: [1, 1, 1], glow: g, light: Array(4).fill(light), lamp: NONE });
+  for (const [x, y, w, h] of patches(mask.map((row) => row.map(Boolean)))) {
+    const g = glow(x, y);
+    face([[x, y + h, front], [x + w, y + h, front], [x + w, y, front], [x, y, front]], [[x, y + h], [x + w, y + h], [x + w, y], [x, y]], 1, g);
+    if (both) face([[x + w, y + h, back], [x, y + h, back], [x, y, back], [x + w, y, back]], [[x + w, y + h], [x, y + h], [x, y], [x + w, y]], 0.94, g);
+  }
+  for (const [dx, dy, light] of [[-1, 0, 0.74], [1, 0, 0.74], [0, -1, 0.97], [0, 1, 0.55]]) for (let line = 0; line < PX; line += 1) for (let from = 0; from < PX; from += 1) {
+    const here = (i) => (dx ? on(line, i) && !on(line + dx, i) : on(i, line) && !on(i, line + dy));
+    if (!here(from)) continue;
+    let to = from + 1; while (to < PX && here(to)) to += 1;
+    const mid = line + 0.5, edge = line + (dx + dy > 0 ? 1 : 0), g = glow(dx ? line : from, dx ? from : line);
+    if (dx) { const [near, far] = dx > 0 ? [front, back] : [back, front]; face([[edge, to, near], [edge, to, far], [edge, from, far], [edge, from, near]], [[mid, to], [mid, to], [mid, from], [mid, from]], light, g); }
+    else { const [low, up] = dy > 0 ? [back, front] : [front, back]; face([[from, edge, low], [to, edge, low], [to, edge, up], [from, edge, up]], [[from, mid], [to, mid], [to, mid], [from, mid]], light, g); }
+    from = to;
+  }
+  return faces;
+}
+const pixelsOf = async (file) => { const { data } = await picture(`${MC}/textures/${file}.png`); return Array.from({ length: PX }, (_, y) => Array.from({ length: PX }, (_, x) => [...data.subarray((y * PX + x) * 4, (y * PX + x) * 4 + 4)])); };
+
+// An item is its picture, one pixel thick. What is empty gets the colour next to it: nothing has to be cut out of the picture.
+async function item(name) {
+  const pixels = await pixelsOf(`item/${name}`), mask = pixels.map((row) => row.map((c) => c[3] > 127)), full = pixels.map((row) => row.map((c) => c));
+  for (let y = 0; y < PX; y += 1) for (let x = 0; x < PX; x += 1) if (!mask[y][x]) {
+    let best = Infinity;
+    for (let b = 0; b < PX; b += 1) for (let a = 0; a < PX; a += 1) if (mask[b][a] && Math.hypot(a - x, b - y) < best) { best = Math.hypot(a - x, b - y); full[y][x] = pixels[b][a]; }
+  }
+  const tile = tileOf(full.flat().flatMap((c) => [c[0], c[1], c[2], 255]));
+  return { id: name, high: 1, step: 1024, faces: boxes(mask, tile, { back: 0, front: 1, both: true, at: (x, y, z) => [x / PX, (PX - y) / PX, z / PX] }) };
+}
+
+// An ore is its block with the mineral standing out of the stone; it shines a little in the dark, coal does not.
+const OUT_OF_STONE = 0.62;
+async function ore(block, i) {
+  if (palette[cells.get(spot(...FORGE.ores[i]))]?.name !== block) throw new Error(`the forge has another ore than ${block} at place ${i}`);
+  const pixels = await pixelsOf(`block/${block}`), stone = new Set((await pixelsOf("block/stone")).flat().map((c) => c.slice(0, 3).join())), mineral = ([r, g, b]) => { const most = Math.max(r, g, b); return !stone.has([r, g, b].join()) && (most - Math.min(r, g, b) > most * 0.14 || most < 72 || most > 205); }, mask = pixels.map((row) => row.map(mineral)); // the paler greys around it are stone too
+  const tile = tileOf(pixels.flat(2)), bright = (x, y) => (block === "coal_ore" ? 0 : 0.35 + 0.45 * (Math.max(...pixels[y][x].slice(0, 3)) / 255)), faces = [];
+  const h = PX / 2, SIDE = [[(x, y, z) => [x - h, h - y, h + z], 0.86], [(x, y, z) => [h - x, h - y, -h - z], 0.8], [(x, y, z) => [h + z, h - y, h - x], 0.68], [(x, y, z) => [-h - z, h - y, x - h], 0.68], [(x, y, z) => [x - h, h + z, y - h], 1], [(x, y, z) => [x - h, -h - z, h - y], 0.5]];
+  for (const [place, light] of SIDE) {
+    const at = (x, y, z) => place(x, y, z).map((v) => v / PX);
+    faces.push({ name: "stone", p: [at(0, PX, 0), at(PX, PX, 0), at(PX, 0, 0), at(0, 0, 0)], uv: [[0, 1], [1, 1], [1, 0], [0, 0]], tile, tint: [1, 1, 1], glow: 0, light: Array(4).fill(light * 0.93), lamp: NONE });
+    for (const f of boxes(mask, tile, { back: 0, front: OUT_OF_STONE, glow: bright, at })) faces.push({ ...f, light: f.light.map((v) => Math.min(1, v * light * 1.08)) });
+  }
+  return { id: block, step: 1024, faces };
 }
 
 mkdirSync(OUT, { recursive: true });
+if (!only.length || only.includes("things")) {
+  const ores = [], items = [];
+  for (const [i, { block }] of ORES.entries()) ores.push(await ore(block, i));
+  for (const name of Object.keys(ITEMS)) items.push(await item(name));
+  const list = [...new Set([...ores, ...items].flatMap(({ faces }) => faces.map((f) => f.tile)))], layerOf = (tile) => list.indexOf(tile);
+  console.log(`things.webp: ${list.length} pictures, ${await sheet("things.webp", list)} bytes`);
+  for (const [name, all] of Object.entries({ ores, items })) { const { data, heads } = pack(all, layerOf); writeFileSync(`${OUT}/${name}.bin`, data); console.log(`${name}.bin: ${data.length} bytes, triangles ${heads.map((h) => `${h.id} ${h.faces * 2}`).join(", ")}`); }
+}
 const built = [];
 for (const id of Object.keys(HOUSE).filter((name) => !only.length || only.includes(name))) built.push(finish(id, await house(id), HOUSE[id].front));
-{
+if (built.length) {
   const list = [...new Set(built.flatMap(({ faces }) => faces.map((f) => f.tile)))].sort((a, b) => a - b), layers = new Map(list.map((id, i) => [id, i]));
   console.log(`buildings.webp: ${list.length} pictures, ${await sheet("buildings.webp", list)} bytes`);
   for (const one of built) { const { data, heads } = pack([one], (id) => layers.get(id)); writeFileSync(`${OUT}/${one.id}.bin`, data); console.log(`${one.id}.bin: ${data.length} bytes, ${heads[0].size.join(" x ")}`); }

@@ -12,7 +12,9 @@
 // Every one is ONE THREE.Mesh = one draw call, its middle at the origin, front to +z, up +y.
 //   Buildings and ores are exactly 1 unit high (a building is up to 1.6 wide and deep: userData.size and userData.radius
 //   say how much room it takes while it turns). Items keep the frame of the game: 16 pixels are 1 unit, 1 pixel is thick.
-//   mesh.userData = { id, kind: "building" | "ore" | "item", size: [w, h, d], radius, triangles, name: { en, ru } }
+//   mesh.userData = { id, kind: "building" | "ore" | "item", size: [w, h, d], radius, triangles, name: { en, ru } }; a building's name is its
+//   slug. Ores and items also have skill, the place in portfolio.skills they stand for (null: contacts), items also
+//   stands: { en, ru }, a few words why
 //   position is a plain float attribute, so THREE.Raycaster works on it (cheaper: test a sphere of userData.radius).
 //
 // The light is baked in: no lamps are needed, none have an effect. Every mesh has its own material (the same program and
@@ -184,10 +186,45 @@ function build(kind, { head, geometry }, map, name) {
 
 // ---------- What there is ----------
 
-// The houses of the projects on the island; those of invitebloom is built only for the stage (it has none there).
+// The houses of the projects on the island; ironlab's and invitebloom's are built for the stage: one lies in a
+// cellar there, the other has none.
 export const BUILDINGS = ["sorevis", "ayalito", "genesis", "anilay", "montix", "ironlab", "smari", "invitebloom", "kartext"];
-export const ORES = [];
-export const ITEMS = {};
+// The eight ores of the forge under the island, in the order of portfolio.skills: the same block stands for the same skills there.
+export const ORES = [
+  { block: "diamond_ore", name: { en: "Diamond ore", ru: "Алмазная руда" } }, // languages
+  { block: "lapis_ore", name: { en: "Lapis lazuli ore", ru: "Лазуритовая руда" } }, // frontend
+  { block: "iron_ore", name: { en: "Iron ore", ru: "Железная руда" } }, // backend
+  { block: "gold_ore", name: { en: "Gold ore", ru: "Золотая руда" } }, // data
+  { block: "emerald_ore", name: { en: "Emerald ore", ru: "Изумрудная руда" } }, // AI
+  { block: "redstone_ore", name: { en: "Redstone ore", ru: "Красная руда" } }, // realtime
+  { block: "coal_ore", name: { en: "Coal ore", ru: "Угольная руда" } }, // infra
+  { block: "copper_ore", name: { en: "Copper ore", ru: "Медная руда" } } // integrations
+];
+// What an item stands for. skill: its place in portfolio.skills, null: it belongs to the contacts. The names are those of the game.
+const thing = (skill, en, ru, why, warum) => ({ skill, name: { en, ru }, stands: { en: why, ru: warum } });
+export const ITEMS = {
+  writable_book: thing(0, "Book and Quill", "Книга с пером", "languages: code is written text", "языки: код — это тоже текст"),
+  enchanted_book: thing(0, "Enchanted Book", "Зачарованная книга", "words that make something work", "слова, которые заставляют вещи работать"),
+  painting: thing(1, "Painting", "Картина", "the frontend: what one sees", "фронтенд: то, что видно"),
+  brush: thing(1, "Brush", "Кисть", "layout and styles", "вёрстка и стили"),
+  comparator: thing(2, "Redstone Comparator", "Компаратор", "the backend: logic behind the wall", "бэкенд: логика за стеной"),
+  redstone: thing(2, "Redstone Dust", "Красная пыль", "signals between services", "сигналы между сервисами"),
+  chest_minecart: thing(3, "Minecart with Chest", "Вагонетка с сундуком", "the database: a store that is on the move", "база данных: склад, который всё время в пути"),
+  bundle: thing(3, "Bundle", "Мешок", "Redis: small things at hand", "Redis: мелочи всегда под рукой"),
+  ender_eye: thing(4, "Eye of Ender", "Око Эндера", "AI: it sees and finds the way", "ИИ: видит и находит дорогу"),
+  goat_horn: thing(4, "Goat Horn", "Козий рог", "voice: speech in and out", "голос: распознавание и озвучка"),
+  clock_00: thing(5, "Clock", "Часы", "realtime: everything at the same moment", "реалтайм: всё в тот же момент"),
+  bell: thing(5, "Bell", "Колокол", "an event that everybody hears at once", "событие, которое слышат сразу все"),
+  hopper: thing(6, "Hopper", "Воронка", "CI/CD: code goes through by itself", "CI/CD: код проходит дальше сам"),
+  firework_rocket: thing(6, "Firework Rocket", "Фейерверк", "a release", "релиз"),
+  lead: thing(7, "Lead", "Поводок", "integrations: it ties two things together", "интеграции: связывает одно с другим"),
+  emerald: thing(7, "Emerald", "Изумруд", "payments: villagers take nothing else", "платежи: жители другого не берут"),
+  trial_key: thing(7, "Trial Key", "Ключ испытаний", "OAuth: signing in", "OAuth: вход по ключу"),
+  ender_pearl: thing(null, "Ender Pearl", "Жемчуг Эндера", "throw it and you are there", "бросили — и вы уже на месте"),
+  paper: thing(null, "Paper", "Бумага", "a letter", "письмо"),
+  feather: thing(null, "Feather", "Перо", "to write it with", "чем это письмо написать"),
+  amethyst_shard: thing(null, "Amethyst Shard", "Осколок аметиста", "it rings when it is touched", "звенит, если его задеть")
+};
 
 const pickOf = (all, names) => { for (const name of names) if (!all.includes(name)) throw new Error(`stage: there is no ${name}`); return names; };
 
@@ -199,12 +236,12 @@ export async function loadBuildings(names = BUILDINGS) {
 }
 export async function loadOres() {
   const [map, shapes] = await Promise.all([once("things.webp", () => readTiles("things")), once("ores", () => readShapes("ores"))]);
-  return shapes.map((one, i) => build("ore", one, map, ORES[i].name));
+  return shapes.map((one, i) => { const mesh = build("ore", one, map, ORES[i].name); mesh.userData.skill = i; return mesh; });
 }
 export async function loadItems(names = Object.keys(ITEMS)) {
   pickOf(Object.keys(ITEMS), names);
   const [map, shapes] = await Promise.all([once("things.webp", () => readTiles("things")), once("items", () => readShapes("items"))]);
-  return Object.fromEntries(names.map((name) => [name, build("item", shapes.find(({ head }) => head.id === name), map, ITEMS[name].name)]));
+  return Object.fromEntries(names.map((name) => { const mesh = build("item", shapes.find(({ head }) => head.id === name), map, ITEMS[name].name); Object.assign(mesh.userData, { skill: ITEMS[name].skill, stands: ITEMS[name].stands }); return [name, mesh]; }));
 }
 // One more of the same: the geometry and the picture are shared, the look is its own.
 export function another(mesh) {

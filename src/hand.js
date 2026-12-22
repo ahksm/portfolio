@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { displayMatrix } from "./items.js";
 
 const PX = 16, TICK = 0.05, SWING = 0.3; // seconds: a tick of the game, a blow
+const NARROW = 1.15; // width to height: what is held needs that much to be seen
 const rad = THREE.MathUtils.degToRad, { sin, cos, sqrt, abs, min, max, PI } = Math;
 
 // The right arm of a skin: 4 x 12 x 4 and the sleeve over it, a quarter of a pixel wider. The corners and pictures of the
@@ -93,15 +94,13 @@ export function createHand({ camera, items, drawSkin, lightAt, light }) {
     turn(m, "z", sin(steps * PI) * sway * -3); turn(m, "x", abs(cos(steps * PI + 0.2) * sway) * 5);
     turn(m, "x", THREE.MathUtils.radToDeg(look.x - lagX) * -0.1); turn(m, "y", THREE.MathUtils.radToDeg(look.y - lagY) * -0.1);
     const a = max(0, blow), dip = 1 - height, wide = sin(sqrt(a) * PI), late = sin(a * a * PI);
-    // An upright phone does not show what is 0.56 to the side: there the hand comes nearer to the middle.
-    const narrow = min(1, camera.aspect / 1.15);
     if (held) {
       move(m, -0.4 * wide, 0.2 * sin(sqrt(a) * PI * 2), -0.2 * sin(a * PI));
-      move(m, 0.56 * narrow, -0.52 - dip * 0.6, -0.72);
+      move(m, 0.56, -0.52 - dip * 0.6, -0.72);
       turn(m, "y", 45 - 20 * late); turn(m, "z", -20 * wide); turn(m, "x", -80 * wide); turn(m, "y", -45);
       m.multiply(displayMatrix(held.display.first, 1, turned));
     } else {
-      move(m, -0.3 * wide + 0.64 * narrow, 0.4 * sin(sqrt(a) * PI * 2) - 0.6 - dip * 0.6, -0.4 * sin(a * PI) - 0.72);
+      move(m, -0.3 * wide + 0.64, 0.4 * sin(sqrt(a) * PI * 2) - 0.6 - dip * 0.6, -0.4 * sin(a * PI) - 0.72);
       turn(m, "y", 45); turn(m, "y", 70 * wide); turn(m, "z", -20 * late);
       move(m, -1, 3.6, 3.5); turn(m, "z", 120); turn(m, "x", 200); turn(m, "y", -135); move(m, 5.6, 0, 0);
       move(m, -5 / PX, 2 / PX, 0); m.multiply(stepM.makeRotationZ(0.1)); // the arm on its shoulder
@@ -119,9 +118,17 @@ export function createHand({ camera, items, drawSkin, lightAt, light }) {
     lit.uTime.value = moment;
   }
 
+  // Of an upright screen the hand has the lower part, as wide as the screen: with the full height it would be out at the side.
+  let aspect = 0;
+  function frame(wide) {
+    if (wide >= NARROW) { eye.aspect = wide; eye.updateProjectionMatrix(); return; }
+    const low = eye.near * Math.tan(rad(eye.fov / 2)), side = low * NARROW;
+    eye.projectionMatrix.makePerspective(-side, side, (2 * side) / wide - low, -low, eye.near, eye.far, eye.coordinateSystem);
+    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+  }
   function draw(renderer) {
     if (!visible) return;
-    if (eye.aspect !== camera.aspect) { eye.aspect = camera.aspect; eye.updateProjectionMatrix(); }
+    if (aspect !== camera.aspect) frame(aspect = camera.aspect);
     renderer.clearDepth();
     renderer.render(scene, eye);
   }

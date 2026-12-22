@@ -11,7 +11,7 @@
 // what was done by hand stays on top of the AI's new answer. The plot outlives a reload, and can be saved to the gallery
 // (worker/builds.js, POST /api/builds/hand) under a title; the owner watches those as he watches AI builds.
 // Blocks go through game.builder.put(), so the world draws again only the parts it touches (world.change()).
-// The list of the 8000 kinds of blocks for this comes only when somebody is near the plot (assets/imported/hand.json,
+// The list of the 12000 kinds of blocks for this comes only when somebody is near the plot (assets/imported/hand.json,
 // world.extend()), and each kind is made ready when it is first put or shown: all of them at once took 8 s and 90 MB.
 //   game.creative: { active, ready, begun, wants ("hand" or "ai": what stands here could be saved), kept (it has been), wiped (the last thing done was to clear the plot), toGallery(then), blocksReady(), press(button), takes(x, y, z), start(), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
 import { span } from "../chat.js";

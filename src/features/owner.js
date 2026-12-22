@@ -44,7 +44,7 @@ export function owner(game) {
   dress(game.festive);
   const me = entities.add("player", { feet: OWNER.feet, yaw: OWNER.yaw });
   game.mobs?.stand(me); // cats and the rest keep off his place
-  me.hold("rightArm", { item: "item/diamond_pickaxe", at: [1, 9.6, -5.2], turn: [0.1, -Math.PI / 2, 1.95], size: 0.86 });
+  game.models.lend(me, "rightArm", { icon: "diamond_pickaxe" });
   me.is.hold = 1;
   // The headband, and in winter the hat with its pompom: real boxes, because a skin alone is flat up there.
   entities.paint("owner cloth", 32, 16, (context) => [["#1b1e26", 0, 0, 32, 4], ["#c22a2a", 0, 4, 32, 6], ["#a32020", 3, 5, 2, 1], ["#a32020", 14, 7, 3, 1], ["#a32020", 22, 5, 2, 1], ["#f4f6f9", 0, 10, 32, 6], ["#dfe6ee", 4, 12, 2, 1], ["#dfe6ee", 11, 11, 1, 2]]

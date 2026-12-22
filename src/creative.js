@@ -268,7 +268,7 @@ function agree(adjective, gender) {
   return adjective.slice(0, at) + stem + ENDINGS[gender][kind];
 }
 
-// ---------- Things with models of their own in work/map/01-creative.mjs, and a few of the map's, with their names ----------
+// ---------- Things with models of their own (work/bundle-made.mjs, work/creatures.mjs), and a few of the map's, with their names ----------
 const DYES = [
   ["white", "белый"], ["light_gray", "светло-серый"], ["gray", "серый"], ["black", "чёрный"], ["brown", "коричневый"], ["red", "красный"], ["orange", "оранжевый"], ["yellow", "жёлтый"],
   ["lime", "лаймовый"], ["green", "зелёный"], ["cyan", "бирюзовый"], ["light_blue", "голубой"], ["blue", "синий"], ["purple", "фиолетовый"], ["magenta", "пурпурный"], ["pink", "розовый"]
@@ -306,7 +306,7 @@ const STREET = (
 ).split(";").map((entry) => entry.split("|"));
 // The furniture of the map whose names say little by themselves: "name|English|Russian".
 const ROOM = (
-  "armor_stand_bare|Bare Armor Stand|Пустая стойка для доспехов;ball_gold|Gold Bauble|Золотой ёлочный шар;ball_red|Red Bauble|Красный ёлочный шар;ball_white|White Bauble|Белый ёлочный шар;barber_chair|Barber's Chair|Кресло парикмахера;" +
+  "armor_stand|Armor Stand with Elytra|Стойка для доспехов с элитрами;armor_stand_bare|Armor Stand|Стойка для доспехов;ball_gold|Gold Bauble|Золотой ёлочный шар;ball_red|Red Bauble|Красный ёлочный шар;ball_white|White Bauble|Белый ёлочный шар;barber_chair|Barber's Chair|Кресло парикмахера;" +
   "bell_frame|Bell in a Frame|Колокол в раме;boards_carpet|Floorboards|Половицы;boards_wa_carpet|Dark Floorboards|Тёмные половицы;bowl|Cat Bowl|Кошачья миска;brush_rack|Brush Rack|Стойка с кистями;byobu_panel|Folding Screen|Складная ширма;" +
   "cake_layer|Cake Tier|Ярус торта;candy_stick|White Pole|Белый столбик;chabudai_cups|Low Table with Cups|Столик тябудай с чашками;chabudai_ink_mat|Low Table with Ink (on tatami)|Столик тябудай с тушью (на татами);" +
   "chabudai_paper_mat|Low Table with Paper (on tatami)|Столик тябудай с бумагой (на татами);chabudai_tea|Low Table with Tea|Столик тябудай с чаем;counter_lattice|Counter with a Lattice|Прилавок с решёткой;cup|Paper Cup of Coffee|Стаканчик кофе;" +

@@ -330,7 +330,7 @@ for (const [state, { name, props, parts }] of later) { // all of them, also thos
 const GRASS = 0x7cbd6b; // the game's grass in a slot
 const PLANTS = { carrots: "carrot", potatoes: "potato", beetroots: "beetroot", wheat: "wheat", cocoa: "cocoa_beans", melon_stem: "melon_seeds", pumpkin_stem: "pumpkin_seeds", sweet_berry_bush: "sweet_berries", cave_vines: "glow_berries", torchflower_crop: "torchflower_seeds", bamboo_sapling: "bamboo", redstone_wire: "redstone", tripwire: "string", water: "water_bucket", lava: "lava_bucket", powder_snow: "powder_snow_bucket", fire: "fire_charge", soul_fire: "fire_charge" };
 const FLAMES = { fire: "block/fire_0", soul_fire: "block/soul_fire_0" }; // no items in the game: as they burn
-const itemOf = (name) => PLANTS[name] ?? (/^bed_(\w+)_foot$/.exec(name) ? `${/^bed_(\w+)_foot$/.exec(name)[1]}_bed` : name);
+const itemOf = (name) => PLANTS[name] ?? (name === "armor_stand_bare" ? "armor_stand" : null) ?? (/^bed_(\w+)_foot$/.exec(name) ? `${/^bed_(\w+)_foot$/.exec(name)[1]}_bed` : name);
 const chainOf = (name) => { const chain = []; for (let k = strip(name); k && chain.length < 12;) { const file = `${MC}/models/${k}.json`; const model = existsSync(file) ? read(file) : models[k]; if (!model) break; chain.push(model); k = model.parent ? strip(model.parent) : null; } return chain; };
 const displays = new Map();
 function displayOf(name) {
@@ -368,7 +368,7 @@ function lookOf(name) {
   return [displayOf(first), parts.length > 1 ? parts : parts[0][0], ...said];
 }
 for (const { name } of BLOCKS) {
-  if (FURNITURE_NAMES.has(name) && !creature(name, { type: "single" })) continue;
+  if (FURNITURE_NAMES.has(name) && !creature(name, { type: "single" }) && name !== "armor_stand_bare") continue;
   const look = lookOf(name);
   if (look) hand.looks[name] = look;
 }

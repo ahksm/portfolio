@@ -135,7 +135,7 @@ const CELL = 96, ROW = 8, ROWS = 3; // the pictures for the slots: their size, a
  * renderer, world, materials (of the blocks), texturesBase: as elsewhere. Returns {
  *   know(hand): what assets/imported/hand.json says of the blocks,
  *   of(what): a Promise of the thing { display, flat, glow, parts }, or of null: what is { icon: "snowball" or "block/torch" } or { block: name, state },
- *   carry(body, part, thing): puts it into the hand of a figure, mesh(thing, lit): it as a Group, lit(): lamps and light of its own for a scene, flatOf(name): its picture if it is flat,
+ *   lend(body, part, what): puts it into the hand of a figure (an allay holds things before its "body"), mesh(thing, lit): it as a Group, lit(): lamps and light of its own for a scene, flatOf(name): its picture if it is flat,
  *   icon(name, state, then): then(url) once its picture for a slot is there; url at once if it has been drawn already }.
  */
 export function createItems({ renderer, world, materials, texturesBase }) {
@@ -232,6 +232,12 @@ export function createItems({ renderer, world, materials, texturesBase }) {
     if (thing.fit) { const inner = new THREE.Group(); inner.add(...object.children); inner.applyMatrix4(thing.fit); object.add(inner); }
     return body.hold(part, { object, matrix, ...options });
   }
+  /** The same for what: see of(), which may still have to be loaded. Returns { remove() } at once. */
+  function lend(body, part, what, options) {
+    let held = null, gone = false;
+    of(what).then((thing) => { if (thing && !gone) held = carry(body, part, thing, options); });
+    return { remove() { gone = true; held?.remove(); } };
+  }
 
   // ---------- Pictures for the slots, a few in every frame ----------
   const queue = new Map(); // name -> [the state it is shown in, where it has no look of its own; when it was asked for]
@@ -296,6 +302,6 @@ export function createItems({ renderer, world, materials, texturesBase }) {
 
   return {
     know(hand) { ({ looks, models, displays } = hand); things.clear(); icons.clear(); },
-    of, mesh, carry, lit, icon, lampsIn, flatOf: (name) => (typeof looks[name]?.[1] === "string" ? looks[name][1] : null)
+    of, mesh, lend, lit, icon, lampsIn, flatOf: (name) => (typeof looks[name]?.[1] === "string" ? looks[name][1] : null)
   };
 }

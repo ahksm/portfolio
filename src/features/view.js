@@ -176,7 +176,7 @@ export function view(game) {
     heldIcon = key;
     held?.remove();
     held = null;
-    if (what) game.models.of(what).then((thing) => { if (thing && heldIcon === key) held = game.models.carry(body, "rightArm", thing); });
+    if (what) held = game.models.lend(body, "rightArm", what);
   }
   game.on("slot", take);
 

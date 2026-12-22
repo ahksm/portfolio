@@ -68,7 +68,7 @@ export function companion(game) {
     stop = next; place = next?.at() ?? null; route = null; path = null; arrived = false; stayed = 0;
     thing?.remove();
     thing = null;
-    if (next) thing = allay.hold("", { item: `item/${warpOf(next).icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
+    if (next) thing = game.models.lend(allay, "body", { icon: warpOf(next).icon }, { glow: 0.45 });
     tag?.redraw();
   }
   choose();

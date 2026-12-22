@@ -262,10 +262,10 @@ export function creative(game) {
     const { origin, direction } = interact.aim(screen), first = interact.blockAlong(origin, direction, reach());
     const water = fluidOnTheWay(screen, first?.distance ?? reach()), block = water ? null : aimed(screen);
     if (!block && !water) return;
-    const at = water ?? [block.x, block.y, block.z], name = world.nameAt(...at), other = partner(at), list = [{ at, to: null }];
+    const at = water ?? [block.x, block.y, block.z], name = world.nameAt(...at), crumbs = world.pixelsOf(stateAt(at)), other = partner(at), list = [{ at, to: null }];
     if (other) list.push({ at: other, to: null });
     finish(list);
-    if (!water) particles.burst(`block:${name}`, at, { count: 10 });
+    if (!water) particles.burst(`block:${name}`, at, { count: 10, from: crumbs });
     audio.blockSound(name, "break", at);
     game.emit("swing");
   }
@@ -278,7 +278,7 @@ export function creative(game) {
     const stood = around.filter((at) => !loose(at)), steps = put(list), fallen = stood.filter((at) => world.nameAt(...at) && loose(at)); // what an AI left hanging stays
     steps.push(...put(around.filter((at) => !fallen.includes(at) && rules.joins(world.nameAt(...at))).map((at) => ({ at, to: rules.joined(world.nameAt(...at), at, world.propsAt(...at)) })).filter(({ to }) => to)));
     if (!fallen.length) return steps;
-    for (const at of fallen.slice(0, 6)) particles.burst(`block:${world.nameAt(...at)}`, at, { count: 6 });
+    for (const at of fallen.slice(0, 6)) particles.burst(`block:${world.nameAt(...at)}`, at, { count: 6, from: world.pixelsOf(stateAt(at)) });
     return [...steps, ...change(fallen.flatMap((at) => [at, partner(at)]).filter(Boolean).map((at) => ({ at, to: null })))];
   }
   function pickAt(screen) {
@@ -603,5 +603,5 @@ export function creative(game) {
   }
   // Stairs on the plot are for building, not for sitting; with Shift chairs and cushions are too (src/features/sit.js).
   const takes = (x, y, z) => active && cellAt([x, y, z]) >= 0 && (player.sneaking || /_stairs$/.test(world.nameAt(x, y, z) ?? ""));
-  game.creative = { get active() { return active; }, slots, iconState, choose, get ready() { return ready; }, get begun() { return begun || changed; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, toGallery, get wants() { const what = savable(); return typeof what === "string" ? what : null; }, get kept() { return Boolean(saved && !changed); }, get wiped() { return Boolean(done.at(-1)?.before); }, cells, slots };
+  game.creative = { get active() { return active; }, slots, iconState, choose, get ready() { return ready; }, get begun() { return begun || changed; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, toGallery, get wants() { const what = savable(); return typeof what === "string" ? what : null; }, get kept() { return Boolean(saved && !changed); }, get wiped() { return Boolean(done.at(-1)?.before); }, cells };
 }

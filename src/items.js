@@ -219,7 +219,7 @@ export function createItems({ renderer, world, materials, texturesBase }) {
    */
   function carry(body, part, thing, options = {}) {
     const matrix = gripMatrix(thing, part === "body");
-    if (thing.flat) { const held = body.hold(part, { item: thing.flat, matrix, tint: thing.tint, ...options }); held.ready.catch(() => held.remove()); return held; }
+    if (thing.flat) { const held = body.hold(part, { item: thing.flat, canvas: thing.parts[0].texture.image, matrix, tint: thing.tint, ...options }); held.ready.catch(() => held.remove()); return held; }
     const object = new THREE.Group();
     for (const { kind = "cutout", geometry, texture } of thing.parts) {
       if (texture) { object.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: texture, alphaTest: 0.1, side: THREE.DoubleSide }))); continue; }

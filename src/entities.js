@@ -180,9 +180,9 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
   }
   // Puts a texture of the game into the picture, e.g. "item/snowball". Resolves to its place [x, y, w, h].
   const loaded = new Map();
-  function picture(path) {
+  function picture(path, drawn = null) { // drawn: the picture, for whoever has it already
     if (!loaded.has(path)) {
-      loaded.set(path, image(`${texturesBase}/${path}.png`).then((canvas) => {
+      loaded.set(path, (drawn ? Promise.resolve(drawn) : image(`${texturesBase}/${path}.png`)).then((canvas) => {
         if (!places[path]) paint(path, canvas.width, Math.min(canvas.height, canvas.width), (context) => context.drawImage(canvas, 0, 0));
         return places[path];
       }));
@@ -292,13 +292,13 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
      * pivot of the part; turn: radians; size: of the whole thing. Either item: "item/diamond", extruded as in the game,
      * or box: { skin, size: [w, h, d], uv }. Returns a function that takes it away again.
      */
-    hold(part, { item, box, object, matrix: fixed, at = [0, 0, 0], turn: turned = [0, 0, 0], size = 1, glow, tint: own }) {
+    hold(part, { item, canvas, box, object, matrix: fixed, at = [0, 0, 0], turn: turned = [0, 0, 0], size = 1, glow, tint: own }) {
       const thing = { part: part ? this.rig.index.get(part) : -1, cubes: [], at: [...at], turn: [...turned], size, glow, hidden: false, fixed, object, tint: own };
       if (object) { object.matrixAutoUpdate = false; object.visible = false; scene.add(object); }
       if (box) {
         const [w, h, d] = box.size, local = new THREE.Matrix4().makeTranslation(-w / 2, -h / 2, -d / 2).scale(new THREE.Vector3(w, h, d));
         thing.cubes.push({ local, uv: box.uv ?? [0, 0], size: box.faces ?? box.size, mirror: 0, skin: box.skin });
-      } else if (item) thing.ready = itemCubes(item).then((cubes) => { thing.cubes = cubes; });
+      } else if (item) thing.ready = itemCubes(item, canvas).then((cubes) => { thing.cubes = cubes; });
       this.held.push(thing);
       thing.remove = () => { const i = this.held.indexOf(thing); if (i >= 0) this.held.splice(i, 1); object?.removeFromParent(); };
       return thing;
@@ -312,9 +312,9 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
 
   // An item as the game holds it: every pixel is a small block, joined to rectangles.
   const items = new Map();
-  function itemCubes(path) {
+  function itemCubes(path, canvas) {
     if (!items.has(path)) {
-      items.set(path, picture(path).then(([px, py, w, h]) => {
+      items.set(path, picture(path, canvas).then(([px, py, w, h]) => {
         const pixels = sheet.getContext("2d").getImageData(px, py, w, h).data;
         const taken = new Uint8Array(w * h), cubes = [];
         const filled = (x, y) => x < w && y < h && !taken[y * w + x] && pixels[(y * w + x) * 4 + 3] > 25;

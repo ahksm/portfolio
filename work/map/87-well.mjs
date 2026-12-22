@@ -10,6 +10,9 @@ import { ridge } from "./01-street.mjs";
 
 const [X, Z] = MINE.lift, { hypot, max, min, sin } = Math;
 const FOOT = 2, STREET = 49; // the soul sand under the bubbles; the stones of the street
+// The lane to the bubbles is two blocks wide, z and z + 1, and so is their mouth: whoever just walks on is in them, wherever on
+// the lane. MID is the middle of both; the second column ends under the ceiling and hands over to the first (src/player.js).
+const MID = Z + 0.5, MOUTH = [Z, Z + 1];
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], CORNERS = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
 const ROCK = /^(stone|andesite|granite|diorite|tuff|calcite|deepslate|cobbled_deepslate|cobblestone|mossy_cobblestone|dirt|coarse_dirt|rooted_dirt|grass_block|clay|gravel|moss_block|dripstone_block|cyan_terracotta|polished_.*)$/;
 
@@ -23,37 +26,36 @@ export default function well(map) {
 function grotto(map) {
   const soft = (x, y, z) => (sin(x * 0.7 + y * 0.4) + sin(z * 0.8 - y * 0.5 + 2) + sin((x + z) * 0.5 + y * 0.6)) / 3;
   // The room: a dome over the water, and the way through the shell to the lake, two blocks wide.
-  const room = (x, y, z) => (y > LAKE ? hypot(x - X, z - Z, (y - LAKE - 1) * 0.75) < 2.75 : hypot(x - X, z - Z) < 2.9 && y > FOOT) || (x > X && x <= X + 6 && (z === Z || z === Z + 1) && y > FOOT && y <= LAKE + 3);
+  const room = (x, y, z) => (y > LAKE ? hypot(x - X, z - MID, (y - LAKE - 1) * 0.75) < 3 : hypot(x - X, z - MID) < 3 && y > FOOT) || (x > X && x <= X + 6 && (z === Z || z === Z + 1) && y > FOOT && y <= LAKE + 3);
   // The spur of rock on the flank of the island: thick round the grotto, slim round the tube above it, a blunt end below.
-  const spur = (x, y, z) => { const d = hypot(x - X, z - Z), b = soft(x, y, z) * 0.7; return y > LAKE + 5 ? d < 3.1 + b + min(1.6, max(0, 13 - y) * 0.4) : d < min(5.1, 3 + (y - FOOT + 3) * 0.7) + b; };
+  const spur = (x, y, z) => { const high = y > LAKE + 5, d = hypot(x - X, z - (high ? Z : MID)), b = soft(x, y, z) * 0.7; return high ? d < 3.1 + b + min(1.6, max(0, 13 - y) * 0.4) : d < min(5.3, 3.2 + (y - FOOT + 3) * 0.7) + b; };
   const deep = blend({ deepslate: 5, cobbled_deepslate: 3, tuff: 1 }, 3), high = blend({ stone: 6, andesite: 2, tuff: 1, cobblestone: 1 }, 5);
   const rock = (x, y, z) => (y + chance(x, y, z, 7) * 4 < 16 ? deep : high)(x, y, z);
   // The way to the lake cuts through the shell of the island beyond the spur: two blocks of rock on the side of the open air there,
   // or one looks out of the cave into the sky, and all that grows in the cave (89-grotto.mjs) grows out over the whole island.
   const air = openAir(map), lane = (x, y, z) => { for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) for (let c = -2; c <= 2; c += 1) if (hypot(a, b, c) < 2.5 && room(x + a, y + b, z + c)) return true; return false; };
   let put = 0;
-  for (let y = 0; y <= 27; y += 1) for (let x = X - 7; x <= X + 9; x += 1) for (let z = Z - 7; z <= Z + 7; z += 1) {
+  for (let y = 0; y <= 27; y += 1) for (let x = X - 7; x <= X + 9; x += 1) for (let z = Z - 7; z <= Z + 8; z += 1) {
     if (map.name(x, y, z) || room(x, y, z)) continue;
     if (air.has(`${x},${y},${z}`) ? !spur(x, y, z) && !lane(x, y, z) : x > X + 7 || !spur(x, y, z) || inside(map, x, y, z)) continue;
     map.set(x, y, z, rock(x, y, z)); put += 1;
   }
   const floor = blend({ clay: 3, moss_block: 1, gravel: 1 }, 9);
-  for (let y = FOOT; y <= LAKE + 5; y += 1) for (let x = X - 4; x <= X + 6; x += 1) for (let z = Z - 4; z <= Z + 4; z += 1) {
+  for (let y = FOOT; y <= LAKE + 5; y += 1) for (let x = X - 4; x <= X + 6; x += 1) for (let z = Z - 4; z <= Z + 5; z += 1) {
     if (!room(x, y, z)) { if (y === FOOT && room(x, y + 1, z)) map.set(x, y, z, floor(x, y, z)); continue; }
     if (/water|seagrass/.test(map.name(x, y, z) ?? "")) continue;
     if (/_log$/.test(map.name(x, y, z) ?? "")) continue; // a leg of the stage above
     map.set(x, y, z, y > LAKE ? null : "water");
   }
-  // Moss, glowing berries and lanterns; the water itself shines from below.
-  for (const [a, b] of [[-2, -1], [-1, 2], [2, -2], [-2, 1]]) if (map.name(X + a, FOOT, Z + b)) map.set(X + a, FOOT, Z + b, "sea_lantern");
-  for (let x = X - 3; x <= X + 6; x += 1) for (let z = Z - 3; z <= Z + 3; z += 1) for (let y = LAKE + 4; y <= LAKE + 6; y += 1) {
-    if (map.name(x, y, z) || !ROCK.test(map.name(x, y + 1, z) ?? "") || max(Math.abs(x - X), Math.abs(z - Z)) < 2 || chance(x, y, z, 41) > 0.34) continue;
+  // Moss, glowing berries and lanterns; the water behind the glass shines from below.
+  for (const [a, b] of [[-2, 0], [-2, 1], [0, -2], [0, 3]]) if (map.name(X + a, FOOT, Z + b)) map.set(X + a, FOOT, Z + b, "sea_lantern");
+  for (let x = X - 3; x <= X + 6; x += 1) for (let z = Z - 3; z <= Z + 4; z += 1) for (let y = LAKE + 4; y <= LAKE + 6; y += 1) {
+    if (map.name(x, y, z) || !ROCK.test(map.name(x, y + 1, z) ?? "") || max(Math.abs(x - X), Math.abs(z - MID)) < 2 || chance(x, y, z, 41) > 0.34) continue;
     map.set(x, y, z, chance(x, y, z, 42) < 0.6 ? "cave_vines[berries=true]" : "hanging_roots");
   }
   // From the line of the railway along the lake into the grotto, dry feet all the way.
   const pier = blend({ spruce_planks: 4, dark_oak_planks: 1 }), planks = (x0, x1, z0, z1) => map.fill([x0, LAKE, z0], [x1, LAKE, z1], (x, y, z) => (/^(water|seagrass|clay|moss_block)?$/.test(map.name(x, y, z) ?? "") || ROCK.test(map.name(x, y, z)) ? pier(x, y, z) : undefined));
   planks(X + 7, X + 8, 5, Z + 1); planks(X + 1, X + 6, Z, Z + 1);
-  for (const [a, b] of [...SIDES, ...CORNERS]) planks(X + a, X + a, Z + b, Z + b);
   map.fill([X + 1, LAKE + 1, Z], [X + 8, LAKE + 3, Z + 1], (x, y, z) => (ROCK.test(map.name(x, y, z) ?? "") ? null : undefined));
   // The lamp at the turn is that of a signpost (GUIDES).
   for (const [x, z] of [[X + 9, 5], [X + 5, Z + 2], [X + 6, Z - 1]]) { if (map.name(x, LAKE + 1, z)) continue; map.set(x, LAKE, z, "stripped_spruce_log"); map.set(x, LAKE + 1, z, "spruce_fence"); map.set(x, LAKE + 2, z, "lantern"); }
@@ -80,15 +82,27 @@ function inside(map, x, y, z) {
 
 // ---- The bubbles, from the soul sand up to two blocks over the rim: glass wherever there is no rock to hold them ----
 function column(map) {
+  mouth(map);
   map.set(X, FOOT, Z, "soul_sand");
   for (let y = FOOT + 1; y <= STREET + 3; y += 1) {
     map.set(X, y, Z, "bubble_column_up");
-    if (y <= LAKE + 4 || y > STREET) continue; // open on all sides at both ends: one steps in below and out above
+    if (y <= LAKE + 4 || y > STREET) continue; // below is the mouth, above one steps out on every side
     const ring = y % 12 === 9;
     for (const [a, b] of SIDES) if (!ROCK.test(map.name(X + a, y, Z + b) ?? "") && !/planks|_bricks|concrete|terracotta/.test(map.name(X + a, y, Z + b) ?? "")) map.set(X + a, y, Z + b, ring ? "chiseled_copper" : "glass");
     if (ring) for (const [a, b] of CORNERS) if (!map.name(X + a, y, Z + b)) map.set(X + a, y, Z + b, "copper_block");
   }
-  for (const [a, b] of CORNERS) { map.fill([X + a, FOOT + 1, Z + b], [X + a, LAKE + 1, Z + b], "copper_block"); map.set(X + a, LAKE + 2, Z + b, "lantern"); }
+}
+// The end of the lane: open towards it, glass on the other three sides from the ground of the lake to the ceiling, posts of copper
+// at the corners with a lantern in each. One stops at the glass, in the bubbles, and sees the lit water of the grotto behind it.
+// It stood open all round: who held the key a moment too long walked through and found himself under water in the dark.
+function mouth(map) {
+  const top = LAKE + 4, [z0, z1] = MOUTH;
+  for (const z of MOUTH) map.set(X, FOOT, z, "soul_sand");
+  map.fill([X, FOOT + 1, z1], [X, top - 1, z1], "bubble_column_up"); map.set(X, top, z1, null);
+  const pane = (x, z) => { for (let y = FOOT + 1; y <= top; y += 1) if (!ROCK.test(map.name(x, y, z) ?? "") && !/_log$/.test(map.name(x, y, z) ?? "")) map.set(x, y, z, "glass"); };
+  const post = (x, z) => { for (let y = FOOT + 1; y <= top; y += 1) map.set(x, y, z, y === LAKE + 2 ? "lantern" : y > LAKE + 2 ? "chiseled_copper" : "copper_block"); };
+  for (const z of MOUTH) pane(X - 1, z);
+  for (const z of [z0 - 1, z1 + 1]) { pane(X, z); pane(X + 2, z); post(X - 1, z); post(X + 1, z); }
 }
 
 // ---- The well: a curb of beams laid crosswise on the stones of the street, four slim posts and a tiled roof over it. The water

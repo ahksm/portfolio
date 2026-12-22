@@ -45,7 +45,7 @@ export function guides(game) {
   for (const { to, at, width, height, yaw } of LANDMARKS) if (to) clickable(to, at, yaw % 180 ? [0.3, height, width] : [width, height, 0.3], 20);
 
   function clickable(id, at, size, reach = 10) {
-    const place = WARPS.find((warp) => warp.id === id), led = () => game.companion?.follow && settings.allay !== "off";
+    const place = WARPS.find((warp) => warp.id === id), led = () => !place.secret && game.companion?.follow && settings.allay !== "off";
     interact.addTarget({ at, size, reach, label: () => pick(led() ? TEXT.lead : TEXT.go).replace("%s", pick(place.name)), use: () => { if (led()) game.companion.follow(id); else game.travel.to(id); } });
   }
   function target(guide, arrow) {

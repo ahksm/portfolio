@@ -31,7 +31,10 @@ export default function gatehouse(map) {
   }
   map.fill([X0 + 1, STREET + 1, back], [X1 - 1, STREET + 1, back], log("x")); map.fill([X0 + 1, STREET + 2, back], [X1 - 1, STREET + 5, back], "dark_oak_planks");
   ridge(map, [X0 - 1, STREET + 6, front - 1], "x", X1 - X0 + 3, "stall");
-  for (const x of [X0 + 1, X1 - 1]) { map.set(x, STREET + 3, front, "chochin_white"); map.set(x, STREET, back, "lantern[hanging=true]"); }
+  // The paper lanterns hang under the ends of the roof, as at the well: over the door they hid the one who falls in the picture.
+  for (const x of [X0 - 1, X1 + 1]) map.set(x, STREET + 5, front - 1, "chochin_white");
+  for (const x of [X0 + 1, X1 - 1]) map.set(x, STREET, back, "lantern[hanging=true]");
+  map.set(MID, STREET + 3, front, "light[level=12]");
   picture(map);
 }
 

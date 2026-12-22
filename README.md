@@ -296,8 +296,8 @@ of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
 ## The glass cases
 
 Every house but Genesis has a case with the project in miniature. All of them stand in the beds round the pavilion where
-visitors arrive, clear of its bridges, their backs to it, each facing the street with its house, so that none is in front of a
-door, a board or a villager and nobody has to walk round one. Where: `STANDS` in `src/places.js`; the scenery,
+visitors arrive, clear of its bridges, their backs to it, each facing the street or the square with its house, so that none is in front of a
+door, a board or a villager and nobody has to walk round one. The arrows "Glass cases" of the signposts say where to look. Where: `STANDS` in `src/places.js`; the scenery,
 `work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
 their own in `src/features/genesis.js`.
 

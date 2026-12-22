@@ -307,7 +307,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     partAt(name, out = new THREE.Vector3(), [x, y, z] = [0, 0, 0]) {
       return out.set(-x, -y, z).applyMatrix4(this.matrices[this.rig.index.get(name)]);
     }
-    remove() { all.delete(this); this.object.removeFromParent(); }
+    remove() { all.delete(this); this.object.removeFromParent(); for (const one of [...this.held]) one.remove(); }
   }
 
   // An item as the game holds it: every pixel is a small block, joined to rectangles.

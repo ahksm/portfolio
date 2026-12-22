@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { displayMatrix } from "./items.js";
 
 const PX = 16, TICK = 0.05, SWING = 0.3; // seconds: a tick of the game, a blow
-const NARROW = 1.15; // width to height: what is held needs that much to be seen
+const NARROW = 1.5; // width to height: what is held needs that much to be seen
 const rad = THREE.MathUtils.degToRad, { sin, cos, sqrt, abs, min, max, PI } = Math;
 
 // The right arm of a skin: 4 x 12 x 4 and the sleeve over it, a quarter of a pixel wider. The corners and pictures of the
@@ -122,7 +122,7 @@ export function createHand({ camera, items, drawSkin, lightAt, light }) {
   let aspect = 0;
   function frame(wide) {
     if (wide >= NARROW) { eye.aspect = wide; eye.updateProjectionMatrix(); return; }
-    const low = eye.near * Math.tan(rad(eye.fov / 2)), side = low * NARROW;
+    const side = eye.near * Math.tan(rad(eye.fov / 2)) * NARROW, low = side / NARROW + 0.3 * side * (1 - wide / NARROW); // over the hotbar, which is as wide as the screen there
     eye.projectionMatrix.makePerspective(-side, side, (2 * side) / wide - low, -low, eye.near, eye.far, eye.coordinateSystem);
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
   }

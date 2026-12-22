@@ -13,7 +13,7 @@ const CAP = 0.71; // height of a capital, in sizes of the letters
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
 
 export default {
-  id: "about", mist: 0.82, palette: ICE, zero: END_INK,
+  id: "about", mist: 0.82, rocks: 0.42, palette: ICE, zero: END_INK,
   look: { clear: 1, tint: "#83bfff", gloss: 0.6, rim: "#ffffff", rimLight: 0.35 },
   zeroLook: { clear: 1, tint: "#a583ff", gloss: 0.6, rim: "#efe2ff", rimLight: 0.4 },
   words: () => ({ strip: null, list: [] }),
@@ -115,7 +115,7 @@ export default {
       pose(zero, palette, time) {
         if (!lines.length || !sides) return;
         const { width, height } = view, loose = ease(zero), at = stage.turn.at * slot, ink = palette.ink;
-        const free = view.narrow ? 5 : 14; // the name has no room to float on a phone
+        const free = view.narrow ? 5 : 9; // the name goes from edge to edge: it has little room to float
         const show = (y) => clamp(shown * 1.9 - 0.9 * clamp(y / height));
         for (const one of [giant, letters]) { one.uniforms.uInk.value.copy(ink); one.uniforms.uShift.value.set(-stage.camera.position.x * 14, stage.camera.position.y * 14); }
         if (view.narrow && target) {

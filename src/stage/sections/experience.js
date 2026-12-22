@@ -12,7 +12,7 @@ const FAINT = 0.46;
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v) => Math.max(0, Math.min(1, v));
 
 export default {
-  id: "experience", mist: 0.82, palette: AMBER, zero: END_INK,
+  id: "experience", mist: 0.82, rocks: 0.42, palette: AMBER, zero: END_INK,
   look: { skin, two: { one: ["#4a1a0c", "#bf5c36", "#ffb892"], other: ["#0d3b34", "#3f9c83", "#b4f2d6"], share: 0, light: 0 }, gloss: 0.5, rim: "#fff0c8", rimLight: 0.5 },
   zeroLook: { skin, two: { one: ["#130b26", "#4b3a7c", "#b7a8ea"], other: ["#5c5a38", "#d2d296", "#fbf9d2"], share: 0, light: 0.05 }, gloss: 0.4, rim: "#c08bff", rimLight: 0.6 },
   words: ({ data, say }) => ({ strip: null, listLabel: say.sections.experience, list: data.experience.map(({ name }) => name) }),

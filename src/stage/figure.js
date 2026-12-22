@@ -122,7 +122,8 @@ export function makeFigure({ phone }) {
   const spring = (one, x, z, stiff, damp, dt) => { one.dx += ((x - one.x) * stiff - one.dx * damp) * dt; one.dz += ((z - one.z) * stiff - one.dz * damp) * dt; one.x += one.dx * dt; one.z += one.dz * dt; };
   const gaze = { x: 0, y: 0 }, lean = { x: 0, y: 0 }, jolt = { x: 0, dx: 0 }; // jolt: a blow from the side, on a spring
   const knock = (force) => { jolt.dx += force * 9; };
-  let time = 0, float = 0, blink = 3, tumbled = 0, wasYaw = 0, rush = 0, wound = 0;
+  let time = 0, float = 0, blink = 3, tumbled = 0, wasYaw = 0, rush = 0, wound = 0, rock = 0; // rock: with words at his sides he only rocks without weight, so far to each side; 0: he turns right over
+  const rocking = () => Math.sin(time * 0.31) * rock;
   // Puts him into the pose of this moment. free: 0 he falls, 1 he floats without weight; round: how far he has tumbled.
   function hang(free, round) {
     for (const key of Object.keys(now)) now[key] = mix(POSES.fall[key], POSES.float[key], free);
@@ -144,7 +145,8 @@ export function makeFigure({ phone }) {
     return yaw;
   }
   // state: { pointer: { x, y } (-1..1), speed: of the wheel, turn: where the wheel is, zero: 0..1 weightless, calm }
-  function frame(dt, { pointer, speed, turn, zero, calm }) {
+  function frame(dt, { pointer, speed, turn, zero, calm, rocks = 0 }) {
+    rock = rocks;
     if (!calm) time += dt;
     uniforms.uTime.value = time;
     const soft = 1 - Math.exp(-dt * 5), slow = 1 - Math.exp(-dt * 2.2);
@@ -154,7 +156,8 @@ export function makeFigure({ phone }) {
     lean.x += (pointer.x - lean.x) * slow; lean.y += (pointer.y - lean.y) * slow;
     // Without weight he slowly goes head over heels; with it he rights himself the shorter way.
     const full = Math.PI * 2;
-    if (zero > 0.5) tumbled = (tumbled + (calm ? 0 : dt * 0.16 * float)) % full; else { if (tumbled > Math.PI) tumbled -= full; tumbled *= Math.exp(-dt * 3); }
+    if (zero > 0.5 && rock) { if (tumbled > Math.PI) tumbled -= full; tumbled += (rocking() - tumbled) * (1 - Math.exp(-dt * 1.6)); }
+    else if (zero > 0.5) tumbled = (tumbled + full + (calm ? 0 : dt * 0.16 * float)) % full; else { if (tumbled > Math.PI) tumbled -= full; tumbled *= Math.exp(-dt * 3); }
     const yaw = hang(float, tumbled), whip = Math.max(-40, Math.min(40, (yaw - wasYaw) / Math.max(dt, 0.008) * 0.05)); wasYaw = yaw;
     const swing = (rate, late) => Math.sin(time * rate + late), short = Math.min(dt, 0.03);
     jolt.dx += (-jolt.x * 130 - jolt.dx * 9) * short; jolt.x += jolt.dx * short;
@@ -169,7 +172,7 @@ export function makeFigure({ phone }) {
     const kept = { sweep: uniforms.uSweep.value, there: uniforms.uThere.value.clone(), skin: uniforms.uSkinB.value, slip: uniforms.uSlip.value, b: uniforms.uB.value, shown: mesh.visible };
     uniforms.uB.value = spare; fill(spare, { ...LOOK, ...other }); uniforms.uSkinB.value = skinOf({ ...LOOK, ...other });
     uniforms.uThere.value.set(1, 1); uniforms.uSweep.value = 9; uniforms.uSlip.value = 0; mesh.visible = true;
-    hang(free, free > 0.5 && float < 0.5 ? (time * 0.16) % (Math.PI * 2) : 0);
+    hang(free, free > 0.5 && float < 0.5 ? (rock ? rocking() : (time * 0.16) % (Math.PI * 2)) : 0);
     draw();
     Object.assign(uniforms.uB, { value: kept.b }); uniforms.uSkinB.value = kept.skin; uniforms.uSweep.value = kept.sweep; uniforms.uThere.value.copy(kept.there); uniforms.uSlip.value = kept.slip; mesh.visible = kept.shown;
     hang(float, tumbled);

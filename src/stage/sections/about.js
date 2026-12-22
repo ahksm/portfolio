@@ -132,7 +132,9 @@ export default {
             const down = y + from; if (down < -step || down > height + step) continue;
             const long2 = letters.width(line), drift = Math.sin(time * 0.6 + line * 1.7) * size * 0.16 * loose;
             const x = view.narrow ? (side < 0 ? pad : width - pad - long2) : side < 0 ? Math.max(pad, width / 2 - beside(down, 0) - gap - long2) : Math.min(width - pad - wide, width / 2 + beside(down, 1) + gap);
-            letters.put(line, x + drift, down, { show: show(down), tilt: Math.sin(time * 0.41 + line * 2.1) * 0.035 * loose });
+            // On a phone the switches are under the text, not beside it: the lines are gone before they get there.
+            const strong = view.narrow ? clamp((height - 88 - down) / (step * 1.6)) : 1;
+            if (strong) letters.put(line, x + drift, down, { strong, show: show(down), tilt: Math.sin(time * 0.41 + line * 2.1) * 0.035 * loose });
           }
         }
         giant.end(); letters.end();

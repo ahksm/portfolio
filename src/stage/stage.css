@@ -205,6 +205,7 @@
   .st-where br { display: none; }
   .st-where a { margin-right: 12px; }
   .st .st-did { left: 16px; right: 16px !important; bottom: 174px; padding: 10px 12px 11px; background: color-mix(in srgb, var(--st-paper) 86%, transparent); }
+  .st[data-words="in"] :is(.st-did, .st-blow, .st-items li) { transition-delay: .55s; } /* they stand low and on paper of their own: the new world is there first */
   .st-did li { margin-top: 5px; }
   .st-did .st-role { margin-bottom: 0; font-size: 14px; }
   .st-did .st-line { min-height: 28px; margin: 4px 0 -6px; font-weight: 600; }

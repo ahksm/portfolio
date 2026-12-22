@@ -5,14 +5,14 @@ import * as THREE from "three";
 import { makeHelix } from "../helix.js";
 import { endSkin } from "../looks.js";
 import { another, loadItems } from "../models.js";
-import { EMERALD, END } from "../palettes.js";
+import { EMERALD, END_INK } from "../palettes.js";
 import { el } from "../words.js";
 
 const TURN = ["ender_pearl", "paper", "amethyst_shard", "feather", "ender_pearl", "amethyst_shard", "paper", "amethyst_shard", "ender_pearl", "feather", "paper", "amethyst_shard"];
 const THROWS = { ender_pearl: "#1f9c84", paper: "#fff7e0", amethyst_shard: "#b36bff", feather: "#ffffff" }; // the colour each leaves on him
 
 export default {
-  id: "contact", rocks: 0.5, palette: EMERALD, zero: END,
+  id: "contact", rocks: 0.5, palette: EMERALD, zero: END_INK,
   look: { gloss: 0.1, rim: "#d9ffe9", rimLight: 0.55 }, zeroLook: { skin: endSkin, glow: 0.1, rim: "#b77dff", rimLight: 0.5 },
   words: () => ({ strip: null, list: [] }),
 

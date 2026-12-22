@@ -401,7 +401,7 @@ export function creative(game) {
     }));
     const fill = () => {
       const { list, read } = query ? find(query) : { list: BLOCKS.filter((one) => one.tab === tab), read: "" };
-      title.textContent = read ? `«${read}»` : pick(query ? TEXT.found : TEXT.tabs[tab]); // how a word in the wrong layout or with a slip was understood
+      title.textContent = title.title = read ? `«${read}»` : pick(query ? TEXT.found : TEXT.tabs[tab]); // how a word in the wrong layout or with a slip was understood
       if (!ready) { grid.replaceChildren(el("p", { className: "creative-none", textContent: pick(TEXT.wait) })); blocksReady(); return; }
       grid.replaceChildren(...(list.length ? list.slice(0, 600).map((one) => {
         const node = slot(one.name, { draggable: !game.isTouch });

@@ -242,12 +242,11 @@ body { --h: calc(var(--px) * 20); }
 }
 
 /* The game pulses the splash between 1.7 and 1.8 times its size, once a second;
-   --fit shrinks long lines the same way the game does. The two answers of the title start 12 GUI pixels higher than
-   the game's first button: in a window under 276 GUI pixels high the longest splash would reach them, so there it
-   rises by what it lacks. */
+   --fit shrinks long lines the same way the game does. In a window under 228 GUI pixels high the longest one would reach
+   the first button, so there it rises by what it lacks. */
 .splash {
   position: absolute;
-  top: calc(73% - max(0px, var(--px) * 69 - var(--cy) * 0.5));
+  top: calc(73% - max(0px, var(--px) * 57 - var(--cy) * 0.5));
   left: 98%;
   width: 0;
   display: flex;
@@ -270,7 +269,7 @@ body { --h: calc(var(--px) * 20); }
 /* The buttons and, right below them, the line about the owner: one column in the middle, as high as its captions need. */
 .title-middle {
   position: absolute;
-  top: calc(var(--cy) * 0.5 + var(--px) * 36);
+  top: calc(var(--cy) * 0.5 + var(--px) * 48);
   left: 0;
   right: 0;
   display: flex;
@@ -287,25 +286,11 @@ body { --h: calc(var(--px) * 20); }
   width: calc(var(--px) * 200);
 }
 
-/* The first question, for people who do not play as well: two answers of the same weight, wider than the rest of the
-   menu, each with what it gives written under it. Even 320 GUI pixels wide each answer has 154 for its hint, enough
-   for one line: a second one would push the line about the owner onto the version in a low window. */
-.title-choice {
-  --choice: min(var(--px) * 376, 100vw - var(--px) * 4);
-  flex: none;
-  display: flex;
-  gap: calc(var(--px) * 8);
-  width: var(--choice);
-  margin: 0 calc((var(--px) * 200 - var(--choice)) / 2) calc(var(--px) * 3);
-}
-.choice { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--px); }
-.choice .button { width: 100%; }
-.choice-hint { max-width: 100%; color: #e0e0e0; text-align: center; text-wrap: balance; }
-/* The dark band of the game's subtitles, line by line where a hint takes two. */
-.choice-hint span { padding: 0 calc(var(--px) * 2); background: rgba(0, 0, 0, 0.5); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-
-/* In the game the language button hangs to the left of the last row. */
+/* As in the game the last row stands 12 GUI pixels lower, with an icon at either side. */
+.title-buttons > .half { margin-top: calc(var(--px) * 8); }
 .title-buttons .icon-button { position: absolute; left: calc(var(--h) * -1 - var(--px) * 4); bottom: 0; }
+.title-buttons #contact-button { left: auto; right: calc(var(--h) * -1 - var(--px) * 4); }
+#contact-button .name { position: absolute; opacity: 0; } /* only upright phones have room for the word */
 .no-script { position: fixed; z-index: 20; top: 50%; left: 0; right: 0; text-align: center; }
 .no-script a { margin: 0 calc(var(--px, 2px) * 4); text-decoration: underline; }
 
@@ -1362,11 +1347,10 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
   .big-title { top: 42%; } /* the small line must not touch what is over the hotbar */
   .title-logo { top: calc(var(--px) * 4); }
   .splash { top: 50%; transform: rotate(-20deg) scale(calc(1.3 * var(--fit, 1))); animation-name: splash-low; }
-  .title-middle { top: calc(var(--px) * 62); }
-  .touch .title-middle { top: calc(var(--px) * 58); gap: calc(var(--px) * 3); }
-  .touch .title-buttons { row-gap: calc(var(--px) * 3); }
-  .touch .title-choice { margin-bottom: calc(var(--px) * 2); }
-  .touch .title-buttons > .button { --h: max(var(--px) * 20, 40px); } /* still a finger, and room for the captions */
+  .title-middle { top: calc(var(--px) * 60); }
+  /* Four rows between the logo and the version, each as high as a finger wants while there is room for it. */
+  .title-buttons { --h: clamp(30px, (var(--cy) * 2 - var(--bottom) - var(--px) * 90) / 4, max(var(--px) * 20, 40px)); }
+  .title-buttons > .half { margin-top: calc(var(--px) * 2); }
   .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
   .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
   .menu-title { height: calc(var(--px) * 20); line-height: calc(var(--px) * 19); }
@@ -1374,17 +1358,21 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
   .menu[data-screen="advancements"] .menu-title,
   .adv-tab { display: none; }
 }
-/* The lowest windows (a small phone sideways) have no room for the line about the owner under the two answers and their
-   hints: it would cover the version and the credits. The simple view starts with it. */
-@media (max-height: 339px) { .title-about { display: none; } }
-
-/* A pause menu that would run off the window (gui.js marks it): the layout of low windows, and there without its heading. */
-.menu.tight .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
-.menu.tight .pause-menu h2 { position: static; grid-column: 1 / -1; margin-bottom: calc(var(--px) * 4); }
-@media (max-height: 479px) {
-  .menu.tight .pause-menu { --h: max(var(--px) * 20, 40px); row-gap: calc(var(--px) * 2); } /* 40px is still a finger */
-  .menu.tight .pause-menu h2 { display: none; }
+/* A phone held sideways is wide and low. The pause menu gives its heading away and makes its buttons as low as its rows ask
+   for (--rows comes from gui.js), so that it is seen whole, without scrolling. The options stand three in a row. */
+@media (max-height: 479px) and (orientation: landscape) {
+  .pause-menu { --h: clamp(28px, (var(--cy) * 2 - var(--top) - var(--bottom) - var(--px) * 8) / var(--rows, 5) - var(--px) * 3, max(var(--px) * 20, 44px)); }
+  .pause-menu h2 { display: none; }
+  .touch .options-grid { grid-template-columns: repeat(3, 1fr); justify-content: stretch; column-gap: calc(var(--px) * 4); padding-inline: max(var(--px) * 4, (100% - var(--px) * 460) / 2); }
+  .touch .options-grid > * { width: 100%; }
 }
+/* The lowest windows (a small phone sideways) have no room for the line about the owner under the buttons: it would cover
+   the version and the credits. The simple view starts with it. */
+@media (max-height: 359px) { .title-about { display: none; } }
+
+/* A pause menu that would run off the window (gui.js marks it) closes up and gives its heading away. */
+.menu.tight .pause-menu { margin: auto; max-height: 100%; overflow: hidden auto; row-gap: calc(var(--px) * 3); }
+.menu.tight .pause-menu h2 { display: none; }
 
 /* ---------- Narrow windows (phones held upright), about 190 GUI pixels wide ---------- */
 
@@ -1397,15 +1385,15 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
   .title-logo { top: calc(var(--top) + var(--cy) * 0.16); left: calc(var(--px) * 5); width: calc(100vw - var(--px) * 14); }
   .title-middle, .touch .title-middle { top: auto; bottom: calc(var(--bottom) + var(--px) * 20); }
   .title-buttons { width: var(--wide); }
-  /* One answer above the other, each across the whole width. */
-  .title-choice { --choice: var(--wide); flex-direction: column; gap: calc(var(--px) * 6); margin: 0 0 calc(var(--px) * 2); }
-  .title-buttons .half { width: calc(50% - var(--px) * 2); }
-  /* The language beside the two shortest words, which still fit beside it. */
-  .title-buttons .icon-button { position: relative; left: auto; }
+  .title-buttons .wide { width: 100%; }
+  .title-buttons > .half { width: calc(50% - var(--px) * 2); }
+  /* The icons have no room beside the row: the language goes under it, the contacts beside it, with their word. */
+  .title-buttons .icon-button, .title-buttons #contact-button { position: relative; left: auto; right: auto; }
   #options-button, #quit-button { order: 1; }
   #lang-button { order: 2; }
-  #contact-button, #advancements-button { order: 3; }
-  .title-buttons :is(#contact-button, #advancements-button) { flex: 1; width: auto; }
+  .title-buttons #contact-button { order: 3; flex: 1; width: auto; }
+  #contact-button .name { position: static; opacity: 1; }
+  #contact-button .icon { display: none; }
   .title-about { width: calc(100vw - var(--px) * 8); max-width: none; height: calc(var(--cy) * 0.42 - var(--px) * 24); align-content: center; }
   .title-version { bottom: calc(var(--px) * 10 + var(--bottom)); }
   .splash { top: 108%; left: 72%; transform: rotate(-12deg) scale(calc(1.15 * var(--fit, 1))); animation-name: splash-small; }
@@ -1623,7 +1611,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .rotate-phone::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 10px; height: 3px; margin-left: -5px; background: #e0e0e0; }
 @keyframes rotate-phone { 0%, 25% { transform: rotate(0deg); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; transform: rotate(-90deg); } }
-.rotate-title { margin: 8px 0 0; font-size: 22px; color: #ffff55; }
+.rotate-title { margin: 8px 0 0; font-size: 22px; line-height: 1.25; text-wrap: balance; color: #ffff55; }
 .rotate-text { margin: 0; max-width: 320px; color: #e0e0e0; line-height: 1.35; }
 .rotate-simple { margin-top: 10px; padding: 8px 14px; border: 6px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch; image-rendering: pixelated; color: #e0e0e0; text-decoration: none; }
 .turn-phone :is(.touch-pad, .touch-buttons, .radio-mini) { visibility: hidden; }

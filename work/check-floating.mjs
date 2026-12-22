@@ -33,3 +33,23 @@ for (const group of groups) {
   console.log(`${group.length} at ${lo}${group.length > 1 ? ` .. ${hi}` : ""}: ${Object.entries(names).map(([n, c]) => `${c} ${n}`).join(", ")}`);
 }
 console.log(`${groups.length} groups, the largest ${groups.slice(0, 6).map((g) => g.length).join(", ")}; ${bad} small ones above the ground`);
+
+// Vines and lichen: each leaf lies on a face of a block (a vine may also hang from the vine above it), and none is drawn that
+// its state does not name.
+const SIDES = { up: [0, 1, 0], down: [0, -1, 0], north: [0, 0, -1], south: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
+const LEAF = { "0,0": "north", "0,90": "east", "0,180": "south", "0,270": "west", "270,0": "up", "90,0": "down" };
+const BARE = /_slab$|_stairs$|fence|_wall$|_pane$|_door$|trapdoor|carpet|torch|banner|_bars$|ladder|lantern$|^light$|water|lava|sign$|button$|rail$|roots$|dripleaf|pointed_dripstone|azalea|chain$|candle|blossom$|cobweb|^snow$|vine|lichen|short_grass|tall_grass|fern$/;
+const at = new Map(world.blocks.map(([x, y, z, i]) => [`${x},${y},${z}`, world.palette[i]]));
+let loose = 0, leaves = 0;
+for (const [x, y, z, i] of world.blocks) {
+  const { name, props, parts } = world.palette[i];
+  if (!/^(vine|glow_lichen|sculk_vein|resin_clump)$/.test(name)) continue;
+  for (const side of new Set((parts ?? []).map((part) => LEAF[`${part.x ?? 0},${part.y ?? 0}`]))) {
+    const [a, b, c] = SIDES[side], on = at.get(`${x + a},${y + b},${z + c}`), above = at.get(`${x},${y + 1},${z}`);
+    leaves += 1;
+    if (props?.[side] === "true" && ((on && !BARE.test(on.name)) || (side !== "up" && above?.name === name && above.props?.[side] === "true"))) continue;
+    if ((loose += 1) <= 10) console.log(`${name} at ${x - cx},${y - cy},${z - cz}: a leaf to the ${side}, where there is ${on?.name ?? "air"}`);
+  }
+}
+console.log(`${leaves} leaves of vines and lichen, ${loose} that hang on nothing`);
+if (loose) process.exitCode = 1;

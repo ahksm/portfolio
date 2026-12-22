@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { createModelBaker } from "../src/blockmodels.js";
 import { REGIONS } from "../src/places.js";
 import { SEATS, seatAt } from "../src/seats.js";
-import { PASSABLE, modelBoxes } from "../src/world.js";
+import { PASSABLE, bumpOf, modelBoxes } from "../src/world.js";
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../assets/imported/${name}.json`, import.meta.url)));
 const data = read("world"), baker = createModelBaker(THREE), key = (x, y, z) => `${x},${y},${z}`, cells = new Map();
@@ -17,7 +17,7 @@ const types = [];
 for (const { name, props, parts } of data.palette) {
   const tall = /_fence$|_wall$|_fence_gate$/.test(name), fluid = /^(water|lava|bubble)/.test(name), boxes = [];
   for (const { model, x, y } of fluid ? [] : parts) boxes.push(...modelBoxes(await baker.model(model), x, y, tall));
-  types.push({ name, props: props ?? {}, boxes, cube: !/glass_pane$/.test(name) && boxes.some((b) => b.every((v) => Math.abs(v) === 0.5)), solid: !fluid && !PASSABLE.test(name) && !/_tulip$|fern$|^cornflower$/.test(name) });
+  types.push({ name, props: props ?? {}, boxes: bumpOf(name) ?? boxes, cube: !bumpOf(name) && !/glass_pane$/.test(name) && boxes.some((b) => b.every((v) => Math.abs(v) === 0.5)), solid: !fluid && !PASSABLE.test(name) && !/_tulip$|fern$|^cornflower$/.test(name) });
 }
 const [cx, cy, cz] = data.center;
 for (const list of [data.blocks, data.festive]) for (const [x, y, z, p] of list) if (p < 0) cells.delete(key(x - cx, y - cy, z - cz)); else cells.set(key(x - cx, y - cy, z - cz), types[p]);

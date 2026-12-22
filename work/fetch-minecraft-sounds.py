@@ -20,6 +20,8 @@ from pathlib import Path
 VERSION = sys.argv[1] if len(sys.argv) > 1 else "1.21.10"
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 OBJECTS = "https://resources.download.minecraft.net"
+# The blocks of 26.3 (work/fetch-minecraft-assets.py, LATER) have voices of their own: only those come from its list.
+LATER = "56132402bccfa768f4c4d8f2a9db1f9df3fa8dfe"
 OUT = Path(__file__).resolve().parent.parent / "assets/minecraft/sounds"
 
 # Pack -> events; "*" is anything, (a|b) a choice, "#3" keeps three variants of
@@ -104,14 +106,19 @@ if not shutil.which("ffmpeg"):
 entry = next(v for v in json.loads(get(MANIFEST))["versions"] if v["id"] == VERSION)
 index = json.loads(get(entry["url"]))["assetIndex"]
 objects = json.loads(get(index["url"], index["sha1"]))["objects"]
+later = json.loads(get(f"https://piston-meta.mojang.com/v1/packages/{LATER}/34.json", LATER))["objects"]
 
 
 def asset(name):
-    sha1 = objects[name]["hash"]
+    sha1 = (objects.get(name) or later[name])["hash"]
     return get(f"{OBJECTS}/{sha1[:2]}/{sha1}", sha1)
 
 
 source = json.loads(asset("minecraft/sounds.json"))
+sha1 = later["minecraft/sounds.json"]["hash"]
+for event, entry in json.loads(get(f"{OBJECTS}/{sha1[:2]}/{sha1}", sha1)).items():
+    if MATERIAL.fullmatch(event):
+        source.setdefault(event, entry)
 source.update({event: {"sounds": [file]} for event, file in CLASSIC.items()})
 
 

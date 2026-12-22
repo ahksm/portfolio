@@ -196,7 +196,7 @@ export function builder(game) {
     if (batch.length) {
       game.changeBlocks(batch);
       const last = batch.at(-1), name = typeof last.to === "string" ? last.to.replace(/\[.*$/, "") : null;
-      if (name && job.next % (job.step * 3) < job.step) { particles.burst(`block:${name}`, last.at, { count: 6 }); audio.blockSound(name, "place", last.at, { volume: 0.5 }); }
+      if (name && job.next % (job.step * 3) < job.step) { particles.burst(`block:${name}`, last.at, { count: 6, from: world.pixelsOf(last.to) }); audio.blockSound(name, "place", last.at, { volume: 0.5 }); }
       mason?.look(last.at);
     }
     if (job.next >= job.list.length) {

@@ -1690,7 +1690,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .below .creative-tab .item { top: calc(var(--c) * 7); }
 .creative-tab:focus-visible { outline: none; }
 .creative-tab:focus-visible .item { outline: var(--c) solid #fff; }
-.creative-title { position: absolute; left: calc(var(--c) * 8); top: calc(var(--c) * 6); margin: 0; font: inherit; color: #404040; text-shadow: none; }
+.creative-title { position: absolute; left: calc(var(--c) * 8); top: calc(var(--c) * 6); max-width: calc(var(--c) * 71); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: #404040; text-shadow: none; }
 .creative-find { position: absolute; left: calc(var(--c) * 80); top: 0; width: calc(var(--c) * 90); height: calc(var(--c) * 17); margin: 0; padding: calc(var(--c) * 3) calc(var(--c) * 2) 0; border: 0; border-radius: 0; background: none; color: #fff; font: inherit; text-shadow: none; outline: none; appearance: none; -webkit-appearance: none; }
 .creative-find::placeholder { color: #a0a0a0; opacity: 1; }
 .creative-find::-webkit-search-cancel-button { display: none; }

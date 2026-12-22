@@ -119,7 +119,7 @@ export function creative(game) {
   }
 
   // ---------- Pictures in the slots: src/items.js draws them as the game does ----------
-  const iconState = (name, facing = /_stairs$/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", orientation: "south_up", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
+  const iconState = (name, facing = /_stairs$|^byobu_/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", orientation: "south_up", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
   // node: the picture of a slot; it keeps the name, so that a picture that comes late does not land on another block.
   function paintIcon(node, name) {
     const show = (url) => { if (node.dataset.shows === name) Object.assign(node.style, { backgroundImage: url ? `url(${url})` : "", backgroundSize: "100% 100%", imageRendering: game.models.flatOf(name) ? "pixelated" : "auto" }); };

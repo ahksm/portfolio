@@ -122,8 +122,8 @@ export function createHand({ camera, items, drawSkin, lightAt, light }) {
   let aspect = 0;
   function frame(wide) {
     if (wide >= NARROW) { eye.aspect = wide; eye.updateProjectionMatrix(); return; }
-    const side = eye.near * Math.tan(rad(eye.fov / 2)) * NARROW, low = side / NARROW + 0.3 * side * (1 - wide / NARROW); // over the hotbar, which is as wide as the screen there
-    eye.projectionMatrix.makePerspective(-side, side, (2 * side) / wide - low, -low, eye.near, eye.far, eye.coordinateSystem);
+    const side = eye.near * Math.tan(rad(eye.fov / 2)) * NARROW, less = side * (1 - wide / NARROW), low = side / NARROW + 0.3 * less; // over the hotbar, which is as wide as the screen there
+    eye.projectionMatrix.makePerspective(0.35 * less - side, 0.35 * less + side, (2 * side) / wide - low, -low, eye.near, eye.far, eye.coordinateSystem); // a little to the left: a door or a sign is far out
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
   }
   function draw(renderer) {

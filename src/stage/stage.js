@@ -270,7 +270,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   const wake = () => { resting = false; if (!running && !document.hidden && !root.hidden) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
   // Ice shows what is behind him: that is drawn first, small, without him and without the words before him.
   function behind(target) {
-    const back = post.behind(Math.round(target.width / 2), Math.round(target.height / 2)), { uBehind, uScreen } = figure.uniforms;
+    const back = post.behind(Math.round(target.width / 2), Math.round(target.height / 2), target), { uBehind, uScreen } = figure.uniforms;
     figure.mesh.visible = false; for (const { mesh } of shards) mesh.visible = false; camera.layers.disable(1);
     renderer.setRenderTarget(back); renderer.render(scene, camera);
     figure.mesh.visible = true; for (const { mesh } of shards) mesh.visible = true; camera.layers.enable(1);

@@ -40,13 +40,14 @@
 .st-strip-label span { opacity: .6; margin-left: 8px; }
 .st-tech { font-size: 40px; font-weight: 600; line-height: 1.04; letter-spacing: -.045em; }
 .st-tech li { padding-bottom: .1em; text-wrap: balance; animation: st-come .5s var(--ease) backwards; animation-delay: calc(var(--n, 0) * 45ms); }
-.st-legend { margin-top: 18px !important; line-height: 1.5; font-size: 13px; }
+.st-legend { margin-top: 18px !important; line-height: 1.5; }
+.st-legend, .st-skill .st-strip-label, .st-contact .st-strip-label, .st-acts { font-size: clamp(13px, 1.4vh, 19px); }
 .st-legend li { opacity: .72; }
 .st-legend b { font-weight: 600; }
 .st .st-legend a, .st .st-line { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.st-job { left: 0; width: min(25vw, 460px); font-size: 15px; line-height: 1.5; }
+.st-job { left: 0; width: min(25vw, 38em); font-size: clamp(15px, 1.55vh, 22px); line-height: 1.5; }
 .st-job p { margin: 0; }
-.st-role { font-weight: 600; font-size: 17px; line-height: 1.35; letter-spacing: -.015em; }
+.st-role { font-weight: 600; font-size: 1.13em; line-height: 1.35; letter-spacing: -.015em; }
 .st-where { margin-top: 4px !important; }
 .st .st-where a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .st .st-did { left: auto; }

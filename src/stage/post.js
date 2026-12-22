@@ -54,14 +54,15 @@ export function makePost({ phone }) {
   mesh.frustumCulled = false; scene.add(mesh);
   const target = (samples) => { const made = new THREE.WebGLRenderTarget(4, 4, { samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); made.texture.colorSpace = THREE.SRGBColorSpace; return made; };
   const picture = target(4), VEIL = uniforms.uVeil.value.clone();
-  let small = null, back = null;
+  let small = null; const backs = [null, null];
   return {
     uniforms, picture,
     // Where the mist at the upper edge begins: a section with words of its own up there wants it higher (0..1 from the middle).
     mist(from, k) { const veil = uniforms.uVeil.value; veil.y += ((from ? Math.max(from, VEIL.y) : VEIL.y) - veil.y) * k; },
     size(width, height, cell) { picture.setSize(width, height); uniforms.uCell.value = cell; },
     small(width, height) { small ??= target(2); small.setSize(width, height); return small; },
-    behind(width, height) { back ??= target(0); back.setSize(width, height); return back; }, // the picture without him, for ice
+    // The picture without him, for ice. The little window has one of its own, or it would be made anew twice a frame.
+    behind(width, height, of) { const i = of === picture ? 0 : 1, back = backs[i] ??= target(0); back.setSize(width, height); return back; },
     draw(renderer) {
       uniforms.uPicture.value = picture.texture; uniforms.uSize.value.set(picture.width, picture.height); uniforms.uRound.value = 0;
       renderer.setRenderTarget(null); renderer.render(scene, camera);
@@ -74,6 +75,6 @@ export function makePost({ phone }) {
       renderer.render(scene, camera);
       renderer.autoClear = true; uniforms.uOpen.value = open; uniforms.uVeil.value.x = veil;
     },
-    dispose() { geometry.dispose(); material.dispose(); picture.dispose(); small?.dispose(); back?.dispose(); }
+    dispose() { geometry.dispose(); material.dispose(); picture.dispose(); small?.dispose(); for (const back of backs) back?.dispose(); }
   };
 }

@@ -24,7 +24,7 @@ export default function onsen(tools) {
   const stone = tools.patches({ cobblestone: 62, mossy_cobblestone: 16, andesite: 16, gravel: 6 }, { salt: 1, only: {
     mossy_cobblestone: ({ near, kind, edge }) => near.wall < 3 || near.water < 3 || near.tree < 3 || (kind !== "main" && edge === 1), gravel: ({ edge, step, near }) => edge < 3 && !step && near.door > 2
   } });
-  const over = shore(tools, (here, there) => (there === null ? (here - 0.3) * 7.5 : (here - there) * 6 + 1), { size: 4, salt: 32 }), cheek = held(tools);
+  const over = shore(tools, (here, there) => (there === null ? (here - 0.3) * 7.5 : (here - there) * 6 + 1), { size: 4, salt: 127 }), cheek = held(tools);
   const lit = ({ x, z }) => LAMPS.some(({ at }) => Math.max(Math.abs(at[0] - x), Math.abs(at[2] - z)) < 5);
   // Low posts along a way, three blocks apart, with room to walk out between them; every second one has a lantern.
   const post = (spot) => {

@@ -17,7 +17,7 @@ export const shape = (cell) => { const s = Math.sign(cell.across), here = bay(ce
 
 export default function trodden(tools) {
   const stone = tools.patches({ andesite: 58, cobblestone: 26, gravel: 16 }, { salt: 4, only: { gravel: ({ near }) => near.door > 2 } });
-  const over = shore(tools, (here, there) => (there === null ? (here - 0.26) * 7 : (here - there) * 8 + 1.2), { size: 3.6, salt: 38 }), cheek = held(tools);
+  const over = shore(tools, (here, there) => (there === null ? (here - 0.26) * 7 : (here - there) * 8 + 1.2), { size: 3.6, salt: 38, broad: 579 }), cheek = held(tools);
 
   return {
     ground(cell) {
@@ -29,7 +29,7 @@ export default function trodden(tools) {
       const { far, most, near, chance, noise, step } = spot, ground = cheek(spot) ? "andesite" : "snow_block";
       if (step) return { ground, over: layers(1 + noise(2, 8) * 2) };
       // Berries and young spruces, a few together, in the bays and on the bank.
-      if (far < 3 && most > 0 && near.door > 3 && noise(3, 11) > 0.62 && chance(3) < 0.35) return { ground, over: chance(4) < 0.6 ? "sweet_berry_bush[age=3]" : "spruce_sapling" };
+      if (far < 3 && most > 0 && near.door > 3 && noise(3, 11) > 0.62 && chance(3) < 0.35) return { ground, over: chance(4) < 0.6 ? "sweet_berry_bush[age=3]" : "spruce_sapling[warm=true]" };
       return { ground, over: layers(bank(spot)) };
     },
     foot: (spot) => (cheek(spot) ? "andesite" : null),

@@ -28,18 +28,18 @@ export const shores = (define) => {
 /**
  * The snow over the outer row of a way: (cell) -> a state or null. deep(here, there) says how far it comes in, in quarters of a
  * block, from a soft number 0..1 for this side of the way; there: the same for the other side, null on a way wider than three
- * blocks. size: how long its bays are. Nothing at a step, before a door and where ways meet; it runs out before them.
+ * blocks. size: how long its bays are; salt, broad: the seeds of narrow and of broad ways. Nothing at a step, before a door and where ways meet; it runs out before them.
  */
-export function shore({ cell: cellAt }, deep, { size = 5, salt = 0 } = {}) {
+export function shore({ cell: cellAt }, deep, { size = 5, salt = 0, broad = salt } = {}) {
   const names = Object.keys(DIR), may = ({ edge, step, crossing, mouth, near }) => edge === 1 && !step && !crossing && !mouth && near.door > 2;
-  const line = (side, row, t) => field(t, 0, size, salt * 64 + names.indexOf(side) + row * 7);
+  const line = (side, row, t, seed = salt) => field(t, 0, size, seed * 64 + names.indexOf(side) + row * 7);
   return (cell) => {
     const { x, z, next, run, wide } = cell, open = names.filter((d) => next[d].what !== "way" && next[d].what !== "floor"), side = open.find((d) => !run || (run === "x") === (DIR[d][0] === 0));
     if (!side || !may(cell)) return null;
     const [dx, dz] = DIR[side], [t, row] = dx ? [z, x] : [x, z], narrow = run && wide < 4;
     const at = (end) => {
       const n = cellAt(x + (dx ? 0 : end), z + (dx ? end : 0)); if (n && !may(n)) return 0;
-      const u = t + end / 2; return Math.max(0, Math.min(4, Math.round(deep(line(side, row, u), narrow ? line(ACROSS[side], row - (dx + dz) * (wide - 1), u) : null))));
+      const u = t + end / 2; return Math.max(0, Math.min(4, Math.round(deep(line(side, row, u, narrow ? salt : broad), narrow ? line(ACROSS[side], row - (dx + dz) * (wide - 1), u) : null))));
     };
     // The west or north end first; the model has its first end where TURN of work/build-map.mjs brings the west to.
     const [p, q] = [at(-1), at(1)], [a, b] = side === "north" || side === "east" ? [p, q] : [q, p];
@@ -54,7 +54,7 @@ const HEAP = [[0, 1], [1, 2.4], [1.9, 5], [3, 4], [5, 2], [9, 1.4]];
 export function bank({ far, near, most, inner, kind, noise }, { high = 1, salt = 3 } = {}) {
   const from = Math.max(0, far - 0.4 + (noise(2.6, salt) - 0.5) * 4.4), i = Math.max(1, HEAP.findIndex(([d]) => d >= from)), [[d0, n0], [d1, n1]] = [HEAP[i - 1], HEAP[i]];
   const n = 1 + (n0 + ((n1 - n0) * (from - d0)) / (d1 - d0) - 1) * high * (0.6 + noise(5, salt + 1) * 0.9) + (inner ? 1 : 0) + (near.wall === 1 ? 1.5 : 0) - (near.door < 3 ? 2 : 0);
-  return Math.max(1, Math.min(Math.round(n), !most ? 2 : kind === "main" ? 4 : 6)); // a heap as high as a block is a white cube
+  return Math.max(1, Math.min(Math.round(n), !most ? 2 : far === 1 ? (kind === "main" ? 2 : 3) : kind === "main" ? 4 : 6)); // low at the stone, and no heap as high as a block: that is a white cube
 }
 
 // Ground that shows its side: beside a step, over a slope, where the next block lies lower. A white cube there looks like a

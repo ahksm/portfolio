@@ -119,7 +119,7 @@ falls back to the last good one. `/api/playlist` does the same for the playlist 
 built on top of it:
 
 ```bash
-node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json
+node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json (npm run build does it too)
 ```
 
 The files of `work/map/` run in the order of their names; each exports a function that gets `map` with
@@ -283,6 +283,15 @@ F5 changes the view as in the game: from the eyes, from behind, from the front (
 the visitor and its skin; the camera comes closer where a wall is in between, and where there is no room at all, on a
 bench against a wall, it looks at the player from a side with room). On a phone the camera button at the top does the
 same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads the page as usual.
+
+## Finding the way
+
+`src/places.js` says where everything that names a place stands, `work/map/88-guides.mjs` builds it, the features write on it
+and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `FLAGS`: tall flags where the way to a place
+turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
+spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
+board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
+of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
 
 ## The glass cases
 

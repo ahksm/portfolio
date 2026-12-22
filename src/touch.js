@@ -24,7 +24,7 @@ const SIGNS = {
   chat: ["..oooooooooo..", ".oo........oo.", ".o..........o.", ".o.o..oo..o.o.", ".o.o..oo..o.o.", ".o..........o.", ".oo........oo.", "..ooo.oooooo..", "....ooo.......", "....oo........"],
   pause: ["..............", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", ".............."],
   view: ["..............", "....oooo......", "..oooooooooo..", "..o........o..", "..o..oooo..o..", "..o..o..o..o..", "..o..oooo..o..", "..o........o..", "..oooooooooo..", ".............."], // F5: the camera
-  map: ["..............", ".oooo.ooo.ooo.", ".o..o.o.o.o.o.", ".o.oo.o.o.o.o.", ".o..o.o.ooo.o.", ".oo.o.o...o.o.", ".o..o.oo..o.o.", ".o..o.o.o.o.o.", ".ooo.ooo.oooo.", ".............."] // M: the island map, folded
+  map: ["..............", ".ooooo...oooo.", ".o...ooooo..o.", ".o...o...o..o.", ".o...o.o.o..o.", ".o...o...o..o.", ".o...o...o..o.", ".ooooo...oooo.", ".....ooooo....", ".............."] // M: the island map, a sheet folded in three
 };
 const PAINT = { up: { "#": "#000", a: "#808080", b: "#505051", c: "#111113", d: "#39393c", o: "#000" }, down: { "#": "#000", a: "#a8a8a8", b: "#808081", c: "#5c5c5e", d: "#77777a", o: "#fff" } };
 function drawButton(sign, state) {

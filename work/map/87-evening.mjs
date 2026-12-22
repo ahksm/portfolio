@@ -18,15 +18,16 @@ export default function evening(map) {
 const roof = (map, x, y, z) => { const n = map.name(x, y, z); return n && ROOF.test(n) && !NOT.test(n); };
 const free = (map, x, y, z) => [1, 2, 3].every((d) => !map.name(x, y - d, z));
 
-// A lantern under the edge of every roof towards the street, four blocks from the next one, red and white by turns.
+// A lantern under the edge of every roof towards the street, six blocks from the next one, red and white by turns (at four
+// a row of them ran along every eave).
 function eaves(map) {
   const [cx, cz, far] = STREETS, hung = [];
   const taken = [...PRESENTS.map((p) => p.at), ...LUCKY];
   for (let y = 60; y >= 53; y -= 1) for (let x = cx - far; x <= cx + far; x += 1) for (let z = cz - far; z <= cz + far; z += 1) {
     if (Math.hypot(x - cx, z - cz) < 13 || !roof(map, x, y, z) || !free(map, x, y, z)) continue;
     const side = [[Math.sign(cx - x), 0], [0, Math.sign(cz - z)]].find(([dx, dz]) => (dx || dz) && [1, 0, -1, -2].every((h) => !map.name(x + dx, y + h, z + dz)));
-    if (!side || (((side[0] ? z : x) % 4) + 4) % 4 !== 2) continue;
-    if (HOUSES.some(({ sign: { at: [a, b, c] } }) => Math.abs(a - x) < 4 && Math.abs(c - z) < 4 && b < y + 2) || taken.some(([a, , c]) => a === x && c === z) || hung.some(([a, c]) => Math.hypot(a - x, c - z) < 3)) continue;
+    if (!side || (((side[0] ? z : x) % 6) + 6) % 6 !== 3) continue;
+    if (HOUSES.some(({ sign: { at: [a, b, c] } }) => Math.abs(a - x) < 4 && Math.abs(c - z) < 4 && b < y + 2) || taken.some(([a, , c]) => a === x && c === z) || hung.some(([a, c]) => Math.hypot(a - x, c - z) < 5)) continue;
     map.set(x, y - 1, z, `chochin_${hung.length % 2 ? "white" : "red"}`); hung.push([x, z]);
   }
   console.log(`  ${hung.length} paper lanterns under the eaves: ${hung.map((p) => p.join()).join(" ")}`);

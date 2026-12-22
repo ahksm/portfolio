@@ -28,8 +28,8 @@ export default {
 
   async build(stage) {
     const { data, view, say } = stage, count = data.projects.length;
-    const sheet = cardSheet(view.radius), helix = makeHelix({ slots: count, radius: view.radius, rise: view.rise, step: view.step, front: view.front });
-    const bump = [0, 0.16, -0.14, 0.1, -0.18, 0.2, -0.06, 0.14, -0.12, 0.05]; // not all at one height, or it looks like a screw
+    const sheet = cardSheet(view.radius), helix = makeHelix({ slots: count, view });
+    const bump = [0, 0.24, -0.2, 0.12, -0.26, 0.28, -0.1, 0.2, -0.18, 0.06]; // not all at one height, or it looks like a screw
     const cards = data.projects.map((project, i) => {
       const card = makeCard(sheet, project.card, { aniso: stage.phone ? 2 : 8 });
       const one = helix.add({ mesh: card.mesh, at: i, up: bump[i % bump.length], card, project, kind: "card", scale: view.cardScale });

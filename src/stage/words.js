@@ -20,7 +20,7 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   const items = el("ol"), more = el("button", { type: "button", className: "st-more", attrs: { "aria-expanded": "false" } }), panel = el("nav", { className: "st-items" }, more, items);
   const zero = el("button", { type: "button", className: "st-zero", attrs: { role: "switch", "aria-checked": "false" } }, el("span", { textContent: say.zero }), el("i", { attrs: { "aria-hidden": "true" } }));
   zero.addEventListener("click", () => on.zero());
-  for (const [name, show] of [["pointerenter", true], ["focus", true], ["pointerleave", false], ["blur", false]]) zero.addEventListener(name, (event) => { if (event.pointerType !== "touch") on.peek(show); });
+  for (const [name, show] of [["pointerenter", true], ["focus", true], ["pointerleave", false], ["blur", false]]) zero.addEventListener(name, (event) => { if (!show || event.pointerType === "mouse" || (name === "focus" && zero.matches(":focus-visible"))) on.peek(show); }); // a finger has nothing to hover with
 
   const words = el("div", { className: "st-words" },
     el("a", { className: "st-mark", href: "#projects", attrs: { "aria-label": say.home }, onclick: (event) => { event.preventDefault(); on.section("projects"); } }, "akasymov"), clock,

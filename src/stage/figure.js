@@ -18,7 +18,7 @@ export const LOOK = { skin: null, tint: "#ffffff", clear: 0, gloss: 0, glow: 0, 
 // ---------- How he hangs in the air. Degrees: [outwards, forwards, turned about itself] for a limb, a number for a joint ----------
 export const POSES = {
   // Free fall as in the wish: arms up, one knee bent up, the other leg trailing.
-  fall: { body: [4, -14, -5], chest: 10, head: [0, 0, 6], armR: [-112, 4, -62], handR: -38, armL: [138, 10, 58], handL: -34, legR: [-10, 12, -14], footR: 52, legL: [40, -46, 52], footL: 86 },
+  fall: { body: [5, -10, -4], chest: 12, head: [-2, 2, 8], armR: [-118, 8, -70], handR: -52, armL: [146, 14, 66], handL: -30, legR: [-14, 14, -20], footR: 58, legL: [46, -52, 58], footL: 84 },
   // No weight at all: everything half bent, as one floats asleep in water.
   float: { body: [0, 8, 0], chest: 22, head: [8, 0, 0], armR: [-62, -34, -30], handR: -46, armL: [74, -24, 34], handL: -58, legR: [-16, -34, -12], footR: 58, legL: [20, -14, 14], footL: 40 }
 };

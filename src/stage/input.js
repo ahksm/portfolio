@@ -1,6 +1,6 @@
 // The wheel, a finger or the held mouse, the arrow keys: all of them wind one number, turn.at, counted in places of the helix.
 // It follows turn.aim with inertia, so a notch of the wheel is a smooth step. The pointer is kept for his head to follow.
-const NOTCH = 0.5; // places for 100 pixels of the wheel
+const NOTCH = 0.32; // places for 100 pixels of the wheel
 const FOLLOW = 4.6; // how quickly turn.at runs after turn.aim
 
 export function makeInput(node, { onTap, onMove, busy }) {

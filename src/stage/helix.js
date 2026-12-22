@@ -3,14 +3,14 @@
 // the top; whoever leaves there comes in again at the bottom, both outside the window. Without weight they leave the line
 // and float, each turning by itself.
 //
-//   const helix = makeHelix({ slots: 10, radius, rise, step });
-//   helix.add({ mesh, at: 3.5, look(far, palette, zero), scale, spin, out }) // at: its place on the line, in slots
+//   const helix = makeHelix({ slots: 10, view }); // view: { radius, rise, step, front }, read again for every frame
+//   helix.add({ mesh, at: 3.5, scale, spin, out }) // at: its place on the line, in slots
 //   helix.place(turn, zero, time) // puts everything where it belongs
 import * as THREE from "three";
 
 const ease = (k) => k * k * (3 - 2 * k);
 
-export function makeHelix({ slots, radius, rise, step, front = -1.25, lean = -0.07 }) {
+export function makeHelix({ slots, view, lean = -0.07 }) {
   const group = new THREE.Group(), things = [];
   const home = new THREE.Vector3(), away = new THREE.Vector3(), turned = new THREE.Quaternion(), loose = new THREE.Quaternion(), euler = new THREE.Euler();
   const noise = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
@@ -29,7 +29,7 @@ export function makeHelix({ slots, radius, rise, step, front = -1.25, lean = -0.
   const slotOf = (one, turn) => { const q = one.at - turn; return ((q + slots - from) % slots + slots) % slots - slots + from; };
 
   function place(turn, zero, time) {
-    const free = ease(Math.min(1, Math.max(0, zero)));
+    const { radius, rise, step, front } = view, free = ease(Math.min(1, Math.max(0, zero)));
     for (const one of things) {
       const q = slotOf(one, turn), angle = q * step, r = radius + one.out + one.lift * 0.22;
       one.q = q;

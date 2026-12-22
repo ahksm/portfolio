@@ -4,13 +4,13 @@ export function makeStrip(node, { calm }) {
   const canvas = document.createElement("canvas"), said = document.createElement("span");
   canvas.setAttribute("aria-hidden", "true"); said.className = "st-said";
   node.append(canvas, said);
-  const pen = canvas.getContext("2d"), scratch = document.createElement("canvas"), small = scratch.getContext("2d");
-  let words = [], n = 0, timer = 0, wide = 1, high = 1, ratio = 1, font = "", frame = 0;
+  const pen = canvas.getContext("2d"), scratch = document.createElement("canvas"), small = scratch.getContext("2d", { willReadFrequently: true });
+  let words = [], n = 0, timer = 0, wide = 1, high = 1, ratio = 1, font = "", spacing = "0px", frame = 0;
   function size() {
     const style = getComputedStyle(node);
     ratio = Math.min(2, devicePixelRatio || 1);
     font = `${style.fontWeight} ${parseFloat(style.fontSize) * ratio}px ${style.fontFamily}`;
-    pen.font = font; if ("letterSpacing" in pen) pen.letterSpacing = `${-0.03 * parseFloat(style.fontSize) * ratio}px`;
+    spacing = `${-0.03 * parseFloat(style.fontSize) * ratio}px`; pen.font = font; pen.letterSpacing = spacing;
     wide = Math.ceil(Math.max(1, ...words.map((word) => pen.measureText(word).width)) + 4 * ratio); high = Math.ceil(parseFloat(style.fontSize) * 1.3 * ratio);
     canvas.width = scratch.width = wide; canvas.height = scratch.height = high;
     canvas.style.width = `${wide / ratio}px`; canvas.style.height = `${high / ratio}px`;
@@ -18,7 +18,7 @@ export function makeStrip(node, { calm }) {
   // rough: 0 is clear, 1 is nearly nothing but a few squares
   function draw(word, rough) {
     pen.clearRect(0, 0, wide, high);
-    const paint = (to, k) => { to.font = font; if ("letterSpacing" in to) to.letterSpacing = pen.letterSpacing || `${-0.03 * parseFloat(font.split(" ")[1])}px`; to.fillStyle = "#fff"; to.textBaseline = "middle"; to.setTransform(k, 0, 0, k, 0, 0); to.fillText(word, 0, high / 2); to.setTransform(1, 0, 0, 1, 0, 0); };
+    const paint = (to, k) => { to.font = font; to.letterSpacing = spacing; to.fillStyle = "#fff"; to.textBaseline = "middle"; to.setTransform(k, 0, 0, k, 0, 0); to.fillText(word, 0, high / 2); to.setTransform(1, 0, 0, 1, 0, 0); };
     if (rough <= 0) { paint(pen, 1); return; }
     const cell = Math.round((2 + rough * 10) * ratio), w = Math.ceil(wide / cell), h = Math.ceil(high / cell);
     small.clearRect(0, 0, w, h); small.save(); paint(small, 1 / cell); small.restore();

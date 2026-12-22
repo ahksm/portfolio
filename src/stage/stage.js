@@ -44,7 +44,7 @@ const DRIFT = 0.075; // places a second the helix winds by itself
 // What fits into this window: on a computer he takes seven tenths of the height, on a phone he must fit its width.
 function viewOf(width, height) {
   const wide = width / height, narrow = wide < 0.85, tall = Math.max(6.15, 3.35 / (0.8 * wide));
-  return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.35 : 3.05, rise: narrow ? 1.24 : 0.93, step: Math.PI / 3, front: narrow ? -1.7 : -1.3, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
+  return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.35 : 3.05, rise: narrow ? 1.24 : 0.92, step: 98 * Math.PI / 180, front: narrow ? -1.6 : -1.15, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
 }
 
 export async function makeStage({ root, data, say, lang, calm, phone, progress, onList, onPage, onFail }) {
@@ -87,19 +87,22 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
     const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
     post.size(w, h, Math.max(8, Math.round(height / 30)) * ratio);
-    figure.uniforms.uCell.value = Math.max(2, Math.round(height / 190 * ratio)); backdrop.uniforms.uPixel.value = Math.max(1, ratio);
+    figure.uniforms.uCell.value = Math.max(2, Math.round(height / 190 * ratio)); backdrop.uniforms.uPixel.value = Math.max(1, ratio); backdrop.uniforms.uCell.value = post.uniforms.uCell.value;
     snow.uniforms.uPixels.value = h; snow.uniforms.uHigh.value = width / height; snow.uniforms.uTall.value = SLOPE;
     camera.aspect = width / height; camera.fov = 2 * Math.atan(SLOPE / 2) * 180 / Math.PI; camera.updateProjectionMatrix();
     words.size(); wake();
   }
 
   // ---------- Colours ----------
-  let from = null, mixed = 1, dayRead = read(SNOW), nightRead = dayRead;
+  // A new world comes from the top behind a line of pixels; what has no line (light, cards, snow) is blended meanwhile.
+  const CHANGE = 1.15, was = blank();
+  let mixed = 1, dayRead = read(SNOW), nightRead = dayRead;
   function recolour(module) {
-    from = mixed < 1 || section ? blendInto(blank(), live, live, 0) : null; mixed = from ? 0 : 1;
+    turnColours();
     dayRead = read(module.palette); nightRead = read(module.zero);
     dress();
   }
+  function turnColours() { blendInto(was, live, live, 0); mixed = calm ? 1 : 0; }
   // The page's own colours follow: the words turn into the opposite of what is behind them, or into the ink.
   function dress() {
     const now = zeroAim ? section.zero : section.palette;
@@ -110,8 +113,8 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   const smooth = (k) => k * k * (3 - 2 * k);
   function colours(dt) {
     zero += Math.max(-dt / 1.1, Math.min(dt / 1.1, zeroAim - zero));
-    const target = blendInto(other, dayRead, nightRead, smooth(zero));
-    if (mixed < 1) { mixed = Math.min(1, mixed + dt / 0.9); blendInto(live, from, target, smooth(mixed)); } else blendInto(live, target, target, 0);
+    const next = zeroAim ? nightRead : dayRead;
+    mixed = Math.min(1, mixed + dt / CHANGE); blendInto(live, was, next, smooth(mixed));
   }
   function light(palette) {
     const u = figure.uniforms;
@@ -141,7 +144,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   }
   function weightless() {
     zeroAim = zeroAim ? 0 : 1;
-    words.weightless(Boolean(zeroAim)); dress();
+    words.weightless(Boolean(zeroAim)); turnColours(); dress();
     figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.1 });
     wake();
   }
@@ -155,7 +158,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     for (const node of root.children) if (!node.matches(".st-sheet, .st-veil")) node.inert = true;
   }
   function openProject(slug) { pushed = true; address.write(slug); const row = made?.place(slug) ?? -1; showProject(slug, document.activeElement?.closest?.(".st-items") ? document.activeElement : row >= 0 && !words.more.offsetParent ? words.row(row) : null); }
-  function hideSheet() { if (!sheet.open) return; for (const node of root.children) node.inert = false; sheet.hide(); root.classList.remove("sheet"); pushed = false; wake(); }
+  function hideSheet() { if (!sheet.open) return; const row = document.activeElement?.closest?.(".st-sheet") && !words.more.offsetParent ? words.row(data.projects.findIndex(({ slug }) => slug === sheet.open)) : null; for (const node of root.children) node.inert = false; sheet.hide(); root.classList.remove("sheet"); pushed = false; row?.focus({ preventScroll: true }); wake(); }
   function closeSheet(quiet) { if (!sheet.open) return; const back = pushed; hideSheet(); if (quiet) return; if (back) history.back(); else address.write("projects", { instead: true }); }
 
   // ---------- The pointer ----------
@@ -214,8 +217,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   let running = false, resting = false, last = 0, skip = false, burst = null, opening = 1;
   const times = [];
   const wake = () => { resting = false; if (!running && !document.hidden && !root.hidden) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
-  function draw(palette, weight, target) {
-    backdrop.frame(camera, palette, time, input.turn.at); light(palette);
+  function draw(palette, weight, target, changing = false) {
+    if (changing) backdrop.frame(camera, zeroAim ? nightRead : dayRead, time, input.turn.at, was, 1.2 - smooth(mixed) * 2.4); else backdrop.frame(camera, palette, time, input.turn.at);
+    light(palette);
     made?.pose(weight, palette, time);
     const lit = (made?.glows() ?? []).filter(({ power }) => power > 0.02).sort((a, b) => b.power - a.power), { uGlow, uGlowColour } = figure.uniforms;
     for (let i = 0; i < 3; i += 1) { if (lit[i]) { uGlow.value[i].set(lit[i].at.x, lit[i].at.y, lit[i].at.z, lit[i].power * palette.glow * 1.5); uGlowColour.value[i].copy(lit[i].colour); } else uGlow.value[i].set(0, 0, 9, 0); }
@@ -239,7 +243,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (burst) { burst.uniforms.uTime.value += dt; if (burst.uniforms.uTime.value > burst.seconds) { scene.remove(burst.mesh); burst.dispose(); burst = null; } }
     if (post.uniforms.uOpen.value < 1 && opening) post.uniforms.uOpen.value = Math.min(1, post.uniforms.uOpen.value + dt / 0.75);
     renderer.info.reset();
-    draw(live, zero, post.picture); renderer.setViewport(0, 0, width, height); post.draw(renderer);
+    draw(live, zero, post.picture, mixed < 1); renderer.setViewport(0, 0, width, height); const next = zeroAim ? nightRead : dayRead; post.uniforms.uTop.value = mixed < 0.12 ? was.paper : next.paper; post.uniforms.uFoot.value = mixed < 0.88 ? was.paper : next.paper; post.draw(renderer);
     // The other world in a little window over the switch.
     peek += (peekAim - peek) * (1 - Math.exp(-dt * 9));
     if (peek > 0.02 && !sheet.open && section) {
@@ -294,7 +298,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
         burst.to(figure.places(burst.count)); scene.add(burst.mesh); opening = 1;
         setTimeout(() => figure.change(look2, { seconds: 1 }), 330); setTimeout(() => made.enter(), 620);
       } else { post.uniforms.uOpen.value = 1; figure.change(look2, { seconds: calm ? 0 : 0.8 }); made.enter(); }
-      setTimeout(() => { if (turn === going || section.id === id) root.dataset.words = "in"; }, calm ? 0 : block ? 900 : 350);
+      // The words come when the field of the loader is out of their way.
+      const speak = () => { if (post.uniforms.uOpen.value < 1) setTimeout(speak, 60); else if (turn === going || section.id === id) root.dataset.words = "in"; };
+      setTimeout(speak, calm ? 0 : 350);
       setTimeout(() => { stage.first = false; }, 2500);
       wake();
       if (start.project) setTimeout(() => showProject(start.project), calm ? 0 : 1000);
@@ -302,6 +308,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     show(yes) { root.hidden = !yes; if (yes) { size(); wake(); } else { hideSheet(); running = false; } },
     follow: () => { const to = address.read(); if (to.page) return false; if (to.section !== section.id) go(to.section, { write: false }); if (to.project) showProject(to.project); return true; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio, level, programs: renderer.info.programs.length, textures: renderer.info.memory.textures }),
-    freeze: (yes) => { running = !yes; if (!yes) wake(); }, frame
+    // For choosing colours by eye: other colours for this section, by day and without weight.
+    paint: (day, night) => { if (day) dayRead = read(day); if (night) nightRead = read(night); wake(); }, frame
   };
 }

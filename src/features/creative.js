@@ -12,9 +12,9 @@
 // Blocks go through game.builder.put(), so the world draws again only the parts it touches (world.change()).
 // The list of the 8000 kinds of blocks for this comes only when somebody is near the plot (assets/imported/hand.json,
 // world.extend()), and each kind is made ready when it is first put or shown: all of them at once took 8 s and 90 MB.
-//   game.creative: { active, ready, begun, blocksReady(), press(button), takes(x, y, z), start(), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
+//   game.creative: { active, ready, begun, wants ("hand" or "ai": what stands here could be saved), kept (it has been), wiped (the last thing done was to clear the plot), toGallery(then), blocksReady(), press(button), takes(x, y, z), start(), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
 import { span } from "../chat.js";
-import { pick } from "../lang.js";
+import { pick, t } from "../lang.js";
 import { BUILDS } from "../places.js";
 import { BLOCKS, FIRST, FURNITURE_NAMES as FURNITURE, HEADS, NAMES, TABS, TAB_ICONS, WALLED, search } from "../creative.js";
 import { CELLS, cellOf, filled, pack, placeOf, unpack } from "../handmade.js";
@@ -46,6 +46,7 @@ const TEXT = {
   today: { en: "That's enough builds for today. Come back tomorrow.", ru: "На сегодня хватит построек. Приходите завтра." },
   empty: { en: "The plot is empty: build something first.", ru: "Площадка пуста: сначала постройте что-нибудь." },
   offline: { en: "The server is not answering.", ru: "Сервер не отвечает." }, already: { en: "This build is in the gallery already.", ru: "Эта постройка уже в галерее." },
+  untouched: { en: "This build is not yours yet. Change something in it, then you can save it.", ru: "Эта постройка пока не ваша. Измените в ней что-нибудь, тогда её можно будет сохранить." },
   loaded: { en: "From the gallery, by hand: %s. You can change it and save it as your own.", ru: "Из галереи, вручную: %s. Её можно изменить и сохранить как свою." },
   kept: { en: "Your changes by hand stay on top of the AI's build.", ru: "Ваши правки руками остались поверх постройки ИИ." }
 };
@@ -218,6 +219,8 @@ export function creative(game) {
   // ---------- Changes, undone and done again ----------
   const done = [], undone = [];
   let changed = false; // something was done by hand since the plot was last built
+  let saved = null, shown = null; // ids in the gallery: what this plot was saved as, and what it was loaded from
+  let lastPlan = null; // the AI's plan under what was done by hand
   /** Puts blocks by hand: [{ at, to }], `to` a state or null. Returns the steps taken, [{ at, from, to }], for undo. */
   function put(list) {
     const steps = [];
@@ -230,6 +233,7 @@ export function creative(game) {
     const steps = done.pop();
     if (!steps) return false;
     put(steps.slice().reverse().map(({ at, from }) => ({ at, to: from })));
+    if (steps.before) { builder.recall(steps.before.ai); ({ changed, saved, shown, lastPlan } = steps.before); } // a cleared plot, with what the AI knew of it
     undone.push(steps);
     return true;
   }
@@ -237,6 +241,7 @@ export function creative(game) {
     const steps = undone.pop();
     if (!steps) return false;
     put(steps);
+    if (steps.before) { builder.recall(null); saved = shown = lastPlan = null; }
     done.push(steps);
     return true;
   }
@@ -446,9 +451,11 @@ export function creative(game) {
     breakAt({ x: (hold.x / window.innerWidth) * 2 - 1, y: 1 - (hold.y / window.innerHeight) * 2 });
   });
   game.on("key", (code, event) => {
-    if (!active || !(event.ctrlKey || event.metaKey)) return;
-    if (code === "KeyZ" && !event.shiftKey) undo();
-    else if (code === "KeyY" || (code === "KeyZ" && event.shiftKey)) redo();
+    if (!(event.ctrlKey || event.metaKey)) return;
+    // A plot cleared from the lectern, beside it, comes back from there too.
+    const may = (list) => active || (list.at(-1)?.before && Math.hypot(player.pos.x - (cx + W / 2), player.pos.z - (cz + D / 2)) < NEAR);
+    if (code === "KeyZ" && !event.shiftKey) { if (may(done)) undo(); }
+    else if (code === "KeyY" || (code === "KeyZ" && event.shiftKey)) { if (may(undone)) redo(); }
   });
 
   // The buttons at the top while one is on the plot, for a phone.
@@ -538,7 +545,7 @@ export function creative(game) {
         el("div", { className: "creative-tabs above" }, ...tabs.slice(0, 7)), el("div", { className: "creative-tabs below" }, ...tabs.slice(7)),
         el("div", { className: "creative-panel" }, title, input, grid, rail, bottom)),
       el("div", { className: "creative-actions" },
-        button(pick(TEXT.done), () => gui.back()), button(pick(TEXT.gallery), () => gui.open("hand-save")),
+        button(pick(TEXT.done), () => gui.back()), button(pick(TEXT.gallery), () => toGallery()),
         button(pick(TEXT.ai), () => { gui.back(); builder.open(); }), button(pick(TEXT.clear), () => { clearPlot(); gui.back(); })));
     // As large as the window allows, in whole pixels of the screen; the buttons beside the panel, or under it on an upright phone.
     const fit = () => {
@@ -565,12 +572,14 @@ export function creative(game) {
 
   // ---------- Clearing, saving, keeping ----------
   function clearPlot() {
+    builder.finish(); // one that is still rising comes back whole
     const list = [];
     for (let i = 0; i < CELLS; i += 1) {
       const at = toWorld(...placeOf(i)), empty = world.stateName(builder.emptyAt(at));
       if (stateAt(at) !== empty) list.push({ at, to: empty });
     }
     const steps = list.map(({ at, to }) => ({ at, from: stateAt(at), to }));
+    steps.before = { ai: builder.snapshot(), changed, saved, shown, lastPlan };
     builder.reset(); // the AI's plan goes too: what is asked next is a new build
     record(steps);
     changed = true; saved = null; keepSoon();
@@ -581,7 +590,6 @@ export function creative(game) {
     for (let i = 0; i < CELLS; i += 1) list[i] = stateAt(toWorld(...placeOf(i)));
     return list;
   }
-  let saved = null, shown = null; // ids in the gallery: what this plot was saved as, and what it was loaded from
   let keeping = 0;
   function keepSoon() { window.clearTimeout(keeping); keeping = window.setTimeout(() => { keeping = 0; (window.requestIdleCallback ?? ((fn) => fn()))(keep); }, 1500); }
   window.addEventListener("pagehide", () => { if (keeping) keep(); }); // a tab closed right after a change
@@ -619,23 +627,24 @@ export function creative(game) {
     if (!quiet) { keep(); say(pick(TEXT.loaded).replace("%s", one.prompts.join(" ")), "gray"); }
   }
   // What the AI builder does to the plot: a new answer keeps what was done by hand on top of it, anything else starts afresh.
-  let lastPlan = null, carry = null;
+  let carry = null;
   game.on("plot", ({ plan, source }) => {
-    carry = null;
+    const own = [];
     if (source === "ask" && changed) {
       const before = lastPlan ? builder.cellsOf(lastPlan) : new Map();
-      carry = [];
       for (let i = 0; i < CELLS; i += 1) {
         const at = toWorld(...placeOf(i)), key = at.join(","), now = stateAt(at);
         const base = before.has(key) ? before.get(key) : world.stateName(builder.emptyAt(at));
-        if (now !== base) carry.push({ at, to: now });
+        if (now !== base) own.push({ at, to: now });
       }
-    } else if (source !== "restore") { changed = false; saved = null; shown = null; done.length = undone.length = 0; forget(); }
+    }
+    carry = own.length ? own : null; // nothing by hand, or cleared since: the new build is the AI's alone
+    if (!carry && source !== "restore") { changed = false; saved = null; shown = null; done.length = undone.length = 0; forget(); }
     lastPlan = plan;
   });
   game.on("plot shown", ({ source }) => {
     if (source !== "ask" || !carry) return;
-    if (carry.length) { builder.put(carry.map(({ at, to }) => ({ at, to: to ?? 0 }))); say(pick(TEXT.kept)); }
+    builder.put(carry.map(({ at, to }) => ({ at, to: to ?? 0 }))); say(pick(TEXT.kept));
     carry = null; changed = true; saved = null; keepSoon();
   });
 
@@ -648,21 +657,42 @@ export function creative(game) {
       go.disabled = true;
       const ok = await saveAs(title);
       go.disabled = false;
-      if (ok) gui.close();
+      if (!ok) return;
+      const then = saveThen;
+      saveThen = null; toPlay(); then?.();
     }
     input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
     queueMicrotask(() => input.focus());
     return [el("div", { className: "menu-ask build-ask" },
       el("h2", { textContent: pick(TEXT.title) }), el("p", { className: "why", textContent: pick(TEXT.saveWhy) }), input,
-      el("div", { className: "menu-buttons" }, go, button(pick(TEXT.done), () => gui.back(), { className: "half" })))];
+      el("div", { className: "menu-buttons" }, go, button(t("gui.back"), () => { saveThen = null; gui.back(); }, { className: "half" })))];
   });
+  /** What may be saved now: "hand" under a name, "ai" as it is, or a line that says why nothing is to be saved. */
+  function savable() {
+    const { ticket, saved: kept, plan, model } = builder.state;
+    if (changed) return filled(cells()) ? "hand" : TEXT.empty;
+    if (saved || (plan && kept)) return TEXT.already;
+    if (ticket || model) return "ai"; // nobody has touched it since the AI made it: it is kept with its request
+    return filled(cells()) ? TEXT.untouched : TEXT.empty;
+  }
+  let saveThen = null; // what comes once a build has been saved under a name
+  const toPlay = () => { gui.close(); if (!game.isTouch && !game.reader.open) game.capturePointer(); }; // on with building, without a click first
+  /** The button "To the gallery": asks for a name only where one is needed. then: what comes after. */
+  async function toGallery(then = null) {
+    const what = savable();
+    if (what === "hand") { saveThen = then; gui.open("hand-save"); return; }
+    toPlay(); // what is said stands in the chat, under the open screens
+    if (what !== "ai") say(pick(what), what === TEXT.empty ? "red" : "gray");
+    else if (await builder.save()) then?.();
+  }
   async function saveAs(title) {
-    // An AI build nobody has touched is saved as an AI build, with its request.
-    if (!changed && builder.state.ticket) return builder.save();
-    if (saved && !changed) { say(pick(TEXT.already)); return true; }
-    const list = cells();
-    if (!filled(list)) { say(pick(TEXT.empty), "red"); return false; }
-    const answer = await call("/api/builds/hand", { title, hand: pack(list), parent: shown ?? undefined, key: who.key || undefined, visit: game.talk?.visit ?? undefined }, 30000);
+    const what = savable();
+    if (what === "ai") return builder.save();
+    if (what !== "hand") { say(pick(what), what === TEXT.empty ? "red" : "gray"); return what === TEXT.already; }
+    const list = cells(), { state } = builder;
+    // What it was made from: a build of the gallery by hand, one the AI drew, or the one the AI added to.
+    const parent = shown ?? state.saved ?? state.parent ?? (state.plan ? null : state.shown);
+    const answer = await call("/api/builds/hand", { title, hand: pack(list), parent: parent ?? undefined, key: who.key || undefined, visit: game.talk?.visit ?? undefined }, 30000);
     const error = answer?.data?.error;
     if (answer?.status === 403) { say(pick(TEXT.refused), "red"); return false; }
     if (answer?.status === 429) { say(pick(error === "today" ? TEXT.today : TEXT.slow), "red"); return false; }
@@ -686,5 +716,5 @@ export function creative(game) {
   }
   // Stairs on the plot are for building, not for sitting; with Shift chairs and cushions are too (src/features/sit.js).
   const takes = (x, y, z) => active && cellAt([x, y, z]) >= 0 && (player.sneaking || /_stairs$/.test(world.nameAt(x, y, z) ?? ""));
-  game.creative = { get active() { return active; }, get ready() { return ready; }, get begun() { return begun || changed; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, cells, slots };
+  game.creative = { get active() { return active; }, get ready() { return ready; }, get begun() { return begun || changed; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, toGallery, get wants() { const what = savable(); return typeof what === "string" ? what : null; }, get kept() { return Boolean(saved && !changed); }, get wiped() { return Boolean(done.at(-1)?.before); }, cells, slots };
 }

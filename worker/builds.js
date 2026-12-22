@@ -266,9 +266,11 @@ async function keepHand(request, env, ctx) {
   const word = await first(models, (model) => sort(models, model, [title], null), { qwen: left.qwen, gemma: left.gemma, patience: PATIENCE, limit: LIMIT }).catch(quiet);
   const sorted = settle(word, title);
   if (sorted === "refused") return reply({ error: "refused" }, 403);
-  const adult = sorted === "adult" ? 1 : 0, prompts = JSON.stringify([title]);
-  const who = await player(request, env, asked).catch(() => null);
+  const prompts = JSON.stringify([title]), who = await player(request, env, asked).catch(() => null);
+  // Made from a build for adults, it is for adults as well: its title alone does not say so.
   const parent = Number.isInteger(asked.parent) && asked.parent > 0 ? asked.parent : null;
+  const from = parent ? await env.DB.prepare("SELECT adult FROM builds WHERE id = ?").bind(parent).first() : null;
+  const adult = sorted === "adult" || from?.adult ? 1 : 0;
   const made = await env.DB.prepare("INSERT INTO builds (prompts, plan, nick, player, created, adult, parent, model, visit) VALUES (?, ?, ?, ?, ?, ?, ?, 'hand', ?) RETURNING id")
     .bind(prompts, JSON.stringify({ hand: pack(cells) }), who?.name ?? null, who?.id ?? null, Date.now(), adult, parent, visit).first();
   const id = made?.id;

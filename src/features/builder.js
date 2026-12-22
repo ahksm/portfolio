@@ -21,7 +21,7 @@ const TEXT = {
   intro: { en: "Describe a build in a few words. The AI makes a plan, and the build rises on the plot. Then you can add to it and save it to the gallery.", ru: "Опишите постройку в паре слов. ИИ составит план, и она вырастет на площадке. Потом её можно дополнить и сохранить в галерею." },
   note: { en: "The plan is made by an AI, it can get things wrong.", ru: "План составляет ИИ, он может ошибаться." },
   example: { en: "a Japanese tea house", ru: "японский чайный домик" }, addition: { en: "e.g. add a bridge and lanterns", ru: "например: добавь мост и фонари" },
-  build: { en: "Build", ru: "Построить" }, add: { en: "Add to it", ru: "Дополнить" }, clear: { en: "Clear", ru: "Очистить" },
+  build: { en: "Build", ru: "Построить" }, add: { en: "Add to it", ru: "Дополнить" }, clear: { en: "Clear", ru: "Очистить" }, unclear: { en: "Bring back", ru: "Вернуть" },
   save: { en: "Save", ru: "Сохранить" }, saved: { en: "Saved", ru: "Сохранено" }, gallery: { en: "Gallery", ru: "Галерея" },
   thinking: { en: "The AI is making a plan…", ru: "ИИ составляет план…" }, still: { en: "The AI is still drawing it…", ru: "ИИ ещё рисует…" },
   building: { en: "Building…", ru: "Строю…" },
@@ -44,7 +44,9 @@ const TEXT = {
   from: { en: "From the gallery: %s", ru: "Из галереи: %s" },
   board: { en: "Gallery of builds", ru: "Галерея построек" }, boardUse: { en: "Open the gallery", ru: "Открыть галерею" },
   continued: { en: "Write what to add, and save it as your own build.", ru: "Напишите, что добавить, и сохраните как свою постройку." },
-  byHand: { en: "[by hand]", ru: "[вручную]" }, self: { en: "Build by hand", ru: "Строить вручную" }
+  byHand: { en: "[by hand]", ru: "[вручную]" }, self: { en: "Build by hand", ru: "Строить вручную" },
+  over: { en: "This build is not saved", ru: "Эта постройка не сохранена" }, overWhy: { en: "The one from the gallery will take its place on the plot.", ru: "Постройка из галереи встанет на её место." },
+  drop: { en: "Don't save", ru: "Не сохранять" }
 };
 // How a plan reads to a visitor: what will stand there.
 const WORDS = {
@@ -257,6 +259,7 @@ export function builder(game) {
     const words = `${text}`.trim().slice(0, LENGTH);
     if (!words || state.busy) return;
     const prompts = [...(state.plan ? state.prompts : []), words];
+    if (!state.plan) state.shown = null; // a new build, whatever of the gallery stood here
     state.busy = true;
     gui.actionBar(pick(TEXT.thinking), true);
     // A plan of many shapes takes the AI half a minute and more: the builder keeps thinking aloud, and the line stays on the
@@ -300,6 +303,9 @@ export function builder(game) {
     return true;
   }
 
+  /** What stands on the plot and is not in the gallery yet: "hand", "ai" or null. */
+  const wants = () => (game.creative ? game.creative.wants : state.ticket && !state.saved ? "ai" : null);
+
   // ---------- The screen at the lectern ----------
 
   function open() {
@@ -319,14 +325,18 @@ export function builder(game) {
       ask(text);
     }
     input.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } };
-    const keep = button(pick(state.saved ? TEXT.saved : TEXT.save), async () => { keep.disabled = true; if (await save()) keep.textContent = pick(TEXT.saved); else keep.disabled = false; }, { className: "half" });
-    keep.disabled = !state.plan || Boolean(state.saved);
-    const away = button(pick(TEXT.clear), () => { reset(); gui.back(); }, { className: "half" });
-    away.disabled = !placed.size;
+    // With changes by hand on it, it is saved with them, under a name: the AI's plan alone would lose them.
+    const what = wants();
+    const keep = button(pick(!what && (state.saved || game.creative?.kept) ? TEXT.saved : TEXT.save), async () => { if (what === "hand") { game.creative.toGallery(); return; } keep.disabled = true; if (await save()) keep.textContent = pick(TEXT.saved); else keep.disabled = false; }, { className: "half" });
+    keep.disabled = !what;
+    // Clearing can be undone, from this very button too; the screen is drawn again for it.
+    const wiped = Boolean(!placed.size && game.creative?.wiped);
+    const away = button(pick(wiped ? TEXT.unclear : TEXT.clear), () => { if (wiped) game.creative.undo(); else if (game.creative) game.creative.clear(); else reset(); gui.close(); open(); }, { className: "half" });
+    away.disabled = !placed.size && !wiped;
     queueMicrotask(() => input.focus());
     return [el("div", { className: "menu-ask build-ask" },
       el("h2", { textContent: pick(TEXT.title) }),
-      el("p", { className: "why", textContent: pick(state.shown && !state.plan ? TEXT.continued : TEXT.intro) }),
+      ...(state.plan ? [] : [el("p", { className: "why", textContent: pick(state.shown ? TEXT.continued : TEXT.intro) })]), // with a plan the buttons say it, and a phone has no room for both
       ...(lines.length ? [el("div", { className: "build-talk" }, ...lines)] : []),
       input,
       el("div", { className: "menu-buttons" }, go, button(pick(TEXT.gallery), () => gui.open("gallery"), { className: "half" })),
@@ -369,6 +379,18 @@ export function builder(game) {
     const answer = await call(`/api/builds/${build.id}/like`, { visit: game.talk?.visit ?? null, key: who.key || undefined });
     if (answer?.status === 200) { build.likes = answer.data.likes; build.liked = true; node.textContent = `♥ ${build.likes}`; } else node.disabled = false;
   }
+  // Another build takes the place of what stands here: whoever has not saved his own is asked first.
+  let taking = null;
+  function instead(then) {
+    if (!wants()) { then(); return; }
+    taking = then;
+    gui.open("build-over");
+  }
+  gui.addScreen("build-over", ({ el, button }) => [el("div", { className: "menu-ask build-ask" },
+    el("h2", { textContent: pick(TEXT.over) }), el("p", { className: "why", textContent: pick(TEXT.overWhy) }),
+    el("div", { className: "menu-buttons" },
+      button(pick(TEXT.save), () => { if (game.creative) game.creative.toGallery(taking); else save().then((ok) => { if (ok) taking(); }); }, { className: "third" }),
+      button(pick(TEXT.drop), () => taking(), { className: "third" }), button(t("gui.back"), () => gui.back(), { className: "third" })))]);
   gui.addScreen("gallery", ({ el, button }) => {
     const list = el("div", { className: "scroll", tabIndex: 0 });
     const row = (one) => {
@@ -377,7 +399,7 @@ export function builder(game) {
       const heart = button(`♥ ${one.likes}`, () => like(one, heart), { className: "build-like" });
       heart.disabled = Boolean(one.liked);
       return el("div", { className: "build-row" }, el("div", { className: "build-text" }, text, by),
-        heart, button(pick(TEXT.show), () => { gui.close(); rebuild(one.id); }, { className: "build-go" }), button(pick(TEXT.go), () => { rebuild(one.id, { continued: true }).then(() => gui.open("builder")); }, { className: "build-go" }));
+        heart, button(pick(TEXT.show), () => instead(() => { gui.close(); if (!game.isTouch && !game.reader.open) game.capturePointer(); rebuild(one.id); }), { className: "build-go" }), button(pick(TEXT.go), () => instead(() => { rebuild(one.id, { continued: true }).then(() => { gui.close(); open(); }); }), { className: "build-go" }));
     };
     const fill = () => {
       // What is for adults stays hidden until this browser has said yes once (src/adult.js); the gallery is drawn again after it.
@@ -446,6 +468,15 @@ export function builder(game) {
   }
 
   /** An empty plot and nothing asked: what "Clear" does. */
-  function reset() { game.emit("plot", { plan: null, source: "clear" }); clear(); fresh(); forget(); }
-  game.builder = { show, clear, ask, open, save, describe, restore, put, finish, emptyAt, cellsOf, reset, get state() { return state; }, get standing() { return standing; }, get busy() { return Boolean(job) || state.busy; } };
+  function reset() { game.emit("plot", { plan: null, source: "clear" }); clear(); fresh(); state.shown = null; forget(); }
+  /** What the AI builder knows of the plot, to give it back when a cleared plot returns; recall(null): nothing. */
+  const snapshot = () => ({ state: { ...state }, standing });
+  function recall(kept) {
+    fresh(); state.shown = null;
+    if (!kept) { forget(); return; }
+    Object.assign(state, kept.state, { busy: state.busy });
+    standing = kept.standing;
+    if (standing) remember();
+  }
+  game.builder = { show, clear, ask, open, save, describe, restore, put, finish, emptyAt, cellsOf, reset, snapshot, recall, get state() { return state; }, get standing() { return standing; }, get busy() { return Boolean(job) || state.busy; } };
 }

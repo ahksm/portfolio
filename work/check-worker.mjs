@@ -26,6 +26,7 @@ import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, brief, checked, 
 import { LIMITS, PRICES, estimate, forgetSeen, spentToday, tomorrow, usedUp } from "../worker/budget.js";
 import { SIZE as PLOT, build as buildPlan, carve, states as buildStates } from "../src/builder.js";
 import { tests as music } from "./check-music.mjs"; // the owner's own recordings (worker/music.js)
+import { shapeOf, walk } from "./plot-walk.mjs";
 
 function database() {
   const db = new DatabaseSync(":memory:");
@@ -1408,42 +1409,89 @@ const tests = {
       plans.push({ style, parts: [{ type: "sculpture", what: "glass tower", shapes: [{ box: [-6, 0, -6, 6, 14, 6], m: "glass" }, { box: [-5, 0, -5, 5, 13, 5], m: "air" }, { box: [-1, 0, 6, 1, 2, 6], m: "air" }] }] });
       plans.push({ style, parts: [{ type: "sculpture", what: "boot house", shapes: [{ box: [-4, 0, -4, 4, 10, 4], m: "brown" }, { box: [-4, 0, 4, 4, 3, 9], m: "brown" }, { box: [-3, 0, -3, 3, 9, 3], m: "air" }, { box: [-1, 0, 4, 1, 2, 4], m: "air" }] }, { type: "tree" }] });
     });
-    let rooms = 0, storeys = 0;
+    let rooms = 0, storeys = 0, ways = 0;
+    const edge = Array.from({ length: PLOT.w }, (_, x) => [x, -0.5, PLOT.d - 1]); // the south edge, where one comes from
     for (const raw of plans) {
       const plan = cleanPlan(raw), noted = [], at = new Map();
       for (const [x, y, z, state] of buildPlan(plan, { rooms: noted })) at.set(`${x},${y},${z}`, state);
       const said = `${plan.style} ${plan.parts.map((p) => `${p.type}${p.floors ? `x${p.floors}` : ""}`).join("+")}`;
       if (plan.parts.some((p) => ["house", "tower", "pagoda", "dome", "pyramid", "castle", "atrium"].includes(p.type))) assert(noted.length, `${said}: no rooms`);
-      // A floor under every column of every room: a block, not the ground, not water, and not air.
+      // A floor under every column of every room: a block, not the ground, not water, and not air. A tower built into a corner
+      // of a house has its own floors at its own heights.
+      const towers = noted.filter((one) => one.kind === "tower"), inTower = (x, z) => towers.some((one) => x >= one.x0 - 1 && x <= one.x1 + 1 && z >= one.z0 - 1 && z <= one.z1 + 1);
       for (const room of noted) {
         rooms += 1;
         for (let x = room.x0; x <= room.x1; x += 1) for (let z = room.z0; z <= room.z1; z += 1) {
           const floor = at.get(`${x},${room.y},${z}`);
           // Open only over the flight of stairs or the ladder that comes up there.
-          const well = !floor && [1, 2, 3].some((down) => /_stairs|^ladder/.test(at.get(`${x},${room.y - down},${z}`) ?? ""));
+          const well = !floor && [1, 2, 3].some((down) => /_stairs|^ladder/.test(at.get(`${x},${room.y - down},${z}`) ?? "")) || (room.kind !== "tower" && inTower(x, z));
           assert(well || (floor && !GROUND.test(name(floor)) && !/water|lava/.test(floor)), `${said}: the ${room.kind} at ${x},${room.y},${z} stands on ${floor ?? "air"}`);
         }
       }
-      // A storey over another, in the same building, is reached by stairs or a ladder between them.
-      const buildings = new Map();
-      for (const room of noted.filter((one) => one.kind !== "sculpture")) { const key = `${room.x0 + room.x1},${room.z0 + room.z1}`; if (!buildings.has(key)) buildings.set(key, []); buildings.get(key).push(room); }
-      for (const list of buildings.values()) {
-        list.sort((a, b) => a.y - b.y);
-        for (let k = 1; k < list.length; k += 1) {
-          const low = list[k - 1], high = list[k];
-          if (high.y === low.y) continue;
-          storeys += 1;
-          let way = false;
-          for (let x = Math.min(low.x0, high.x0) - 1; x <= Math.max(low.x1, high.x1) + 1 && !way; x += 1) for (let z = Math.min(low.z0, high.z0) - 1; z <= Math.max(low.z1, high.z1) + 1 && !way; z += 1) for (let y = low.y + 1; y <= high.y && !way; y += 1) way = /_stairs|^ladder/.test(at.get(`${x},${y},${z}`) ?? "");
-          assert(way, `${said}: no way up from the ${low.kind} at ${low.y} to the one at ${high.y}`);
-        }
+      // Every room is walked into, from the edge of the plot, up the stairs and the ladders, with the visitor's own body. A
+      // look at the blocks alone was not enough: there were stairs in every house, and a floor over the first step of each.
+      // The columns of a drawn building are counted together, storey by storey.
+      const spots = new Set(), parts = new Map();
+      for (const [x, y, z] of walk([...at].map(([place, state]) => [...place.split(",").map(Number), state])).reach(edge).values()) if (Number.isInteger(x) && Number.isInteger(z)) spots.add(`${x},${Math.round(y - 0.5)},${z}`);
+      for (const room of noted) {
+        const id = room.kind === "sculpture" ? `sculpture,${room.y}` : [room.kind, room.x0, room.z0, room.y].join();
+        const part = parts.get(id) ?? parts.set(id, { room, all: 0, seen: 0 }).get(id);
+        for (let x = room.x0; x <= room.x1; x += 1) for (let z = room.z0; z <= room.z1; z += 1) { part.all += 1; if (spots.has(`${x},${room.y},${z}`)) part.seen += 1; }
       }
-      // A sculpture with storeys has a ladder.
-      const sculpted = noted.filter((one) => one.kind === "sculpture");
-      if (new Set(sculpted.map((one) => one.y)).size > 1) assert([...at.values()].some((state) => /^ladder/.test(state ?? "")), `${said}: storeys without a ladder`);
-      if (/glass tower/.test(JSON.stringify(raw))) assert(new Set(sculpted.map((one) => one.y)).size >= 3, `${said}: a glass tower of three storeys`);
+      storeys += parts.size;
+      for (const { room, all, seen } of parts.values()) assert(seen >= Math.min(3, all * 0.4), `${said}: nobody gets into the ${room.kind} at ${room.x0},${room.y},${room.z0} (${seen} of ${all} columns)\n${JSON.stringify(plan).slice(0, 600)}`);
+      // The way up itself: three free cells over every step of a flight (1.8 of a body, and half a block up onto the next one),
+      // two over the end of a ladder, and beside both a wall as thick as a block, not the hollow of a pane under the beam.
+      const open = (x, y, z) => { const state = at.get(`${x},${y},${z}`); return !state || !shapeOf(state).length; }, thin = (x, y, z) => /pane|bars|shoji/.test(at.get(`${x},${y},${z}`) ?? "");
+      const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]], step = (x, y, z) => /_stairs\[/.test(at.get(`${x},${y},${z}`) ?? "") && !/half=top/.test(at.get(`${x},${y},${z}`));
+      for (const room of noted.filter((one) => one.kind === "storey" && noted.some((other) => other.kind === "storey" && other.x0 === one.x0 && other.z0 === one.z0 && other.y === one.y + 4))) {
+        let found = 0;
+        for (let x = room.x0; x <= room.x1; x += 1) for (let z = room.z0; z <= room.z1; z += 1) {
+          const run = SIDES.map(([a, b]) => [0, 1, 2, 3].map((i) => [x + a * i, room.y + 1 + i, z + b * i])).find((cells) => cells.every((cell) => step(...cell)));
+          const rungs = run ? [] : [1, 2, 3, 4].map((i) => [x, room.y + i, z]).filter((cell) => /^ladder/.test(at.get(cell.join()) ?? ""));
+          if (!run && rungs.length < 4) continue;
+          found += 1;
+          for (const [a, b, c] of run ?? []) for (const up of [1, 2, 3]) assert(open(a, b + up, c), `${said}: ${at.get(`${a},${b + up},${c}`)} hangs over the step at ${a},${b},${c}`);
+          if (!run) for (const up of [5, 6]) assert(open(x, room.y + up, z) || /^ladder/.test(at.get(`${x},${room.y + up},${z}`)), `${said}: ${at.get(`${x},${room.y + up},${z}`)} stands on the ladder at ${x},${room.y},${z}`);
+          for (const [a, b, c] of run ?? rungs) for (const [i, k] of SIDES) for (const up of [0, 1, 2]) assert(!thin(a + i, b + up, c + k), `${said}: ${at.get(`${a + i},${b + up},${c + k}`)} beside the way up at ${a},${b},${c}`);
+        }
+        ways += found;
+        assert(found, `${said}: neither stairs nor a ladder up from the storey at ${room.x0},${room.y},${room.z0}`);
+      }
+      // A ladder hangs on a wall, not on a pane, a paper screen or nothing.
+      for (const [place, state] of at) {
+        if (!/^ladder/.test(state ?? "")) continue;
+        const [x, y, z] = place.split(",").map(Number), [a, b] = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] }[/facing=(\w+)/.exec(state)[1]], wall = at.get(`${x + a},${y},${z + b}`);
+        assert(wall && !/pane|bars|shoji|door|fence|_wall|slab|leaves|lantern|carpet|ladder/.test(wall), `${said}: the ladder at ${place} hangs on ${wall ?? "air"}`);
+      }
+      if (/glass tower/.test(JSON.stringify(raw))) assert([...parts.keys()].length >= 3, `${said}: a glass tower of three storeys`);
     }
-    assert(rooms > 1000 && storeys > 200, `${rooms} rooms, ${storeys} storeys`);
+    assert(rooms > 1000 && storeys > 700 && ways > 150, `${rooms} rooms, ${storeys} storeys, ${ways} ways up`);
+  },
+  "no gap in the walls of a house, no sky over its rooms"() {
+    // A paper screen stands on one side of its cell and a pane in the middle of it: in the corner of walls set back behind
+    // their posts either one closed one side and left the other open. A dome over a house left its four corners open.
+    const OTHER = { north: "south", south: "north", east: "west", west: "east" }, STEPS = [[1, 0, "east"], [-1, 0, "west"], [0, 1, "south"], [0, -1, "north"]];
+    for (const style of PLAN.STYLES) for (const [k, [w, d, floors]] of [[13, 11, 2], [9, 7, 2], [12, 8, 1], [17, 13, 3], [21, 17, 1]].entries()) for (const roof of [PLAN.ROOFS[(k + style.length) % PLAN.ROOFS.length], "dome"]) {
+      const rooms = [], at = new Map(), said = `${style} house ${w}x${d}x${floors}, ${roof}`;
+      for (const [x, y, z, state] of buildPlan(cleanPlan({ style, parts: [{ type: "house", w, d, floors, roof }] }), { rooms })) at.set(`${x},${y},${z}`, state);
+      for (const room of rooms.filter((one) => one.kind === "storey")) {
+        const y = room.y + 3; // over the door
+        const shut = (x, z, side) => {
+          const state = at.get(`${x},${y},${z}`), screen = /^shoji_wall\[facing=(\w+)/.exec(state ?? "");
+          if (!state || /lantern|chochin|rod|trapdoor/.test(state)) return false;
+          return screen ? OTHER[screen[1]] === side : /(pane|bars)\[east/.test(state) ? /north|south/.test(side) : /(pane|bars)\[north/.test(state) ? /east|west/.test(side) : true;
+        };
+        const todo = [[room.x1, room.z1]], seen = new Set([todo[0].join()]);
+        for (const [x, z] of todo) for (const [a, b, side] of STEPS) {
+          const next = [x + a, z + b];
+          if (seen.has(next.join()) || shut(x, z, side) || shut(...next, OTHER[side])) continue;
+          assert(next[0] >= room.x0 - 2 && next[0] <= room.x1 + 2 && next[1] >= room.z0 - 2 && next[1] <= room.z1 + 2, `${said}: a gap in the wall near ${x},${y},${z}`);
+          seen.add(next.join()); todo.push(next);
+        }
+        for (let x = room.x0; x <= room.x1; x += 1) for (let z = room.z0; z <= room.z1; z += 1) assert(Array.from({ length: 34 - y }, (_, i) => at.get(`${x},${y + i},${z}`)).some(Boolean), `${said}: the sky over ${x},${z}`);
+      }
+    }
   },
   async "a build made by hand is kept within its limits, of known blocks, and watched as AI builds are"() {
     // The catalogue: every name once, every tab with something in it, found by Russian and English words alike.
@@ -1500,6 +1548,11 @@ const tests = {
     assert.deepEqual(await (await call({ ...env, AI: ai("adult") }, post("/api/builds/hand", { title: "дом", hand }))).json(), { id: 2, adult: true });
     assert.equal((await call({ ...env, AI: ai("refused") }, post("/api/builds/hand", { title: "дом", hand }))).status, 403);
     assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds.map(({ id }) => id), [2]);
+    // Made from a build for adults, it goes to their tab under any title, and keeps where it came from.
+    const child = { ...env, DB: database() };
+    await call({ ...child, AI: ai("adult") }, post("/api/builds/hand", { title: "дом", hand }));
+    assert.deepEqual(await (await call(child, post("/api/builds/hand", { title: "мой дом", hand, parent: 1 }))).json(), { id: 2, adult: true });
+    assert.equal((await (await call(child, new Request("https://akasymov.com/api/builds/2"))).json()).parent, 1);
     // Taken down by the owner: in no list, not to be opened.
     await hideBuilds(env, [1]);
     assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?page=0"))).json()).builds, []);

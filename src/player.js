@@ -150,7 +150,13 @@ export function createPlayer({ camera, keys, touch, world, on }) {
       vel.y = Math.max(vel.y, go.sneak ? 0 : -0.15);
     }
     travel(go, ground);
-    if (player.climbing && (hitWall || go.jump)) vel.y = 0.2;
+    if (player.climbing && (hitWall || go.jump)) {
+      vel.y = 0.2;
+      // Drawn to the middle of the ladder, across the way one climbs: a hand's breadth beside it the head meets the edge of
+      // the hole in the floor above.
+      const along = Math.abs(go.x) > Math.abs(go.z) ? "x" : "z";
+      for (const axis of ["x", "z"]) if (!go.moving || (hitWall && axis !== along)) vel[axis] += (Math.round(pos[axis]) - pos[axis]) * 0.12;
+    }
 
     vel.y = (vel.y - (player.effects.slowFalling && vel.y <= 0 ? 0.01 : 0.08)) * 0.98;
     vel.x *= friction; vel.z *= friction;

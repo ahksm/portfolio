@@ -351,10 +351,12 @@ white. `node work/check-signs.mjs` lists every sign, board and banner with nothi
 
 The plot (`BUILDS` in `src/places.js`, `work/map/93-builds.mjs`) is 34 by 34 blocks and 32 high. At the lectern the AI makes
 a plan (`src/plan.js`) and `src/builder.js` turns it into blocks. Every storey of a build has a floor of its own and a way up:
-`node work/check-worker.mjs` builds a few hundred plans of all styles and looks under every room.
+`node work/check-worker.mjs` builds a few hundred plans of all styles, looks under every room, and walks into each of them from
+the edge of the plot with the visitor's body and step (`work/plot-walk.mjs`), without jumping.
 
 Whoever stands on the plot can build by hand (`src/features/creative.js`), as in the game's creative mode, in their own world
-only: break, place, take a block, fly, undo, and the creative inventory with a search in both languages.
+only: break, place, take a block, fly, undo, and the creative inventory with a search in both languages. Clearing the plot can
+be undone as well; before a build of the gallery takes the place of an unsaved one, the visitor is asked.
 
 - `src/creative.js` is the catalogue: the names of the 1400 blocks in both languages and their tabs. The page, the map and the
   Worker read it: a block that is not in it cannot be saved.

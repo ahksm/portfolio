@@ -453,7 +453,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|(^|_)bush$|_fungus$|(crimson|warped)_roots$|^sugar_cane$|dry_grass$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -1047,7 +1047,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   // ---- Any other block can change as well: mined, opened, broken ----
   // What is baked into the big meshes is folded away for the block and its neighbours, and all of it is drawn
   // again into a small mesh of its own, one for every part of the world.
-  const patches = new Map(); // key -> { cells }
+  const patches = new Map(); // key -> { cells, parts: what was drawn last }
   const patched = new Set();
   const stateOf = (what) => {
     if (what === null) return 0;
@@ -1055,18 +1055,28 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (waiting.has(what)) learn(what);
     return (data.needs?.[what] ?? -2) + 1;
   };
+  // The big meshes hold a million quads, in the order of their cells (y, then z, then x: see the loops above): the first
+  // one of a cell or later is found by halving, not by looking at them all.
+  const firstOf = (owners, cell) => { let a = 0, b = owners.length; while (a < b) { const m = (a + b) >> 1; if (owners[m] < cell) a = m + 1; else b = m; } return a; };
+  // Quads that changed, in rising order, as a few stretches for the graphics card: small gaps go along.
+  function send(attribute, size, runs) {
+    let [from, to] = runs[0];
+    const add = () => attribute.addUpdateRange(from * size, (to - from) * size);
+    for (const [a, b] of runs) { if (a - to > 2000) { add(); from = a; } to = Math.max(to, b); }
+    add();
+    attribute.needsUpdate = true;
+  }
   function fold(cellsToFold) {
+    const order = [...cellsToFold].sort((a, b) => a - b);
     for (const { geometry, cells: owners } of parts) {
-      const { position } = geometry.attributes;
-      let from = Infinity, to = -1;
-      for (let q = 0; q < owners.length; q += 1) {
-        if (!cellsToFold.has(owners[q])) continue;
-        for (let v = 1; v < 4; v += 1) for (let k = 0; k < 3; k += 1) position.array[(q * 4 + v) * 3 + k] = position.array[q * 12 + k];
-        from = Math.min(from, q); to = q;
+      const { position } = geometry.attributes, runs = [];
+      for (const cell of order) {
+        const start = firstOf(owners, cell);
+        let q = start;
+        for (; owners[q] === cell; q += 1) for (let v = 1; v < 4; v += 1) for (let k = 0; k < 3; k += 1) position.array[(q * 4 + v) * 3 + k] = position.array[q * 12 + k];
+        if (q > start) runs.push([start, q]);
       }
-      if (to < 0) continue;
-      position.addUpdateRange(from * 12, (to - from + 1) * 12);
-      position.needsUpdate = true;
+      if (runs.length) send(position, 12, runs);
     }
   }
   // One block by itself around the origin, in full light: [{ kind, geometry }]. The light comes with every copy of it.
@@ -1092,51 +1102,71 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
   // A lamp has gone on or off. lights: [[x, y, z, how far it reaches]]. Its surroundings are lit again as at the start,
   // from everything that still shines in them and from what comes in from outside, and the vertices there get the new light.
-  // Returns the patches that have to be drawn again.
-  function relight(lights) {
+  // drawn: the patches that are drawn again anyway, with the new light.
+  const moved = new Set(); // cells that change() has given another block: the light on what lies beside them is from before
+  function relight(lights, drawn) {
     const a = [0, 1, 2].map((k) => Math.max(lo[k] + 1, Math.min(...lights.map((l) => l[k] - l[3])))), b = [0, 1, 2].map((k) => Math.min(hi[k] - 1, Math.max(...lights.map((l) => l[k] + l[3]))));
     const within = (x, y, z) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2];
-    const levels = Array.from({ length: 16 }, () => []), slabs = [], inBox = new Uint8Array(cells.length);
-    for (let y = a[1] - 1; y <= b[1] + 1; y += 1) for (let z = a[2] - 1; z <= b[2] + 1; z += 1) for (let x = a[0] - 1, i = index(x, y, z); x <= b[0] + 1; x += 1, i += 1) {
+    // The box and one cell round it have numbers of their own: an array as big as the world for every lamp took longer than the light.
+    const wx = b[0] - a[0] + 3, wz = b[2] - a[2] + 3, inBox = new Uint8Array(wx * wz * (b[1] - a[1] + 3)), NEAR = DIRS.map(([x, y, z]) => x + z * wx + y * wx * wz);
+    const levels = Array.from({ length: 16 }, () => []), slabs = [], was = new Uint8Array(inBox.length);
+    for (let y = a[1] - 1, n = 0; y <= b[1] + 1; y += 1) for (let z = a[2] - 1; z <= b[2] + 1; z += 1) for (let x = a[0] - 1, i = index(x, y, z); x <= b[0] + 1; x += 1, i += 1, n += 1) {
       const type = at(i);
-      if (within(x, y, z)) { inBox[i] = 1; lamp[i] = Math.max(type?.emit ?? 0, type?.stopsLight ? 0 : glow.get(i) ?? 0); if (type?.stopsLight && !type.opaque) slabs.push(i); }
+      was[n] = lamp[i];
+      if (within(x, y, z)) { inBox[n] = 1; lamp[i] = Math.max(type?.emit ?? 0, type?.stopsLight ? 0 : glow.get(i) ?? 0); if (type?.stopsLight && !type.opaque) slabs.push(i); }
       const level = type?.stopsLight ? type.emit : lamp[i];
-      if (level) levels[level].push(i);
+      if (level) levels[level].push(i, n);
     }
-    for (let level = 15; level > 1; level -= 1) for (const i of levels[level]) {
+    for (let level = 15; level > 1; level -= 1) for (let k = 0, list = levels[level]; k < list.length; k += 2) {
+      const i = list[k], n = list[k + 1];
       if (lamp[i] > level) continue;
-      for (const step of STEP) {
-        const j = i + step;
-        if (!inBox[j] || lamp[j] >= level - 1) continue;
+      for (let d = 0; d < 6; d += 1) {
+        const j = i + STEP[d], m = n + NEAR[d];
+        if (!inBox[m] || lamp[j] >= level - 1) continue; // a cell outside the box is never asked for its neighbours: those lie in it
         const type = at(j), next = level - 1 - (type?.name.endsWith("_leaves") ? 1 : 0);
         if (type?.stopsLight || lamp[j] >= next) continue;
-        lamp[j] = next; levels[next].push(j);
+        lamp[j] = next; levels[next].push(j, m);
       }
     }
     for (const i of slabs) lamp[i] = Math.max(lamp[i], ...STEP.map((s) => lamp[i + s]));
-    const q = { straight: true, dir: 0 }, p = [0, 0, 0], n = [0, 0, 0];
-    for (const { geometry, cells: owners } of [...parts, ...[...dynamic.values()].flatMap(({ states }) => Object.values(states).flatMap((state) => state.parts))]) {
-      const { position, normal, aLight } = geometry.attributes;
-      let from = Infinity, to = -1;
-      for (let k = 0; k < owners.length; k += 1) {
-        const i = owners[k];
-        if (!inBox[i]) continue;
-        const x = i % sx + lo[0], y = Math.floor(i / layerSize) + lo[1], z = Math.floor((i % layerSize) / sx) + lo[2];
-        for (let c = 0; c < 3; c += 1) n[c] = normal.array[k * 16 + c];
-        const straight = DIRS.findIndex((d) => d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 125);
-        q.straight = straight >= 0; q.dir = straight;
-        for (let v = k * 4; v < k * 4 + 4; v += 1) {
-          for (let c = 0; c < 3; c += 1) p[c] = position.array[v * 3 + c];
-          sample(p, q, x, y, z);
-          aLight.array[v * 4 + 1] = out[1] * 255;
-        }
-        from = Math.min(from, k); to = k;
-      }
-      if (to < 0) continue;
-      aLight.addUpdateRange(from * 16, (to - from + 1) * 16);
-      aLight.needsUpdate = true;
+    // Only what lies beside a cell with another light than before is lit again.
+    const other = new Uint8Array(inBox.length), rows = new Uint8Array(wz * (b[1] - a[1] + 3));
+    for (let y = a[1], n; y <= b[1]; y += 1) for (let z = a[2]; z <= b[2]; z += 1) {
+      n = ((y - a[1] + 1) * wz + z - a[2] + 1) * wx + 1;
+      for (let x = a[0], i = index(x, y, z); x <= b[0]; x += 1, i += 1, n += 1) if (lamp[i] !== was[n] || moved.delete(i)) for (let u = -1; u <= 1; u += 1) for (let v = -1; v <= 1; v += 1) { const m = n + (u * wz + v) * wx; other[m - 1] = other[m] = other[m + 1] = 1; rows[(y - a[1] + 1 + u) * wz + z - a[2] + 1 + v] = 1; }
     }
-    return [...patches.keys()].filter((key) => key.split("|").every((part, k) => { const start = Number(part) * 16 + lo[k]; return start <= b[k] && start + 15 >= a[k]; }));
+    const changedAt = (x, y, z) => within(x, y, z) && other[((y - a[1] + 1) * wz + z - a[2] + 1) * wx + x - a[0] + 1];
+    const q = { straight: true, dir: 0 }, p = [0, 0, 0], n = [0, 0, 0];
+    const light = ({ position, normal, aLight }, k, x, y, z) => {
+      for (let c = 0; c < 3; c += 1) n[c] = normal.array[k * 16 + c];
+      const straight = DIRS.findIndex((d) => d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 125);
+      q.straight = straight >= 0; q.dir = straight;
+      for (let v = k * 4; v < k * 4 + 4; v += 1) {
+        for (let c = 0; c < 3; c += 1) p[c] = position.array[v * 3 + c];
+        sample(p, q, x, y, z);
+        aLight.array[v * 4 + 1] = out[1] * 255;
+      }
+    };
+    for (const { geometry, cells: owners } of parts) {
+      const runs = [];
+      for (let y = a[1]; y <= b[1]; y += 1) for (let z = a[2]; z <= b[2]; z += 1) {
+        if (!rows[(y - a[1] + 1) * wz + z - a[2] + 1]) continue;
+        const row = index(0, y, z);
+        for (let k = firstOf(owners, row + a[0]); owners[k] <= row + b[0]; k += 1) if (changedAt(owners[k] - row, y, z)) { light(geometry.attributes, k, owners[k] - row, y, z); runs.push([k, k + 1]); }
+      }
+      if (runs.length) send(geometry.attributes.aLight, 16, runs);
+    }
+    // The small meshes: those of blocks that change by themselves, and the patches near by that nothing else redraws.
+    const small = [...dynamic.values()].flatMap(({ states }) => Object.values(states).flatMap((state) => state.parts));
+    for (const [key, patch] of patches) if (!drawn.has(key) && patch.parts && key.split("|").every((part, k) => { const start = Number(part) * 16 + lo[k]; return start <= b[k] && start + 15 >= a[k]; })) small.push(...patch.parts);
+    for (const { geometry, cells: owners } of small) {
+      const runs = [];
+      for (let k = 0; k < owners.length; k += 1) {
+        const i = owners[k], x = i % sx + lo[0], y = Math.floor(i / layerSize) + lo[1], z = Math.floor((i % layerSize) / sx) + lo[2];
+        if (changedAt(x, y, z)) { light(geometry.attributes, k, x, y, z); runs.push([k, k + 1]); }
+      }
+      if (runs.length) send(geometry.attributes.aLight, 16, runs);
+    }
   }
   /**
    * list: [{ at: [x, y, z], to }], to: a state from data.needs ("deepslate_coal_ore"), a number from stateAt(), or null for air.
@@ -1149,6 +1179,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       if (next < 0 || !inside(x, y, z)) { console.warn("no such block:", to); continue; }
       const glow = at(i)?.emit ?? 0;
       cells[i] = next;
+      moved.add(i);
       const type = at(i);
       if ((type?.emit ?? 0) !== glow) lights.push([x, y, z, Math.max(glow, type?.emit ?? 0)]);
       if (!type?.stopsLight) { // what was hidden in the rock gets the light of its neighbours
@@ -1166,12 +1197,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       }
     }
     fold(fresh);
-    if (lights.length) for (const key of relight(lights)) redraw.add(key);
+    if (lights.length) relight(lights, redraw);
     whole = false; // faces towards the mine and towards the surface apart
     return [...redraw].map((key) => {
       builders = new Map();
       for (const i of patches.get(key).cells) if (at(i)) draw(at(i), i, i % sx + lo[0], Math.floor(i / layerSize) + lo[1], Math.floor((i % layerSize) / sx) + lo[2]);
-      return { key, parts: geometries() };
+      return { key, parts: patches.get(key).parts = geometries() };
     });
   }
 

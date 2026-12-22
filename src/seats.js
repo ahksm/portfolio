@@ -20,7 +20,7 @@ export const SEATS = [
   { name: /^(cloth_wa_chair|barber_chair)$/, face: "model" },
   // Whatever the next rooms call their seats; mine_bench is a workbench with tools on it.
   { name: /^(?!mine_bench)(\w+_)?(seat|seats|chair|armchair|sofa|couch|bench|pew|zabuton|stool)(_\w+)?$/, face: "model" },
-  { name: /^(?!way_|kerb_).*_stairs$/, face: "stairs", ahead: 0.2, stair: true }, // not the steps of a way and the kerb beside them
+  { name: /_stairs$/, face: "stairs", ahead: 0.2, stair: true },
   { name: /_slab$/, face: "any", marked: true } // only with [seat=true]
 ];
 

@@ -12,7 +12,7 @@ export default function plaza(map) {
   swept(map);
   // A fire to warm the hands at: a bench with a red cloth. The log in the middle of the street and the barrels of sake are gone: the
   // corner at the foot of the stairs to the tower is where the ways to the dropper, the cats and the hot spring part.
-  // It burns on the snow before the shop of Kartext, and the bench stands behind the kerb of the south landing: both stood
+  // It burns on the snow before the shop of Kartext, and the bench stands behind the south landing: both stood
   // where the ways to the mine, the cats and the dropper meet.
   map.set(-8, 50, 15, "campfire[lit=true]");
   map.set(5, 50, 21, "ny_bench_left[facing=north]"); map.set(4, 50, 21, "ny_bench_right[facing=north]");

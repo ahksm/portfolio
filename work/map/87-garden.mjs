@@ -72,7 +72,7 @@ function ground(map) {
 
 // ---- The way there ----
 function path(map, { column }) {
-  // Only the shape of the hill: its slabs, treads and kerb are laid by 89-ways.mjs.
+  // Only the shape of the hill: its stones and steps are laid by 89-ways.mjs.
   const flat = (x0, x1, z0, z1, y) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) column(x, z, y, "stone"); };
   const stairs = (x0, x1, z0, z1, y, up) => { for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) column(x, z, y, `stone_brick_stairs[facing=${up}]`); };
   flat(17, 20, 26, 27, 51);

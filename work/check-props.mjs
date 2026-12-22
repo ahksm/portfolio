@@ -26,7 +26,10 @@ const hard = (n) => Boolean(n) && !/^(lava|water|bubble_column.*|snow)$/.test(n)
 for (const at of [...PRESENTS.map((p) => p.at), MEMORIES.chest.at]) if (!hard(name(...at))) cells.set(at.join(), "chest");
 // The parts of houses, streets and gardens; whatever else is hard is a thing that was put down.
 const BUILDING = /^(grass_block|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|farmland|dirt_path|moss_block|mud|packed_mud|clay|gravel|sand|red_sand|snow_block|ice|packed_ice|blue_ice|netherrack|magma_block|soul_sand|soul_soil|obsidian|crying_obsidian|bedrock|glowstone|shroomlight|sea_lantern|bookshelf|iron_bars|iron_chain|chain|ladder|scaffolding|bamboo|sugar_cane|cactus|.*_froglight|(gold|diamond|iron|emerald|lapis|redstone|coal|copper|quartz|snow|honey|bone|nether_wart|warped_wart|resin|dripstone|amethyst)_block)$|stone|andesite|diorite|granite|tuff|deepslate|brick|cobble|planks|_log$|_wood$|^stripped_|leaves|_slab$|_stairs$|_wall$|fence|_gate$|trapdoor|_door$|glass|_pane$|terracotta|concrete|_wool$|quartz|sandstone|calcite|prismarine|purpur|blackstone|basalt|bamboo_(mosaic|block)|_ore$|^(roof|torii|shoji|ranma|kanban|mirror|wa_shoji|wa_window|wa_panel|wa_koshi|wa_post|wa_bar|wa_alcove|wa_toko|genesis_rail|stage_edge|ny_fence|ny_kamakura|counter_lattice|onsen_wall|chochin|string_)/;
-const thing = (n) => hard(n) && !BUILDING.test(n);
+const thing = (n) => hard(n) && (n.startsWith("put ") || !BUILDING.test(n));
+// What a style of the ways puts up beside them (work/map/ways/<n>.mjs) is put down too, though a post or a hedge is made of the
+// same blocks as a house.
+for (const at of JSON.parse(readFileSync("work/map/ways/laid.json", "utf8")).stands) if (hard(name(...at))) cells.set(at.join(), `put ${name(...at)}`);
 const solid = (x, y, z, bare) => { const n = name(x, y, z); return hard(n) && !(bare && thing(n)); };
 // Where one stands in a column near y: the floor under the feet and two free blocks over it. bare: as if no thing were there.
 const stand = (x, y, z, bare) => { for (const h of [y, y + 1, y - 1]) if (solid(x, h - 1, z, bare) && !solid(x, h, z, bare) && !solid(x, h + 1, z, bare)) return h; return null; };
@@ -35,7 +38,7 @@ const key = (x, y, z) => `${x},${y},${z}`;
 const start = [Math.round(SPAWN.feet[0] + 0.1), 53, 4];
 // Every place one can walk to on the surface, as if no thing stood anywhere; and the steps between them.
 // One walks up and down a step of half a block (stairs, slabs); a whole block is a jump, and a way does not ask for one.
-const HALF = /_stairs$|_slab$/;
+const HALF = /_stairs$|_slab$|_trapdoor$/; // a trapdoor on the floor is a mat
 const bare = new Map([[key(...start), { at: start, next: [] }]]);
 for (const [, node] of bare) {
   const [x, y, z] = node.at;

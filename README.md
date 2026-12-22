@@ -131,18 +131,30 @@ cannot disagree. `?festive=1` and `?festive=0` in the address show the island wi
 
 ### The ways
 
-One paving for the whole surface: pale smooth slabs, a dark kerb on both sides, flat snow behind it. `PLAN` in
-`work/map/89-ways.mjs` lists the ways (points, a width of 5, 3 or 2 blocks, landings, steps); the kerb, the open mouths, the
-corners and the snow follow from it. Beside a step the kerb climbs with it (`kerb_stairs`), over a slope it is a dark coping on
-stone (`kerb_coping`). To change a way, change its line there, and nothing else.
+Where the ways run and what they look like are two things.
 
-- Nothing stands on the slabs or on the kerb. The build stops with `N things stand on the ways: ...` and names each thing
-  and its place: move it one block behind the kerb. Places from `src/places.js` that only the page fills (villagers, lucky
-  blocks, presents, fires) are checked by `work/check-paving.mjs`.
-- `node work/check-paving.mjs` measures the built map: what lies on the ways, the narrowest place of every way, whether
-  all slabs hang together (no kerb across a mouth), gaps of the kerb, single dark blocks at a wall, the snow within two blocks,
-  the farthest place from a light. It exits 1 when something is wrong; `--all` lists places.
-- `WAYS=1 node work/build-map.mjs` prints which walls are the edge of a way, `KERB=<block>` tries another stone for the kerb.
+- `work/map/ways/plan.mjs`, the plan: every way with its kind (`main`, the street from the clock to the club; `lane`, the streets
+  past the houses; `garden`, the walks), its points, landings and steps, the places of the lights, the floors a way runs onto.
+  To change a way, change its line there. Widths are 5, 3 and 2; a way with a `wide` of its own has no room for more.
+- `work/map/ways/<n>.mjs`, a style: which stone lies on a block and what stands beside the way. One is used at a time: the constant
+  `STYLE` in `work/map/89-ways.mjs`, or `WAYS=<n> node work/build-map.mjs` to try another. 1 is the street of a snowy hot-spring
+  town: cobble with clusters of andesite, moss along the walls, snow that lies over the edge in heaps.
+- `work/map/89-ways.mjs` brings them together. It tells the style about every block (kind, distance to the edge, direction,
+  neighbours, what is beside it, crossing, corner, step, door, soft noise and `patches()` for clusters) and about every block of
+  the two rows beside the way: how high a thing may stand there (`most`) and why (a door, a signpost, a glass case, a bench, the
+  line of sight to the owner, to the clock or to the sign of a house). The head of the file describes the interface.
+
+A new style is a new file. The build stops with `N things are wrong on the ways: ...` when a style puts something on a way, too high
+beside it or into something else, and also when a later file of the map stands on a way. A good way has one stone for more than
+half of it and three or four more of nearly the same brightness in clusters, no line of a dark stone along it, and an edge made by
+snow, posts and hedges.
+
+These hold for every style; run them after every change (the build writes what it laid to `work/map/ways/laid.json` for them):
+
+- `work/check-paving.mjs`: no hole, nothing on a way, every step climbs the right way, nothing floats, no plant under a block, every way
+  is reached from the main street without a jump, two blocks wide or more, eight blocks at most to the next light, nobody and
+  no door behind a post. It also prints the shares of the stones and how many blocks lie alone. `--all` lists every way.
+- `work/check-props.mjs`: nothing stands where people walk between the places. `work/check-ways.mjs`: three blocks wide to every door.
 
 ## Features
 
@@ -306,7 +318,7 @@ and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `
 turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
 spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
 board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
-of these build the map and run `work/check-props.mjs` and `work/check-paving.mjs`: nothing may stand on a way or on its kerb.
+of these build the map and run `work/check-props.mjs` and `work/check-paving.mjs`: nothing may stand on a way.
 
 ## The glass cases
 

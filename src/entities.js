@@ -292,14 +292,15 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
      * pivot of the part; turn: radians; size: of the whole thing. Either item: "item/diamond", extruded as in the game,
      * or box: { skin, size: [w, h, d], uv }. Returns a function that takes it away again.
      */
-    hold(part, { item, box, at = [0, 0, 0], turn: turned = [0, 0, 0], size = 1, glow }) {
-      const thing = { part: part ? this.rig.index.get(part) : -1, cubes: [], at: [...at], turn: [...turned], size, glow, hidden: false };
+    hold(part, { item, box, object, matrix: fixed, at = [0, 0, 0], turn: turned = [0, 0, 0], size = 1, glow, tint: own }) {
+      const thing = { part: part ? this.rig.index.get(part) : -1, cubes: [], at: [...at], turn: [...turned], size, glow, hidden: false, fixed, object, tint: own };
+      if (object) { object.matrixAutoUpdate = false; object.visible = false; scene.add(object); }
       if (box) {
         const [w, h, d] = box.size, local = new THREE.Matrix4().makeTranslation(-w / 2, -h / 2, -d / 2).scale(new THREE.Vector3(w, h, d));
         thing.cubes.push({ local, uv: box.uv ?? [0, 0], size: box.faces ?? box.size, mirror: 0, skin: box.skin });
-      } else thing.ready = itemCubes(item).then((cubes) => { thing.cubes = cubes; });
+      } else if (item) thing.ready = itemCubes(item).then((cubes) => { thing.cubes = cubes; });
       this.held.push(thing);
-      thing.remove = () => { const i = this.held.indexOf(thing); if (i >= 0) this.held.splice(i, 1); };
+      thing.remove = () => { const i = this.held.indexOf(thing); if (i >= 0) this.held.splice(i, 1); object?.removeFromParent(); };
       return thing;
     }
     // Where a part is in the world, as it was drawn last.
@@ -384,7 +385,17 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
       for (const box of part.cubes) writeCube(to, place.multiplyMatrices(matrices[i], box.local), box, at, entity, entity.glow);
     }
     for (const thing of entity.held) {
+      if (thing.object) thing.object.visible = !thing.hidden && !(thing.part >= 0 && list[thing.part].hidden);
       if (thing.hidden) continue;
+      if (thing.fixed) { // where and how a thing is held in the game (gripMatrix() in src/items.js), in sixteenths of a block
+        matrix.multiplyMatrices(thing.part < 0 ? root : matrices[thing.part], thing.fixed);
+        if (thing.object) { thing.object.matrix.copy(matrix).scale(scaleBy.setScalar(16)); thing.object.matrixWorldNeedsUpdate = true; }
+        const { tint } = entity;
+        if (thing.tint) entity.tint = thing.tint; // grass and leaves are grey pictures
+        for (const box of thing.cubes) writeCube(solid, place.multiplyMatrices(matrix, box.local), box, NOWHERE, entity, thing.glow ?? 0);
+        entity.tint = tint;
+        continue;
+      }
       heldJoint.set(thing.at); heldJoint.set(thing.turn, 3); heldJoint[6] = thing.size;
       jointMatrix(local, heldJoint);
       if (thing.part < 0) local.elements[13] += 24;
@@ -445,6 +456,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
       entity.distance = object.position.distanceTo(camera.position);
       entity.near = entity.distance < entity.range;
       entity.seen = false;
+      for (const { object: own } of entity.held) if (own) own.visible = false;
       if (!entity.near) continue;
       entity.age += delta * 20;
       entity.think?.(delta, time);

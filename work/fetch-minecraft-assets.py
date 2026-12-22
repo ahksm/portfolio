@@ -20,7 +20,7 @@ KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", 
         # What the game draws as creatures, for the blocks one builds with on the plot (work/bundle-made.mjs).
         "textures/entity/chest/", "textures/entity/shulker/shulker", "textures/entity/skeleton/skeleton.png", "textures/entity/skeleton/wither_skeleton.png",
         "textures/entity/zombie/zombie.png", "textures/entity/piglin/piglin.png", "textures/entity/enderdragon/dragon.png", "textures/entity/decorated_pot/decorated_pot",
-        "textures/entity/conduit/base.png", "textures/entity/bell/", "textures/entity/copper_golem/", "textures/entity/enchanting_table_book.png", "textures/entity/armorstand/", "textures/entity/end_crystal/end_crystal.png", "textures/entity/shield_base_nopattern.png",
+        "textures/entity/conduit/base.png", "textures/entity/bell/", "textures/entity/copper_golem/",
         *(f"textures/mob_effect/{name}.png" for name in ("speed", "jump_boost", "slow_falling", "night_vision", "glowing")),
         # Creatures, for work/bundle-entities.mjs.
         "textures/misc/shadow.png", "textures/misc/powder_snow_outline.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
@@ -69,8 +69,13 @@ LATER = "e877b6a07acd633fb3bb475002175cec036e7b87"
 older = {name.removeprefix("assets/minecraft/") for name in names(jar)}
 said = re.compile(r"(items|models/item)/|blockstates/\w+_(bed|sign)\.json$")
 count += unpack(checked(f"https://piston-data.mojang.com/v1/objects/{LATER}/client.jar", LATER), "assets/minecraft/",
-                ("textures/block/", "textures/item/", "textures/entity/cushion/", "models/block/", "models/item/", "items/", "blockstates/"), OUT,
+                ("textures/block/", "textures/item/", "textures/entity/cushion/", "models/block/", "models/item/", "items/", "blockstates/", "lang/en_us"), OUT,
                 lambda rel: (rel in older and not said.match(rel)) or rel.endswith(".mcmeta"))
+# What it calls its blocks, in both languages of the site (work/build-map.mjs takes the names of the catalogue from here).
+RUSSIAN = "6daa46d0e8f5cbaa19d34002cb291ffc48a2a220"
+(OUT / "lang").mkdir(exist_ok=True)
+(OUT / "lang/ru_ru.json").write_bytes(checked(f"https://resources.download.minecraft.net/{RUSSIAN[:2]}/{RUSSIAN}", RUSSIAN))
+count += 1
 
 # The old Steve, whom the shrine of Herobrine paints (work/bundle-entities.mjs): the game still ships its old
 # textures as a resource pack, "Programmer Art".

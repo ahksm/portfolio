@@ -5,7 +5,7 @@
 //
 // Usage: node work/bundle-made.mjs
 // Writes assets/minecraft/models/made.json { name: { elements, boxes } } and assets/minecraft/textures/block/made/<n>.png.
-// A made/ model faces south. work/build-map.mjs puts them into the list of blocks for building by hand; nothing else uses them.
+// A made/ model faces south, a cut/ one is the game's block/ of the same name. work/build-map.mjs puts them into the list of blocks for building by hand; nothing else uses them.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
@@ -141,7 +141,7 @@ function trim(element, lo, hi) {
 
 const made = {};
 async function make(name, elements, boxes, extra = {}) {
-  made[`made/${name}`] = { textures: {}, ...extra, elements: (await Promise.all([]), await elements.reduce(async (list, one) => [...await list, ...await carve(one)], [])), ...(boxes ? { boxes } : {}) };
+  made[`made/${name}`] = { textures: {}, ...extra, elements: await elements.reduce(async (list, one) => [...await list, ...await carve(one)], []), ...(boxes ? { boxes } : {}) };
 }
 const plain = (path, from, to, sides) => ({ from, to, faces: Object.fromEntries(Object.entries(sides).map(([side, px]) => [side, { path, px }])) });
 const AROUND = ["north", "south", "west", "east"];
@@ -201,7 +201,7 @@ for (const colour of ["", ...COLOURS]) {
 }
 // Statues of the copper golem, in the four ways it can stand; boxes and turns as in the game's model of each pose.
 {
-  const G = -0.015, none = [], arm = (at, turn, hung) => [{ at, turn }, hung], thin = { uv: [37, 8], size: [2, 4, 2], grow: G }, ball = { uv: [37, 0], size: [4, 4, 4], grow: G };
+  const G = -0.015, arm = (at, turn, hung) => [{ at, turn }, hung], thin = { uv: [37, 8], size: [2, 4, 2], grow: G }, ball = { uv: [37, 0], size: [4, 4, 4], grow: G };
   const head = (dy, dz, at) => [{ uv: [0, 0], at: [-4, dy, dz], size: [8, 5, 10], pose: [at] }, { uv: [56, 0], at: [-1, dy + 3, dz - 1], size: [2, 3, 2], pose: [at] }, { ...thin, at: [-1, dy - 4, dz + 4], pose: [at] }, { ...ball, at: [-2, dy - 8, dz + 3], pose: [at] }];
   const POSES = {
     standing: [
@@ -227,7 +227,6 @@ for (const colour of ["", ...COLOURS]) {
   };
   for (const age of ["", "exposed_", "weathered_", "oxidized_"]) for (const [pose, parts] of Object.entries(POSES))
     await make(`${age}copper_golem_statue_${pose}`, parts.map((part) => cuboid(`entity/copper_golem/${age}copper_golem`, part, { flip: [1, -1, -1], at: [8, 0, 8] })), [[3, 0, 3, 13, 14, 13]]);
-  void none;
 }
 {
   const pot = "entity/decorated_pot/decorated_pot_base", side = "entity/decorated_pot/decorated_pot_side", here = { flip: [1, -1, -1], at: [0, 37, 16] };
@@ -239,12 +238,7 @@ for (const colour of ["", ...COLOURS]) {
 await make("conduit", [cuboid("entity/conduit/base", { uv: [0, 0], at: [-3, -3, -3], size: [6, 6, 6] }, { at: [8, 8, 8] })], [[5, 5, 5, 11, 11, 11]]);
 // Under the beam of the block's own model hangs the bell.
 await make("bell", [cuboid("entity/bell/bell_body", { uv: [0, 0], at: [5, 6, 5], size: [6, 7, 6] }, {}), cuboid("entity/bell/bell_body", { uv: [0, 13], at: [4, 4, 4], size: [8, 2, 8] }, {})], [[4, 4, 4, 12, 13, 12]]);
-// The things that stand in a room without being blocks: an armour stand, the cushions of 26.3.
-await make("armor_stand", [
-  { uv: [0, 0], at: [-1, -7, -1], size: [2, 7, 2], pose: [{ at: [0, 1, 0] }] }, { uv: [0, 26], at: [-6, 0, -1.5], size: [12, 3, 3] },
-  { uv: [8, 0], at: [-1, 0, -1], size: [2, 11, 2], pose: [{ at: [-1.9, 12, 0], turn: [0.0175, 0, 0.0175] }] }, { uv: [40, 16], at: [-1, 0, -1], size: [2, 11, 2], mirror: true, pose: [{ at: [1.9, 12, 0], turn: [-0.0175, 0, -0.0175] }] },
-  { uv: [16, 0], at: [-3, 3, -1], size: [2, 7, 2] }, { uv: [48, 16], at: [1, 3, -1], size: [2, 7, 2] }, { uv: [0, 48], at: [-4, 10, -1], size: [8, 2, 2] }, { uv: [0, 32], at: [-6, 11, -6], size: [12, 1, 12], pose: [{ at: [0, 12, 0] }] }
-].map((part) => cuboid("entity/armorstand/wood", part, { flip: [1, -1, -1], at: [8, 24, 8] })), [[2, 0, 2, 14, 32, 14]]);
+// A cushion of 26.3: in the game it is no block, but it lies in a room like one.
 for (const colour of COLOURS) await make(`${colour}_cushion`, [cuboid(`entity/cushion/${colour}_cushion`, { uv: [0, 0], at: [-8, -4, -8], size: [16, 4, 16], grow: -0.005 }, { flip: [1, -1, -1], at: [8, 0, 8] })], [[0, 0, 0, 16, 4, 16]]);
 
 // ---------- Models of the game whose pictures are larger than a tile, and beds, which show a third of theirs ----------
@@ -271,8 +265,8 @@ for (const file of readdirSync(`${MC}/models/block`).sort()) {
     }
     list.push(...await carve({ from, to, faces: own, ...(rotation ? { rotation } : {}), ...(shade === false ? { shade } : {}) }));
   }
-  made[name] = { textures: {}, elements: list, boxes: elements.filter(({ rotation }) => ![rotation].flat().some((r) => r && r.angle % 90)).map(({ from, to }) => [...from.map((v, i) => Math.min(v, to[i])), ...to.map((v, i) => Math.max(v, from[i]))]).filter(([a, b, c, d, e, f]) => Math.min(d - a, e - b, f - c) > 0.5) };
-  if (/_sign/.test(name)) made[name].boxes = /wall_sign$/.test(name) ? [[0, 4.5, 0, 16, 12.5, 2]] : /wall_hanging/.test(name) ? [[0, 14, 6, 16, 16, 10], [1, 0, 7, 15, 10, 9]] : /hanging/.test(name) ? [[3, 0, 3, 13, 16, 13]] : [[4, 0, 4, 12, 16, 12]];
+  made[`cut/${name.slice(6)}`] = { textures: {}, elements: list, boxes: elements.filter(({ rotation }) => ![rotation].flat().some((r) => r && r.angle % 90)).map(({ from, to }) => [...from.map((v, i) => Math.min(v, to[i])), ...to.map((v, i) => Math.max(v, from[i]))]).filter(([a, b, c, d, e, f]) => Math.min(d - a, e - b, f - c) > 0.5) };
+  if (/_sign/.test(name)) made[`cut/${name.slice(6)}`].boxes = /wall_sign$/.test(name) ? [[0, 4.5, 0, 16, 12.5, 2]] : /wall_hanging/.test(name) ? [[0, 14, 6, 16, 16, 10], [1, 0, 7, 15, 10, 9]] : /hanging/.test(name) ? [[3, 0, 3, 13, 16, 13]] : [[4, 0, 4, 12, 16, 12]];
   cutModels.push(name);
 }
 

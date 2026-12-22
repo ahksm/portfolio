@@ -22,9 +22,6 @@ const KEEP = [
 ];
 export const kept = (x, y, z) => KEEP.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
 
-// The room with the portal to the dropper and the stairs to it are open to nothing here.
-const inRoom = ([x, y, z]) => x >= -7 && x <= 5 && y >= 43 && z >= 9 && z <= 18;
-
 // Dripstone under the vault, in groups with calm between them: [x, z, radius, longest].
 const STALACTITES = [[23, 29, 4.5, 8], [34, 27, 4, 7], [28, 37, 3.4, 5], [-25, -12, 4.5, 8], [-29, -20, 3.6, 6], [-21, 7, 5, 12], [-15, 24, 4.4, 11], [18, -22, 4.6, 11], [-13, -24, 4, 9], [2, 27, 3.6, 8], [31, -13, 3.8, 8]];
 // Where one of them has met its answer from below: [x, z, half its width at the ends].
@@ -43,7 +40,7 @@ export default function lush(map) {
     for (const [a, b, c] of AROUND) {
       const t = [x + a, y + b, z + c], k = key(...t);
       // Not out of the water: under its surface the shell of the island has gaps.
-      if (t[1] > 47 || t[1] < 1 || hollow.has(k) || inRoom(t) || !(WET.test(map.name(...t) ?? "") || (empty(...t) && !WET.test(map.name(x, y, z) ?? "")))) continue;
+      if (t[1] > 47 || t[1] < 1 || hollow.has(k) || !(WET.test(map.name(...t) ?? "") || (empty(...t) && !WET.test(map.name(x, y, z) ?? "")))) continue;
       if (abs(t[0]) > 52 || abs(t[2]) > 52) throw new Error(`the mine is open to the outside near ${k}`);
       hollow.add(k); queue.push(t);
     }

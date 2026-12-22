@@ -11,6 +11,7 @@ const FULL_CUBE = [[-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]];
 const SLIPPERY = { ice: 0.98, packed_ice: 0.98, frosted_ice: 0.98, blue_ice: 0.989, slime_block: 0.8 };
 const CLIMBABLE = /^(ladder|vine|scaffolding|twisting_vines|weeping_vines)(_plant)?$/;
 const WATER = /^(water|bubble_column_(up|down)|seagrass|kelp)$/;
+const BESIDE = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const LAVA = /^lava$/;
 
 /**
@@ -225,9 +226,14 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     const fall = world.propsAt?.(Math.round(pos.x), Math.round(pos.y), Math.round(pos.z))?.level === "8";
     if (fall) vel.y = Math.min(vel.y, -0.1);
     travel(go, false);
-    // The bubbles draw whoever floats in them, or bumps against the rim of the tube above, to the middle of the column.
-    if (body === "bubble_column_up" && (!go.moving || (before > 0.05 && pos.y - height < 0.01))) {
-      vel.x += (Math.round(pos.x) - pos.x) * 0.12; vel.z += (Math.round(pos.z) - pos.z) * 0.12;
+    // The bubbles draw whoever floats in them, or bumps against the rim of the tube above, to the middle of the column; where
+    // a wide mouth narrows (the grotto by the lake), over to the column beside it that goes on up.
+    if (body === "bubble_column_up") {
+      const rises = ([a, b]) => nameAt(pos.x + a, pos.y + 2, pos.z + b) === body, over = rises([0, 0]) ? null : BESIDE.find(rises);
+      if (over || !go.moving || (before > 0.03 && pos.y - height < 0.01)) {
+        const [a, b] = over ?? [0, 0];
+        vel.x += (Math.round(pos.x) + a - pos.x) * 0.12; vel.z += (Math.round(pos.z) + b - pos.z) * 0.12;
+      }
     }
     vel.x *= 0.8; vel.y *= 0.8; vel.z *= 0.8;
     vel.y -= 0.02;

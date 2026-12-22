@@ -21,13 +21,17 @@ export function talk(game) {
 
   const away = ({ x, y, z }) => Math.hypot(x - player.pos.x, (y - player.pos.y) * 1.5, z - player.pos.z);
   /** Who hears the visitor: { id, name, mob }, or null where akasymov stands nearest. */
-  // heard: the line went to the others on the island too; then the allay answers only where none of them stands near.
-  function nearest(heard = false) {
+  // heard: the line went to the others on the island too (src/features/multi.js). Then it is for whoever stands nearest, a
+  // visitor or a villager, and the allay keeps out of a talk between people, unless it is called by its name.
+  function nearest(text, heard = false) {
     const all = (game.villagers ?? []).map((mob) => ({ id: mob.project, name: mob.who, mob, far: away(mob.pos) })).filter(({ far }) => far < NEAR);
     const [x, y, z] = OWNER.feet, owner = away({ x, y, z });
     all.sort((a, b) => a.far - b.far);
     if (owner < NEAR && !(all[0]?.far < owner)) return null;
-    return all[0] ?? (game.companion && settings.allay !== "off" && !(heard && game.multi?.near(12)) ? { id: "allay", name: game.companion.named, mob: null } : null);
+    const called = (names) => Object.values(names).some((name) => text.toLowerCase().includes(name.toLowerCase()));
+    const among = heard && (game.multi.talking || game.multi.near(12) > 0);
+    if (all[0]) return among && game.multi.nearest() < all[0].far && !called(all[0].name) ? null : all[0];
+    return game.companion && settings.allay !== "off" && (!among || called(game.companion.named)) ? { id: "allay", name: game.companion.named, mob: null } : null;
   }
 
   // Commands inside an answer can be clicked.
@@ -45,7 +49,7 @@ export function talk(game) {
     visit: null,
     /** failed(): called if nobody can answer after all. */
     ask(text, failed, { heard = false } = {}) {
-      const who = nearest(heard);
+      const who = nearest(text, heard);
       if (!who) return false;
       if (!said.has(who.id)) said.set(who.id, []);
       const talk = said.get(who.id);

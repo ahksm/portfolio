@@ -54,7 +54,11 @@ export function dropper(game) {
   const def = game.games.add({
     id: "dropper", name: TEXT.name, award: "dropper", won: TEXT.won, backName: TEXT.back,
     begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); }, // no title: whoever has just jumped has to see the hole
-    enter(run) { run.hold = true; top(run); announce(run); },
+    enter(run) {
+      run.hold = true;
+      if (run.shared) run.warp(run.shared.place(DROPPER.start), 180, 50); else top(run); // in a race, side by side
+      announce(run);
+    },
     back: top,
     rows: (run) => [[pick(TEXT.level), `${run.level + 1}/${LEVELS.length}`], [pick(TEXT.falls), run.falls]],
     tick,

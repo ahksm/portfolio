@@ -1,8 +1,12 @@
 // Tries the island's room (worker/room.js) in Node with stand-in sockets and a clock of its own: coming and going, one
-// message a tick, the limits, a flood, the chat's words, the shared round of TNT Run, the switch and what it all costs.
+// message a tick, the limits, a flood, the chat's words, the shared rounds with TNT Run, the switches and what it all costs;
+// and how the page draws somebody out of the few positions it gets (src/track.js).
 // Usage: node work/check-room.mjs (work/check-worker.mjs runs it as well)
 import assert from "node:assert/strict";
-import { EMOTES, ROOM, ROUNDS, Room, cost, places, room, screen } from "../worker/room.js";
+import { DatabaseSync } from "node:sqlite";
+import { DELAY, EVERY, Track, stamp } from "../src/track.js";
+import { pages as owner, roomNote } from "../worker/room-admin.js";
+import { EMOTES, ROOM, ROUNDS, Room, cost, nickHeader, places, room, screen } from "../worker/room.js";
 
 // A clock that moves only when told: later() waits for advance().
 function clock() {
@@ -39,12 +43,14 @@ function setup() {
   const time = clock(), sockets = new Set(), pinged = new Map();
   const ctx = {
     acceptWebSocket: (one) => sockets.add(one), getWebSockets: () => [...sockets], setWebSocketAutoResponse() {},
-    getWebSocketAutoResponseTimestamp: (one) => pinged.get(one) ?? null, storage: { get: async () => undefined, put: async () => {} }
+    getWebSocketAutoResponseTimestamp: (one) => pinged.get(one) ?? null, storage: { get: async () => undefined, put: async () => {}, setAlarm: async (at) => { alarms.push(at); time.cancel(alarm); alarm = time.later(() => island.alarm(), at - time.now()); } }
   };
+  const alarms = [];
+  let alarm = 0;
   const island = new Room(ctx, {}, time);
   const enter = (nick = null, more = {}) => { const one = socket(); island.join(one, { nick, ...more }); return one; };
   const say = (one, ...data) => island.webSocketMessage(one, JSON.stringify(data));
-  return { time, island, enter, say, pinged, sockets };
+  return { time, island, enter, say, pinged, sockets, ctx, alarms };
 }
 const tick = (time) => time.advance(ROOM.tick);
 const kinds = (events, kind) => events.filter((e) => e[0] === kind);
@@ -80,19 +86,19 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   const a = enter("A"), b = enter("B"), c = enter("C");
   tick(time);
   for (const s of [a, b, c]) read(s);
-  for (let i = 0; i < 5; i += 1) say(a, "p", 16 * i, 800, 0, 10, 0, 0);
-  say(b, "p", 0, 800, 32, 20, 0, 1);
+  for (let i = 0; i < 5; i += 1) say(a, "p", 16 * i, 800, 0, 10, 0, 0, i);
+  say(b, "p", 0, 800, 32, 20, 0, 1, 9);
   assert.equal(c.sent.length, 0, "nothing before the tick");
   tick(time);
   const got = read(c).messages;
   assert.equal(got.length, 1, "one message to each socket a tick");
-  assert.deepEqual(got[0], [["p", 1, 64, 800, 0, 10, 0, 0], ["p", 2, 0, 800, 32, 20, 0, 1]], "only the newest position of each");
-  assert.deepEqual(read(a).events, [["p", 2, 0, 800, 32, 20, 0, 1]], "nobody gets their own position back");
+  assert.deepEqual(got[0], [["p", 1, 64, 800, 0, 10, 0, 0, 4], ["p", 2, 0, 800, 32, 20, 0, 1, 9]], "only the newest position of each");
+  assert.deepEqual(read(a).events, [["p", 2, 0, 800, 32, 20, 0, 1, 9]], "nobody gets their own position back");
   tick(time);
   assert.equal(c.sent.length, 0, "nothing new, nothing sent");
-  assert.equal(time.pending, 0, "and no timer left: the room may sleep");
+  assert.equal(time.pending, 1, "and no timer left but the alarm, which does not keep the room awake");
   // A stranger's position is checked.
-  say(a, "p", 99999, 0, 0, 0, 0, 0); say(a, "p", 1.5, 0, 0, 0, 0, 0); say(a, "p", "1", 0, 0, 0, 0, 0);
+  say(a, "p", 99999, 0, 0, 0, 0, 0, 0); say(a, "p", 1.5, 0, 0, 0, 0, 0, 0); say(a, "p", "1", 0, 0, 0, 0, 0, 0);
   tick(time);
   assert.equal(read(c).events.length, 0);
   assert.equal(island.people.get(a).strikes, 3);
@@ -104,10 +110,10 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   const { time, island, enter, say, pinged } = setup();
   const a = enter("A"), b = enter("B");
   tick(time); read(a); read(b);
-  for (let i = 0; i < 20; i += 1) say(a, "p", i, 800, 0, 0, 0, 0);
+  for (let i = 0; i < 20; i += 1) say(a, "p", i, 800, 0, 0, 0, 0, 0);
   assert.equal(island.people.get(a).tokens.p.left < 1, true, "eight positions at once, the rest are dropped");
   tick(time);
-  assert.deepEqual(read(b).events, [["p", 1, 7, 800, 0, 0, 0, 0]]);
+  assert.deepEqual(read(b).events, [["p", 1, 7, 800, 0, 0, 0, 0, 0]]);
   for (const text of ["раз", "два", "три", "четыре"]) say(a, "c", text);
   tick(time);
   assert.deepEqual(kinds(read(b).events, "c").map((e) => e[2]), ["раз", "два", "три"], "three lines at once, then one in 2.5 s");
@@ -120,8 +126,18 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   say(a, "e", "wave"); say(a, "e", "dance");
   tick(time);
   assert.deepEqual(read(b).events, [["e", 1, "wave"]]); assert.deepEqual(EMOTES, ["wave"]);
-  // A flood: more than 60 messages in five seconds closes the socket.
-  for (let i = 0; i < 61; i += 1) island.webSocketMessage(a, JSON.stringify(["i", "snowball"]));
+  // A snowball: it flies on every page, and a hit counts only from somebody who has just thrown.
+  say(a, "h", 2);
+  say(a, "s", 0, 800, 0, 64, 0, 0); say(a, "h", 2); say(a, "h", 1);
+  tick(time);
+  assert.deepEqual(read(b).events, [["s", 1, 0, 800, 0, 64, 0, 0], ["h", 1, 2]]);
+  assert.equal(island.people.get(a).strikes > 0, true, "nobody hits themselves");
+  // The busiest honest page: running over TNT, turning and throwing without a pause for ten seconds.
+  for (let i = 0; i < 100; i += 1) { time.advance(100); say(a, "p", i, 800, 0, i, 0, 0, i); if (i % 2) say(a, "s", 0, 800, 0, 64, 0, 0); if (i % 3 === 0) say(a, "T", 1, 2, 3); }
+  assert.equal(a.closed, null);
+  read(b);
+  // A flood: more than 120 messages in five seconds closes the socket.
+  for (let i = 0; i < 121; i += 1) island.webSocketMessage(a, JSON.stringify(["i", "snowball"]));
   assert.deepEqual(a.closed, [1008, "flood"]);
   assert.equal(island.people.has(a), false);
   tick(time);
@@ -138,7 +154,7 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   read(e);
   island.webSocketMessage(e, "ping");
   assert.deepEqual(e.sent, ["pong"]);
-  // Two minutes without a word, not even a ping answered by the runtime: closed when somebody else comes.
+  // Two minutes without a word, not even a ping answered by the runtime: closed when somebody else comes, or by the alarm.
   const f = enter("F");
   time.advance(ROOM.idle - 1000);
   pinged.set(f, new Date(time.now()));
@@ -146,6 +162,28 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   enter("G");
   assert.deepEqual(b.closed, [4002, "idle"]); assert.deepEqual(e.closed, [4002, "idle"]);
   assert.equal(f.closed, null, "a page whose pings come stays");
+  {
+    const other = setup(), one = other.enter("A");
+    assert.equal(other.alarms.length, 0, "alone: no alarm, nothing to pay");
+    const two = other.enter("B");
+    for (let i = 1; i <= 6; i += 1) { other.time.advance(30000); other.pinged.set(one, new Date(other.time.now())); }
+    assert.deepEqual(two.closed, [4002, "idle"], "a phone that has died goes without anybody moving");
+    assert.equal(one.closed, null);
+    const count = other.alarms.length;
+    other.time.advance(600000);
+    assert.equal(other.alarms.length, count, "alone again: the alarm is not set any more");
+  }
+  // Asleep and woken: a new object finds everybody in the sockets.
+  {
+    const other = setup(), one = other.enter("A"), two = other.enter("Кот");
+    tick(other.time); read(one); read(two);
+    const woken = new Room(other.ctx, {}, other.time);
+    woken.webSocketMessage(two, JSON.stringify(["c", "я тут"]));
+    tick(other.time);
+    assert.deepEqual(read(one).events, [["c", 2, "я тут"]]);
+    const three = socket(); woken.join(three, { nick: "C" });
+    assert.deepEqual(read(three).messages[0][2].map(([id, nick]) => [id, nick]), [[1, "A"], [2, "Кот"]]);
+  }
   console.log("rate limits, flood and idle: ok");
 }
 
@@ -196,22 +234,44 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   tick(time);
   assert.deepEqual(kinds(read(c).events, "T"), [["T", 1, 10, 30, 1, 11, 30, 1], ["T", 2, 12, 30, 1]]);
   assert.deepEqual(kinds(read(a).events, "T"), [["T", 2, 12, 30, 1]]);
-  assert.equal(kinds(read(watcher).events, "T").length, 0);
+  assert.deepEqual(kinds(read(watcher).events, "T"), [["T", 1, 10, 30, 1, 11, 30, 1], ["T", 2, 12, 30, 1]], "whoever watches sees the same floors");
+  const late = enter("Late");
+  assert.deepEqual(read(late).messages[0][3], [["tntrun", "run", 1, 0, [1, 2, 3], [10, 30, 1, 11, 30, 1, 12, 30, 1]]], "and so does whoever comes in the middle");
   assert.equal(island.rounds.get("tntrun").fallen.size, 3);
   say(b, "T", 1, 2); // a broken list
   assert.equal(island.people.get(b).strikes, 1);
-  // Two fall into the water; the last one standing has won and is told so.
-  time.advance(10000);
-  say(b, "out", "tntrun", 210);
-  time.advance(5000);
-  say(a, "out", "tntrun", 300);
+  // Two fall into the water; the last one standing has won and is told so. The clock is the page's while it agrees with the
+  // room's (three seconds of countdown, then ticks of 50 ms).
+  const steps = (who, seconds, n) => { for (let i = 0; i < seconds; i += 1) { time.advance(1000); for (const one of who) say(one, "T", n + i, 30, -5); } };
+  steps([a, b, c], 9, 20);
+  time.advance(1000);
+  say(b, "out", "tntrun", 141);
+  steps([a, c], 5, 40);
+  say(a, "out", "tntrun", 9000);
   tick(time);
   assert.deepEqual(kinds(read(c).events, "!"), [["!", "last", "tntrun"]]);
   const [, game, rows] = kinds(read(watcher).events, "W")[0];
   assert.equal(game, "tntrun");
   assert.deepEqual(rows.map(([place, id, nick, , how]) => [place, id, nick, how]), [[1, 3, "C", "won"], [2, 1, "A", "out"], [3, 2, "B", "out"]]);
-  assert.equal(rows[0][5], 300, "the winner's time is that of the last one to fall, on the pages' clock");
+  assert.equal(rows[2][5], 141, "the page's clock agrees with the room's");
+  assert.ok(Math.abs(rows[1][5] - 240) < 10, `a made-up time is not taken: ${rows[1][5]}`);
+  assert.equal(rows[0][5], rows[1][5], "the winner's time is that of the last one to fall");
   assert.equal(island.rounds.size, 0);
+  // Somebody whose page stands still in a menu does not win by waiting.
+  read(a); read(b);
+  say(a, "open", "tntrun"); say(b, "join", "tntrun"); say(c, "join", "tntrun"); say(a, "go", "tntrun");
+  steps([a, b], 12, 60);
+  assert.deepEqual(kinds(read(a).events, "o").map(([, game, id, how]) => [game, id, how]), [["tntrun", 3, "out"]]);
+  steps([a], 9, 80);
+  assert.equal(kinds(read(a).events, "W")[0][2][0][1], 1);
+  // The one who opened the lobby goes: the next one has it.
+  say(a, "open", "parkour"); say(b, "join", "parkour"); say(a, "leave", "parkour");
+  tick(time);
+  assert.deepEqual(kinds(read(b).events, "L").at(-1).slice(0, 5).toSpliced(3, 1), ["L", "parkour", 2, [2]]);
+  say(b, "leave", "parkour");
+  tick(time);
+  assert.deepEqual(kinds(read(b).events, "X"), [["X", "parkour", "gone"]]);
+  time.advance(6000); read(a); read(c);
   // Alone in the lobby: it is called off and the one who opened it plays as before.
   say(a, "open", "parkour");
   time.advance(ROOM.lobby);
@@ -221,7 +281,10 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   say(a, "go", "dropper");
   tick(time);
   assert.equal(kinds(read(c).events, "R").length, 1, "the one who opened it may start at once");
-  say(b, "done", "dropper", 900, 880); say(a, "done", "dropper", 700, 700);
+  time.advance(38000 - ROOM.tick);
+  say(a, "done", "dropper", 700, 700);
+  time.advance(10000);
+  say(b, "done", "dropper", 900, 880);
   island.webSocketClose(c, 1001);
   tick(time);
   assert.deepEqual(kinds(read(a).events, "W")[0][2].map(([place, id, , , how, ticks]) => [place, id, how, how === "left" ? "-" : ticks]), [[1, 1, "done", 700], [2, 2, "done", 900], [3, 3, "left", "-"]]);
@@ -242,17 +305,17 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   const a = enter("A"), b = enter("B");
   tick(time); read(a); read(b);
   island.day.messages = ROOM.daily;
-  say(a, "p", 1, 800, 1, 0, 0, 0);
+  say(a, "p", 1, 800, 1, 0, 0, 0, 0);
   say(a, "c", "всё ещё слышно?");
   tick(time);
   assert.deepEqual(read(b).events, [["!", "tired"], ["c", 1, "всё ещё слышно?"]]);
   assert.equal(enter("C").sent.map((t) => JSON.parse(t))[0][4].tired, true, "a newcomer is told at once");
   tick(time); read(b);
-  time.advance(24 * 3600 * 1000);
-  pinged.set(b, new Date(time.now())); // the runtime has answered its pings all along
-  say(a, "p", 2, 800, 1, 0, 0, 0);
+  for (let i = 0; i < 24 * 60; i += 1) { time.advance(60000); for (const one of [a, b]) pinged.set(one, new Date(time.now())); } // the runtime answers their pings all along
+  read(b);
+  say(a, "p", 2, 800, 1, 0, 0, 0, 0);
   tick(time);
-  assert.deepEqual(read(b).events.filter((e) => e[0] === "p"), [["p", 1, 2, 800, 1, 0, 0, 0]], "a new UTC day, a new share");
+  assert.deepEqual(read(b).events.filter((e) => e[0] === "p"), [["p", 1, 2, 800, 1, 0, 0, 0, 0]], "a new UTC day, a new share");
   console.log("daily share: ok");
 }
 
@@ -270,25 +333,68 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   assert.equal((await room(upgrade(), env(), {})).status, 503, "without the object, as on a plain file server");
   const answer = await room(upgrade({ "X-Room-Nick": JSON.stringify(["akasymov", null]), "X-Room-Who": "me" }), env(), ctx());
   assert.equal(await answer.text(), "island");
-  assert.deepEqual(JSON.parse(asked.at(-1)[1]["x-room-nick"]), [null, null], "a page cannot name itself: without a player it is a guest");
+  assert.deepEqual(JSON.parse(decodeURIComponent(asked.at(-1)[1]["x-room-nick"])), [null, null], "a page cannot name itself: without a player it is a guest");
+  new Headers({ "X-Room-Nick": nickHeader(["Сабина"]) }); // names in Cyrillic go through a header
   assert.equal(asked.at(-1)[1]["x-room-who"], undefined);
   assert.equal(asked.at(-1)[1]["cf-connecting-ip"], undefined, "the address does not go to the room");
   asked.length = 0;
   assert.equal(await (await room(upgrade(), env(), ctx(["island"]))).text(), "island-2", "a full room sends on to the next");
   assert.deepEqual(asked.map(([name]) => name), ["island", "island-2"]);
+  // The owner's switch on /admin/room: off at once for everybody, and on again.
+  const db = new DatabaseSync(":memory:"), statement = (sql, values = []) => ({ bind: (...v) => statement(sql, v), first: async () => db.prepare(sql).get(...values) ?? null, run: async () => db.prepare(sql).run(...values) });
+  const DB = { prepare: (sql) => statement(sql), batch: async (all) => { for (const one of all) await one.run(); } }, { island } = setup(), calls = [];
+  const real = { exports: { Room: { getByName: (name) => ({ fetch: (url) => { calls.push([name, new URL(url).pathname]); return island.fetch(new Request(url)); } }) } }, waitUntil() {} };
+  const a = socket(), signed = { url: new URL("https://akasymov.com/admin/room?s=1"), params: {}, until: 2e9 }, press = (to) => { const data = new FormData(); data.set("to", to); return owner.room.act({ DB }, signed, data, real); };
+  island.join(a, { nick: "A" });
+  assert.match((await owner.room.show({ DB }, signed, real)).body, /Включён.*Сейчас на острове: 1 человек\./s);
+  assert.match((await press("off")).body, /Мультиплеер выключен/);
+  assert.deepEqual(a.closed, [4003, "off"]);
+  assert.equal(await roomNote({ DB }), "выключен");
+  assert.equal((await room(upgrade(), env({ DB }), ctx())).status, 503, "off: nobody gets in");
+  await press("on");
+  assert.equal((await room(upgrade(), env({ DB }), ctx())).status, 200);
+  assert.match((await owner.room.show({ DB, ROOM: "off" }, signed, real)).body, /переменной ROOM/);
   console.log("kill switch and the upgrade: ok");
+}
+
+// ---- How the page draws them: a walk of one block in 250 ms, sent at four a second, gathered by the room's ticks ----
+{
+  const track = new Track(), walk = (t) => Math.min(20, Math.max(0, (t - 1000) / 250)); // stands for a second, walks 20 blocks, stands
+  let last = null, worst = 0, most = 0;
+  const waiting = [];
+  for (let t = 0; t < 9000; t += 1) {
+    const x = Math.round(walk(t) * 16);
+    if (t % 250 === 0 && x !== last) { last = x; waiting.push([Math.ceil(t / 150) * 150 + 40 + (t % 700) / 20, [x, 800, 0, 0, 0, 0, stamp(t + 777)]]); } // up to 150 ms in the room, 40 to 75 on the line
+    while (waiting.length && waiting[0][0] <= t) track.push(waiting.shift()[1], t);
+    if (t < 700) continue;
+    const here = track.at(t).x, before = track.at(t - 16).x;
+    worst = Math.max(worst, Math.abs(here - walk(t - DELAY))); most = Math.max(most, Math.abs(here - before));
+  }
+  assert.ok(worst < 0.9, `never far from where they were: ${worst.toFixed(2)} blocks`);
+  assert.ok(most < 0.13, `no jerks: at most ${most.toFixed(3)} blocks in a frame of 16 ms, an even walk is 0.064`);
+  assert.equal(track.at(9000).x, 20);
+  assert.equal(track.at(9000).moving, false);
+  // A first step after a long rest does not begin with a leap.
+  const rest = new Track();
+  rest.push([0, 800, 0, 0, 0, 0, 0], 0);
+  rest.push([16, 800, 0, 0, 0, 0, stamp(20000)], 20000);
+  assert.equal(rest.at(20000).x, 0); assert.ok(Math.abs(rest.at(20000 + DELAY - EVERY / 2).x - 0.5) < 0.01);
+  // A teleport is one, not a flight across the island.
+  rest.push([1600, 800, 0, 0, 0, 0, stamp(20250)], 20250);
+  assert.ok(rest.at(20250 + DELAY - 10).x <= 1); assert.equal(rest.at(20250 + DELAY).x, 100);
+  console.log(`drawn smoothly: at most ${worst.toFixed(2)} blocks off, ${most.toFixed(3)} a frame`);
 }
 
 // ---- What it costs ----
 {
   const alone = cost({ company: false }), together = cost({ moving: 0.5 }), most = cost({ moving: 1 });
-  assert.equal(alone.requests, 5, "alone: the upgrade and pings");
+  assert.equal(alone.requests, 5, "alone: the upgrade and pings, no alarms");
   assert.ok(alone.gbs <= 1.25);
-  assert.ok(together.requests <= 400, `in company: ${together.requests} requests a visitor-hour`);
-  assert.ok(most.requests <= 750, `always on the move: ${most.requests}`);
+  assert.ok(together.requests <= 410, `in company: ${together.requests} requests a visitor-hour`);
+  assert.ok(most.requests <= 780, `always on the move: ${most.requests}`);
   assert.equal(together.gbs, 450, "a room with company is awake: 0.125 GB for 3600 s");
   const hours = Math.floor(100000 / together.requests), awake = Math.floor(13000 / together.gbs);
-  assert.ok(hours >= 250, `the free day holds ${hours} visitor-hours in company`);
+  assert.ok(hours >= 240, `the free day holds ${hours} visitor-hours in company`);
   assert.ok(awake >= 24, `and ${awake} room-hours`);
   assert.ok(ROOM.daily / 20 <= 60000, "the room's own cap stays under 60 % of the free requests");
   console.log(`cost: alone ${alone.requests} requests and ${alone.gbs} GB-s an hour; in company ${together.requests} (at most ${most.requests}) requests, ${together.gbs} GB-s a room-hour; a free day holds ${hours} visitor-hours in company`);

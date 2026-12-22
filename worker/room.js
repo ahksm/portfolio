@@ -12,13 +12,16 @@
 //   itself (setWebSocketAutoResponse) without waking the room; counted as messages anyway: 1 + 80 / 20 = 5 requests an
 //   hour, and about 10 s awake (1.25 GB-s);
 // - with others there the page sends its position only while it moves, at most 4 times a second (once a second while
-//   nobody stands within 48 blocks), and once when it stops: about 7,500 messages, 377 requests per visitor-hour at
-//   half the time on the move, 746 at the most;
+//   nobody stands within 48 blocks), and once when it stops: about 7,500 messages, 407 requests per visitor-hour at
+//   half the time on the move, 776 at the most;
 // - the room answers every socket once a tick (150 ms) with everything since the last tick, and only while something
 //   has come: a room with company is awake all the time, 450 GB-s an hour for all of them together.
-// The free day then holds about 265 visitor-hours in company, and more room-hours than a day has (cost() below works
+// The free day then holds about 245 visitor-hours in company, and more room-hours than a day has (cost() below works
 // it out; work/check-room.mjs checks it). Should a day go past DAILY messages anyway, positions stop until the next UTC
-// day and the chat goes on. ROOM=off in the Worker's variables turns the whole thing off.
+// day and the chat goes on. While there are two or more, an alarm looks once a minute for pages that have gone without
+// a word (60 requests an hour for all of them together).
+// Two switches turn the whole thing off: the owner's, on /admin/room (worker/room-admin.js, the D1 table "settings"), at once
+// and without a new version; and ROOM=off in the Worker's variables.
 import { never } from "../src/plan.js";
 import { listed } from "./nick.js";
 import { player, shown } from "./players.js";
@@ -32,8 +35,9 @@ export const ROOM = {
   slow: 1, // ... while nobody else stands near
   heartbeat: 45000, // ms between the page's pings
   idle: 120000, // a socket silent for so long is closed
+  look: 60000, // ms between two looks of the alarm for such sockets, while there are two or more people
   lobby: 20000, // ms the invitation to a shared round stands
-  line: 100, // characters of a chat line
+  line: 160, // characters of a chat line; the rest is cut
   daily: 1200000, // incoming messages a UTC day: 60,000 requests, 60 % of the free share; the owner's model needs the rest
   memory: 0.125, // GB an awake object is billed for
   wake: 10 // seconds an object stays awake after the last thing it has done
@@ -41,6 +45,9 @@ export const ROOM = {
 // How long a round may last after its start, in ms; more: a higher result is better (as in worker/players.js).
 export const ROUNDS = { tntrun: { most: 240000 }, parkour: { most: 600000 }, dropper: { most: 360000 }, range: { most: 45000, more: true } };
 export const EMOTES = ["wave"];
+const COUNTDOWN = 60; // ticks of the countdown on the pages before a round's clock runs (src/features/rounds.js, tntrun.js, range.js)
+const SLACK = 60; // ticks a page's clock may differ from the room's: more, and the room's counts (a menu stops the page's)
+const FROZEN = 7000; // ms: in TNT Run a floor carries nobody that long, so whoever steps on nothing new has a page that stands still
 
 /** What the room costs: hours of one visitor, the share of them on the move, and whether others are there. */
 export function cost({ hours = 1, moving = 0.5, company = true } = {}) {
@@ -49,7 +56,8 @@ export function cost({ hours = 1, moving = 0.5, company = true } = {}) {
   const stops = company ? seconds * moving / 10 : 0; // a stop after about every ten seconds of walking
   const chat = company ? hours * 60 : 0; // a line a minute, waves and snowballs together
   const messages = Math.round(pings + moves + stops + chat);
-  const requests = Math.round(hours + messages / 20); // one upgrade an hour: reloads and phones that sleep
+  const alarms = company ? seconds / (ROOM.look / 1000) / 2 : 0; // the room's look for dead sockets, shared by at least two
+  const requests = Math.round(hours + messages / 20 + alarms); // one upgrade an hour: reloads and phones that sleep
   const awake = company ? seconds : hours * ROOM.wake; // the room's seconds for this visitor; in company shared by all
   return { messages, requests, gbs: Math.round(awake * ROOM.memory * 100) / 100 };
 }
@@ -82,28 +90,33 @@ export function screen(text) {
 // ---------- What a message may be ----------
 
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-// A position: x, y, z in sixteenths of a block, yaw 0..255, pitch -64..64, flags (src/features/multi.js).
-const STATE = [[-4800, 4800], [-1600, 3200], [-4800, 4800], [0, 255], [-64, 64], [0, 255]];
+// A position: x, y, z in sixteenths of a block, yaw 0..255, pitch -64..64, flags (src/features/multi.js), and the time of
+// the page that sends it, in steps of 50 ms, 0..255 (src/track.js).
+const STATE = [[-4800, 4800], [-1600, 3200], [-4800, 4800], [0, 255], [-64, 64], [0, 255], [0, 255]];
 const THROW = [[-4800, 4800], [-1600, 3200], [-4800, 4800], [-64, 64], [-64, 64], [-64, 64]];
 const fits = (values, ranges) => values.length === ranges.length && values.every((v, i) => int(v, ...ranges[i]));
 const ITEM = /^([a-z0-9_]{1,40}\/)?[a-z0-9_]{1,40}$/;
 // Messages a second that each kind may take, and how many may come at once.
-const LIMITS = { p: [6, 8], c: [0.4, 3], e: [0.5, 2], i: [2, 4], s: [5, 6], T: [12, 16], round: [1, 5] };
-const FLOOD = { window: 5000, most: 60, strikes: 12 }; // more than 60 messages in 5 s, or 12 broken ones: the socket goes
+const LIMITS = { p: [6, 8], c: [0.4, 3], e: [0.5, 2], i: [2, 4], s: [6, 8], h: [6, 8], T: [8, 12], round: [1, 5] };
+// What an honest page may send at the very most in 5 s is about 80 (running, throwing and hitting without a pause): more than
+// 120, or 12 broken ones, and the socket goes.
+const FLOOD = { window: 5000, most: 120, strikes: 12 };
 const ROUND = new Set(["open", "join", "go", "leave", "done", "out"]);
 
 // Where a WebSocketRequestResponsePair does not exist (Node), the local room answers the pings itself.
 const pair = (request, response) => (typeof WebSocketRequestResponsePair === "function" ? new WebSocketRequestResponsePair(request, response) : { request, response });
+// The nickname on its way from the Worker to the room, in a header: percent-encoded, as names may be in Cyrillic.
+export const nickHeader = (name) => encodeURIComponent(JSON.stringify(name));
 function nickOf(header) {
   try {
-    const [name, mask] = JSON.parse(header ?? "null") ?? [];
+    const [name, mask] = JSON.parse(decodeURIComponent(header ?? "null")) ?? [];
     return [typeof name === "string" && name.length <= 32 ? name : null, mask && typeof mask.tag === "string" ? { tag: mask.tag.slice(0, 8), ...(mask.adult && { adult: true }) } : null];
   } catch { return [null, null]; }
 }
 
 /**
  * The room. ctx: the Durable Object's state (acceptWebSocket, getWebSockets, setWebSocketAutoResponse,
- * getWebSocketAutoResponseTimestamp, storage); clock: { now(), later(fn, ms), cancel(timer) } for the checks.
+ * getWebSocketAutoResponseTimestamp, storage with setAlarm); clock: { now(), later(fn, ms), cancel(timer) } for the checks.
  */
 export class Room {
   constructor(ctx, env = {}, clock = {}) {
@@ -124,6 +137,7 @@ export class Room {
     this.timer = null;
     this.flushed = 0;
     this.swept = 0;
+    this.watched = false; // an alarm is set
     this.rounds = new Map(); // game -> round
     this.day = { date: "", messages: 0, saved: 0 };
     ctx.storage?.get?.("day").then((day) => { if (day?.date && day.date === this.today() && day.messages > this.day.messages) this.day = { ...day, saved: day.messages }; }).catch(() => {});
@@ -148,8 +162,14 @@ export class Room {
 
   // ---------- Coming and going ----------
 
-  /** The Worker's request (worker/index.js has checked where it comes from and who it is). */
+  /** The Worker's requests: the upgrade (room() below has checked where it comes from and who it is), and the owner's page. */
   async fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/state") return Response.json({ people: this.people.size, rounds: this.rounds.size, messages: this.day.date === this.today() ? this.day.messages : 0 });
+    if (pathname === "/close") { // the owner has turned it off: everybody goes, their pages do not come back by themselves
+      for (const socket of [...this.people.keys()]) this.drop(socket, 4003, "off");
+      return new Response(null, { status: 204 });
+    }
     if (request.headers.get("Upgrade") !== "websocket") return new Response(null, { status: 426 });
     this.sweep(true);
     if (this.people.size >= ROOM.size) return Response.json({ full: true }, { status: 409 });
@@ -171,11 +191,20 @@ export class Room {
     this.people.set(socket, one);
     this.count();
     const roster = [...this.people.values()].filter((other) => other !== one).map(({ id, nick: name, mask: hidden, state, item }) => [id, name, hidden, state, item]);
-    const rounds = [...this.rounds.values()].map((round) => this.lobbyOf(round));
+    // The rounds that are on; for TNT Run also the blocks that have fallen, for whoever comes to watch.
+    const rounds = [...this.rounds.values()].map((round) => [...this.lobbyOf(round), ...(round.phase === "run" && round.fallen.size ? [[...round.fallen].flatMap((cell) => cell.split(",").map(Number))] : [])]);
     this.send(socket, ["hi", one.id, roster, rounds, { tick: ROOM.tick, rate: ROOM.rate, slow: ROOM.slow, heartbeat: ROOM.heartbeat, tired: this.tired }]);
     this.event(["j", one.id, nick, mask], { skip: one.id });
+    this.watch();
     return one;
   }
+  // Pages that go without a word (a dead battery, a tunnel) would stand there until somebody moves: an alarm looks for them.
+  watch() {
+    if (this.watched || this.people.size < 2 || !this.ctx.storage?.setAlarm) return;
+    this.watched = true;
+    Promise.resolve(this.ctx.storage.setAlarm(this.now() + ROOM.look)).catch(() => { this.watched = false; });
+  }
+  alarm() { this.watched = false; this.sweep(true); this.watch(); }
 
   webSocketMessage(socket, message) {
     const one = this.people.get(socket);
@@ -215,7 +244,11 @@ export class Room {
       this.event(["i", one.id, item], { skip: one.id });
     } else if (kind === "s") {
       if (!fits(rest, THROW)) { this.strike(socket, one); return; }
+      one.threw = now;
       this.event(["s", one.id, ...rest], { skip: one.id });
+    } else if (kind === "h") { // my snowball has hit them: the one who throws decides, as they see it
+      if (!int(rest[0], 1, 999) || rest[0] === one.id) { this.strike(socket, one); return; }
+      if (now - (one.threw ?? 0) < 8000) this.event(["h", one.id, rest[0]], { skip: one.id });
     } else if (kind === "T") this.cells(socket, one, rest);
   }
 
@@ -317,40 +350,57 @@ export class Room {
     if (round.players.size < 2) { this.rounds.delete(round.game); this.event(["X", round.game, "alone"]); return; }
     Object.assign(round, { phase: "run", started: this.now() });
     round.timer = this.later(() => this.end(round), ROUNDS[round.game].most);
+    if (round.game === "tntrun") { for (const one of round.players.values()) one.stepped = round.started + COUNTDOWN * 50; this.thaw(round); }
     this.event(["R", round.game, [...round.players.keys()], round.seed]);
+  }
+  // Somebody whose page stands still (a menu, a hidden tab) does not fall and would win by waiting: they are out.
+  thaw(round) {
+    round.look = this.later(() => {
+      if (this.rounds.get(round.game) !== round) return;
+      for (const [id, one] of [...round.players]) if (one.how === "in" && this.now() - one.stepped > FROZEN) this.quit(round, id, "out");
+      if (this.rounds.get(round.game) === round) this.thaw(round);
+    }, 2000);
+  }
+  /** Ticks since the countdown by the room's clock, or the page's own if the two agree. */
+  timed(round, ticks) {
+    const real = Math.max(0, Math.round((this.now() - round.started) / 50) - COUNTDOWN);
+    return ticks !== null && Math.abs(ticks - real) <= SLACK ? ticks : real;
   }
   quit(round, id, how, ticks = null, result = null) {
     const one = round.players.get(id);
     if (!one || (one.how !== "in" && how === "left")) return;
     if (round.phase === "lobby") {
       round.players.delete(id);
-      if (!round.players.size || id === round.host) { this.cancel(round.timer); this.rounds.delete(round.game); this.event(["X", round.game, "gone"]); return; }
+      if (!round.players.size) { this.cancel(round.timer); this.rounds.delete(round.game); this.event(["X", round.game, "gone"]); return; }
+      if (id === round.host) [round.host] = round.players.keys(); // the next one may start it
       this.event(this.lobbyEvent(round));
       return;
     }
     if (one.how !== "in") return;
-    Object.assign(one, { how, ticks: ticks ?? Math.round((this.now() - round.started) / 50), result, at: this.now() });
+    Object.assign(one, { how, ticks: this.timed(round, ticks), result });
     this.event(["o", round.game, id, how, one.ticks], { only: new Set(round.players.keys()) });
     const left = [...round.players].filter(([, other]) => other.how === "in");
     // TNT Run: the last one standing has won, the room tells them so.
     if (round.game === "tntrun" && left.length <= 1) {
       // Their time is that of the last one to fall, on the same clock as everybody else's: the pages count from the go.
-      if (left.length === 1) { const [winner, them] = left[0], longest = Math.max(0, ...[...round.players.values()].filter((other) => other !== them).map((other) => other.ticks ?? 0)); Object.assign(them, { how: "won", ticks: longest, at: this.now() }); this.event(["!", "last", round.game], { only: new Set([winner]) }); }
+      if (left.length === 1) { const [winner, them] = left[0], longest = Math.max(0, ...[...round.players.values()].filter((other) => other !== them).map((other) => other.ticks ?? 0)); Object.assign(them, { how: "won", ticks: longest }); this.event(["!", "last", round.game], { only: new Set([winner]) }); }
       this.end(round);
     } else if (!left.length) this.end(round);
   }
   end(round) {
     if (this.rounds.get(round.game) !== round) return;
-    this.cancel(round.timer);
+    this.cancel(round.timer); this.cancel(round.look);
     this.rounds.delete(round.game);
-    for (const one of round.players.values()) if (one.how === "in") Object.assign(one, { how: "late", ticks: Math.round((this.now() - round.started) / 50) });
+    for (const one of round.players.values()) if (one.how === "in") Object.assign(one, { how: "late", ticks: this.timed(round, null) });
     this.event(["W", round.game, places(round).map(([id, one], i) => [i + 1, id, one.nick, one.mask, one.how, one.ticks, one.result ?? null])]);
   }
-  // Blocks of TNT Run under the feet of a runner: the first word wins, everybody else in the round hears of it.
+  // Blocks of TNT Run under the feet of a runner: the first word wins, and everybody else hears of it, so that whoever
+  // watches sees the same floor.
   cells(socket, one, list) {
     const round = this.rounds.get("tntrun");
     if (round?.phase !== "run" || round.players.get(one.id)?.how !== "in") return;
-    if (list.length === 0 || list.length > 12 || list.length % 3 || !list.every((v, i) => int(v, i % 3 === 1 ? -64 : -512, i % 3 === 1 ? 320 : 512))) { this.strike(socket, one); return; }
+    if (list.length === 0 || list.length > 24 || list.length % 3 || !list.every((v, i) => int(v, i % 3 === 1 ? -64 : -512, i % 3 === 1 ? 320 : 512))) { this.strike(socket, one); return; }
+    round.players.get(one.id).stepped = this.now();
     const fresh = [];
     for (let i = 0; i < list.length; i += 3) {
       const key = `${list[i]},${list[i + 1]},${list[i + 2]}`;
@@ -358,7 +408,7 @@ export class Room {
       round.fallen.add(key);
       fresh.push(list[i], list[i + 1], list[i + 2]);
     }
-    if (fresh.length) this.event(["T", one.id, ...fresh], { skip: one.id, only: new Set(round.players.keys()) });
+    if (fresh.length) this.event(["T", one.id, ...fresh], { skip: one.id });
   }
 }
 
@@ -372,18 +422,26 @@ export function places({ game, players }) {
 
 // ---------- GET /api/room, in the Worker ----------
 
-const object = (ctx, name) => ctx.exports?.Room?.getByName(name);
+export const object = (ctx, name) => ctx.exports?.Room?.getByName(name);
+
+/** The owner's switch (worker/room-admin.js): on until he has turned it off. */
+export const SETTINGS = ["CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL, at INTEGER NOT NULL)"];
+export async function enabled(env) {
+  if (env.ROOM === "off") return false;
+  const row = await env.DB?.prepare("SELECT value FROM settings WHERE name = 'multiplayer'").first().catch(() => null); // no table: never touched
+  return row?.value !== "off";
+}
 
 /** The upgrade from a page of this site: the name others may see, then the first room with room for one more. */
 export async function room(request, env, ctx) {
   if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
   if (request.headers.get("Upgrade") !== "websocket") return new Response(null, { status: 426 });
   if (request.headers.get("Origin") !== new URL(request.url).origin) return new Response(null, { status: 403 });
-  if (env.ROOM === "off" || !object(ctx, ROOM.rooms[0])) return Response.json({ off: true }, { status: 503, headers: { "Cache-Control": "no-store" } });
   if (env.ROOM_LIMIT && !(await env.ROOM_LIMIT.limit({ key: request.headers.get("CF-Connecting-IP") ?? "nobody" })).success) return new Response(null, { status: 429 });
+  if (!object(ctx, ROOM.rooms[0]) || !(await enabled(env))) return Response.json({ off: true }, { status: 503, headers: { "Cache-Control": "no-store" } });
   // The nickname as the tables show it to others (worker/players.js): never the key, the address or the visit.
   const me = await player(request, env, null).catch((failure) => { console.warn("room:", failure.message); return null; });
-  const headers = new Headers({ Upgrade: "websocket", "X-Room-Nick": JSON.stringify(me ? shown(me) : [null, null]) });
+  const headers = new Headers({ Upgrade: "websocket", "X-Room-Nick": nickHeader(me ? shown(me) : [null, null]) });
   if (me) headers.set("X-Room-Who", me.id.slice(0, 16));
   for (const name of ROOM.rooms) {
     const answer = await object(ctx, name).fetch(new Request("https://room/join", { headers }));

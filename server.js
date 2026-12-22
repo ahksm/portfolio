@@ -51,9 +51,11 @@ async function localRoom() {
   if (local) return local;
   const [{ Room }, { WebSocketServer }, { shown, wrong }] = await Promise.all([import("./worker/room.js"), import("ws"), import("./worker/players.js")]);
   const sockets = new Set(), pinged = new WeakMap();
+  let alarm = 0;
   const room = new Room({
     acceptWebSocket: (socket) => sockets.add(socket), getWebSockets: () => [...sockets], setWebSocketAutoResponse() {},
-    getWebSocketAutoResponseTimestamp: (socket) => pinged.get(socket) ?? null
+    getWebSocketAutoResponseTimestamp: (socket) => pinged.get(socket) ?? null,
+    storage: { get: async () => undefined, put: async () => {}, setAlarm: async (at) => { clearTimeout(alarm); alarm = setTimeout(() => room.alarm(), at - Date.now()); } }
   });
   local = { room, sockets, pinged, shown, wrong, server: new WebSocketServer({ noServer: true, maxPayload: 4096 }) };
   return local;

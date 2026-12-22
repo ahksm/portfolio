@@ -63,6 +63,7 @@ import { inside } from "./inside.js";
 import { districts } from "./districts.js";
 import { overview } from "./overview.js";
 import { multi } from "./multi.js";
+import { company } from "./company.js";
 import { rounds } from "./rounds.js";
 
 export const features = [
@@ -70,5 +71,5 @@ export const features = [
   companion, minecart, snowballs, fireworks, games, drops, presents, elytra, signs, guides, blocks, stage, pavilion, smari, forge, lush, onsen, genesis, stands, study, playlist, birthday, commits, parkour, dropper, tntrun, range, leaderboards, builder, creative, pictures, lucky, herobrine, memories, things, deeds, compass, districts, overview, where, talk, consoleCommands, visits, watchlist, simpleView,
   sit, view, // after everything that has seats or targets of its own
   health, inside, // after view: they look through game.sight, and health asks powers, games and the minecart
-  multi, rounds // the others on the island: after the body of the view, the commands, the snowballs and the games
+  multi, company, rounds // the others on the island: after the body of the view, the commands, the snowballs and the games
 ];

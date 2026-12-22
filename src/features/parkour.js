@@ -56,7 +56,8 @@ export function parkour(game) {
       gui.title(pick(TEXT.name), pick(game.isTouch ? TEXT.goTouch : TEXT.go), { in: 5, stay: 35, out: 10, color: "#ffff55" });
       audio.play("block.note_block.pling", { pitch: 1.4 });
     },
-    enter(run) { run.warp([px, py - 0.5, pz], START.yaw); },
+    // In a race with others each has a place of their own beside the plate (src/features/rounds.js).
+    enter(run) { const feet = [px, py - 0.5, pz]; run.warp(run.shared?.place(feet, (x) => x >= px - 1) ?? feet, START.yaw); },
     back: (run) => back(run),
     rows: (run) => [[pick(TEXT.checkpoint), `${points.indexOf(run.save) + 1}/${points.length - 1}`], [pick(TEXT.falls), run.falls]],
     tick,

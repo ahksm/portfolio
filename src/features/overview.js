@@ -96,6 +96,12 @@ export function overview(game) {
     [you.style.left, you.style.top] = at(player.pos.x, player.pos.z);
     you.style.transform = `rotate(${Math.atan2(ahead.x, -ahead.z)}rad)`;
     box.append(you);
+    // The other visitors (src/features/company.js); a click goes to one.
+    for (const { name, at: [px, , pz], go: visit } of game.company?.where() ?? []) {
+      const other = el("button", { type: "button", className: "label other", textContent: name, onclick: () => { gui.close(); if (!isTouch) game.capturePointer(); visit(); } });
+      [other.style.left, other.style.top] = at(px, pz);
+      box.append(other);
+    }
 
     const here = game.districts?.at(player.pos.x, player.pos.y + 0.1, player.pos.z);
     const list = el("div", { className: "overview-list" }, el("p", { className: "here", textContent: pick(TEXT.here).replace("%s", here ? pick(here.name) : pick(TEXT.island)) }), el("h3", { textContent: pick(TEXT.places) }),

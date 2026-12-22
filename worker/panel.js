@@ -9,12 +9,14 @@
 //                       and back, put back, delete for good; several at once. ?show=gallery|adult|hidden&q=…&page=…
 //                       Each row carries its plan, and the owner's browser draws its picture (src/sketch-page.js): drawn
 //                       here, a sculpture took about 20 ms of CPU, twice what a request may take on Workers Free.
+//   /admin/room         playing together on and off (worker/room-admin.js)
 //   /admin/suggestions  the titles visitors suggest for the watchlist, with the links that decide (worker/watch.js)
 // The bot takes no updates (worker/admin.js), so the link comes as a message with a URL button, never as a webhook.
 import { DOOR, escape, link, page, ready, tables as made, telegram, when } from "./admin.js";
 import { MODEL, hide, move, purge, tables, unhide } from "./builds.js";
 import { FREE, LIMITS, spentToday, tomorrow } from "./budget.js";
 import { tables as pictureTables } from "./pictures.js";
+import { roomNote } from "./room-admin.js";
 import { WATCH } from "./watch.js";
 
 const DAYS = 30; // how long a link of the panel works
@@ -241,7 +243,8 @@ export const pages = {
         [await go("music"), "Мои записи", records?.n ? `в плеере ${records.shown} из ${records.n}` : "загрузить"],
         [await go("players"), "Ники игроков", players ? `всего ${players.n}` : ""],
         [await go("nicks"), "Разобрать ники ИИ", ""],
-        [await go("suggestions"), "Предложения в вотчлист", waiting.n ? `ждут решения: ${waiting.n}` : "новых нет"]
+        [await go("suggestions"), "Предложения в вотчлист", waiting.n ? `ждут решения: ${waiting.n}` : "новых нет"],
+        [await go("room"), "Мультиплеер", await roomNote(env)]
       ];
       return {
         title: "Админка",

@@ -1,5 +1,5 @@
-"""Draw assets/portfolio/smari.png: what one types to the bot, and what comes back; smari-en.png says it in English for
-the English simple page (the words of the bot's blurb in src/portfolio.js).
+"""Draw assets/portfolio/smari.png for the game: what one types to the bot, and what comes back (the simple page has its
+own card, work/build-cards.mjs).
 
 Usage: python -I work/build-smari-card.py   (needs Pillow and assets/minecraft)
 """
@@ -17,7 +17,6 @@ def tex(name, scale=PX):
 
 WORDS = {
     "ru": ("смари", ["ссылка 1080", "ссылка музон", "ссылка 0:05-0:12"]),
-    "en": ("smari", ["link 1080", "link audio", "link 0:05-0:12"]),
 }
 
 def card_in(lang):
@@ -57,5 +56,4 @@ def card_in(lang):
         card.paste(picture, (156 * PX, (y + 5) * PX), picture)
     return card
 
-for lang, name in [("ru", "smari.png"), ("en", "smari-en.png")]:
-    card_in(lang).convert("RGB").save(ROOT / "portfolio" / name, optimize=True)
+card_in("ru").convert("RGB").save(ROOT / "portfolio/smari.png", optimize=True)

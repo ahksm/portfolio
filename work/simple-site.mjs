@@ -151,13 +151,14 @@ const COVERS = ["ayalito"];
 // The picture of a project in assets/portfolio/, whatever its format; null if there is none.
 export const pictureSource = (slug) => ["png", "jpg", "jpeg", "webp"].map((type) => `assets/portfolio/${slug}.${type}`)
   .find((file) => existsSync(here(file))) ?? null;
-// The page's own picture of a project where the game's would not do: the landing of Sorevis is only a headline and still
-// wears the old name, so the page shows a card of what the product does (work/build-sorevis-card.mjs).
-const PICTURES = { sorevis: "sorevis-card" };
+// The page's own picture of a project that has no screen to show: a card of what it does, in a strong colour of its own
+// (work/build-cards.mjs). The landing of Sorevis is only a headline and still wears the old name, the ERP is internal, and
+// the bot is a chat.
+const PICTURES = { sorevis: "sorevis-card", ayalito: "ayalito-card", smari: "smari-card" };
 const fileOf = (slug) => PICTURES[slug] ?? slug;
-// The English page takes <file>-en where there is one (smari-en.png, from work/build-smari-card.py). The real screenshots of
-// these projects have Russian writing big enough to read and no English version, so it says so on them.
-const RUSSIAN_PICTURES = ["smari", "kartext", "ironlab"];
+// The English page takes <file>-en where there is one (the cards). The real screenshots of these projects have Russian
+// writing big enough to read and no English version, so it says so on them.
+const RUSSIAN_PICTURES = ["kartext", "ironlab"];
 const shotOf = (slug, lang) => (lang === "en" && pictureSource(`${fileOf(slug)}-en`) ? `${fileOf(slug)}-en` : fileOf(slug));
 
 // A value of portfolio.js in one language: { en, ru } or the same for both.

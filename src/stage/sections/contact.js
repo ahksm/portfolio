@@ -2,6 +2,7 @@
 // round him turn the things one would write to him with: paper and feathers, ender pearls that take one there at once,
 // amethyst that rings when it is touched.
 import * as THREE from "three";
+import { makeHush } from "../beside.js";
 import { makeHelix } from "../helix.js";
 import { endSkin } from "../looks.js";
 import { another, loadItems } from "../models.js";
@@ -17,7 +18,7 @@ export default {
   words: () => ({ strip: null, list: [] }),
 
   async build(stage) {
-    const { data, view, say, lang } = stage, [telegram, mail, github, resume] = data.contact, count = TURN.length, helix = makeHelix({ slots: count * 0.7, view, lean: 0 });
+    const { data, view, say, lang } = stage, [telegram, mail, github, resume] = data.contact, count = TURN.length, helix = makeHelix({ slots: count * 0.7, view, lean: 0 }), hush = makeHush(stage);
     let shown = 0, target = 0;
 
     // ---------- Its words ----------
@@ -48,6 +49,7 @@ export default {
       if (!left.isConnected) return;
       const both = [left, right].map((node) => node.querySelector(".st-large")), room = left.clientWidth;
       for (let size = view.narrow ? Math.min(46, view.width * 0.088) : Math.min(64, view.width * 0.031, view.height * 0.07); size > 14; size -= 1) { for (const node of both) node.style.fontSize = `${size}px`; if (both.every((node) => node.scrollWidth <= room + 1)) break; }
+      hush.over([left, right]);
     }
 
     // ---------- What turns round him ----------
@@ -93,7 +95,7 @@ export default {
         helix.place(stage.turn.at, zero, time);
         for (const one of things) {
           const u = one.mesh.material.uniforms, bright = 1 + one.lift * 0.25 + one.ring * 1.4;
-          u.uFar.value = one.far * 0.45; u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(bright); u.uNight.value = palette.night * 0.6 * (1 - one.lift);
+          u.uFar.value = Math.max(one.far * 0.45, 0.82 * hush.of(one.mesh, one.scale * 0.45)); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(bright); u.uNight.value = palette.night * 0.6 * (1 - one.lift);
         }
       },
       glows: () => things.map((one) => ({ at: one.mesh.position, colour: one.glow, power: one.mesh.visible ? (Math.max(0, one.mesh.position.z / view.radius + 0.35) * 0.7 + one.ring * 2) * Math.max(0, 1 - Math.abs(one.mesh.position.y) / 2.6) * shown : 0 })),

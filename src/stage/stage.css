@@ -217,8 +217,9 @@
   .st-where { margin-top: 2px !important; }
   .st-where br { display: none; }
   .st-where br + a { margin-left: 12px; }
-  .st .st-did.all { bottom: 122px; margin: 0; overflow-y: auto; box-sizing: border-box; }
   .st-did.all ~ .st-items { display: none; }
+  .st-job:not(.st-did) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+  .st-where { flex-basis: 100%; }
   .st .st-did { left: 16px; right: 16px !important; bottom: 174px; padding: 10px 12px 11px; background: color-mix(in srgb, var(--st-paper) 86%, transparent); }
   /* They stand low and on paper of their own: the new world is there first. */
   .st-items .st-more { transition: opacity .3s; }
@@ -226,6 +227,8 @@
   .st[data-words="out"] .st-items .st-more { opacity: 0; transition-duration: .1s; }
   .st-did li { margin-top: 5px; }
   .st-did .st-line { min-height: 28px; margin: 4px 0 -6px; font-weight: 600; }
+  .st .st-did.all { bottom: 122px; margin: 0; padding-bottom: 0; box-sizing: border-box; }
+  .st-did.all .st-line { margin: 0; padding: 9px 0 13px; }
   .st-rows { display: none; }
   .st-words > .st-blow.gone:not(:focus-visible) { opacity: 0; pointer-events: none; }
   .st .st-blow { bottom: 116px; min-height: 44px; padding: 0 18px; background: color-mix(in srgb, var(--st-paper) 84%, transparent); text-decoration: none; }
@@ -256,9 +259,9 @@
   .st-chip:not(.pixel) { font-size: 13px; }
 }
 @media (min-width: 2300px) and (min-height: 1100px) {
-  .st { font-size: 17px; }
-  .st-mark { font-size: 19px; } .st-time { left: calc(var(--st-pad) + 168px); }
-  .st-items { width: 172px; } .st-items button { line-height: 21px; } .st-items li button::before { top: 11px; }
-  .st-chip:not(.pixel) { font-size: 15px; }
+  .st { font-size: 19px; }
+  .st-mark { font-size: 21px; } .st-time { left: calc(var(--st-pad) + 178px); }
+  .st-items { width: 192px; } .st-items button { line-height: 23px; } .st-items li button::before { top: 12px; }
+  .st-chip:not(.pixel) { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .st *, .st { transition-duration: .01ms !important; transition-delay: 0s !important; } }

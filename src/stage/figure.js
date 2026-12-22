@@ -39,7 +39,7 @@ export function makeFigure({ phone }) {
   const festive = festiveNow();
   // How many units of the stage a pixel of his skin is, and the point he turns round. Without the hat he is a fifth shorter:
   // he comes nearer then, so that he fills the window as well in summer.
-  const SCALE = festive ? 0.1 : 0.115, MIDDLE = festive ? 17.4 : 15.6;
+  const SCALE = festive ? 0.1 : 0.115, MIDDLE = festive ? 18.2 : 15.8;
   const paint = (draw) => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const context = c.getContext("2d", { willReadFrequently: true });

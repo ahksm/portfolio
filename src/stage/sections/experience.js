@@ -72,7 +72,7 @@ export default {
       // The highest of the texts says how far the waves part, so that nothing jumps from one place to the next.
       const kept = current; let high = 0;
       for (let i = 0; i < count; i += 1) { fill(i); high = Math.max(high, left.offsetHeight, view.narrow ? 0 : right.offsetHeight); }
-      gap = high + size * 0.5; beside.reset(); top = view.narrow ? 84 + size / 2 : Math.max(size * 2.2, Math.min(view.height * 0.37, view.height - 62 - high - size));
+      gap = high + size * 0.5; beside.reset(); top = view.narrow ? clamp(view.height * 0.1, 66, 84) + size / 2 : Math.max(size * 2.2, Math.min(view.height * 0.37, view.height - 62 - high - size));
       left.style.top = right.style.top = `${top + size * 0.72}px`; if (view.narrow) right.style.top = "";
       if (kept >= 0) fill(kept);
       foot = view.narrow ? right.offsetTop - 10 : 1e9;

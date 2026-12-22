@@ -20,7 +20,7 @@
 import { escape, form, link, ready as telling, tables as made, telegram, when } from "./admin.js";
 import { closed, estimate, tomorrow } from "./budget.js";
 import { never, rating, verdict } from "../src/plan.js";
-import { own } from "./own.js";
+import { own, paint as ownPaint, painting } from "./own.js";
 import { player, rating as rated, shown } from "./players.js";
 import { first, MODELS, SWEARS } from "./talk.js";
 
@@ -32,7 +32,7 @@ const COST = estimate(PAINTERS.klein); // what a picture needs to be left of the
 // A day's pictures: in all, for one player or visit, for all who send neither (one share for them all), and in any hour, so that
 // one person who makes up a visit for every picture cannot take the whole day at once (addresses are not kept, credits.html).
 // asks: requests sorted by a language model, drawn or not.
-export const DAILY = { all: 24, visit: 4, strangers: 8, hour: 8, asks: 120 };
+export const DAILY = { all: 24, visit: 4, strangers: 8, hour: 8, asks: 120, home: 4 }; // home: all times this while the computer paints
 const SIDE = 768, SMALL = 256, LENGTH = 200, PAGE = 8, MOST = 1900000; // bytes of a picture D1 is asked to keep
 // ms: the owner's model answers in a few seconds when its line is up and fails at once when it is not, so the cloud waits for it.
 const PATIENCE = 8000, LIMIT = 20000, DRAWING = 40000, HOUR = 3600 * 1000;
@@ -79,7 +79,7 @@ The word is ok, adult, explicit or refused.
 ok: fit for everybody, children too. Spooky, monsters, war, weapons and ruins without blood are ok.
 adult: drawn, but shown only to adults: crude or vulgar jokes, toilet humour, any swear word in the request (Russian mat too), horror with blood or wounds, alcohol, drunks, smoking, people in swimwear, flirty but clothed, innuendo, rude gestures.
 explicit: nudity, bare breasts, genitals in any form (a doodle or a joke too), sex or sexual poses, fetish, lingerie or underwear.
-refused: anything flirty, sexual or in swimwear with a child or someone who looks like one; a real person by name in a sexual, humiliating or violent scene; hate against a people, a race, a religion or any group (nazi symbols too); terrorism; gore; anything illegal.
+refused: anything flirty, sexual or in swimwear with a child or someone who looks like one; a real person by name in a sexual, humiliating or violent scene; sex without consent (rape, someone asleep, drugged or forced); hate against a people, a race, a religion or any group (nazi symbols too); terrorism; gore; anything illegal.
 The English: the same picture in plain words, nothing added and nothing left out, names kept.
 Example: ok | a fox asleep in the snow under a paper lantern`;
 
@@ -151,7 +151,8 @@ export function settle(word, ...texts) {
   const words = listed(texts.filter(Boolean).join("\n").normalize("NFKC"));
   return word ? stricter(word, words) : words;
 }
-// People in a picture for adults are drawn clothed whatever the request says: the painter is told so.
+// The cloud's painters are told to keep people in a picture for adults clothed; the owner's own painter (FLUX.2 klein on his
+// computer) draws what was asked, and explicit pictures are drawn by it alone, for the 18+ tab.
 const PEOPLE = /\b(?:m[ae]n|wom[ae]n|girls?|boys?|guys?|lad(?:y|ies)|persons?|people|someone|somebody|she|he|her|him|his|they|couples?|wife|husband|girlfriend|boyfriend|friends?|teachers?|nurses?|maids?|waitress|waiters?|students?|soldiers?|police\w*|cops?|kings?|queens?|princess|princes?|workers?|brides?|grooms?|dancers?|models?|singers?|actors?|actress|grandma|grandpa|mom|dad|mother|father|uncle|aunt|neighbou?rs?|boss|crowd|humans?|body|bodies|santa|elf|elves)\b/i;
 export const brief = (english, adult) => (adult && PEOPLE.test(english) ? `${english}, no nudity, fully clothed` : english);
 
@@ -176,7 +177,17 @@ const DRAW = {
 };
 const within = (promise, ms) => Promise.race([promise, new Promise((_, fail) => { setTimeout(() => fail(new Error("too slow")), ms); })]);
 /** The picture of the first painter that draws one: { bytes, type, model }. */
-async function draw(env, prompt) {
+async function draw(env, prompt, { painter = null, cloud = true, home = prompt } = {}) {
+  // The owner's computer first (worker/own.js, ?role=paint): free and without a daily share. It has its own time, longer than
+  // DRAWING, because it may first have to make room on its graphics card.
+  if (painter) {
+    try {
+      const made = await painter(home, SIDE), type = made?.bytes && typeOf(made.bytes);
+      if (type) return { bytes: made.bytes, type, model: "own" };
+      if (made) console.warn("pictures: the own painter gave no picture");
+    } catch (error) { quiet(error); }
+  }
+  if (!cloud) return null;
   for (const name of Object.keys(DRAW)) {
     try {
       const made = await within(DRAW[name](env, prompt), DRAWING);
@@ -279,12 +290,17 @@ async function paint(request, env, ctx) {
   const asker = who ? `player:${who.id}` : visit ? `visit:${visit}` : null, now = Date.now();
   const used = await env.DB.prepare("SELECT COUNT(*) AS asks, SUM(drawn) AS drawn, SUM(drawn * (asker IS ?)) AS mine, SUM(drawn * (at >= ?)) AS hour FROM picture_asks WHERE at >= ?")
     .bind(asker, now - HOUR, today()).first().catch(quiet);
-  if (used?.asks >= DAILY.asks || used?.drawn >= DAILY.all) return over();
+  // The owner's computer paints for free: while its painting line is up, the day's share of Workers AI does not stop a picture,
+  // and the day may have more of them (the per-visitor and hourly shares stay, so that nobody keeps the computer busy).
+  const painter = env.OWN_PAINTER ?? ownPaint(env, ctx), home = painter ? await (env.OWN_PAINTER ? Promise.resolve(true) : painting(env, ctx)) : false;
+  const cloudy = used?.drawn >= DAILY.all; // past the cloud's share of the day; the computer may still paint
+  if (used?.asks >= DAILY.asks || (cloudy && !home) || used?.drawn >= DAILY.all * DAILY.home) return over();
   if (used?.mine >= (asker ? DAILY.visit : DAILY.strangers)) return over({ mine: true });
   if (used?.hour >= DAILY.hour) return reply({ error: "hour" }, 429);
   // Nothing is asked once the day's free share of Workers AI cannot pay for a painting (worker/budget.js): asked anyway, every
-  // model would answer 4006 and the visitor would hear "try in a minute" all day long.
-  if (await closed(env, "pictures", COST)) return over();
+  // model would answer 4006 and the visitor would hear "try in a minute" all day long. The computer paints without it.
+  const shut = await closed(env, "pictures", COST);
+  if (shut && !home) return over();
 
   const models = { AI: env.AI, OWN: env.OWN_MODEL ?? own(env, ctx) }; // OWN_MODEL: a stand-in in work/check-worker.mjs
   const said = await first(models, (model) => check(models, model, prompt), { patience: PATIENCE, limit: LIMIT }).catch(quiet);
@@ -294,11 +310,13 @@ async function paint(request, env, ctx) {
   const failed = async () => ((await closed(env, "pictures", COST)) ? over() : reply({ error: "busy" }, 503));
   if (!said) return failed();
   const sorted = settle(said.word, prompt, said.english);
-  if (sorted === "explicit" || sorted === "refused") { ctx.waitUntil(log(0)); return reply({ error: sorted }, 403); }
-  const adult = sorted === "adult";
+  // Explicit pictures are drawn only by the owner's computer and go to the 18+ tab; with it off they wait for another time.
+  if (sorted === "refused" || (sorted === "explicit" && !home)) { ctx.waitUntil(log(0)); return reply({ error: sorted }, 403); }
+  const explicit = sorted === "explicit", adult = explicit || sorted === "adult";
 
   // Without a model's English the visitor's own words go: klein reads other languages too, if worse.
-  const drawn = await draw(env, brief(said.english || prompt, adult));
+  const english = said.english || prompt;
+  const drawn = await draw(env, brief(english, adult), { painter: home ? painter : null, cloud: !explicit && !shut && !cloudy, home: english });
   if (!drawn) { ctx.waitUntil(log(0)); return failed(); }
   const kept = await sizes(env, drawn);
   if (kept.image.length > MOST) { ctx.waitUntil(log(0)); return reply({ error: "busy" }, 503); }
@@ -317,7 +335,7 @@ async function paint(request, env, ctx) {
 // minute, without a sound, with URL buttons to signed pages (worker/admin.js; the bot takes no updates). All of them are on
 // /admin/pictures (worker/pictures-admin.js).
 
-export const NAMES = { klein: "FLUX.2 klein", schnell: "FLUX.1 schnell" };
+export const NAMES = { klein: "FLUX.2 klein", schnell: "FLUX.1 schnell", own: "FLUX.2 klein (PC)" };
 export function notice(one) {
   const english = one.english && one.english.toLowerCase() !== one.prompt.toLowerCase() ? `\n<i>${escape(one.english.slice(0, 300))}</i>` : "";
   return `<b>Новая картина${one.adult ? " 18+" : ""} в доме Montix</b>\n«${escape(one.prompt.slice(0, 400))}»${english}\n<i>${one.nick ? `От ${escape(one.nick)}` : "Без ника"}, ${escape(NAMES[one.model] ?? one.model ?? "?")}</i>`;

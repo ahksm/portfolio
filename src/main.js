@@ -238,8 +238,9 @@ const touch = createTouch(document.querySelector("#touch-ui"), {
   jump: () => player.tapJump(),
   pause: () => gui.open("pause"),
   chat: () => game.openChat?.(""),
-  view: () => game.view?.cycle() // src/features/view.js
-}, { chat: t("chat.title"), pause: t("menu.game"), view: pick({ en: "Camera view", ru: "Вид камеры" }) });
+  view: () => game.view?.cycle(), // src/features/view.js
+  map: () => gui.open("map") // src/features/overview.js
+}, { chat: t("chat.title"), pause: t("menu.game"), view: pick({ en: "Camera view", ru: "Вид камеры" }), map: pick({ en: "Island map", ru: "Карта острова" }) });
 const player = createPlayer({
   camera, keys, touch, world,
   on: {
@@ -582,6 +583,8 @@ function useAt(at, button) {
 let wheelSum = 0; // trackpads send many small steps
 window.addEventListener("wheel", (event) => {
   if (gui.screen || gui.box.open) return;
+  // In the music room the wheel scrolls the player's list of tracks (src/radio.js) instead of the hotbar.
+  if (controls.isLocked && game.wheel?.(event.deltaY * (event.deltaMode ? 40 : 1))) { wheelSum = 0; return; }
   wheelSum += event.deltaY * (event.deltaMode ? 40 : 1);
   if (Math.abs(wheelSum) < 50) return;
   const step = Math.sign(wheelSum);
@@ -592,7 +595,7 @@ window.addEventListener("wheel", (event) => {
 
 // ---------- Keys ----------
 
-const MENU_KEYS = { KeyL: "advancements", KeyH: "controls", KeyE: "compass" };
+const MENU_KEYS = { KeyL: "advancements", KeyH: "controls", KeyE: "compass", KeyM: "map" };
 let lastForwardTap = 0;
 window.addEventListener("keydown", (event) => {
   const { code } = event;
@@ -641,7 +644,7 @@ window.addEventListener("keydown", (event) => {
     if (index < HOTBAR.length) pressSlot(index, false);
   } else if (MENU_KEYS[code]) {
     if (!(code === "KeyE" && game.creative?.inventory())) gui.open(MENU_KEYS[code]); // on the plot E opens the blocks
-  } else if (code === "KeyM") {
+  } else if (code === "KeyN") {
     toggleSound();
   } else {
     emit("key", code, event);
@@ -676,7 +679,7 @@ async function fullScreen(on = !document.fullscreenElement) {
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); gui.fullScreenChanged(); });
 
-// M silences everything, and brings it back as loud as it was. The sliders of the options show it.
+// N silences everything, and brings it back as loud as it was (M opens the map, src/features/overview.js). The sliders of the options show it.
 let loud = null;
 function toggleSound() {
   const on = settings.music > 0 || settings.sound > 0;

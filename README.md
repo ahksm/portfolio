@@ -67,7 +67,7 @@ What the build does (`work/build-site.mjs`):
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
 | Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
-| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
+| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; its first screen in 3D is `src/simple-hero.js`, akasymov's skin there and on the island `src/skin.js`; what he can be hired for is `SERVICES` there |
 | Pictures of the island on the simple page | `work/simple-pictures/`: renders of the game, `hero-*-close` (the island near, for phones and most screens) and `hero-*-wide` (with the sky around, for very wide screens), by day and by night, and `place-*` for every place of `PLACES` in `work/simple-site.mjs` (`-ru`/`-en` where writing is in sight); the build makes the sizes |
 | The ways to the simple mode: the two answers of the title screen, the link of the loading screen, the button in the top left corner, the offer to whoever seems lost, the button under the nickname question | `#title-choice` and `#loading-simple` in `index.html`, `src/features/simple.js`, the "name" screen in `src/features/leaderboards.js`; the last choice is kept by `src/simple-view.js` |
 | Who may crawl the site | `robots.txt` |
@@ -119,7 +119,7 @@ falls back to the last good one. `/api/playlist` does the same for the playlist 
 built on top of it:
 
 ```bash
-node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json
+node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json (npm run build does it too)
 ```
 
 The files of `work/map/` run in the order of their names; each exports a function that gets `map` with
@@ -284,6 +284,15 @@ the visitor and its skin; the camera comes closer where a wall is in between, an
 bench against a wall, it looks at the player from a side with room). On a phone the camera button at the top does the
 same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads the page as usual.
 
+## Finding the way
+
+`src/places.js` says where everything that names a place stands, `work/map/88-guides.mjs` builds it, the features write on it
+and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `FLAGS`: tall flags where the way to a place
+turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
+spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
+board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
+of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
+
 ## The glass cases
 
 Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,
@@ -299,11 +308,13 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
   that a picture costs only its painting. Its word is one of four:
   - `ok`: for everybody, on the walls and in the gallery;
   - `adult`: drawn, but shown only in the gallery's 18+ tab, behind the same question as the builds' 18+ (`src/adult.js`), never
-    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. People in such a
-    picture are drawn clothed: the painter gets ", no nudity, fully clothed" with it;
-  - `explicit`: not drawn, the visitor reads «Откровенное здесь не рисуют»: nudity, genitals in any form, sex, fetish, underwear;
+    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. The cloud's
+    painters get ", no nudity, fully clothed" with it when people are in it; the owner's own painter gets the request as it is;
+  - `explicit`: nudity, genitals in any form, sex, fetish, underwear: drawn only by the owner's own painter (FLUX.2 klein on his
+    computer, the request as it is), for the 18+ tab only; while that computer is off, and by the cloud's painters, never: the
+    visitor reads «Откровенное рисует только компьютер хозяина»;
   - `refused`: not drawn, «Такое рисовать не буду»: anything flirty or sexual with someone who looks like a child, a real person
-    in a sexual, humiliating or violent scene, hate symbols, crimes.
+    in a sexual, humiliating or violent scene, sex without consent, hate symbols, crimes.
 
   Word rules (`listed()`) read both the visitor's words and the English and only make the word stricter, so a model talked into
   "ok" does not pass a nude through; without a model's word nothing is drawn. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1

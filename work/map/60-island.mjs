@@ -3,7 +3,7 @@
 import { old } from "../north.mjs";
 
 const { JUKEBOX, LUCKY, MINE, NOTEBLOCKS, PRESENTS, SHRINE, HOUSES, WARPS, SPAWN } = old;
-import { gate, glimmer, ridge } from "./01-street.mjs";
+import { gate, ridge } from "./01-street.mjs";
 import { blend, chance, disc } from "../map-lib.mjs";
 
 export default function island(map) {
@@ -28,7 +28,7 @@ function well(map) {
     if (!map.name(x + dx, 49, z + dz)) map.set(x + dx, 49, z + dz, "stone_bricks");
     map.sweep(x + dx, z + dz); map.fill([x + dx, 50, z + dz], [x + dx, 54, z + dz], null);
   }
-  map.set(x - 1, 50, z - 1, "ny_yukimi"); map.set(x - 1, 51, z - 1, "light[level=11]"); // the ring of stones and one low lantern say enough
+  map.set(x - 1, 50, z - 1, "light[level=11]"); // the ring of stones says enough; a hidden light keeps it lit at night
   // South of it a hole went through the plaza into the lake of the mine, with a fence and two signs. It is paved over
   // like the stones around it, and its shaft is rock down to the vault of the cave (66-ceiling.mjs).
   const paving = blend({ polished_diorite: 2, diorite: 2, smooth_stone: 1 });
@@ -106,7 +106,7 @@ function kamakura(map) {
   disc([cx, cz], 2.8, (x, z, d) => { if (!map.name(x, floor, z)) map.set(x, floor, z, d < 0.6 ? "red_carpet" : "white_carpet"); });
   map.set(cx - 1, floor, cz, "chabudai_tea[facing=east]"); map.set(cx - 1, floor, cz - 1, "cushion_rust"); map.set(cx - 1, floor, cz + 1, "cushion_indigo"); map.set(cx + 1, floor, cz - 2, "andon"); map.set(cx - 1, floor, cz - 2, "ny_kagami");
   map.set(cx, floor + 2, cz, "chochin_white");
-  for (const [x, z, facing] of [[cx + 3, cz + 6, "west"], [cx + 4, cz + 8, "west"], [cx - 3, cz + 7, "east"]]) if (map.name(x, cy, z) && !map.name(x, floor, z)) glimmer(map, x, floor, z, `ny_kamakura[facing=${facing}]`);
+  // The small snow houses that stood round it are gone: one kamakura is enough for one corner.
 }
 
 // The temple in the south-west: notes to play on, a record player, gold from the old days.

@@ -13,17 +13,18 @@ export function welcome(game) {
   // The program waits while something else is on the screen, and hints that are not needed are left out.
   const besideVillager = (reach) => game.villagers?.some(({ pos }) => Math.hypot(pos.x - player.pos.x, pos.z - player.pos.z) < reach && Math.abs(pos.y - player.pos.y) < 2.5);
   // wrote: has opened the chat, where the villagers and the allay answer.
-  const done = { moved: 0, turned: 0, talked: false, wrote: false, chest: false, view: new THREE.Quaternion() }; // since the visitor has come in
+  const done = { moved: 0, turned: 0, talked: false, wrote: false, chest: false, map: false, view: new THREE.Quaternion() }; // since the visitor has come in
   const HINTS = {
     look: { toast: "mouse", followed: () => done.turned > 1.2 },
     move: { toast: "keys", followed: () => done.moved > 5 },
     follow: { toast: "allay", followed: () => done.moved > 20 || done.talked },
     talk: { toast: "emerald", followed: () => done.talked || done.wrote },
     ask: { toast: "emerald", followed: () => done.wrote || (age > 8 && !besideVillager(12)) }, // not in the program: the first time one stands by a villager
+    map: { toast: "map", followed: () => done.map },
     compass: { toast: "compass", followed: () => done.chest }
   };
   // "allay": its first words, what it can do when asked.
-  const FIRST = [3, "hello", 3, "allay", 2, "vibecoder", "look", "root", "move", "lgtm", "follow", "talk", "compass", 15, "github"];
+  const FIRST = [3, "hello", 3, "allay", 2, "vibecoder", "look", "root", "move", "lgtm", "follow", "talk", "map", "compass", 15, "github"];
   const LATER = [2.5, "return", 3, "allay", 12, "github"];
   let program = [], pause = 0, shown = null, age = 0; // shown: the hint on the screen and for how long
 
@@ -100,6 +101,7 @@ export function welcome(game) {
   game.onFrame((delta) => {
     gui.setReading(Boolean(game.reader.open));
     if (gui.screen === "compass") done.chest = true;
+    if (gui.screen === "map") done.map = true;
     if (gui.box.open) done.wrote = true;
     if (!game.playing()) return;
     const step = Math.hypot(player.pos.x - walked.x, player.pos.z - walked.z);

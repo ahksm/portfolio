@@ -970,10 +970,11 @@ body:not(.touch):has(.item-card.visible) .chat:not(.open) .chat-log { bottom: ca
 .mc-toast.tutorial .text { top: calc(var(--px) * 17); }
 .icon-keys { background-image: url(../assets/minecraft/textures/gui/sprites/toast/movement_keys.png); }
 .icon-mouse { background-image: url(../assets/minecraft/textures/gui/sprites/toast/mouse.png); }
-.mc-toast.tutorial .icon:is(.icon-allay, .icon-emerald, .icon-compass) { top: calc(var(--px) * 8); left: calc(var(--px) * 8); width: calc(var(--px) * 16); height: calc(var(--px) * 16); }
+.mc-toast.tutorial .icon:is(.icon-allay, .icon-emerald, .icon-compass, .icon-map) { top: calc(var(--px) * 8); left: calc(var(--px) * 8); width: calc(var(--px) * 16); height: calc(var(--px) * 16); }
 .icon-allay { background-image: url(../assets/minecraft/textures/item/allay_spawn_egg.png); }
 .icon-emerald { background-image: url(../assets/minecraft/textures/item/emerald.png); }
 .icon-compass { background-image: url(../assets/minecraft/textures/item/compass_00.png); }
+.icon-map { background-image: url(../assets/minecraft/textures/item/filled_map.png); }
 
 /* ---------- The way to the simple view (src/features/simple.js) ----------
    Top left, where apps keep the way back: clear of the hotbar, the chat, the thumbs, the buttons of the top edge, the
@@ -1684,3 +1685,39 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .creative-actions .button { width: 100%; font: calc(var(--px) * 8) / calc(var(--h) - var(--px) * 6) Minecraft, monospace; }
 .creative-screen.upright .creative-actions { width: calc(var(--c) * 195); display: grid; grid-template-columns: 1fr 1fr; }
 @media (hover: none) { .creative-slot:hover::after { display: none; } }
+
+/* The name of the part of the island one walks into (src/features/districts.js): high above the crosshair, half the size of
+   a /title, gone in a moment. */
+.place-title { position: absolute; left: 0; right: 0; top: calc(var(--top) + var(--cy) * 0.36); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.6s ease-in; z-index: 43; }
+.place-title.visible { opacity: 1; transition: opacity 0.25s ease-out; }
+.place-title p { margin: 0; padding: 0 calc(var(--px) * 8); text-shadow: calc(var(--px) * 1.5) calc(var(--px) * 1.5) 0 rgba(0, 0, 0, 0.7); }
+.place-title p:first-child { font-size: calc(var(--px) * 16); line-height: 1.2; color: #ffe27a; }
+.place-title p:last-child { font-size: calc(var(--px) * 8); line-height: 1.5; color: #e0e0e0; }
+.place-title p:last-child:empty { display: none; }
+/* On a phone held sideways the chat lines and the names over creatures fill the top: the title goes lower, above the crosshair. */
+.touch .place-title { top: calc(var(--top) + var(--cy) * 0.62); }
+.reading .place-title, .in-menu .place-title { visibility: hidden; }
+
+/* The map of the island (src/features/overview.js): the island from above with the names of its parts, the places of /tp beside it. */
+.overview { flex: 1; display: flex; align-items: stretch; justify-content: center; gap: calc(var(--px) * 8); width: 100%; min-height: 0; padding: calc(var(--px) * 4) calc(var(--px) * 6); }
+.overview-map { position: relative; flex: none; align-self: center; height: 100%; max-height: 100%; max-width: 68%; aspect-ratio: var(--ratio, 1); border: var(--px) solid rgba(255, 255, 255, 0.25); background: #1d2636; container-type: inline-size; }
+.overview-map canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.overview-map .label { position: absolute; transform: translate(-50%, -50%); padding: 0 var(--px); border: none; background: rgba(0, 0, 0, 0.55); color: #fff; font: inherit; font-size: clamp(9px, 2.4cqw, var(--px) * 6); line-height: 1.3; white-space: nowrap; text-shadow: var(--px) var(--px) 0 #3f3f3f; cursor: default; }
+.overview-map button.label { cursor: pointer; }
+.overview-map button.label:is(:hover, :focus-visible) { color: #ffff55; outline: var(--px) solid #fff; }
+.overview-map .you { position: absolute; width: calc(var(--px) * 9); height: calc(var(--px) * 11); margin: calc(var(--px) * -5.5) 0 0 calc(var(--px) * -4.5); background: #ff5555; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); filter: drop-shadow(0 0 var(--px) #000); pointer-events: none; }
+.overview-map .you.under { opacity: 0.55; }
+.overview-list { flex: 0 1 calc(var(--px) * 150); display: flex; flex-direction: column; min-width: 0; overflow-y: auto; font-size: calc(var(--px) * 7); line-height: calc(var(--px) * 9); }
+.overview-list .here { margin: 0 0 calc(var(--px) * 6); color: #ffe27a; }
+.overview-list h3 { margin: 0 0 calc(var(--px) * 2); font: inherit; color: #a0a0a0; }
+.overview-list button { display: flex; justify-content: space-between; gap: calc(var(--px) * 6); padding: var(--px) calc(var(--px) * 3); border: none; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.overview-list button span:last-child { color: #a0a0a0; white-space: nowrap; }
+.overview-list button:is(:hover, :focus-visible) { background: rgba(255, 255, 255, 0.12); color: #ffff55; outline: none; }
+@media (orientation: portrait) {
+  .overview { flex-direction: column; align-items: center; }
+  .overview-map { height: auto; width: 100%; max-width: 100%; max-height: 62%; }
+  .overview-list { flex: 1; width: 100%; }
+}
+.overview-hint { color: #a0a0a0; }
+/* The map (M) on the other side of the chat and the menu from F5. */
+.touch-top .touch-map { position: absolute; right: 100%; top: 0; }

@@ -34,7 +34,7 @@ const TEXT = {
   muted: say("The game's sound is off. ▶ turns it on.", "Звук игры выключен. ▶ включит его."),
   zero: say("Music volume is at 0 in Options.", "Громкость музыки в настройках на нуле."),
   press: say("Press ▶ to listen.", "Нажмите ▶, чтобы слушать."),
-  tab: say("Press Tab to use the buttons.", "Чтобы нажимать кнопки, нажмите Tab."),
+  tab: say("P pauses, the wheel scrolls the tracks, Tab gives the cursor for the buttons.", "P — пауза, колёсико листает треки, Tab — курсор для кнопок."),
   resume: say("Click the game to go on", "Нажмите на игру, чтобы продолжить"),
   silent: say("None of the recordings could be played.", "Ни одна запись не включилась."),
   loading: say("Loading…", "Загрузка…"),
@@ -424,6 +424,19 @@ export function radio(game, { link, local = (text) => text }) {
     game.releasePointer?.();
     if (!shown) game.gui?.actionBar?.(pick(TEXT.resume), true);
   });
+
+  // P plays and pauses, wherever the visitor is, once the player has been on or is in sight; the panel's own list scrolls with
+  // the wheel while it is shown (src/main.js asks game.wheel first).
+  game.on?.("key", (code) => {
+    if (code !== "KeyP" || !(shown || on)) return;
+    toggle();
+    if (!shown) game.gui?.actionBar?.(pick(paused ? TEXT.pause : TEXT.play), true);
+  });
+  game.wheel = (by) => {
+    if (!shown || game.isTouch || list.scrollHeight <= list.clientHeight) return false;
+    list.scrollBy({ top: by, behavior: "smooth" });
+    return true;
+  };
 
   // Called 20 times a second by the feature: whatever else starts to play is the visitor's wish, unless it is in the room.
   function tick(inRoom) {

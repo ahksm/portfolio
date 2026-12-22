@@ -1,11 +1,12 @@
 // Signposts where the ways part, as they stand in a street: a slim post in a foot of stone, arrows of wood that point where
 // one goes, a small paper lamp under a roof on top. GUIDES in src/places.js says where and what; src/features/guides.js writes
-// on both faces of every arrow and makes it lead there.
+// on both faces of every arrow and makes it lead there. The same for the tall flags with a name (FLAGS), the boards on the
+// tower and on the mine gate (LANDMARKS) and the board with the map at the spawn (ISLAND_MAP).
 // Names decide behaviour (src/world.js): guide_ lets the snow through, guide_sign_ is walked through and not aimed at, guide_lamp_ shines.
-import { ARROW, GUIDES } from "../../src/places.js";
+import { ARROW, FLAG, FLAGS, GUIDES, ISLAND_MAP, LANDMARKS } from "../../src/places.js";
 
 const SIDES = ["down", "up", "north", "south", "west", "east"];
-const T = { post: "stripped_dark_oak_log", roof: "dark_oak_planks", board: "stripped_spruce_log", stone: "polished_andesite", paper: "bone_block_side", snow: "snow" };
+const T = { post: "stripped_dark_oak_log", roof: "dark_oak_planks", board: "stripped_spruce_log", stone: "polished_andesite", paper: "bone_block_side", snow: "snow", gold: "gold_block", ...Object.fromEntries(["orange", "purple", "green", "blue", "red", "cyan"].map((c) => [c, `${c}_wool`])) };
 const PX = 16, P = 1 / PX;
 
 // A box with its own uv on every face, inside the picture (the pictures are not repeated). along: "x" or "z", where the grain of
@@ -88,5 +89,50 @@ export default function guides(map) {
     for (const { cell, parts } of arrows.values()) put("guide_sign", cell, parts);
   }
 
+  // ---- Flags: a pole, an arm at its top and a long narrow cloth between them, a gilt knob and a cap of snow ----
+  for (const { at: [x, y, z], yaw, side, colour } of FLAGS) {
+    const ground = y - 0.5, turn = (yaw * Math.PI) / 180, [ax, az] = [Math.round(Math.cos(turn)) * side, Math.round(Math.sin(turn)) * side], half = ARROW.post / 2, t = FLAG.thick / 2;
+    // From s0 to s1 along the arm, t to each side of it.
+    const span = (s0, s1, y0, y1, c, texture, along) => ({ from: [ax ? Math.min(x + ax * s0, x + ax * s1) : x - c, y0, az ? Math.min(z + az * s0, z + az * s1) : z - c], to: [ax ? Math.max(x + ax * s0, x + ax * s1) : x + c, y1, az ? Math.max(z + az * s0, z + az * s1) : z + c], texture, along });
+    const low = ground + FLAG.low, high = low + FLAG.high, top = high + 4 * P, along = ax ? "x" : "z";
+    const pole = new Map(), cloth = new Map(), add = (cells, h, part) => { if (!cells.has(h)) cells.set(h, []); cells.get(h).push(part); };
+    const cut = (y0, y1, fn) => { for (let a = y0; a < y1 - 1e-6;) { const b = Math.min(y1, Math.floor(a + 0.5 + 1e-6) + 0.5); fn(Math.round((a + b) / 2), a, b); a = b; } };
+    add(pole, y, { from: [x - 3.5 * P, ground, z - 3.5 * P], to: [x + 3.5 * P, ground + 3 * P, z + 3.5 * P], texture: "stone" });
+    cut(ground + 3 * P, top, (h, a, b) => add(pole, h, { from: [x - half, a, z - half], to: [x + half, b, z + half], texture: "post" }));
+    const tip = Math.round(top);
+    add(pole, tip, { from: [x - 2.6 * P, top, z - 2.6 * P], to: [x + 2.6 * P, top + 3 * P, z + 2.6 * P], texture: "gold" });
+    cut(low, high, (h, a, b) => add(cloth, h, span(half, half + FLAG.wide, a, b, t, colour)));
+    const arm = Math.round(high + P);
+    add(cloth, arm, span(half, half + FLAG.wide + 1.5 * P, high, high + 2 * P, 1 * P, "post", along));
+    add(cloth, arm, { ...span(half, half + FLAG.wide + 1 * P, high + 2 * P, high + 2.6 * P, 0.9 * P, "snow") });
+    for (const [h, parts] of pole) put("guide_post", [x, h, z], parts);
+    for (const [h, parts] of cloth) put("guide_sign", [x + ax, h, z + az], parts);
+  }
+
+  // ---- The boards on the tower and on the mine gate: planks in a frame of logs, the letters are the page's ----
+  for (const { at: [x, y, z], width, height, yaw } of LANDMARKS) {
+    const turn = (yaw * Math.PI) / 180, [ax, az] = [Math.abs(Math.round(Math.cos(turn))), Math.abs(Math.round(Math.sin(turn)))];
+    // The blocks behind the face, half a block back.
+    const bx = Math.round(x + Math.sin(turn) * 0.51), bz = Math.round(z - Math.cos(turn) * 0.51), low = Math.round(y - height / 2 + 0.5);
+    for (let i = 0; i < width; i += 1) for (let h = low; h < low + height; h += 1) {
+      const k = i - (width - 1) / 2, cell = [bx + ax * k, h, bz + az * k], there = map.name(...cell);
+      if (there && !/^snow$|^icicle|leaves/.test(there)) throw new Error(`a board runs into ${there} at ${cell}`);
+      map.set(...cell, "dark_oak_planks");
+    }
+  }
+
+  // ---- The board with the map at the spawn: two feet, a frame and dark cloth behind the picture, turned by half a corner ----
+  {
+    const { at: [mx, my, mz], width, height, floor } = ISLAND_MAP, cell = [Math.round(mx), Math.round(floor + 1), Math.round(mz)], w = width / 2, h = height / 2, f = 1.6 * P, b = 1.2 * P;
+    const turn = [{ axis: "y", angle: 45, origin: [mx, my, mz] }], at = (x0, x1, y0, y1, z0, z1, texture, along) => ({ from: [mx + x0, y0, mz + z0], to: [mx + x1, y1, mz + z1], texture, along, turns: turn });
+    // The face looks south before it is turned; the picture hangs at mz, the wood behind it.
+    put("guide_board", cell, [
+      at(-w, w, my - h, my + h, -b, -0.2 * P, "roof", "x"),
+      ...[-1, 1].map((s) => at(s < 0 ? -w - f : w, s < 0 ? -w : w + f, floor, my + h + f, -b - 0.6 * P, 0.8 * P, "post")),
+      at(-w - f, w + f, my + h, my + h + f, -b - 0.6 * P, 0.8 * P, "post", "x"), at(-w, w, my - h - f, my - h, -b - 0.6 * P, 0.8 * P, "post", "x")
+    ]);
+  }
+
+  console.log(`  ${FLAGS.length} flags, ${LANDMARKS.length} boards, the map at the spawn`);
   console.log(`  ${GUIDES.length} signposts with ${GUIDES.reduce((n, g) => n + g.arrows.length, 0)} arrows`);
 }

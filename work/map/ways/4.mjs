@@ -17,7 +17,7 @@ export const shape = (cell) => { const s = Math.sign(cell.across), here = bay(ce
 
 export default function trodden(tools) {
   const stone = tools.patches({ andesite: 58, cobblestone: 26, gravel: 16 }, { salt: 4, only: { gravel: ({ near }) => near.door > 2 } });
-  const over = shore(tools, (here, there) => (there === null ? (here - 0.26) * 7 : (here - there) * 8 + 1.2), { size: 3.6, salt: 38, broad: 579 }), cheek = held(tools);
+  const over = shore(tools, (here, there) => (there === null ? (here - 0.26) * 7 : (here - there) * 8 + 1.2), { size: 3.6, salt: 38, broad: 1379 }), cheek = held(tools);
   const snow = drifts(tools, (spot) => (spot.step ? 1 + spot.noise(2, 8) * 2 : bank(spot)), { steep: 2 });
 
   return {

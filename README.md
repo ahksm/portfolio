@@ -138,7 +138,9 @@ Where the ways run and what they look like are two things.
   To change a way, change its line there. Widths are 5, 3 and 2; a way with a `wide` of its own has no room for more.
 - `work/map/ways/<n>.mjs`, a style: which stone lies on a block and what stands beside the way. One is used at a time: the constant
   `STYLE` in `work/map/89-ways.mjs`, or `WAYS=<n> node work/build-map.mjs` to try another. 1 is the street of a snowy hot-spring
-  town: cobble with clusters of andesite, moss along the walls, snow that lies over the edge in heaps.
+  town: cobble with clusters of andesite, moss along the walls, low drifts of snow that come over the edge in bays, red lamps on dark
+  posts. 4 is a path trodden through the snow: andesite, winding between shovelled banks, with berries and young spruces in the
+  bays. `work/map/ways/snow.mjs` is what the two share: the uneven shore of the snow on the stone and the drifts beside it.
 - `work/map/89-ways.mjs` brings them together. It tells the style about every block (kind, distance to the edge, direction,
   neighbours, what is beside it, crossing, corner, step, door, soft noise and `patches()` for clusters) and about every block of
   the two rows beside the way: how high a thing may stand there (`most`) and why (a door, a signpost, a glass case, a bench, the

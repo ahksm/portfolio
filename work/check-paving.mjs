@@ -108,7 +108,7 @@ const count = (list) => { const n = new Map(); for (const what of list) n.set(wh
 console.log(`style ${style}, ${title}: ${cells.length} blocks of the ways, ${reached.size - [...reached.values()].filter((c) => c.floor).length} hang together`);
 for (const kind of ["main", "lane", "garden"]) {
   const mine = cells.filter((c) => c.kind === kind), name = (c) => c.state.replace(/_(stairs|slab)$/, "").replace(/brick$/, "bricks"), alone = mine.filter((c) => !c.step && !ROUND.some(([a, b]) => { const m = cell(c.x + a, c.z + b); return m && name(m) === name(c); }));
-  console.log(`  ${kind}: ${count(mine.map(name)).map(([n, k]) => `${n} ${Math.round((k / mine.length) * 100)} %`).join(", ")}; ${alone.length} of ${mine.length} lie alone; snow over ${mine.filter((c) => c.over === "snow").length}`);
+  console.log(`  ${kind}: ${count(mine.map(name)).map(([n, k]) => `${n} ${Math.round((k / mine.length) * 100)} %`).join(", ")}; ${alone.length} of ${mine.length} lie alone; snow over ${mine.filter((c) => /snow|shore/.test(c.over ?? "")).length}`);
 }
 console.log(`  beside them: ${count(spots.filter((s) => s.over).map((s) => s.over.join(" + ") || "bare ground")).map(([n, k]) => `${n} ${k}`).join(", ")}`);
 console.log(`  the narrowest places: ${[...narrow].sort((a, b) => a[1].wide - b[1].wide).slice(0, all ? 99 : 6).map(([way, { wide, c }]) => `${way} ${wide} (${c.x}, ${c.z})`).join("; ")}`);

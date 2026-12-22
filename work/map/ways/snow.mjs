@@ -10,13 +10,13 @@ export const layers = (n) => (n > 7 ? "snow_block" : `snow[layers=${Math.max(1, 
 // ---- The edge ----
 // A layer of snow cut straight along a row of blocks looks like a kerb of its own. So what lies on the outer row has a shore: it
 // comes in deeper here and less there, in steps of a few pixels, and runs on from one block to the next.
-const DEEP = [0, 4, 8, 12, 16];
+const DEEP = [0, 4, 8, 12, 15];
 // How such a shore goes along a block: [from, to, so much deeper or less deep]. Two of them, so that a long even one is no comb.
 const LINES = { a: [[0, 6, 1], [6, 16, 0]], b: [[0, 4, 0], [4, 11, 1], [11, 16, -1]] };
 // The snow comes from the north: so deep at the west end of the block (a), so deep at the east end (b).
 export const shores = (define) => {
   for (const [line, parts] of Object.entries(LINES)) for (let a = 0; a < DEEP.length; a += 1) for (let b = 0; b < DEEP.length; b += 1) {
-    if (a + b < 2 || a + b === 8) continue;
+    if (a + b < 2) continue;
     const elements = parts.flatMap(([x0, x1, more]) => {
       const deep = Math.min(16, Math.round(DEEP[a] + ((DEEP[b] - DEEP[a]) * (x0 + x1)) / 32) + more), face = { texture: "#snow" };
       return deep < 2 ? [] : [{ from: [x0, 0, 0], to: [x1, 2, deep], faces: { up: face, south: face, west: face, east: face } }];
@@ -29,10 +29,10 @@ export const shores = (define) => {
  * The snow over the outer row of a way: (cell) -> a state or null. deep(here, there) says how far it comes in, in quarters of a
  * block, from a soft number 0..1 for this side of the way; there: the same for the other side, null on a way wider than three
  * blocks. size: how long its bays are; salt, broad: the seeds of narrow and of broad ways. Nothing at a step,
- * before a door and where ways meet; it runs out before them.
+ * before a door and where another way begins; it runs out before them.
  */
 export function shore({ cell: cellAt }, deep, { size = 5, salt = 0, broad = salt } = {}) {
-  const names = Object.keys(DIR), may = ({ edge, step, crossing, mouth, near }) => edge === 1 && !step && !crossing && !mouth && near.door > 2;
+  const names = Object.keys(DIR), may = ({ edge, step, mouth, near }) => edge === 1 && !step && !mouth && near.door > 2; // on the far side of a crossing it lies too
   const line = (side, row, t, seed = salt) => field(t, 0, size, seed * 64 + names.indexOf(side) + row * 7);
   return (cell) => {
     const { x, z, next, run, wide } = cell, open = names.filter((d) => next[d].what !== "way" && next[d].what !== "floor"), side = open.find((d) => !run || (run === "x") === (DIR[d][0] === 0));
@@ -44,7 +44,7 @@ export function shore({ cell: cellAt }, deep, { size = 5, salt = 0, broad = salt
     };
     // The west or north end first; the model has its first end where TURN of work/build-map.mjs brings the west to.
     const [p, q] = [at(-1), at(1)], [a, b] = side === "north" || side === "east" ? [p, q] : [q, p];
-    return a + b < 2 ? null : a + b === 8 ? "snow[layers=1]" : `way_shore_${cell.chance(salt) < 0.5 ? "a" : "b"}${a}${b}_carpet[facing=${ACROSS[side]}]`;
+    return a + b < 2 ? null : `way_shore_${cell.chance(salt) < 0.5 ? "a" : "b"}${a}${b}_carpet[facing=${ACROSS[side]}]`;
   };
 }
 

@@ -17,6 +17,12 @@ export const models = (define) => {
   shores(define);
   // A low post with a cap of snow, one block high with it: for the many places where nothing higher may stand.
   define("way_post", { textures: { stone: "block/andesite", snow: "block/snow" }, elements: [box([5, 0, 5], [11, 11, 11], "stone"), box([4.4, 11, 4.4], [11.6, 13, 11.6], "snow")] });
+  // The red lamp of the main street in one block: a frame round a light, two panes on every side, a flat roof with its snow.
+  const bars = [-0.6, 6.7, 14].flatMap((a) => [-0.6, 14].flatMap((b) => [[a, b], [b, a]])).filter(([a, b], i, all) => all.findIndex(([c, d]) => a === c && b === d) === i);
+  define("way_lamp", { textures: { red: "block/mangrove_planks", light: "block/shroomlight", snow: "block/snow" }, elements: [
+    box([-1, 0, -1], [17, 2, 17], "red"), box([0.6, 2, 0.6], [15.4, 10.6, 15.4], "light"), ...bars.map(([x, z]) => box([x, 2, z], [x + 2.6, 10.6, z + 2.6], "red")),
+    box([-1.8, 10.6, -1.8], [17.8, 12.6, 17.8], "red"), box([-1, 12.6, -1], [17, 14.4, 17], "snow")
+  ] });
 };
 const POST = "way_post[warm=true]"; // it has its snow already
 
@@ -59,10 +65,8 @@ export default function onsen(tools) {
     },
 
     foot: (spot) => (cheek(spot) ? "cobblestone" : null),
-    // Red lamps on dark posts on the main street, a lantern on a low post everywhere else.
-    lamp: ({ tall }) => (tall ? ["dark_oak_fence", "dark_oak_fence", "dark_oak_fence", "shroomlight", "mangrove_slab"] : ["andesite_wall", "lantern"]),
-    dress({ put }) {
-      for (const { at: [x, y, z], tall } of LAMPS) if (tall) for (const [side, a, b] of [["north", 0, -1], ["south", 0, 1], ["west", -1, 0], ["east", 1, 0]]) put(x + a, y + 3, z + b, `mangrove_trapdoor[facing=${side},open=true]`);
-    }
+    // Red lamps on dark posts on the main street, just over the heads: higher up they hid the sign of smari from the owner's place
+    // (work/check-views.mjs). A lantern on a low post everywhere else.
+    lamp: ({ tall }) => (tall ? ["dark_oak_fence", "dark_oak_fence", "way_lamp[warm=true]"] : ["andesite_wall", "lantern"])
   };
 }

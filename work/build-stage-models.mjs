@@ -543,8 +543,8 @@ const LETTER = [ // the back of an envelope with its flap and a seal
 ];
 function letter() {
   const paper = { w: 0xfffaf0, g: 0xd9c9ae, r: 0xd8402f }, size = [8.4, 4.48];
-  const slab = (w, h, y, z, thick, tint) => [0, 90, 180, 270].map((yaw) => { const wide = yaw % 180 ? thick : w, off = yaw % 180 ? w / 2 : thick / 2; return drawn([" ".repeat(0) + "w"], { w: tint }, { at: [0, y, z], width: wide, yaw, off }).map((f) => ({ ...f, p: f.p.map(([a, b, c]) => [a, y + (b > y ? h / 2 : -h / 2), c]), light: Array(4).fill(yaw % 180 ? 0.7 : 0.9) })); }).flat();
-  const top = (w, y, z, thick, tint) => ({ exact: true, name: "drawn", p: [[-w / 2, y, z - thick / 2], [-w / 2, y, z + thick / 2], [w / 2, y, z + thick / 2], [w / 2, y, z - thick / 2]], uv: [[0, 0], [0, 1], [1, 1], [1, 0]], tile: PLAIN, tint: colour(tint), glow: 0, light: [1, 1, 1, 1], lamp: [0, 0, 0, 0] });
+  const slab = (w, h, y, z, thick, tint) => [0, 90, 180, 270].map((yaw) => { const wide = yaw % 180 ? thick : w, off = yaw % 180 ? w / 2 : thick / 2; return drawn(["w"], { w: tint }, { at: [0, y, z], width: wide, yaw, off }).map((f) => ({ ...f, p: f.p.map(([a, b, c]) => [a, y + (b > y ? h / 2 : -h / 2), c]), light: Array(4).fill(yaw % 180 ? 0.7 : 0.9), glow: 0.35 })); }).flat();
+  const top = (w, y, z, thick, tint) => ({ exact: true, name: "drawn", p: [[-w / 2, y, z - thick / 2], [-w / 2, y, z + thick / 2], [w / 2, y, z + thick / 2], [w / 2, y, z - thick / 2]], uv: [[0, 0], [0, 1], [1, 1], [1, 0]], tile: PLAIN, tint: colour(tint), glow: 0.35, light: [1, 1, 1, 1], lamp: [0, 0, 0, 0] });
   return [
     ...slab(size[0], size[1], 52, 0.6, 0.7, 0xe9dcc4), top(size[0], 52 + size[1] / 2, 0.6, 0.7, 0xfffaf0),
     ...[0, 180].flatMap((yaw) => drawn(LETTER, paper, { at: [0, 52, 0.6], width: size[0], yaw, off: 0.37, glow: 0.35 })),
@@ -729,6 +729,7 @@ if (!only.length || only.includes("things")) {
 const built = [];
 for (const id of Object.keys(HOUSE).filter((name) => !only.length || only.includes(name))) built.push(finish(id, await house(id), HOUSE[id].front));
 if (built.length) {
+  for (const { id, faces } of built) { const many = new Set(faces.map((f) => f.tile)).size; if (many > 256) throw new Error(`${id} has ${many} pictures, a phone may take only 256 at once`); }
   const list = [...new Set(built.flatMap(({ faces }) => faces.map((f) => f.tile)))].sort((a, b) => a - b), layers = new Map(list.map((id, i) => [id, i]));
   console.log(`buildings.webp: ${list.length} pictures, ${await sheet("buildings.webp", list)} bytes`);
   for (const one of built) { const { data, heads } = pack([one], (id) => layers.get(id)); writeFileSync(`${OUT}/${one.id}.bin`, data); console.log(`${one.id}.bin: ${data.length} bytes, ${heads[0].size.join(" x ")}`); }

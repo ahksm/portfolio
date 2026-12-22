@@ -17,8 +17,9 @@
 //   stands: { en, ru }, a few words why
 //   position is a plain float attribute, so THREE.Raycaster works on it (cheaper: test a sphere of userData.radius).
 //
-// The light is baked in: no lamps are needed, none have an effect. Every mesh has its own material (the same program and
-// the same texture), and these uniforms are the whole of its look; change them at any time:
+// The light is baked in: no lamps are needed, none have an effect. Every mesh has its own material (one program for all; a
+// texture for each house, one for the ores, one for the items), and these uniforms are the whole of its look; change them
+// at any time:
 //   const u = mesh.material.uniforms;
 //   u.uLight.value   THREE.Color, white: multiplies the daylight. Colour of the section, or (0.8, 0.85, 1) for a cold shade
 //   u.uNight.value   0..1, how far daylight is gone. Lit windows, lanterns and the gems of ores keep their own light and
@@ -47,7 +48,7 @@ async function ask(name) {
   throw new Error(`stage: no ${name}`);
 }
 
-// ---------- The pictures: one layer of an array texture for every tile of 16 x 16 ----------
+// ---------- The pictures: tiles of 16 x 16 ----------
 
 const PX = 16;
 async function readTiles(name) {
@@ -66,16 +67,30 @@ async function readTiles(name) {
     // What is cut out gets the colour of the rest, so that the small sizes of the picture have no dark rims.
     if (n && n < PX * PX) for (let k = to; k < to + PX * PX * 4; k += 4) if (out[k + 3] < 128) { out[k] = r / n; out[k + 1] = g / n; out[k + 2] = b / n; out[k + 3] = 0; }
   }
-  const texture = new THREE.DataArrayTexture(out, PX, PX, count);
-  texture.format = THREE.RGBAFormat;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping; // a wall is one face however many blocks it has
-  texture.magFilter = THREE.LinearFilter; // the shader keeps the pixels crisp and their edges smooth
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-  return texture;
+  return out;
+}
+
+// One layer of an array texture for every tile that these shapes use. A graphics card may refuse more than 256 layers, all
+// the houses together have more: so every house has a texture of its own.
+function texture(all, geometries) {
+  const places = new Map();
+  for (const { attributes: { aTile } } of geometries) for (let v = 0; v < aTile.count; v += 1) {
+    const tile = aTile.getZ(v);
+    if (!places.has(tile)) places.set(tile, places.size);
+    aTile.setZ(v, places.get(tile));
+  }
+  const some = new Uint8Array(places.size * PX * PX * 4);
+  for (const [from, to] of places) some.set(all.subarray(from * PX * PX * 4, (from + 1) * PX * PX * 4), to * PX * PX * 4);
+  const map = new THREE.DataArrayTexture(some, PX, PX, places.size);
+  map.format = THREE.RGBAFormat;
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; // a wall is one face however many blocks it has
+  map.magFilter = THREE.LinearFilter; // the shader keeps the pixels crisp and their edges smooth
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+  return map;
 }
 
 const VERTEX = /* glsl */`
@@ -117,7 +132,8 @@ void main() {
   vec3 own = t.rgb * vLook.rgb;
   float lamp = vLight.y * vLight.y;
   vec3 day = own * vLight.x * uLight;
-  vec3 night = own * (vLight.x * uLight * vec3(0.075, 0.095, 0.17) + lamp * vec3(1.15, 0.66, 0.3));
+  vec3 night = own * (vLight.x * uLight * vec3(0.075, 0.095, 0.17) + lamp * vec3(1.15, 0.66, 0.3))
+    + vLight.x * vLight.x * uLight * vec3(0.008, 0.009, 0.018); // or the dark roofs would be lost in a dark sky
   vec3 lit = own * mix(vec3(1.06), vec3(1.7, 1.28, 0.86), uNight);
   vec3 c = mix(mix(day, night, uNight), lit, vLook.a);
   gl_FragColor = vec4(mix(c, uPale, uFar), 1.0);
@@ -230,18 +246,31 @@ const pickOf = (all, names) => { for (const name of names) if (!all.includes(nam
 
 export async function loadBuildings(names = BUILDINGS) {
   pickOf(BUILDINGS, names);
-  const map = await once("buildings.webp", () => readTiles("buildings"));
-  const made = await Promise.all(names.map(async (name) => [name, build("building", (await once(name, () => readShapes(name)))[0], map, { en: name, ru: name })]));
+  const made = await Promise.all(names.map(async (name) => {
+    const { one, map } = await once(name, async () => {
+      const [all, [one]] = await Promise.all([once("buildings.webp", () => readTiles("buildings")), readShapes(name)]);
+      return { one, map: texture(all, [one.geometry]) };
+    });
+    return [name, build("building", one, map, { en: name, ru: name })];
+  }));
   return Object.fromEntries(made);
 }
+const things = (name) => once(name, async () => {
+  const [all, shapes] = await Promise.all([once("things.webp", () => readTiles("things")), readShapes(name)]);
+  return { shapes, map: texture(all, shapes.map((one) => one.geometry)) };
+});
 export async function loadOres() {
-  const [map, shapes] = await Promise.all([once("things.webp", () => readTiles("things")), once("ores", () => readShapes("ores"))]);
+  const { shapes, map } = await things("ores");
   return shapes.map((one, i) => { const mesh = build("ore", one, map, ORES[i].name); mesh.userData.skill = i; return mesh; });
 }
 export async function loadItems(names = Object.keys(ITEMS)) {
   pickOf(Object.keys(ITEMS), names);
-  const [map, shapes] = await Promise.all([once("things.webp", () => readTiles("things")), once("items", () => readShapes("items"))]);
-  return Object.fromEntries(names.map((name) => { const mesh = build("item", shapes.find(({ head }) => head.id === name), map, ITEMS[name].name); Object.assign(mesh.userData, { skill: ITEMS[name].skill, stands: ITEMS[name].stands }); return [name, mesh]; }));
+  const { shapes, map } = await things("items");
+  return Object.fromEntries(names.map((name) => {
+    const { name: called, skill, stands } = ITEMS[name], mesh = build("item", shapes.find(({ head }) => head.id === name), map, called);
+    Object.assign(mesh.userData, { skill, stands });
+    return [name, mesh];
+  }));
 }
 // One more of the same: the geometry and the picture are shared, the look is its own.
 export function another(mesh) {

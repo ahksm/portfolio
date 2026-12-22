@@ -185,7 +185,7 @@ function build(kind, { head, geometry }, map, name) {
 // ---------- What there is ----------
 
 // The houses of the projects on the island; those of invitebloom is built only for the stage (it has none there).
-export const BUILDINGS = [];
+export const BUILDINGS = ["sorevis", "ayalito", "genesis", "anilay", "montix", "ironlab", "smari", "invitebloom", "kartext"];
 export const ORES = [];
 export const ITEMS = {};
 
@@ -208,8 +208,8 @@ export async function loadItems(names = Object.keys(ITEMS)) {
 }
 // One more of the same: the geometry and the picture are shared, the look is its own.
 export function another(mesh) {
-  const twin = new THREE.Mesh(mesh.geometry, mesh.material.clone());
-  twin.material.uniforms.uMap.value = mesh.material.uniforms.uMap.value; // clone() would copy the picture too
+  const { uMap, uTall, ...look } = mesh.material.uniforms, twin = new THREE.Mesh(mesh.geometry, paint(uMap.value, uTall.value));
+  for (const [name, { value }] of Object.entries(look)) if (value.isColor) twin.material.uniforms[name].value.copy(value); else twin.material.uniforms[name].value = value;
   twin.name = mesh.name; twin.userData = { ...mesh.userData };
   return twin;
 }

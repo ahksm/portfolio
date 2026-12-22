@@ -143,7 +143,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
 
   // ---- The picture. Skins made by code share its free rows at the bottom. ----
   const sheet = document.createElement("canvas");
-  sheet.width = packed.width; sheet.height = packed.height + 64;
+  sheet.width = packed.width; sheet.height = packed.height + 320; // also for the clothes of other visitors and what they hold (src/features/multi.js)
   sheet.getContext("2d", { willReadFrequently: true }).drawImage(packed, 0, 0);
   const texture = new THREE.CanvasTexture(sheet);
   texture.colorSpace = THREE.SRGBColorSpace;

@@ -30,7 +30,7 @@ const TEXT = {
 };
 const NEAR = 48; // blocks: with nobody that near, a position a second is enough
 const BODY = 48, TAG = 64; // blocks: a body is drawn this far, its name a little further
-const HANDS = 18; // blocks: what they hold is drawn this far, an item is many small boxes
+const HANDS = 18, FEW = 12; // blocks: what they hold is drawn this far, an item is many small boxes; half as far with more others than that
 const HEAD = 2.1; // blocks over the feet for the name
 const SAYS = 6000; // ms a chat line stays over the head
 const TALK = 40000; // ms after somebody's line in which plain words are meant for people, not for the allay
@@ -258,7 +258,7 @@ export function multi(game) {
       body.is.glide = (body.is.glide ?? 0) + ((flags & GLIDE ? 1 : 0) - (body.is.glide ?? 0)) * Math.min(1, delta * 6);
       body.tilt = Math.PI / 2 - spot.pitch;
       body.is.hold = one.held ? 1 : 0;
-      if (one.held) one.held.hidden = body.distance > HANDS;
+      if (one.held) one.held.hidden = body.distance > (others.size > FEW ? HANDS / 2 : HANDS);
       if (one.strike >= 0 && (one.strike += delta / 0.3) >= 1) one.strike = -1;
       body.is.swing = Math.max(0, one.strike);
       one.wave = Math.max(0, one.wave - delta);

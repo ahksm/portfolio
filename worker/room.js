@@ -38,12 +38,12 @@ export const ROOM = {
   look: 60000, // ms between two looks of the alarm for such sockets, while there are two or more people
   lobby: 20000, // ms the invitation to a shared round stands
   line: 160, // characters of a chat line; the rest is cut
-  daily: 1200000, // incoming messages a UTC day: 60,000 requests, 60 % of the free share; the owner's model needs the rest
+  daily: 1200000, // incoming messages a UTC day: 60,000 requests, 60 % of the free share; the owner's model needs the rest. Each room counts its own
   memory: 0.125, // GB an awake object is billed for
   wake: 10 // seconds an object stays awake after the last thing it has done
 };
-// How long a round may last after its start, in ms; more: a higher result is better (as in worker/players.js).
-export const ROUNDS = { tntrun: { most: 240000 }, parkour: { most: 600000 }, dropper: { most: 360000 }, range: { most: 45000, more: true } };
+// How long a round may last after its start, in ms (the range takes 33 s, on a slow phone twice that); more: a higher result is better (as in worker/players.js).
+export const ROUNDS = { tntrun: { most: 240000 }, parkour: { most: 600000 }, dropper: { most: 360000 }, range: { most: 80000, more: true } };
 export const EMOTES = ["wave"];
 const COUNTDOWN = 60; // ticks of the countdown on the pages before a round's clock runs (src/features/rounds.js, tntrun.js, range.js)
 const SLACK = 60; // ticks a page's clock may differ from the room's: more, and the room's counts (a menu stops the page's)

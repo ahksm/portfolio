@@ -1563,7 +1563,7 @@ const tests = {
       const home = await call(env, open(await link(env, "home", {}, { days: 30 }))), menu = await home.text();
       assert.equal(home.status, 200); assert.match(menu, /в галерее 2, 18\+ 1, скрыто 1/);
       const links = Object.fromEntries([...menu.matchAll(/href="(https:\/\/akasymov\.com\/admin\/([a-z]+)\?[^"]+)"/g)].map(([, href, action]) => [action, href.replace(/&amp;/g, "&")]));
-      assert.deepEqual(Object.keys(links).sort(), ["builds", "music", "nicks", "pictures", "players", "suggestions"]);
+      assert.deepEqual(Object.keys(links).sort(), ["builds", "music", "nicks", "pictures", "players", "room", "suggestions"]);
       for (const href of Object.values(links)) assert.equal((await call(env, open(href))).status, 200, href);
       const rowsOf = (html) => [...html.matchAll(/<div class="card build" id="b(\d+)">/g)].map(([, id]) => Number(id));
       const [status, html] = await page(await call(env, open(links.builds)));

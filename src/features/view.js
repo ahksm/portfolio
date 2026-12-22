@@ -262,7 +262,7 @@ const LOOKS = [
 /** The skin of the n-th look, painted when it is first asked for. */
 export function dress(entities, n) {
   const i = n % LOOKS.length, name = i ? `visitor ${i}` : "visitor";
-  if (!entities.places[name]) entities.paint(name, 64, 64, (context) => drawSkin(context, { ...COLOURS, ...LOOKS[i] }));
+  try { if (!entities.places[name]) entities.paint(name, 64, 64, (context) => drawSkin(context, { ...COLOURS, ...LOOKS[i] })); } catch { return "visitor"; } // no room left in the picture of the skins
   return name;
 }
 function drawSkin(context, colours) {

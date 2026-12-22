@@ -24,6 +24,7 @@ const TEXT = {
   go: { en: "Go!", ru: "Вперёд!" },
   ready: { en: "Everybody starts together", ru: "Все стартуют вместе" },
   results: { en: "%g: results", ru: "%g: итоги" },
+  nobody: { en: "nobody finished", ru: "никто не дошёл до конца" },
   again: { en: "Once more", ru: "Ещё раз" },
   you: { en: "you", ru: "вы" },
   how: {
@@ -69,6 +70,8 @@ export function rounds(game) {
     const warp = game.travel?.warps.find((w) => w.id === id);
     if (warp && game.games.running?.def.id !== id && Math.hypot(player.pos.x - warp.feet[0], player.pos.y - warp.feet[1], player.pos.z - warp.feet[2]) > HERE) game.travel.to(id); // to the start, where the others wait
   }
+  // Whoever has given a race up has no place; in TNT Run everybody falls, one after another.
+  const placed = (id, how) => how === "won" || how === "done" || (id === "tntrun" && how !== "left");
   const call = (id) => { if (lobbies.get(id)?.phase === "lobby") join(id); else open(id); };
   // Places for the runners of a race around its start, each their own: the same list on every page. fits(x, z): what the
   // game allows as a start.
@@ -211,7 +214,7 @@ export function rounds(game) {
     if (mine?.game === id) mine = null;
     if (id === "tntrun") game.tntrun?.watch(false);
     if (lobby?.ids.includes(multi.me) || rows.some((row) => row[1] === multi.me)) { const from = Math.max(performance.now(), ended + TITLE); results = { id, rows, from, until: from + BOARD }; }
-    const line = rows.slice(0, 3).map(([place, them, nick, mask]) => `${place}. ${nameIn(them, nick, mask)}`).join(", ");
+    const line = rows.filter((row) => placed(id, row[4])).slice(0, 3).map(([place, them, nick, mask]) => `${place}. ${nameIn(them, nick, mask)}`).join(", ") || pick(TEXT.nobody);
     gui.chat(span(`${fill(TEXT.results, { "%g": pick(name(id)) })}: ${line}`, "gold"));
     draw();
   });
@@ -265,7 +268,7 @@ export function rounds(game) {
       for (const [place, them, nick, mask, how, ticks, result] of rows.filter((row, i) => i < ROWS || row[1] === multi.me)) {
         const value = id === "range" ? (result === null ? "—" : fill(TEXT.points, { "%n": result })) : how === "done" || how === "won" || (id === "tntrun" && ticks) ? clock(ticks) : "—";
         const row = el("p", them === multi.me ? "me" : "");
-        row.append(el("span", "place", `${place}.`), el("span", "who", nameIn(them, nick, mask)), el("span", "how", pick(TEXT.how[how] ?? TEXT.how.out)), el("span", "value", value));
+        row.append(el("span", "place", placed(id, how) ? `${place}.` : ""), el("span", "who", nameIn(them, nick, mask)), el("span", "how", pick(TEXT.how[how] ?? TEXT.how.out)), el("span", "value", value));
         table.append(row);
       }
       const foot = el("div", "buttons");

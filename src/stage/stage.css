@@ -196,7 +196,7 @@
   .st-items .st-more::after { content: "+"; margin-left: 10px; font-weight: 400; }
   .st-items .st-more[aria-expanded="true"]::after { content: "×"; }
   .st-items ol { display: none; order: -1; margin-bottom: 8px; padding: 10px 16px 10px 32px; background: var(--st-paper); box-shadow: 0 16px 40px -20px rgb(0 20 40 / .5); }
-  .st-items.open ol { display: block; }
+  .st-items.unfolded ol { display: block; }
   .st-items li button { padding: 8px 0; font-size: 15px; }
   .st-contact { transform: none; width: auto; left: 16px !important; right: 16px !important; }
   .st-contact.left { top: 58px; }

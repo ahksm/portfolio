@@ -162,7 +162,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (!next) { if (!section) throw new Error(`no section ${id}`); onPage(id, true); return; }
     if (!section) { section = next.module; recolour(section); blendInto(live, dayRead, nightRead, 0); mixed = 1; } else { recolour(next.module); section = next.module; dress(); }
     made = next.made; leaving = leaving.filter((one) => one.made !== made); if (made.group) world.add(made.group); root.dataset.section = id;
-    input.feel(made.feel); input.jump(place ?? (made.feel?.snap || made.feel?.drift === 0 ? 0 : stage.view.narrow ? -0.16 : 0.06)); from = input.turn.aim; named = false; // it drifts to the front while one looks
+    input.feel(made.feel); input.jump(place ?? made.feel?.start ?? (made.feel?.snap || made.feel?.drift === 0 ? 0 : -0.16)); from = input.turn.aim; named = false; // it drifts to the front while one looks
     words.show(id, section.words(stage), (i) => { wake(); if (made.current === i) made.openCurrent(i); else { made.go(i); telling = true; } }, made.nodes);
     made.size?.();
     if (entrance) return;

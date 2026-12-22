@@ -46,7 +46,7 @@ export default {
     }
 
     return {
-      group: helix.group, slots: count, feel: { rest: true, touch: 0.6 },
+      group: helix.group, slots: count, feel: { rest: true, touch: 0.6, start: view.narrow ? -0.16 : 0.06 }, // so that the first card is whole at once, above the lower edge
       ready: Promise.all(cards.slice(0, 4).map(({ card }) => card.loaded)),
       enter() { target = 1; setTimeout(bringHouses, stage.first ? 900 : 200); },
       leave() { target = 0; },

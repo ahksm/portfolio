@@ -32,7 +32,9 @@ void main() {
     colour = sum / weight;
   }
   // Mist of the background's own colour at both edges, so that the small words there can be read over whatever passes.
-  colour = mix(colour, from.y > 0.0 ? uTop : uFoot, uVeil.x * smoothstep(uVeil.y, 0.96, abs(from.y) * 2.0));
+  // In a dark world it is thicker: a pale card shines through mist of night far more than a dark one through snow.
+  vec3 mist = from.y > 0.0 ? uTop : uFoot; float night = 1.0 - smoothstep(0.1, 0.5, mist.g);
+  colour = mix(colour, mist, min(uVeil.x * (1.0 + 0.5 * night), 0.94) * smoothstep(uVeil.y, 0.96 - 0.06 * night, abs(from.y) * 2.0));
   if (uOpen < 1.0) { // the field of the loader leaves in squares, from the middle outwards
     vec2 cell = floor(gl_FragCoord.xy / uCell), middle = floor(uSize * 0.5 / uCell);
     float far = length((cell - middle) * uCell) / length(uSize * 0.5), edge = uOpen * 1.5 - far - hash(cell) * 0.42;

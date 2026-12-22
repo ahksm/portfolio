@@ -5,18 +5,21 @@
 // plot can be touched.
 // As in the game: doors, gates, trapdoors and levers open with the right button (sneak to build against them), fences,
 // panes and walls join, stairs turn round corners, two slabs make a block, a bed and a door take two blocks, a new block
-// takes the place of grass and water. Water and lava stay where they are put; the left button takes them away.
+// takes the place of grass and water, flowers want earth, torches a wall or a floor, and what loses its hold falls (src/placing.js).
+// Water and lava stay where they are put; the left button takes them away.
 // Changes can be undone (Ctrl+Z, Ctrl+Y, or the buttons), the plot cleared, an AI build started from or asked to change:
 // what was done by hand stays on top of the AI's new answer. The plot outlives a reload, and can be saved to the gallery
 // (worker/builds.js, POST /api/builds/hand) under a title; the owner watches those as he watches AI builds.
 // Blocks go through game.builder.put(), so the world draws again only the parts it touches (world.change()).
-// The list of the 8000 kinds of blocks for this comes only when somebody is near the plot (assets/imported/hand.json,
+// The list of the 12000 kinds of blocks for this comes only when somebody is near the plot (assets/imported/hand.json,
 // world.extend()), and each kind is made ready when it is first put or shown: all of them at once took 8 s and 90 MB.
 //   game.creative: { active, ready, begun, wants ("hand" or "ai": what stands here could be saved), kept (it has been), wiped (the last thing done was to clear the plot), toGallery(then), blocksReady(), press(button), takes(x, y, z), start(), inventory(), load(build), restore(), undo(), redo(), clear(), saveAs(title) }
 import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
 import { BUILDS } from "../places.js";
-import { BLOCKS, FIRST, FURNITURE_NAMES as FURNITURE, HEADS, NAMES, TABS, TAB_ICONS, WALLED, search } from "../creative.js";
+import { BACK, LEFT, STEP, placing } from "../placing.js";
+import { ALLOWED, BLOCKS, FIRST, HEADS, NAMES, TABS, TAB_ICONS, WALLED, called } from "../creative.js";
+import { find } from "../find.js";
 import { CELLS, cellOf, filled, pack, placeOf, unpack } from "../handmade.js";
 import { tooltip } from "../tooltip.js";
 import { call, who } from "../who.js";
@@ -34,6 +37,7 @@ const TEXT = {
   },
   found: { en: "Search", ru: "Поиск" }, wait: { en: "The blocks are loading…", ru: "Блоки загружаются…" },
   none: { en: "Nothing found", ru: "Ничего не нашлось" },
+  grows: { en: "It grows on: %s", ru: "Растёт на блоке: %s" }, wet: { en: "It lives in water", ru: "Растёт только в воде" }, room: { en: "A painting needs a wall of its size: %s", ru: "Картине нужна стена её размера: %s" }, hold: { en: "Nothing to hold on to here", ru: "Здесь не на чем держаться" },
   noRoom: { en: "No room for it here", ru: "Здесь не помещается" },
   undo: { en: "Undo", ru: "Отменить" }, redo: { en: "Redo", ru: "Вернуть" }, clear: { en: "Clear", ru: "Очистить" },
   ai: { en: "AI builder", ru: "ИИ-строитель" }, gallery: { en: "To the gallery", ru: "В галерею" }, save: { en: "Save", ru: "Сохранить" }, done: { en: "Done", ru: "Готово" },
@@ -54,22 +58,11 @@ const KEY = "voxelHand", KEEP = 30 * 24 * 3600e3; // the plot as the visitor lef
 const REPEAT = 0.22, HOLD = 0.35; // seconds: a held button acts again, a finger that stays breaks
 const UNDO = 100; // steps
 const NEAR = 64; // blocks from the middle of the plot: the blocks for building by hand are loaded from here on
-const PAINT = 7; // ms of a frame for the pictures in the inventory, so that opening it is no stutter
 const REACH = 5, TOUCH_REACH = 12; // as far as the outline goes (src/interact.js); a finger points from further away
-const DIRS = [["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]];
-const BACK = { north: "south", south: "north", east: "west", west: "east" };
-const STEP = Object.fromEntries(DIRS.map(([side, dx, dz]) => [side, [dx, dz]]));
-const COUNTER = { north: "west", west: "south", south: "east", east: "north" }; // a quarter turn against the clock
-const FAMILY = (name) => (/_stairs$/.test(name) ? "stairs" : /(^|_)fence$/.test(name) ? "fence" : /(^|_)pane$|_bars$/.test(name) ? "pane" : /_wall$/.test(name) && !/^wa_/.test(name) ? "wall" : null);
-const LOOKING = /_stairs$|_door$|_trapdoor$|fence_gate$/; // these face where one looks; the rest face whoever puts them
-const POINTING = /end_rod$|_bud$|amethyst_cluster$|lightning_rod$/; // these point away from the face they are put on
-const FACED = /_button$|^lever$|^grindstone$/; // on a floor, a wall or a ceiling; on a wall turned away from it
-const CLINGING = /^(vine|glow_lichen|sculk_vein|resin_clump|ladder)$/; // these hang on the side they are put on
-const OPENS = /(_door|_trapdoor|_fence_gate)$|^lever$/;
 const FLUID = /^(water|lava)$/;
 // A new block takes the place of these, as in the game.
-const GIVES_WAY = /^(short_grass|tall_grass|fern|large_fern|bush|short_dry_grass|tall_dry_grass|dead_bush|leaf_litter|snow|water|lava|fire|soul_fire|vine|glow_lichen|seagrass|crimson_roots|warped_roots|nether_sprouts|hanging_roots)$/;
-const TALL = /^(tall_grass|large_fern|tall_dry_grass|sunflower|lilac|rose_bush|peony|pitcher_plant)$/;
+const GIVES_WAY = /^(short_grass|tall_grass|fern|large_fern|bush|short_dry_grass|tall_dry_grass|dead_bush|leaf_litter|snow|water|lava|fire|soul_fire|vine|glow_lichen|resin_clump|red_shrub|seagrass|crimson_roots|warped_roots|nether_sprouts|hanging_roots)$/;
+const TALL = /^(small_dripleaf|tall_grass|large_fern|tall_dry_grass|sunflower|lilac|rose_bush|peony|pitcher_plant)$/;
 const FEET = Object.fromEntries(Object.entries(HEADS).map(([foot, head]) => [head, foot])); // the head of a bed -> its foot
 const KNOWN = new Map(BLOCKS.map((one) => [one.name, one])), blockOf = (name) => KNOWN.get(name);
 
@@ -87,13 +80,14 @@ export function creative(game) {
   const stateAt = (at) => world.stateName(world.stateAt(...at));
 
   // ---------- The blocks for building by hand: loaded when wanted ----------
-  let loading = null, ready = false, kinds = [], flat = {}; // kinds: the states that come; flat: name -> its own picture
+  let loading = null, ready = false, kinds = []; // kinds: the states that come
   function blocksReady() {
-    loading ??= fetch("./assets/imported/hand.json").then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`hand.json: ${answer.status}`)))).then((hand) => {
-      world.extend(hand);
-      kinds = Object.keys(hand.states); flat = hand.icons;
-      ways = null; icons.clear(); ready = true;
-      if (active) gui.refreshHotbar();
+    loading ??= fetch("./assets/imported/hand.json").then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`hand.json: ${answer.status}`)))).then(async (hand) => {
+      await world.extend(hand);
+      game.models.know(hand); called(hand.names);
+      kinds = Object.keys(hand.states);
+      ways = null; ready = true;
+      if (active) { gui.refreshHotbar(); game.emit("slot", game.held()); }
       if (gui.screen === "blocks") refill?.();
       game.emit("hand blocks");
     }).catch((error) => { console.warn(error.message); window.setTimeout(() => { loading = null; }, 10000); }); // asked again later
@@ -101,15 +95,16 @@ export function creative(game) {
   }
 
   // ---------- The states the world knows for each block ----------
+  // The plot's own come first: the island has some of them otherwise (a sprout of wheat, a burning furnace, an open barrel).
   let ways = null; // name -> [{ state, props }]
   function waysOf(name) {
     if (!ways) {
       ways = new Map();
-      for (const state of new Set([...Object.keys(world.needs), ...kinds])) {
+      for (const state of new Set([...kinds, ...Object.keys(world.needs)])) {
         const name = nameOf(state);
-        if (!NAMES.has(name) && !Object.values(WALLED).includes(name) && !FEET[name]) continue;
+        if (!ALLOWED.has(name)) continue;
         if (!ways.has(name)) ways.set(name, []);
-        ways.get(name).push({ state, props: propsOf(state) });
+        ways.get(name)[state === name ? "unshift" : "push"]({ state, props: propsOf(state) }); // the plain one first: it is taken when nothing else is asked for
       }
     }
     return ways.get(name) ?? [];
@@ -124,96 +119,23 @@ export function creative(game) {
     return best?.state ?? (world.knows(name) ? name : null);
   }
 
-  // ---------- Icons: the block's own faces, drawn from above a corner as the game's inventory draws them ----------
-  const icons = new Map(), tiles = new Map();
-  function tile(layer, tint, shade) {
-    const key = `${layer}|${tint}|${shade}`;
-    if (tiles.has(key)) return tiles.get(key);
-    const data = world.texture.image.data, size = 16 * 16 * 4, pixels = new ImageData(16, 16);
-    for (let i = 0; i < size; i += 4) for (let k = 0; k < 3; k += 1) pixels.data[i + k] = data[layer * size + i + k] * (tint[k] / 255) * shade;
-    for (let i = 3; i < size; i += 4) pixels.data[i] = data[layer * size + i];
-    const canvas = Object.assign(document.createElement("canvas"), { width: 16, height: 16 });
-    canvas.getContext("2d").putImageData(pixels, 0, 0);
-    tiles.set(key, canvas);
-    return canvas;
-  }
-  const iconState = (name, facing = /_stairs$/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
-  function quadsOf(name, state) {
-    const quads = [], pieces = [[world.shape(state), 0]];
-    if (HEADS[name]) pieces.push([world.shape(choose(HEADS[name], { facing: "south" })), -1]); // a bed whole
-    for (const [shape, dz] of pieces) for (const { geometry } of shape) {
-      const { position: p, uv, aTex: tex, aTint: tint, normal: n } = geometry.attributes;
-      for (let q = 0; q < p.count / 4; q += 1) {
-        const v = [0, 1, 2, 3].map((k) => [p.array[(q * 4 + k) * 3], p.array[(q * 4 + k) * 3 + 1], p.array[(q * 4 + k) * 3 + 2] + dz]);
-        const t = [0, 1, 2, 3].map((k) => [uv.array[(q * 4 + k) * 2] * 16, uv.array[(q * 4 + k) * 2 + 1] * 16]);
-        const normal = [n.array[q * 16] / 127, n.array[q * 16 + 1] / 127, n.array[q * 16 + 2] / 127];
-        quads.push({ v, t, layer: tex.array[q * 16], tint: [tint.array[q * 16], tint.array[q * 16 + 1], tint.array[q * 16 + 2]], normal });
-      }
-    }
-    return quads;
-  }
-  function icon(name) {
-    if (icons.has(name)) return icons.get(name);
-    if (flat[name]) { const url = `${game.textures}/${flat[name]}.png`; icons.set(name, url); return url; } // as the game shows a door or a bell
-    const state = iconState(name);
-    if (!state || !world.knows(state)) return null; // its kind comes with the blocks for building by hand
-    const S = 48, canvas = Object.assign(document.createElement("canvas"), { width: S, height: S }), ctx = canvas.getContext("2d");
-    ctx.imageSmoothingEnabled = false;
-    const seen = ({ normal: [x, y, z] }) => x + y + z > -1e-3; // from above the south-east corner
-    let quads = [];
-    try {
-      quads = quadsOf(name, state);
-      // A thing that stands with its edge to that corner (a folding screen) is shown from another side.
-      const shows = (list) => list.filter(seen).reduce((sum, { v: [a, b, , d], normal: [x, y, z] }) => sum + Math.hypot(...a.map((c, i) => b[i] - c)) * Math.hypot(...a.map((c, i) => d[i] - c)) * (x + y + z), 0);
-      const side = FURNITURE.has(name) ? quadsOf(name, iconState(name, "east")) : null;
-      if (side && shows(side) > shows(quads) * 1.5) quads = side;
-    } catch (error) { console.warn("icon:", name, error.message); }
-    // Plants are two crossed pictures: shown flat, as the game shows them.
-    if (quads.length && quads.every(({ normal: [x, , z] }) => Math.abs(x) > 0.3 && Math.abs(z) > 0.3)) ctx.drawImage(tile(quads[0].layer, quads[0].tint, 1), 4, 4, S - 8, S - 8);
-    else {
-      // A whole block fills the slot; what is larger is shown smaller, and small things somewhat larger.
-      const all = quads.flatMap(({ v }) => v), flatX = all.map(([x, , z]) => (x - z) * 0.866), flatY = all.map(([x, y, z]) => (x + z) * 0.5 - y);
-      const [x0, x1, y0, y1] = [Math.min(...flatX), Math.max(...flatX), Math.min(...flatY), Math.max(...flatY)];
-      const k = Math.min(S * 0.47 * 1.5, (S * 0.94) / Math.max(x1 - x0, y1 - y0, 0.01)), X = ([x, , z]) => S / 2 + ((x - z) * 0.866 - (x0 + x1) / 2) * k, Y = ([x, y, z]) => S / 2 + ((x + z) * 0.5 - y - (y0 + y1) / 2) * k;
-      const inSight = quads.filter(seen).sort((a, b) => a.v.reduce((s, [x, y, z]) => s + x + y + z, 0) - b.v.reduce((s, [x, y, z]) => s + x + y + z, 0));
-      for (const { v, t, layer, tint, normal } of inSight) {
-        const [a, b, , d] = [0, 1, 2, 3], du1 = [t[b][0] - t[a][0], t[b][1] - t[a][1]], du3 = [t[d][0] - t[a][0], t[d][1] - t[a][1]];
-        const det = du1[0] * du3[1] - du3[0] * du1[1];
-        if (Math.abs(det) < 1e-6) continue;
-        const s0 = [X(v[a]), Y(v[a])], s1 = [X(v[b]) - s0[0], Y(v[b]) - s0[1]], s3 = [X(v[d]) - s0[0], Y(v[d]) - s0[1]];
-        const i00 = du3[1] / det, i01 = -du3[0] / det, i10 = -du1[1] / det, i11 = du1[0] / det;
-        const m00 = s1[0] * i00 + s3[0] * i10, m01 = s1[0] * i01 + s3[0] * i11, m10 = s1[1] * i00 + s3[1] * i10, m11 = s1[1] * i01 + s3[1] * i11;
-        const shade = normal[1] > 0.5 ? 1 : normal[1] < -0.5 ? 0.5 : Math.abs(normal[2]) > Math.abs(normal[0]) ? 0.8 : 0.62;
-        ctx.save();
-        ctx.beginPath(); v.forEach((point, i) => (i ? ctx.lineTo(X(point), Y(point)) : ctx.moveTo(X(point), Y(point)))); ctx.closePath(); ctx.clip();
-        ctx.setTransform(m00, m10, m01, m11, s0[0] - m00 * t[a][0] - m01 * t[a][1], s0[1] - m10 * t[a][0] - m11 * t[a][1]);
-        ctx.drawImage(tile(layer, tint, shade), 0, 0);
-        ctx.restore();
-      }
-    }
-    const url = canvas.toDataURL();
-    icons.set(name, url);
-    return url;
-  }
-  const paintIcon = (node, name) => { const url = name && icon(name); Object.assign(node.style, { backgroundImage: url ? `url(${url})` : "", backgroundSize: "100% auto", backgroundPosition: "0 0", imageRendering: "pixelated" }); }; // a picture that moves is a strip: its first frame
-  // The pictures of a page of the inventory, a few milliseconds of them a frame.
-  const waiting = new Map(); // node -> name
-  let painting = 0;
-  function paintSoon(node, name) { waiting.set(node, name); painting ||= requestAnimationFrame(paintSome); }
-  function paintSome() {
-    const start = performance.now();
-    for (const [node, name] of waiting) { waiting.delete(node); if (node.isConnected) paintIcon(node, name); if (performance.now() - start > PAINT) break; }
-    painting = waiting.size ? requestAnimationFrame(paintSome) : 0;
+  // ---------- Pictures in the slots: src/items.js draws them as the game does ----------
+  const iconState = (name, facing = /_stairs$|^byobu_/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", orientation: "south_up", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
+  // node: the picture of a slot; it keeps the name, so that a picture that comes late does not land on another block.
+  function paintIcon(node, name) {
+    const show = (url) => { if (node.dataset.shows === name) Object.assign(node.style, { backgroundImage: url ? `url(${url})` : "", backgroundSize: "100% 100%", imageRendering: game.models.flatOf(name) ? "pixelated" : "auto" }); };
+    node.dataset.shows = name ?? "";
+    show(name && ready ? game.models.icon(name, iconState(name), show) : null);
   }
 
   // ---------- The hotbar of blocks ----------
   const slots = FIRST.map((name) => {
-    const item = { block: name, hold: true, className: "block-slot", label: () => label(item.block), use: (at) => place(at), paint: (node) => paintIcon(node, item.block) };
+    const item = { block: name, hold: true, className: "block-slot", label: () => label(item.block), use: (at) => place(at), paint: (node) => paintIcon(node, item.block), state: () => (ready ? iconState(item.block) : null) };
     return item;
   });
   function setSlot(index, name) {
     slots[index].block = name;
-    if (active) { gui.refreshHotbar(index); if (index === game.slot) gui.showItemName(label(name)); }
+    if (active) { gui.refreshHotbar(index); if (index === game.slot) { gui.showItemName(label(name)); game.emit("slot", slots[index]); } }
   }
 
   // ---------- Changes, undone and done again ----------
@@ -263,43 +185,7 @@ export function creative(game) {
     }
     return null;
   }
-  const lookWay = () => { const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); return Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? "east" : "west") : fz > 0 ? "south" : "north"; };
-  function facingFor(name, normal) {
-    const look = lookWay(), away = normal[0] > 0 ? "east" : normal[0] < 0 ? "west" : normal[2] > 0 ? "south" : "north";
-    if (POINTING.test(name)) return normal[1] > 0 ? "up" : normal[1] < 0 ? "down" : away;
-    if ((FACED.test(name) || CLINGING.test(name) || Object.values(WALLED).includes(name)) && !normal[1]) return away;
-    return LOOKING.test(name) || FACED.test(name) ? look : BACK[look];
-  }
-  // A fence, pane or wall joins its own kind and whole blocks on its four sides; stairs turn round a corner, as in the game.
-  function joined(name, [X, Y, Z], props) {
-    const family = FAMILY(name), wish = { ...props };
-    if (family === "stairs") {
-      const beside = (side) => { const [dx, dz] = STEP[side], at = [X + dx, Y, Z + dz]; return /_stairs$/.test(world.nameAt(...at) ?? "") && (world.propsAt(...at).half ?? "bottom") === (props.half ?? "bottom") ? world.propsAt(...at).facing : null; };
-      const across = (facing) => facing && facing !== props.facing && facing !== BACK[props.facing];
-      const front = beside(props.facing), behind = beside(BACK[props.facing]);
-      wish.shape = "straight";
-      if (across(front) && beside(BACK[front]) !== props.facing) wish.shape = front === COUNTER[props.facing] ? "outer_left" : "outer_right";
-      else if (across(behind) && beside(behind) !== props.facing) wish.shape = behind === COUNTER[props.facing] ? "inner_left" : "inner_right";
-      return choose(name, wish);
-    }
-    for (const [side, dx, dz] of DIRS) {
-      const other = world.nameAt(X + dx, Y, Z + dz), theirs = other && FAMILY(other);
-      const kin = theirs && theirs !== "stairs" && (theirs === family || (family !== "fence" && theirs !== "fence")), gate = other && family !== "pane" && /fence_gate$/.test(other);
-      const on = Boolean(kin || gate || (other && world.opaqueAt(X + dx, Y, Z + dz)) || (family === "pane" && other && /glass/.test(other)));
-      wish[side] = family === "wall" ? (on ? "low" : "none") : String(on);
-    }
-    if (family === "wall") wish.up = "true";
-    return choose(name, wish);
-  }
-  // After a change, the fences, panes, walls and stairs beside it join it or let go.
-  function neighbours(list) {
-    for (const { at } of list.slice()) {
-      for (const [, dx, dz] of DIRS) {
-        const there = [at[0] + dx, at[1], at[2] + dz], name = world.nameAt(...there);
-        if (name && FAMILY(name) && cellAt(there) >= 0 && !list.some((one) => one.at.join() === there.join())) list.push({ at: there, rejoin: name });
-      }
-    }
-  }
+  const rules = placing({ world, choose, knows: (name) => NAMES.has(name) });
   // The other block of a door, a tall flower or a bed, if the one here has one: [x, y, z] or null.
   function partner(at) {
     const name = world.nameAt(...at), props = world.propsAt(...at);
@@ -309,15 +195,14 @@ export function creative(game) {
     }
     const way = HEADS[name] ? -1 : FEET[name] ? 1 : 0; // the head of a bed lies behind its foot
     if (!way || !STEP[props.facing]) return null;
-    const other = [at[0] + STEP[props.facing][0] * way, at[1], at[2] + STEP[props.facing][1] * way];
+    const other = [at[0] + STEP[props.facing][0] * way, at[1], at[2] + STEP[props.facing][2] * way];
     return world.nameAt(...other) === (HEADS[name] ?? FEET[name]) && cellAt(other) >= 0 ? other : null;
   }
-  // A door, a gate, a trapdoor or a lever moves, unless one sneaks.
+  // A door, a gate, a trapdoor or a lever moves, a statue takes another pose, unless one sneaks.
   function used(block) {
-    const at = [block.x, block.y, block.z], props = world.propsAt(...at);
-    if (!OPENS.test(block.name ?? "") || player.sneaking) return false;
-    const key = block.name === "lever" ? "powered" : "open", flip = String(props[key] !== "true"), both = [at, partner(at)].filter(Boolean);
-    const list = both.map((cell) => ({ at: cell, to: choose(block.name, { ...world.propsAt(...cell), [key]: flip }) })).filter(({ to }) => to);
+    const at = [block.x, block.y, block.z], turned = !player.sneaking && rules.switched(block.name ?? "", world.propsAt(...at));
+    if (!turned) return false;
+    const list = [at, partner(at)].filter(Boolean).map((cell) => ({ at: cell, to: choose(block.name, { ...turned, half: world.propsAt(...cell).half }) })).filter(({ to }) => to);
     if (!put(list).length) return false;
     audio.blockSound(block.name, "place", at, { volume: 0.6 });
     return true;
@@ -326,51 +211,53 @@ export function creative(game) {
   function place(screen, again = false) {
     const inHand = slots[game.slot]?.block;
     let block = aimed(screen);
-    if (inHand === "lily_pad") { const water = fluidOnTheWay(screen, block?.distance ?? reach()); if (water) block = { x: water[0], y: water[1], z: water[2], normal: [0, 1, 0], point: { y: water[1] + 0.5 } }; }
+    const water = /^(lily_pad|frogspawn)$/.test(inHand) && fluidOnTheWay(screen, block?.distance ?? reach()); // these lie on it
+    if (water) block = { x: water[0], y: water[1], z: water[2], normal: [0, 1, 0], point: { y: water[1] + 0.5 } };
     if (!block) return null;
     if (!again && used(block)) return "used";
     if (!inHand) return null;
     const { normal } = block, there = [block.x, block.y, block.z], next = there.map((v, i) => v + normal[i]);
     const slabThere = (at) => /_slab$/.test(inHand) && world.nameAt(...at) === inHand && world.propsAt(...at).type;
-    let at = GIVES_WAY.test(block.name ?? "") && block.name !== inHand ? there : next, state = null;
-    const name = WALLED[inHand] && !normal[1] && at !== there ? WALLED[inHand] : inHand;
-    const high = normal[1] < 0 || (!normal[1] && block.point.y - at[1] > 0), wish = {
-      facing: facingFor(name, normal), axis: normal[0] ? "x" : normal[2] ? "z" : "y",
-      half: high ? "top" : "bottom", type: high ? "top" : "bottom", open: "false", powered: "false", hinge: "left",
-      hanging: String(normal[1] < 0), face: normal[1] > 0 ? "floor" : normal[1] < 0 ? "ceiling" : "wall",
-      shape: /east|west/.test(lookWay()) ? "east_west" : "north_south"
-    };
-    // The second half of a slab: into the block one points at, or into the one beside it.
+    const givesWay = (at) => { const name = world.nameAt(...at); return !name || (GIVES_WAY.test(name) && name !== inHand && !(Number(world.propsAt(...at).layers) > 1)) || rules.vacant(inHand, at); };
+    let at = !water && givesWay(there) ? there : next, name = inHand, wish = null, state = null;
+    // The second half of a slab: into the block one points at, or into the one beside it. One more candle or petal the same
+    // way (snow grows from above only), a flower into its pot.
     if ((slabThere(there) === "bottom" && normal[1] > 0) || (slabThere(there) === "top" && normal[1] < 0)) at = there;
+    const potted = player.sneaking ? null : rules.into(inHand, block.name), oneMore = (at) => (player.sneaking || world.nameAt(...at) !== inHand ? null : rules.more(inHand, world.propsAt(...at)));
+    let more = inHand === "snow" && normal[1] < 1 ? null : oneMore(there);
+    if (potted || more) at = there; else if (at === next) more = oneMore(next);
     if (cellAt(at) < 0) { warn(TEXT.outside); return null; }
-    if (/^(bottom|top)$/.test(slabThere(at) || "")) state = choose(name, { type: "double" });
-    else if (world.nameAt(...at) && !(GIVES_WAY.test(world.nameAt(...at)) && world.nameAt(...at) !== inHand)) return null;
-    if (CLINGING.test(name) && name !== "ladder") { // on the side it is put on
-      const side = normal[1] > 0 ? "down" : normal[1] < 0 ? "up" : BACK[wish.facing];
-      if (!waysOf(name).some(({ props }) => props[side])) return null;
-      wish[side] = "true";
+    if (potted || more) state = more ?? choose(potted, { lit: "true" });
+    else if (/^(bottom|top)$/.test(slabThere(at) || "")) state = choose(name, { type: "double" });
+    else {
+      if (!givesWay(at)) return null;
+      const tall = waysOf(name).some(({ props }) => props.half === "upper"); // a door, a tall flower: two blocks, as a bed is
+      let why = "hold";
+      for (const [as, how] of rules.forms(name, { normal, point: block.point, at }, player)) {
+        if (tall) how.half = "lower";
+        const one = rules.joined(as, at, how), no = one ? rules.stands(as, at, propsOf(one)) : "hold";
+        if (!no) { [name, wish, state] = [as, how, one]; break; }
+        if (no !== "hold") why = no;
+      }
+      if (!state) { const size = why === "room" && /\d.\d$/.exec(label(block.name))?.[0]; warn(why === "hold" ? TEXT.hold : why === "water" ? TEXT.wet : size ? { en: TEXT.room.en.replace("%s", size), ru: TEXT.room.ru.replace("%s", size) } : { en: TEXT.grows.en.replace("%s", blockOf(why)?.en ?? why), ru: TEXT.grows.ru.replace("%s", blockOf(why)?.ru ?? why) }); return null; }
+      wish.tall = tall;
     }
-    state ??= FAMILY(name) ? joined(name, at, wish) : choose(name, wish);
-    if (!state) return null;
     const list = [{ at, to: state }], over = partner(at);
     if (over) list.push({ at: over, to: null }); // the other half of tall grass
-    // A door, a tall flower, a bed: two blocks.
-    const tall = waysOf(name).some(({ props }) => props.half === "upper");
-    if (tall || HEADS[name]) {
-      const [dx, dz] = tall ? [0, 0] : STEP[BACK[wish.facing]], other = [at[0] + dx, at[1] + (tall ? 1 : 0), at[2] + dz], taken = world.nameAt(...other);
-      if (cellAt(other) < 0 || (taken && !GIVES_WAY.test(taken))) { warn(TEXT.noRoom); return null; }
+    if (wish?.tall || (wish && HEADS[name])) {
+      const { tall } = wish, [dx, , dz] = tall ? [0, 0, 0] : STEP[BACK[wish.facing]], other = [at[0] + dx, at[1] + (tall ? 1 : 0), at[2] + dz];
+      if (cellAt(other) < 0 || !givesWay(other)) { warn(TEXT.noRoom); return null; }
       if (/_door$/.test(name)) { // two doors side by side open away from each other
-        const [lx, lz] = STEP[COUNTER[wish.facing]], [left, right] = [[at[0] + lx, at[1], at[2] + lz], [at[0] - lx, at[1], at[2] - lz]];
+        const [lx, , lz] = STEP[LEFT[wish.facing]], [left, right] = [[at[0] + lx, at[1], at[2] + lz], [at[0] - lx, at[1], at[2] - lz]];
         const doors = (cell) => /_door$/.test(world.nameAt(...cell) ?? ""), wall = (cell) => world.opaqueAt(...cell);
         if ((doors(left) && world.propsAt(...left).hinge !== "right") || (!doors(right) && wall(right) && !wall(left))) wish.hinge = "right";
       }
       list[0].to = choose(name, { ...wish, half: "lower" });
       list.splice(1, list.length, { at: other, to: choose(HEADS[name] ?? name, { ...wish, half: "upper" }) });
     }
-    // Not into the visitor's own body.
+    // Not into the visitor's own body, which is 0.6 wide and 1.8 high.
     const { x, y, z } = player.pos;
-    if (list.some(({ at: [X, Y, Z], to }) => to && Math.abs(X - x) < 0.8 && Math.abs(Z - z) < 0.8 && world.boxesOf(to).some(([, y0, , , y1]) => Y + y1 > y + 0.01 && Y + y0 < y + 1.8))) { warn(TEXT.body); return null; }
-    neighbours(list);
+    if (list.some(({ at: [X, Y, Z], to }) => to && world.boxesOf(to).some(([x0, y0, z0, x1, y1, z1]) => X + x1 > x - 0.3 && X + x0 < x + 0.3 && Z + z1 > z - 0.3 && Z + z0 < z + 0.3 && Y + y1 > y + 0.01 && Y + y0 < y + 1.8))) { warn(TEXT.body); return null; }
     finish(list);
     audio.blockSound(inHand, "place", at, { volume: 0.8 });
     game.emit("swing");
@@ -380,24 +267,29 @@ export function creative(game) {
     const { origin, direction } = interact.aim(screen), first = interact.blockAlong(origin, direction, reach());
     const water = fluidOnTheWay(screen, first?.distance ?? reach()), block = water ? null : aimed(screen);
     if (!block && !water) return;
-    const at = water ?? [block.x, block.y, block.z], name = world.nameAt(...at), other = partner(at), list = [{ at, to: null }];
+    const at = water ?? [block.x, block.y, block.z], name = world.nameAt(...at), crumbs = world.pixelsOf(stateAt(at)), other = partner(at), list = [{ at, to: null }];
     if (other) list.push({ at: other, to: null });
-    neighbours(list);
     finish(list);
-    if (!water) particles.burst(`block:${name}`, at, { count: 10 });
+    if (!water) particles.burst(`block:${name}`, at, { count: 10, from: crumbs });
     audio.blockSound(name, "break", at);
     game.emit("swing");
   }
-  // Fences beside a change join it or let go once it is in place; all of it is one step to undo.
-  function finish(list) {
-    const steps = put(list.filter((one) => !one.rejoin));
-    steps.push(...put(list.filter((one) => one.rejoin).map(({ at, rejoin }) => ({ at, to: joined(rejoin, at, world.propsAt(...at)) })).filter(({ to }) => to)));
-    record(steps);
+  // What is beside a change joins it or lets go, and what held on to it falls; all of it is one step to undo.
+  function finish(list) { record(change(list)); }
+  function change(list) {
+    const cells = new Map(list.flatMap(({ at }) => rules.near(at)).map((at) => [at.join(), at]));
+    for (const { at } of list) cells.delete(at.join());
+    const around = [...cells.values()].filter((at) => cellAt(at) >= 0 && world.nameAt(...at)), loose = (at) => rules.stands(world.nameAt(...at), at, world.propsAt(...at));
+    const stood = around.filter((at) => !loose(at)), steps = put(list), fallen = stood.filter((at) => world.nameAt(...at) && loose(at)); // what an AI left hanging stays
+    steps.push(...put(around.filter((at) => !fallen.includes(at) && rules.joins(world.nameAt(...at))).map((at) => ({ at, to: rules.joined(world.nameAt(...at), at, world.propsAt(...at)) })).filter(({ to }) => to)));
+    if (!fallen.length) return steps;
+    for (const at of fallen.slice(0, 6)) particles.burst(`block:${world.nameAt(...at)}`, at, { count: 6, from: world.pixelsOf(stateAt(at)) });
+    return [...steps, ...change(fallen.flatMap((at) => [at, partner(at)]).filter(Boolean).map((at) => ({ at, to: null })))];
   }
   function pickAt(screen) {
     const { origin, direction } = interact.aim(screen), block = interact.blockAlong(origin, direction, reach());
     const there = block && world.nameAt(block.x, block.y, block.z);
-    const name = Object.keys(WALLED).find((one) => WALLED[one] === there) ?? FEET[there] ?? there; // a torch on a wall is a torch in the hand
+    const name = Object.keys(WALLED).find((one) => WALLED[one] === there) ?? FEET[there] ?? rules.kin(there); // a torch on a wall is a torch in the hand
     if (!name || !NAMES.has(name)) return;
     const slot = slots.findIndex((one) => one.block === name);
     if (slot >= 0) game.selectSlot(slot); else setSlot(game.slot, name);
@@ -489,7 +381,7 @@ export function creative(game) {
     const input = el("input", { className: "creative-find", type: "search", maxLength: 40, placeholder: pick(TEXT.find), autocomplete: "off", spellcheck: false, ariaLabel: pick(TEXT.find), value: query });
     const grid = el("div", { className: "creative-grid", tabIndex: 0 }), title = el("h2", { className: "creative-title" });
     const thumb = el("span", { className: "creative-thumb" }), rail = el("div", { className: "creative-rail" }, thumb), bottom = el("div", { className: "creative-hotbar" });
-    const shown = new IntersectionObserver((seen) => { for (const { isIntersecting, target } of seen) if (isIntersecting) { shown.unobserve(target); paintSoon(target.firstChild, target.dataset.block); } }, { root: grid, rootMargin: "120px" });
+    const shown = new IntersectionObserver((seen) => { for (const { isIntersecting, target } of seen) if (isIntersecting) { shown.unobserve(target); paintIcon(target.firstChild, target.dataset.block); } }, { root: grid, rootMargin: "120px" });
     // A slot with a block in it: its name in the game's tooltip, for a finger above the slot that was touched.
     const slot = (name, props) => {
       const node = el("button", { type: "button", className: "creative-slot", ariaLabel: label(name), ...props }, el("span", { className: "item" }));
@@ -508,9 +400,9 @@ export function creative(game) {
       return node;
     }));
     const fill = () => {
-      title.textContent = pick(query ? TEXT.found : TEXT.tabs[tab]);
+      const { list, read } = query ? find(query) : { list: BLOCKS.filter((one) => one.tab === tab), read: "" };
+      title.textContent = read ? `«${read}»` : pick(query ? TEXT.found : TEXT.tabs[tab]); // how a word in the wrong layout or with a slip was understood
       if (!ready) { grid.replaceChildren(el("p", { className: "creative-none", textContent: pick(TEXT.wait) })); blocksReady(); return; }
-      const list = query ? search(query) : BLOCKS.filter((one) => one.tab === tab);
       grid.replaceChildren(...(list.length ? list.slice(0, 600).map((one) => {
         const node = slot(one.name, { draggable: !game.isTouch });
         node.onclick = () => { take(one.name); if (game.isTouch) { tooltip.show(names(one.name), node); window.setTimeout(() => tooltip.hide(), 1200); } };
@@ -539,6 +431,7 @@ export function creative(game) {
     });
     const mark = () => tabs.forEach((one, i) => one.setAttribute("aria-pressed", String(!query && TABS[i] === tab)));
     input.oninput = () => { query = input.value.trim(); mark(); fill(); };
+    input.onkeydown = (event) => { const first = query && ready && find(query).list[0]; if (event.key === "Enter" && first) { event.preventDefault(); take(first.name); } }; // the best answer goes into the hand
     refill = () => { tabs.forEach((node, i) => paintIcon(node.firstChild, TAB_ICONS[TABS[i]])); fill(); fillBottom(); };
     const root = el("div", { className: "creative-screen" },
       el("div", { className: "creative-box" },
@@ -564,7 +457,7 @@ export function creative(game) {
     };
     window.addEventListener("keydown", typed);
     window.addEventListener("resize", fit);
-    leave = () => { window.removeEventListener("keydown", typed); window.removeEventListener("resize", fit); tooltip.hide(); shown.disconnect(); waiting.clear(); refill = null; };
+    leave = () => { window.removeEventListener("keydown", typed); window.removeEventListener("resize", fit); tooltip.hide(); shown.disconnect(); refill = null; };
     mark(); fit(); // the size first: the labels of the buttons are measured with it
     queueMicrotask(() => refill?.());
     return [root];
@@ -716,5 +609,5 @@ export function creative(game) {
   }
   // Stairs on the plot are for building, not for sitting; with Shift chairs and cushions are too (src/features/sit.js).
   const takes = (x, y, z) => active && cellAt([x, y, z]) >= 0 && (player.sneaking || /_stairs$/.test(world.nameAt(x, y, z) ?? ""));
-  game.creative = { get active() { return active; }, get ready() { return ready; }, get begun() { return begun || changed; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, toGallery, get wants() { const what = savable(); return typeof what === "string" ? what : null; }, get kept() { return Boolean(saved && !changed); }, get wiped() { return Boolean(done.at(-1)?.before); }, cells, slots };
+  game.creative = { get active() { return active; }, slots, iconState, choose, get ready() { return ready; }, get begun() { return begun || changed; }, blocksReady, press, takes, start, inventory, load, restore, undo, redo, clear: clearPlot, saveAs, toGallery, get wants() { const what = savable(); return typeof what === "string" ? what : null; }, get kept() { return Boolean(saved && !changed); }, get wiped() { return Boolean(done.at(-1)?.before); }, cells };
 }

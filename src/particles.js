@@ -120,7 +120,7 @@ export function createParticles({ scene, camera, world, entities }) {
   /**
    * kind: a key of KINDS, "block:<name>" or "item:<name>". at: the middle, a Vector3 or [x, y, z].
    * options: count, spread (half the box they start in, a number or [x, y, z]), speed, velocity [x, y, z] in blocks per
-   * tick, rise, color (0xrrggbb or [r, g, b], linear), size (factor), life (ticks), glow (0..1).
+   * tick, rise, color (0xrrggbb or [r, g, b], linear), size (factor), life (ticks), glow (0..1); of a block: from, what world.pixelsOf() says of it.
    */
   function burst(kind, at, options = {}) {
     const [cx, cy, cz] = point(at);
@@ -128,6 +128,7 @@ export function createParticles({ scene, camera, world, entities }) {
     const [source, name] = kind.split(":");
     if (name) {
       const path = `${source}/${name}`;
+      if (!places[path] && options.from) entities.paint(path, 16, 16, (context) => { const cut = Object.assign(document.createElement("canvas"), { width: 16, height: 16 }); cut.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(options.from.data), 16, 16), 0, 0); context.drawImage(cut, 0, 0); });
       if (!places[path]) { entities.picture(path).then(() => burst(kind, [cx, cy, cz], options), () => {}); return; }
     }
     const type = name ? KINDS.crumb : KINDS[kind];
@@ -136,7 +137,7 @@ export function createParticles({ scene, camera, world, entities }) {
     for (let i = options.count ?? type.count; i > 0; i -= 1) {
       let { place } = options;
       if (name) { const [x, y, w, h] = places[`${source}/${name}`]; place = [x + Math.floor(random() * (w - 4)), y + Math.floor(random() * (h - 4)), 4, 4]; }
-      spawn(type, cx + between(-sx, sx), cy + between(-sy, sy), cz + between(-sz, sz), { color: name && source === "block" ? [0.5, 0.5, 0.5] : undefined, ...options, place });
+      spawn(type, cx + between(-sx, sx), cy + between(-sy, sy), cz + between(-sz, sz), { color: name && source === "block" ? (options.from?.tint ?? [1, 1, 1]).map((v) => v * 0.5) : undefined, ...options, place });
     }
   }
 

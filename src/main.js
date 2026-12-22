@@ -11,7 +11,9 @@ import { early } from "./early.js";
 import { createEffects } from "./effects.js";
 import { features } from "./features/index.js";
 import { createGui } from "./gui.js";
+import { drawSkin } from "./features/view.js";
 import { createHand } from "./hand.js";
+import { createItems } from "./items.js";
 import { createInteraction } from "./interact.js";
 import { pick, t } from "./lang.js";
 import { createLoadingScreen } from "./loading.js";
@@ -122,8 +124,8 @@ await audioReady;
 loading.tick();
 if (world.texture.image.depth > renderer.getContext().getParameter(WebGL2RenderingContext.MAX_ARRAY_TEXTURE_LAYERS)) throw new Error("this graphics card cannot hold the blocks");
 
-const depth = cutoutDepthMaterial(world.texture);
-const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, kind })]));
+const depth = cutoutDepthMaterial(world.texture, world.uMore);
+const materials = Object.fromEntries(["solid", "cutout", "blend"].map((kind) => [kind, blockMaterial({ map: world.texture, more: world.uMore, kind })]));
 const glass = []; // see-through meshes, sorted again as the player moves
 const halves = { above: [], below: [] }; // meshes of the surface and of the mine under it
 // Near things first: what they hide costs nothing then. The vertices of the blocks are in world coordinates, so three.js
@@ -317,7 +319,7 @@ function emit(name, ...args) { for (const fn of listeners.get(name) ?? []) fn(..
 
 const game = {
   scene, camera, renderer, world, sky, sun, materials, audio, gui, touch, player, reader, interact, keys, festive, portfolio,
-  isTouch: IS_TOUCH, sections: SECTIONS, textures: TEXTURES,
+  isTouch: IS_TOUCH, sections: SECTIONS, textures: TEXTURES, models: createItems({ renderer, world, materials, texturesBase: TEXTURES }),
   ticks: new Set(), frames: new Set(),
   onTick(fn) { game.ticks.add(fn); return () => game.ticks.delete(fn); }, // 20 times a second while the visitor plays
   onFrame(fn) { game.frames.add(fn); return () => game.frames.delete(fn); }, // fn(seconds since the last frame, seconds since the start)
@@ -536,11 +538,11 @@ function useSlot(index, at) {
 }
 
 // The thing in the hand.
-const hand = createHand({ camera, texturesBase: TEXTURES, lightAt: world.lightAt, light });
-const iconOf = (item) => (typeof item?.icon === "function" ? item.icon() : item?.icon) ?? null;
-game.on("slot", (item) => hand.take(iconOf(item)));
-game.on("swing", () => hand.swing());
-hand.take(iconOf(HOTBAR[selected]));
+const hand = createHand({ camera, items: game.models, drawSkin, lightAt: world.lightAt, light });
+game.inHand = (item) => { const icon = typeof item?.icon === "function" ? item.icon() : item?.icon; return icon ? { icon } : item?.block ? { block: item.block, state: item.state?.() } : null; };
+game.on("slot", (item) => hand.take(game.inHand(item)));
+game.on("swing", (used) => hand.swing(used));
+hand.take(game.inHand(HOTBAR[selected]));
 
 // ---------- Mouse ----------
 
@@ -820,7 +822,7 @@ function animate() {
   if (gui.atTitle) titleCamera(time); else player.update(delta);
   sight = (!gui.atTitle && !reader.open && game.view?.place(delta)) || camera;
   runAll(game.frames, delta, time);
-  hand.update(delta, !gui.atTitle && !reader.open && !player.noclip && sight === camera && !game.view?.bare, player.onGround && Math.hypot(player.vel.x, player.vel.z) > 0.03 && game.playing());
+  hand.update(delta, !gui.atTitle && !reader.open && !player.noclip && sight === camera && !game.view?.bare, player.onGround && game.playing() ? Math.hypot(player.vel.x, player.vel.z) * 20 : 0);
   game.blocks.update(delta);
   reader.root.visible = !gui.atTitle; // name tags are drawn over everything
   point();
@@ -841,6 +843,7 @@ function animate() {
     sight.layers.set(1);
     renderer.render(scene, sight);
     sight.layers.set(0);
+    hand.draw(renderer);
     renderer.autoClear = true;
   }
 }

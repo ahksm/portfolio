@@ -11,7 +11,8 @@ Needs Node.js 22 or newer. Works on Windows, macOS and Linux.
 
 ```bash
 npm install
-npm run fetch-assets     # once: downloads the game's textures, font and models
+npm run fetch-assets     # once, and after a change of work/fetch-*.py or work/bundle-*.mjs: the game's textures, font, models and sounds
+node work/build-map.mjs  # after a clone or a pull: the island and the blocks from their sources, the ones in git are older
 npm start                # http://localhost:4173, straight from the source files
 ```
 
@@ -429,15 +430,36 @@ a plan (`src/plan.js`) and `src/builder.js` turns it into blocks. Every storey o
 the edge of the plot with the visitor's body and step (`work/plot-walk.mjs`), without jumping.
 
 Whoever stands on the plot can build by hand (`src/features/creative.js`), as in the game's creative mode, in their own world
-only: break, place, take a block, fly, undo, and the creative inventory with a search in both languages. Clearing the plot can
-be undone as well; before a build of the gallery takes the place of an unsaved one, the visitor is asked.
+only: break, place, take a block, fly, undo, and the creative inventory with a search. Clearing the plot can be undone as well;
+before a build of the gallery takes the place of an unsaved one, the visitor is asked.
 
-- `src/creative.js` is the catalogue: the names of the 1400 blocks in both languages and their tabs. The page, the map and the
-  Worker read it: a block that is not in it cannot be saved.
-- `work/map/93-builds.mjs` lists the states a hand can put (`ways()`), `work/map/01-creative.mjs` has models for what the game
-  draws as creatures (signs, banners, shulker boxes). `work/build-map.mjs` writes them to `assets/imported/hand.json`, which the
-  page loads near the plot; a kind of block is made ready when it is first used. Their pictures are in the array of pictures
-  from the start, because it cannot grow, and phones allow 2048 of them.
+The search (`src/find.js`) takes Russian and English in one request, a word typed in the wrong keyboard layout ("cntrkj"), Russian
+in Latin letters ("steklo") and English in Cyrillic ("гласс"), other forms of a word, slips, everyday words ("чтобы сидеть",
+"кухня", "новый год"), colours, and a minus ("стекло -красный"). It runs in the page and asks no model. When it read a request
+otherwise than it was written, the title of the window says how; Enter puts the first block into the hand. New words go into
+`MEANT`, `SHADES` and `SAID`, then `node work/check-find.mjs`; `node work/check-find.mjs "a request"` shows what one finds.
+
+- `src/creative.js` is the catalogue: the names of the 1634 blocks in both languages and their tabs. The page, the map and the
+  Worker read it: a block that is not in it cannot be saved. It holds every block of the game (26.3) that can be seen, the 51
+  paintings, cushions, item frames, and the furniture of this map. The game's own names come with `hand.json`.
+- `work/map/93-builds.mjs` lists the states a hand can put (`ways()`), `src/placing.js` has the rules of the game for them: what
+  grows on what, what holds on to what, which way a block turns, how it joins its neighbours, how many of a kind go into one
+  block, what falls when they go. A state that was offered once has to stay in the list, or a saved build with it does not open.
+- Some stand lit or awake as soon as they are put, on purpose and unlike the game: a redstone lamp, copper bulbs, candles, a
+  creaking heart, a respawn anchor, a vault, a trial spawner, an end portal frame. Crops stand full grown, a chiseled
+  bookshelf is full. There is no redstone here, no flint and no ender eye to wake them with, and a build wants their light
+  (`BEST` in `work/map/93-builds.mjs`). A sea pickle glows on dry land too. Furnaces are cold, as in the game.
+- The island keeps the look of 1.21.10. Only what that version does not have, and how a thing is held and shown in a slot,
+  comes from 26.3 (`LATER` in `work/fetch-minecraft-assets.py` and `work/fetch-minecraft-sounds.py`, pinned by checksum).
+- `work/bundle-made.mjs` (part of `npm run fetch-assets`) makes models of what the game draws as creatures: chests, shulker
+  boxes, heads, banners, statues, paintings. Their large pictures are cut into tiles of 16 x 16, which is what the world keeps.
+- `work/build-map.mjs` writes it all to `assets/imported/hand.json`, which the page loads near the plot. The pictures only the
+  plot needs are in a second array (`world.extend()`, `uMore` in the shaders), loaded with it; both arrays hold 2048 pictures at
+  most, for phones. `npm run build` packs them into `more.png`, and the flat pictures of the slots into `flat.png`.
+- What one bumps into is the model of a block, or the box the game has for it where that is another one (`BUMPS` in
+  `src/world.js`: a campfire, a stonecutter, soul sand); one points at what is drawn.
+- `src/items.js` draws a block for a slot and for a hand, turned and lit as the game says of it (`display` in its models);
+  `src/hand.js` holds it before the eyes with the game's own numbers, `items.lend()` gives it to a figure or the allay.
 - `src/handmade.js` is the form a build by hand is kept in: a palette and runs over the whole plot. The gallery keeps it like an
   AI build with `model = 'hand'` (`POST /api/builds/hand`); its title is sorted as the requests are, and the owner's list draws
   it. After new blocks run `node work/sketch-colours.mjs`, so that the list knows their colours.

@@ -171,15 +171,12 @@ export function view(game) {
   game.on("swing", swing); game.on("used", swing); game.on("touched", swing);
   // What is in the hand, in the right hand of the body as well.
   function take(item) {
-    const icon = typeof item?.icon === "function" ? item.icon() : item?.icon;
-    if (icon === heldIcon || !body) return;
-    heldIcon = icon;
+    const what = game.inHand(item), key = what ? what.icon ?? `${what.block}|${what.state ?? ""}` : null;
+    if (key === heldIcon || !body) return;
+    heldIcon = key;
     held?.remove();
     held = null;
-    if (!icon) return;
-    held = body.hold("rightArm", { item: icon.includes("/") ? icon : `item/${icon}`, at: [1, 9.6, -3.6], turn: [0.1, -Math.PI / 2, 1.95], size: 0.62 });
-    const mine = held;
-    held.ready?.catch(() => { mine.remove(); if (held === mine) held = null; }); // a picture that is not there
+    if (what) held = game.models.lend(body, "rightArm", what);
   }
   game.on("slot", take);
 
@@ -265,7 +262,7 @@ export function dress(entities, n) {
   try { if (!entities.places[name]) entities.paint(name, 64, 64, (context) => drawSkin(context, { ...COLOURS, ...LOOKS[i] })); } catch { return "visitor"; } // no room left in the picture of the skins
   return name;
 }
-function drawSkin(context, colours) {
+export function drawSkin(context, colours = COLOURS) {
   let seed = 11;
   const noise = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const draw = (x, y, rows, grain = 0.06) => rows.forEach((row, dy) => [...row].forEach((letter, dx) => {

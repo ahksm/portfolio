@@ -171,9 +171,7 @@ export function multi(game) {
     one.item = item;
     one.held?.remove(); one.held = null;
     if (!item) return;
-    const held = one.body.hold("rightArm", { item: item.includes("/") ? item : `item/${item}`, at: [1, 9.6, -3.6], turn: [0.1, -Math.PI / 2, 1.95], size: 0.62 });
-    one.held = held;
-    held.ready?.catch(() => { held.remove(); if (one.held === held) one.held = null; }); // a picture that is not there
+    one.held = game.models.lend(one.body, "rightArm", item.startsWith("of/") ? { block: item.slice(3) } : { icon: item }); // a picture that is not there leaves the hand empty
   }
 
   // A chat line: in the chat, and over the head for a few seconds.
@@ -295,7 +293,7 @@ export function multi(game) {
     return [between(pos.x * 16, -4800, 4800), between(pos.y * 16, -1600, 3200), between(pos.z * 16, -4800, 4800), Math.round((yaw / TAU) * 256) % 256, between((clamp(player.pitch, Math.PI / 2) / (Math.PI / 2)) * 64, -64, 64), flags, stamp(now)];
   }
   function held() {
-    const thing = game.held?.(), icon = typeof thing?.icon === "function" ? thing.icon() : thing?.icon;
+    const what = game.inHand(game.held?.()), icon = what?.icon ?? (what?.block ? `of/${what.block}` : null); // of/: a block, as whoever builds by hand holds one
     return typeof icon === "string" && /^([a-z0-9_]+\/)?[a-z0-9_]+$/.test(icon) ? icon : null;
   }
   function nearest() {

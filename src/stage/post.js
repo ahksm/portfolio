@@ -43,7 +43,7 @@ void main() {
 }`;
 
 export function makePost({ phone }) {
-  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? 0.72 : 0.3 }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
+  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? 0.66 : 0.16 }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const material = new THREE.ShaderMaterial({ name: "post", vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { TAPS: phone ? 10 : 20 }, depthTest: false, depthWrite: false });

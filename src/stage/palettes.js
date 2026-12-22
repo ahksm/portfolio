@@ -10,7 +10,7 @@
 import * as THREE from "three";
 
 const base = { blend: "difference", ink: "#0c1410", stars: 0, negative: 0, night: 0, light: "#ffffff", glow: 1, flakes: 1 };
-export const SNOW = { ...base, paper: "#f5f9fc", breath: "#d3e5f4", grid: "#d5e1ea", key: "#fff6e8", keyPower: 1.35, sky: "#cfe3f7", ground: "#c3d0dd", back: "#a6d0ff", edge: "#12b76a", flake: "#a9c4da" };
+export const SNOW = { ...base, paper: "#fafcfe", breath: "#d8e8f6", grid: "#d3e0ea", key: "#ffeed4", keyPower: 2.1, sky: "#9dbbe0", ground: "#7c94b2", back: "#bfe0ff", edge: "#12b76a", flake: "#a9c4da" };
 export const END = { ...base, paper: "#0b0612", breath: "#2a1445", grid: "#2b1d40", ink: "#f3f0c8", key: "#fdf6d0", keyPower: 1.25, sky: "#8c6fc0", ground: "#3a2160", back: "#c08bff", edge: "#e7e9a4", flake: "#d9c7ff", flakes: 0.55, stars: 1, night: 0.75, light: "#d8c8ff", negative: 1 };
 
 const COLOURS = ["paper", "breath", "grid", "ink", "key", "sky", "ground", "back", "edge", "flake", "light"], NUMBERS = ["keyPower", "stars", "negative", "night", "glow", "flakes"];

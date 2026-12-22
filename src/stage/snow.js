@@ -14,7 +14,7 @@ void main() {
   vBlur = clamp(abs(depth - 0.5) / 7.0, 0.0, 1.0); vBlur *= step(0.0, depth);
   vShow = step(aSeed.x * 0.5 + aSeed.w * 0.5, uShare);
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
-  gl_PointSize = max(1.5, (0.02 + 0.026 * aSeed.w + vBlur * vBlur * 0.11) * uPixels / (away * uTall));
+  gl_PointSize = max(1.5, (0.02 + 0.026 * aSeed.w + vBlur * vBlur * 0.06) * uPixels / (away * uTall));
 }`;
 const FRAGMENT = /* glsl */`
 uniform vec3 uFlake;
@@ -24,12 +24,12 @@ void main() {
   if (vShow < 0.5) discard;
   vec2 p = abs(gl_PointCoord - 0.5) * 2.0;
   float soft = 0.06 + vBlur * 0.8, a = (1.0 - smoothstep(1.0 - soft, 1.0, p.x)) * (1.0 - smoothstep(1.0 - soft, 1.0, p.y));
-  gl_FragColor = vec4(uFlake, a * mix(0.6, 0.2, vBlur) * uFade);
+  gl_FragColor = vec4(uFlake, a * mix(0.62, 0.16, vBlur) * uFade);
   #include <colorspace_fragment>
 }`;
 
 export function makeSnow({ phone }) {
-  const COUNT = phone ? 120 : 260, seeds = new Float32Array(COUNT * 4).map(() => Math.random());
+  const COUNT = phone ? 110 : 210, seeds = new Float32Array(COUNT * 4).map(() => Math.random());
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
   geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));

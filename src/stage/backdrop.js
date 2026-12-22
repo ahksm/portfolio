@@ -40,7 +40,7 @@ void main() {
     if (over < 0.0) { paper = uWasPaper; breath = uWasBreath; grid = uWasGrid; stars = uWasStars; }
     spark = smoothstep(0.05, 0.0, abs(over));
   }
-  vec3 colour = mix(paper, breath, clamp(smoothstep(0.38, 0.95, cloud) * 0.5 + low * low * 0.5 + side * 0.22, 0.0, 1.0));
+  vec3 colour = mix(paper, breath, clamp(smoothstep(0.38, 0.95, cloud) * 0.26 + low * low * 0.42 + side * 0.24, 0.0, 1.0));
   colour = mix(colour, grid, max(line.x, line.y) * 0.75);
   colour = mix(colour, breath, spark);
   if (stars > 0.0) {

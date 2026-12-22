@@ -594,7 +594,7 @@ main > section.hero { margin-top: 0; }
 .to-stage { min-height: 40px; padding: 6px 14px; border: 1px solid var(--rule); border-radius: 999px; background: none; font: 500 14px/1 var(--f-text); white-space: nowrap; cursor: pointer; }
 .to-stage:hover { border-color: var(--ink); }
 .to-stage[hidden], .stage-loader { display: none; }
-html.on-stage, html.on-stage body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #f5f9fc; }
+html.on-stage, html.on-stage body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #fafcfe; }
 html.on-stage body > :not(#stage):not(.stage-loader) { display: none; }
 html.on-stage .stage-loader:not([hidden]) { display: grid; place-items: center; position: fixed; inset: 0; z-index: 60; background: #0f9f5c; perspective: 1400px; }
 .stage-block { --s: clamp(104px, 17vh, 168px); position: relative; width: var(--s); height: var(--s); transform-style: preserve-3d; transform: rotateX(-28deg) rotateY(45deg); }

@@ -24,14 +24,13 @@ export function makeHelix({ slots, view, lean = -0.07 }) {
     things.push(one); group.add(one.mesh);
     return one;
   }
-  // How many slots a thing is away from the front, as the window sees it: between a little after and the rest before.
-  const from = Math.round(slots * 0.35);
-  const slotOf = (one, turn) => { const q = one.at - turn; return ((q + slots - from) % slots + slots) % slots - slots + from; };
+  // How many slots a thing is away from the front. The line is cut where it is as far below the window as above it.
+  const slotOf = (one, turn, from = slots / 2 + view.front / view.rise) => { const q = one.at - turn; return ((q + slots - from) % slots + slots) % slots - slots + from; };
 
   function place(turn, zero, time) {
-    const { radius, rise, step, front } = view, free = ease(Math.min(1, Math.max(0, zero)));
+    const { radius, rise, step, front } = view, from = slots / 2 + front / rise, free = ease(Math.min(1, Math.max(0, zero)));
     for (const one of things) {
-      const q = slotOf(one, turn), angle = q * step, r = radius + one.out + one.lift * 0.22;
+      const q = slotOf(one, turn, from), angle = q * step, r = radius + one.out + one.lift * 0.22;
       one.q = q;
       home.set(Math.sin(angle) * r, front - q * rise + one.up, Math.cos(angle) * r);
       euler.set(0, angle + one.spin * time, lean * (one.flat ? 0 : 1), "YXZ"); turned.setFromEuler(euler);

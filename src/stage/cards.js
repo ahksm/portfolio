@@ -23,6 +23,7 @@ void main() {
     if (hash(cell + size) > uShow * 1.9) discard;
     if (uHas > 0.5) c = textureLod(uMap, (cell + 0.5) / vec2(size * 1.5, size), 2.0).rgb;
   } else if (uHas > 0.5) c = texture2D(uMap, uv).rgb;
+  if (pixel.x < 1.0 || pixel.y < 1.0) c = c * 0.72; // a rim one pixel wide, or a white picture has no edge on white
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
   if (uNegative > 0.0) {
     vec3 seen = pow(max(c, 0.0), vec3(1.0 / 2.2)); float low = min(seen.r, min(seen.g, seen.b)), high = max(seen.r, max(seen.g, seen.b));
@@ -31,8 +32,8 @@ void main() {
   }
   vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   c *= 0.93 + 0.1 * clamp(dot(n, normalize(vec3(-0.35, 0.6, 0.72))), 0.0, 1.0) + uLift * 0.05;
-  c = mix(c, vec3(grey), uFar * 0.25);
-  c = mix(c, uPaper, uFar * 0.62);
+  c = mix(c, vec3(grey), uFar * 0.2);
+  c = mix(c, uPaper, uFar * 0.4);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;

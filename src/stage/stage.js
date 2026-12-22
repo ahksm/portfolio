@@ -6,8 +6,9 @@
 //   look, zeroLook         what he is made of there (LOOK in src/stage/figure.js)
 //   words({ data, say })   { strip: { label, words: [..] }, listLabel, list: [names of the rows at the right] }
 //   build(stage)           makes its things once, async; gives back:
+//     group                a THREE.Object3D with everything it shows; the stage puts it into the world and takes it out again
 //     ready                a promise: enough is loaded to be seen
-//     enter(), leave()     its things come and go; leave() has LEAVE seconds until dispose() or the next enter()
+//     enter(), leave()     its things come and go; after leave() it has LEAVE seconds of frames until its group is taken out
 //     current              the row that is in front now
 //     frame(dt)            once a frame: its own life
 //     pose(zero, palette, time)   puts its things in place for a world: called twice a frame while the little window is open
@@ -16,7 +17,7 @@
 //     go(row), openCurrent(row)   a row of the list was pressed: bring it to the front; pressed again: open it
 //     place(slug)          the row of an address, or -1
 //     dispose()
-// What it gets, `stage`: world (put meshes here), camera, input.turn as turn, view, palette (the colours of this moment), data
+// What it gets, `stage`: camera, input.turn as turn, view, palette (the colours of this moment), data
 // and say (the page's own words), figure, phone, calm, first, hover, open(slug), go(id), detail({ text, href }).
 import * as THREE from "three";
 import { makeAddress } from "./address.js";
@@ -43,8 +44,8 @@ const DRIFT = 0.075; // places a second the helix winds by itself
 
 // What fits into this window: on a computer he takes seven tenths of the height, on a phone he must fit its width.
 function viewOf(width, height) {
-  const wide = width / height, narrow = wide < 0.85, tall = Math.max(6.15, 3.35 / (0.8 * wide));
-  return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.35 : 3.05, rise: narrow ? 1.24 : 0.92, step: 98 * Math.PI / 180, front: narrow ? -1.6 : -1.15, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
+  const wide = width / height, narrow = wide < 0.85, tall = Math.max(5.9, 3.35 / (0.86 * wide));
+  return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.35 : 3.05, rise: narrow ? 1.24 : 0.88, step: 98 * Math.PI / 180, front: narrow ? -1.6 : -1.15, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
 }
 
 export async function makeStage({ root, data, say, lang, calm, phone, progress, onList, onPage, onFail }) {
@@ -63,7 +64,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     get turn() { return input.turn; }, get input() { return input; },
     open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), detail: (row) => detail(row)
   };
-  let section = null, made = null, zeroAim = 0, zero = 0, time = 0, over = false, peek = 0, peekAim = 0;
+  let section = null, made = null, leaving = [], zeroAim = 0, zero = 0, time = 0, over = false, peek = 0, peekAim = 0;
   const built = new Map(); // id -> { module, made }
   const bring = async (id) => { if (!built.has(id)) { const module = (await SECTIONS[id]()).default; built.set(id, { module, made: await module.build(stage) }); } return built.get(id); };
 
@@ -129,12 +130,12 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (write) address.write(id);
     root.dataset.words = "out"; chip.hidden = true; stage.hover = null;
     const was = made, wasId = section?.id;
-    was?.leave();
-    const [next] = await Promise.all([bring(id), was ? new Promise((done) => { setTimeout(done, LEAVE * 600); }) : null]);
+    was?.leave(); if (was) leaving = [...leaving.filter((one) => one.made !== was), { made: was, left: LEAVE }];
+    const [next] = await Promise.all([bring(id), was ? new Promise((done) => { setTimeout(done, LEAVE * 500); }) : null]);
     if (turn !== going) return;
     if (!section) { section = next.module; recolour(section); blendInto(live, dayRead, nightRead, 0); } else { recolour(next.module); section = next.module; dress(); }
-    made = next.made; stage.made = made; root.dataset.section = id;
-    if (place !== null) input.jump(place); else if (wasId) input.jump(0);
+    made = next.made; leaving = leaving.filter((one) => one.made !== made); if (made.group) world.add(made.group); root.dataset.section = id;
+    input.jump(place ?? -0.16); // it drifts to the front while one looks
     detail(null); words.show(id, section.words(stage), (i) => { wake(); if (made.current === i && Math.abs(input.turn.aim - input.turn.at) < 0.3) made.openCurrent(i); else made.go(i); });
     if (entrance) return;
     figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.2 });
@@ -220,7 +221,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   function draw(palette, weight, target, changing = false) {
     if (changing) backdrop.frame(camera, zeroAim ? nightRead : dayRead, time, input.turn.at, was, 1.2 - smooth(mixed) * 2.4); else backdrop.frame(camera, palette, time, input.turn.at);
     light(palette);
-    made?.pose(weight, palette, time);
+    made?.pose(weight, palette, time); for (const one of leaving) if (one.made !== made) one.made.pose(weight, palette, time);
     const lit = (made?.glows() ?? []).filter(({ power }) => power > 0.02).sort((a, b) => b.power - a.power), { uGlow, uGlowColour } = figure.uniforms;
     for (let i = 0; i < 3; i += 1) { if (lit[i]) { uGlow.value[i].set(lit[i].at.x, lit[i].at.y, lit[i].at.z, lit[i].power * palette.glow * 1.5); uGlowColour.value[i].copy(lit[i].colour); } else uGlow.value[i].set(0, 0, 9, 0); }
     snow.uniforms.uFlake.value = palette.flake; snow.uniforms.uShare.value = palette.flakes;
@@ -238,6 +239,8 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     figure.frame(dt, { pointer, speed: turn.speed, turn: turn.at, zero: zeroAim, calm });
     snow.frame(dt, { palette: live, time, speed: turn.speed, zero, calm });
     made?.frame(dt);
+    for (const one of leaving) { if (one.made !== made) one.made.frame(dt); one.left -= dt; if (one.left <= 0 && one.made !== made && one.made.group) world.remove(one.made.group); }
+    leaving = leaving.filter(({ left }) => left > 0);
     look();
     if (made) words.mark(made.current);
     if (burst) { burst.uniforms.uTime.value += dt; if (burst.uniforms.uTime.value > burst.seconds) { scene.remove(burst.mesh); burst.dispose(); burst = null; } }

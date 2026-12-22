@@ -36,7 +36,6 @@ export default {
       card.mesh.userData.thing = one;
       return one;
     });
-    stage.world.add(helix.group);
     let shown = 0, target = 0, houses = false, gone = false;
 
     // The houses come after the first look, one after another, and grow out of their pixels.
@@ -58,7 +57,7 @@ export default {
     }
 
     return {
-      helix, cards,
+      group: helix.group, helix, cards,
       ready: Promise.all(cards.slice(0, 4).map(({ card }) => card.loaded)),
       enter() { target = 1; setTimeout(bringHouses, stage.first ? 900 : 200); },
       leave() { target = 0; },
@@ -80,7 +79,7 @@ export default {
             uFar.value = one.far; uPaper.value = palette.paper; uNegative.value = palette.negative * (1 - one.lift * 0.9); uLift.value = one.lift;
           } else {
             const u = one.mesh.material.uniforms;
-            u.uFar.value = one.far * 0.55; u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light); u.uNight.value = palette.night;
+            u.uFar.value = one.far * 0.4; u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light); u.uNight.value = palette.night;
           }
         }
       },
@@ -92,7 +91,7 @@ export default {
       go(place) { stage.input.bring(place, count); },
       openCurrent(place) { stage.open(data.projects[place].slug); },
       place: (slug) => data.projects.findIndex((project) => project.slug === slug),
-      dispose() { gone = true; stage.world.remove(helix.group); sheet.dispose(); for (const { card } of cards) card.dispose(); }
+      dispose() { gone = true; sheet.dispose(); for (const { card } of cards) card.dispose(); }
     };
   }
 };

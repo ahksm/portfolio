@@ -174,7 +174,8 @@ shows the places. A game alone is as before, and its results go to the same tabl
   room the island is the one-visitor island it always was.
 - `npm start` runs the same room code on `ws` (`server.js`, `ROOM=off` works there too): open two windows, one of them private.
   `node work/check-room.mjs`, also part of `work/check-worker.mjs`, plays visitors on fake sockets: joining, batching, limits, floods, words, rounds,
-  the switches, the costs, and the smoothness of `src/track.js`.
+  the switches, the costs, and the smoothness of `src/track.js`. `node work/check-together.mjs` opens three pages in a real
+  browser against `npm start`: they see each other walk, chat, and play a round of TNT Run.
 
 ## Commands
 

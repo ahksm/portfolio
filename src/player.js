@@ -11,6 +11,7 @@ const FULL_CUBE = [[-0.5, -0.5, -0.5, 0.5, 0.5, 0.5]];
 const SLIPPERY = { ice: 0.98, packed_ice: 0.98, frosted_ice: 0.98, blue_ice: 0.989, slime_block: 0.8 };
 const CLIMBABLE = /^(ladder|vine|scaffolding|twisting_vines|weeping_vines)(_plant)?$/;
 const WATER = /^(water|bubble_column_(up|down)|seagrass|kelp)$/;
+const LAVA = /^lava$/;
 
 /**
  * keys: Set of held key codes. touch: what the fingers do (touch.js).
@@ -20,7 +21,7 @@ const WATER = /^(water|bubble_column_(up|down)|seagrass|kelp)$/;
 export function createPlayer({ camera, keys, touch, world, on }) {
   const player = {
     pos: new THREE.Vector3(), prevPos: new THREE.Vector3(), vel: new THREE.Vector3(),
-    onGround: false, flying: false, gliding: false, inWater: false, climbing: false,
+    onGround: false, flying: false, gliding: false, inWater: false, inLava: false, climbing: false,
     hasElytra: false, sneaking: false, sprinting: false,
     vehicle: null, // { seat: Vector3 (where the feet are), prevSeat, tick(input) }
     sprintLatch: false, touchActive: false, yaw: 0, pitch: 0, between: 1,
@@ -40,6 +41,7 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     player.prevPos.copy(player.pos);
     player.vel.set(0, 0, 0);
     player.onGround = false;
+    player.inLava = false; // until the next step finds out
     player.wantJump = false;
     fallFrom = null;
     if (player.gliding) setGliding(false);
@@ -118,11 +120,14 @@ export function createPlayer({ camera, keys, touch, world, on }) {
     const wet = WATER.test(body) || WATER.test(nameAt(pos.x, pos.y + 0.1, pos.z));
     if (wet && !player.inWater && vel.y < -0.3) on.splash?.(Math.abs(vel.y));
     player.inWater = wet;
+    const lava = !wet && (LAVA.test(body) || LAVA.test(nameAt(pos.x, pos.y + 0.1, pos.z)));
+    player.inLava = lava;
     player.climbing = !wet && CLIMBABLE.test(nameAt(pos.x, pos.y + 0.1, pos.z));
-    if (wet || player.climbing || player.gliding || player.onGround) fallFrom = null; else fallFrom = Math.max(fallFrom ?? pos.y, pos.y);
+    if (wet || lava || player.climbing || player.gliding || player.onGround) fallFrom = null; else fallFrom = Math.max(fallFrom ?? pos.y, pos.y);
 
     if (player.gliding) { glide(); return; }
     if (wet) { swim(go, body, head); return; }
+    if (lava) { wade(go); return; }
 
     const ground = player.onGround;
     const under = ground ? support(pos) : "";
@@ -145,7 +150,13 @@ export function createPlayer({ camera, keys, touch, world, on }) {
       vel.y = Math.max(vel.y, go.sneak ? 0 : -0.15);
     }
     travel(go, ground);
-    if (player.climbing && (hitWall || go.jump)) vel.y = 0.2;
+    if (player.climbing && (hitWall || go.jump)) {
+      vel.y = 0.2;
+      // Drawn to the middle of the ladder, across the way one climbs: a hand's breadth beside it the head meets the edge of
+      // the hole in the floor above.
+      const along = Math.abs(go.x) > Math.abs(go.z) ? "x" : "z";
+      for (const axis of ["x", "z"]) if (!go.moving || (hitWall && axis !== along)) vel[axis] += (Math.round(pos[axis]) - pos[axis]) * 0.12;
+    }
 
     vel.y = (vel.y - (player.effects.slowFalling && vel.y <= 0 ? 0.01 : 0.08)) * 0.98;
     vel.x *= friction; vel.z *= friction;
@@ -182,6 +193,23 @@ export function createPlayer({ camera, keys, touch, world, on }) {
       // Sneaking keeps you from walking off the edge of a block.
       if (go.sneak && wasOnGround && !overlaps(pos.x, pos.y - 0.2, pos.z, 0.18)) { pos[axis] = before; vel[axis] = 0; }
     }
+  }
+
+  // Lava is thick, with the game's numbers: half the pull of water, slow to sink, slow to rise with the jump key held.
+  // Out over the edge as in the game (0.3 up while one pushes against it and there is room above), but without its
+  // condition that the head be out of the lava first: walking back is enough, nobody has to know to jump
+  // (src/features/health.js burns them meanwhile).
+  function wade(go) {
+    const { vel } = player;
+    player.wantJump = false;
+    if (go.jump) vel.y += 0.04;
+    if (go.sneak) vel.y -= 0.04;
+    vel.x += go.x * 0.02; vel.z += go.z * 0.02;
+    const before = vel.y;
+    travel(go, false);
+    vel.x *= 0.5; vel.y *= 0.5; vel.z *= 0.5;
+    vel.y -= go.jump ? 0.005 : 0.02;
+    if (hitWall && before > -0.5 && !overlaps(player.pos.x, player.pos.y + 0.6, player.pos.z, HEIGHT)) vel.y = 0.3;
   }
 
   function swim(go, body, head) {

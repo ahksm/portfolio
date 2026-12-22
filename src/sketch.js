@@ -5,10 +5,12 @@
 // one triangle only the nearest is kept. Small things (flowers, torches, carpets, chains) are left out; glass and leaves are
 // drawn as if solid.
 //   sketch(plan) -> "<svg ...>...</svg>"   (about 20 KB; the plan as clean() in src/plan.js leaves it, as the gallery builds it)
-import { build } from "./builder.js";
+//   sketchBlocks([[x, y, z, state], ...])   the same of blocks: a build made by hand (src/handmade.js)
+import { SIZE, build } from "./builder.js";
+import { AVERAGE } from "./sketch-colours.js"; // of the blocks for building by hand
 
 // Too small to read in a picture this size: drawn as air, so what stands behind them shows.
-const SMALL = /^(allium|azure_bluet|cornflower|dandelion|lily_of_the_valley|oxeye_daisy|poppy|pink_petals|fern|large_fern|short_grass|dead_bush|crimson_roots|crimson_fungus|nether_sprouts|seagrass|sugar_cane|sweet_berry_bush|cocoa|lily_pad|snow|end_rod|iron_chain|ladder|lantern|soul_lantern|flower_pot|campfire|lightning_rod|daruma|chochin_\w+|wa_andon|wa_bonsai)$|_carpet$|_pressure_plate$/;
+const SMALL = /^(allium|azure_bluet|cornflower|dandelion|lily_of_the_valley|oxeye_daisy|poppy|pink_petals|fern|large_fern|short_grass|dead_bush|crimson_roots|crimson_fungus|nether_sprouts|seagrass|sugar_cane|sweet_berry_bush|cocoa|lily_pad|snow|end_rod|iron_chain|ladder|lantern|soul_lantern|flower_pot|campfire|lightning_rod|daruma|chochin_\w+|wa_andon|wa_bonsai|cup_wa_tea)$|_carpet$|_pressure_plate$/;
 const DYES = {
   white: "#e9ecec", orange: "#f07613", magenta: "#bd44b3", light_blue: "#3aafd9", yellow: "#f8c627", lime: "#70b919", pink: "#ed8dac", gray: "#3e4447",
   light_gray: "#8e8e86", cyan: "#158991", purple: "#792aac", blue: "#35399d", brown: "#724728", green: "#546d1b", red: "#a12722", black: "#141519"
@@ -27,7 +29,7 @@ const COLOURS = [
   [/^dark_oak/, "#4a3018"], [/^spruce/, "#725430"], [/^birch/, "#c0af79"], [/^jungle/, "#a0734d"], [/^acacia/, "#a85a32"], [/^mangrove/, "#763631"], [/^cherry/, "#e2b2a6"],
   [/^bamboo/, "#c4af52"], [/^crimson_nylium$/, "#831f1f"], [/^crimson/, "#653147"], [/^warped/, "#2b6963"], [/^oak/, "#a2834f"],
   [/^shoji_wall$/, "#ede4cf"], [/^bookshelf$|^wa_shelf_books$/, "#745a36"], [/^crafting_table$/, "#81613a"], [/^barrel$|^wa_cask$/, "#86643b"], [/^lectern$/, "#ad8a51"],
-  [/^wa_sack/, "#b9a37a"], [/^wa_tansu$/, "#7a4f2e"], [/^wa_taiko$/, "#9a3b2b"], [/^wa_bar$/, "#6b4a2a"], [/^wa_toro$/, "#8e8e86"], [/^red_bed$|^enchanting_table$/, "#8b2828"],
+  [/^wa_sack/, "#b9a37a"], [/^wa_table$/, "#6b4a2a"], [/^cushion_wa_red/, "#9a3b2b"], [/^cushion_wa_indigo/, "#2f3d6b"], [/^cushion_wa_ochre/, "#b08a3a"], [/^wa_tansu$/, "#7a4f2e"], [/^wa_taiko$/, "#9a3b2b"], [/^wa_bar$/, "#6b4a2a"], [/^wa_toro$/, "#8e8e86"], [/^enchanting_table$/, "#8b2828"],
   [/furnace$|^smoker$/, "#6e6e6e"], [/^anvil$/, "#444444"], [/^grindstone$/, "#8e8e8e"], [/^smithing_table$/, "#3a3b4a"], [/^lodestone$/, "#77787b"],
   [/^gilded_blackstone$/, "#382b26"], [/polished_blackstone/, "#332d34"], [/^blackstone/, "#2a2329"], [/^obsidian$/, "#0f0b19"], [/^basalt$/, "#505055"], [/^tuff$/, "#6c6d66"], [/^calcite$/, "#dfe0dc"],
   [/^deepslate_tile/, "#363637"], [/deepslate/, "#4a4a4d"],
@@ -38,17 +40,22 @@ const COLOURS = [
   [/^oxidized_/, "#4fab90"], [/copper/, "#bf6b50"], [/^iron_(block|bars)$/, "#d0d0d0"], [/^gold_block$/, "#f6d03d"], [/^diamond_block$/, "#62ede4"], [/^emerald_block$/, "#2acb57"],
   [/^pearlescent_froglight$/, "#f3e6e6"], [/^verdant_froglight$/, "#d4e8b6"]
 ];
-const DYED = new RegExp(`^(${Object.keys(DYES).sort((a, b) => b.length - a.length).join("|")})_(concrete|wool|terracotta|stained_glass(_pane)?|bed)$`);
+const DYED = new RegExp(`^(${Object.keys(DYES).sort((a, b) => b.length - a.length).join("|")})_(concrete|concrete_powder|wool|terracotta|glazed_terracotta|stained_glass(_pane)?|shulker_box|banner|wall_banner)$`);
 const FALLBACK = "#8a8a8a";
 
 /** The colour of a state as "#rrggbb", null for what is not drawn; FALLBACK for a name no rule knows. */
 export function colour(state) {
   if (!state) return null;
   const name = state.replace(/\[.*$/, "");
+  const said = rule(name);
+  return said !== undefined ? said : AVERAGE.has(name) ? AVERAGE.get(name) : FALLBACK;
+}
+/** What the rules above say of a name: a colour, null for what is not drawn, undefined when none knows it. */
+export function rule(name) {
   if (SMALL.test(name)) return null;
-  const dyed = DYED.exec(name);
-  if (dyed) return dyed[2].startsWith("stained_glass") ? mix(DYES[dyed[1]], "#ffffff", 0.45) : DYES[dyed[1]];
-  return COLOURS.find(([rule]) => rule.test(name))?.[1] ?? FALLBACK;
+  const dyed = DYED.exec(name) ?? /^bed_()(\w+)_(head|foot)$/.exec(name);
+  if (dyed) return dyed[1] ? (dyed[2].startsWith("stained_glass") ? mix(DYES[dyed[1]], "#ffffff", 0.45) : DYES[dyed[1]]) : DYES[dyed[2]];
+  return COLOURS.find(([test]) => test.test(name))?.[1];
 }
 export const known = (state) => colour(state) !== FALLBACK;
 
@@ -64,8 +71,12 @@ const LIGHT = { top: 1, south: 0.8, east: 0.64 }; // the sun is behind the viewe
  * two of its top, two of its south face, two of its east face.
  */
 export function sketch(plan) {
+  return sketchBlocks(build(plan));
+}
+/** The same picture of blocks: [[x, y, z, state]] in plot cells, as build() gives them or a build made by hand. */
+export function sketchBlocks(list) {
   const cells = new Map(); // "x,y,z" -> state: the last word on a cell counts, null is air
-  for (const [x, y, z, state] of build(plan)) cells.set(`${x},${y},${z}`, state);
+  for (const [x, y, z, state] of list) cells.set(`${x},${y},${z}`, state);
   const corner = new Map(), south = new Map(); // triangle -> [depth, fill, k, v, right]; "x,y" -> [z, hex]
   const put = (k, right, v, depth, fill) => {
     const key = `${k},${v},${right ? 1 : 0}`, was = corner.get(key);
@@ -110,4 +121,4 @@ export function sketch(plan) {
     + `<g transform="translate(0 ${tall - h}) scale(1 .5)" stroke-width=".08" stroke-linejoin="round">${iso}</g>`
     + `<g transform="translate(${w + gap} ${tall - high})" shape-rendering="crispEdges">${flat}</g></svg>`;
 }
-const WIDE = 22; // the plot, from west to east (src/builder.js SIZE)
+const WIDE = SIZE.w; // the plot, from west to east

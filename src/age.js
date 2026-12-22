@@ -1,8 +1,9 @@
 // The owner's age, counted like a level of the game: the bar fills up until the next birthday. And New Year.
 // Both by the clock of Tashkent, wherever the visitor is.
+import { ZONE } from "./season.js";
 import { portfolio } from "./portfolio.js";
 
-const ZONE = 5 * 3600e3; // Tashkent, UTC+5 all year round
+export { festiveNow } from "./season.js";
 const DAY = 86400e3;
 const [YEAR, MONTH, DATE] = portfolio.born.split("-").map(Number);
 // Midnight in Tashkent at the start of the birthday in that year.
@@ -14,12 +15,6 @@ export function age(now = Date.now()) {
   if (now < birthday(year)) year -= 1;
   const last = birthday(year), next = birthday(year + 1);
   return { years: year - YEAR, progress: (now - last) / (next - last), next, today: now - last < DAY, ...split(now - last) };
-}
-
-// The New Year tree stands from December 1 to January 14.
-export function festiveNow(now = Date.now()) {
-  const here = new Date(now + ZONE), month = here.getUTCMonth();
-  return month === 11 || (month === 0 && here.getUTCDate() <= 14);
 }
 
 // A stretch of time as { days, clock }.

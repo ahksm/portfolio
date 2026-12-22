@@ -1,6 +1,7 @@
 // The Yandex Music playlist of the music room (src/features/playlist.js). Yandex gives a public playlist to anybody who
 // knows its address, without a login. Only what the room shows is passed on: nothing about the account it belongs to.
-// The audio is never touched here: the room plays previews from open catalogues (worker/previews.js).
+// No sound comes from here: the room plays the owner's own recordings (worker/music.js), which follow the order of this
+// list and show its covers, and links to the playlist on Yandex Music for the rest.
 import { portfolio } from "../src/portfolio.js";
 
 // "https://music.yandex.com/playlists/lk.d107…" -> "lk.d107…"
@@ -63,6 +64,7 @@ export async function read(fetcher) {
 
 // The last good list for every data centre: one row of D1.
 const TABLE = "CREATE TABLE IF NOT EXISTS kept (name TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL)";
+export const KEPT = TABLE; // small things kept for every data centre (worker/music.js keeps the order of the recordings there)
 export async function stored(env) {
   if (!env.DB) return null;
   try {
@@ -81,8 +83,14 @@ export async function store(env, data) {
 }
 // The newest of the lists at hand, by the time each was fetched.
 export const newest = (lists) => lists.filter((list) => Array.isArray(list?.tracks)).sort((a, b) => String(b.fetched ?? "").localeCompare(String(a.fetched ?? "")))[0] ?? null;
+/** The tracks as last known, without asking Yandex: D1's list, or the build's copy when D1 has none yet. url: of this site. */
+export async function known(env, url) {
+  const kept = await stored(env);
+  const snapshot = kept ? null : await env.ASSETS?.fetch(new URL("/assets/playlist.json", url)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return newest([kept, snapshot])?.tracks ?? [];
+}
 
-// Every 20 minutes (cloudflare.config.ts): one more chance for a fresh list when no visitor is in the room.
+// Every 20 minutes (cloudflare.config.ts): a fresh list when no visitor is in the room, for the order of the recordings too.
 export async function refresh(env) {
   try { await store(env, await read(fetch)); } catch (error) { console.warn("playlist:", error.message); }
 }

@@ -3,7 +3,6 @@
 // assets/minecraft/ is git-ignored; fill it once with `npm run fetch-assets`.
 import { execFileSync } from "node:child_process";
 import { read as readPlaylist } from "../worker/playlist.js";
-import { matchPreviews } from "./match-previews.mjs";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
@@ -13,6 +12,10 @@ import { loadAndParseConfig } from "@cloudflare/config";
 import { cleanBuildOutputDir, getWorkerBundleDir, writeAssets, writeRootConfig, writeWorkerConfig } from "@cloudflare/build-output-utils";
 import { collect, complete } from "../worker/github.js";
 import { rootJsonLd, TEXTURES as SIMPLE_TEXTURES, writeSimpleSite } from "./simple-site.mjs";
+
+// The map first. world.json lies in the repository, but whoever changes work/map/ rarely commits it (it is one line of a
+// megabyte): from 21 to 22.12.2026 the site showed the old streets with the new signposts, because this build only read it.
+execFileSync(process.execPath, ["work/build-map.mjs"], { stdio: ["ignore", "ignore", "inherit"] });
 
 const out = "dist";
 rmSync(out, { recursive: true, force: true });
@@ -47,7 +50,7 @@ for (const name of walk("assets/portfolio").filter((file) => !file.endsWith(".tx
 
 const from = "assets/minecraft";
 const to = `${out}/assets/minecraft`;
-if (!existsSync(`${from}/models/block-bundle.json`) || !existsSync(`${from}/sounds/sounds.json`) || !existsSync(`${from}/models/old.json`)) {
+if (!existsSync(`${from}/models/block-bundle.json`) || !existsSync(`${from}/sounds/sounds.json`)) {
   throw new Error(`${from} is empty or out of date: run "npm run fetch-assets" first`);
 }
 // Ship only the textures the site asks for, not the whole game.
@@ -66,6 +69,8 @@ for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imp
 for (const { name } of read("assets/imported/world.json").palette) {
   if (/glass(_pane)?$/.test(name)) refs.add(`block/${name.replace(/_pane$/, "")}`);
 }
+for (const path of read("assets/imported/world.json").later.textures) refs.add(path); // the blocks for building by hand (src/features/creative.js)
+for (const path of Object.values(read("assets/imported/hand.json").icons)) refs.add(path); // their pictures in the inventory
 for (const [, icon] of source.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
 for (const [, icon] of source.matchAll(/\["(?:about|projects|experience|skills|contact|github)", "(\w+)"\]/g)) refs.add(`item/${icon}`);
 // Any quoted texture path in the code, such as "gui/sprites/widget/button".
@@ -79,7 +84,7 @@ for (const [, dir, start] of source.matchAll(/`((?:block|item|gui|entity|environ
 for (const [, kind, name] of source.matchAll(/["'`](block|item):(\w+)["'`]/g)) refs.add(`${kind}/${name}`);
 for (const [, path] of [source, css, ...Object.values(pages)].join("\n").matchAll(/textures\/([\w/]+)\.png/g)) refs.add(path);
 for (const file of readdirSync(`${from}/textures/entity/banner`)) refs.add(`entity/banner/${file.replace(/\.png$/, "")}`);
-for (const path of SIMPLE_TEXTURES) refs.add(path); // the item icons, frames and ground of the simple page
+for (const path of SIMPLE_TEXTURES) refs.add(path); // the block of snowy grass on the simple page's doors
 
 const absent = [];
 for (const ref of refs) {
@@ -107,7 +112,6 @@ for (const ref of refs) {
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
 cpSync(`${from}/models/entities.json`, `${to}/models/entities.json`);
-cpSync(`${from}/models/old.json`, `${to}/models/old.json`); // its pictures are textures/old/*.png
 cpSync(`${from}/font/minecraft.woff2`, `${to}/font/minecraft.woff2`);
 cpSync(`${from}/sounds`, `${to}/sounds`, { recursive: true });
 console.log(`textures: ${refs.size - absent.length} from ${from}${absent.length ? `, not found: ${absent.join(", ")}` : ""}`);
@@ -175,10 +179,6 @@ const kept = (() => { try { return read("assets/playlist.json"); } catch { retur
 const fresh = await readPlaylist(fetch).catch((error) => { console.warn(`playlist snapshot: the committed one is used (${error.message})`); return null; });
 if (fresh) writeFileSync("assets/playlist.json", `${JSON.stringify(fresh)}\n`); // so that the copy in git follows the playlist too
 if (fresh ?? kept) writeFileSync(`${out}/assets/playlist.json`, JSON.stringify(fresh ?? kept));
-// The 30-second previews of its tracks (worker/previews.js): new tracks are looked for here as well, because the catalogues
-// may turn Cloudflare away too; at most 30 a build, about three seconds each.
-await matchPreviews({ tracks: (fresh ?? kept)?.tracks, most: 30 }).catch((error) => console.warn(`previews: the committed ones are used (${error.message})`));
-if (existsSync("assets/previews.json")) cpSync("assets/previews.json", `${out}/assets/previews.json`);
 
 writeFileSync(`${out}/_headers`, `/*
   X-Content-Type-Options: nosniff

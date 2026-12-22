@@ -23,7 +23,8 @@ const FRAME = [".################.", "##aaaaaaaaaaaaaa##", ...Array(12).fill("#a
 const SIGNS = {
   chat: ["..oooooooooo..", ".oo........oo.", ".o..........o.", ".o.o..oo..o.o.", ".o.o..oo..o.o.", ".o..........o.", ".oo........oo.", "..ooo.oooooo..", "....ooo.......", "....oo........"],
   pause: ["..............", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", "...ooo..ooo...", ".............."],
-  view: ["..............", "....oooo......", "..oooooooooo..", "..o........o..", "..o..oooo..o..", "..o..o..o..o..", "..o..oooo..o..", "..o........o..", "..oooooooooo..", ".............."] // F5: the camera
+  view: ["..............", "....oooo......", "..oooooooooo..", "..o........o..", "..o..oooo..o..", "..o..o..o..o..", "..o..oooo..o..", "..o........o..", "..oooooooooo..", ".............."], // F5: the camera
+  map: ["..............", ".ooooo...oooo.", ".o...ooooo..o.", ".o...o...o..o.", ".o...o.o.o..o.", ".o...o...o..o.", ".o...o...o..o.", ".ooooo...oooo.", ".....ooooo....", ".............."] // M: the island map, a sheet folded in three
 };
 const PAINT = { up: { "#": "#000", a: "#808080", b: "#505051", c: "#111113", d: "#39393c", o: "#000" }, down: { "#": "#000", a: "#a8a8a8", b: "#808081", c: "#5c5c5e", d: "#77777a", o: "#fff" } };
 function drawButton(sign, state) {
@@ -198,6 +199,7 @@ export function createTouch(root, on, labels = { chat: "Chat", pause: "Menu" }) 
   top.className = "touch-top";
   top.append(press("chat", () => on.chat()), press("pause", () => on.pause()));
   if (on.view) top.append(press("view", () => on.view())); // F5
+  if (on.map) top.append(press("map", () => on.map())); // M
 
   root.replaceChildren(look, pad, right, top);
 

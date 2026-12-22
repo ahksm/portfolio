@@ -51,13 +51,11 @@ version = json.loads(get(versions[VERSION]))
 client = version["downloads"]["client"]
 count = unpack(checked(client["url"], client["sha1"]), "assets/minecraft/", KEEP, OUT)
 
-# The portal to childhood. The game still ships its old textures as a resource pack, "Programmer Art"; wool
-# was redrawn before that pack was made, so it comes from Beta 1.7.3. work/bundle-old.mjs packs both.
+# The old Steve, whom the shrine of Herobrine paints (work/bundle-entities.mjs): the game still ships its old
+# textures as a resource pack, "Programmer Art".
 index = version["assetIndex"]
 old = json.loads(checked(index["url"], index["sha1"]))["objects"]["minecraft/resourcepacks/programmer_art.zip"]["hash"]
 count += unpack(checked(f"https://resources.download.minecraft.net/{old[:2]}/{old}", old), "assets/minecraft/", ("textures/",), OUT / "programmer_art")
-beta = json.loads(get(versions["b1.7.3"]))["downloads"]["client"]
-count += unpack(checked(beta["url"], beta["sha1"]), "", ("terrain.png",), OUT / "programmer_art/beta")
 
 # The Java game has no touch controls: those come from Mojang's sample pack of the
 # Bedrock (Pocket) edition, pinned to one commit.

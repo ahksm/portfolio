@@ -49,7 +49,6 @@ export function visits(game) {
   game.on("entered", () => { if (!entered) { entered = played = true; tell(); } });
   game.on("read", (section, project) => { seen.sections.add(section); if (project) seen.projects.add(project); });
   game.on("game", (which, state) => { if (state === "start") seen.games.add(which); });
-  game.on("childhood", (there) => { if (there) seen.games.add("portal"); });
   game.on("link", (href) => seen.links.add(href));
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") { since = performance.now(); return; }

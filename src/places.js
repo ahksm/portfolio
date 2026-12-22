@@ -29,7 +29,7 @@ export const WARPS = [
     name: { en: "Music Room", ru: "Музыкальная комната" }, text: { en: "Tracks I like, from my Yandex Music playlist.", ru: "Треки, которые мне нравятся, из моего плейлиста в Яндекс Музыке." } },
   { id: "cinema", icon: "painting", feet: [-17, 50.5, -44], yaw: 90,
     name: { en: "Cinema", ru: "Кинозал" }, text: { en: "My watchlist: anime, series and films I've watched, am watching or plan to watch.", ru: "Мой вотчлист: аниме, сериалы и фильмы — что посмотрел, что смотрю и что в планах." } },
-  { id: "montix", icon: "brush", feet: [-13, 49.5, -13], yaw: 155, pitch: -6,
+  { id: "montix", icon: "brush", feet: [-14.6, 49.5, -12.6], yaw: 165, pitch: -6,
     name: { en: "AI Pictures", ru: "ИИ-картины" }, text: { en: "Write at the lectern in the Montix house what to draw, and the picture hangs on its wall.", ru: "Напишите на кафедре в доме Montix, что нарисовать, и картина повиснет на стене." } },
   { id: "builds", icon: "brick", feet: [27, 48.5, -38], yaw: 218, pitch: -10,
     name: { en: "AI Builder", ru: "ИИ-строитель" }, text: { en: "Tell the AI what to build and watch it rise on an empty plot. You can save it to the gallery.", ru: "Скажите ИИ, что построить, и смотрите, как это вырастет на пустой площадке. Постройку можно сохранить в галерею." } },
@@ -41,10 +41,8 @@ export const WARPS = [
     name: { en: "TNT Run", ru: "TNT Run" }, text: { en: "The floor falls away under your feet, and the last one to fall wins.", ru: "Пол проваливается под ногами, выигрывает тот, кто упал последним." } },
   { id: "range", game: true, icon: "snowball", feet: [4, 51.5, -52], yaw: 180,
     name: { en: "Snowball Range", ru: "Снежный тир" }, text: { en: "Throw snowballs at targets over the void. You have thirty seconds.", ru: "Кидаете снежки по мишеням над пустотой, на всё тридцать секунд." } },
-  { id: "lucky", game: true, icon: "gold_nugget", feet: [11, 49.5, 11], yaw: 45,
+  { id: "lucky", game: true, icon: "gold_nugget", feet: [9.4, 49.5, 9.8], yaw: 45,
     name: { en: "Lucky Blocks", ru: "Лаки-блоки" }, text: { en: "Ten of them around the island. Break one and see what you get.", ru: "Десять штук по всему острову. Разбейте и посмотрите, что выпадет." } },
-  { id: "portal", game: true, icon: "flint_and_steel", feet: [20, 51.5, 25], yaw: 270,
-    name: { en: "Portal to 2011", ru: "Портал в 2011-й" }, text: { en: "Step through and the island looks like Minecraft did in 2011.", ru: "Зайдёте в портал — и остров станет как в Minecraft 2011 года." } },
   { id: "shrine", game: true, secret: true, icon: "redstone", feet: [-5, 28.5, 33], yaw: 0,
     name: { en: "???", ru: "???" }, text: { en: "There is nothing here.", ru: "Здесь ничего нет." } }
 ];
@@ -66,8 +64,8 @@ export const COUNTDOWN = { at: [1, 59, -11.49], width: 9, height: 5, yaw: 0, bac
 // wide and two deep. at: the block in the middle of its back row, face: where one stands to look into it.
 // Each stands beside a street, its back to a wall and its front to where people come from: none in a passage, a gate or a shop front.
 export const STANDS = [
-  { project: "sorevis", at: [-18, 50, -1], face: [1, 0] }, { project: "ayalito", at: [12, 50, 8], face: [1, 0] }, { project: "ironlab", at: [12, 50, 0], face: [1, 0] },
-  { project: "kartext", at: [-16, 50, 12], face: [1, 0] }, { project: "montix", at: [-11, 50, -15], face: [0, 1] }, { project: "smari", at: [-3, 50, -21], face: [0, 1] }, { project: "anilay", at: [5, 50, -30], face: [0, 1] }
+  { project: "sorevis", at: [-18, 50, -1], face: [1, 0] }, { project: "ayalito", at: [10, 50, 8], face: [1, 0] }, { project: "ironlab", at: [10, 50, 0], face: [1, 0] },
+  { project: "kartext", at: [-16, 50, 12], face: [1, 0] }, { project: "montix", at: [-12, 50, -15], face: [0, 1] }, { project: "smari", at: [-3, 50, -21], face: [0, 1] }, { project: "anilay", at: [5, 50, -33], face: [0, 1] }
 ];
 
 // The house of "yours" is free: it leads to the contacts.
@@ -133,8 +131,7 @@ export const MINE = {
   ],
   entrance: { feet: [19, 49.5, -15], yaw: 270 }, // before the gate in the north-east, the way down on foot
   exit: { feet: [5, 49.5, 17], yaw: 90 },
-  lift: [-10, 9], // x and z of the column of bubbles from the lake up to the plaza
-  hole: [[-10, 49, 13], [-9, 49, 14]] // the hole in the plaza
+  lift: [-10, 9] // x and z of the column of bubbles from the lake up to the plaza
 };
 
 // What is told at a station: { company, role, dates, bullets, page: what to open }.
@@ -144,9 +141,6 @@ export const stationOf = (portfolio, { job, project }) => {
   return { company: title, role, bullets: ride, page: ["projects", project] };
 };
 
-// The signs that warn of the hole: block and the side one reads them from.
-export const NOTICES = [[-12, 50, 12, "north"], [-12, 50, 14, "west"]];
-
 // Signposts where the ways part, as they stand in a street: a post with arrows and a lamp on top (work/map/88-guides.mjs).
 // at: the block of the post's foot. Every arrow: to: a place of WARPS, yaw: where its point looks (0 south, 90 west, 180 north,
 // 270 east, or half way between), up: its lower edge above the ground, long: from the middle of the post to the point.
@@ -155,15 +149,32 @@ export const GUIDES = [
   { at: [-3, 50, -11], arrows: [ // on the plaza, where the bridge of the spawn comes down
     { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "parkour", yaw: 90, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } },
     { to: "tntrun", yaw: 270, up: 2.3125, long: 1.9, words: { en: "TNT Run, commits", ru: "TNT Run, коммиты" } }, { to: "range", yaw: 180, up: 2.3125, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
-    { to: "cats", yaw: 315, up: 1.875, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } }, { to: "builds", yaw: 225, up: 1.875, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }
+    { to: "tower", yaw: 315, up: 1.875, long: 1.5, words: { en: "Contact", ru: "Контакты" } }, { to: "builds", yaw: 225, up: 1.875, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }
   ] },
   { at: [14, 35, 1], arrows: [ // at the foot of the stair into the station
     { to: "mine", yaw: 90, up: 2.3125, long: 1.9, words: { en: "Cart: experience", ru: "Вагонетка: опыт" } }, { to: "forge", yaw: 270, up: 2.3125, long: 1.6, words: { en: "Skills", ru: "Навыки" } },
     { to: "commits", yaw: 135, up: 1.875, long: 1.6, words: { en: "Commits", ru: "Коммиты" } }, { to: "tntrun", yaw: 0, up: 1.875, long: 1.6, words: { en: "TNT Run", ru: "TNT Run" } }
   ] },
-  { at: [-3, 50, 19], arrows: [ // beside the gate of the dropper, where the street meets the stairs of the spawn
-    { to: "dropper", yaw: 90, up: 2.3125, long: 1.6, words: { en: "Dropper", ru: "Дроппер" } }, { to: "cats", yaw: 270, up: 2.3125, long: 1.75, words: { en: "Cats, tower", ru: "Коты, башня" } },
-    { to: "parkour", yaw: 90, up: 1.875, long: 1.6, words: { en: "Parkour", ru: "Паркур" } }, { to: "garden", yaw: 270, up: 1.875, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }
+  { at: [5, 50, 21], arrows: [ // beside the bench where the street from the southern stairs of the spawn meets the stairs of the tower
+    { to: "tower", yaw: 45, up: 2.75, long: 1.5, words: { en: "Contact", ru: "Контакты" } }, { to: "dropper", yaw: 90, up: 2.3125, long: 1.6, words: { en: "Dropper", ru: "Дроппер" } },
+    { to: "garden", yaw: 270, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }, { to: "parkour", yaw: 90, up: 1.875, long: 1.6, words: { en: "Parkour", ru: "Паркур" } }
+  ] },
+  { at: [13, 50, -14], arrows: [ // where the east street comes onto the winter square, beside the gate of the mine
+    { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
+    { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "garden", yaw: 315, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } },
+    { to: "spawn", yaw: 45, up: 1.875, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
+  ] },
+  { at: [5, 50, -27], arrows: [ // beside the main street, between it and the tree, where the ways to the cinema, the range and the builder part
+    { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } }, { to: "cinema", yaw: 120, up: 2.75, long: 1.5, words: { en: "Cinema", ru: "Кинозал" } },
+    { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "spawn", yaw: 0, up: 2.3125, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
+  ] },
+  { at: [-11, 50, 9], arrows: [ // on the west street, left of the western stairs of the spawn
+    { to: "parkour", yaw: 45, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } }, { to: "cinema", yaw: 180, up: 2.75, long: 1.5, words: { en: "Cinema", ru: "Кинозал" } },
+    { to: "tower", yaw: 315, up: 2.3125, long: 1.5, words: { en: "Contact", ru: "Контакты" } }, { to: "mine", yaw: 225, up: 2.3125, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }
+  ] },
+  { at: [17, 50, 10], arrows: [ // on the east street, before the gate of the wood
+    { to: "playlist", yaw: 0, up: 2.75, long: 1.5, words: { en: "Music", ru: "Музыка" } }, { to: "mine", yaw: 180, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } },
+    { to: "garden", yaw: 0, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }, { to: "tower", yaw: 90, up: 2.3125, long: 1.5, words: { en: "Contact", ru: "Контакты" } }
   ] }
 ];
 // The arrows in blocks: how high and thick the board is, how long its point, how thick the post it hangs on.
@@ -173,6 +184,28 @@ export const arrowBoard = ({ at: [x, y, z] }, { yaw, up, long }) => {
   const turn = (yaw * Math.PI) / 180, way = [-Math.sin(turn), Math.cos(turn)], from = ARROW.post / 2, length = long - ARROW.point - from, mid = from + length / 2;
   return { mid: [x + way[0] * mid, y - 0.5 + up + ARROW.high / 2, z + way[1] * mid], length, way };
 };
+
+// What names a part of the island from afar, clicked like an arrow of a signpost (work/map/88-guides.mjs, src/features/guides.js).
+// FLAGS: tall flags of cloth on a pole, as they stand before a Japanese shop, the name written from top to bottom: where the way
+// to a place turns off, seen from the gates of the spawn or from the last crossing. at: the foot of the pole, yaw: where the
+// front faces, side: 1 the cloth hangs to the right of the pole for whoever looks at the front, -1 to the left.
+export const FLAGS = [
+  { to: "mine", at: [7, 50, -13], yaw: 0, side: 1, colour: "orange", words: { en: "MINE", ru: "ШАХТА" } }, // in the north view, right of the clock
+  { to: "parkour", at: [-17, 52, 10], yaw: 270, side: 1, colour: "green", words: { en: "PARKOUR", ru: "ПАРКУР" } }, // in the west view, on the wall of the garden of Sorevis
+  { to: "playlist", at: [18, 52, 11], yaw: 90, side: 1, colour: "purple", words: { en: "MUSIC", ru: "МУЗЫКА" } } // in the east view, at the gate of the wood
+];
+// The cloth: how wide and high, how far over the ground it begins, how thick.
+export const FLAG = { wide: 1, high: 5.25, low: 2.5, thick: 1 / 16 };
+// The middle of the cloth of a flag.
+export const flagCloth = ({ at: [x, y, z], yaw, side }) => { const turn = (yaw * Math.PI) / 180, s = (ARROW.post / 2 + FLAG.wide / 2) * side; return [x + Math.cos(turn) * s, y - 0.5 + FLAG.low + FLAG.high / 2, z + Math.sin(turn) * s]; };
+// LANDMARKS: a large board on the place itself. at: the middle of its face, name and one line under it.
+export const LANDMARKS = [
+  { to: "tower", at: [1, 62.5, 26.49], width: 9, height: 2, yaw: 180, name: { en: "Contact", ru: "Контакты" }, what: { en: "Telegram, email, GitHub: at the top", ru: "Telegram, почта, GitHub — наверху" } },
+  { to: "mine", at: [19.49, 56.5, -15], width: 5, height: 2, yaw: 90, name: { en: "Mine", ru: "Шахта" }, what: { en: "experience, skills, commits", ru: "опыт, навыки, коммиты" } }
+];
+// The board with the map of the island in the pavilion of the spawn, beside its north-western post, turned to whoever arrives:
+// the middle of its face, and the height of the floor under it. A click opens the map of M (src/features/overview.js).
+export const ISLAND_MAP = { at: [-2, 54.3, 0.4], width: 2, height: 2, yaw: 315, floor: 52.5 };
 
 // The wall of commits: lower left corner of 53 x 7 blocks (weeks x days), right: the direction of time.
 export const COMMITS = { at: [-24, 26, -20], right: [1, 0, 0], feet: [22, 28.5, -13.2], yaw: 190 };
@@ -220,7 +253,7 @@ export const ANIMALS = [
   { kind: "wolf_baby", feet: [1, 51.5, 38], yaw: 120, roam: 3 }, // Bobik, beside Tuzik
   { kind: "rabbit_baby", feet: [45, 47.5, 0], yaw: 30, roam: 3 }, // beside Fluff
   { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square
-  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the portal
+  { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 3 }, // Gary, round the corner from the dirt hut
   // The cats that do not live in the café.
   // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
   { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [5, 49.5, -12], yaw: 200, roam: 2 },
@@ -320,7 +353,7 @@ export const TNTRUN = {
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks, each beside a way and never on it (work/check-props.mjs).
-export const LUCKY = [[10, 50, 12], [-10, 50, 1], [19, 50, -32], [-7, 50, -14], [10, 52, -50], [16, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
+export const LUCKY = [[8, 50, 10], [-9, 50, 1], [19, 50, -32], [-7, 50, -14], [10, 52, -50], [16, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
@@ -330,23 +363,20 @@ export const CATS = {
     { feet: [11, 53.56, 30], yaw: 90 }, { feet: [11, 54.56, 31], yaw: 90 }, { feet: [11, 55.56, 33], yaw: 90 }, { feet: [10, 53, 31], yaw: 140 }, { feet: [8, 52.65, 30], yaw: 270 }
   ]
 };
-// The portal to childhood (old textures): corners of the opening, and where one comes out.
-export const PORTAL = { from: [23, 52, 25], to: [23, 54, 26], feet: [21, 51.5, 25], yaw: 90 };
 // The shrine of old horror stories: the block to light.
 export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
 // Small things everybody who played remembers (src/features/memories.js); built by work/map/86-nostalgia.mjs.
-// A block as [x, y, z]; signs as in NOTICES: the block and the side one reads them from; feet and roam as in ANIMALS.
+// A block as [x, y, z]; signs: the block and the side one reads them from; feet and roam as in ANIMALS.
 export const MEMORIES = {
-  hole: { top: [9, 49, -33], bottom: [9, 44, -33], sign: [9, 50, -34, "south"] }, // never dig straight down
-  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8] },
+  generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8], fence: [15, 35, 7] }, // the fence keeps feet off the cobblestone beside the lava
   field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
-  sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-7, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
+  sheep: { feet: [11, 49.5, -33], roam: 2.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-6, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -33], roam: 3 },
   booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there
   tnt: { at: [37, 48, 0], button: [37, 49, 0], sign: [36, 48, 1, "south"] },
   chest: { at: [22, 52, 18], yaw: 0 },
   tree: [28, 50, -34], // the log that hangs in the air
-  diamond: [18, 35, 7],
+  diamond: [18, 35, 9], // out in the lava, behind the wall along the way
   night: { dirt: [28, 52, 25], torch: [29, 53, 25] }, // a hole in the hill, 1 x 2
   notch: [2, 52, 38],
   bed: [[26, 52, 28], [27, 52, 28]],
@@ -391,15 +421,40 @@ export const REGIONS = [
   { id: "mine", from: [-32, 0, -25], to: [34, 46, 34], name: { en: "in the mine under the island", ru: "в шахте под островом" } },
   { id: "range", from: [-2, 50, -60], to: [10, 58, -50], name: { en: "at the snowball range at the north end", ru: "в снежном тире на северном краю" } },
   { id: "garden", from: [34, 45, 14], to: [50, 58, 32], name: { en: "at the hot spring with the foxes", ru: "у горячего источника с лисами" } },
-  { id: "records", from: [21, 55, 33], to: [31, 63, 43], name: { en: "in the music room by the hot spring, where akasymov's Yandex Music playlist plays", ru: "в музыкальной комнате у горячего источника, где играет плейлист akasymov из Яндекс Музыки" } },
-  { id: "portal", from: [18, 50, 22], to: [25, 56, 28], name: { en: "by the portal to 2011", ru: "у портала в 2011-й" } },
+  { id: "records", from: [21, 55, 33], to: [31, 63, 43], name: { en: "in the music room by the hot spring, where the wall lists akasymov's Yandex Music playlist and a button opens it on Yandex Music; his own recordings will play here", ru: "в музыкальной комнате у горячего источника, где на стене список плейлиста akasymov из Яндекс Музыки, а кнопка открывает его в Яндекс Музыке; здесь будут играть его записи" } },
+  { id: "hut", from: [16, 50, 16], to: [29, 57, 29], name: { en: "by the dirt hut in the wood south-east of the plaza", ru: "у домика из земли в роще к юго-востоку от площади" } },
   { id: "spawn", from: [-5, 51, -2], to: [7, 60, 10], name: { en: "in the pavilion where visitors arrive", ru: "в павильоне, где появляются посетители" } },
   { id: "parkour", from: [-28, 53, 14], to: [-21, 58, 20], name: { en: "at the start of the parkour", ru: "на старте паркура" } },
   { id: "course", from: [-48, 56, -16], to: [-8, 82, 34], name: { en: "up on the parkour course", ru: "наверху, на трассе паркура" } },
-  { id: "builds", from: [24, 30, -62], to: [48, 72, -36], name: { en: "on the plot of the AI builder, off the north-east edge of the winter square", ru: "на площадке ИИ-строителя, у северо-восточного края зимней площади" } },
+  { id: "builds", from: [24, 30, -74], to: [60, 80, -36], name: { en: "on the plot of the AI builder, off the north-east edge of the winter square", ru: "на площадке ИИ-строителя, у северо-восточного края зимней площади" } },
   { id: "square", from: [-10, 47, -33], to: [24, 64, -11], name: { en: "on the winter square with the New Year tree", ru: "на зимней площади с ёлкой" } },
   { id: "north", from: [-14, 47, -70], to: [24, 70, -34], name: { en: "in the northern quarter (anime club, igloo, snowball range)", ru: "в северном квартале (аниме-клуб, иглу, снежный тир)" } },
   { id: "plaza", from: [-18, 47, -10], to: [18, 62, 16], name: { en: "on the plaza in the middle of the island, among the houses of the projects", ru: "на площади в центре острова, среди домов проектов" } }
+];
+
+// The parts of the island a newcomer finds his way by: their name shows on the screen when one walks into one
+// (src/features/districts.js) and stands on the map of M (src/features/overview.js). Both corners of a box of blocks, the
+// first box that holds the feet names the part, so the small ones come first; label: x, z of the name on the map; warp: where
+// a click on it goes (an id of WARPS); title: false for a part that is named only on the map; what: one line,
+// what is there; short: its name on the board with the map at the spawn (ISLAND_MAP), for the parts that are drawn there.
+export const DISTRICTS = [
+  { id: "range", from: [-2, 49, -62], to: [10, 60, -49], label: [3, -58], warp: "range", short: { en: "Range", ru: "Тир" }, name: { en: "Snowball Range", ru: "Снежный тир" }, what: { en: "a mini-game", ru: "мини-игра" } },
+  { id: "builds", from: [24, 30, -64], to: [50, 72, -36], label: [42, -45], warp: "builds", short: { en: "AI Builder", ru: "ИИ-строитель" }, name: { en: "AI Builder", ru: "ИИ-строитель" }, what: { en: "builds what you ask for", ru: "строит то, что попросите" } },
+  { id: "cinema", from: [-26, 47, -49], to: [-13, 62, -32], label: [-21, -40], warp: "cinema", short: { en: "Cinema", ru: "Кино" }, name: { en: "Cinema", ru: "Кинозал" }, what: { en: "my watchlist", ru: "мой вотчлист" } },
+  { id: "minegate", from: [14, 47, -19], to: [22, 58, -9], label: [16, -15], warp: "mine", short: { en: "Mine", ru: "Шахта" }, name: { en: "Mine Entrance", ru: "Вход в шахту" }, what: { en: "experience, skills, commits", ru: "опыт, навыки, коммиты" } },
+  { id: "genesis", from: [42, 44, -26], to: [68, 75, 0], label: [57, -10], warp: null, name: { en: "Genesis", ru: "Genesis" }, what: { en: "a savanna under a glass dome", ru: "саванна под стеклянным куполом" } },
+  { id: "garden", from: [33, 44, 13], to: [51, 60, 32], label: [43, 25], warp: "garden", short: { en: "Hot Spring", ru: "Источник" }, name: { en: "Hot Spring", ru: "Горячий источник" }, what: { en: "foxes in warm water", ru: "лисы в тёплой воде" } },
+  { id: "music", from: [20, 54, 33], to: [32, 64, 44], label: [25, 42], warp: "playlist", short: { en: "Music", ru: "Музыка" }, name: { en: "Music Room", ru: "Музыкальная комната" }, what: { en: "my music", ru: "моя музыка" } },
+  { id: "tower", from: [-6, 47, 19], to: [13, 95, 40], label: [3, 33], warp: "tower", short: { en: "Contact", ru: "Контакты" }, name: { en: "Contact Tower", ru: "Башня контактов" }, what: { en: "contacts at the top, cats at the foot", ru: "контакты наверху, котокафе внизу" } },
+  { id: "parkour", from: [-30, 50, 12], to: [-17, 62, 22], label: [-24, 17], warp: "parkour", short: { en: "Parkour", ru: "Паркур" }, name: { en: "Parkour", ru: "Паркур" }, what: { en: "forty jumps against the clock", ru: "сорок прыжков на время" } },
+  { id: "square", from: [-12, 47, -33], to: [24, 64, -11], label: [11, -22], warp: "owner", name: { en: "Winter Square", ru: "Зимняя площадь" }, what: { en: "the New Year tree, the ice, the stalls", ru: "ёлка, каток и лавки" } },
+  { id: "north", from: [-16, 47, -72], to: [24, 72, -34], label: [-6, -47], warp: null, name: { en: "North Quarter", ru: "Северный квартал" }, what: { en: "the anime club and the igloo", ru: "аниме-клуб и иглу" } },
+  { id: "spawn", from: [-5, 51, -2], to: [7, 62, 10], label: [1, 4], warp: "spawn", title: false, name: { en: "Spawn", ru: "Спавн" } },
+  { id: "projects", from: [-19, 47, -12], to: [19, 64, 18], label: [-13, -3], warp: "projects", short: { en: "Projects", ru: "Проекты" }, name: { en: "Project Street", ru: "Улица проектов" }, what: { en: "a house for every project", ru: "у каждого проекта свой дом" } },
+  // Under the island, without a place on the map.
+  { id: "forge", from: [19, 33, -1], to: [39, 42, 9], warp: "forge", name: { en: "Hall of Skills", ru: "Зал навыков" }, what: { en: "every ore is a skill", ru: "каждая руда — навык" } },
+  { id: "commits", from: [-25, 24, -21], to: [29, 34, -4], warp: "commits", name: { en: "Wall of Commits", ru: "Стена коммитов" }, what: { en: "a block for every day on GitHub", ru: "блок за каждый день на GitHub" } },
+  { id: "mine", from: [-32, 0, -25], to: [34, 46, 34], warp: "mine", name: { en: "The Mine", ru: "Шахта" }, what: { en: "the minecart rides past every job", ru: "вагонетка едет мимо всех мест работы" } }
 ];
 
 // The gallery of the Montix house (src/features/pictures.js, work/map/20-montix.mjs). lectern: where one asks for a picture,
@@ -416,7 +471,9 @@ export const PICTURES = {
 // The plot of the AI builder (src/features/builder.js, work/map/93-builds.mjs) over the void north-east of the winter square:
 // corner: its north-west block at floor level, size: x, height of the air over the floor, z; the lectern where one asks for
 // a build; the board of the gallery (middle of its face, facing west); where one stands to watch.
+// It grew from 22 by 22 to 34 by 34 and 32 high, to the north and the east, over the void: the south side, the lectern and
+// the board stay where they were.
 export const BUILDS = {
-  corner: [27, 48, -62], size: [22, 24, 22], lectern: [26, 49, -40],
-  board: { at: [35.49, 50, -38.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 48.5, -38], yaw: 218, pitch: -10 }
+  corner: [27, 48, -74], size: [34, 32, 34], lectern: [26, 49, -40],
+  board: { at: [35.49, 50, -37.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 48.5, -38], yaw: 218, pitch: -10 }
 };

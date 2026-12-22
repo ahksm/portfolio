@@ -238,8 +238,9 @@ const touch = createTouch(document.querySelector("#touch-ui"), {
   jump: () => player.tapJump(),
   pause: () => gui.open("pause"),
   chat: () => game.openChat?.(""),
-  view: () => game.view?.cycle() // src/features/view.js
-}, { chat: t("chat.title"), pause: t("menu.game"), view: pick({ en: "Camera view", ru: "Вид камеры" }) });
+  view: () => game.view?.cycle(), // src/features/view.js
+  map: () => gui.open("map") // src/features/overview.js
+}, { chat: t("chat.title"), pause: t("menu.game"), view: pick({ en: "Camera view", ru: "Вид камеры" }), map: pick({ en: "Island map", ru: "Карта острова" }) });
 const player = createPlayer({
   camera, keys, touch, world,
   on: {
@@ -324,6 +325,7 @@ const game = {
   // landed(height, block), splash(speed), gliding(on), dismounted(vehicle), read(section, project), entered(), left() to the title screen
   on(name, fn) { if (!listeners.has(name)) listeners.set(name, new Set()); listeners.get(name).add(fn); },
   // touched(target): a creature, a thing or a block has been used; entered(), used(item), slot(item), gamemode(mode), key(code, event): a key nothing else has taken
+  // died(cause), respawned(): src/features/health.js
   emit, playing, respawn, face, showCard: () => showCard(true), selectSlot: (index) => selectSlot(index),
   get slot() { return selected; }, // the slot in the hand
   get sight() { return sight; }, // the camera of the picture; `camera` stays the eyes
@@ -349,8 +351,8 @@ const game = {
     gui.selectSlot(selected);
     emit("slot", HOTBAR[selected]);
   },
-  // /kill: the screen everybody knows, then the spawn.
-  die() { dead = true; audio.play("hurt"); gui.chat(t("death.kill", t("chat.player"))); gui.open("death"); },
+  // /kill, lava, fire: the screen everybody knows, then the spawn, or { feet, yaw } (src/features/health.js: the last safe place).
+  die(cause = "death.kill", back = null) { dead = back ?? true; gui.cause = cause; audio.play("hurt"); gui.chat(t(cause, t("chat.player"))); gui.open("death"); emit("died", cause); },
   open: (section, project) => { if (reader.open !== section || project) reader.toggle(section, project); },
   close: () => reader.close(),
   warp(feet, yaw, pitch = 0) {
@@ -430,7 +432,12 @@ let dead = false;
 function screenChanged(name) {
   menuOpen = name !== null;
   if (!ready) return;
-  if (!name && dead) { dead = false; respawn(); face(SPAWN.yaw); }
+  if (!name && dead) {
+    const back = dead;
+    dead = false;
+    if (back.feet) game.warp(back.feet, back.yaw); else { respawn(); face(SPAWN.yaw); }
+    emit("respawned");
+  }
   if (name === "title" && !playerView) { // not when a menu goes back to the title screen
     playerView = camera.quaternion.clone();
     reader.close();
@@ -548,6 +555,7 @@ canvas.addEventListener("mousedown", (event) => {
   if (!lockedClick || menuOpen) return;
   // What is under the crosshair comes first, for either button; then the right one uses the held item.
   if (useAt(undefined, event.button)) return;
+  if (!player.touchActive && game.creative?.press(event.button)) return; // building by hand on the plot: every button has its job
   if (HOTBAR[selected]?.hold || event.button === 2) useSlot(selected);
 });
 canvas.addEventListener("click", (event) => {
@@ -575,6 +583,8 @@ function useAt(at, button) {
 let wheelSum = 0; // trackpads send many small steps
 window.addEventListener("wheel", (event) => {
   if (gui.screen || gui.box.open) return;
+  // In the music room the wheel scrolls the player's list of tracks (src/radio.js) instead of the hotbar.
+  if (controls.isLocked && game.wheel?.(event.deltaY * (event.deltaMode ? 40 : 1))) { wheelSum = 0; return; }
   wheelSum += event.deltaY * (event.deltaMode ? 40 : 1);
   if (Math.abs(wheelSum) < 50) return;
   const step = Math.sign(wheelSum);
@@ -585,7 +595,7 @@ window.addEventListener("wheel", (event) => {
 
 // ---------- Keys ----------
 
-const MENU_KEYS = { KeyL: "advancements", KeyH: "controls", KeyE: "compass" };
+const MENU_KEYS = { KeyL: "advancements", KeyH: "controls", KeyE: "compass", KeyM: "map" };
 let lastForwardTap = 0;
 window.addEventListener("keydown", (event) => {
   const { code } = event;
@@ -595,7 +605,8 @@ window.addEventListener("keydown", (event) => {
   }
   if (gui.screen) {
     // Esc goes back one screen, and so does the key that has opened it.
-    if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen)) {
+    const typing = event.target?.tagName === "INPUT";
+    if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen || (code === "KeyE" && gui.screen === "blocks" && !typing))) {
       event.preventDefault();
       lockAfter = Math.max(lockAfter, performance.now() + 300);
       gui.back();
@@ -632,8 +643,8 @@ window.addEventListener("keydown", (event) => {
     const index = Number(code.at(-1)) - 1;
     if (index < HOTBAR.length) pressSlot(index, false);
   } else if (MENU_KEYS[code]) {
-    gui.open(MENU_KEYS[code]);
-  } else if (code === "KeyM") {
+    if (!(code === "KeyE" && game.creative?.inventory())) gui.open(MENU_KEYS[code]); // on the plot E opens the blocks
+  } else if (code === "KeyN") {
     toggleSound();
   } else {
     emit("key", code, event);
@@ -668,7 +679,7 @@ async function fullScreen(on = !document.fullscreenElement) {
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); gui.fullScreenChanged(); });
 
-// M silences everything, and brings it back as loud as it was. The sliders of the options show it.
+// N silences everything, and brings it back as loud as it was (M opens the map, src/features/overview.js). The sliders of the options show it.
 let loud = null;
 function toggleSound() {
   const on = settings.music > 0 || settings.sound > 0;

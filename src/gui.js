@@ -3,20 +3,14 @@
 import { adult, setAdult } from "./adult.js";
 import { createChat, span } from "./chat.js";
 import { settings, setSetting, onChange } from "./settings.js";
-import { audible } from "./speech.js";
 import { tooltip } from "./tooltip.js";
 import { onTap } from "./touch.js";
 import { t, pick, SPLASHES } from "./lang.js";
 import { PRESENTS } from "./places.js";
-import { simplePage, chose, lastChoice } from "./simple-view.js";
+import { simplePage, chose } from "./simple-view.js";
 import { ADVANCEMENTS, HINTS, progress, earn, mark } from "./progress.js";
 
-// look: other pictures of items, by path (src/features/nostalgia.js).
-export const look = { of: null };
-const texture = (name) => {
-  const path = name.includes("/") ? name : `item/${name}`;
-  return look.of?.(path) ?? `url(./assets/minecraft/textures/${path}.png)`;
-};
+const texture = (name) => `url(./assets/minecraft/textures/${name.includes("/") ? name : `item/${name}`}.png)`;
 const $ = (selector) => document.querySelector(selector);
 
 function el(tag, props = {}, ...children) {
@@ -27,12 +21,15 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-// A label that is wider than its button slides to and fro, as in the game.
+// A label that is wider than its button slides to and fro, as in the game; one that lacks only a little is set a bit smaller.
 function scrollLabels(root) {
   for (const button of root.querySelectorAll(".button:not(.icon-button)")) {
     button.querySelector(".sliding")?.replaceWith(button.textContent);
-    const over = (textWidth(button.textContent) - 1) * guiPixel() - button.clientWidth;
+    button.style.fontSize = "";
+    const wide = (textWidth(button.textContent) - 1) * guiPixel(), over = wide - button.clientWidth;
     if (button.children.length || over < 1) continue;
+    const fit = (button.clientWidth - guiPixel() * 2) / wide;
+    if (fit > 0.86) { button.style.fontSize = px((8 * fit).toFixed(2)); continue; }
     const text = el("span", { className: "sliding", textContent: button.textContent });
     text.style.setProperty("--over", `${-over}px`);
     text.style.animationDuration = `${Math.max(3, over / guiPixel() / 2)}s`;
@@ -104,6 +101,16 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   // ---------- Screens ----------
 
+  // A pause menu taller than the window (a row more for a game) closes up as in low windows, where the buttons are as low
+  // as their rows ask for (styles.css).
+  function fitMenu() {
+    menu.classList.remove("tight");
+    const grid = menu.querySelector(".pause-menu");
+    if (!grid) return;
+    grid.style.setProperty("--rows", grid.querySelectorAll(".wide").length + Math.ceil(grid.querySelectorAll(".half").length / 2));
+    if (grid.scrollHeight > grid.clientHeight + 1 || grid.getBoundingClientRect().bottom > window.innerHeight) menu.classList.add("tight");
+  }
+
   function show(name) {
     leaving?.(); leaving = null;
     screen = name;
@@ -118,10 +125,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     menu.replaceChildren(...(SCREENS[name]?.() ?? []));
     document.body.classList.toggle("in-menu", !menu.hidden);
     scrollLabels(menu);
-    // A pause menu taller than the window (a row more for a game or for the simple mode) closes up as in low windows.
-    menu.classList.remove("tight");
-    const grid = menu.querySelector(".pause-menu");
-    if (grid && (grid.scrollHeight > grid.clientHeight + 1 || grid.getBoundingClientRect().bottom > window.innerHeight)) menu.classList.add("tight");
+    fitMenu();
     $("#toasts").hidden = name !== null; // they would cover the buttons
     if (!name) nextToast();
     if (!menu.hidden) {
@@ -169,23 +173,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   const resume = (className) => button(t("menu.resume"), () => openLink(portfolio.resume), { className });
   // The simple view: the portfolio as a plain page in the game's language (src/simple-view.js), in this tab.
   const leave = () => { click(); chose("simple"); linkOpened(simplePage()); };
-  const simple = (className) => el("a", { className: `button ${className}`, href: simplePage(), textContent: t("title.simple"), onclick: leave });
   const heading = (text) => el("h2", { className: "menu-title", textContent: text });
   const listBox = (props, ...rows) => el("div", { className: "menu-list" }, el("div", { className: "scroll", ...props }, ...rows));
   const footer = (...children) => el("div", { className: "menu-footer" }, ...children);
   const done = () => button(t("gui.done"), back, { className: "wide" });
-
-  // The music on and off in one tap; how loud it is stays in the options.
-  let volume = settings.music || 0.5;
-  function musicButton() {
-    const label = () => `${t("options.music")}: ${t(settings.music > 0 ? "options.on" : "options.off")}`;
-    const node = button(label(), () => {
-      if (settings.music > 0) volume = settings.music;
-      setSetting("music", settings.music > 0 ? 0 : volume);
-      node.textContent = label();
-    }, { className: "half" });
-    return node;
-  }
 
   // A button that steps a setting through its values.
   function cycle(key, values, label, className = "") {
@@ -195,7 +186,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     }, { className });
     return node;
   }
-  const allayButton = (className) => cycle("allay", ["on", "off"], (v) => `${t("options.allay")}: ${t(`options.${v}`)}`, className);
+  const allayButton = () => cycle("allay", ["on", "off"], (v) => `${t("options.allay")}: ${t(`options.${v}`)}`);
   // What visitors made for adults (src/adult.js): switched on only through the question, switched off at once.
   let adultThen = null;
   function askAdult(then) { adultThen = then; open("adult"); }
@@ -204,7 +195,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const node = button(label(), () => { if (adult()) { setAdult(false); node.textContent = label(); } else askAdult(null); });
     return node;
   }
-  const snowButton = (className) => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`, className);
+  const snowButton = () => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`);
 
   // A phone is put into full screen by the first touch, where that is possible at all.
   let fullNode = null;
@@ -240,17 +231,13 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         el("h2", { textContent: t("menu.game") }),
         button(t("menu.returnToGame"), play, { className: "wide" }),
         ...extras().map(([label, run]) => button(label, () => { play(); run(); }, { className: "wide" })),
+        // Row for row the game's. Where it asks for feedback and for bugs, the projects and the résumé.
         opens("advancements", t("gui.advancements"), "half"),
-        opens("records", t("gui.records"), "half"),
         opens("stats", t("gui.stats"), "half"),
         opens("servers", t("menu.projects"), "half"),
         resume("half"),
         opens("options", t("menu.options"), "half"),
-        simple("wide"),
         opens("contact", t("menu.offers"), "half"), // where the game has "Open to LAN"
-        musicButton(),
-        snowButton("half"),
-        allayButton("half"),
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
 
@@ -293,10 +280,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         button(t("adult.yes"), () => { const then = adultThen; adultThen = null; setAdult(true); back(); then?.(); }, { className: "half" }),
         button(t("adult.no"), () => { adultThen = null; setAdult(false); back(); }, { className: "half" })))],
 
-    // After /kill. The big letters everybody has seen too often.
+    // After /kill, lava or fire. The big letters everybody has seen too often, and what it was.
     death: () => [el("div", { className: "menu-death" },
       el("h2", { textContent: t("death.title") }),
-      el("p", { textContent: t("death.kill", t("chat.player")) }),
+      el("p", { textContent: t(api.cause, t("chat.player")) }),
       el("p", {}, `${t("death.score")}: `, span(String(Object.keys(progress.advancements).length), "yellow")),
       button(t("death.respawn"), play, { className: "wide" }),
       button(t("death.title_screen"), toTitle, { className: "wide" }))],
@@ -310,8 +297,6 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         cycle("time", ["day", "night"], (v) => `${t("options.time")}: ${t(`options.time.${v}`)}`),
         snowButton(),
         allayButton(),
-        // Without a good voice it stays silent rather than robotic (src/speech.js), and the button says so.
-        cycle("voice", ["on", "off"], (v) => `${t("options.voice")}: ${t(v === "on" && !audible(settings.lang) ? "options.voice.none" : `options.${v}`)}`),
         adultButton(),
         ...nick().map(([label, run]) => button(label, run)),
         cycle("lang", ["en", "ru"], () => t("options.language")),
@@ -329,10 +314,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const rows = touch
         ? [head("movement"), key("walk", t("key.dpad")), key("sprint", t("key.dpad2")), key("look", t("key.drag")), key("jump", t("key.jump")), key("fly", t("key.jump2")), key("sneak", t("key.sneakTouch")),
           head("gameplay"), key("open", t("key.tap")), key("slots", t("key.tapSlot")), key("use", t("key.useTouch")), key("pages", t("key.pagesTouch")),
-          head("interface"), key("travel", t("key.more")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
+          head("interface"), key("travel", t("key.more")), key("map", t("key.mapTouch")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
         : [head("movement"), key("walk", "W, A, S, D"), key("sprint", t("key.sprint")), key("look", t("key.mouse")), key("jump", t("key.space")), key("fly", t("key.fly")), key("sneak", t("key.sneak")),
           head("gameplay"), key("open", t("key.left")), key("slots", t("key.slots")), key("use", t("key.right")), key("pages", t("key.pages")),
-          head("interface"), key("travel", "E"), key("chat", "T"), key("command", "/"), row("", t("gui.advancements"), keyCap("L")), row("", t("options.fullscreen"), keyCap("F11")), key("sound", "M"), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
+          head("interface"), key("travel", "E"), key("chat", "T"), key("command", "/"), row("", t("gui.advancements"), keyCap("L")), row("", t("options.fullscreen"), keyCap("F11")), key("map", "M"), key("sound", "N"), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
       return [heading(t(touch ? "controls.titleTouch" : "controls.title")), listBox({}, ...rows), footer(done())];
     },
 
@@ -351,7 +336,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       return [
         heading(t("gui.stats")),
         listBox({}, ...Object.entries(values).map(([key, value]) => row("stat", t(`stat.${key}`), el("span", { textContent: value })))),
-        footer(done())
+        footer(opens("records", t("gui.records"), "half"), button(t("gui.done"), back, { className: "half" }))
       ];
     },
 
@@ -567,7 +552,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const name = el("p", { className: "name", textContent: lines.join("\n") });
     if (lines.length > 1) name.style.top = px(15 - lines.length * 4.5);
     showToast(el("div", { className: `mc-toast ${lines.length > 1 ? "long" : ""}` },
-      itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(look.of ? "toast.old" : `toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
+      itemIcon(a.icon), el("p", { className: `kind ${a.frame}`, textContent: t(`toast.${a.frame}`) }), name), 5600, a.frame === "challenge" ? "challenge" : "toast");
     if (!atTitle && !quiet && !isTouch()) { // a phone has no room to say it twice
       const [before, after] = t(`chat.${a.frame}`, t("chat.player")).split("%s");
       box.add(before, box.piece(`[${pick(a.title)}]`, { className: a.frame === "challenge" ? "purple" : "green", title: pick(a.text), run() {} }), after);
@@ -725,20 +710,15 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   const playButton = $("#play-button");
   playButton.onclick = () => { click(); chose("game"); play(); };
-  // The two answers to the first question; the one taken last time comes first, the other is still a tap away. Moved in
-  // the page rather than by CSS, so that Tab goes in the order one sees.
-  if (lastChoice() === "simple") $("#title-choice").prepend($("#simple-button").parentNode);
   function worldState(text) {
     playButton.dataset.t = text;
     playButton.textContent = t(text);
     playButton.disabled = false;
   }
   $("#lang-button").onclick = () => { click(); setSetting("lang", settings.lang === "en" ? "ru" : "en"); };
-  $("#resume-button").href = portfolio.resume;
-  $("#resume-button").onclick = () => { click(); linkOpened(portfolio.resume); };
   $("#quit-button").onclick = () => { click(); open("quit"); };
   $("#simple-button").onclick = leave;
-  // What the play and the simple button give is written under them; the list of projects says it when pointed at.
+  // The list of projects says what it is when pointed at.
   {
     const node = title.querySelector('[data-screen="servers"]'), say = (text) => { $("#title-about").textContent = text; };
     node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") say(t("title.servers")); });
@@ -770,7 +750,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   // A phone that is turned: what has been measured for the old width is laid out again.
   let width = window.innerWidth;
   window.addEventListener("resize", () => {
-    if (window.innerWidth === width) return;
+    if (window.innerWidth === width) { fitMenu(); return; } // only the bars of the browser came or went
     width = window.innerWidth;
     if (!SCREENS[screen]) { scrollLabels(title); return; }
     const at = menu.querySelector(".scroll")?.scrollTop ?? 0;
@@ -783,7 +763,8 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   onSwitch("shaders", (mode) => { if (mode === "fancy") award("fancy"); if (mode === "fast") award("potato"); });
   document.fonts.load("8px Minecraft").then(pickSplash, () => {}); // splash widths need the font
 
-  return {
+  const api = {
+    cause: "death.kill", // what the death screen says, a key of src/lang.js
     get screen() { return screen; },
     get atTitle() { return atTitle; },
     open, back, close, toTitle, award, mockAward, pageRead, openLink, askLink, linkOpened, setReading, fullScreenChanged, tutorial, box, chat: box.add,
@@ -797,7 +778,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get toasts() { return shown.filter(Boolean).length + waiting.length; },
     get cardShown() { return cardNode.classList.contains("visible"); },
-    worldReady() { worldState("title.play"); },
+    worldReady() { worldState("menu.singleplayer"); },
     worldFailed() {
       worldState("title.failed");
       document.body.classList.add("no-world");
@@ -805,4 +786,5 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       window.onkeydown = (event) => { if (event.key === "Escape" && screen !== "title") back(); }; // main.js has not come to its keys
     }
   };
+  return api;
 }

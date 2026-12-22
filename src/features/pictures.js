@@ -3,9 +3,11 @@
 // paper label. The north-east wall holds the newest pictures, the north-west wall over the screens the most liked; a frame opens
 // its picture, and from there or the lectern the gallery, a screen with all of them and their likes. Workers AI has no video model
 // in the free share, so the pictures move by themselves instead: a slow drift and zoom, with snow or motes of light. They are
-// called living pictures, never videos.
+// called living pictures, never videos. What the AI finds is for adults is drawn too, but hangs only in the gallery's 18+ tab,
+// behind the same question as the builds of the AI builder (src/adult.js), never on the walls.
 //   game.pictures: { open(), gallery(), view(picture), draw(text), refresh() }
 import * as THREE from "three";
+import { adult } from "../adult.js";
 import { span } from "../chat.js";
 import { pick } from "../lang.js";
 import { PICTURES } from "../places.js";
@@ -24,15 +26,22 @@ const TEXT = {
   developing: { en: "The picture is developing…", ru: "Картина проявляется…" },
   ready: { en: "Ready, it's on the wall. Click it to take a closer look.", ru: "Готово, картина на стене. Нажмите на неё, чтобы рассмотреть." },
   readyTouch: { en: "Ready, it's on the wall. Tap it to take a closer look.", ru: "Готово, картина на стене. Коснитесь её, чтобы рассмотреть." },
-  adult: { en: "Nothing explicit is drawn here. Try something else.", ru: "Откровенное здесь не рисуют. Попробуйте что-нибудь другое." },
+  explicit: { en: "Explicit pictures are drawn only on the owner's computer, and it is off now. Try later or ask for something else.", ru: "Откровенное рисует только компьютер хозяина, а он сейчас выключен. Попробуйте позже или попросите другое." },
   refused: { en: "I won't draw that.", ru: "Такое рисовать не буду." },
   slow: { en: "Too many requests, wait a minute.", ru: "Слишком часто, подождите минуту." },
-  today: { en: "That's all the pictures for today. Come back tomorrow.", ru: "На сегодня картины кончились. Приходите завтра." },
+  // until: when the share comes back (00:00 UTC), said in the visitor's own time; mine: the visitor's own share, not everybody's.
+  today: {
+    en: (time, mine) => (!time ? "That's all the pictures for today. Come back tomorrow." : mine ? `That's all your pictures for today. Back at ${time}.` : `Free pictures are used up for today. Back at ${time}.`),
+    ru: (time, mine) => (!time ? "На сегодня картины кончились. Приходите завтра." : mine ? `Ваши рисунки на сегодня кончились. Снова можно с ${time}.` : `Бесплатные рисунки на сегодня кончились. Снова можно с ${time}.`)
+  },
+  grown: { en: "Done. It's one for adults, so it goes to the 18+ tab of the gallery, not on the wall.", ru: "Готово. Картина для взрослых, поэтому она не на стене, а в галерее во вкладке 18+." },
   hour: { en: "Lots of pictures this hour. Try again a bit later.", ru: "За этот час нарисовали уже много. Попробуйте чуть позже." },
   busy: { en: "The AI could not draw it now. Try again in a minute.", ru: "ИИ сейчас не смог нарисовать. Попробуйте через минуту." },
   offline: { en: "The server is not answering.", ru: "Сервер не отвечает." },
   galleryTitle: { en: "Picture gallery", ru: "Галерея картин" },
-  newest: { en: "New", ru: "Новые" }, best: { en: "Best", ru: "Лучшие" },
+  newest: { en: "New", ru: "Новые" }, best: { en: "Best", ru: "Лучшие" }, adults: { en: "18+", ru: "18+" },
+  hidden: { en: "Pictures the AI found to be for adults. They are hidden in this browser.", ru: "Картины, которые ИИ счёл взрослыми. В этом браузере они скрыты." },
+  reveal: { en: "Show", ru: "Показать" },
   empty: { en: "No pictures yet. Be the first.", ru: "Картин пока нет. Будьте первыми." }, more: { en: "More", ru: "Ещё" },
   guest: { en: "guest", ru: "гость" },
   living: { en: "Living picture", ru: "Живая картина" }, still: { en: "Still picture", ru: "Обычная картина" },
@@ -142,10 +151,10 @@ function paint(canvas, { image, prompt, nick, likes, empty, waiting }) {
 
 export function pictures(game) {
   const { gui, interact, particles, audio, player } = game;
-  const lists = { new: [], top: [] }, more = { new: true, top: true }, liked = new Set();
+  const lists = { new: [], top: [], adult: [] }, more = { new: true, top: true, adult: true }, liked = new Set(); // the walls read new and top only
   const made = []; // the visitor's own new pictures: { picture, at }
   const images = new Map(); // id -> promise of the small picture, shared by the frames
-  const state = { busy: false, mine: null, viewing: null, living: true, tab: "new" };
+  const state = { busy: false, mine: null, viewing: null, living: true, tab: "new", closed: null }; // closed: { until, mine } after a "today" answer
 
   // ---------- The frames on the walls ----------
 
@@ -215,7 +224,7 @@ export function pictures(game) {
     }
   }
   async function page(which, from = 0) {
-    const answer = await call(`/api/pictures?sort=${which}&page=${Math.floor(from / PAGE)}`);
+    const answer = await call(`/api/pictures?${which === "adult" ? "adult=1" : `sort=${which}`}&page=${Math.floor(from / PAGE)}`);
     if (answer?.status !== 200) return false;
     // A list asked for while one's picture was being drawn may come after it, without it: for a while it stays in.
     const missing = which === "new" && !from ? made.filter(({ picture, at }) => performance.now() - at < 2 * EVERY && !answer.data.pictures.some(({ id }) => id === picture.id)).map(({ picture }) => picture) : [];
@@ -244,6 +253,8 @@ export function pictures(game) {
   // ---------- Asking for a picture ----------
 
   const say = (text, color = "gray") => gui.chat(span(text, color));
+  // A moment as the visitor's own clock shows it: "05:00".
+  const clock = (ms) => (Number.isFinite(ms) ? new Date(ms).toLocaleTimeString(settings.lang === "ru" ? "ru" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "");
   async function draw(text) {
     const prompt = `${text}`.replace(/\s+/g, " ").trim().slice(0, LENGTH);
     if (!prompt || state.busy) return;
@@ -261,8 +272,23 @@ export function pictures(game) {
     if (answer?.status !== 200) {
       state.mine = null;
       gui.actionBar("");
-      say(pick(answer?.status === 403 ? (error === "adult" ? TEXT.adult : TEXT.refused) : answer?.status === 429 ? (TEXT[error] ?? TEXT.slow) : answer ? TEXT.busy : TEXT.offline), "red");
+      // Until the share comes back the lectern says so at once, instead of letting the visitor write a request for nothing.
+      if (answer?.status === 429 && error === "today" && Number.isFinite(answer.data.until)) state.closed = { until: answer.data.until, mine: Boolean(answer.data.mine) };
+      say(answer?.status === 429 && error === "today" ? pick(TEXT.today)(clock(answer.data.until), answer.data.mine)
+        : pick(answer?.status === 403 ? (error === "explicit" ? TEXT.explicit : TEXT.refused) : answer?.status === 429 ? (TEXT[error] ?? TEXT.slow) : answer ? TEXT.busy : TEXT.offline), "red");
       dress();
+      return;
+    }
+    // One for adults: never on the wall. It is shown to the one who asked for it, after the question if this browser has not
+    // answered it yet.
+    if (answer.data.adult) {
+      state.mine = null;
+      gui.actionBar("");
+      lists.adult = [answer.data, ...lists.adult.filter(({ id }) => id !== answer.data.id)];
+      say(pick(TEXT.grown), "yellow");
+      dress();
+      const show = () => view(answer.data);
+      if (!gui.screen) { if (adult()) show(); else gui.askAdult(show); }
       return;
     }
     state.mine = answer.data;
@@ -299,10 +325,12 @@ export function pictures(game) {
   gui.addScreen("pictures", ({ el, button }) => {
     const examples = pick(TEXT.examples);
     const input = el("input", { className: "text-field build-field", type: "text", maxLength: LENGTH, placeholder: examples[Math.floor(Math.random() * examples.length)], autocomplete: "off", spellcheck: false, enterKeyHint: "send", ariaLabel: pick(TEXT.title) });
+    const shut = state.closed && Date.now() < state.closed.until ? pick(TEXT.today)(clock(state.closed.until), state.closed.mine) : null;
     const go = button(pick(state.busy ? TEXT.developing : TEXT.draw), () => submit(), { className: "half" });
-    go.disabled = state.busy;
+    go.disabled = state.busy || Boolean(shut);
     function submit() {
       const text = input.value.trim();
+      if (shut) return;
       if (!text) { input.focus(); return; }
       gui.close();
       if (!game.reader?.open && !game.isTouch) game.capturePointer();
@@ -313,7 +341,7 @@ export function pictures(game) {
     queueMicrotask(() => input.focus());
     return [el("div", { className: "menu-ask build-ask" },
       el("h2", { textContent: pick(TEXT.title) }),
-      el("p", { className: "why", textContent: pick(TEXT.intro) }),
+      el("p", { className: shut ? "why pic-shut" : "why", textContent: shut ?? pick(TEXT.intro) }),
       input,
       el("div", { className: "menu-buttons" }, go, button(pick(TEXT.gallery), () => gui.open("picture-gallery"), { className: "half" })),
       el("p", { className: "why build-note", textContent: pick(TEXT.note) }),
@@ -350,14 +378,20 @@ export function pictures(game) {
       el("span", { className: "pic-prompt", textContent: said(one), title: said(one) }),
       el("div", { className: "pic-meta" }, el("span", { className: "build-by", textContent: one.nick ? named(one.nick) : pick(TEXT.guest) }), heartButton(button, one)));
     const fill = () => {
+      // What is for adults stays hidden until this browser has said yes once (src/adult.js); the gallery is drawn again after it.
+      if (state.tab === "adult" && !adult()) {
+        list.replaceChildren(el("div", { className: "build-confirm" }, el("p", { textContent: pick(TEXT.hidden) }), button(pick(TEXT.reveal), () => gui.askAdult(null), { className: "half" })));
+        return;
+      }
       const all = lists[state.tab];
       list.replaceChildren(...(all.length ? all.map(card) : [el("div", { className: "row stat pic-empty" }, el("span", { textContent: pick(TEXT.empty) }))]),
         ...(more[state.tab] && all.length >= PAGE ? [button(pick(TEXT.more), () => page(state.tab, all.length).then(fill), { className: "build-more pic-more" })] : []));
     };
-    const tabs = [["new", TEXT.newest], ["top", TEXT.best]].map(([id, words]) => button(pick(words), () => { state.tab = id; mark(); fill(); page(id).then((ok) => { if (ok && gui.screen === "picture-gallery") fill(); }); }, { className: "tab" }));
-    const mark = () => tabs.forEach((one, i) => one.setAttribute("aria-pressed", String(["new", "top"][i] === state.tab)));
+    const shown = () => state.tab !== "adult" || adult(); // the 18+ list is not even asked for before the question
+    const tabs = [["new", TEXT.newest], ["top", TEXT.best], ["adult", TEXT.adults]].map(([id, words]) => button(pick(words), () => { state.tab = id; mark(); fill(); if (shown()) page(id).then((ok) => { if (ok && gui.screen === "picture-gallery") fill(); }); }, { className: "tab" }));
+    const mark = () => tabs.forEach((one, i) => one.setAttribute("aria-pressed", String(["new", "top", "adult"][i] === state.tab)));
     mark(); fill();
-    page(state.tab).then((ok) => { if (ok && gui.screen === "picture-gallery") fill(); });
+    if (shown()) page(state.tab).then((ok) => { if (ok && gui.screen === "picture-gallery") fill(); });
     return [
       el("h2", { className: "menu-title", textContent: pick(TEXT.galleryTitle) }),
       el("div", { className: "menu-tabs" }, ...tabs),

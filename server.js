@@ -33,11 +33,15 @@ const mimeTypes = {
 // here they are made anew for every request, so a change shows at once.
 const MADE = { "/simple/": "simple/index.html", "/en/simple/": "en/simple/index.html", "/llms.txt": "llms.txt", "/llms-full.txt": "llms-full.txt", "/sitemap.xml": "sitemap.xml" };
 async function made(path) {
-  const { pictureSource, simpleFiles } = await import(`./work/simple-site.mjs?${Date.now()}`);
+  const { CUTS, pictureSource, simpleFiles } = await import(`./work/simple-site.mjs?${Date.now()}`);
   const picture = (slug) => (pictureSource(slug) ? `/${pictureSource(slug)}` : "");
-  const island = (name) => `/work/simple-pictures/${name}.webp`; // one size of every render: the build makes the others
+  // One size of every render, and a piece cut out of one (CUTS) is the whole of it here: the build makes the others.
+  const island = (name) => `/work/simple-pictures/${CUTS[name]?.from ?? name}.webp`;
   const tex = (path) => `/assets/minecraft/textures/${path}.png`;
-  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", tex, picture, island, resume: "/assets/portfolio/resume.pdf" })[path];
+  const face = (name) => `/assets/fonts/${name}.woff2`;
+  // The 3D first screen straight from src/, with three.js from node_modules (the build bundles them into one file).
+  const hero = { src: "/src/simple-hero.js", map: { three: "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } };
+  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", face, tex, picture, island, resume: "/assets/portfolio/resume.pdf", hero })[path];
 }
 
 // The island's room (worker/room.js) for `npm start`: the same class, with the sockets of the ws package in place of a

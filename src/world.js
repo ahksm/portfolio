@@ -27,11 +27,6 @@ const PROJECT = [
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
 const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
 const WHITE = [1, 1, 1];
-// The green of Beta, for TextureLayers.dressed.
-const OLD_GREEN = {
-  grass: { tint: rgb(0x79c05a), names: /^block\/(grass_block_top|short_grass|tall_grass_\w+|fern|large_fern_\w+)$/ },
-  foliage: { tint: rgb(0x59ae30), names: /^block\/((oak|jungle|acacia|dark_oak)_leaves|vine|lily_pad)$/ }
-};
 
 const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/.test(n);
 const isGlass = (n) => /^glass$|_stained_glass$/.test(n);
@@ -148,27 +143,6 @@ class TextureLayers {
     return data;
   }
 
-  // Other pictures in the same places: look(name) gives the tiles of a texture, or nothing where it stays as it is.
-  // Back then no biome was pale: what the world tints as grass or leaves gets the old green on top of that.
-  dressed(look) {
-    const tiles = [...this.tiles], now = (name) => this.info.has(name) && [this.tiles[this.info.get(name).layer]];
-    for (const [name, { layer, frames, alpha }] of this.info) {
-      const old = name.endsWith("#") ? look(name.slice(0, -1)) : look(name), green = Object.entries(OLD_GREEN).find(([, { names }]) => names.test(name));
-      if (!old && !green && name !== "block/grass_block_side#") continue;
-      let worn = old;
-      if (name === "block/grass_block_side#") worn = [painted(now("block/grass_block_side")[0], now("block/grass_block_side_overlay")[0], OLD_GREEN.grass.tint)];
-      else if (name.endsWith("#")) worn = /glass/.test(name) ? glassTiles(old[0]) : null;
-      else if (green) worn = (old || now(name)).map((t) => painted(t, t, green[1].tint.map((v, k) => v / TINT[green[0]][k])));
-      for (let i = 0; worn && i < frames % 256; i += 1) {
-        const t = new Uint8ClampedArray(worn[i % worn.length]), now = this.tiles[layer + i];
-        // A face without holes was built as one: what the old picture left open shows today's.
-        if (alpha === "solid") for (let k = 0; k < t.length; k += 4) if (t[k + 3] < 255) t.set(now.subarray(k, k + 4), k);
-        tiles[layer + i] = t;
-      }
-    }
-    return this.pixels(tiles);
-  }
-
   texture() {
     const texture = new THREE.DataArrayTexture(this.pixels(), PX, PX, this.tiles.length);
     texture.format = THREE.RGBAFormat;
@@ -268,11 +242,14 @@ async function entityTiles(layers, texturesBase) {
     }
     layers.add(name, [x.getImageData(0, 0, PX, PX).data], "solid");
   };
-  const [ender, shulker] = await Promise.all(["entity/chest/ender", "entity/shulker/shulker_purple"].map((p) => image(`${texturesBase}/${p}.png`)));
+  const [ender, shulker, normal] = await Promise.all(["entity/chest/ender", "entity/shulker/shulker_purple", "entity/chest/normal"].map((p) => image(`${texturesBase}/${p}.png`)));
   const chestSide = (sx) => [[sx, 33, 14, 10, 1, 6, true], [sx, 14, 14, 5, 1, 2, true]];
   compose("chest/top", ender, [[28, 0, 14, 14, 1, 1]]);
   compose("chest/front", ender, [...chestSide(42), [1, 1, 2, 4, 7, 5]]);
   compose("chest/side", ender, chestSide(0));
+  compose("chest/oak_top", normal, [[28, 0, 14, 14, 1, 1]]);
+  compose("chest/oak_front", normal, [...chestSide(42), [1, 1, 2, 4, 7, 5]]);
+  compose("chest/oak_side", normal, chestSide(0));
   compose("shulker/top", shulker, [[16, 0, 16, 16, 0, 0]]);
   compose("shulker/side", shulker, [[0, 44, 16, 8, 0, 8], [0, 16, 16, 12, 0, 0]]);
   layers.add("lucky/side", [luckyTile()], "solid");
@@ -295,6 +272,7 @@ const box = (from, to, side, top, front = side) => ({
 });
 const ENTITY_MODELS = {
   ender_chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top", "chest/front"),
+  trapped_chest: box([1, 0, 1], [15, 14, 15], "chest/oak_side", "chest/oak_top", "chest/oak_front"), // a chest put by hand (src/features/creative.js)
   purple_shulker_box: box([0, 0, 0], [16, 16, 16], "shulker/side", "shulker/top"),
   chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top") // src/features/presents.js draws it, this is what one bumps into
 };
@@ -475,7 +453,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|^bush$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|(^|_)bush$|_fungus$|(crimson|warped)_roots$|^sugar_cane$|dry_grass$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -618,7 +596,9 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const layers = new TextureLayers(texturesBase);
   await entityTiles(layers, texturesBase);
   const wanted = new Set(["block/water_still", "block/water_flow", "block/lava_still"]);
-  for (const type of palette) {
+  // A kind of block made ready: its faces, what one bumps into, the pictures it needs (into `wanted`). models: of its parts,
+  // merged with their parents. extend() uses it too.
+  function prepare(type, models) {
     const { name } = type;
     type.glass = isGlass(name); type.pane = isPane(name); type.fluid = isFluid(name);
     type.emit = emission(name, type.props);
@@ -628,11 +608,12 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (type.glass || type.pane) wanted.add(type.tex = `block/${name.replace(/_pane$/, "")}`);
     type.quads = []; type.boxes = []; type.skins = []; // skins: the pictures on each box, for sightBox()
     const tall = type.tall = /_fence$|_wall$|_fence_gate$/.test(name);
-    for (const part of type.parts) {
+    for (const [i, part] of type.parts.entries()) {
       let model = ENTITY_MODELS[name], { x, y } = part;
       if (model) y = FACING[type.props?.facing] ?? 0;
-      else model = part.own ?? await baker.model(part.model);
+      else model = part.own ?? models[i];
       type.boxes.push(...modelBoxes(model, x, y, tall));
+      if (tall) (type.outline ??= []).push(...modelBoxes(model, x, y, false)); // what one points at: the shape, not the 1.5 one bumps into
       type.skins.push(...modelSkins(model));
       if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name) && name !== "bamboo_fence", part.lift ?? 0));
     }
@@ -641,14 +622,18 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (/^guide_sign/.test(name)) type.boxes = []; // the arrows of a signpost are turned; the feature that writes on them makes them clickable
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
+  for (const type of palette) prepare(type, await Promise.all(type.parts.map((part) => (part.own || ENTITY_MODELS[type.name] ? null : baker.model(part.model)))));
+  // The pictures of the blocks for building by hand (src/features/creative.js), whose kinds come later (extend()): a few
+  // hundred small tiles now, so that the array of pictures never has to grow, and none of the work of their kinds.
+  for (const tex of data.later?.textures ?? []) if (!layers.info.has(tex)) wanted.add(tex);
   await layers.load(wanted);
   // The grass on the side of a block is a second face in the same plane, which flickers from afar: paint it on.
-  if (layers.info.has("block/grass_block_side_overlay")) {
+  const painting = layers.info.has("block/grass_block_side_overlay");
+  const paint = (type) => { if (painting && type.quads.some((q) => /side_overlay/.test(q.tex))) type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q)); };
+  if (painting) {
     const tileOf = (name) => layers.tiles[layers.info.get(name).layer];
     layers.add("block/grass_block_side#", [painted(tileOf("block/grass_block_side"), tileOf("block/grass_block_side_overlay"), TINT.grass)], "solid");
-    for (const type of palette) if (type.quads.some((q) => /side_overlay/.test(q.tex))) {
-      type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q));
-    }
+    for (const type of palette) paint(type);
   }
   const full = new Map(); // quad's picture and its part of it -> no holes
   const solid = ({ tex, uv }) => {
@@ -661,8 +646,9 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     }
     return full.get(key);
   };
-  for (const type of palette) if (type.quads.length > 1) type.quads = untangle(type.quads, solid);
-  for (const type of palette) {
+  // What a kind is once its pictures are there: whole or not, what stops light, what one walks through.
+  function finish(type) {
+    if (type.quads.length > 1) type.quads = untangle(type.quads, solid);
     if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(layers.tiles[layers.info.get(type.tex).layer]), "blend");
     const cube = type.boxes.some((b) => b.every((v, i) => Math.abs(v) === 0.5));
     type.cube = cube && !type.pane && !type.fluid;
@@ -672,12 +658,14 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.leaves = type.name.endsWith("_leaves");
     type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && !PASSABLE.test(type.name);
   }
+  for (const type of palette) finish(type);
+  for (const tex of data.later?.glass ?? []) if (layers.info.has(tex) && !layers.info.has(`${tex}#`)) layers.add(`${tex}#`, glassTiles(layers.tiles[layers.info.get(tex).layer]), "blend");
   const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
 
   const glow = new Map((data.glow ?? []).map(([x, y, z, level]) => [index(x - ccx, y - ccy, z - ccz), level])); // cell -> level
 
   // ---- Light: the game's flood fill, 15 levels, separately for sky and lamps ----
-  const dimming = new Uint8Array(palette.length + 1); // what a step into this block costs; 16: no light gets in
+  let dimming = new Uint8Array(palette.length + 1); // what a step into this block costs; 16: no light gets in
   palette.forEach((type, i) => { dimming[i + 1] = type.stopsLight ? 16 : type.leaves ? 1 : 0; });
   const flood = (seed) => {
     const light = new Uint8Array(cells.length);
@@ -1059,21 +1047,36 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   // ---- Any other block can change as well: mined, opened, broken ----
   // What is baked into the big meshes is folded away for the block and its neighbours, and all of it is drawn
   // again into a small mesh of its own, one for every part of the world.
-  const patches = new Map(); // key -> { cells }
+  const patches = new Map(); // key -> { cells, parts: what was drawn last }
   const patched = new Set();
-  const stateOf = (what) => (what === null ? 0 : typeof what === "number" ? what : (data.needs?.[what] ?? -2) + 1);
+  const stateOf = (what) => {
+    if (what === null) return 0;
+    if (typeof what === "number") return what;
+    if (waiting.has(what)) learn(what);
+    return (data.needs?.[what] ?? -2) + 1;
+  };
+  // The big meshes hold a million quads, in the order of their cells (y, then z, then x: see the loops above): the first
+  // one of a cell or later is found by halving, not by looking at them all.
+  const firstOf = (owners, cell) => { let a = 0, b = owners.length; while (a < b) { const m = (a + b) >> 1; if (owners[m] < cell) a = m + 1; else b = m; } return a; };
+  // Quads that changed, in rising order, as a few stretches for the graphics card: small gaps go along.
+  function send(attribute, size, runs) {
+    let [from, to] = runs[0];
+    const add = () => attribute.addUpdateRange(from * size, (to - from) * size);
+    for (const [a, b] of runs) { if (a - to > 2000) { add(); from = a; } to = Math.max(to, b); }
+    add();
+    attribute.needsUpdate = true;
+  }
   function fold(cellsToFold) {
+    const order = [...cellsToFold].sort((a, b) => a - b);
     for (const { geometry, cells: owners } of parts) {
-      const { position } = geometry.attributes;
-      let from = Infinity, to = -1;
-      for (let q = 0; q < owners.length; q += 1) {
-        if (!cellsToFold.has(owners[q])) continue;
-        for (let v = 1; v < 4; v += 1) for (let k = 0; k < 3; k += 1) position.array[(q * 4 + v) * 3 + k] = position.array[q * 12 + k];
-        from = Math.min(from, q); to = q;
+      const { position } = geometry.attributes, runs = [];
+      for (const cell of order) {
+        const start = firstOf(owners, cell);
+        let q = start;
+        for (; owners[q] === cell; q += 1) for (let v = 1; v < 4; v += 1) for (let k = 0; k < 3; k += 1) position.array[(q * 4 + v) * 3 + k] = position.array[q * 12 + k];
+        if (q > start) runs.push([start, q]);
       }
-      if (to < 0) continue;
-      position.addUpdateRange(from * 12, (to - from + 1) * 12);
-      position.needsUpdate = true;
+      if (runs.length) send(position, 12, runs);
     }
   }
   // One block by itself around the origin, in full light: [{ kind, geometry }]. The light comes with every copy of it.
@@ -1099,51 +1102,71 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
   // A lamp has gone on or off. lights: [[x, y, z, how far it reaches]]. Its surroundings are lit again as at the start,
   // from everything that still shines in them and from what comes in from outside, and the vertices there get the new light.
-  // Returns the patches that have to be drawn again.
-  function relight(lights) {
+  // drawn: the patches that are drawn again anyway, with the new light.
+  const moved = new Set(); // cells that change() has given another block: the light on what lies beside them is from before
+  function relight(lights, drawn) {
     const a = [0, 1, 2].map((k) => Math.max(lo[k] + 1, Math.min(...lights.map((l) => l[k] - l[3])))), b = [0, 1, 2].map((k) => Math.min(hi[k] - 1, Math.max(...lights.map((l) => l[k] + l[3]))));
     const within = (x, y, z) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2];
-    const levels = Array.from({ length: 16 }, () => []), slabs = [], inBox = new Uint8Array(cells.length);
-    for (let y = a[1] - 1; y <= b[1] + 1; y += 1) for (let z = a[2] - 1; z <= b[2] + 1; z += 1) for (let x = a[0] - 1, i = index(x, y, z); x <= b[0] + 1; x += 1, i += 1) {
+    // The box and one cell round it have numbers of their own: an array as big as the world for every lamp took longer than the light.
+    const wx = b[0] - a[0] + 3, wz = b[2] - a[2] + 3, inBox = new Uint8Array(wx * wz * (b[1] - a[1] + 3)), NEAR = DIRS.map(([x, y, z]) => x + z * wx + y * wx * wz);
+    const levels = Array.from({ length: 16 }, () => []), slabs = [], was = new Uint8Array(inBox.length);
+    for (let y = a[1] - 1, n = 0; y <= b[1] + 1; y += 1) for (let z = a[2] - 1; z <= b[2] + 1; z += 1) for (let x = a[0] - 1, i = index(x, y, z); x <= b[0] + 1; x += 1, i += 1, n += 1) {
       const type = at(i);
-      if (within(x, y, z)) { inBox[i] = 1; lamp[i] = Math.max(type?.emit ?? 0, type?.stopsLight ? 0 : glow.get(i) ?? 0); if (type?.stopsLight && !type.opaque) slabs.push(i); }
+      was[n] = lamp[i];
+      if (within(x, y, z)) { inBox[n] = 1; lamp[i] = Math.max(type?.emit ?? 0, type?.stopsLight ? 0 : glow.get(i) ?? 0); if (type?.stopsLight && !type.opaque) slabs.push(i); }
       const level = type?.stopsLight ? type.emit : lamp[i];
-      if (level) levels[level].push(i);
+      if (level) levels[level].push(i, n);
     }
-    for (let level = 15; level > 1; level -= 1) for (const i of levels[level]) {
+    for (let level = 15; level > 1; level -= 1) for (let k = 0, list = levels[level]; k < list.length; k += 2) {
+      const i = list[k], n = list[k + 1];
       if (lamp[i] > level) continue;
-      for (const step of STEP) {
-        const j = i + step;
-        if (!inBox[j] || lamp[j] >= level - 1) continue;
+      for (let d = 0; d < 6; d += 1) {
+        const j = i + STEP[d], m = n + NEAR[d];
+        if (!inBox[m] || lamp[j] >= level - 1) continue; // a cell outside the box is never asked for its neighbours: those lie in it
         const type = at(j), next = level - 1 - (type?.name.endsWith("_leaves") ? 1 : 0);
         if (type?.stopsLight || lamp[j] >= next) continue;
-        lamp[j] = next; levels[next].push(j);
+        lamp[j] = next; levels[next].push(j, m);
       }
     }
     for (const i of slabs) lamp[i] = Math.max(lamp[i], ...STEP.map((s) => lamp[i + s]));
-    const q = { straight: true, dir: 0 }, p = [0, 0, 0], n = [0, 0, 0];
-    for (const { geometry, cells: owners } of [...parts, ...[...dynamic.values()].flatMap(({ states }) => Object.values(states).flatMap((state) => state.parts))]) {
-      const { position, normal, aLight } = geometry.attributes;
-      let from = Infinity, to = -1;
-      for (let k = 0; k < owners.length; k += 1) {
-        const i = owners[k];
-        if (!inBox[i]) continue;
-        const x = i % sx + lo[0], y = Math.floor(i / layerSize) + lo[1], z = Math.floor((i % layerSize) / sx) + lo[2];
-        for (let c = 0; c < 3; c += 1) n[c] = normal.array[k * 16 + c];
-        const straight = DIRS.findIndex((d) => d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 125);
-        q.straight = straight >= 0; q.dir = straight;
-        for (let v = k * 4; v < k * 4 + 4; v += 1) {
-          for (let c = 0; c < 3; c += 1) p[c] = position.array[v * 3 + c];
-          sample(p, q, x, y, z);
-          aLight.array[v * 4 + 1] = out[1] * 255;
-        }
-        from = Math.min(from, k); to = k;
-      }
-      if (to < 0) continue;
-      aLight.addUpdateRange(from * 16, (to - from + 1) * 16);
-      aLight.needsUpdate = true;
+    // Only what lies beside a cell with another light than before is lit again.
+    const other = new Uint8Array(inBox.length), rows = new Uint8Array(wz * (b[1] - a[1] + 3));
+    for (let y = a[1], n; y <= b[1]; y += 1) for (let z = a[2]; z <= b[2]; z += 1) {
+      n = ((y - a[1] + 1) * wz + z - a[2] + 1) * wx + 1;
+      for (let x = a[0], i = index(x, y, z); x <= b[0]; x += 1, i += 1, n += 1) if (lamp[i] !== was[n] || moved.delete(i)) for (let u = -1; u <= 1; u += 1) for (let v = -1; v <= 1; v += 1) { const m = n + (u * wz + v) * wx; other[m - 1] = other[m] = other[m + 1] = 1; rows[(y - a[1] + 1 + u) * wz + z - a[2] + 1 + v] = 1; }
     }
-    return [...patches.keys()].filter((key) => key.split("|").every((part, k) => { const start = Number(part) * 16 + lo[k]; return start <= b[k] && start + 15 >= a[k]; }));
+    const changedAt = (x, y, z) => within(x, y, z) && other[((y - a[1] + 1) * wz + z - a[2] + 1) * wx + x - a[0] + 1];
+    const q = { straight: true, dir: 0 }, p = [0, 0, 0], n = [0, 0, 0];
+    const light = ({ position, normal, aLight }, k, x, y, z) => {
+      for (let c = 0; c < 3; c += 1) n[c] = normal.array[k * 16 + c];
+      const straight = DIRS.findIndex((d) => d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 125);
+      q.straight = straight >= 0; q.dir = straight;
+      for (let v = k * 4; v < k * 4 + 4; v += 1) {
+        for (let c = 0; c < 3; c += 1) p[c] = position.array[v * 3 + c];
+        sample(p, q, x, y, z);
+        aLight.array[v * 4 + 1] = out[1] * 255;
+      }
+    };
+    for (const { geometry, cells: owners } of parts) {
+      const runs = [];
+      for (let y = a[1]; y <= b[1]; y += 1) for (let z = a[2]; z <= b[2]; z += 1) {
+        if (!rows[(y - a[1] + 1) * wz + z - a[2] + 1]) continue;
+        const row = index(0, y, z);
+        for (let k = firstOf(owners, row + a[0]); owners[k] <= row + b[0]; k += 1) if (changedAt(owners[k] - row, y, z)) { light(geometry.attributes, k, owners[k] - row, y, z); runs.push([k, k + 1]); }
+      }
+      if (runs.length) send(geometry.attributes.aLight, 16, runs);
+    }
+    // The small meshes: those of blocks that change by themselves, and the patches near by that nothing else redraws.
+    const small = [...dynamic.values()].flatMap(({ states }) => Object.values(states).flatMap((state) => state.parts));
+    for (const [key, patch] of patches) if (!drawn.has(key) && patch.parts && key.split("|").every((part, k) => { const start = Number(part) * 16 + lo[k]; return start <= b[k] && start + 15 >= a[k]; })) small.push(...patch.parts);
+    for (const { geometry, cells: owners } of small) {
+      const runs = [];
+      for (let k = 0; k < owners.length; k += 1) {
+        const i = owners[k], x = i % sx + lo[0], y = Math.floor(i / layerSize) + lo[1], z = Math.floor((i % layerSize) / sx) + lo[2];
+        if (changedAt(x, y, z)) { light(geometry.attributes, k, x, y, z); runs.push([k, k + 1]); }
+      }
+      if (runs.length) send(geometry.attributes.aLight, 16, runs);
+    }
   }
   /**
    * list: [{ at: [x, y, z], to }], to: a state from data.needs ("deepslate_coal_ore"), a number from stateAt(), or null for air.
@@ -1156,6 +1179,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       if (next < 0 || !inside(x, y, z)) { console.warn("no such block:", to); continue; }
       const glow = at(i)?.emit ?? 0;
       cells[i] = next;
+      moved.add(i);
       const type = at(i);
       if ((type?.emit ?? 0) !== glow) lights.push([x, y, z, Math.max(glow, type?.emit ?? 0)]);
       if (!type?.stopsLight) { // what was hidden in the rock gets the light of its neighbours
@@ -1173,23 +1197,57 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       }
     }
     fold(fresh);
-    if (lights.length) for (const key of relight(lights)) redraw.add(key);
+    if (lights.length) relight(lights, redraw);
     whole = false; // faces towards the mine and towards the surface apart
     return [...redraw].map((key) => {
       builders = new Map();
       for (const i of patches.get(key).cells) if (at(i)) draw(at(i), i, i % sx + lo[0], Math.floor(i / layerSize) + lo[1], Math.floor((i % layerSize) / sx) + lo[2]);
-      return { key, parts: geometries() };
+      return { key, parts: patches.get(key).parts = geometries() };
     });
   }
 
-  const texture = layers.texture(), today = texture.image.data;
+  /**
+   * More kinds after the start (assets/imported/hand.json: { models: [name], states: { "name[props]": [model, x, y, ...] },
+   * props: { state: what the name leaves out }, own: { model: json } }), so that change() can put them. There are thousands
+   * and a visitor uses a few dozen, so each is made ready only when it is first asked for (learn()). Their pictures were loaded at the start (data.later): the array of pictures cannot grow.
+   */
+  const waiting = new Map(); // state -> what is known of it until somebody needs it
+  function extend({ models, states, props, own }) {
+    data.needs ??= {};
+    baker.ingest(own);
+    for (const [state, parts] of Object.entries(states)) if (data.needs[state] === undefined) waiting.set(state, () => {
+      const [, name, list] = /^(\w+)(?:\[(.*)\])?$/.exec(state), said = props[state] ?? (list ? Object.fromEntries(list.split(",").map((pair) => pair.split("="))) : null);
+      return { name, props: said, parts: Array.from({ length: parts.length / 3 }, (_, i) => ({ model: models[parts[i * 3]], x: parts[i * 3 + 1], y: parts[i * 3 + 2] })) };
+    });
+  }
+  function learn(state) {
+    const type = waiting.get(state)(), { parts } = type;
+    waiting.delete(state);
+    prepare(type, parts.map((part) => baker.modelNow(part.model)));
+    paint(type);
+    if (type.quads.some((q) => !layers.info.has(q.tex)) || ((type.glass || type.pane) && !layers.info.has(`${type.tex}#`))) { console.warn("no picture for", state); return; }
+    finish(type);
+    palette.push(type);
+    data.needs[state] = palette.length - 1;
+    if (dimming.length <= palette.length) { const more = new Uint8Array(palette.length * 2); more.set(dimming); dimming = more; }
+    dimming[palette.length] = type.stopsLight ? 16 : type.leaves ? 1 : 0;
+    named?.set(palette.length, state);
+  }
+
+  const texture = layers.texture();
+  let named = null; // palette index + 1 -> its name in data.needs
   return {
-    group: new THREE.Group(), texture, parts, effects, dynamic, setState, lightAt, change, shape, putLoose,
-    // All blocks in other pictures (TextureLayers.dressed), without a new world; null for today's.
-    dress(look) { texture.image.data = look ? layers.dressed(look) : today; texture.needsUpdate = true; },
+    group: new THREE.Group(), texture, parts, effects, dynamic, setState, lightAt, change, shape, putLoose, extend,
     // What to give change() to bring a block back, and what a door or gate turns into (undefined: it does not move).
     stateAt: (x, y, z) => cells[index(x, y, z)], twinOf: (x, y, z) => twins.get(cells[index(x, y, z)]),
     knows: (state) => stateOf(state) > 0, // a state change() can put: one of data.needs
+    needs: data.needs ?? {}, // all of those: "name[props]" -> palette index
+    // What change() takes to put back the block that stateAt() gave: its name in data.needs when it is there.
+    stateName(state) {
+      named ??= new Map(Object.entries(data.needs ?? {}).map(([name, i]) => [i + 1, name]));
+      const type = palette[state - 1];
+      return state ? named.get(state) ?? (type?.props ? `${type.name}[${Object.entries(type.props).map((pair) => pair.join("=")).join(",")}]` : type?.name) ?? null : null;
+    },
     propsAt: (x, y, z) => typeAt(x, y, z)?.props ?? {},
     boxesOf: (state) => { const type = palette[stateOf(state) - 1]; return type?.solid ? type.boxes : []; },
     // The block at a place, e.g. "stone_bricks"; undefined for air.
@@ -1210,7 +1268,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     // Collision boxes of a block that is not a full cube.
     boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },
     // What the crosshair can point at: everything but air and water.
-    outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid && type.boxes.length ? type.boxes : null; },
+    outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid && type.boxes.length ? type.outline ?? type.boxes : null; },
     heights: { data: heights, width: sx, depth: sz, x: lo[0], z: lo[2] },
     bounds: { lo, hi }
   };

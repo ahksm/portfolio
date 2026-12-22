@@ -77,7 +77,6 @@ export default function montix(map) {
     const patch = chance(x >> 1, y, z >> 1, 181), one = chance(x, y, z, 182);
     return patch < 0.42 ? (one < 0.3 ? "andesite" : one < 0.62 ? "stone_bricks" : y === 50 || one < 0.8 ? "mossy_stone_bricks" : "cracked_stone_bricks") : y === 50 && one < 0.25 ? "mossy_cobblestone" : undefined;
   });
-  put(-13, 50, -7, "wa_toro"); // a block off the way to the door, which keeps three
 
   // ---- The name across the corner over the door ----
   [["left", -15, -14], ["mid", -14, -15], ["right", -13, -16]].forEach(([part, x, z]) => { put(x, 55, z, `kanban_se_top_${part}`); put(x, 54, z, `kanban_se_low_${part}`); });

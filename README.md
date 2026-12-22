@@ -399,8 +399,14 @@ a plan (`src/plan.js`) and `src/builder.js` turns it into blocks. Every storey o
 the edge of the plot with the visitor's body and step (`work/plot-walk.mjs`), without jumping.
 
 Whoever stands on the plot can build by hand (`src/features/creative.js`), as in the game's creative mode, in their own world
-only: break, place, take a block, fly, undo, and the creative inventory with a search in both languages. Clearing the plot can
-be undone as well; before a build of the gallery takes the place of an unsaved one, the visitor is asked.
+only: break, place, take a block, fly, undo, and the creative inventory with a search. Clearing the plot can be undone as well;
+before a build of the gallery takes the place of an unsaved one, the visitor is asked.
+
+The search (`src/find.js`) takes Russian and English in one request, a word typed in the wrong keyboard layout ("cntrkj"), Russian
+in Latin letters ("steklo") and English in Cyrillic ("гласс"), other forms of a word, slips, everyday words ("чтобы сидеть",
+"кухня", "новый год"), colours, and a minus ("стекло -красный"). It runs in the page and asks no model. When it read a request
+otherwise than it was written, the title of the window says how; Enter puts the first block into the hand. New words go into
+`MEANT`, `SHADES` and `SAID`, then `node work/check-find.mjs`; `node work/check-find.mjs "a request"` shows what one finds.
 
 - `src/creative.js` is the catalogue: the names of the 1634 blocks in both languages and their tabs. The page, the map and the
   Worker read it: a block that is not in it cannot be saved. It holds every block of the game (26.3) that can be seen, the 51

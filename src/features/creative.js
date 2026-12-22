@@ -18,7 +18,8 @@ import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
 import { BUILDS } from "../places.js";
 import { BACK, LEFT, STEP, placing } from "../placing.js";
-import { ALLOWED, BLOCKS, FIRST, HEADS, NAMES, TABS, TAB_ICONS, WALLED, called, search } from "../creative.js";
+import { ALLOWED, BLOCKS, FIRST, HEADS, NAMES, TABS, TAB_ICONS, WALLED, called } from "../creative.js";
+import { find } from "../find.js";
 import { CELLS, cellOf, filled, pack, placeOf, unpack } from "../handmade.js";
 import { tooltip } from "../tooltip.js";
 import { call, who } from "../who.js";
@@ -399,9 +400,9 @@ export function creative(game) {
       return node;
     }));
     const fill = () => {
-      title.textContent = pick(query ? TEXT.found : TEXT.tabs[tab]);
+      const { list, read } = query ? find(query) : { list: BLOCKS.filter((one) => one.tab === tab), read: "" };
+      title.textContent = read ? `«${read}»` : pick(query ? TEXT.found : TEXT.tabs[tab]); // how a word in the wrong layout or with a slip was understood
       if (!ready) { grid.replaceChildren(el("p", { className: "creative-none", textContent: pick(TEXT.wait) })); blocksReady(); return; }
-      const list = query ? search(query) : BLOCKS.filter((one) => one.tab === tab);
       grid.replaceChildren(...(list.length ? list.slice(0, 600).map((one) => {
         const node = slot(one.name, { draggable: !game.isTouch });
         node.onclick = () => { take(one.name); if (game.isTouch) { tooltip.show(names(one.name), node); window.setTimeout(() => tooltip.hide(), 1200); } };
@@ -430,6 +431,7 @@ export function creative(game) {
     });
     const mark = () => tabs.forEach((one, i) => one.setAttribute("aria-pressed", String(!query && TABS[i] === tab)));
     input.oninput = () => { query = input.value.trim(); mark(); fill(); };
+    input.onkeydown = (event) => { const first = query && ready && find(query).list[0]; if (event.key === "Enter" && first) { event.preventDefault(); take(first.name); } }; // the best answer goes into the hand
     refill = () => { tabs.forEach((node, i) => paintIcon(node.firstChild, TAB_ICONS[TABS[i]])); fill(); fillBottom(); };
     const root = el("div", { className: "creative-screen" },
       el("div", { className: "creative-box" },

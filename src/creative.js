@@ -507,10 +507,5 @@ export const STEMS = { kelp: "kelp_plant", cave_vines: "cave_vines_plant", weepi
 // these names and no others; work/check-worker.mjs checks that they cover the builder.
 export const BUILT = [];
 export const ALLOWED = new Set([...NAMES, ...BUILT, ...Object.values(WALLED), ...Object.values(HEADS), ...Object.values(STEMS)]);
-/** The blocks whose names have every word of a search in them, in English or Russian. */
-export function search(text, from = BLOCKS) {
-  const words = `${text}`.toLowerCase().replace(/ё/g, "е").split(/\s+/).filter(Boolean);
-  return words.length ? from.filter((block) => words.every((word) => block.words.includes(word))) : from;
-}
 // What the hotbar holds before the visitor picks anything.
 export const FIRST = ["oak_planks", "stone_bricks", "glass", "oak_log", "white_concrete", "bricks", "oak_stairs", "oak_slab", "lantern"];

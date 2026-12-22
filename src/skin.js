@@ -1,5 +1,5 @@
 // The skin of akasymov's player, 64 by 64 as the skins of the game: worn on the island (src/features/owner.js) and on the
-// first screen of the simple mode (src/simple-hero.js).
+// stage of the simple mode (src/stage/figure.js).
 // Painted here, pixel by pixel: dark hair, headphones, a hoodie with a creeper, a Santa hat on the outer layer.
 const COLOURS = {
   ".": null, s: "#d9a07a", S: "#c98f69", h: "#2a1d17", H: "#1c130f", w: "#f4f1ea", e: "#3a2415", m: "#a9694f", b: "#33241c",

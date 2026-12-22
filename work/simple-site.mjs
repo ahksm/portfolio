@@ -7,7 +7,7 @@
 // src/places.js, data/watchlist.json and assets/playlist.json; the pictures of the island are renders of the game in
 // work/simple-pictures/, the fonts are in assets/fonts/ (OFL, see credits.html). work/build-site.mjs writes these files
 // into dist/; server.js makes them on every request while one works on them.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { portfolio } from "../src/portfolio.js";
@@ -40,8 +40,9 @@ const TEXT = {
 
 // The words of the page that are not in src/portfolio.js.
 const WORDS = {
-  zero: { en: "Zero gravity", ru: "Невесомость" },
-  where3d: { en: "41°18′ N 69°16′ E", ru: "41°18′ с. ш. 69°16′ в. д." },
+  toStage: { en: "3D stage", ru: "3D-сцена" },
+  stageLabel: { en: "Portfolio, 3D stage", ru: "Портфолио, 3D-сцена" },
+  toStageLong: { en: "Show the portfolio as a 3D stage", ru: "Показать портфолио 3D-сценой" },
   skip: { en: "Skip to content", ru: "Перейти к содержанию" },
   sections: { en: "Sections", ru: "Разделы" },
   language: { en: "Language", ru: "Язык" },
@@ -150,13 +151,14 @@ const COVERS = ["ayalito"];
 // The picture of a project in assets/portfolio/, whatever its format; null if there is none.
 export const pictureSource = (slug) => ["png", "jpg", "jpeg", "webp"].map((type) => `assets/portfolio/${slug}.${type}`)
   .find((file) => existsSync(here(file))) ?? null;
-// The page's own picture of a project where the game's would not do: the landing of Sorevis is only a headline and still
-// wears the old name, so the page shows a card of what the product does (work/build-sorevis-card.mjs).
-const PICTURES = { sorevis: "sorevis-card" };
+// The page's own picture of a project that has no screen to show: a card of what it does, in a strong colour of its own
+// (work/build-cards.mjs). The landing of Sorevis is only a headline and still wears the old name, the ERP is internal, and
+// the bot is a chat.
+const PICTURES = { sorevis: "sorevis-card", ayalito: "ayalito-card", smari: "smari-card" };
 const fileOf = (slug) => PICTURES[slug] ?? slug;
-// The English page takes <file>-en where there is one (smari-en.png, from work/build-smari-card.py). The real screenshots of
-// these projects have Russian writing big enough to read and no English version, so it says so on them.
-const RUSSIAN_PICTURES = ["smari", "kartext", "ironlab"];
+// The English page takes <file>-en where there is one (the cards). The real screenshots of these projects have Russian
+// writing big enough to read and no English version, so it says so on them.
+const RUSSIAN_PICTURES = ["kartext", "ironlab"];
 const shotOf = (slug, lang) => (lang === "en" && pictureSource(`${fileOf(slug)}-en`) ? `${fileOf(slug)}-en` : fileOf(slug));
 
 // A value of portfolio.js in one language: { en, ru } or the same for both.
@@ -219,7 +221,7 @@ export const rootJsonLd = () => jsonLd([person("en"), website]);
 // The mark of every door into the game: a block of snowy grass (assets/minecraft/textures).
 const GROUND = "block/grass_block_snow";
 // Every texture the page asks for; work/build-site.mjs ships them with the game's own.
-export const TEXTURES = [GROUND];
+export const TEXTURES = [GROUND, "block/snow"];
 
 // Places to go to at once, each with a picture taken there in the game (work/simple-pictures/place-<id>-<lang>.webp, or
 // place-<id>.webp where no writing can be read) and a link that opens the game there (/#tp=<id>, src/features/travel.js).
@@ -265,6 +267,7 @@ export const CUTS = Object.fromEntries(["day", "night"].flatMap((time) => [
 ]));
 export const widthsOf = (name) => CUTS[name]?.widths ?? (name.endsWith("-wide") ? [1280, 1920, 2400] : name.endsWith("-close") ? [600, 900, 1200, 1800] : [480, 720, 960]);
 const PROJECT_WIDTHS = [720, 1080, 1536]; // the pictures of the projects, 3:2
+const CARD_WIDTH = 480; // the same on the cards of the stage, on a phone
 
 // The fonts of assets/fonts/: Noto Serif Display (condensed), Geist, Geist Mono, each cut into Latin and Cyrillic, so that
 // the English page never asks for the Cyrillic files.
@@ -281,7 +284,7 @@ const ARROW = '<svg class="arr" viewBox="0 0 16 16" aria-hidden="true" focusable
 const OUTWARD = '<svg class="arr" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 
 // ---- The page ----
-const CSS = ({ font, face, tex }) => `
+const CSS = ({ font, face, tex, crack }) => `
 ${FACES.flatMap(([family, style, weight, file]) => [[LATIN, `${file}-latin`], [CYRILLIC, `${file}-cyr`]].map(([range, name]) =>
   `@font-face { font-family: "${family}"; font-style: ${style}; font-weight: ${weight}; font-display: swap; src: url(${face(name)}) format("woff2"); unicode-range: ${range}; }`)).join("\n")}
 @font-face { font-family: "Pixel"; src: url(${font}) format("woff2"); font-display: swap; }
@@ -589,62 +592,28 @@ main > section.hero { margin-top: 0; }
 
 /* ---- Motion, only where it is welcome; without the script every word and picture is there ---- */
 
-/* ---- The 3D showcase (src/simple-hero.js): it adds html.has3d once WebGL draws. Swiss rules: a 12-column grid drawn
-   over the first screen, the name in a grotesque, numbers in mono. Without it the page above stays as it is. ---- */
-.stage3d, .rulers, .hero-meta { display: none; }
-.has3d .hero { position: relative; isolation: isolate; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); grid-template-rows: auto 1fr auto auto; grid-template-areas: "meta meta" "main ." "index index" "status status"; min-height: max(640px, calc(100svh - var(--mast))); }
-.has3d .stage3d { display: block; position: absolute; inset: 0; z-index: -1; }
-.has3d .stage3d canvas { display: block; width: 100%; height: 100%; }
-.has3d .rulers { display: grid; position: absolute; inset: 0; z-index: -2; grid-template-columns: repeat(12, 1fr); padding-inline: var(--pad); pointer-events: none; }
-.has3d .rulers span { border-left: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); padding: 8px 0 0 6px; font: 10px/1 var(--f-mono); color: color-mix(in srgb, var(--ink) 35%, transparent); }
-.has3d .rulers span:last-child { border-right: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
-.has3d .hero-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 6px 40px; padding-right: 220px; }
-.has3d .hero-main { align-self: end; padding-bottom: clamp(18px, 3vh, 36px); pointer-events: none; }
-.has3d .hero-main a, .has3d .hero-main button { pointer-events: auto; }
-.has3d .name-row { font: 600 min(13.4cqi, calc((100cqi - 168px) / 4.9))/.9 var(--f-text); letter-spacing: -.062em; font-stretch: normal; }
-.has3d .lead { max-width: 18em; font-size: clamp(21px, 1.9vw, 34px); }
-.has3d .sub { max-width: 30em; }
-.has3d .index { padding-top: 0; }
-.has3d .index-head { border-bottom: 1px solid var(--ink); }
-.has3d .index ol { flex-direction: row; flex-wrap: wrap; }
-.has3d .index li { flex: 1 1 0; min-width: 104px; border-bottom: 0; border-right: 1px solid var(--rule); }
-.has3d .index li:last-child { border-right: 0; }
-.has3d .index a { grid-template-columns: minmax(0, 1fr); padding: 10px 10px 12px; }
-.has3d .ix-num { grid-row: auto; padding: 0 0 8px; }
-.has3d .ix-title { font: 600 clamp(15px, 1.15vw, 20px)/1.15 var(--f-text); letter-spacing: -.02em; }
-.has3d .ix-one { display: none; }
-.has3d .index a:hover, .has3d .index a:focus-visible { padding-left: 10px; background: var(--paper-2); }
-.has3d .status { border-top: 0; margin-top: 0; padding-top: 10px; }
-.has3d .sec-head h2 { font: 600 clamp(46px, 6vw, 118px)/.9 var(--f-text); letter-spacing: -.06em; font-stretch: normal; }
-.has3d .sec-head.big h2 { font-size: clamp(58px, 9.6vw, 190px); }
-.has3d .case-title { font: 600 clamp(40px, 4.6vw, 92px)/.92 var(--f-text); letter-spacing: -.055em; font-stretch: normal; }
-.has3d .job-who h3 { font: 600 clamp(26px, 2.2vw, 38px)/1.05 var(--f-text); letter-spacing: -.035em; font-stretch: normal; }
-.has3d .c-value { font-family: var(--f-text); font-weight: 600; letter-spacing: -.045em; font-stretch: normal; }
-.has3d .case-num, .has3d .job-when { color: var(--accent); }
-.zero-toggle { position: absolute; top: clamp(24px, 4.5vh, 64px); right: var(--pad); z-index: 2; display: inline-flex; align-items: center; gap: 10px; padding: 6px 2px; border: 0; background: none; color: var(--ink); cursor: pointer; }
-.zero-toggle[hidden] { display: none; }
-.switch { position: relative; width: 30px; height: 16px; border: 1px solid var(--ink); border-radius: 999px; }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); transition: transform .3s var(--ease); }
-.zero-toggle[aria-pressed="true"] .switch::after { transform: translateX(14px); }
-.card-label { position: fixed; left: 0; top: 0; z-index: 40; transform: translate(var(--x, 0), var(--y, 0)); max-width: 340px; padding: 7px 10px; background: var(--ink); color: var(--paper); pointer-events: none; }
-.card-label[hidden] { display: none; }
-/* Zero gravity: the page in the other scheme. --sky stays: it lies under the picture of the island, which stays too. */
-html.zero { --paper: #121110; --paper-2: #1d1b18; --ink: #ece7dc; --ink-2: #a39d92; --rule: #302c27; --accent: #ff6b4a; --on-accent: #1a0904; --game: #9ccc65; --on-game: #121110; color-scheme: dark; }
-@media (prefers-color-scheme: dark) { html.zero { --paper: #f1ede4; --paper-2: #e7e1d5; --ink: #141311; --ink-2: #5a554c; --rule: #d3ccbf; --accent: #b8301a; --on-accent: #fff; --game: #3f6f22; --on-game: #fff; color-scheme: light; } }
-body { transition: background-color .5s var(--ease), color .5s var(--ease); }
-@media (max-width: 999px) {
-  .has3d .hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "meta" "main" "stage" "index" "status"; } /* the words first: they do not jump when the scene comes */
-  .has3d .stage3d { position: relative; inset: auto; z-index: 0; grid-area: stage; height: 52svh; min-height: 320px; margin-inline: calc(var(--pad) * -1); }
-  .has3d .zero-toggle { grid-area: stage; top: 10px; }
-  .has3d .hero-meta { padding-right: 0; margin-bottom: 6px; }
-  .has3d .hero-main { pointer-events: auto; }
-  .has3d .name-row { font-size: min(11.8cqi, calc((100cqi - 162px) / 4.2)); }
-  .has3d .index li { flex-basis: 30%; border-bottom: 1px solid var(--rule); }
+/* ---- The stage (src/stage/): it covers the page once html.on-stage is set in the head and it has loaded; its own styles are in
+   src/stage/stage.css. Until then a block of snow is broken in the ten stages of the game. ---- */
+.to-stage { min-height: 40px; padding: 6px 14px; border: 1px solid var(--rule); border-radius: 999px; background: none; font: 500 14px/1 var(--f-text); white-space: nowrap; cursor: pointer; }
+.to-stage:hover { border-color: var(--ink); }
+.to-stage[hidden], .stage-loader { display: none; }
+@media screen { /* on paper the page is the page */
+html.on-stage, html.on-stage body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #fafcfe; }
+html.on-stage body > :not(#stage):not(.stage-loader) { display: none; }
+html.on-stage .stage-loader:not([hidden]) { display: grid; place-items: center; position: fixed; inset: 0; z-index: 60; background: #0f9f5c; perspective: 1400px; }
 }
-@media (max-width: 639px) { .has3d .hero-meta span:last-child { display: none; } }
+.stage-skip { position: absolute; bottom: 12vh; min-height: 44px; padding: 0 18px; border: 1px solid #fff; background: none; color: #fff; font: 500 15px/1 var(--f-text); cursor: pointer; visibility: hidden; animation: skip 0s 3s forwards; } /* on a slow line: a way out, counted from the first look at the loader and not from its script */
+@keyframes skip { to { visibility: visible; } }
+.stage-block { --s: clamp(104px, 17vh, 168px); position: relative; width: var(--s); height: var(--s); transform-style: preserve-3d; transform: rotateX(-28deg) rotateY(45deg); }
+.stage-block i { position: absolute; inset: 0; background: ${crack} 0 calc(var(--n, 0) * 100% / 9) / 100% 1000%, url(${tex("block/snow")}) 0 0 / 100% 100%, #f2fafa; background-blend-mode: multiply; image-rendering: pixelated; }
+.stage-block i:nth-child(1) { transform: translateZ(calc(var(--s) / 2)); filter: brightness(.93); }
+.stage-block i:nth-child(2) { transform: rotateY(-90deg) translateZ(calc(var(--s) / 2)); filter: brightness(.8); }
+.stage-block i:nth-child(3) { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .door img { animation: drift 18s ease-in-out infinite alternate; }
+  .stage-loader:is([data-at="1"], [data-at="3"], [data-at="5"], [data-at="7"], [data-at="9"]) .stage-block { animation: hit .2s steps(4); }
+  .stage-loader:is([data-at="2"], [data-at="4"], [data-at="6"], [data-at="8"]) .stage-block { animation: hit-too .2s steps(4); }
   .js .name span { animation: rise 1s var(--ease) both; }
   .js .name span:nth-child(2) { animation-delay: .08s; }
   .js .door { animation: grow 1s .25s var(--ease) both; }
@@ -657,6 +626,8 @@ body { transition: background-color .5s var(--ease), color .5s var(--ease); }
 }
 /* The island drifts in its window and floats a little, as it does in the game. */
 @keyframes drift { 0% { transform: scale(1.14) translate(-4%, 1.5%); } 50% { transform: scale(1.18) translate(0, -1.5%); } 100% { transform: scale(1.14) translate(4%, 1.5%); } }
+@keyframes hit { 25% { translate: 3px -2px; } 60% { translate: -3px 1px; } }
+@keyframes hit-too { 25% { translate: -3px 1px; } 60% { translate: 2px 2px; } }
 @keyframes rise { from { transform: translateY(.35em); opacity: 0; } }
 @keyframes grow { from { clip-path: inset(0 100% 0 0 round 999px); opacity: 0; } }
 @keyframes fade { from { transform: translateY(14px); opacity: 0; } }
@@ -704,11 +675,12 @@ body { transition: background-color .5s var(--ease), color .5s var(--ease); }
   .mast .wrap { gap: 10px; min-height: 64px; padding-block: 10px; }
   .brand { font-size: 24px; }
   .mast .gate { min-height: 40px; padding: 8px 12px 8px 10px; gap: 8px; }
+  .to-stage { padding: 6px 11px; }
+  .to-stage span { display: none; }
   .langs a[aria-current] { display: none; } /* on a phone only the other language is offered */
   .hero { padding-top: 22px; }
   .name-row { font-size: 19.6cqi; margin-bottom: 22px; }
   .name-row:lang(en) { font-size: 17.6cqi; }
-  .has3d .name-row, .has3d .name-row:lang(en) { font-size: 15.6cqi; }
   .door, .door:lang(en) { display: block; width: auto; height: auto; aspect-ratio: 3 / 1; margin: .24em 0 0 .04em; }
   .door-label { position: absolute; inset: 0; height: auto; }
   .lead { font-size: 25px; }
@@ -741,22 +713,89 @@ body { transition: background-color .5s var(--ease), color .5s var(--ease); }
 @media (max-width: 399px) {
   .gate.big { font-size: 16px; min-height: 56px; }
 }
-@media (max-width: 379px) {
+@media (max-width: 419px) { /* no room for its words beside the way to the stage; the door in the name says them right below */
   .mast .gate { padding: 8px 12px; font-size: 24px; }
   .mast .gate span:not(.block) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media print {
-  .mast-nav, .langs, .gate, .door, .isle, .peek, .btn, .suggest, .copy, .status { display: none !important; }
+  .st, .stage-loader, .to-stage, .mast-nav, .langs, .gate, .door, .isle, .peek, .btn, .suggest, .copy, .status { display: none !important; }
   body { background: #fff; color: #000; font-size: 11pt; }
   main > section { margin-top: 32px; }
   .case, .job { break-inside: avoid; }
 }`;
 
+// What the head decides before anything is drawn: does this visitor get the stage (src/stage/boot.js) or the page as it is?
+// The page is for crawlers, for whoever asks for less motion or less data or has a very slow line, for whoever chose the list
+// last time, and for a link to a part that only the page has. If the stage does not come, the page is back after a while.
+const FIRST = `(() => {
+  const html = document.documentElement, line = navigator.connection; html.classList.add("js");
+  // The page instead of the stage, at the part with this id or the one in the address: at its full length first (PAGE_SCRIPT
+  // cuts the long texts, which it cannot while nothing of the page is shown), or the part would lie somewhere else.
+  window.thePage = (at) => {
+    html.classList.remove("on-stage"); const stage = document.getElementById("stage"); if (stage) stage.hidden = true; // it may still be loading
+    window.pageShown?.();
+    try { at ??= decodeURIComponent(location.hash.slice(1)); } catch {}
+    const node = at && document.getElementById(at); if (node) node.scrollIntoView({ behavior: "instant" }); else scrollTo({ top: 0, behavior: "instant" });
+  };
+  let view = null; try { view = localStorage.getItem("simpleView"); } catch {}
+  const less = matchMedia("(prefers-reduced-motion: reduce)").matches || line?.saveData === true || /2g/.test(line?.effectiveType ?? "");
+  if (/^#(island|watchlist|services)$/.test(location.hash) || /bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent) || !window.WebGL2RenderingContext || view === "list" || (less && view !== "stage")) return;
+  html.classList.add("on-stage");
+  setTimeout(() => { if (!window.stageAlive) thePage(); }, 9000);
+})()`;
+
+// The words of the stage that the page does not have.
+const STAGE_WORDS = {
+  sections: { projects: { en: "Projects", ru: "Проекты" }, skills: { en: "Skills", ru: "Навыки" }, experience: { en: "Experience", ru: "Опыт" }, about: { en: "About", ru: "О себе" }, contact: { en: "Contact", ru: "Контакты" } },
+  sectionsLabel: { en: "Sections", ru: "Разделы" }, home: { en: "akasymov: to the projects", ru: "akasymov: к проектам" },
+  city: { en: "Tashkent", ru: "Ташкент" },
+  play: { en: "Play", ru: "Играть" }, playLong: { en: "Play: walk around the island", ru: "Играть: пройтись по острову" },
+  // The line and the four words are those of portfolio.tagline.
+  stripLabel: { en: "Full-stack engineer. I build", ru: "Full-stack инженер. Делаю" },
+  strip: { en: ["ERP systems", "SaaS", "mobile apps", "AI assistants"], ru: ["ERP", "SaaS", "мобильные приложения", "ИИ-ассистентов"] },
+  asList: { en: "As a list", ru: "Списком" }, asListLong: { en: "The whole portfolio as a plain page", ru: "Всё портфолио обычной страницей" },
+  zero: { en: "Zero gravity", ru: "Невесомость" },
+  open: { en: "Open", ru: "Открыть" }, close: { en: "Close", ru: "Закрыть" }, previous: { en: "Previous project", ru: "Предыдущий проект" }, next: { en: "Next project", ru: "Следующий проект" },
+  house: { en: "its house on the island", ru: "дом на острове" }, onIsland: { en: "On the island", ru: "На острове" }, pictures: { en: "Pictures", ru: "Картинки" },
+  role: { en: "Role", ru: "Роль" }, was: { en: "Name", ru: "Название" },
+  after: { en: "Next", ru: "Дальше" }, first: { en: "Back to", ru: "Снова" },
+  forge: { en: "The forge on the island", ru: "Кузница на острове" }, tower: { en: "The room at the top of the tower", ru: "Комната на вершине башни" }, ride: { en: "The minecart ride past these jobs", ru: "Вагонетка мимо этих мест" },
+  ofOre: { en: "Deepslate with the ore of the skill in front", ru: "Глубинный сланец с рудой того навыка, что впереди" },
+  copper: { en: "Copper: the older the job, the greener it gets", ru: "Медь: чем раньше работа, тем она зеленее" },
+  ofEnd: { en: "End stone with the ore of the skill in front", ru: "Эндерняк с рудой того навыка, что впереди" },
+  purpur: { en: "Purpur: the older the job, the more end stone in it", ru: "Пурпур: чем раньше работа, тем больше в нём эндерняка" },
+  hit: { en: "Hit the ice", ru: "Ударьте по льду" }, more: { en: "%s more", ru: "Ещё %s" }, less: { en: "Less", ru: "Свернуть" },
+  scroll: { en: "Scroll to read about me", ru: "Крутите колесо, там обо мне" }, swipe: { en: "Swipe up to read about me", ru: "Листайте вверх, там обо мне" },
+  copy: { en: "Copy", ru: "Скопировать" }, copied: { en: "Copied", ru: "Скопировано" }
+};
+// Places of the island that belong to a project: its sheet shows them after its own picture.
+const PLACE_OF = { sorevis: "projects", ayalito: "mine", genesis: "genesis", montix: "montix" };
+// Everything the stage says, in one language: src/stage/ has no facts of its own. The long texts of the projects it reads
+// from the page itself.
+function stageData(lang, { css, picture, island, resume }) {
+  const say = Object.fromEntries(Object.entries(STAGE_WORDS).map(([key, value]) => [key, key === "sections" ? Object.fromEntries(Object.entries(value).map(([id, name]) => [id, name[lang]])) : value[lang]]));
+  const other = lang === "ru" ? "en" : "ru";
+  Object.assign(say, { owner: of(portfolio.owner, lang), other: other.toUpperCase(), otherLang: other, otherPage: PAGE[other] });
+  const places = (slug) => { const place = PLACES.find(({ id }) => id === PLACE_OF[slug]); return place ? [{ src: island(placePicture(place, lang), 960), alt: of(place.alt, lang) }] : []; };
+  return {
+    lang, css, say,
+    projects: [
+      ...portfolio.projects.map((item) => ({ slug: item.slug, title: item.title, card: picture(shotOf(item.slug, lang), 720), small: picture(shotOf(item.slug, lang), CARD_WIDTH), house: DEEP_LINKS.includes(item.slug), places: places(item.slug) })),
+      { slug: "yours", title: of(SIGNS.yours, lang), card: island(YOURS, 720), small: island(YOURS, CARD_WIDTH), places: [] }
+    ],
+    skills: skills(lang).map(([name, text]) => ({ name, items: text.split(", ") })),
+    // years: the big ones; a place that he left in the year he came has one
+    experience: jobs.map((job) => { const [from, to] = [/\d{4}/.exec(job.dates.en)[0], job.dates.en.match(/\d{4}/g).at(-1)]; return { name: of(job.company, lang), was: job.was ? of(WORDS.was, lang).replace("%s", job.was) : "", role: of(job.role, lang), dates: of(job.dates, lang), years: isNow(job) ? `${from} — ${of(job.dates, lang).split(" — ").at(-1)}` : from === to ? from : `${from} — ${to}`, from: +from, links: links(job.live).map((href) => ({ href, text: host(href) })), bullets: of(job.bullets, lang) }; }),
+    about: { name: of(portfolio.owner, lang).split(" "), text: paragraphs(portfolio.about[lang]) },
+    contact: [["Telegram", telegram, `@${handle(telegram)}`], [of(WORDS.email, lang), portfolio.links.email, email], ["GitHub", github, handle(github)], [of(WORDS.resumeShort, lang), resume, "PDF"]].map(([name, href, text]) => ({ name, href, text }))
+  };
+}
+
 // font: the game's pixel font; face(name): a font of assets/fonts/; tex(path), picture(slug, width), island(name, width),
 // resume: addresses, which differ between the source files (server.js) and the built site; picture() gives "" for a
 // project without one.
-function page(lang, { font, face, tex, picture, island, resume, date, hero = null }) {
+function page(lang, { font, face, tex, picture, island, resume, date, stage, crack }) {
   const t = (key) => of(WORDS[key], lang) ?? of(TEXT[key], lang);
   const rules = new Intl.PluralRules(lang);
   const count = (key, n) => { const forms = t(key); return (forms[rules.select(n)] ?? forms.other).replace("%s", n); };
@@ -921,13 +960,12 @@ function page(lang, { font, face, tex, picture, island, resume, date, hero = nul
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image:alt" content="${esc(t("islandAlt"))}">
   ${jsonLd(graph)}
-  <style>${CSS({ font, face, tex })}
+  <style>${CSS({ font, face, tex, crack })}
   </style>
-  <script>document.documentElement.classList.add("js")</script>${hero?.map ? `
-  <script type="importmap">${JSON.stringify({ imports: hero.map })}</script>` : ""}${hero ? `
-  <link rel="modulepreload" href="${esc(hero.src)}">` : ""}
+  <script>${FIRST}</script>
 </head>
 <body>
+  <div class="stage-loader"><div class="stage-block" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="stage-skip" onclick="stageSkipped = true; thePage()">${esc(STAGE_WORDS.asList[lang])}</button></div>
   <a class="skip" href="#main">${esc(t("skip"))}</a>
   <header class="mast"><div class="wrap">
     <a class="brand" href="#top">akasymov</a>
@@ -935,15 +973,12 @@ function page(lang, { font, face, tex, picture, island, resume, date, hero = nul
       <a href="#island">${esc(t("island"))}</a><a href="#projects">${esc(t("work"))}</a><a href="#experience">${esc(t("experience"))}</a><a href="#about">${esc(t("about"))}</a><a href="#contact">${esc(t("contact"))}</a>
     </nav>
     <ul class="langs" aria-label="${esc(t("language"))}">${LANGS.map((code) => `<li><a href="${PAGE[code]}" hreflang="${code}"${code === lang ? ' aria-current="page"' : ""}>${code.toUpperCase()}</a></li>`).join("")}</ul>
+    <button type="button" class="to-stage" aria-label="${esc(t("toStageLong"))}" hidden>${esc(t("toStage")).replace(/^3D(\S*)(.*)$/, "3D<span>$1$2</span>")}</button>
     ${door(t("game"))}
   </div></header>
 
   <main id="main">
     <section class="hero wrap" id="top" aria-labelledby="name">
-      <div class="stage3d" aria-hidden="true"></div>
-      <div class="rulers" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<span>${two(i + 1)}</span>`).join("")}</div>
-      <p class="hero-meta label" aria-hidden="true"><span>${esc(t("where3d"))}</span><span>akasymov.com / ${new Date(date).getUTCFullYear()}</span></p>
-      <button class="zero-toggle label" type="button" aria-pressed="false" hidden><span class="switch" aria-hidden="true"></span>${esc(t("zero"))}</button>
       <div class="hero-main">
         <p class="kicker label"><span class="open">${esc(t("open"))}</span><span>${esc(of(portfolio.role, lang))}</span><span>${esc(t("where"))}<span class="time" data-time hidden></span></span></p>
         <div class="name-row">
@@ -1027,7 +1062,7 @@ function page(lang, { font, face, tex, picture, island, resume, date, hero = nul
           </div>
         </div>
         <div class="skills" id="stack">
-          <h3 class="label">${esc(t("skills"))}</h3>
+          <h3 class="label" id="skills">${esc(t("skills"))}</h3>
           <dl data-clamp>${skills(lang).map(([kind, items]) => `<div><dt>${esc(kind)}</dt><dd>${esc(items)}</dd></div>`).join("")}</dl>
         </div>
       </div>
@@ -1086,8 +1121,10 @@ function page(lang, { font, face, tex, picture, island, resume, date, hero = nul
     <p><a class="u" href="/credits.html">${esc(t("credits"))}</a></p>
     ${door(t("game"))}
   </div></footer>
-  <script>${script}</script>${hero ? `
-  <script type="module" src="${esc(hero.src)}"></script>` : ""}
+  <div id="stage" class="st" role="region" aria-label="${esc(t("stageLabel"))}" hidden></div>
+  <script type="application/json" id="stage-data">${JSON.stringify(stageData(lang, { css: stage.css, picture, island, resume })).replace(/</g, "\\u003c")}</script>
+  <script>${script}</script>
+  <script type="module" src="${esc(stage.src)}" onerror="thePage()"></script>
 </body>
 </html>
 `;
@@ -1166,14 +1203,19 @@ const PAGE_SCRIPT = `
     more.addEventListener("click", () => { open(); more.remove(); after.tabIndex = -1; after.focus({ preventScroll: true }); });
     after.after(more);
   };
-  for (const text of $$(".case-blurb")) {
-    const stack = text.nextElementSibling;
-    if (!stack?.classList.contains("case-stack")) continue;
-    text.classList.add("cut");
-    if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove("cut"); continue; }
-    stack.hidden = true; // the stack comes with the rest of the text
-    button(say.more, text, () => { text.classList.remove("cut"); stack.hidden = false; });
-  }
+  // What is not shown has no height: under the stage this waits until the page is (window.thePage in the head).
+  window.pageShown = () => {
+    window.pageShown = null;
+    for (const text of $$(".case-blurb")) {
+      const stack = text.nextElementSibling;
+      if (!stack?.classList.contains("case-stack")) continue;
+      text.classList.add("cut");
+      if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove("cut"); continue; }
+      stack.hidden = true; // the stack comes with the rest of the text
+      button(say.more, text, () => { text.classList.remove("cut"); stack.hidden = false; });
+    }
+  };
+  if (!document.documentElement.classList.contains("on-stage")) window.pageShown();
   if (phone) {
     for (const list of $$(".job-what[data-clamp]")) {
       const hidden = list.children.length - 2;
@@ -1364,8 +1406,8 @@ ${[url("/"), url(PAGE.ru, alternates), url(PAGE.en, alternates), url("/resume.pd
 
 // Every file of the simple mode, by its path in the site. The addresses differ between the source files (server.js) and
 // the built site: see page().
-export function simpleFiles({ font, face, tex, picture, island, resume, hero = null, date = new Date().toISOString().slice(0, 10) }) {
-  const options = { font, face, tex, picture, island, resume, date, hero };
+export function simpleFiles({ font, face, tex, picture, island, resume, stage, crack, date = new Date().toISOString().slice(0, 10) }) {
+  const options = { font, face, tex, picture, island, resume, date, stage, crack };
   return {
     "simple/index.html": page("ru", options),
     "en/simple/index.html": page("en", options),
@@ -1373,6 +1415,28 @@ export function simpleFiles({ font, face, tex, picture, island, resume, hero = n
     "llms-full.txt": llms(true, "/resume.pdf"),
     "sitemap.xml": sitemap(date)
   };
+}
+
+// The code of the stage (src/stage/), bundled with three.js and cut into pieces: boot is a few kilobytes and comes with the
+// page, the rest only when the stage runs, a section when it is opened. models: where assets/stage/ is served.
+export async function stageCode(models = "/assets/stage") {
+  const { build } = await import("esbuild"), { createHash } = await import("node:crypto");
+  const address = { name: "address", setup(made) { made.onLoad({ filter: /src\/stage\/models\.js$/ }, ({ path }) => ({ contents: readFileSync(path, "utf8").replace('"/assets/stage"', JSON.stringify(models)), loader: "js" })); } };
+  const { outputFiles } = await build({
+    bundle: true, splitting: true, format: "esm", minify: true, target: "es2022", legalComments: "eof", write: false, plugins: [address],
+    entryPoints: [here("src/stage/boot.js")], outdir: here("simple/stage"), entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]"
+  });
+  const files = Object.fromEntries(outputFiles.map(({ path, text }) => [`/simple/stage/${path.split(/[\\/]/).at(-1)}`, text]));
+  const styles = readFileSync(here("src/stage/stage.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s*\n\s*/g, "\n");
+  const css = `/simple/stage/stage-${createHash("sha256").update(styles).digest("hex").slice(0, 8)}.css`;
+  return { src: Object.keys(files).find((name) => /\/boot-/.test(name)), css, files: { ...files, [css]: styles } };
+}
+// The ten stages in which a block breaks, one under the other, small enough to stand in the page.
+export async function cracks() {
+  const { default: sharp } = await import("sharp");
+  const stages = Array.from({ length: 10 }, (_, i) => ({ input: here(`assets/minecraft/textures/block/destroy_stage_${i}.png`), left: 0, top: i * 16 }));
+  const sheet = await sharp({ create: { width: 16, height: 160, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(stages).png({ compressionLevel: 9, palette: true }).toBuffer();
+  return `url(data:image/png;base64,${sheet.toString("base64")})`;
 }
 
 // For the build: the pictures in the sizes the page asks for, then the files. base: where the build has put the versioned
@@ -1388,7 +1452,7 @@ export async function writeSimpleSite(out, base) {
   mkdirSync(`${out}${folder}`, { recursive: true });
   for (const file of portfolio.projects.flatMap(({ slug }) => [fileOf(slug), `${fileOf(slug)}-en`])) {
     if (!pictureSource(file)) continue;
-    for (const width of PROJECT_WIDTHS) {
+    for (const width of [CARD_WIDTH, ...PROJECT_WIDTHS]) {
       await sharp(here(pictureSource(file))).resize({ width, height: width * 2 / 3, fit: "cover" }).webp({ quality: width > 1080 ? 74 : 78 }).toFile(`${out}${picture(file, width)}`);
     }
   }
@@ -1399,17 +1463,16 @@ export async function writeSimpleSite(out, base) {
   for (const [name, { from, extract }] of Object.entries(CUTS)) {
     for (const width of widthsOf(name)) await sharp(here(`work/simple-pictures/${from}.webp`)).extract(extract).resize({ width }).webp({ quality: 70 }).toFile(`${out}${island(name, width)}`);
   }
-  for (const [to, from] of [...TEXTURES.map((path) => [`${out}${tex(path)}`, here(`assets/minecraft/textures/${path}.png`)]), ...FONTS.map((name) => [`${out}${face(name)}`, here(`assets/fonts/${name}.woff2`)])]) {
+  const models = existsSync(here("assets/stage")) ? readdirSync(here("assets/stage")) : [];
+  for (const [to, from] of [...models.map((name) => [`${out}${base}/stage/${name}`, here(`assets/stage/${name}`)]), ...TEXTURES.map((path) => [`${out}${tex(path)}`, here(`assets/minecraft/textures/${path}.png`)]), ...FONTS.map((name) => [`${out}${face(name)}`, here(`assets/fonts/${name}.woff2`)])]) {
     if (existsSync(to)) continue;
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(from, to);
   }
-  // The 3D first screen (src/simple-hero.js), bundled with three.js: only this page asks for it, after the words.
-  const { build } = await import("esbuild"), { createHash } = await import("node:crypto");
-  const code = (await build({ bundle: true, format: "esm", minify: true, target: "es2022", legalComments: "eof", write: false, entryPoints: [here("src/simple-hero.js")] })).outputFiles[0].text;
-  const hero = { src: `/simple/hero.${createHash("sha256").update(code).digest("hex").slice(0, 10)}.js` };
-  writeFileSync(`${out}${hero.src}`, code);
-  const files = simpleFiles({ font: `${base}/minecraft/font/minecraft.woff2`, face, tex, picture, island, resume: "/resume.pdf", hero });
+  const { files: code, ...stage } = await stageCode(`${base}/stage`);
+  mkdirSync(`${out}/simple/stage`, { recursive: true });
+  for (const [name, text] of Object.entries(code)) writeFileSync(`${out}${name}`, text);
+  const files = simpleFiles({ font: `${base}/minecraft/font/minecraft.woff2`, face, tex, picture, island, resume: "/resume.pdf", stage, crack: await cracks() });
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(`${out}/${name}`), { recursive: true });
     writeFileSync(`${out}/${name}`, text);

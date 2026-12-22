@@ -212,6 +212,9 @@ writeFileSync(`${out}/_headers`, `/*
 /src/*
   Cache-Control: public, max-age=31536000, immutable
 
+/simple/stage/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /assets/*
   Cache-Control: public, max-age=3600
 

@@ -24,7 +24,8 @@
 //     dispose()
 // What it gets, `stage`: camera, input.turn as turn, view, palette (the colours of this moment), data
 // and say (the page's own words), figure, phone, calm, first, hover, open(slug), go(id), ratio (pixels of the screen for one of
-// the window), family (the face of the page), shatter(tint).
+// the window), family (the face of the page), zero (0 or 1: which world), shatter(tint): he bursts and comes back,
+// chip(pointer, tint, count): splinters fly from where he was hit.
 import * as THREE from "three";
 import { makeAddress } from "./address.js";
 import { makeBackdrop } from "./backdrop.js";
@@ -67,7 +68,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   const stage = {
     scene, world, camera, renderer, figure, data, say, lang, calm, phone, first: true, hover: null, view: viewOf(innerWidth, innerHeight), palette: live,
     get turn() { return input.turn; }, get input() { return input; }, get ratio() { return sharp; }, get family() { return getComputedStyle(root).fontFamily; },
-    open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), shatter: (tint) => shatter(tint)
+    open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), shatter: (tint) => shatter(tint), chip: (at, tint, count) => splinters(at, tint, count), get zero() { return zeroAim; }
   };
   let section = null, made = null, leaving = [], zeroAim = 0, zero = 0, time = 0, over = false, peek = 0, peekAim = 0;
   const built = new Map(); // id -> { module, made }
@@ -211,13 +212,23 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   addEventListener("keydown", keys); root.addEventListener("wheel", () => wake(), { passive: true });
 
   // ---------- He bursts and comes back ----------
-  let shards = null;
+  let shards = [];
+  const splinter = (places, tint, size) => { const one = makeShatter({ places, tint, size }); shards.push(one); scene.add(one.mesh); wake(); };
   function shatter(tint) {
-    if (shards) return;
     const look = zeroAim ? section.zeroLook : section.look, turn = going;
-    shards = makeShatter({ places: figure.places(phone ? 420 : 760), tint }); scene.add(shards.mesh);
+    splinter(figure.places(phone ? 420 : 760), tint);
     figure.change(null, { seconds: 0 }); wake();
     setTimeout(() => { if (turn === going) { figure.uniforms.uCrack.value = 0; figure.change(zeroAim ? section.zeroLook : look, { seconds: 1.1 }); wake(); } }, 900);
+  }
+
+  // A blow: a few splinters fly from where he was hit, or from his chest. at: input.pointer or null
+  const struck = new THREE.Vector3();
+  function splinters(at, tint, count) {
+    const all = figure.places(900), x = at ? at.px / width * 2 - 1 : 0, y = at ? 1 - at.py / height * 2 : 0.05, near = [];
+    for (let i = 0; i < 900; i += 1) { struck.fromArray(all.from, i * 3).project(camera); near.push([Math.hypot((struck.x - x) * width / height, struck.y - y), i]); }
+    near.sort((a, b) => a[0] - b[0]);
+    const from = new Float32Array(count * 3); for (let k = 0; k < count; k += 1) from.set(all.from.subarray(near[k * 2][1] * 3, near[k * 2][1] * 3 + 3), k * 3);
+    splinter({ from }, tint, 0.09);
   }
 
   // ---------- A portrait of the house for the sheet ----------
@@ -258,9 +269,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   // Ice shows what is behind him: that is drawn first, small, without him and without the words before him.
   function behind(target) {
     const back = post.behind(Math.round(target.width / 2), Math.round(target.height / 2)), { uBehind, uScreen } = figure.uniforms;
-    figure.mesh.visible = false; if (shards) shards.mesh.visible = false; camera.layers.disable(1);
+    figure.mesh.visible = false; for (const { mesh } of shards) mesh.visible = false; camera.layers.disable(1);
     renderer.setRenderTarget(back); renderer.render(scene, camera);
-    figure.mesh.visible = true; if (shards) shards.mesh.visible = true; camera.layers.enable(1);
+    figure.mesh.visible = true; for (const { mesh } of shards) mesh.visible = true; camera.layers.enable(1);
     uBehind.value = back.texture; uScreen.value.set(target.width, target.height);
   }
   function draw(palette, weight, target, changing = false) {
@@ -290,7 +301,8 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     look();
     if (made) words.mark(made.current);
     if (burst) { burst.uniforms.uTime.value += dt; if (burst.uniforms.uTime.value > burst.seconds) { scene.remove(burst.mesh); burst.dispose(); burst = null; } }
-    if (shards) { shards.uniforms.uTime.value += dt; if (shards.uniforms.uTime.value > shards.seconds) { scene.remove(shards.mesh); shards.dispose(); shards = null; } }
+    for (const one of shards) { one.uniforms.uTime.value += dt; one.over = one.uniforms.uTime.value > one.seconds; if (one.over) { scene.remove(one.mesh); one.dispose(); } }
+    if (shards.length) shards = shards.filter(({ over }) => !over);
     if (made && !named && Math.abs(turn.aim - from) > made.slots - 0.4) { named = true; words.after(following(section.id)); }
     if (post.uniforms.uOpen.value < 1 && opening) post.uniforms.uOpen.value = Math.min(1, post.uniforms.uOpen.value + dt / 0.75);
     renderer.info.reset();
@@ -315,9 +327,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (document.hidden || root.hidden || resting) { running = false; return; }
     requestAnimationFrame(loop);
     // Nothing has been touched for a while: every second frame is enough for a slow sway.
-    const still = input.idle > 6000 && !burst && !shards && !peekAim && !over && Math.abs(input.turn.speed) < 0.12;
+    const still = input.idle > 6000 && !burst && !shards.length && !peekAim && !over && Math.abs(input.turn.speed) < 0.12;
     skip = still && !skip; if (skip) return;
-    if (calm && input.idle > 1500 && !burst && !shards && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
+    if (calm && input.idle > 1500 && !burst && !shards.length && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
     const dt = (now - last) / 1000; last = now;
     if (dt > 0.0001) frame(Math.min(dt, 0.05));
     if (!still && !stage.first && dt < 0.5) { times.push(dt); if (times.length >= 60) { judge(times.sort((a, b) => a - b)[30], now); times.length = 0; } } else times.length = 0;

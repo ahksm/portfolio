@@ -80,7 +80,7 @@ void main() {
   vColour = aColour * (0.62 + 0.5 * max(0.0, dot(n, normalize(vec3(-0.4, 0.75, 0.55))))) + shine;
   gl_Position = projectionMatrix * viewMatrix * vec4(at + spin * (position * vec3(1.0, 0.45 + aSeed.z, 0.3 + aSeed.w * 0.4)) * size, 1.0);
 }`;
-export function makeShatter({ places, tint, size = 0.13 }) {
+export function makeShatter({ places, tint, size = 0.13 }) { // tint: the colour of the pieces
   const count = places.from.length / 3, cube = new THREE.BoxGeometry(1, 1, 1), geometry = new THREE.InstancedBufferGeometry(), light = new THREE.Color(tint);
   geometry.index = cube.index; geometry.setAttribute("position", cube.attributes.position); geometry.setAttribute("normal", cube.attributes.normal);
   const colour = new Float32Array(count * 3), seed = new Float32Array(count * 4).map(() => Math.random());

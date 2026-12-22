@@ -120,7 +120,8 @@ export function makeFigure({ phone }) {
   // Cloth on a spring: the air that streams past him lifts it.
   const cloth = { hat: { x: 0, z: 0, dx: 0, dz: 0 }, string: { x: 14, z: 0, dx: 0, dz: 0 } };
   const spring = (one, x, z, stiff, damp, dt) => { one.dx += ((x - one.x) * stiff - one.dx * damp) * dt; one.dz += ((z - one.z) * stiff - one.dz * damp) * dt; one.x += one.dx * dt; one.z += one.dz * dt; };
-  const gaze = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
+  const gaze = { x: 0, y: 0 }, lean = { x: 0, y: 0 }, jolt = { x: 0, dx: 0 }; // jolt: a blow from the side, on a spring
+  const knock = (force) => { jolt.dx += force * 9; };
   let time = 0, float = 0, blink = 3, tumbled = 0, wasYaw = 0, rush = 0, wound = 0;
   // Puts him into the pose of this moment. free: 0 he falls, 1 he floats without weight; round: how far he has tumbled.
   function hang(free, round) {
@@ -130,10 +131,11 @@ export function makeFigure({ phone }) {
     now.armR[0] += wave(0.9) * 4 * k - rush * 9; now.armL[0] += wave(0.8, 1.7) * 4 * k + rush * 9; now.armR[1] += wave(0.7, 0.6) * 5 * k; now.armL[1] += wave(0.76, 2.1) * 5 * k;
     now.handR += wave(1.1, 0.4) * 6 * k + rush * 8; now.handL += wave(1.0, 2.4) * 6 * k + rush * 8;
     now.legR[1] += wave(0.8, 3.1) * 5 * k - rush * 6; now.legL[1] += wave(0.72, 1.2) * 5 * k + rush * 6; now.footR += wave(0.9, 0.9) * 6 * k + rush * 10; now.footL += wave(0.85, 2.8) * 4 * k - rush * 8;
+    now.armR[0] -= jolt.x * 16; now.armL[0] -= jolt.x * 16; now.legR[0] -= jolt.x * 9; now.legL[0] -= jolt.x * 9;
     now.chest += wave(0.6, 0.5) * 2;
     now.head[2] += gaze.x * 42 - lean.x * 12; now.head[1] += -gaze.y * 20 + wave(0.5, 1) * 2; now.head[0] += -gaze.x * 5 + wave(0.43) * 1.6;
-    const yaw = lean.x * 14 + wave(0.31) * 9 + Math.sin(wound * 0.5) * 7;
-    euler.set((now.body[1] + wave(0.42, 0.7) * 2.4 + lean.y * -5) * RAD, (now.body[2] + yaw) * RAD, (now.body[0] + wave(0.37) * 2.2 - lean.x * 2) * RAD);
+    const yaw = lean.x * 14 + wave(0.31) * 9 + Math.sin(wound * 0.5) * 7 - jolt.x * 22;
+    euler.set((now.body[1] + wave(0.42, 0.7) * 2.4 + lean.y * -5) * RAD, (now.body[2] + yaw) * RAD, (now.body[0] + wave(0.37) * 2.2 - lean.x * 2 + jolt.x * 9) * RAD);
     spin.setFromEuler(euler);
     if (free > 0.002) spin.premultiply(tumble.setFromEuler(euler.set(Math.sin(time * 0.13) * 0.35 * free, Math.sin(time * 0.1) * 0.5 * free, round)));
     place.set(0, wave(0.7) * 0.05 + 0.08, 0);
@@ -155,6 +157,7 @@ export function makeFigure({ phone }) {
     if (zero > 0.5) tumbled = (tumbled + (calm ? 0 : dt * 0.16 * float)) % full; else { if (tumbled > Math.PI) tumbled -= full; tumbled *= Math.exp(-dt * 3); }
     const yaw = hang(float, tumbled), whip = Math.max(-40, Math.min(40, (yaw - wasYaw) / Math.max(dt, 0.008) * 0.05)); wasYaw = yaw;
     const swing = (rate, late) => Math.sin(time * rate + late), short = Math.min(dt, 0.03);
+    jolt.dx += (-jolt.x * 130 - jolt.dx * 9) * short; jolt.x += jolt.dx * short;
     spring(cloth.hat, -rush * 46 + swing(1.3, 0) * 4, rush * 60 - whip + swing(1.1, 1) * 4 + float * 26, 60, 7, short);
     spring(cloth.string, 16 + rush * 110 + swing(1.7, 0) * 7 + float * 60, swing(1.4, 2) * 6 + whip, 80, 8, short);
     blink -= dt; if (blink < 0) blink = 2.6 + Math.random() * 3.5;
@@ -253,5 +256,5 @@ export function makeFigure({ phone }) {
     return { from, colour };
   }
   function dispose() { geometry.dispose(); material.dispose(); cast.material.dispose(); shade.dispose(); for (const map of skins.values()) map.dispose(); }
-  return { mesh, uniforms, frame, asIf, change, tune, clear, hit, outline, castShadow, places, dispose, tall: TALL, face: own.data, get look() { return current; }, POSES };
+  return { mesh, uniforms, frame, asIf, change, tune, knock, clear, hit, outline, castShadow, places, dispose, tall: TALL, face: own.data, get look() { return current; }, POSES };
 }

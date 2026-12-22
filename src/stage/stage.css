@@ -55,6 +55,11 @@
 .st-rows { left: 0; top: 0; }
 .st-rows button { position: absolute; left: 0; top: 0; }
 @media (min-width: 761px) { .st[data-section="experience"] .st-items { display: none; } }
+.st-hint, .st .st-blow { left: 50%; translate: -50% 0; white-space: nowrap; line-height: 17px; }
+.st-hint { bottom: var(--st-pad); margin: 0; }
+.st-words > .st-hint.gone { opacity: 0; }
+.st .st-blow { bottom: calc(var(--st-pad) + 27px); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.st-blow::before { content: ""; position: absolute; inset: -8px -12px; }
 @keyframes st-come { from { opacity: 0; translate: 0 .5em; } }
 .st-next { left: 50%; bottom: var(--st-pad); translate: -50% 0; position: absolute; line-height: 17px; white-space: nowrap; }
 .st-next span { opacity: .65; }
@@ -162,6 +167,8 @@
   .st-items ol { display: none; order: -1; margin-bottom: 8px; padding: 10px 16px 10px 32px; background: var(--st-paper); box-shadow: 0 16px 40px -20px rgb(0 20 40 / .5); }
   .st-items.open ol { display: block; }
   .st-items li button { padding: 8px 0; font-size: 15px; opacity: .7; }
+  .st .st-blow { bottom: 116px; min-height: 44px; padding: 0 18px; background: color-mix(in srgb, var(--st-paper) 84%, transparent); text-decoration: none; }
+  .st-hint { bottom: 170px; font-size: 13px; }
   .st-sheet { inset: 10px; display: block; overflow-y: auto; overscroll-behavior: contain; }
   .st-sheet-text, .st-sheet-pictures { overflow: visible; padding: 16px; }
   .st-sheet-pictures { padding-top: 0; }

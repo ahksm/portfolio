@@ -153,7 +153,7 @@ vec4 lit(Look look, vec3 skin, vec4 own) {
     vec3 crack = uCrack > 0.0 ? cracks(vRest) : vec3(0.0), bent = mat3(viewMatrix) * n;
     vec2 at = gl_FragCoord.xy / uScreen, off2 = (-bent.xy * 0.055 + (vCorner - 0.5) * 0.006 + crack.yz * 0.07) * vec2(uScreen.y / uScreen.x, 1.0);
     vec3 through = vec3(texture2D(uBehind, at + off2 * 0.82).r, texture2D(uBehind, at + off2).g, texture2D(uBehind, at + off2 * 1.22).b);
-    float k = dot(skin, vec3(0.3, 0.59, 0.11)), deep = mix(1.0, 0.62, smoothstep(0.25, 0.0, k)) * (0.72 + 0.28 * air); // dark hair and cloth are thicker ice
+    float k = dot(skin, vec3(0.3, 0.59, 0.11)), deep = mix(1.0, 0.55, smoothstep(0.3, 0.0, k)) * (0.72 + 0.28 * air); // dark hair and cloth are thicker ice
     vec3 ice = through * mix(look.tint.rgb, vec3(1.0), 0.22 + 0.3 * k) * deep + look.tint.rgb * (0.1 + 0.16 * sun) * (0.5 + k);
     float vein = step(0.8, hash2(floor(vRest.xy * 1.0) + floor(vRest.z) * 7.0)) * 0.1 + smoothstep(0.1, 0.0, min(seam.x, seam.y)) * 0.05;
     float bevel = clamp(length(off), 0.0, 1.0);

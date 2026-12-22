@@ -5,7 +5,7 @@
 //   const letters = makeLetters({ family });
 //   letters.write([{ text, size, weight, spacing }], ratio)   what can be shown; ratio: pixels of the screen for one of the window
 //   letters.begin(); letters.put(line, x, y, { strong, show, scale, tilt }); letters.end()   once a frame; x: left, y: the middle of the line
-//   letters.width(line)
+//   letters.width(line); letters.before(true)   it lies in front of him
 import * as THREE from "three";
 
 const MOST = 72; // lines at a time
@@ -37,16 +37,15 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function makeLetters({ family, front = false }) {
+export function makeLetters({ family }) {
   const canvas = document.createElement("canvas"), pen = canvas.getContext("2d");
   const uniforms = { uMap: { value: null }, uInk: { value: new THREE.Color(0, 0, 0) }, uWindow: { value: new THREE.Vector2(1, 1) }, uShift: { value: new THREE.Vector2() } };
   const quad = new THREE.PlaneGeometry(1, 1), geometry = new THREE.InstancedBufferGeometry();
   geometry.index = quad.index; geometry.setAttribute("position", quad.attributes.position);
   const list = (name, width) => { const made = new THREE.InstancedBufferAttribute(new Float32Array(MOST * width), width); made.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(name, made); return made; };
   const place = list("aPlace", 4), part = list("aPart", 4), look = list("aLook", 3);
-  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ name: "letters", vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false }));
-  mesh.frustumCulled = false; mesh.renderOrder = front ? 9 : -5;
-  if (front) mesh.layers.set(1); // ice does not see what is before it
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ name: "letters", vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: THREE.DoubleSide, blending: THREE.CustomBlending, depthTest: false, depthWrite: false })); // it blends and is not "transparent": those are drawn last, over him
+  mesh.frustumCulled = false; mesh.renderOrder = -5;
   let lines = [], n = 0;
 
   const font = ({ size, weight = 600 }, ratio = 1) => `${weight} ${size * ratio}px ${family}`;
@@ -73,6 +72,7 @@ export function makeLetters({ family, front = false }) {
   return {
     mesh, uniforms, write, measure,
     width: (line) => lines[line]?.width ?? 0,
+    before(yes) { mesh.renderOrder = yes ? 9 : -5; mesh.layers.set(yes ? 1 : 0); }, // before him or behind him; ice does not see what is before it
     begin() { n = 0; },
     put(line, x, y, { strong = 1, show = 1, scale = 1, tilt = 0 } = {}) {
       const one = lines[line]; if (!one || n >= MOST || show <= 0 || strong <= 0) return;
@@ -86,9 +86,9 @@ export function makeLetters({ family, front = false }) {
 }
 // The fonts of the page come when something is written in them: this waits for those of these words.
 export const fontsFor = (family, text, weights = [600]) => Promise.all(weights.map((weight) => document.fonts.load(`${weight} 40px ${family}`, text))).catch(() => {});
-// Words in lines no wider than this. Short words hang on to the next one, as good typesetting wants it.
+// Words in lines no wider than this. Short words hang on to the next one, as good typesetting wants it,
 export function linesOf(text, wide, measure) {
-  const words = text.replace(/(^| )(\S{1,2}) /g, "$1$2\u00a0").split(" "), out = [];
+  const words = text.replace(/(^| )(\S{1,2}) /g, "$1$2\u00a0").replace(/ —/g, "\u00a0—").split(" "), out = []; // and no line begins with a dash
   let line = "";
   for (const word of words) { const next = line ? `${line} ${word}` : word; if (line && measure(next) > wide) { out.push(line); line = word; } else line = next; }
   if (line) out.push(line);

@@ -116,8 +116,11 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   function turnColours() { blendInto(was, live, live, 0); mixed = calm ? 1 : 0; }
   const bars = [...document.querySelectorAll('meta[name="theme-color"]')].map((node) => [node, node.content]); // the browser's own bar on a phone
   // The page's own colours follow: the words turn into the opposite of what is behind them, or into the ink.
+  let foot = null;
   function dress() {
-    const now = zeroAim ? section.zero : section.palette;
+    const now = zeroAim ? section.zero : section.palette; foot = () => { root.dataset.foot = now.blend; root.style.setProperty("--st-foot", now.ink); foot = null; };
+    // The line of pixels is at the foot last: until then the words there stand in the old world and keep its colour.
+    if (calm || !root.dataset.foot) foot();
     root.style.setProperty("--st-paper", now.paper); root.style.setProperty("--st-ink", now.ink); root.dataset.blend = now.blend; root.classList.toggle("zero", Boolean(zeroAim));
     for (const [node] of bars) node.content = now.paper;
   }
@@ -126,6 +129,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     zero += Math.max(-dt / 1.1, Math.min(dt / 1.1, zeroAim - zero));
     const next = zeroAim ? nightRead : dayRead;
     mixed = Math.min(1, mixed + dt / CHANGE); blendInto(live, was, next, smooth(mixed));
+    if (mixed > 0.92) foot?.();
   }
   function light(palette) {
     const u = figure.uniforms;

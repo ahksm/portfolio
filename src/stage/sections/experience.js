@@ -103,9 +103,10 @@ export default {
           const x = pad + wave(y, 0), wide = letters.width(count + i), late = narrow ? line * 0.5 : 0;
           letters.put(i, x + off, y + off * 0.16, { strong, show, tilt });
           letters.put(count + i, width - pad - wave(y + late, 1) - wide - off, y + late - off * 0.16, { strong: narrow ? FAINT * clamp(Math.abs(d) * 2) * clamp((foot - y - late) / line) : strong, show, tilt: -tilt });
-          if (Math.abs(d) < count / 2 && !used.has(i) && !narrow) { used.add(i); const row = rows[i]; row.style.transform = `translate(${x}px, ${y - line / 2}px)`; row.style.width = `${letters.width(i)}px`; row.style.height = `${line}px`; row.style.visibility = y > 40 && y < height - 40 ? "" : "hidden"; }
+          if (Math.abs(d) <= count / 2 && !used.has(i) && !narrow) { used.add(i); const row = rows[i]; row.style.transform = `translate(${x}px, ${y - line / 2}px)`; row.style.width = `${letters.width(i)}px`; row.style.height = `${line}px`; row.style.visibility = y > 40 && y < height - 40 ? "" : "hidden"; }
         }
         letters.end();
+        rows.forEach((row, i) => { if (!used.has(i)) row.style.visibility = "hidden"; }); // not in the window: nothing for Tab to land on
         if (open > 0.01) { left.style.left = `${pad + wave(top, 0)}px`; right.style.right = narrow ? "" : `${pad + wave(top, 1) - 8}px`; }
       },
       glows: () => [], targets: () => [], hint: () => null, tap() {},

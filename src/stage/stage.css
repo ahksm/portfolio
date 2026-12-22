@@ -15,6 +15,8 @@
 .st-words > .st-play { mix-blend-mode: normal; }
 .st[data-blend="ink"] .st-words { color: var(--st-ink); }
 .st[data-blend="ink"] .st-words > * { mix-blend-mode: normal; }
+.st[data-foot="difference"] .st-words > :is(.st-foot, .st-zero) { mix-blend-mode: difference; color: #fff; }
+.st[data-foot="ink"] .st-words > :is(.st-foot, .st-zero) { mix-blend-mode: normal; color: var(--st-foot); }
 .st-words a, .st-words button { pointer-events: auto; }
 :where(.st-words a, .st-words button) { transition: opacity .25s; }
 .st-mark, .st-time, .st-nav, .st-foot, .st-zero, .st-play, .st-face { position: absolute; }

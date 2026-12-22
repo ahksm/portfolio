@@ -11,7 +11,7 @@
 //   export const name = "...";                          for the log
 //   export const wide = { main: 5, lane: 3, garden: 2 } other widths, where there is room
 //   export const round = { inner: 1, outer: 0 }         blocks laid into the inner corners, taken off the outer ones
-//   export const wall = "cobblestone"                   what holds the ground up where it drops: under a way, at the terrace, round the pit
+//   export const wall = "cobblestone"                   what holds the ground up where it drops: under a way, at the terrace
 //   export const porch = "stone_bricks"                 the calm floor before some doors (FLOORS of the plan)
 //   export const models = (define) => { ... }           shapes the game has no block for, see define() in work/build-map.mjs; their
 //                                                       names begin with "way_", by that the page and the checks know them for ground
@@ -55,7 +55,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { bench, chance, field } from "../map-lib.mjs";
 import { ANIMALS, BELL, CAMPFIRES, COUNTDOWN, FLAGS, GUIDES, HOUSES, LUCKY, MINE, OWNER, PRESENTS, SPAWN, STAGE, STANDS, WARPS } from "../../src/places.js";
 import { stand } from "./01-street.mjs";
-import { AWAY, FILLED, FLOORS, INSIDE, LAMPS, OPEN, PIT, PLAN, PORCH, TERRACE, cells, within } from "./ways/plan.mjs";
+import { AWAY, FILLED, FLOORS, INSIDE, LAMPS, OPEN, PLAN, PORCH, TERRACE, cells, within } from "./ways/plan.mjs";
 
 const picked = process.env.WAYS || "flagstones", file = new URL(`./ways/${picked}.mjs`, import.meta.url);
 if (!existsSync(file)) throw new Error(`there is no style ${picked} of the ways: work/map/ways/${picked}.mjs`);
@@ -100,7 +100,7 @@ function lay(map) {
   prepare(map);
   const paved = cells(style.wide), wrong = [], count = { dug: 0, wall: 0, leaves: 0 };
   let sides = null; // "x,z" -> what lies beside the ways, once their shape is final
-  const free = (x, z) => !within([...OPEN, ...INSIDE, ...TERRACE, ...PIT.rail, ...PLAN.flatMap(({ but = [] }) => but)], x, z) && !LAMPS.some(({ at }) => at[0] === x && at[2] === z);
+  const free = (x, z) => !within([...OPEN, ...INSIDE, ...TERRACE, ...PLAN.flatMap(({ but = [] }) => but)], x, z) && !LAMPS.some(({ at }) => at[0] === x && at[2] === z);
   for (const c of paved.values()) dig(c);
   corners();
   for (const c of paved.values()) dig(c, true);
@@ -129,12 +129,9 @@ function lay(map) {
 
   const stands = []; // [x, y, z] of what a style puts up beside the ways: for work/check-props.mjs
 
-  // ---- What the plan itself puts beside them: the low wall of the terrace, the rail round the pit ----
+  // ---- What the plan itself puts beside them: the low wall of the terrace ----
   const own = new Set();
   for (const [x0, x1, z0, z1] of TERRACE) for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) { own.add(key(x, z)); map.set(x, 49, z, map.name(x, 50, z) === "wheat" ? "way_field" : WALL); }
-  for (const [x0, x1, z0, z1] of PIT.rail) for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) { own.add(key(x, z)); wipe(map, x, 50, z); put(x, 49, z, WALL); map.set(x, 50, z, "dark_oak_fence"); }
-  for (const [x, z] of PIT.lamps) map.set(x, 51, z, "lantern");
-  for (const [x, y, z] of PIT.steps) map.set(x, y, z, `${stairsOf(FLOOR)}[facing=south,seat=false]`);
 
   // ---- The lights ----
   for (const { at: [x, y, z], tall } of LAMPS) {
@@ -449,7 +446,7 @@ function lights(map) {
   }
   // On the low wall beside the steps to the parkour. The bush over the north edge of those steps stays: without it the way finder
   // sends walkers along that edge, into the roof post at head height.
-  for (const [x, y, z] of [[-17, 53, 18], [-20, 54, 18]]) {
+  for (const [x, y, z] of [[-20, 54, 18]]) {
     if (map.name(x, y, z) || !map.name(x, y - 1, z)) throw new Error(`no wall for a lantern at ${x}, ${y}, ${z}`);
     map.set(x, y, z, "lantern");
   }

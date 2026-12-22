@@ -1,13 +1,13 @@
-// The rest of the island: ways to the mini-games, the forge of skills, the well, the wood with the first night's hut,
+// The rest of the island: ways to the mini-games, the forge of skills, the wood with the first night's hut,
 // a round house of snow, the old temple, the shrine.
 import { old } from "../north.mjs";
 
-const { JUKEBOX, LUCKY, MINE, NOTEBLOCKS, PRESENTS, SHRINE, HOUSES, WARPS, SPAWN } = old;
+const { JUKEBOX, LUCKY, NOTEBLOCKS, PRESENTS, SHRINE, HOUSES, WARPS, SPAWN } = old;
 import { gate, ridge } from "./01-street.mjs";
 import { blend, chance, disc } from "../map-lib.mjs";
 
 export default function island(map) {
-  well(map); range(map); wood(map); kamakura(map); temple(map); shrine(map); gates(map); mineEntrance(map);
+  hole(map); range(map); wood(map); kamakura(map); temple(map); shrine(map); gates(map); mineEntrance(map);
   scatter(map);
   // Room for the presents and the lucky blocks (the blocks themselves come from other files).
   const wrong = [];
@@ -20,17 +20,10 @@ export default function island(map) {
   if (wrong.length) throw new Error(`nothing under the presents or lucky blocks at ${wrong.join("; ")}`);
 }
 
-// The bubbles come up in a round of stones: nothing high stands here, because the shop
-// behind it must be seen.
-function well(map) {
-  const [x, z] = MINE.lift;
-  for (let dx = -1; dx <= 1; dx += 1) for (let dz = -1; dz <= 1; dz += 1) if (dx || dz) {
-    if (!map.name(x + dx, 49, z + dz)) map.set(x + dx, 49, z + dz, "stone_bricks");
-    map.sweep(x + dx, z + dz); map.fill([x + dx, 50, z + dz], [x + dx, 54, z + dz], null);
-  }
-  map.set(x - 1, 50, z - 1, "light[level=11]"); // the ring of stones says enough; a hidden light keeps it lit at night
-  // South of it a hole went through the plaza into the lake of the mine, with a fence and two signs. It is closed
-  // (89-ways.mjs lays the yard of Kartext over it), and its shaft is rock down to the vault of the cave (66-ceiling.mjs).
+// A hole went through the west of the plaza into the lake of the mine, with a fence and two signs; the column of bubbles
+// came up beside it, in the middle of the street. Both are gone: the bubbles come up in a well of their own (87-well.mjs).
+function hole(map) {
+  // The snow lies over it, and its shaft is rock down to the vault of the cave (66-ceiling.mjs).
   for (let a = -10; a <= -9; a += 1) for (let b = 13; b <= 14; b += 1) {
     map.fill([a, 43, b], [a, 48, b], (p, q, r) => (map.name(p, q, r) ? undefined : "stone"));
     map.set(a, 49, b, "stone");
@@ -142,7 +135,6 @@ function shrine(map) {
 
 // What leads to every mini-game: the same gate everywhere, the cloth in it has another colour each time.
 function gates(map) {
-  gate(map, [-5, 50, 18], "x", 1, "indigo"); // the dropper
   gate(map, [-21, 55, 17], "z", 2, "green"); // the parkour
   gate(map, [17, 51, 15], "x", 2, "ochre", 0); // the wood with the hut, beside the board of the free house
   gate(map, [9, 50, -21], "x", 2, "red"); // the snowballs

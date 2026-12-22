@@ -79,7 +79,7 @@ function fisherman(map) {
   f.set(3, 1, 0, "jukebox"); f.set(2, 2, 0, "cup_tea[facing=F]"); f.set(3, 2, 1, "light[level=13]");
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 3, 0, `ny_catch_${part}[facing=F]`));
   f.set(3, 1, 2, "barrel[facing=F]"); f.set(2, 1, 2, "barrel[facing=F]"); f.set(1, 1, 2, "barrel[facing=F]");
-  // The post box stands back, behind the line of the counter: between it and the glass case of smari three blocks stay free,
+  // The post box stands back, behind the line of the counter: before it three blocks stay free,
   // where people go from the way to the club to the cinema (89-ways.mjs).
   f.set(-1, 1, 0, "ny_tub[facing=F]");
   // The seller gets in by a low gate at either end; without them the gap behind the counter looked like a way through.

@@ -7,7 +7,7 @@ import { BUILDS, CATS, COMMITS, FORGE, HOUSES, MINE, ONSEN, OWNER, PARKOUR, RANG
 
 const TEXT = {
   owner: { en: (tap) => `That's akasymov, he made this island. ${tap} him and he'll tell you about himself.`, ru: () => "Это akasymov, он сделал этот остров. Нажмите на него — расскажет о себе." },
-  projects: { en: "Every house around the plaza is one of akasymov's projects. One is still empty, waiting for yours.", ru: "Каждый дом вокруг площади — проект akasymov. Один пока пустует, ждёт ваш." },
+  projects: { en: "Every house around the plaza is one of akasymov's projects. One is still empty, waiting for yours. The glass cases round the pavilion show the same projects in miniature.", ru: "Каждый дом вокруг площади — проект akasymov. Один пока пустует, ждёт ваш. В витринах вокруг павильона те же проекты в миниатюре." },
   mine: { en: "Hop in the minecart: it rides past every place akasymov has worked.", ru: "Садитесь в вагонетку: она провезёт мимо всех мест, где работал akasymov." },
   forge: { en: "The hall of ores: each one is a skill of akasymov's. Mine any you like.", ru: "Зал руд: каждая руда — навык akasymov. Добывайте любую, не жалко." },
   commits: { en: "A wall of ore: one block for every day on GitHub.", ru: "Стена из руды: один блок — один день на GitHub." },

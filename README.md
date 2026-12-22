@@ -136,11 +136,11 @@ Where the ways run and what they look like are two things.
 - `work/map/ways/plan.mjs`, the plan: every way with its kind (`main`, the street from the clock to the club; `lane`, the streets
   past the houses; `garden`, the walks), its points, landings and steps, the places of the lights, the floors a way runs onto.
   To change a way, change its line there. Widths are 5, 3 and 2; a way with a `wide` of its own has no room for more.
-- `work/map/ways/<n>.mjs`, a style: which stone lies on a block and what stands beside the way. One is used at a time: the constant
-  `STYLE` in `work/map/89-ways.mjs`, or `WAYS=<n> node work/build-map.mjs` to try another. 1 is the street of a snowy hot-spring
-  town: cobble with clusters of andesite, moss along the walls, low drifts of snow that come over the edge in bays, red lamps on dark
-  posts. 4 is a path trodden through the snow: andesite, winding between shovelled banks, with berries and young spruces in the
-  bays. `work/map/ways/snow.mjs` is what the two share: the uneven shore of the snow on the stone and the drifts beside it.
+- `work/map/ways/<name>.mjs`, a style: which stone lies on a block and what stands beside the way. `flagstones.mjs` is the one in use;
+  `WAYS=<name> node work/build-map.mjs` tries another. Its pictures are drawn by `work/map/ways/stones.mjs`: stones of every size over
+  a field of 8 by 8 blocks, cut into one picture for each block, and the snow that comes back over their edge. A picture for a single
+  block shows five small stones at best, and from the eyes of a walker that flickers. The build writes them to `assets/minecraft`,
+  which is not in git.
 - `work/map/89-ways.mjs` brings them together. It tells the style about every block (kind, distance to the edge, direction,
   neighbours, what is beside it, crossing, corner, step, door, soft noise and `patches()` for clusters) and about every block of
   the two rows beside the way: how high a thing may stand there (`most`) and why (a door, a signpost, a glass case, a bench, the
@@ -318,14 +318,16 @@ same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads
 
 `src/places.js` says where everything that names a place stands, `work/map/88-guides.mjs` builds it, the features write on it
 and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `FLAGS`: tall flags where the way to a place
-turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
+turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower, on the gates of the mine and of the dropper and on the well. `ISLAND_MAP`: the map at the
 spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
 board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
 of these build the map and run `work/check-props.mjs` and `work/check-paving.mjs`: nothing may stand on a way.
 
 ## The glass cases
 
-Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,
+Every house but Genesis has a case with the project in miniature. All of them stand in the beds round the pavilion where
+visitors arrive, clear of its bridges, their backs to it, each facing the street or the square with its house, so that none is in front of a
+door, a board or a villager and nobody has to walk round one. The arrows "Glass cases" of the signposts say where to look. Where: `STANDS` in `src/places.js`; the scenery,
 `work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
 their own in `src/features/genesis.js`.
 

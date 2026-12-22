@@ -31,6 +31,15 @@ export default function holes(map) {
   }
   console.log(`  ${put} blocks in pits one could not leave`);
   anilay(map);
+  plaza(map);
+}
+
+// Under the southern plaza lay the room with the portal to the dropper, and the pit with the stairs to it. The portal is gone
+// (88-gatehouse.mjs) and so are they: rock from the stones of the plaza down to the vault of the cave (66-ceiling.mjs).
+function plaza(map) {
+  let put = 0;
+  for (let x = -8; x <= 6; x += 1) for (let z = 8; z <= 18; z += 1) for (let y = 48; y >= 43 && !map.name(x, y, z); y -= 1) { map.set(x, y, z, "stone"); put += 1; }
+  console.log(`  ${put} blocks where the portal room was`);
 }
 
 // Under Anilay the floor of the hall lay on air: two blocks of it between the floor and the rock, from the lane by the
@@ -41,7 +50,9 @@ function anilay(map) {
   const [[sx0, , sz0], [sx1, sy, sz1]] = DROPPER.shaft;
   let put = 0;
   const fill = (x, y, z, state) => { if (!map.name(x, y, z)) { map.set(x, y, z, state); put += 1; } };
+  const { x: [gx0, gx1], back } = DROPPER.gate;
   for (let x = -12; x <= 8; x += 1) for (let z = -56; z <= -35; z += 1) {
+    if (x > gx0 && x < gx1 && z >= back) continue; // the stairs down to the dropper
     if (x >= sx0 && x <= sx1 && z >= sz0 && z <= sz1) fill(x, sy + 1, z, plinth(x, sy + 1, z));
     if (map.name(x, 52, z)) fill(x, 51, z, plinth(x, 51, z)); // under a wall or a mat: the edge of the floor, seen from outside
     if (map.name(x, 51, z)) for (const y of [50, 49]) fill(x, y, z, x === -12 ? plinth(x, y, z) : rock(x, y, z)); // its west face shows from the lane

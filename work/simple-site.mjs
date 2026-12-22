@@ -747,7 +747,14 @@ const STAGE_WORDS = {
   zero: { en: "Zero gravity", ru: "Невесомость" },
   open: { en: "Open", ru: "Открыть" }, close: { en: "Close", ru: "Закрыть" }, previous: { en: "Previous project", ru: "Предыдущий проект" }, next: { en: "Next project", ru: "Следующий проект" },
   house: { en: "its house on the island", ru: "дом на острове" }, onIsland: { en: "On the island", ru: "На острове" }, pictures: { en: "Pictures", ru: "Картинки" },
-  role: { en: "Role", ru: "Роль" }, was: { en: "Name", ru: "Название" }
+  role: { en: "Role", ru: "Роль" }, was: { en: "Name", ru: "Название" },
+  after: { en: "Next", ru: "Дальше" }, first: { en: "Back to", ru: "Снова" },
+  forge: { en: "The forge on the island", ru: "Кузница на острове" }, tower: { en: "The room at the top of the tower", ru: "Комната на вершине башни" }, ride: { en: "The minecart ride past these jobs", ru: "Вагонетка мимо этих мест" },
+  ofOre: { en: "Deepslate with the ore of the skill in front", ru: "Глубинный сланец с рудой того навыка, что впереди" },
+  copper: { en: "Copper: the older the job, the greener it gets", ru: "Медь: чем раньше работа, тем она зеленее" },
+  hit: { en: "Hit the ice", ru: "Ударьте по льду" }, more: { en: "%s more", ru: "Ещё %s" }, less: { en: "Less", ru: "Свернуть" },
+  scroll: { en: "Scroll on, the text goes round him", ru: "Крутите дальше, текст обтекает фигуру" }, swipe: { en: "Swipe up to read", ru: "Листайте вверх" },
+  copy: { en: "Copy", ru: "Скопировать" }, copied: { en: "Copied", ru: "Скопировано" }, write: { en: "Open", ru: "Открыть" }
 };
 // Places of the island that belong to a project: its sheet shows them after its own picture.
 const PLACE_OF = { sorevis: "projects", ayalito: "mine", genesis: "genesis", montix: "montix" };
@@ -764,9 +771,10 @@ function stageData(lang, { css, picture, island, resume }) {
       ...portfolio.projects.map((item) => ({ slug: item.slug, title: item.title, card: picture(shotOf(item.slug, lang), 720), small: picture(shotOf(item.slug, lang), CARD_WIDTH), house: DEEP_LINKS.includes(item.slug), places: places(item.slug) })),
       { slug: "yours", title: of(SIGNS.yours, lang), card: island(YOURS, 720), small: island(YOURS, CARD_WIDTH), places: [] }
     ],
-    skills: skills(lang).map(([name, text]) => ({ name, text })),
-    experience: jobs.map((job) => ({ name: of(job.company, lang), text: `${of(job.role, lang)}, ${of(job.dates, lang)}` })),
-    about: paragraphs(portfolio.about[lang]).map((text, i) => ({ name: two(i + 1), text })),
+    skills: skills(lang).map(([name, text]) => ({ name, items: text.split(", ") })),
+    // years: the big ones; a place that he left in the year he came has one
+    experience: jobs.map((job) => { const [from, to] = [/\d{4}/.exec(job.dates.en)[0], job.dates.en.match(/\d{4}/g).at(-1)]; return { name: of(job.company, lang), was: job.was ? of(WORDS.was, lang).replace("%s", job.was) : "", role: of(job.role, lang), dates: of(job.dates, lang), years: isNow(job) ? `${from} — ${of(job.dates, lang).split(" — ").at(-1)}` : from === to ? from : `${from} — ${to}`, from: +from, links: links(job.live).map((href) => ({ href, text: host(href) })), bullets: of(job.bullets, lang) }; }),
+    about: { name: of(portfolio.owner, lang).split(" "), text: paragraphs(portfolio.about[lang]) },
     contact: [["Telegram", telegram, `@${handle(telegram)}`], [of(WORDS.email, lang), portfolio.links.email, email], ["GitHub", github, handle(github)], [of(WORDS.resumeShort, lang), resume, "PDF"]].map(([name, href, text]) => ({ name, href, text }))
   };
 }

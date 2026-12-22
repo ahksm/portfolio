@@ -61,3 +61,34 @@ export function makeBurst({ size, side, turn, edge = 0.1 }) {
     dispose() { geometry.dispose(); mesh.material.dispose(); cube.dispose(); }
   };
 }
+
+// He bursts: pieces of ice fly from where his pixels are, turn, fall and are gone. places: as figure.places(count) gives them.
+const SHARD = /* glsl */`
+uniform float uTime, uSize;
+attribute vec3 aFrom, aColour;
+attribute vec4 aSeed;
+varying vec3 vColour;
+mat3 around(vec3 a, float t) { float s = sin(t), c = cos(t), k = 1.0 - c; return mat3(c + a.x * a.x * k, a.y * a.x * k + a.z * s, a.z * a.x * k - a.y * s, a.x * a.y * k - a.z * s, c + a.y * a.y * k, a.z * a.y * k + a.x * s, a.x * a.z * k + a.y * s, a.y * a.z * k - a.x * s, c + a.z * a.z * k); }
+void main() {
+  vec3 way = normalize(vec3(aFrom.xy, aFrom.z * 0.6 + 0.25) + (aSeed.xyz - 0.5) * 1.1);
+  float air = 1.0 - exp(-uTime * 3.2);
+  vec3 at = aFrom + way * air * (0.6 + aSeed.w * 2.4) + vec3(0.0, 0.5 * air - 2.3 * uTime * uTime, 0.0);
+  float size = uSize * (0.6 + aSeed.x * 1.5) * (1.0 - smoothstep(0.75, 1.5, uTime + aSeed.y * 0.3));
+  mat3 spin = around(normalize(aSeed.zxy - 0.45), uTime * (3.0 + aSeed.w * 9.0) + aSeed.x * 6.0);
+  vec3 n = spin * normal; vec3 v = normalize(cameraPosition - at);
+  float shine = pow(max(0.0, dot(normalize(vec3(-0.42, 0.72, 0.62) + v), n)), 24.0);
+  vColour = aColour * (0.62 + 0.5 * max(0.0, dot(n, normalize(vec3(-0.4, 0.75, 0.55))))) + shine;
+  gl_Position = projectionMatrix * viewMatrix * vec4(at + spin * (position * vec3(1.0, 0.45 + aSeed.z, 0.3 + aSeed.w * 0.4)) * size, 1.0);
+}`;
+export function makeShatter({ places, tint, size = 0.13 }) {
+  const count = places.from.length / 3, cube = new THREE.BoxGeometry(1, 1, 1), geometry = new THREE.InstancedBufferGeometry(), light = new THREE.Color(tint);
+  geometry.index = cube.index; geometry.setAttribute("position", cube.attributes.position); geometry.setAttribute("normal", cube.attributes.normal);
+  const colour = new Float32Array(count * 3), seed = new Float32Array(count * 4).map(() => Math.random());
+  for (let i = 0; i < count; i += 1) { const k = 0.7 + Math.random() * 0.5; colour.set([light.r * k, light.g * k, light.b * k], i * 3); }
+  geometry.setAttribute("aFrom", new THREE.InstancedBufferAttribute(places.from, 3)); geometry.setAttribute("aColour", new THREE.InstancedBufferAttribute(colour, 3)); geometry.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seed, 4));
+  geometry.instanceCount = count;
+  const uniforms = { uTime: { value: 0 }, uSize: { value: size } };
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ name: "shatter", vertexShader: SHARD, fragmentShader: FRAGMENT, uniforms }));
+  mesh.frustumCulled = false; mesh.renderOrder = 6;
+  return { mesh, uniforms, seconds: 1.5, dispose() { geometry.dispose(); mesh.material.dispose(); cube.dispose(); } };
+}

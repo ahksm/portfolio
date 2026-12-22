@@ -307,7 +307,7 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   const stage = JSON.parse(/<script type="application\/json" id="stage-data">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "null");
   if (!stage) fail(name, "no data of the stage");
   else {
-    for (const id of ["projects", "skills", "experience", "about", "contact"]) if (!html.includes(`id="${id}"`) || !stage.say.sections[id] || !stage[id]?.length) fail(name, `the stage or the page has no #${id}`);
+    for (const id of ["projects", "skills", "experience", "about", "contact"]) if (!html.includes(`id="${id}"`) || !stage.say.sections[id] || !(stage[id]?.text ?? stage[id])?.length) fail(name, `the stage or the page has no #${id}`);
     for (const { slug, house } of stage.projects) if (Boolean(house) !== DEEP_LINKS.includes(slug)) fail(name, `the stage is wrong about a house of ${slug} on the island`);
     for (const { slug } of [...portfolio.projects, { slug: "yours" }]) if (!stage.projects.some((item) => item.slug === slug) || !html.includes(`id="${slug}"`)) fail(name, `no ${slug} on the stage or in the page`);
     // Everything it loads: the code, the models of the houses, a card for every project. Compressed as it is sent.

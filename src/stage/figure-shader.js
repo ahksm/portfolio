@@ -16,6 +16,7 @@ varying vec4 vEdge;
 flat varying vec3 vColourA, vColourB;
 flat varying float vKind, vPart;
 varying float vHigh;
+varying vec3 vRest; // the place on him, however he hangs
 float hash1(float n) { return fract(sin(n * 91.345) * 47453.5453); }
 vec3 posed(vec3 p) {
   vec3 at = (uBones[int(aBone.x + 0.5)] * vec4(p, 1.0)).xyz;
@@ -34,7 +35,7 @@ void main() {
   // While he falls apart the rows slip sideways round the line that goes down him.
   float near = 1.0 - clamp(abs(vHigh - uSweep) / (uBand * 1.6), 0.0, 1.0), row = floor(at.y * 9.0);
   at.x += (hash1(row + floor(uTime * 14.0)) - 0.5) * uSlip * near * near;
-  vAt = at;
+  vAt = at; vRest = position;
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
 }`;
 
@@ -50,7 +51,8 @@ void main() {
 }`;
 
 export const FRAGMENT = /* glsl */`
-struct Look { vec4 tint; vec4 body; vec4 rim; };
+// two: 1 if he is made of two stuffs, how much of the second, its own light; one0..2, other0..2: dark, middle and light of each
+struct Look { vec4 tint; vec4 body; vec4 rim; vec4 two; vec3 one0; vec3 one1; vec3 one2; vec3 other0; vec3 other1; vec3 other2; };
 uniform Look uA, uB;
 uniform vec2 uThere; // is there anything above and below the line: he comes out of nothing at first
 uniform float uSweep, uBand, uCell, uBlink, uTime, uGrow;
@@ -60,6 +62,10 @@ uniform vec4 uGlow[3]; // place, strength
 uniform vec3 uGlowColour[3];
 uniform highp sampler2D uShade;
 uniform mat4 uShadeAt;
+uniform sampler2D uBehind; // the picture without him, for ice to see through
+uniform vec2 uScreen;
+uniform float uCrack; // 0 whole .. 1 about to burst
+varying vec3 vRest;
 varying vec3 vAt, vNormal, vU, vV;
 varying vec2 vCorner;
 varying vec4 vEdge;
@@ -94,14 +100,34 @@ vec3 around(vec3 way) { // what a smooth thing would mirror: the sky, the snow, 
   float window = smoothstep(0.03, 0.0, max(abs(way.x + 0.42) - 0.26, abs(way.y - 0.42) - 0.3)) * step(0.0, way.z);
   return c + uKey * window * 0.9;
 }
-vec4 lit(Look look, vec3 skin) {
+// The colour of a pixel. Of two stuffs the skin only says how light it is (r), when the second one takes it over (g) and
+// whether it is always of the second (b), see twoSkin in src/stage/looks.js.
+vec4 stuff(Look look, vec3 skin) {
+  if (look.two.x < 0.5) return vec4(skin, 0.0);
+  float second = max(step(0.5, skin.b), smoothstep(-0.07, 0.07, look.two.y - skin.g)), k = skin.r * 2.0;
+  vec3 one = k < 1.0 ? mix(look.one0, look.one1, k) : mix(look.one1, look.one2, k - 1.0), other = k < 1.0 ? mix(look.other0, look.other1, k) : mix(look.other1, look.other2, k - 1.0);
+  return vec4(mix(one, other, second), second * look.two.z);
+}
+vec3 hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+// The cracks: the borders between the pieces he will fall into, in the pixels of the skin. x: on a crack, yz: how its piece bends the light.
+vec3 cracks(vec3 at) {
+  vec3 p = (floor(at * 2.0) + 0.5) / 2.0 / 4.6, cell = floor(p), f = fract(p), mine = vec3(0.0); float near = 9.0, next = 9.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+    vec3 g = vec3(float(x), float(y), float(z)), o = hash3(cell + g + 17.0), d = g + o - f; float far = dot(d, d);
+    if (far < near) { next = near; near = far; mine = cell + g; } else if (far < next) next = far;
+  }
+  vec3 own = hash3(mine + 3.0);
+  float there = step(own.x * 0.92 + 0.04, uCrack);
+  return vec3(there * step(sqrt(next) - sqrt(near), 0.1), (own.yz - 0.5) * there);
+}
+vec4 lit(Look look, vec3 skin, vec4 own) {
   // Every edge of a block is a little rounded, or the light would have nothing to catch on.
   vec2 off = clamp((abs(vEdge.xy) - vEdge.zw + 0.16) / 0.16, 0.0, 1.0) * sign(vEdge.xy) * step(0.01, vEdge.z);
   vec3 flatN = normalize(vNormal), n = normalize(flatN + normalize(vU) * off.x * 0.75 + normalize(vV) * off.y * 0.75), v = normalize(cameraPosition - vAt);
   float clear = look.body.x, gloss = look.body.y;
   if (vKind > 1.5) gloss = max(gloss, 0.5 * (1.0 - clear));
   vec2 seam = min(vCorner, 1.0 - vCorner);
-  vec3 base = skin * look.tint.rgb * (1.0 - 0.09 * smoothstep(0.07, 0.0, min(seam.x, seam.y)));
+  vec3 base = own.rgb * look.tint.rgb * (1.0 - 0.09 * smoothstep(0.07, 0.0, min(seam.x, seam.y)));
   float facing = max(0.0, dot(n, v)), rim = pow(1.0 - facing, 3.0);
   float way = dot(n, uKeyWay), sun = clamp((way + 0.12) / 1.12, 0.0, 1.0);
   if (sun > 0.0) sun *= shade(vAt, flatN);
@@ -120,12 +146,20 @@ vec4 lit(Look look, vec3 skin) {
   vec3 mirror = reflect(-v, n);
   c = mix(c, c * 0.8 + around(mirror) * (0.04 + 0.5 * rim), gloss);
   c += uKey * pow(max(0.0, dot(normalize(uKeyWay + v), n)), 60.0) * gloss * 0.5 * sun;
-  c += base * look.body.z;
+  c += base * (look.body.z + own.a);
   float solid = 1.0;
   if (clear > 0.0) {
-    vec3 through = around(refract(-v, n, 0.75)) * look.tint.rgb * (0.55 + 0.45 * facing) * mix(vec3(1.0), skin * 1.6 + 0.25, 0.35);
-    c = mix(c, through * (0.75 + 0.25 * air) + around(mirror) * (0.08 + 0.75 * rim) + uKey * pow(max(0.0, dot(normalize(uKeyWay + v), n)), 90.0) * 0.7, clear);
-    solid = mix(1.0, 0.45 + 0.55 * rim + 0.12 * (1.0 - air), clear);
+    // Ice: what is behind him, bent by every block, its colours a little apart; bubbles and veins in the pixels of the skin.
+    vec3 crack = uCrack > 0.0 ? cracks(vRest) : vec3(0.0), bent = mat3(viewMatrix) * n;
+    vec2 at = gl_FragCoord.xy / uScreen, off2 = (-bent.xy * 0.055 + (vCorner - 0.5) * 0.006 + crack.yz * 0.07) * vec2(uScreen.y / uScreen.x, 1.0);
+    vec3 through = vec3(texture2D(uBehind, at + off2 * 0.82).r, texture2D(uBehind, at + off2).g, texture2D(uBehind, at + off2 * 1.22).b);
+    float k = dot(skin, vec3(0.3, 0.59, 0.11)), deep = mix(1.0, 0.62, smoothstep(0.25, 0.0, k)) * (0.72 + 0.28 * air); // dark hair and cloth are thicker ice
+    vec3 ice = through * mix(look.tint.rgb, vec3(1.0), 0.22 + 0.3 * k) * deep + look.tint.rgb * (0.1 + 0.16 * sun) * (0.5 + k);
+    float vein = step(0.8, hash2(floor(vRest.xy * 1.0) + floor(vRest.z) * 7.0)) * 0.1 + smoothstep(0.1, 0.0, min(seam.x, seam.y)) * 0.05;
+    float bevel = clamp(length(off), 0.0, 1.0);
+    ice += (look.rim.rgb * (vein + bevel * 0.2) + around(mirror) * (0.07 + 0.6 * rim)) * (0.55 + 0.45 * sun) + uKey * pow(max(0.0, dot(normalize(uKeyWay + v), n)), 70.0) * 0.6;
+    ice = mix(ice, look.rim.rgb * 1.15, crack.x * 0.85);
+    c = mix(c, ice, clear);
   }
   c = c / (1.0 + max(vec3(0.0), c - 0.55) * 0.55); // bright things keep their colour
   return vec4(c, solid);
@@ -141,8 +175,9 @@ void main() {
   if (fresh && uThere.x < 0.5) discard;
   if (old && uThere.y < 0.5) discard;
   vec3 skin = fresh ? vColourB : vColourA;
-  vec4 c = fresh ? lit(uB, skin) : lit(uA, skin);
-  if (vKind > 0.5 && vKind < 1.5) c.rgb = mix(c.rgb, skin * (uSky * 0.45 + 0.62), 0.7); // the eyes stay clear in the shadow of the hat
+  vec4 own = fresh ? stuff(uB, skin) : stuff(uA, skin), c = fresh ? lit(uB, skin, own) : lit(uA, skin, own);
+  float glass = fresh ? uB.body.x : uA.body.x;
+  if (vKind > 0.5 && vKind < 1.5) c.rgb = mix(c.rgb, own.rgb * (uSky * 0.45 + 0.62 + own.a), 0.7 * (1.0 - glass)); // the eyes stay clear in the shadow of the hat
   if (vKind > 0.5 && vKind < 1.5) c.rgb *= 1.0 - 0.75 * uBlink * smoothstep(1.0 - uBlink, 1.0 - uBlink + 0.1, 1.0 - vCorner.y + uBlink * 0.2);
   float edge = 1.0 - smoothstep(0.0, 0.62, abs(step1 - 0.5));
   if (step1 > 0.0 && step1 < 1.0) { c.rgb = mix(c.rgb, uEdge * (0.55 + dust * 0.9), edge * 0.85); c.a = max(c.a, edge); }

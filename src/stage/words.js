@@ -22,11 +22,13 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   zero.addEventListener("click", () => on.zero());
   for (const [name, show] of [["pointerenter", true], ["focus", true], ["pointerleave", false], ["blur", false]]) zero.addEventListener(name, (event) => { if (!show || event.pointerType === "mouse" || (name === "focus" && zero.matches(":focus-visible"))) on.peek(show); }); // a finger has nothing to hover with
 
+  // After a full turn it names the next section, so that nobody who only scrolls stays in the first one for ever.
+  const following = el("b"), nextSays = el("span"), next = el("button", { type: "button", className: "st-next", hidden: true, onclick: () => on.next() }, nextSays, " ", following);
   const play = el("a", { className: "st-play", href: "/", attrs: { "aria-label": say.playLong } }, el("span", { className: "st-block", attrs: { "aria-hidden": "true" } }), el("span", { textContent: say.play }));
   const words = el("div", { className: "st-words" },
     el("a", { className: "st-mark", href: "#projects", attrs: { "aria-label": say.home }, onclick: (event) => { event.preventDefault(); on.section("projects"); } }, "akasymov"), clock,
     el("nav", { className: "st-nav", attrs: { "aria-label": say.sectionsLabel } }, ...links.values()), play,
-    el("div", { className: "st-strip" }, label, strip), panel,
+    el("div", { className: "st-strip" }, label, strip), panel, next,
     el("div", { className: "st-foot" }, el("p", { className: "st-year", textContent: `${new Date().getFullYear()} © ${say.owner}` }), list, el("a", { className: "st-lang", href: say.otherPage, hreflang: say.otherLang, lang: say.otherLang, textContent: say.other, onclick() { this.href = `${say.otherPage}${location.hash}`; } })),
     zero);
   root.append(mark, words);
@@ -41,10 +43,14 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   panel.addEventListener("keydown", (event) => { if (event.key === "Escape" && panel.classList.contains("open")) { event.stopPropagation(); open(false); more.focus(); } });
   let rows = [], current = -1;
 
+  let own = [];
   return {
     links, zero, play, more,
-    // What a section says: { strip: { label, words }, listLabel, list: [name] }; pick(i) when a row is pressed
-    show(id, { strip: said, listLabel, list: names = [] }, pick) {
+    // What a section says: { strip: { label, words }, listLabel, list: [name] }; pick(i) when a row is pressed; nodes: words of
+    // its own, class st-own, that it puts in their place itself. They stand between the strip and the list, for Tab too.
+    show(id, { strip: said, listLabel, list: names = [] }, pick, nodes = []) {
+      for (const node of own) node.remove();
+      own = nodes; panel.before(...own); next.hidden = true; root.classList.toggle("nolist", !names.length);
       for (const [key, link] of links) { if (key === id) link.setAttribute("aria-current", "true"); else link.removeAttribute("aria-current"); }
       label.textContent = said?.label ?? ""; run.set(said?.words);
       rows = names.map((name, i) => el("button", { type: "button", onclick: () => { open(false); pick(i); } }, name));
@@ -55,6 +61,7 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
       if (i === current || !rows[i]) return;
       rows[current]?.removeAttribute("aria-current"); current = i; rows[i].setAttribute("aria-current", "true"); more.textContent = rows[i].textContent;
     },
+    after(id) { nextSays.textContent = id === sections[0] ? say.first : say.after; following.textContent = say.sections[id]; next.hidden = false; },
     weightless(yes) { zero.setAttribute("aria-checked", String(yes)); },
     row: (i) => rows[i],
     size: () => run.size(),

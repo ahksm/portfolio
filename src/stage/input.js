@@ -2,10 +2,14 @@
 // It follows turn.aim with inertia, so a notch of the wheel is a smooth step. The pointer is kept for his head to follow.
 const NOTCH = 0.32; // places for 100 pixels of the wheel
 const FOLLOW = 4.6; // how quickly turn.at runs after turn.aim
+// What a section may want otherwise. wheel, touch: places for 100 pixels of the wheel, of a finger; drift: places a second it
+// winds by itself; snap: once let go it comes to rest on a whole place.
+export const FEEL = { wheel: NOTCH, touch: 0.72, drift: 0.075, snap: false };
 
 export function makeInput(node, { onTap, onMove, busy }) {
   const turn = { at: 0, aim: 0, speed: 0 };
   const pointer = { x: 0, y: 0, px: -1, py: -1, over: false, fine: matchMedia("(hover: hover) and (pointer: fine)").matches };
+  let feel = FEEL, way = 0, wound = 0; // way, wound: where to it was turned last, and when
   let last = performance.now(), quiet = 0; // when something was touched last; until when it does not drift by itself
   const touched = (rest = 0) => { last = performance.now(); quiet = Math.max(quiet, last + rest); };
 
@@ -13,7 +17,7 @@ export function makeInput(node, { onTap, onMove, busy }) {
     if (event.ctrlKey || busy()) return; // ctrl + wheel is the browser's zoom
     event.preventDefault();
     const pixels = (Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX) * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? innerHeight : 1);
-    turn.aim += Math.max(-1.2, Math.min(1.2, pixels / 100 * NOTCH));
+    const step = Math.max(-1.2, Math.min(1.2, pixels / 100 * feel.wheel)); turn.aim += step; way = Math.sign(step); wound = performance.now();
     touched(1500);
   };
   let held = null;
@@ -25,13 +29,13 @@ export function makeInput(node, { onTap, onMove, busy }) {
       const step = (held.y - event.clientY) + (held.x - event.clientX);
       held.x = event.clientX; held.y = event.clientY; held.way += Math.abs(step);
       const now = performance.now(); held.speed = held.speed * 0.6 + step / Math.max(8, now - held.when) * 0.4; held.when = now;
-      if (held.way > 6) { turn.aim += step / 100 * held.share; touched(1500); if (!held.caught) { held.caught = true; node.setPointerCapture?.(event.pointerId); } }
+      if (held.way > 6) { turn.aim += step / 100 * held.share; way = Math.sign(step) || way; wound = performance.now(); touched(1500); if (!held.caught) { held.caught = true; node.setPointerCapture?.(event.pointerId); } }
     }
     touched(); onMove?.(event);
   };
   const down = (event) => {
     if (event.button || busy()) return;
-    held = { id: event.pointerId, x: event.clientX, y: event.clientY, way: 0, speed: 0, when: performance.now(), share: event.pointerType === "mouse" ? 0.42 : 0.72 };
+    held = { id: event.pointerId, x: event.clientX, y: event.clientY, way: 0, speed: 0, when: performance.now(), share: event.pointerType === "mouse" ? feel.touch * 0.58 : feel.touch };
   };
   const up = (event) => {
     if (!held || event.pointerId !== held.id) return;
@@ -47,12 +51,15 @@ export function makeInput(node, { onTap, onMove, busy }) {
   return {
     turn, pointer, touched,
     get idle() { return performance.now() - last; },
-    step(n) { turn.aim = Math.round(turn.aim) + n; touched(5000); },
+    step(n) { way = 0; turn.aim = Math.round(turn.aim) + n; touched(5000); },
     // The shortest way to a place of an endless line of `slots` places.
-    bring(place, slots) { const off = ((place - turn.aim) % slots + slots) % slots; turn.aim += off > slots / 2 ? off - slots : off; touched(9000); },
+    bring(place, slots) { const off = ((place - turn.aim) % slots + slots) % slots; turn.aim += off > slots / 2 ? off - slots : off; way = 0; touched(9000); },
+    feel(want) { feel = { ...FEEL, ...want }; way = 0; },
     jump(place) { turn.at = turn.aim = place; turn.speed = 0; },
     frame(dt, { drift, calm }) {
-      if (drift && performance.now() > quiet && !held) turn.aim += dt * drift;
+      if (drift && performance.now() > quiet && !held) turn.aim += dt * feel.drift;
+      // It settles on the place it was turned to; one notch of the wheel is enough for the next one.
+      if (feel.snap && !held && performance.now() - wound > 150) { const to = Math.round(turn.aim + way * 0.32); turn.aim += (to - turn.aim) * (1 - Math.exp(-dt * 7)); if (Math.abs(to - turn.aim) < 0.03) way = 0; }
       const was = turn.at;
       turn.at += (turn.aim - turn.at) * (calm ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * FOLLOW));
       turn.speed += ((turn.at - was) / Math.max(dt, 0.001) - turn.speed) * (1 - Math.exp(-dt * 12));

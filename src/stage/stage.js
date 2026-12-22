@@ -7,6 +7,11 @@
 //   words({ data, say })   { strip: { label, words: [..] }, listLabel, list: [names of the rows at the right] }
 //   build(stage)           makes its things once, async; gives back:
 //     group                a THREE.Object3D with everything it shows; the stage puts it into the world and takes it out again
+//     nodes                words of its own at the edges, elements of class st-own
+//     slots                how many places a full turn has: after one, the next section is named
+//     feel                 how the wheel, a finger and the time wind it (FEEL in src/stage/input.js)
+//     him                  { hint(), tap() }: what he says under the pointer and does when he is hit
+//     size()               the window has another size, or may have since it was here last
 //     ready                a promise: enough is loaded to be seen
 //     enter(), leave()     its things come and go; after leave() it has LEAVE seconds of frames until its group is taken out
 //     current              the row that is in front now
@@ -18,11 +23,12 @@
 //     place(slug)          the row of an address, or -1
 //     dispose()
 // What it gets, `stage`: camera, input.turn as turn, view, palette (the colours of this moment), data
-// and say (the page's own words), figure, phone, calm, first, hover, open(slug), go(id), detail({ text, href }).
+// and say (the page's own words), figure, phone, calm, first, hover, open(slug), go(id), ratio (pixels of the screen for one of
+// the window), family (the face of the page), shatter(tint).
 import * as THREE from "three";
 import { makeAddress } from "./address.js";
 import { makeBackdrop } from "./backdrop.js";
-import { makeBurst } from "./burst.js";
+import { makeBurst, makeShatter } from "./burst.js";
 import { makeFigure } from "./figure.js";
 import { makeInput } from "./input.js";
 import { makePost } from "./post.js";
@@ -40,7 +46,6 @@ const SECTIONS = {
 };
 const LEAVE = 0.5; // seconds a section gets to take its things away
 const SLOPE = 0.6; // height of the picture at one unit from the eye: a lens of 33 degrees
-const DRIFT = 0.075; // places a second the helix winds by itself
 
 // What fits into this window: on a computer he takes seven tenths of the height, on a phone he must fit its width.
 function viewOf(width, height) {
@@ -52,7 +57,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   const canvas = el("canvas", { className: "st-canvas", attrs: { "aria-hidden": "true" } });
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
   renderer.info.autoReset = false;
-  const scene = new THREE.Scene(), world = new THREE.Group(), camera = new THREE.PerspectiveCamera(33.4, 1, 0.5, 60);
+  const scene = new THREE.Scene(), world = new THREE.Group(), camera = new THREE.PerspectiveCamera(33.4, 1, 0.5, 60); camera.layers.enable(1);
   scene.matrixAutoUpdate = false;
   const figure = makeFigure({ phone }), backdrop = makeBackdrop(), snow = makeSnow({ phone }), post = makePost({ phone });
   scene.add(backdrop.mesh, world, figure.mesh, snow.mesh);
@@ -61,8 +66,8 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   const live = blank(), other = blank();
   const stage = {
     scene, world, camera, renderer, figure, data, say, lang, calm, phone, first: true, hover: null, view: viewOf(innerWidth, innerHeight), palette: live,
-    get turn() { return input.turn; }, get input() { return input; },
-    open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), detail: (row) => detail(row)
+    get turn() { return input.turn; }, get input() { return input; }, get ratio() { return sharp; }, get family() { return getComputedStyle(root).fontFamily; },
+    open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), shatter: (tint) => shatter(tint)
   };
   let section = null, made = null, leaving = [], zeroAim = 0, zero = 0, time = 0, over = false, peek = 0, peekAim = 0;
   const built = new Map(); // id -> { module, made }
@@ -70,29 +75,30 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
 
   root.append(canvas);
   const input = makeInput(root, { busy: () => sheet.open !== null, onTap: tap, onMove: hover });
-  const words = makeWords(root, { say, lang, sections: Object.keys(SECTIONS), face: figure.face, calm, on: { list: () => onList(section.id === "projects" ? null : section.id), section: (id) => { closeSheet(true); go(id); }, zero: weightless, peek: (yes) => { peekAim = yes ? 1 : 0; wake(); } } });
-  const said = el("p", { className: "st-detail" }), chip = el("p", { className: "st-chip", hidden: true, attrs: { "aria-hidden": "true" } }), pane = el("div", { className: "st-pane", attrs: { "aria-hidden": "true" } });
-  root.querySelector(".st-strip").append(said);
+  const order = Object.keys(SECTIONS), following = (id) => order[(order.indexOf(id) + 1) % order.length];
+  const words = makeWords(root, { say, lang, sections: order, face: figure.face, calm, on: { next: () => { words.links.get(following(section.id)).focus({ preventScroll: true }); go(following(section.id)); }, list: () => onList(section.id === "projects" ? null : section.id), section: (id) => { closeSheet(true); go(id); }, zero: weightless, peek: (yes) => { peekAim = yes ? 1 : 0; wake(); } } });
+  const chip = el("p", { className: "st-chip", hidden: true, attrs: { "aria-hidden": "true" } }), pane = el("div", { className: "st-pane", attrs: { "aria-hidden": "true" } });
   root.append(chip, pane);
   const sheet = makeSheet(root, { say, data, photo, on: { close: () => closeSheet(), go: (slug) => { address.write(slug, { instead: true }); showProject(slug); } } });
   const address = makeAddress({ sections: Object.keys(SECTIONS), projects: data.projects.map(({ slug }) => slug), page: onPage, open: ({ section: id, project }) => { if (id !== section?.id) go(id, { write: false }); if (project) showProject(project); else hideSheet(); } });
-  function detail(row) { said.replaceChildren(...(row?.href ? [el("a", { href: row.href, textContent: row.text })] : [row?.text ?? ""])); }
 
   // ---------- The window ----------
-  let ratio = 1, level = 0, width = 0, height = 0;
+  let ratio = 1, sharp = 1, level = 0, width = 0, height = 0; // sharp: the ratio before anything was given up for speed
   function size() {
     width = root.clientWidth || innerWidth; height = root.clientHeight || innerHeight;
     Object.assign(stage.view, viewOf(width, height));
     // Never more pixels than the picture gains from: about 3 million on a computer, 1.4 on a phone, fewer if it turns out slow (judge).
     ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2, Math.sqrt((phone ? 1.4e6 : 3e6) / (width * height)));
+    sharp = Math.max(1, ratio);
     ratio = Math.max(ratio * [1, 0.8, 0.6][level], Math.min(ratio, 0.7));
     renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
     const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
     post.size(w, h, Math.max(8, Math.round(height / 30)) * ratio);
     figure.uniforms.uCell.value = Math.max(2, Math.round(height / 190 * ratio)); backdrop.uniforms.uPixel.value = Math.max(1, ratio); backdrop.uniforms.uCell.value = post.uniforms.uCell.value;
     snow.uniforms.uPixels.value = h; snow.uniforms.uHigh.value = width / height; snow.uniforms.uTall.value = SLOPE;
+    root.classList.toggle("thin", stage.view.narrow);
     camera.aspect = width / height; camera.fov = 2 * Math.atan(SLOPE / 2) * 180 / Math.PI; camera.updateProjectionMatrix();
-    words.size(); wake();
+    words.size(); made?.size?.(); wake();
   }
 
   // ---------- Colours ----------
@@ -124,7 +130,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   }
 
   // ---------- From one section to the next ----------
-  let going = 0;
+  let going = 0, from = 0, named = false; // where the wheel stood when it came; has the next one been named
   async function go(id, { write = true, place = null, entrance = false } = {}) {
     if (section?.id === id && !entrance) { if (place !== null) input.jump(place); return; }
     const turn = ++going;
@@ -137,10 +143,11 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     const [next] = await Promise.all([bring(id).catch((error) => { console.warn(error); return null; }), was ? new Promise((done) => { setTimeout(done, LEAVE * 500); }) : null]);
     if (turn !== going) return;
     if (!next) { if (!section) throw new Error(`no section ${id}`); onPage(id); return; }
-    if (!section) { section = next.module; recolour(section); blendInto(live, dayRead, nightRead, 0); } else { recolour(next.module); section = next.module; dress(); }
+    if (!section) { section = next.module; recolour(section); blendInto(live, dayRead, nightRead, 0); mixed = 1; } else { recolour(next.module); section = next.module; dress(); }
     made = next.made; leaving = leaving.filter((one) => one.made !== made); if (made.group) world.add(made.group); root.dataset.section = id;
-    input.jump(place ?? -0.16); // it drifts to the front while one looks
-    detail(null); words.show(id, section.words(stage), (i) => { wake(); if (made.current === i) made.openCurrent(i); else made.go(i); });
+    input.feel(made.feel); input.jump(place ?? (made.feel?.snap || made.feel?.drift === 0 ? 0 : -0.16)); from = input.turn.aim; named = false; // it drifts to the front while one looks
+    words.show(id, section.words(stage), (i) => { wake(); if (made.current === i) made.openCurrent(i); else made.go(i); }, made.nodes);
+    made.size?.();
     if (entrance) return;
     figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.2 });
     made.enter();
@@ -174,8 +181,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (!made || input.pointer.px < 0) return null;
     spot.set(input.pointer.px / width * 2 - 1, 1 - input.pointer.py / height * 2);
     ray.setFromCamera(spot, camera);
-    const hits = ray.intersectObjects([...made.targets().map(({ mesh }) => mesh)], false);
-    return hits[0]?.object.userData.thing ?? null;
+    const hit = ray.intersectObjects([...made.targets().map(({ mesh }) => mesh)], false)[0], his = made.him ? figure.hit(ray.ray) : null;
+    if (his !== null && !(hit?.distance < his)) return made.him;
+    return hit?.object.userData.thing ?? null;
   }
   const inWords = (event) => event?.target?.closest?.("a, button, .st-sheet");
   function hover(event) {
@@ -188,20 +196,29 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     const thing = over && !sheet.open ? find() : null;
     if (thing === stage.hover) return;
     stage.hover = thing;
-    const hint = thing && made.hint(thing);
+    const hint = thing && (thing === made.him ? made.him.hint() : made.hint(thing));
     chip.hidden = !hint; canvas.style.cursor = thing ? "pointer" : "";
     if (hint) { chip.textContent = hint.text; chip.classList.toggle("pixel", Boolean(hint.pixel)); }
   }
-  function tap(event) { if (inWords(event)) return; const thing = find(); if (thing) made.tap(thing); }
+  function tap(event) { if (inWords(event)) return; const thing = find(); if (thing === made?.him) thing?.tap(input.pointer); else if (thing) made.tap(thing); }
   function keys(event) {
     if (event.altKey || event.ctrlKey || event.metaKey || root.hidden) return;
     if (sheet.open) { const n = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (event.key === "Escape") closeSheet(); else if (n) { const all = data.projects, at = all.findIndex(({ slug }) => slug === sheet.open), to = all[(at + n + all.length) % all.length].slug; address.write(to, { instead: true }); showProject(to); } return; }
-    if (event.target.closest?.("input, textarea")) return;
     const n = { ArrowDown: 1, ArrowRight: 1, PageDown: 3, ArrowUp: -1, ArrowLeft: -1, PageUp: -3 }[event.key];
     if (n) { event.preventDefault(); input.step(n); wake(); }
     else if (event.key === "Enter" && (event.target === document.body || event.target === root) && made) made.openCurrent(made.current);
   }
   addEventListener("keydown", keys); root.addEventListener("wheel", () => wake(), { passive: true });
+
+  // ---------- He bursts and comes back ----------
+  let shards = null;
+  function shatter(tint) {
+    if (shards) return;
+    const look = zeroAim ? section.zeroLook : section.look, turn = going;
+    shards = makeShatter({ places: figure.places(phone ? 420 : 760), tint }); scene.add(shards.mesh);
+    figure.change(null, { seconds: 0 }); wake();
+    setTimeout(() => { if (turn === going) { figure.uniforms.uCrack.value = 0; figure.change(zeroAim ? section.zeroLook : look, { seconds: 1.1 }); wake(); } }, 900);
+  }
 
   // ---------- A portrait of the house for the sheet ----------
   async function photo(slug) {
@@ -238,6 +255,14 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   let running = false, resting = false, last = 0, skip = false, burst = null, opening = 1;
   const times = [];
   const wake = () => { resting = false; if (!running && !document.hidden && !root.hidden) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
+  // Ice shows what is behind him: that is drawn first, small, without him and without the words before him.
+  function behind(target) {
+    const back = post.behind(Math.round(target.width / 2), Math.round(target.height / 2)), { uBehind, uScreen } = figure.uniforms;
+    figure.mesh.visible = false; if (shards) shards.mesh.visible = false; camera.layers.disable(1);
+    renderer.setRenderTarget(back); renderer.render(scene, camera);
+    figure.mesh.visible = true; if (shards) shards.mesh.visible = true; camera.layers.enable(1);
+    uBehind.value = back.texture; uScreen.value.set(target.width, target.height);
+  }
   function draw(palette, weight, target, changing = false) {
     if (changing) backdrop.frame(camera, zeroAim ? nightRead : dayRead, time, input.turn.at, was, 1.2 - smooth(mixed) * 2.4); else backdrop.frame(camera, palette, time, input.turn.at);
     light(palette);
@@ -246,11 +271,12 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     for (let i = 0; i < 3; i += 1) { if (lit[i]) { uGlow.value[i].set(lit[i].at.x, lit[i].at.y, lit[i].at.z, lit[i].power * palette.glow * 2.2); uGlowColour.value[i].copy(lit[i].colour); } else uGlow.value[i].set(0, 0, 9, 0); }
     snow.uniforms.uFlake.value = palette.flake; snow.uniforms.uShare.value = palette.flakes;
     figure.castShadow(renderer);
+    if (figure.clear()) behind(target);
     renderer.setRenderTarget(target); renderer.render(scene, camera);
   }
   function frame(dt) {
     if (!calm) time += dt;
-    input.frame(dt, { drift: calm || stage.hover || sheet.open || !opening ? 0 : DRIFT, calm });
+    input.frame(dt, { drift: !(calm || stage.hover || sheet.open || !opening), calm });
     colours(dt);
     const { pointer, turn } = input;
     // The eye moves a little with the pointer, so that near and far come apart.
@@ -264,6 +290,8 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     look();
     if (made) words.mark(made.current);
     if (burst) { burst.uniforms.uTime.value += dt; if (burst.uniforms.uTime.value > burst.seconds) { scene.remove(burst.mesh); burst.dispose(); burst = null; } }
+    if (shards) { shards.uniforms.uTime.value += dt; if (shards.uniforms.uTime.value > shards.seconds) { scene.remove(shards.mesh); shards.dispose(); shards = null; } }
+    if (made && !named && Math.abs(turn.aim - from) > made.slots - 0.4) { named = true; words.after(following(section.id)); }
     if (post.uniforms.uOpen.value < 1 && opening) post.uniforms.uOpen.value = Math.min(1, post.uniforms.uOpen.value + dt / 0.75);
     renderer.info.reset();
     draw(live, zero, post.picture, mixed < 1); renderer.setViewport(0, 0, width, height); const next = zeroAim ? nightRead : dayRead; post.uniforms.uTop.value = mixed < 0.12 ? was.paper : next.paper; post.uniforms.uFoot.value = mixed < 0.88 ? was.paper : next.paper; post.draw(renderer);
@@ -287,9 +315,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (document.hidden || root.hidden || resting) { running = false; return; }
     requestAnimationFrame(loop);
     // Nothing has been touched for a while: every second frame is enough for a slow sway.
-    const still = input.idle > 6000 && !burst && !peekAim && !over && Math.abs(input.turn.speed) < 0.12;
+    const still = input.idle > 6000 && !burst && !shards && !peekAim && !over && Math.abs(input.turn.speed) < 0.12;
     skip = still && !skip; if (skip) return;
-    if (calm && input.idle > 1500 && !burst && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
+    if (calm && input.idle > 1500 && !burst && !shards && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
     const dt = (now - last) / 1000; last = now;
     if (dt > 0.0001) frame(Math.min(dt, 0.05));
     if (!still && !stage.first && dt < 0.5) { times.push(dt); if (times.length >= 60) { judge(times.sort((a, b) => a - b)[30], now); times.length = 0; } } else times.length = 0;

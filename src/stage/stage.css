@@ -31,8 +31,37 @@
 .st-strip-label { margin: 0 0 8px; opacity: .6; }
 .st-strip-word { font-size: clamp(20px, 1.8vw, 32px); font-weight: 600; line-height: 1.3; }
 .st-strip-word canvas { display: block; }
-.st-detail { margin: 0; font-size: 15px; line-height: 1.45; opacity: .85; }
-.st-detail:empty { display: none; }
+/* Words of a section of its own (src/stage/sections/). */
+.st-own { position: absolute; }
+.st-own ul { margin: 0; padding: 0; list-style: none; }
+.st-skill { left: clamp(var(--st-pad), 6.9vw, 132px); top: 50%; transform: translateY(-50%); width: min(29vw, 560px); }
+.st-skill .st-strip-label { opacity: 1; margin-bottom: 12px; }
+.st-strip-label b { font-weight: 600; }
+.st-strip-label span { opacity: .6; margin-left: 8px; }
+.st-tech { font-size: 40px; font-weight: 600; line-height: 1.04; letter-spacing: -.045em; }
+.st-tech li { padding-bottom: .1em; text-wrap: balance; animation: st-come .5s var(--ease) backwards; animation-delay: calc(var(--n, 0) * 45ms); }
+.st-legend { margin-top: 18px !important; line-height: 1.5; font-size: 13px; }
+.st-legend li { opacity: .72; }
+.st-legend b { font-weight: 600; }
+.st-legend a, .st-line { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.st-job { left: 0; width: min(25vw, 460px); font-size: 15px; line-height: 1.5; }
+.st-job p { margin: 0; }
+.st-role { font-weight: 600; font-size: 17px; line-height: 1.35; letter-spacing: -.015em; }
+.st-where { margin-top: 4px !important; }
+.st-where a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.st .st-did { left: auto; }
+.st-did li { margin-top: 7px; }
+.st-did .st-role { margin-bottom: 10px; }
+.st-rows { left: 0; top: 0; }
+.st-rows button { position: absolute; left: 0; top: 0; }
+@media (min-width: 761px) { .st[data-section="experience"] .st-items { display: none; } }
+@keyframes st-come { from { opacity: 0; translate: 0 .5em; } }
+.st-next { left: 50%; bottom: var(--st-pad); translate: -50% 0; position: absolute; line-height: 17px; white-space: nowrap; }
+.st-next span { opacity: .65; }
+.st-next b { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.st-next::before { content: ""; position: absolute; inset: -14px -12px; }
+.st-next[hidden] { display: none; }
+.st-next { animation: st-come .8s var(--ease) backwards; }
 .st-items { position: absolute; right: clamp(var(--st-pad), 6.9vw, 132px); top: 50%; transform: translateY(-50%); width: 132px; }
 .st-items[hidden] { display: none; }
 .st-items ol { margin: 0; padding: 0; list-style: none; }
@@ -68,11 +97,11 @@
 
 /* They leave fast and together; the new ones come after a breath, one after the other. */
 .st-words > *, .st-play, .st-face, .st-items li { transition: opacity .55s var(--ease), translate .7s var(--ease); }
-.st[data-words="out"] .st-strip, .st[data-words="out"] .st-items li { opacity: 0; translate: 0 6px; transition-duration: .16s; }
+.st[data-words="out"] :is(.st-strip, .st-own, .st-next), .st[data-words="out"] .st-items li { opacity: 0; translate: 0 6px; transition-duration: .16s; }
 .st:not([data-words]) .st-words > *, .st:not([data-words]) .st-play, .st:not([data-words]) .st-face { opacity: 0; translate: 0 -8px; }
-.st-time { transition-delay: .06s; } .st-nav { transition-delay: .12s; } .st-play { transition-delay: .18s; } .st-strip { transition-delay: .26s; }
+.st-time { transition-delay: .06s; } .st-nav { transition-delay: .12s; } .st-play { transition-delay: .18s; } :is(.st-strip, .st-own) { transition-delay: .26s; }
 .st[data-words="in"] .st-items li { transition-delay: calc(.3s + var(--n, 0) * 35ms); } .st-foot { transition-delay: .5s; } .st-zero { transition-delay: .56s; }
-.st[data-words="out"] .st-strip, .st[data-words="out"] .st-items li { transition-delay: 0s; }
+.st[data-words="out"] :is(.st-strip, .st-own, .st-next), .st[data-words="out"] .st-items li { transition-delay: 0s; }
 
 /* ---- A project opened ---- */
 .st-veil { position: absolute; inset: 0; background: color-mix(in srgb, var(--st-paper) 42%, rgb(70 88 104 / .55)); opacity: 0; transition: opacity .45s var(--ease); }

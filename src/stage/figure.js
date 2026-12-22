@@ -13,7 +13,9 @@ const RAD = Math.PI / 180;
 // ---------- What a section can make of him ----------
 // skin(context): paints a skin 64 by 64, his own if there is none. tint: multiplies it. clear: 0 solid, 1 clear as ice.
 // gloss: 0 cloth, 1 polished. glow: light of its own. rim, rimLight: colour and strength of the light on his outline.
-export const LOOK = { skin: null, tint: "#ffffff", clear: 0, gloss: 0, glow: 0, rim: "#ffffff", rimLight: 0 };
+// two: null or two stuffs in one body, { one: [dark, middle, light], other: [..], share, light } with a skin from twoSkin
+// (src/stage/looks.js); figure.tune() turns share and other while he stands there.
+export const LOOK = { skin: null, tint: "#ffffff", clear: 0, gloss: 0, glow: 0, rim: "#ffffff", rimLight: 0, two: null };
 
 // ---------- How he hangs in the air. Degrees: [outwards, forwards, turned about itself] for a limb, a number for a joint ----------
 export const POSES = {
@@ -43,7 +45,7 @@ export function makeFigure({ phone }) {
     draw?.(context);
     const { data } = context.getImageData(0, 0, 64, 64);
     const map = new THREE.DataTexture(new Uint8Array(data.buffer), 64, 64);
-    map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true;
+    map.colorSpace = draw?.raw ? THREE.NoColorSpace : THREE.SRGBColorSpace; map.needsUpdate = true;
     return { map, data };
   };
   const own = paint(), skins = new Map([[null, own.map]]);
@@ -51,13 +53,14 @@ export function makeFigure({ phone }) {
   const skinOf = (look) => { if (!skins.has(look.skin)) skins.set(look.skin, paint(look.skin).map); return skins.get(look.skin); };
 
   const bones = BONES.map(() => new THREE.Matrix4()), at = Object.fromEntries(BONES.map((name, i) => [name, bones[i]]));
-  const look = () => ({ tint: new THREE.Vector4(1, 1, 1, 1), body: new THREE.Vector4(), rim: new THREE.Vector4() });
+  const look = () => ({ tint: new THREE.Vector4(1, 1, 1, 1), body: new THREE.Vector4(), rim: new THREE.Vector4(), two: new THREE.Vector4(), ...Object.fromEntries(["one0", "one1", "one2", "other0", "other1", "other2"].map((key) => [key, new THREE.Color()])) });
   const uniforms = {
     uBones: { value: bones }, uSkinA: { value: own.map }, uSkinB: { value: own.map }, uA: { value: look() }, uB: { value: look() },
     uThere: { value: new THREE.Vector2(0, 0) }, uSweep: { value: 0 }, uBand: { value: 0.24 }, uTall: { value: TALL }, uSlip: { value: 0 }, uCell: { value: 4 }, uBlink: { value: 0 }, uTime: { value: 0 },
     uKey: { value: new THREE.Color(1.9, 1.86, 1.8) }, uKeyWay: { value: new THREE.Vector3(-0.42, 0.72, 0.62).normalize() }, uSky: { value: new THREE.Color("#cfe2f5") }, uGround: { value: new THREE.Color("#b9c8d8") },
     uBack: { value: new THREE.Color("#a9d2ff") }, uEdge: { value: new THREE.Color("#19c37d") }, uCaps: { value: Array.from({ length: CAPS.length * 2 }, () => new THREE.Vector4()) },
-    uGlow: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uGlowColour: { value: [0, 1, 2].map(() => new THREE.Color(0, 0, 0)) }, uShade: { value: null }, uShadeAt: { value: new THREE.Matrix4() }
+    uGlow: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, uGlowColour: { value: [0, 1, 2].map(() => new THREE.Color(0, 0, 0)) }, uShade: { value: null }, uShadeAt: { value: new THREE.Matrix4() },
+    uBehind: { value: null }, uScreen: { value: new THREE.Vector2(1, 1) }, uCrack: { value: 0 }
   };
   const spare = look();
   const defines = { BONES: BONES.length, CAPS: CAPS.length };
@@ -174,7 +177,17 @@ export function makeFigure({ phone }) {
   const fill = (target, one) => {
     const tint = new THREE.Color(one.tint), rim = new THREE.Color(one.rim);
     target.tint.set(tint.r, tint.g, tint.b, 1); target.body.set(one.clear, one.gloss, one.glow, 0); target.rim.set(rim.r, rim.g, rim.b, one.rimLight);
+    target.two.set(one.two ? 1 : 0, one.two?.share ?? 0, one.two?.light ?? 0, 0);
+    if (one.two) for (const k of [0, 1, 2]) { target[`one${k}`].set(one.two.one[k]); target[`other${k}`].set(one.two.other[k]); }
   };
+  // Another share of the second stuff, or another second stuff (three colours), of the look he has or is getting.
+  function tune({ share, other, light }) {
+    for (const target of sweep ? [uniforms.uB.value] : [uniforms.uA.value, uniforms.uB.value]) {
+      if (share !== undefined) target.two.y = share;
+      if (light !== undefined) target.two.z = light;
+      if (other) other.forEach((colour, k) => target[`other${k}`].copy(colour));
+    }
+  }
   // Resolves once he is the new one. time: seconds. to = null: he falls apart and is gone.
   function change(to, { seconds = 1.15 } = {}) {
     sweep?.done();
@@ -182,9 +195,8 @@ export function makeFigure({ phone }) {
     uniforms.uThere.value.set(next ? 1 : 0, was ? 1 : 0);
     if (next) { fill(uniforms.uB.value, next); uniforms.uSkinB.value = skinOf(next); }
     current = next;
-    glass();
     return new Promise((resolve) => {
-      const finish = () => { sweep = null; if (next) { fill(uniforms.uA.value, next); uniforms.uSkinA.value = uniforms.uSkinB.value; } uniforms.uThere.value.set(next ? 1 : 0, next ? 1 : 0); uniforms.uSweep.value = -1; uniforms.uSlip.value = 0; mesh.visible = Boolean(next); glass(); resolve(); };
+      const finish = () => { sweep = null; if (next) { fill(uniforms.uA.value, next); uniforms.uSkinA.value = uniforms.uSkinB.value; } uniforms.uThere.value.set(next ? 1 : 0, next ? 1 : 0); uniforms.uSweep.value = -1; uniforms.uSlip.value = 0; mesh.visible = Boolean(next); resolve(); };
       mesh.visible = true;
       sweep = { at: 0, seconds, done: finish };
       if (seconds <= 0) finish(); else runSweep(0);
@@ -196,9 +208,35 @@ export function makeFigure({ phone }) {
     uniforms.uSweep.value = -band + eased * (1 + band * 2); uniforms.uSlip.value = 0.9;
     if (k >= 1) sweep.done();
   }
-  function glass() {
-    const see = Math.max(uniforms.uA.value.body.x * uniforms.uThere.value.y, uniforms.uB.value.body.x * uniforms.uThere.value.x) > 0;
-    if (material.transparent !== see) { material.transparent = see; material.needsUpdate = true; }
+  // Is any of him ice now? Then the stage draws the picture without him first.
+  const clear = () => mesh.visible && Math.max(uniforms.uA.value.body.x * uniforms.uThere.value.y, uniforms.uB.value.body.x * uniforms.uThere.value.x) > 0;
+
+  // ---------- Where he is in the window ----------
+  // Does this ray hit him? His parts are the capsules of the soft shade. Gives how far away, or null.
+  const from2 = new THREE.Vector3(), to2 = new THREE.Vector3(), near = new THREE.Vector3(), on = new THREE.Vector3();
+  function hit(ray) {
+    if (!mesh.visible) return null;
+    let best = null;
+    for (let i = 0; i < CAPS.length; i += 1) {
+      const a = uniforms.uCaps.value[i * 2], b = uniforms.uCaps.value[i * 2 + 1];
+      const off = Math.sqrt(ray.distanceSqToSegment(from2.set(a.x, a.y, a.z), to2.set(b.x, b.y, b.z), on, near));
+      if (off < a.w * 1.12) { const far = on.distanceTo(ray.origin); if (best === null || far < best) best = far; }
+    }
+    return best;
+  }
+  // His outline: out[row] = [leftmost, rightmost] x for rows of the window, in units of the plane he stands in; null: nothing
+  // of him in that row. far: how far the eye is; rows from the top of `tall` units to their foot.
+  function outline(out, { far, tall }) {
+    for (let row = 0; row < out.length; row += 1) out[row] = null;
+    const step = tall / out.length;
+    for (let i = 0; i < CAPS.length; i += 1) {
+      const a = uniforms.uCaps.value[i * 2], b = uniforms.uCaps.value[i * 2 + 1];
+      for (let k = 0; k <= 5; k += 1) {
+        const t = k / 5, z = a.z + (b.z - a.z) * t, big = far / (far - z), x = (a.x + (b.x - a.x) * t) * big, y = (a.y + (b.y - a.y) * t) * big, r = a.w * big;
+        for (let row = Math.max(0, Math.floor((tall / 2 - y - r) / step)); row <= Math.min(out.length - 1, Math.floor((tall / 2 - y + r) / step)); row += 1) { const one = out[row] ??= [1e9, -1e9]; one[0] = Math.min(one[0], x - r); one[1] = Math.max(one[1], x + r); }
+      }
+    }
+    return out;
   }
   mesh.visible = false;
 
@@ -215,5 +253,5 @@ export function makeFigure({ phone }) {
     return { from, colour };
   }
   function dispose() { geometry.dispose(); material.dispose(); cast.material.dispose(); shade.dispose(); for (const map of skins.values()) map.dispose(); }
-  return { mesh, uniforms, frame, asIf, change, castShadow, places, dispose, tall: TALL, face: own.data, get look() { return current; }, POSES };
+  return { mesh, uniforms, frame, asIf, change, tune, clear, hit, outline, castShadow, places, dispose, tall: TALL, face: own.data, get look() { return current; }, POSES };
 }

@@ -54,11 +54,12 @@ export function makePost({ phone }) {
   mesh.frustumCulled = false; scene.add(mesh);
   const target = (samples) => { const made = new THREE.WebGLRenderTarget(4, 4, { samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); made.texture.colorSpace = THREE.SRGBColorSpace; return made; };
   const picture = target(4);
-  let small = null;
+  let small = null, back = null;
   return {
     uniforms, picture,
     size(width, height, cell) { picture.setSize(width, height); uniforms.uCell.value = cell; },
     small(width, height) { small ??= target(2); small.setSize(width, height); return small; },
+    behind(width, height) { back ??= target(0); back.setSize(width, height); return back; }, // the picture without him, for ice
     draw(renderer) {
       uniforms.uPicture.value = picture.texture; uniforms.uSize.value.set(picture.width, picture.height); uniforms.uRound.value = 0;
       renderer.setRenderTarget(null); renderer.render(scene, camera);
@@ -71,6 +72,6 @@ export function makePost({ phone }) {
       renderer.render(scene, camera);
       renderer.autoClear = true; uniforms.uOpen.value = open; uniforms.uVeil.value.x = veil;
     },
-    dispose() { geometry.dispose(); material.dispose(); picture.dispose(); small?.dispose(); }
+    dispose() { geometry.dispose(); material.dispose(); picture.dispose(); small?.dispose(); back?.dispose(); }
   };
 }

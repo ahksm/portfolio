@@ -1,24 +1,10 @@
 // Projects: a card for every project winds round him, and right after it the project's house, cut from the island
 // (src/stage/models.js). The two share a place in the list and a click: either opens the project's sheet.
-import { CARD, cardSheet, makeCard } from "../cards.js";
+import { cardSheet, makeCard } from "../cards.js";
 import { makeHelix } from "../helix.js";
 import { BUILDINGS, loadBuildings } from "../models.js";
+import { endSkin } from "../looks.js";
 import { END, SNOW } from "../palettes.js";
-
-// In the End he is carved from its pale stone: light and dark have changed places, what was green glows violet.
-function endSkin(context) {
-  const picture = context.getImageData(0, 0, 64, 64), { data } = picture;
-  const steps = [[20, 12, 32], [74, 52, 104], [148, 128, 150], [219, 222, 158], [246, 243, 196]];
-  for (let i = 0; i < data.length; i += 4) {
-    if (!data[i + 3]) continue;
-    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    if (g > r * 1.4 && g > b * 1.3) { data[i] = 201; data[i + 1] = 92; data[i + 2] = 255; continue; }
-    if (b > 200 && r < 120) { data[i] = 220; data[i + 1] = 130; data[i + 2] = 255; continue; }
-    const k = Math.max(0, Math.min(3.999, (1 - (r * 0.3 + g * 0.59 + b * 0.11) / 255) * 4.9 - 0.9)), n = Math.floor(k), f = k - n;
-    for (let c = 0; c < 3; c += 1) data[i + c] = steps[n][c] + (steps[n + 1][c] - steps[n][c]) * f;
-  }
-  context.putImageData(picture, 0, 0);
-}
 
 export default {
   id: "projects",

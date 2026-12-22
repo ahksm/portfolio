@@ -7,22 +7,18 @@ import { post, ridge, stand } from "./01-street.mjs";
 import { blend, chance, disc, frame } from "../map-lib.mjs";
 import { BY, EAST, SEAM, between, west } from "../north.mjs";
 
-const COLOURS = Object.keys(LIGHTS), GIFTS = ["red", "white", "gold"];
+const COLOURS = Object.keys(LIGHTS);
 const WAY = [-1, 3]; // x of the way to the club
-const POSTS = [-4, 6]; // the posts of the clock and the poles of the lanterns stand in two lines
 const FIRST = -10, LAST = SEAM - BY + 1; // its rows of z, south to north
 
 export default function square(map) {
   ground(map);
   clock(map);
-  lanterns(map);
   fisherman(map); amazake(map);
   tree(map);
   rink(map);
   bell(map);
   fire(map);
-  // Stepping stones from the way to the ice and from the fire to the bell.
-  for (const [x, z] of [[4, -15], [5, -15], [6, -15], [18, -27], [19, -26], [19, -25]]) stand(map, x, 50, z, "ny_stones_carpet");
   for (const [x, y, z] of [...PRESENTS.map((p) => p.at), ...LUCKY]) if (between(x, y, z) || (z > SEAM && z <= FIRST && x >= -9 && x <= EAST)) { if (!map.name(x, y - 1, z)) throw new Error(`nothing under ${x}, ${y}, ${z}`); map.set(x, y, z, null); map.festive(x, y, z, null); }
 
   // Crumbs that the move left in the air.
@@ -59,28 +55,20 @@ function clock(map) {
   // Nothing at its feet: it is the first thing one sees from the pavilion, and the way to the club goes through it.
 }
 
-// Two poles of the old rows of lanterns, between the way and the stalls: they keep the way to the booth of the cinema off the glass
-// case of smari. The lanterns are gone (20.12, "too much noise"), and with them the poles on the other side: nothing stands
-// between the way and the tree any more, the street and the square are one open place.
-function lanterns(map) {
-  const x = POSTS[0];
-  for (const z of [-22, -31]) { stand(map, x, 50, z, "roof_post_foot"); post(map, x, 50, z, 5); map.set(x, 55, z, "dark_oak_slab"); }
-}
-
 // ---- The fair ----
-// A yatai: four posts, a counter, a curved roof that comes out over the guests. Five blocks long, seen from the counter.
-function yatai(map, at, open, cloth) {
-  const f = frame(map, at, open), [x, y, z] = f.at(0, 5, 1);
-  f.fill([0, 1, 0], [4, 8, 2], null);
-  f.fill([0, 0, 0], [4, 0, 2], "spruce_planks");
-  for (const u of [0, 4]) for (const v of [0, 2]) f.fill([u, 1, v], [u, 3, v], "stripped_dark_oak_log");
-  for (const v of [0, 2]) f.fill([0, 4, v], [4, 4, v], "stripped_dark_oak_log[axis=U]");
-  f.fill([1, 1, 0], [3, 1, 0], "spruce_planks");
-  f.fill([1, 1, 2], [3, 1, 2], "dark_oak_planks"); f.fill([1, 2, 2], [3, 3, 2], "shoji_wall[facing=F]");
-  ridge(map, [x, y, z], /east|west/.test(open) ? "z" : "x", 5, "stall");
-  for (let u = 0; u <= 4; u += 1) f.set(u, 4, -1, u === 0 || u === 4 ? "chochin_red" : `cloth_banner_short_${cloth}[facing=F]`);
-  // No snow under the eaves, and no grass where everybody stands.
-  for (let u = 0; u <= 4; u += 1) for (let v = -1; v <= 3; v += 1) { const [a, b, c] = f.at(u, 0, v); map.sweep(a, c); if (v === -1) map.set(a, b, c, "packed_mud"); }
+// A yatai: four posts, a counter, a curved roof that comes out over the guests. long: its blocks, seen from the counter.
+function yatai(map, at, open, cloth, long = 5) {
+  const f = frame(map, at, open), [x, y, z] = f.at(0, 5, 1), end = long - 1;
+  f.fill([0, 1, 0], [end, 8, 2], null);
+  f.fill([0, 0, 0], [end, 0, 2], "spruce_planks");
+  for (const u of [0, end]) for (const v of [0, 2]) f.fill([u, 1, v], [u, 3, v], "stripped_dark_oak_log");
+  for (const v of [0, 2]) f.fill([0, 4, v], [end, 4, v], "stripped_dark_oak_log[axis=U]");
+  f.fill([1, 1, 0], [end - 1, 1, 0], "spruce_planks");
+  f.fill([1, 1, 2], [end - 1, 1, 2], "dark_oak_planks"); f.fill([1, 2, 2], [end - 1, 3, 2], "shoji_wall[facing=F]");
+  ridge(map, [x, y, z], /east|west/.test(open) ? "z" : "x", long, "stall");
+  for (let u = 0; u <= end; u += 1) f.set(u, 4, -1, u === 0 || u === end ? "chochin_red" : `cloth_banner_short_${cloth}[facing=F]`);
+  // No snow under the eaves behind the counter; the snow before it is 89-ways.mjs's.
+  for (let u = 0; u <= end; u += 1) for (let v = 0; v <= 3; v += 1) { const [a, , c] = f.at(u, 0, v); map.sweep(a, c); }
   return f;
 }
 
@@ -91,23 +79,24 @@ function fisherman(map) {
   f.set(3, 1, 0, "jukebox"); f.set(2, 2, 0, "cup_tea[facing=F]"); f.set(3, 2, 1, "light[level=13]");
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 3, 0, `ny_catch_${part}[facing=F]`));
   f.set(3, 1, 2, "barrel[facing=F]"); f.set(2, 1, 2, "barrel[facing=F]"); f.set(1, 1, 2, "barrel[facing=F]");
-  // The post box stands back, behind the line of the counter: between it and the glass case of smari three blocks stay free,
+  // The post box stands back, behind the line of the counter: before it three blocks stay free,
   // where people go from the way to the club to the cinema (89-ways.mjs).
-  for (const [u, v] of [[-1, 0], [5, 2], [5, 3]]) { const [a, b, c] = f.at(u, 0, v); map.set(a, b, c, "packed_mud"); map.sweep(a, c); }
   f.set(-1, 1, 0, "ny_tub[facing=F]");
   // The seller gets in by a low gate at either end; without them the gap behind the counter looked like a way through.
   for (const u of [0, 4]) f.set(u, 1, 1, "spruce_fence_gate[facing=R]");
+  map.set(-9, 50, -15, "spruce_fence_gate[facing=south]"); // the same between his back and the glass case of montix
   ["left", "mid", "right"].forEach((part, i) => f.set(1 + i, 6, 0, `ny_board_${part}[facing=F]`));
   for (const x of [-9, -8]) for (let z = -18; z <= -13; z += 1) if (map.name(x, 49, z) === "grass_block") map.set(x, 49, z, "snow_block"); // a strip of summer was left behind it
   const sign = HOUSES.find((h) => h.project === "smari").sign.at, [x, y, z] = f.at(2, 6, 0);
   if (Math.abs(sign[0] - x) > 0.5 || Math.abs(sign[1] - y) > 0.7 || sign[2] !== z) throw new Error(`the board of smari is at ${x}, ${y}, ${z}`);
 }
 
-// Sweet rice wine, hot from the kettle.
+// Sweet rice wine, hot from the kettle. Four blocks long: the way to the cinema passes beside it.
 function amazake(map) {
-  const f = yatai(map, [-6, 49, -28], "east", "red");
-  f.set(3, 1, 0, "furnace[facing=F,lit=true]"); f.set(3, 2, 0, "cauldron"); f.set(1, 2, 0, "cup_tea[facing=F]"); f.set(2, 2, 0, "daruma[facing=F]");
-  f.set(1, 1, 2, "ny_keg_indigo[facing=F]"); f.set(2, 1, 2, "ny_keg_red[facing=F]"); f.set(3, 1, 2, "ny_keg_pine[facing=F]");
+  const f = yatai(map, [-6, 49, -30], "east", "red", 4);
+  f.set(2, 1, 0, "furnace[facing=F,lit=true]"); f.set(2, 2, 0, "cauldron"); f.set(1, 2, 0, "cup_tea[facing=F]");
+  f.set(1, 1, 2, "ny_keg_indigo[facing=F]"); f.set(2, 1, 2, "ny_keg_red[facing=F]");
+  for (const u of [0, 3]) f.set(u, 1, 1, "spruce_fence_gate[facing=R]"); // as at the fisherman's
 }
 
 // ---- The tree, the ice, the bell ----
@@ -138,23 +127,17 @@ function tree(map) {
     if (!map.name(x, y - 1, z) && !leaf.has(`${x},${y - 1},${z}`) && Math.hypot(x - tx, z - tz) > radius(y) - 1.1 && chance(x, y, z, 22) < 0.3) map.festive(x, y - 1, z, `ball_${["red", "gold", "red", "white"][Math.floor(chance(x, y, z, 23) * 4)]}`);
   }
   map.festive(...TREE.star, "bulb_star");
-  // A red cloth and the presents, close to the trunk.
-  // A few presents on a small red cloth round the trunk; a ring of a dozen was a heap of colour under the lights.
-  disc([tx, tz], 2.3, (x, z, d) => {
-    if (map.name(x, ty, z) || !map.name(x, ty - 1, z)) return;
-    const r = chance(x, ty, z, 24);
-    if (d > 0.35 && r < 0.24) map.festive(x, ty, z, `gift_${GIFTS[Math.floor(chance(x, 1, z, 25) * 3)]}[facing=${["south", "east"][Math.floor(r * 50) % 2]}]`);
-    else if (d < 0.75) map.festive(x, ty, z, "red_carpet");
-  });
+  // Three presents in the corners of its roots, inside the bed the way goes round (89-ways.mjs); in the fourth is the chest of
+  // PRESENTS. A ring of a dozen was a heap of colour under the lights.
+  [[-1, 1, "red"], [1, 1, "gold"], [-1, -1, "white"]].forEach(([a, b, colour], i) => map.festive(tx + a, ty, tz + b, `gift_${colour}[facing=${["south", "east"][i % 2]}]`));
 }
 
-// Ice with a bank of shovelled snow around it, gaps in the west and the south, a stone lantern beside each gap.
+// The ice lies in the field between four ways, with flat snow round it: a bank of shovelled snow stood there as a wall.
 function rink(map) {
-  const [cx, cz, rx, rz] = [12.5, -15, 4.7, 3.7];
-  for (let x = 6; x <= 19; x += 1) for (let z = -20; z <= -10; z += 1) {
-    const d = Math.hypot((x - cx) / rx, (z - cz) / rz), rim = Math.hypot((x - cx) / (rx + 1), (z - cz) / (rz + 1));
+  const [cx, cz, rx, rz] = [11, -13.5, 3.7, 2.9];
+  for (let x = 6; x <= 16; x += 1) for (let z = -18; z <= -10; z += 1) {
+    const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
     if (d <= 1) map.set(x, 49, z, d < 0.5 ? "ice" : "packed_ice");
-    else if (rim <= 1 && !(Math.abs(z - cz) < 1.5 && x < cx) && !(Math.abs(x - cx) < 1.6 && z > cz)) map.set(x, 50, z, `snow[layers=${2 + Math.round(chance(x, 50, z, 26))}]`); // a low rim: three to five layers stood round the ice as a white wall
   }
 }
 
@@ -172,6 +155,5 @@ function bell(map) {
 function fire(map) {
   map.set(18, 50, -22, "campfire[lit=true]");
   ["left", "mid", "right"].forEach((part, i) => stand(map, 17 + i, 50, -24, `ny_bench_${part}`));
-  stand(map, 16, 50, -25, "ny_umbrella");
-  map.set(16, 50, -22, "stripped_spruce_log[axis=z]"); map.set(16, 50, -21, "stripped_spruce_log[axis=z]");
+  stand(map, 18, 50, -25, "ny_umbrella");
 }

@@ -51,7 +51,7 @@ export function where(game) {
     { at: COUNTDOWN.at, far: true, name: () => T("the countdown to New Year and akasymov's birthday", "часы до Нового года и дня рождения akasymov") },
     { at: BELL.at, far: true, name: () => T("a bell in a little belfry", "колокол на маленькой звоннице") },
     { at: BUILDS.lectern, far: true, name: () => T("the lectern of the AI builder: write there what to build on the plot", "кафедра ИИ-строителя: там пишут, что построить на площадке") },
-    { at: [12.5, 49, -15], far: true, name: () => T("a patch of ice in a bank of snow", "лёд в кольце из снега") }, // 84-square.mjs
+    { at: [11, 49, -13.5], far: true, name: () => T("a patch of ice in a bank of snow", "лёд в кольце из снега") }, // 84-square.mjs
     { at: CINEMA.sign.at, far: true, name: () => T("the cinema of the watchlist", "кинозал вотчлиста") },
     { at: MEMORIES.booth.door, name: () => T("a wooden outhouse, occupied", "деревянный туалет, занято") },
     { at: JUKEBOX.at, name: () => T("a jukebox and a row of note blocks", "проигрыватель и ряд нотных блоков") },
@@ -63,7 +63,7 @@ export function where(game) {
     ...GUIDES.map(({ at }) => ({ at, name: () => T("a signpost", "указатель") })),
     ...Object.entries(TABLES).map(([id, { at }]) => ({ at, name: () => T(`the board of best results of ${warp(id)?.name.en ?? id}`, `доска рекордов: ${warp(id)?.name.ru ?? id}`) })),
     { at: MINE.board.feet, name: () => T("the minecart past his jobs", "вагонетка мимо мест его работы") },
-    { at: DROPPER.gate.film[0], far: true, name: () => T("the portal to the dropper", "портал в дроппер") },
+    { at: [5, 52, DROPPER.gate.front], far: true, name: () => T("the gatehouse of the dropper, with stairs down to it", "домик дроппера с лестницей вниз") },
     { at: CATS.bowl, name: () => T("a bowl of fish for the cats", "миска с рыбой для кошек") },
     { at: GENESIS.telescope, name: () => T("the telescope of Genesis", "телескоп Genesis") },
     { at: TOWER.elytra, name: () => T("elytra", "элитры") },

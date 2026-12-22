@@ -51,7 +51,7 @@ export const PEOPLE = {
 const COMMANDS = `/about, /skills, /experience, /github, /contact: opens that page
 ${portfolio.projects.map(({ slug }) => `/project ${slug}`).join(", ")}: opens the page of that project
 /tp owner (akasymov by the New Year tree), /tp projects (the houses), /tp forge (hall of skills, in the cave), /tp mine (minecart past his jobs, in the cave), /tp commits (ore wall of GitHub days, in the cave under the plaza), /tp tower (contacts, fireworks, elytra), /tp cats (cat café at the foot of the tower)
-/tp parkour (40 jumps, starts west of the plaza, ends on the tower), /tp dropper (through a portal under the plaza), /tp tntrun (in the cave, by the minecart station), /tp range (snowballs, far north), /tp lucky (ten lucky blocks), /tp garden (hot spring with foxes), /tp playlist (his Yandex Music playlist), /tp cinema (his watchlist of anime, series and films; visitors may suggest titles), /tp montix (draw a picture), /tp builds (an AI builds what the visitor asks): games and places
+/tp parkour (40 jumps, starts west of the plaza, ends on the tower), /tp dropper (stairs down from the gatehouse at the end of the main street), /tp tntrun (in the cave, by the minecart station), /tp range (snowballs, far north), /tp lucky (ten lucky blocks), /tp garden (hot spring with foxes), /tp playlist (his Yandex Music playlist), /tp cinema (his watchlist of anime, series and films; visitors may suggest titles), /tp montix (draw a picture), /tp builds (an AI builds what the visitor asks): games and places
 /resume: the résumé as a PDF
 /hire: writes to akasymov in Telegram`;
 

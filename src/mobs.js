@@ -9,8 +9,8 @@ export const approach = (from = 0, to, step) => (from < to ? Math.min(to, from +
 export const between = (a, b) => a + Math.random() * (b - a);
 export const oneOf = (list) => list[Math.floor(Math.random() * list.length)];
 
-// Never stood in or on; a lucky block is for the visitor to break, not a seat.
-const AVOID = /^(water|lava|fire|soul_fire|campfire|soul_campfire|magma_block|cactus|cobweb|sweet_berry_bush|powder_snow|bubble_column.*|lucky_block)$/;
+// Never stood in or on; a lucky block is for the visitor to break, not a seat, and a red bench is a seat for the visitor.
+const AVOID = /^(water|lava|fire|soul_fire|campfire|soul_campfire|magma_block|cactus|cobweb|sweet_berry_bush|powder_snow|bubble_column.*|lucky_block|ny_bench_(left|mid|right))$/;
 // Things that stand around: nobody walks through a present or a flower pot.
 const CLUTTER = /^(gift|cup|fish|bowl|screen|board|potted_|flower_pot|decorated_pot|icicle|end_rod|.*(candle|lantern|_head|_skull|torch|_banner|_cake|^cake|_chain|coral|amethyst_cluster|dripstone)$)/;
 const FLAT = /(_carpet$|^cushion)/; // what one stands on although it is not solid

@@ -1,13 +1,13 @@
-// The rest of the island: ways to the mini-games, the forge of skills, the well, the wood with the first night's hut,
+// The rest of the island: ways to the mini-games, the forge of skills, the wood with the first night's hut,
 // a round house of snow, the old temple, the shrine.
 import { old } from "../north.mjs";
 
-const { JUKEBOX, LUCKY, MINE, NOTEBLOCKS, PRESENTS, SHRINE, HOUSES, WARPS, SPAWN } = old;
+const { JUKEBOX, LUCKY, NOTEBLOCKS, PRESENTS, SHRINE, HOUSES, WARPS, SPAWN } = old;
 import { gate, ridge } from "./01-street.mjs";
 import { blend, chance, disc } from "../map-lib.mjs";
 
 export default function island(map) {
-  well(map); range(map); wood(map); kamakura(map); temple(map); shrine(map); gates(map); mineEntrance(map);
+  hole(map); range(map); wood(map); kamakura(map); temple(map); shrine(map); gates(map); mineEntrance(map);
   scatter(map);
   // Room for the presents and the lucky blocks (the blocks themselves come from other files).
   const wrong = [];
@@ -20,21 +20,13 @@ export default function island(map) {
   if (wrong.length) throw new Error(`nothing under the presents or lucky blocks at ${wrong.join("; ")}`);
 }
 
-// The bubbles come up in a round of stones: nothing high stands here, because the shop
-// behind it must be seen.
-function well(map) {
-  const [x, z] = MINE.lift;
-  for (let dx = -1; dx <= 1; dx += 1) for (let dz = -1; dz <= 1; dz += 1) if (dx || dz) {
-    if (!map.name(x + dx, 49, z + dz)) map.set(x + dx, 49, z + dz, "stone_bricks");
-    map.sweep(x + dx, z + dz); map.fill([x + dx, 50, z + dz], [x + dx, 54, z + dz], null);
-  }
-  map.set(x - 1, 50, z - 1, "light[level=11]"); // the ring of stones says enough; a hidden light keeps it lit at night
-  // South of it a hole went through the plaza into the lake of the mine, with a fence and two signs. It is paved over
-  // like the stones around it, and its shaft is rock down to the vault of the cave (66-ceiling.mjs).
-  const paving = blend({ polished_diorite: 2, diorite: 2, smooth_stone: 1 });
+// A hole went through the west of the plaza into the lake of the mine, with a fence and two signs; the column of bubbles
+// came up beside it, in the middle of the street. Both are gone: the bubbles come up in a well of their own (87-well.mjs).
+function hole(map) {
+  // The snow lies over it, and its shaft is rock down to the vault of the cave (66-ceiling.mjs).
   for (let a = -10; a <= -9; a += 1) for (let b = 13; b <= 14; b += 1) {
     map.fill([a, 43, b], [a, 48, b], (p, q, r) => (map.name(p, q, r) ? undefined : "stone"));
-    map.set(a, 49, b, paving(a, 49, b));
+    map.set(a, 49, b, "stone");
     map.sweep(a, b);
   }
 }
@@ -65,14 +57,13 @@ function range(map) {
   map.set(3, 53, -40, "target"); map.set(5, 53, -40, "cup"); map.set(-2, 52, -36, "hay_block[axis=x]"); map.set(-1, 52, -36, "hay_block[axis=z]");
 }
 
-// The wood in the south-east: a path from the plaza, the hut of the first night.
+// The wood in the south-east: the ground the way from the plaza lies on (89-ways.mjs lays the way), the hut of the first night.
 function wood(map) {
-  const way = blend({ coarse_dirt: 3, podzol: 2, dirt_path: 0, gravel: 1, rooted_dirt: 1 });
   map.fill([15, 50, 12], [19, 54, 22], (x, y, z) => (/leaves|log$|wood$|azalea/.test(map.name(x, y, z) ?? "") && !(y === 50 && x > 18) && !(x === 15 && z > 15) ? null : undefined));
   map.set(14, 50, 13, "spruce_stairs[facing=east]"); map.set(14, 50, 12, "spruce_stairs[facing=east]"); map.fill([14, 51, 12], [14, 53, 13], null); map.fill([14, 49, 12], [14, 49, 13], "coarse_dirt");
-  for (let x = 15; x <= 18; x += 1) for (const z of [12, 13]) { map.set(x, 50, z, way(x, 50, z)); map.set(x, 49, z, "dirt"); map.fill([x, 51, z], [x, 53, z], null); }
-  for (let z = 14; z <= 25; z += 1) for (const x of [17, 18]) { const y = z < 16 ? 50 : 51; map.set(x, y, z, z === 16 ? "spruce_stairs[facing=south]" : way(x, y, z)); map.fill([x, 46, z], [x, y - 1, z], (a, b, c) => (map.name(a, b, c) && b < 49 ? undefined : "dirt")); map.fill([x, y + 1, z], [x, 54, z], null); }
-  map.fill([16, 51, 23], [23, 51, 27], (x, y, z) => { if (/log$|wood$/.test(map.name(x, y, z) ?? "")) return undefined; return (x + z) % 4 ? "grass_block" : way(x, y, z); }); map.fill([16, 50, 23], [23, 50, 27], "dirt"); map.fill([17, 52, 23], [22, 55, 27], (x, y, z) => (map.name(x, y, z) ? null : undefined));
+  for (let x = 15; x <= 18; x += 1) for (const z of [12, 13]) { map.set(x, 50, z, "dirt"); map.set(x, 49, z, "dirt"); map.fill([x, 51, z], [x, 53, z], null); }
+  for (let z = 14; z <= 25; z += 1) for (const x of [17, 18]) { const y = z < 16 ? 50 : 51; map.set(x, y, z, z === 16 ? "spruce_stairs[facing=south]" : "dirt"); map.fill([x, 46, z], [x, y - 1, z], (a, b, c) => (map.name(a, b, c) && b < 49 ? undefined : "dirt")); map.fill([x, y + 1, z], [x, 54, z], null); }
+  map.fill([16, 51, 23], [23, 51, 27], (x, y, z) => { if (/log$|wood$/.test(map.name(x, y, z) ?? "")) return undefined; return "grass_block"; }); map.fill([16, 50, 23], [23, 50, 27], "dirt"); map.fill([17, 52, 23], [22, 55, 27], (x, y, z) => (map.name(x, y, z) ? null : undefined));
   // The hut: dirt, a torch, a bed, a hole for a window. Everybody has built it once.
   map.fill([19, 51, 17], [23, 51, 21], "grass_block"); map.fill([19, 50, 17], [23, 50, 21], "dirt");
   map.fill([19, 52, 17], [23, 55, 21], (x, y, z) => (x === 19 || x === 23 || z === 17 || z === 21 || y === 55 ? (chance(x, y, z) < 0.1 && y < 55 ? "oak_planks" : "dirt") : null));
@@ -144,7 +135,6 @@ function shrine(map) {
 
 // What leads to every mini-game: the same gate everywhere, the cloth in it has another colour each time.
 function gates(map) {
-  gate(map, [-5, 50, 18], "x", 1, "indigo"); // the dropper
   gate(map, [-21, 55, 17], "z", 2, "green"); // the parkour
   gate(map, [17, 51, 15], "x", 2, "ochre", 0); // the wood with the hut, beside the board of the free house
   gate(map, [9, 50, -21], "x", 2, "red"); // the snowballs
@@ -167,7 +157,7 @@ function mineEntrance(map) {
   map.set(22, 50, -12, "barrel[facing=up]"); map.set(22, 50, -17, "barrel[facing=north]");
 }
 
-// Out in the snow, away from the streets: boulders, mushrooms, small firs. Not on polished andesite: that is the paving of paths.
+// Out in the snow, away from the streets: boulders, mushrooms, small firs that keep their branches off the streets. Not on polished andesite: that is the paving of paths.
 const isLeafy = (n) => /leaves|wood$|log$|wool$|icicle|^bulb|^string|vine/.test(n);
 function scatter(map) {
   const quiet = [...HOUSES.flatMap((h) => [h.villager.feet, h.door.feet]), ...WARPS.map((w) => w.feet), SPAWN.feet, ...PRESENTS.map((p) => p.at), ...LUCKY];
@@ -178,7 +168,7 @@ function scatter(map) {
     const roofed = (h) => h < 84 && ((map.name(x, h, z) && !isLeafy(map.name(x, h, z))) || roofed(h + 1));
     if (roofed(63)) continue; // the floor of a room is no ground
     const r = chance(x, 0, z, 42);
-    if (r < 0.012) { map.fill([x, y + 1, z], [x, y + 2, z], "spruce_log"); for (const [h, w] of [[3, 2], [4, 1], [5, 1]]) disc([x, z], w + 0.3, (a, b) => { if (!map.name(a, y + h, b)) map.set(a, y + h, b, "spruce_leaves[persistent=true]"); }); map.set(x, y + 3, z, "spruce_log"); map.set(x, y + 6, z, "spruce_leaves[persistent=true]"); }
+    if (r < 0.012) { map.fill([x, y + 1, z], [x, y + 2, z], "spruce_log"); for (const [h, w] of [[3, 2], [4, 1], [5, 1]]) disc([x, z], w + 0.3, (a, b) => { if (!map.name(a, y + h, b) && !(Math.abs(a) < 21 && Math.abs(b) < 21)) map.set(a, y + h, b, "spruce_leaves[persistent=true]"); }); map.set(x, y + 3, z, "spruce_log"); map.set(x, y + 6, z, "spruce_leaves[persistent=true]"); }
     else if (r < 0.02) map.set(x, y + 1, z, "cobblestone"); else if (r < 0.026) map.set(x, y + 1, z, "mossy_cobblestone_slab"); else if (r < 0.034) map.set(x, y + 1, z, "sweet_berry_bush[age=3]"); else if (r < 0.038) map.set(x, y + 1, z, "lantern");
   }
 }

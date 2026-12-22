@@ -154,19 +154,28 @@ async function stages(browser, site) {
     await context.close();
     if (!gl) { console.log("stage not checked: this browser has no WebGL2"); return; }
   }
+  // Runs in the page: what of the words at the edges leaves the window, lies on something else or is cut.
+  const laid = () => {
+    const seen = [...document.querySelectorAll(".st-mark, .st-time, .st-nav, .st-play, .st-strip, .st-items ol, .st-items .st-more, .st-foot a, .st-foot p, .st-zero, .st-next, .st-skill, .st-job, .st-contact, .st-tower, .st-blow, .st-hint")].filter((node) => node.offsetWidth && node.textContent && getComputedStyle(node).visibility !== "hidden").map((node) => [node.className || node.textContent.slice(0, 20), node.getBoundingClientRect()]), out = [];
+    for (const [name, box] of seen) if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) out.push(`${name} leaves the window`);
+    for (const [i, [name, a]] of seen.entries()) for (const [other, b] of seen.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${name} lies on ${other}`);
+    for (const node of document.querySelectorAll(".st-tech li, .st-large, .st-role, .st-where, .st-did li, .st-legend li, .st-acts > *, .st-strip-label")) { const range = document.createRange(); range.selectNodeContents(node); const text = range.getBoundingClientRect(), box = node.closest(".st-own, .st-strip")?.getBoundingClientRect(); if (box && node.offsetWidth && text.width && (text.right > box.right + 1.5 || text.left < box.left - 1.5)) out.push(`"${node.textContent.slice(0, 30)}" is wider than its place`); }
+    const links = [...document.querySelectorAll(".st-nav a")].map((link) => [link.textContent, link.getBoundingClientRect(), link.closest("nav").getBoundingClientRect()]);
+    links.forEach(([name, box, nav], i) => { if (box.height > 24 || box.right > nav.right + 0.5 || (i && box.left < links[i - 1][1].right + 3)) out.push(`"${name}" of the sections has no room`); });
+    return out;
+  };
   for (const path of ["/simple/", "/en/simple/"]) {
     for (const [width, height] of [[320, 568], [360, 740], [430, 932], [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300], [844, 390]]) {
       const where = `the stage of ${path} at ${width}x${height}`, { page, context, errors, up } = await open(path, { width, height });
       if (!await up()) { fail(where, `did not come up: ${errors.join(" ")}`); await context.close(); continue; }
       await page.waitForTimeout(1200);
-      const wrong = await page.evaluate(() => {
-        const seen = [...document.querySelectorAll(".st-mark, .st-time, .st-nav, .st-play, .st-strip, .st-items ol, .st-items .st-more, .st-foot, .st-zero")].filter((node) => node.offsetWidth && getComputedStyle(node).visibility !== "hidden").map((node) => [node.className || "list", node.getBoundingClientRect()]), out = [];
-        for (const [name, box] of seen) if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) out.push(`${name} leaves the window`);
-        for (const [i, [name, a]] of seen.entries()) for (const [other, b] of seen.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${name} lies on ${other}`);
-        const links = [...document.querySelectorAll(".st-nav a")].map((link) => [link.textContent, link.getBoundingClientRect(), link.closest("nav").getBoundingClientRect()]);
-        links.forEach(([name, box, nav], i) => { if (box.height > 24 || box.right > nav.right + 0.5 || (i && box.left < links[i - 1][1].right + 3)) out.push(`"${name}" of the sections has no room`); });
-        return out;
-      });
+      const wrong = await page.evaluate(laid);
+      // The other sections: the same rules for the words each of them brings.
+      for (const id of ["skills", "experience", "about", "contact"]) {
+        await page.evaluate((name) => document.querySelector(`.st-nav a[href="#${name}"]`).click(), id);
+        await page.waitForFunction((name) => { const { section, words } = document.querySelector("#stage").dataset; return section === name && words === "in"; }, id).catch(() => wrong.push(`#${id} does not come`));
+        await page.waitForTimeout(900); wrong.push(...(await page.evaluate(laid)).map((what) => `#${id}: ${what}`));
+      }
       for (const problem of [...wrong, ...errors.map((error) => `script: ${error}`)]) fail(where, problem);
       await context.close();
     }

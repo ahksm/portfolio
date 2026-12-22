@@ -43,18 +43,32 @@
 .st-legend { margin-top: 18px !important; line-height: 1.5; font-size: 13px; }
 .st-legend li { opacity: .72; }
 .st-legend b { font-weight: 600; }
-.st-legend a, .st-line { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.st .st-legend a, .st .st-line { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .st-job { left: 0; width: min(25vw, 460px); font-size: 15px; line-height: 1.5; }
 .st-job p { margin: 0; }
 .st-role { font-weight: 600; font-size: 17px; line-height: 1.35; letter-spacing: -.015em; }
 .st-where { margin-top: 4px !important; }
-.st-where a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.st .st-where a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .st .st-did { left: auto; }
-.st-did li { margin-top: 7px; }
+.st-did.all { overflow-y: auto; scrollbar-width: thin; }
+.st-did li { margin-top: 7px; text-wrap: pretty; }
 .st-did .st-role { margin-bottom: 10px; }
 .st-rows { left: 0; top: 0; }
 .st-rows button { position: absolute; left: 0; top: 0; }
-@media (min-width: 761px) { .st[data-section="experience"] .st-items { display: none; } }
+@media (min-aspect-ratio: 11/10) { .st[data-section="experience"] .st-items { display: none; } }
+.st-contact { top: 50%; transform: translateY(-50%); width: calc(50% - var(--st-side) - 21vh); --st-side: clamp(var(--st-pad), 4.4vw, 110px); }
+.st-contact.left { left: var(--st-side); }
+.st-contact.right { right: var(--st-side); text-align: right; }
+.st-contact .st-strip-label { opacity: .7; }
+.st-large { display: block; font-size: 40px; font-weight: 600; line-height: 1.06; letter-spacing: -.045em; }
+.st-large:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.st-acts { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 14px 0 0; line-height: 20px; }
+.st-acts > * { position: relative; }
+.st-acts > *::before { content: ""; position: absolute; inset: -10px -8px; }
+.st-contact.right .st-acts { justify-content: flex-end; }
+.st-tower { left: 50%; bottom: calc(var(--st-pad) + 27px); translate: -50% 0; white-space: nowrap; line-height: 17px; text-decoration: underline !important; text-decoration-thickness: 1px !important; text-underline-offset: 3px; }
+.st-tower::before { content: ""; position: absolute; inset: -8px -12px; }
+.st[data-section="contact"]:not(.zero) .st-play { background: var(--st-ink); }
 .st-hint, .st .st-blow { left: 50%; translate: -50% 0; white-space: nowrap; line-height: 17px; }
 .st-hint { bottom: var(--st-pad); margin: 0; }
 .st-words > .st-hint.gone { opacity: 0; }
@@ -144,9 +158,10 @@
 .st-sheet figcaption { position: absolute; left: 0; bottom: 0; padding: 7px 11px; background: #0c1410; color: #fff; font-size: 12px; }
 .st-sheet figcaption::first-letter { text-transform: uppercase; }
 
-/* ---- Phones ---- */
-@media (max-width: 1180px) and (min-width: 761px) { .st-time { display: none; } .st-strip { max-width: 20vw; } }
-@media (max-width: 760px) {
+/* ---- Smaller windows. Upright ones, a phone or a tablet, have no room beside him (viewOf in src/stage/stage.js draws the line
+   at the same proportions): the words go above and below him ---- */
+@media (max-width: 1180px) and (min-aspect-ratio: 11/10) { .st-time { display: none; } .st-strip { max-width: 20vw; } .st-job { width: 22vw; } }
+@media (max-aspect-ratio: 11/10) {
   .st { --st-pad: 14px; font-size: 13px; }
   .st-mark, .st-time { display: none; }
   .st-face { width: 28px; height: 28px; top: 12px; }
@@ -167,8 +182,37 @@
   .st-items ol { display: none; order: -1; margin-bottom: 8px; padding: 10px 16px 10px 32px; background: var(--st-paper); box-shadow: 0 16px 40px -20px rgb(0 20 40 / .5); }
   .st-items.open ol { display: block; }
   .st-items li button { padding: 8px 0; font-size: 15px; opacity: .7; }
+  .st-contact { transform: none; width: auto; left: 16px !important; right: 16px !important; }
+  .st-contact.left { top: 58px; }
+  .st-contact.right { top: auto; bottom: 122px; text-align: left; }
+  .st-contact.right .st-acts { justify-content: flex-start; }
+  .st-contact .st-strip-label { margin-bottom: 4px; }
+  .st-acts { margin-top: 9px; }
+  .st-tower { display: none; }
+  .st-skill { left: 16px; right: 16px; top: 58px; width: auto; transform: none; }
+  .st-skill .st-strip-label { margin-bottom: 7px; }
+  .st-tech { font-size: 26px; line-height: 1.12; }
+  .st-tech li { display: inline-block; padding: 0 .5em 0 0; }
+  .st-tech li:not(:last-child)::after { content: ","; }
+  .st-legend { margin-top: 8px !important; }
+  .st-legend li:not(:last-child) { display: none; }
+  .st-job { left: 16px !important; right: 16px; width: auto; font-size: 14px; line-height: 1.4; }
+  .st-role { font-size: 16px; }
+  .st-where { margin-top: 2px !important; }
+  .st-where br { display: none; }
+  .st-where a { margin-right: 12px; }
+  .st .st-did { left: 16px; right: 16px !important; bottom: 174px; padding: 10px 12px 11px; background: color-mix(in srgb, var(--st-paper) 86%, transparent); }
+  .st-did li { margin-top: 5px; }
+  .st-did .st-role { margin-bottom: 0; font-size: 14px; }
+  .st-did .st-line { min-height: 28px; margin: 4px 0 -6px; font-weight: 600; }
+  
+  .st-rows { display: none; }
+  .st-words > .st-blow.gone:not(:focus-visible) { opacity: 0; pointer-events: none; }
   .st .st-blow { bottom: 116px; min-height: 44px; padding: 0 18px; background: color-mix(in srgb, var(--st-paper) 84%, transparent); text-decoration: none; }
   .st-hint { bottom: 170px; font-size: 13px; }
+  .st-next { bottom: 68px; font-size: 12px; }
+}
+@media (max-width: 760px), (max-aspect-ratio: 11/10) {
   .st-sheet { inset: 10px; display: block; overflow-y: auto; overscroll-behavior: contain; }
   .st-sheet-text, .st-sheet-pictures { overflow: visible; padding: 16px; }
   .st-sheet-pictures { padding-top: 0; }
@@ -177,5 +221,11 @@
   .st-sheet h2 { font-size: 36px; }
   .st-sheet dl { margin-top: 8px; }
 }
-@media (max-height: 520px) and (min-width: 761px) { .st-items button { padding: 2px 0; } .st-strip-word { font-size: 18px; } }
+@media (max-height: 520px) and (min-aspect-ratio: 11/10) { .st-items button { padding: 1px 0; } .st-strip-word { font-size: 18px; } .st-job { font-size: 13px; line-height: 1.4; } .st-role { font-size: 14px; } .st-did li { margin-top: 4px; } .st-did .st-role { margin-bottom: 4px; } .st-legend { margin-top: 8px !important; font-size: 12px; } .st-skill .st-strip-label { margin-bottom: 6px; } }
+@media (max-width: 760px) and (min-aspect-ratio: 11/10) { /* a small phone on its side */
+  .st { --st-pad: 14px; font-size: 12px; }
+  .st-mark, .st-foot p { display: none; }
+  .st-nav { gap: 12px; right: calc(var(--st-pad) + 126px); }
+  .st-legend li:not(:last-child) { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .st *, .st { transition-duration: .01ms !important; transition-delay: 0s !important; } }

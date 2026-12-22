@@ -35,15 +35,15 @@ export default {
     function fit() {
       if (!list.isConnected) return;
       // As large as fits: no word broken, no more than two lines for one of them, not higher than its share of the window.
-      const most = view.narrow ? 26 : Math.min(72, view.width * 0.042), least = view.narrow ? 15 : 17, room = view.height * (view.narrow ? 0.135 : 0.44);
-      let size = most;
-      for (; size > least; size -= size > 40 ? 2 : 1) { list.style.fontSize = `${size}px`; if (list.scrollWidth <= list.clientWidth + 1 && list.offsetHeight <= room && [...list.children].every((li) => li.offsetHeight < size * 2.5)) break; }
+      // On a phone they run on in lines above him, one after another.
+      const { narrow, width, height } = view, most = narrow ? Math.min(44, width * 0.074) : Math.min(76, width * 0.042), least = narrow ? 15 : 17, room = height * (narrow ? 0.125 : 0.44);
+      for (let size = most; size > least; size -= size > 40 ? 2 : 1) { list.style.fontSize = `${size}px`; if (list.scrollWidth <= list.clientWidth + 1 && list.offsetHeight <= room && (narrow || [...list.children].every((li) => li.offsetHeight < size * 2.5))) break; }
     }
     function say2(i) {
       const { name, items } = data.skills[i], ore = ORES[i].name[lang];
       label.replaceChildren(el("b", { textContent: name }), " ", el("span", { textContent: ore }));
       list.replaceChildren(...items.map((item, n) => { const li = el("li", { textContent: upper(item) }); li.style.setProperty("--n", n); return li; }));
-      legend.replaceChildren(...Object.values(ITEMS).filter(({ skill }) => skill === i).map(({ name: called, stands }) => el("li", {}, el("b", { textContent: called[lang] }), " ", meaning(stands[lang]))), el("li", {}, el("a", { href: "/#tp=forge", textContent: say.forge })));
+      legend.replaceChildren(...Object.values(ITEMS).filter(({ skill }) => skill === i).map(({ name: called, stands }) => el("li", {}, el("b", { textContent: `${called[lang]}:` }), " ", meaning(stands[lang]))), el("li", {}, el("a", { href: "/#tp=forge", textContent: say.forge })));
       fit();
     }
 

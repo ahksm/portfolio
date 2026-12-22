@@ -9,7 +9,7 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0
 const FRAGMENT = /* glsl */`
 uniform sampler2D uPicture;
 uniform vec3 uField, uTop, uFoot;
-uniform vec2 uVeil; // how thick, and from where to the edge
+uniform vec3 uVeil; // how thick, and from where to the upper and to the lower edge
 uniform float uRim, uOpen, uCell, uRound;
 uniform vec2 uSize;
 varying vec2 vUv;
@@ -34,7 +34,7 @@ void main() {
   // Mist of the background's own colour at both edges, so that the small words there can be read over whatever passes.
   // In a dark world it is thicker: a pale card shines through mist of night far more than a dark one through snow.
   vec3 mist = from.y > 0.0 ? uTop : uFoot; float night = 1.0 - smoothstep(0.1, 0.5, mist.g);
-  colour = mix(colour, mist, min(uVeil.x * (1.0 + 0.5 * night), 0.94) * smoothstep(uVeil.y, 0.96 - 0.06 * night, abs(from.y) * 2.0));
+  colour = mix(colour, mist, min(uVeil.x * (1.0 + 0.5 * night), 0.94) * smoothstep(from.y > 0.0 ? uVeil.y : uVeil.z, 0.96 - 0.06 * night, abs(from.y) * 2.0));
   if (uOpen < 1.0) { // the field of the loader leaves in squares, from the middle outwards
     vec2 cell = floor(gl_FragCoord.xy / uCell), middle = floor(uSize * 0.5 / uCell);
     float far = length((cell - middle) * uCell) / length(uSize * 0.5), edge = uOpen * 1.5 - far - hash(cell) * 0.42;
@@ -46,17 +46,19 @@ void main() {
 }`;
 
 export function makePost({ phone }) {
-  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? new THREE.Vector2(0.86, 0.6) : new THREE.Vector2(0.62, 0.8) }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
+  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? new THREE.Vector3(0.86, 0.6, 0.6) : new THREE.Vector3(0.62, 0.8, 0.8) }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const material = new THREE.ShaderMaterial({ name: "post", vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { TAPS: phone ? 10 : 20 }, depthTest: false, depthWrite: false });
   const mesh = new THREE.Mesh(geometry, material), scene = new THREE.Scene(), camera = new THREE.Camera();
   mesh.frustumCulled = false; scene.add(mesh);
   const target = (samples) => { const made = new THREE.WebGLRenderTarget(4, 4, { samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); made.texture.colorSpace = THREE.SRGBColorSpace; return made; };
-  const picture = target(4);
+  const picture = target(4), VEIL = uniforms.uVeil.value.clone();
   let small = null, back = null;
   return {
     uniforms, picture,
+    // Where the mist at the upper edge begins: a section with words of its own up there wants it higher (0..1 from the middle).
+    mist(from, k) { const veil = uniforms.uVeil.value; veil.y += ((from ? Math.max(from, VEIL.y) : VEIL.y) - veil.y) * k; },
     size(width, height, cell) { picture.setSize(width, height); uniforms.uCell.value = cell; },
     small(width, height) { small ??= target(2); small.setSize(width, height); return small; },
     behind(width, height) { back ??= target(0); back.setSize(width, height); return back; }, // the picture without him, for ice

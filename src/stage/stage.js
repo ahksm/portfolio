@@ -4,6 +4,7 @@
 // A SECTION is one file in src/stage/sections/, loaded when it is wanted (SECTIONS below). It exports:
 //   id, palette, zero      its colours by day and without weight (src/stage/palettes.js)
 //   look, zeroLook         what he is made of there (LOOK in src/stage/figure.js)
+//   mist                   where the mist at the upper edge begins, if its own words stand there: 0 the middle .. 1 the edge
 //   words({ data, say })   { strip: { label, words: [..] }, listLabel, list: [names of the rows at the right] }
 //   build(stage)           makes its things once, async; gives back:
 //     group                a THREE.Object3D with everything it shows; the stage puts it into the world and takes it out again
@@ -48,9 +49,10 @@ const SECTIONS = {
 const LEAVE = 0.5; // seconds a section gets to take its things away
 const SLOPE = 0.6; // height of the picture at one unit from the eye: a lens of 33 degrees
 
-// What fits into this window: on a computer he takes seven tenths of the height, on a phone he must fit its width.
+// What fits into this window: on a computer he takes seven tenths of the height, on a phone he must fit its width and leave
+// room for the words above and below him.
 function viewOf(width, height) {
-  const wide = width / height, narrow = wide < 0.85, tall = Math.max(5.9, 3.35 / (0.86 * wide));
+  const wide = width / height, narrow = wide <= 1.1, tall = Math.max(narrow ? 7.9 : 5.9, 3.35 / (0.86 * wide));
   return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.15 : 3.05, rise: narrow ? 1.09 : 0.88, step: 98 * Math.PI / 180, front: narrow ? -1.6 : -1.15, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
 }
 
@@ -300,6 +302,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     leaving = leaving.filter(({ left }) => left > 0);
     look();
     if (made) words.mark(made.current);
+    post.mist(section?.mist, 1 - Math.exp(-dt * 4));
     if (burst) { burst.uniforms.uTime.value += dt; if (burst.uniforms.uTime.value > burst.seconds) { scene.remove(burst.mesh); burst.dispose(); burst = null; } }
     for (const one of shards) { one.uniforms.uTime.value += dt; one.over = one.uniforms.uTime.value > one.seconds; if (one.over) { scene.remove(one.mesh); one.dispose(); } }
     if (shards.length) shards = shards.filter(({ over }) => !over);

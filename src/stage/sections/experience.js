@@ -12,7 +12,7 @@ const FAINT = 0.46;
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v) => Math.max(0, Math.min(1, v));
 
 export default {
-  id: "experience", palette: AMBER, zero: END_INK,
+  id: "experience", mist: 0.82, palette: AMBER, zero: END_INK,
   look: { skin, two: { one: ["#4a1a0c", "#bf5c36", "#ffb892"], other: ["#0d3b34", "#3f9c83", "#b4f2d6"], share: 0, light: 0 }, gloss: 0.5, rim: "#fff0c8", rimLight: 0.5 },
   zeroLook: { skin, two: { one: ["#130b26", "#4b3a7c", "#b7a8ea"], other: ["#5c5a38", "#d2d296", "#fbf9d2"], share: 0, light: 0.05 }, gloss: 0.4, rim: "#c08bff", rimLight: 0.6 },
   words: ({ data, say }) => ({ strip: null, listLabel: say.sections.experience, list: data.experience.map(({ name }) => name) }),
@@ -34,22 +34,23 @@ export default {
       const job = jobs[i];
       role.textContent = job.role; dates.textContent = job.dates;
       where.replaceChildren(...[job.was, ...job.links.map(({ href, text }) => el("a", { href, textContent: text, target: "_blank", rel: "noopener" }))].filter(Boolean).flatMap((one, n) => (n ? [", ", one] : [one])), i ? "" : el("br"), i ? "" : el("a", { href: "/#tp=mine", textContent: say.ride }));
-      what.replaceChildren(...job.bullets.map((text) => el("li", { textContent: text })));
+      what.replaceChildren(...job.bullets.map((text) => el("li", { textContent: text.replace(/ (\S{1,6})$/, "\u00a0$1") })));
       few(false);
     }
-    // On a phone what he did has only the room under his knees: as many lines as fit, the rest on request.
+    // What he did has the room under the waves, on a phone only that under his knees: as many lines as fit, the rest on request.
     function few(all) {
       right.classList.toggle("all", all);
       const items = [...what.children]; items.forEach((li) => { li.hidden = false; }); rest.hidden = true;
-      if (!view.narrow || all) { if (view.narrow && items.length > 1) { rest.hidden = false; rest.textContent = say.less; } return; }
-      const room = view.height * 0.18; let n = items.length;
+      const room = view.narrow ? view.height * 0.12 : view.height - size * 2.92 - 134; let n = items.length;
+      right.style.maxHeight = `${view.narrow ? view.height * 0.62 : view.height - size * 2.92 - 62}px`;
+      if (all) { rest.hidden = what.offsetHeight <= room; rest.textContent = say.less; return; }
       while (n > 1 && what.offsetHeight > room) { n -= 1; items[n].hidden = true; }
       if (n < items.length) { rest.hidden = false; rest.textContent = say.more.replace("%s", items.length - n); }
     }
     rest.addEventListener("click", () => few(!right.classList.contains("all")));
 
     // ---------- Where everything is ----------
-    let size = 30, line = 40, top = 300, gap = 200, pad = 90, sway = 30, before = "";
+    let foot = 1e9, size = 30, line = 40, top = 300, gap = 200, pad = 90, sway = 30, before = "";
     function lay() {
       const key = `${view.width} ${view.height} ${stage.ratio}`;
       if (!left.isConnected) return;
@@ -58,8 +59,8 @@ export default {
         const { width, height, narrow } = view, style = getComputedStyle(left);
         pad = narrow ? 16 : parseFloat(style.left) || 90; sway = narrow ? width * 0.03 : width * 0.022;
         const long = Math.max(...jobs.map(({ name }) => letters.measure({ text: name, size: 100 }))) / 100;
-        size = narrow ? Math.min(40, (width - 32) / long) : Math.min(58, height * 0.062, (width * 0.36 - pad - sway) / long);
-        line = Math.round(size * (narrow ? 1.9 : 1.32));
+        size = narrow ? Math.min(44, (width - 32) / long * 0.88) : Math.min(58, Math.max(height * 0.062, 25), (width * (width < 900 ? 0.5 : 0.36) - pad - sway) / long); // in a small window the longest one passes behind him
+        line = Math.round(size * (narrow ? 2.1 : 1.32));
         letters.write([...jobs.map(({ name }) => ({ text: name, size })), ...jobs.map(({ years }) => ({ text: years, size }))], stage.ratio);
         letters.uniforms.uWindow.value.set(width, height);
       }
@@ -69,6 +70,7 @@ export default {
       if (kept >= 0) fill(kept);
       gap = high + size * 0.5; top = view.narrow ? 84 + size / 2 : Math.max(size * 2.2, Math.min(view.height * 0.37, view.height - 62 - high - size));
       left.style.top = right.style.top = `${top + size * 0.72}px`; if (view.narrow) right.style.top = "";
+      foot = view.narrow ? right.offsetTop - 10 : 1e9;
     }
     const wave = (y, side) => sway * (1 + Math.sin(y / view.height * 5.2 + (side ? 2.2 : 0.4)));
 
@@ -96,11 +98,11 @@ export default {
         for (let n = Math.floor(at - top / line) - 1; n <= Math.ceil(at + (height - top) / line) + 1; n += 1) {
           const d = n - at, i = ((n % count) + count) % count, y = top + d * line + gap * (d <= 0 ? 0 : d >= 1 ? 1 : ease(d));
           if (y < -line || y > height + line) continue;
-          const strong = FAINT + (1 - FAINT) * ease(clamp(1 - Math.abs(d) * 1.7)), show = clamp(shown * 2.1 - Math.abs(y - top) / height * 1.1);
-          const off = Math.sin(time * 0.5 + n * 1.9) * free * size * 0.5, tilt = Math.sin(time * 0.37 + n * 2.7) * free * 0.13;
+          const under = clamp((foot - y) / line), strong = (FAINT + (1 - FAINT) * ease(clamp(1 - Math.abs(d) * 1.7))) * under, show = clamp(shown * 2.1 - Math.abs(y - top) / height * 1.1);
+          const off = Math.sin(time * 0.5 + n * 1.9) * free * size * 0.5, tilt = Math.sin(time * 0.37 + n * 2.7) * free * 0.032; // so far and no further, or they lie on each other
           const x = pad + wave(y, 0), wide = letters.width(count + i), late = narrow ? line * 0.5 : 0;
-          letters.put(i, x + off, y + off * 0.6, { strong, show, tilt });
-          letters.put(count + i, width - pad - wave(y + late, 1) - wide - off, y + late - off * 0.5, { strong: narrow ? FAINT * clamp(Math.abs(d) * 2) : strong, show, tilt: -tilt });
+          letters.put(i, x + off, y + off * 0.16, { strong, show, tilt });
+          letters.put(count + i, width - pad - wave(y + late, 1) - wide - off, y + late - off * 0.16, { strong: narrow ? FAINT * clamp(Math.abs(d) * 2) * clamp((foot - y - late) / line) : strong, show, tilt: -tilt });
           if (Math.abs(d) < count / 2 && !used.has(i) && !narrow) { used.add(i); const row = rows[i]; row.style.transform = `translate(${x}px, ${y - line / 2}px)`; row.style.width = `${letters.width(i)}px`; row.style.height = `${line}px`; row.style.visibility = y > 40 && y < height - 40 ? "" : "hidden"; }
         }
         letters.end();

@@ -13,7 +13,7 @@ const CAP = 0.71; // height of a capital, in sizes of the letters
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
 
 export default {
-  id: "about", palette: ICE, zero: END_INK,
+  id: "about", mist: 0.82, palette: ICE, zero: END_INK,
   look: { clear: 1, tint: "#83bfff", gloss: 0.6, rim: "#ffffff", rimLight: 0.35 },
   zeroLook: { clear: 1, tint: "#a583ff", gloss: 0.6, rim: "#efe2ff", rimLight: 0.4 },
   words: () => ({ strip: null, list: [] }),
@@ -46,7 +46,7 @@ export default {
       let words = about.name.map((text) => ({ text, size: fit(text), spacing: -0.055 })), air = Math.max(10, height * 0.035), high = words.reduce((sum, one) => sum + one.size * CAP, air);
       if (high > height * 0.76) { const text = about.name.join(" "); words = [{ text, size: fit(text), spacing: -0.055 }]; high = words[0].size * CAP; air = 0; }
       giant.write(words, stage.ratio);
-      let y = narrow ? 72 : height * 0.49 - high / 2;
+      let y = narrow ? Math.max(88, height * 0.15) : height * 0.49 - high / 2;
       big = words.map((one, i) => { const place = { line: i, x: m - one.size * 0.02, y: y + one.size * CAP / 2 }; y += one.size * CAP + air; return place; });
 
       // The text: every phrase on one side, the next one on the other.
@@ -110,7 +110,7 @@ export default {
         if (!figure.mesh.visible) crack = 0;
         crack += ((BLOWS[blows - 1] ?? 0) - crack) * (1 - Math.exp(-dt * 16));
         if (target) figure.uniforms.uCrack.value = crack;
-        const begun = Math.abs(stage.turn.at) > 0.35; hint.classList.toggle("gone", begun);
+        const begun = Math.abs(stage.turn.at) > 0.35; for (const node of [hint, blow]) node.classList.toggle("gone", begun);
       },
       pose(zero, palette, time) {
         if (!lines.length || !sides) return;

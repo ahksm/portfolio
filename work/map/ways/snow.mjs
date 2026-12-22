@@ -11,17 +11,17 @@ export const layers = (n) => (n > 7 ? "snow_block" : `snow[layers=${Math.max(1, 
 // A layer of snow cut straight along a row of blocks looks like a kerb of its own. So what lies on the outer row has a shore: it
 // comes in deeper here and less there, in steps of a few pixels, and runs on from one block to the next.
 const DEEP = [0, 4, 8, 12, 16];
+// How such a shore goes along a block: [from, to, so much deeper or less deep]. Two of them, so that a long even one is no comb.
+const LINES = { a: [[0, 6, 1], [6, 16, 0]], b: [[0, 4, 0], [4, 11, 1], [11, 16, -1]] };
 // The snow comes from the north: so deep at the west end of the block (a), so deep at the east end (b).
 export const shores = (define) => {
-  for (let a = 0; a < DEEP.length; a += 1) for (let b = 0; b < DEEP.length; b += 1) {
-    if (!(a + b) || (a === 4 && b === 4)) continue;
-    const elements = [0, 1, 2, 3].flatMap((i) => {
-      const deep = Math.round(DEEP[a] + ((DEEP[b] - DEEP[a]) * (i + 0.5)) / 4) + [1, -1, 0, 1][(i + a + b * 2) % 4]; // a hand's breadth more or less, or it is a straight line again
-      if (deep < 2) return [];
-      const [x0, x1, z] = [i * 4, i * 4 + 4, Math.min(16, deep)], face = { texture: "#snow" };
-      return [{ from: [x0, 0, 0], to: [x1, 2, z], faces: { up: face, south: face, west: face, east: face } }];
+  for (const [line, parts] of Object.entries(LINES)) for (let a = 0; a < DEEP.length; a += 1) for (let b = 0; b < DEEP.length; b += 1) {
+    if (a + b < 2 || a + b === 8) continue;
+    const elements = parts.flatMap(([x0, x1, more]) => {
+      const deep = Math.min(16, Math.round(DEEP[a] + ((DEEP[b] - DEEP[a]) * (x0 + x1)) / 32) + more), face = { texture: "#snow" };
+      return deep < 2 ? [] : [{ from: [x0, 0, 0], to: [x1, 2, deep], faces: { up: face, south: face, west: face, east: face } }];
     });
-    define(`way_shore_${a}${b}_carpet`, { textures: { snow: "block/snow", particle: "block/snow" }, elements });
+    define(`way_shore_${line}${a}${b}_carpet`, { textures: { snow: "block/snow", particle: "block/snow" }, elements });
   }
 };
 
@@ -43,18 +43,21 @@ export function shore({ cell: cellAt }, deep, { size = 5, salt = 0 } = {}) {
     };
     // The west or north end first; the model has its first end where TURN of work/build-map.mjs brings the west to.
     const [p, q] = [at(-1), at(1)], [a, b] = side === "north" || side === "east" ? [p, q] : [q, p];
-    return a + b < 2 ? null : a + b === 8 ? "snow[layers=1]" : `way_shore_${a}${b}_carpet[facing=${ACROSS[side]}]`;
+    return a + b < 2 ? null : a + b === 8 ? "snow[layers=1]" : `way_shore_${cell.chance(salt) < 0.5 ? "a" : "b"}${a}${b}_carpet[facing=${ACROSS[side]}]`;
   };
 }
 
 // ---- The ground beside a way ----
-// The bank that is left when a path is shovelled: low at the stone, highest right behind it, and it sinks into the open snow.
-export function bank({ far, near, most, inner, noise }, { edge = [1, 3], top = [3, 8], open = [1, 3] } = {}) {
-  const [low, high] = far === 1 ? edge : far === 2 ? top : far === 3 ? [open[0] + 1, open[1] + 1] : open;
-  const n = low + noise(far === 2 ? 2.6 : 3.4, far > 2 ? 5 : 3) * (high - low) + (inner ? 2 : 0) + (near.wall === 1 ? 2 : 0) - (near.door < 3 ? 2 : 0);
-  return Math.max(1, Math.min(Math.round(n), most ? 8 : 3));
+// The bank that is left when a path is shovelled: low at the stone, highest behind it, and it sinks into the open snow. Noise moves
+// it to and fro, or its steps run beside the way like planks. HEAP: at so many blocks from the stone so many layers.
+const HEAP = [[0, 1], [1, 2.4], [1.9, 5], [3, 4], [5, 2], [9, 1.4]];
+export function bank({ far, near, most, inner, kind, noise }, { high = 1, salt = 3 } = {}) {
+  const from = Math.max(0, far - 0.4 + (noise(2.6, salt) - 0.5) * 4.4), i = Math.max(1, HEAP.findIndex(([d]) => d >= from)), [[d0, n0], [d1, n1]] = [HEAP[i - 1], HEAP[i]];
+  const n = 1 + (n0 + ((n1 - n0) * (from - d0)) / (d1 - d0) - 1) * high * (0.6 + noise(5, salt + 1) * 0.9) + (inner ? 1 : 0) + (near.wall === 1 ? 1.5 : 0) - (near.door < 3 ? 2 : 0);
+  return Math.max(1, Math.min(Math.round(n), !most ? 2 : kind === "main" ? 4 : 6)); // a heap as high as a block is a white cube
 }
 
-// Ground that somebody has to hold up: beside a step, over a slope, and where the next block lies lower. A white cube there looks
-// like a mistake, a stone with snow on it like the cheek of a stair.
-export const held = ({ cell, spot }) => ({ x, y, z, step, raised }) => Boolean(step || raised) || Object.values(DIR).some(([a, b]) => { const n = cell(x + a, z + b) ?? spot(x + a, z + b); return n && n.y < y && n.what !== "wall"; });
+// Ground that shows its side: beside a step, over a slope, where the next block lies lower. A white cube there looks like a
+// mistake, a stone with snow on it like the cheek of a stair or a low wall.
+const WHOLE = /^(?!ny_|way_|wa_|.*(_carpet|_bush|lantern|_fence|_wall)$)(water|ice$|.*(stone|brick|andesite|diorite|granite|tuff|deepslate|planks|_log|_wood|_block|dirt|podzol|gravel|clay|terracotta|concrete|_ice|wool|leaves))/;
+export const held = ({ name }) => ({ x, y, z, step, raised }) => Boolean(step || raised) || Object.values(DIR).some(([a, b]) => !WHOLE.test(name(x + a, y, z + b) ?? ""));

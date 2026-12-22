@@ -24,7 +24,7 @@ export default function onsen(tools) {
   const stone = tools.patches({ cobblestone: 62, mossy_cobblestone: 16, andesite: 16, gravel: 6 }, { salt: 1, only: {
     mossy_cobblestone: ({ near, kind, edge }) => near.wall < 3 || near.water < 3 || near.tree < 3 || (kind !== "main" && edge === 1), gravel: ({ edge, step, near }) => edge < 3 && !step && near.door > 2
   } });
-  const over = shore(tools, (here, there) => (there === null ? (here - 0.4) * 8 : (here - there) * 6 + 0.7), { size: 4, salt: 32 }), cheek = held(tools);
+  const over = shore(tools, (here, there) => (there === null ? (here - 0.3) * 7.5 : (here - there) * 6 + 1), { size: 4, salt: 32 }), cheek = held(tools);
   const lit = ({ x, z }) => LAMPS.some(({ at }) => Math.max(Math.abs(at[0] - x), Math.abs(at[2] - z)) < 5);
   // Low posts along a way, three blocks apart, with room to walk out between them; every second one has a lantern.
   const post = (spot) => {
@@ -44,11 +44,13 @@ export default function onsen(tools) {
     },
 
     beside(spot) {
-      const { far, near, most, kind, along, run, noise, chance, inner, step, flight } = spot, ground = cheek(spot) ? "cobblestone" : "snow_block";
+      const { far, near, most, kind, side, along, run, noise, chance, inner, step, flight } = spot, ground = cheek(spot) ? "cobblestone" : "snow_block";
       if (far === 1 && step && most && (flight !== "only" ? flight !== "middle" : along % 4 === 2)) return { ground, over: POST };
       if (step) return { ground, over: layers(1) };
-      if (kind === "garden") return { ground, over: layers(bank(spot, { top: [2, 6] })) };
+      if (kind === "garden") return { ground, over: layers(bank(spot, { high: 0.8 })) };
       const p = post(spot); if (p) return { ground, over: p };
+      // Along a house its stone foot, a narrow step, with gaps where the snow from the roof lies.
+      if (far === 1 && side && spot.next[side].what === "wall" && kind === "lane" && noise(5, 31) > 0.4) return { ground, over: "stone_brick_slab[warm=true]" };
       // Wood for the winter and a barrel against a wall of a side lane, berries in the open.
       if (kind === "lane" && near.wall === 1 && near.door > 3 && most > 0 && noise(2.5, 21) > 0.72) return chance(4) < 0.3 ? "barrel[facing=up]" : `spruce_log[axis=${run === "x" ? "z" : "x"}]`;
       if (far === 2 && most > 0 && noise(3, 11) > 0.68 && chance(3) < 0.6) return "sweet_berry_bush[age=3]";

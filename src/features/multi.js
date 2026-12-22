@@ -8,7 +8,8 @@
 //   game.multi: { on, me, others (id -> { nick, mask, body, ... }), count, met (how many others this visit has met), tired,
 //                 nameOf(id), say(text) -> true if others hear it, send(data), listen(kind, fn),
 //                 near(blocks) -> how many others stand that near, nearest() -> blocks to the nearest one, talking -> somebody
-//                 else has written in the chat a moment ago }
+//                 else has written in the chat a moment ago, at([x, y, z]) -> the id of the one in that place or 0, fade:
+//                 blocks within which they are see-through (a race: src/features/rounds.js) }
 //   listen("change", fn): somebody has come or gone; "off": the line is gone; the rest are the room's own messages.
 import * as THREE from "three";
 import { span } from "../chat.js";
@@ -26,6 +27,7 @@ const TEXT = {
   came: { en: "%s is on the island", ru: "%s теперь на острове" },
   went: { en: "%s has left the island", ru: "%s больше не на острове" },
   refused: { en: "The others did not get that line: such words are not let through here.", ru: "Эта строка не дошла до других: такие слова здесь не пропускаются." },
+  slow: { en: "The others did not get that line: too many at once. Wait a couple of seconds.", ru: "Эта строка не дошла до других: слишком много подряд. Подождите пару секунд." },
   tired: { en: "The island has had very many visitors today: until tomorrow the others stand still. The chat works.", ru: "Сегодня на острове было очень много гостей: до завтра остальные стоят на месте. Чат работает." }
 };
 const NEAR = 48; // blocks: with nobody that near, a position a second is enough
@@ -39,6 +41,7 @@ const CROWD = 10; // with more others than this nobody is told who comes and goe
 const BACK = 8000; // ms: whoever is back so soon had not left
 const SIT = 1, SNEAK = 2, GLIDE = 4, FLY = 8, SWING = 16, HIDDEN = 32, CART = 64;
 const SEAT = 0.41; // blocks from the feet of somebody in a minecart up to its floor (src/features/minecart.js)
+const CLEAR = 1.3, GHOST = [1, 1, 1, 0.35], SOLID = [1, 1, 1]; // in a race, blocks: nearer than this others are not drawn at all; how they look when near
 const TAU = Math.PI * 2;
 const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
 const between = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
@@ -122,7 +125,7 @@ export function multi(game) {
     else if (kind === "i") { if (one) hold(one, event[2]); }
     else if (kind === "s") thrown(one, event.slice(2));
     else if (kind === "h") struck(one, event[2]);
-    else if (kind === "!") { if (id === "refused") tell(TEXT.refused); else if (id === "tired") { config.tired = true; tell(TEXT.tired); } }
+    else if (kind === "!") { if (id === "refused") tell(TEXT.refused); else if (id === "slow") tell(TEXT.slow); else if (id === "tired") { config.tired = true; tell(TEXT.tired); } }
     emit(kind, event);
   }
   const emit = (kind, event) => { for (const fn of listeners.get(kind) ?? []) { try { fn(event); } catch (error) { console.error(error); } } };
@@ -224,6 +227,7 @@ export function multi(game) {
   });
 
   // ---------- Drawing them ----------
+  let fade = 0;
   game.onFrame((delta) => {
     if (!others.size) return;
     const now = performance.now(), first = !game.view || game.view.mode === "first";
@@ -234,7 +238,11 @@ export function multi(game) {
       body.pos.set(spot.x, spot.y, spot.z);
       // Not drawn around the eyes of whoever stands in the same place.
       const inside = first && Math.hypot(spot.x - player.pos.x, spot.z - player.pos.z) < 0.55 && Math.abs(spot.y - player.pos.y) < 1.7;
-      body.visible = !(flags & HIDDEN) && !inside;
+      // In a race whoever runs right before the eyes would hide the next step: see-through when near, gone when very near.
+      const away = fade && first ? body.pos.distanceTo(player.pos) : Infinity;
+      body.visible = !(flags & HIDDEN) && !inside && away > CLEAR;
+      body.sheer = away < fade;
+      body.tint = body.sheer ? GHOST : SOLID;
       // The body turns where they walk and lags behind the head when they stand, as the F5 body does.
       const off = wrap(head - one.yaw);
       if (!one.seen) one.yaw = head;
@@ -258,7 +266,7 @@ export function multi(game) {
       body.is.glide = (body.is.glide ?? 0) + ((flags & GLIDE ? 1 : 0) - (body.is.glide ?? 0)) * Math.min(1, delta * 6);
       body.tilt = Math.PI / 2 - spot.pitch;
       body.is.hold = one.held ? 1 : 0;
-      if (one.held) one.held.hidden = body.distance > (others.size > FEW ? HANDS / 2 : HANDS);
+      if (one.held) one.held.hidden = body.sheer || body.distance > (others.size > FEW ? HANDS / 2 : HANDS);
       if (one.strike >= 0 && (one.strike += delta / 0.3) >= 1) one.strike = -1;
       body.is.swing = Math.max(0, one.strike);
       one.wave = Math.max(0, one.wave - delta);
@@ -332,6 +340,9 @@ export function multi(game) {
     get called() { return who.name || pick(TEXT.guest).replace("%n", me); },
     say(text) { if (!opened || !others.size) return false; send(["c", [...text].slice(0, 160).join("")]); return true; },
     listen(kind, fn) { if (!listeners.has(kind)) listeners.set(kind, new Set()); listeners.get(kind).add(fn); },
+    get fade() { return fade; }, set fade(blocks) { fade = blocks; },
+    // Where they were last known to be, not where they are drawn, a little behind that.
+    at([x, y, z]) { return [...others.values()].find(({ track: { last } }) => last && !(last.flags & HIDDEN) && Math.hypot(last.x - x, last.z - z) < 0.55 && Math.abs(last.y - y) < 1)?.id ?? 0; },
     near(blocks) { let n = 0; for (const { body, seen } of others.values()) if (seen && body.pos.distanceTo(player.pos) < blocks) n += 1; return n; },
     delay: DELAY
   };

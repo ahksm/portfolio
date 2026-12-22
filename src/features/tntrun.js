@@ -247,12 +247,13 @@ export function tntrun(game) {
   });
   function tick(run) {
     if (run.count > 0) {
-      if (run.count % 20 === 0) {
-        const left = run.count / 20;
+      const left = Math.ceil(run.count / 20);
+      if (left !== run.told) {
+        run.told = left;
         audio.note("pling", 12, undefined, 0.7);
         gui.title(String(left), pick(TEXT.ready), { in: 0, stay: 18, out: 4, color: ["#ff5555", "#ffaa00", "#ffff55"][left - 1] });
       }
-      run.count -= 1;
+      run.count = run.shared ? run.shared.left() : run.count - 1; // with others everybody starts at the same moment
       for (const one of pack) one.tick(false);
       if (run.count) return;
       run.hold = false;
@@ -265,8 +266,9 @@ export function tntrun(game) {
     decay();
     const before = alive();
     for (const one of pack) one.tick(true);
-    if (run.splash) { // a moment in the water
-      if ((run.splash -= 1)) return;
+    if (run.splash) { // a moment in the water; with others by the clock on the wall: a slow page would tell the room so late that it goes by its own time
+      run.splash = run.shared ? Math.max(0, 14 - (run.shared.clock() - run.ticks)) : run.splash - 1;
+      if (run.splash) return;
       const others = alive();
       run.warp(TNTRUN.start, 270, 12);
       if (run.shared) { gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": Math.max(1, run.shared.alive - 1) }), "yellow")); run.lose(clock(run.ticks), run.ticks); } // the room tells the places

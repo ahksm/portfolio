@@ -57,7 +57,7 @@ export function parkour(game) {
       audio.play("block.note_block.pling", { pitch: 1.4 });
     },
     // In a race with others each has a place of their own beside the plate (src/features/rounds.js).
-    enter(run) { const feet = [px, py - 0.5, pz]; run.warp(run.shared?.place(feet, (x) => x >= px - 1) ?? feet, START.yaw); },
+    enter(run) { const feet = [px, py - 0.5, pz]; run.warp(run.shared?.place(feet, START.yaw, (x) => x >= px - 1) ?? feet, START.yaw); },
     back: (run) => back(run),
     rows: (run) => [[pick(TEXT.checkpoint), `${points.indexOf(run.save) + 1}/${points.length - 1}`], [pick(TEXT.falls), run.falls]],
     tick,
@@ -97,10 +97,10 @@ export function parkour(game) {
   }
 
   function tick(run) {
-    if (run.save === 0 && onPlate()) { run.ticks = 0; run.at = 0; run.frames.length = 0; record(run); return; } // the clock runs from the plate on
+    if (run.save === 0 && onPlate() && !run.shared) { run.ticks = 0; run.at = 0; run.frames.length = 0; record(run); return; } // the clock runs from the plate on, in a race from the go
     record(run);
     const next = points[points.indexOf(run.save) + 1];
-    if (run.ticks % GLINT === 0) glint(run.at + 1);
+    if ((run.beat = ((run.beat ?? 0) + 1) % GLINT) === 0) glint(run.at + 1);
     if (player.onGround) {
       const stop = under();
       if (stop === null) { if (run.at > 0 || pos.x < px - 1.2) fall(run); return; } // around the start one may walk
@@ -145,8 +145,9 @@ export function parkour(game) {
 
   // ---- The ghost of the best run ----
   function record(run) {
-    if (run.ticks % GHOST.every || run.frames.length * GHOST.every >= GHOST.most) return;
-    run.frames[run.ticks / GHOST.every] = [pos.x, pos.y, pos.z, player.yaw].map((v) => Math.round(v * 100) / 100);
+    const n = Math.floor(run.ticks / GHOST.every);
+    if (run.frames.length * GHOST.every >= GHOST.most) return;
+    while (run.frames.length <= n) run.frames.push([pos.x, pos.y, pos.z, player.yaw].map((v) => Math.round(v * 100) / 100)); // the clock of a race may skip some
   }
   const ghost = (() => {
     let body = null, frames = null, seen = 0;

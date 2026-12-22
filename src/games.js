@@ -19,7 +19,9 @@
 //   run.ticks, run.time (text), run.warp(feet, yaw, pitch), run.win(result = run.ticks), run.leave(reason)
 //   run.lose(text, result): over without a victory; a result counts all the same, if it is the best so far
 //   run.shared: the round with others on the island it is part of (src/features/rounds.js), or null
-// The clock counts ticks of the world, so it stands still in the menus; run.hold = true stops it as well. Nobody can fly while a game is on.
+// The clock counts ticks of the world, so it stands still in the menus; run.hold = true stops it as well. In a round with
+// others it is the one on the wall (run.shared.clock()), the same for all: a slow page makes fewer ticks a second.
+// Nobody can fly while a game is on.
 import { span } from "./chat.js";
 import { pick, t } from "./lang.js";
 import { progress, saveProgress } from "./progress.js";
@@ -164,12 +166,12 @@ export function games(game) {
     if (player.vehicle) { leave(); return; }
     if (Math.hypot(pos.x - last.x, pos.y - last.y, pos.z - last.z) > LEAP) { leave(fill(TEXT.fast, t("chat.player"))); return; } // /tp, /kill, the void
     here();
-    if (!run.hold) run.ticks += 1;
+    if (!run.hold) run.ticks = run.shared ? run.shared.clock() : run.ticks + 1;
     const now = run;
     run.def.tick?.(run);
     if (run !== now) return;
     if (run.def.leash?.(pos, run)) { leave(); return; }
-    if (run.ticks % 2 === 0) board();
+    if (run.shared || run.ticks % 2 === 0) board(); // a clock on the wall may never come by an even number
   });
   game.on("travelled", () => leave());
   game.on("gamemode", () => { if (run) { const mode = game.powers.mode; leave(); player.canFly = mode !== "survival"; } });

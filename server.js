@@ -51,12 +51,13 @@ async function localRoom() {
   if (local) return local;
   const [{ Room }, { WebSocketServer }, { shown, wrong }] = await Promise.all([import("./worker/room.js"), import("ws"), import("./worker/players.js")]);
   const sockets = new Set(), pinged = new WeakMap();
+  const now = () => Math.round(performance.timeOrigin + performance.now()); // the clock on the wall of a virtual machine jumps back now and then, and the times of a round with it
   let alarm = 0;
   const room = new Room({
     acceptWebSocket: (socket) => sockets.add(socket), getWebSockets: () => [...sockets], setWebSocketAutoResponse() {},
     getWebSocketAutoResponseTimestamp: (socket) => pinged.get(socket) ?? null,
-    storage: { get: async () => undefined, put: async () => {}, setAlarm: async (at) => { clearTimeout(alarm); alarm = setTimeout(() => room.alarm(), at - Date.now()); } }
-  });
+    storage: { get: async () => undefined, put: async () => {}, setAlarm: async (at) => { clearTimeout(alarm); alarm = setTimeout(() => room.alarm(), at - now()); } }
+  }, {}, { now });
   local = { room, sockets, pinged, shown, wrong, server: new WebSocketServer({ noServer: true, maxPayload: 4096 }) };
   return local;
 }
@@ -75,7 +76,7 @@ async function upgrade(request, socket, head) {
     const one = { send: (text) => ws.send(text), close: (code, reason) => ws.close(code, reason), serializeAttachment: (value) => { kept = value; }, deserializeAttachment: () => kept, get readyState() { return ws.readyState; } };
     ws.on("message", (data, binary) => {
       const text = binary ? data : data.toString();
-      if (text === "ping") { pinged.set(one, new Date()); ws.send("pong"); return; } // as the runtime answers without waking the room
+      if (text === "ping") { pinged.set(one, new Date(performance.timeOrigin + performance.now())); ws.send("pong"); return; } // as the runtime answers without waking the room
       room.webSocketMessage(one, text);
     });
     ws.on("close", (code) => { sockets.delete(one); room.webSocketClose(one, code); });

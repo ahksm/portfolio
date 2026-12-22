@@ -76,7 +76,8 @@ export function range(game) {
   // To and fro at an even pace.
   const sway = (one) => { const wide = one.high - one.low, way = ((time * one.pace) / wide + one.start) % 2; return one.low + wide * (way > 1 ? 2 - way : way) + one.off; };
   function fly(delta) {
-    time += delta;
+    const { shared, hold } = game.games.running ?? {};
+    time = shared && !hold ? shared.clock() / 20 : time + delta; // in a round the same targets in the same places for everybody
     for (const one of things) {
       one.x = sway(one);
       one.back *= 0.02 ** delta; // it swings back after a hit
@@ -186,20 +187,21 @@ export function range(game) {
     leash: (at) => !onDeck(at),
     tick(run) {
       if (run.count > 0) {
-        if (run.count % 20 === 0) {
+        const second = Math.ceil(run.count / 20);
+        if (second !== run.told) {
+          run.told = second;
           audio.note("pling", 12, undefined, 0.7);
-          gui.title(String(run.count / 20), pick(TEXT.ready), { in: 0, stay: 18, out: 4, color: ["#ff5555", "#ffaa00", "#ffff55"][run.count / 20 - 1] });
+          gui.title(String(second), pick(TEXT.ready), { in: 0, stay: 18, out: 4, color: ["#ff5555", "#ffaa00", "#ffff55"][second - 1] });
         }
-        if ((run.count -= 1)) return;
+        if ((run.count = run.shared ? run.shared.left() : run.count - 1)) return; // with others everybody starts at the same moment
         run.hold = false;
-        if (run.shared) time = 0; // the same targets in the same places for everybody in the round
         audio.note("pling", 24, undefined, 0.8);
         gui.title(pick(TEXT.go), "", { in: 0, stay: 10, out: 6, color: "#55ff55" });
         return;
       }
-      if (run.ticks === run.golden) { gold.on = true; gold.x = -13; audio.play("bell", { volume: 0.5, pitch: 1.6 }); gui.actionBar(pick(TEXT.gold)); }
-      const left = LASTS - run.ticks;
-      if (left <= 100 && left % 20 === 0 && left) audio.note("hat", 12, undefined, 0.8);
+      if (run.ticks >= run.golden) { run.golden = Infinity; gold.on = true; gold.x = -13; audio.play("bell", { volume: 0.5, pitch: 1.6 }); gui.actionBar(pick(TEXT.gold)); }
+      const left = LASTS - run.ticks, second = Math.ceil(left / 20);
+      if (left <= 100 && left > 0 && second !== run.told) { run.told = second; audio.note("hat", 12, undefined, 0.8); }
       if (left > 0) return;
       run.over = true; // the time is up (src/features/rounds.js tells it from giving up)
       audio.play("bell", { volume: 0.8 });

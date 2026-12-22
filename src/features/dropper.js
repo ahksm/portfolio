@@ -56,7 +56,7 @@ export function dropper(game) {
     begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); }, // no title: whoever has just jumped has to see the hole
     enter(run) {
       run.hold = true;
-      if (run.shared) run.warp(run.shared.place(DROPPER.start), 180, 50); else top(run); // in a race, side by side
+      if (run.shared) run.warp(run.shared.place(DROPPER.start, 180), 180, 50); else top(run); // in a race, side by side
       announce(run);
     },
     back: top,

@@ -48,6 +48,7 @@ await Promise.all([warp(A, [0.5, 52.55, -2.5], 0), warp(B, [-0.7, 52.55, 0.8], 1
 await A.waitForTimeout(1500);
 const before = (await see(A)).Sabina;
 await B.evaluate(async () => { const { keys } = window.__voxel; keys.add("KeyW"); await new Promise((done) => setTimeout(done, 1500)); keys.delete("KeyW"); });
+await until(B, () => Math.hypot(window.__voxel.player.vel.x, window.__voxel.player.vel.z) < 0.002); // a slow machine takes longer to come to a stand
 await A.waitForTimeout(1200);
 const after = (await see(A)).Sabina, there = await B.evaluate(() => ({ x: window.__voxel.player.pos.x, z: window.__voxel.player.pos.z }));
 report(Math.hypot(after.x - before.x, after.z - before.z) > 0.2, "a walk is seen by another", `${Math.hypot(after.x - before.x, after.z - before.z).toFixed(1)} blocks`);

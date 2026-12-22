@@ -51,8 +51,10 @@ export function sit(game) {
   });
 
   const lookNow = () => (player.touchActive ? { yaw: player.yaw, pitch: player.pitch } : { yaw: camera.rotation.y, pitch: camera.rotation.x });
-  // A creature already there: a cat on a cushion, a villager on a bench. The body of the visitor is not one.
+  // Somebody already there: a cat on a cushion, a villager on a bench, another visitor (src/features/multi.js). The body of
+  // the visitor is not one.
   function someoneOn([fx, fy, fz]) {
+    if (game.multi?.at([fx, fy, fz])) return true;
     for (const body of game.entities?.all ?? []) {
       if (!body.visible || /^(visitor|allay|ghost|prop)$/.test(body.kind)) continue;
       if (Math.hypot(body.pos.x - fx, body.pos.z - fz) < 0.55 && body.pos.y > fy - 0.4 && body.pos.y < fy + 1.4) return true;
@@ -82,7 +84,7 @@ export function sit(game) {
       exit: () => standingPlace(x, y, z, place, from)
     };
     const switching = Boolean(seated);
-    seated = { at: [x, y, z], vehicle, from, front: place.front };
+    seated = { at: [x, y, z], vehicle, from, front: place.front, feet: place.feet, ticks: 0 };
     player.mount(vehicle); // from one seat to the next: the old one is simply left
     camera.position.set(place.feet[0], place.feet[1] + 1.62, place.feet[2]);
     turn = { yaw: vehicle.yaw, pitch: place.look ? place.pitch : -0.1, left: 0.35 }; // ahead and a little down, or at the screen
@@ -121,6 +123,12 @@ export function sit(game) {
     document.body.classList.remove("seated");
     keys.delete("Space"); player.wantJump = false; // the key that got up does not jump as well
   }
+  // Two visitors who sit down in the same moment cannot know of each other yet: a second later one of them gets up.
+  game.onTick(() => {
+    if (!seated || (seated.ticks += 1) !== 25) return;
+    const them = game.multi?.at(seated.feet);
+    if (them && them < game.multi.me && player.vehicle === seated.vehicle) { player.dismount(); gui.actionBar(pick(TEXT.taken)); }
+  });
   game.on("dismounted", (vehicle) => { if (vehicle === seated?.vehicle) leave(); });
 
   // On a phone there is nothing to walk with while one sits: only looking around, and this button.

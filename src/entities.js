@@ -266,6 +266,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
       this.range = range ?? FAR; // blocks; someone inside a house need not be seen from afar
       this.hurt = 0;
       this.tint = tint ?? white;
+      this.sheer = false; // drawn see-through for now, as much as the fourth number of tint says
       this.look = { yaw: 0, pitch: 0 }; // of the head, from the body, radians
       this.walk = { at: 0, speed: 0 }; // the game's limb swing: how far along, how wide (0..1)
       this.age = Math.random() * 1000; // ticks
@@ -374,7 +375,7 @@ export async function createEntities({ scene, camera, world, texturesBase }) {
     // Feet on the ground, sixteenths of a block; the game's code has its origin 24 above the ground.
     root.copy(entity.object.matrixWorld).scale(scaleBy.setScalar(PX * entity.size));
     if (entity.all.v.some((v, i) => v !== (i === 6 ? 1 : 0))) root.multiply(jointMatrix(local, entity.all.v));
-    const at = places[skin], to = type.blend ? glassy : solid;
+    const at = places[skin], to = type.blend || entity.sheer ? glassy : solid;
     for (const i of rig.order) {
       const part = rig.parts[i], joint = list[i];
       jointMatrix(local, joint.v);

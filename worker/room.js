@@ -22,10 +22,10 @@
 // a word (60 requests an hour for all of them together).
 // Two switches turn the whole thing off: the owner's, on /admin/room (worker/room-admin.js, the D1 table "settings"), at once
 // and without a new version; and ROOM=off in the Worker's variables.
+import { TNTRUN } from "../src/places.js";
 import { never } from "../src/plan.js";
-import { listed } from "./nick.js";
 import { player, shown } from "./players.js";
-import { SWEARS } from "./talk.js";
+import { pull, word as rate } from "./words.js";
 
 export const ROOM = {
   size: 40, // people in one room; then the next room
@@ -46,9 +46,13 @@ export const ROOM = {
 export const ROUNDS = { tntrun: { most: 240000 }, parkour: { most: 600000 }, dropper: { most: 360000 }, range: { most: 80000, more: true } };
 export const EMOTES = ["wave"];
 const COUNTDOWN = 60; // ticks of the countdown on the pages before a round's clock runs (src/features/rounds.js, tntrun.js, range.js)
-const SLACK = 60; // ticks a page's clock may differ from the room's: more, and the room's counts (a menu stops the page's)
+const SLACK = 40; // ticks a page's clock may differ from the room's, both by the wall: the way there and back, and a slow phone; more, and the room's counts
 const SETTLE = 6000; // ms more at the start: a slow phone builds the floors and counts down late
 const FROZEN = 7000; // ms: in TNT Run a floor carries nobody that long, so whoever steps on nothing new has a page that stands still
+// The floors of TNT Run, and how far from where a runner was last known to be a block may give way under them, in blocks:
+// a quarter of a second at a run or a leap, and a fall to the next floor.
+const [HALL] = TNTRUN.floors, FLOORS = new Set(TNTRUN.floors.map(({ from }) => from[1])), STEP = 5, DROP = 8;
+const onFloors = (x, y, z) => FLOORS.has(y) && x >= HALL.from[0] && x <= HALL.to[0] && z >= HALL.from[2] && z <= HALL.to[2];
 
 /** What the room costs: hours of one visitor, the share of them on the move, and whether others are there. */
 export function cost({ hours = 1, moving = 0.5, company = true } = {}) {
@@ -69,21 +73,21 @@ const LINK = /(https?:\/\/|www\.|\b[\w-]+\.(com|ru|uz|net|org|io|me|xyz|top|su|i
 const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/g;
 const EDGES = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 /**
- * A chat line as others may see it: the rules of nicknames word by word (worker/nick.js, only the sure ones: in sentences
- * the roots would hit "учёба"), the swearing of worker/talk.js, no links. -> { text } with bad words as stars, { refused:
- * true } for a slur or what src/plan.js never lets through, or null for nothing to say.
+ * A chat line as others may see it: every word by the lists of the nicknames (worker/words.js), and no links. -> { text }
+ * with bad words as stars, { refused: true } for a slur or what src/plan.js never lets through, or null for nothing to say.
  */
 export function screen(text) {
-  const line = [...String(text ?? "").normalize("NFKC").replace(HIDDEN, "").replace(/\s+/g, " ").trim()].slice(0, ROOM.line).join("");
+  const line = [...String(text ?? "").normalize("NFKC").replace(HIDDEN, "").replace(/(\p{M}{2})\p{M}+/gu, "$1").replace(/\s+/g, " ").trim()].slice(0, ROOM.line).join("");
   if (!line) return null;
   if (never(line)) return { refused: true };
   let refused = false;
-  const words = line.split(" ").map((word) => {
+  const words = pull(line).split(" ").map((word) => {
     const bare = word.replace(EDGES, "");
     if (LINK.test(word)) return "***";
     if (!bare) return word;
-    if (listed(bare, { sure: true }) === "refused") refused = true;
-    return SWEARS.test(bare) || /^(жоп|гандон|гондон|шлюх)/i.test(bare) ? word.replace(bare, "*".repeat(Math.min(bare.length, 8))) : word;
+    const rated = rate(word);
+    if (rated === "refused") refused = true;
+    return rated === "adult" ? word.replace(bare, "*".repeat(Math.min([...bare].length, 8))) : word;
   });
   return refused ? { refused: true } : { text: words.join(" ") };
 }
@@ -98,7 +102,7 @@ const THROW = [[-4800, 4800], [-1600, 3200], [-4800, 4800], [-64, 64], [-64, 64]
 const fits = (values, ranges) => values.length === ranges.length && values.every((v, i) => int(v, ...ranges[i]));
 const ITEM = /^([a-z0-9_]{1,40}\/)?[a-z0-9_]{1,40}$/;
 // Messages a second that each kind may take, and how many may come at once.
-const LIMITS = { p: [6, 8], c: [0.4, 3], e: [0.5, 2], i: [2, 4], s: [6, 8], h: [6, 8], T: [8, 12], round: [1, 5] };
+const LIMITS = { p: [6, 8], c: [0.5, 5], e: [0.5, 2], i: [2, 4], s: [6, 8], h: [6, 8], T: [8, 12], round: [1, 5] };
 // What an honest page may send at the very most in 5 s is about 80 (running, throwing and hitting without a pause): more than
 // 120, or 12 broken ones, and the socket goes.
 const FLOOD = { window: 5000, most: 120, strikes: 12 };
@@ -223,7 +227,10 @@ export class Room {
     const [kind, ...rest] = data;
     if (ROUND.has(kind)) { if (this.allow(one, "round", now)) this.round(socket, one, kind, rest); return; }
     if (!Object.hasOwn(LIMITS, kind)) { this.strike(socket, one); return; }
-    if (!this.allow(one, kind, now)) return; // too often: dropped without a word, the page keeps to the rates itself
+    if (!this.allow(one, kind, now)) { // too often: dropped; the page keeps to the rates itself, only whoever writes is told
+      if (kind === "c" && now - (one.hushed ?? 0) > 2000) { one.hushed = now; this.event(["!", "slow"], { only: new Set([one.id]) }); }
+      return;
+    }
     if (kind === "p") {
       if (!fits(rest, STATE)) { this.strike(socket, one); return; }
       one.state = rest;
@@ -232,7 +239,7 @@ export class Room {
       const said = typeof rest[0] === "string" ? screen(rest[0]) : null;
       if (!said) { this.strike(socket, one); return; }
       if (said.refused) { this.event(["!", "refused"], { only: new Set([one.id]) }); return; }
-      if (one.said?.text === said.text && now - one.said.at < 20000) return; // the same line again
+      if (one.said?.text === said.text && now - one.said.at < 5000) return; // the same line again: a key held down, not "да" to the next question
       one.said = { text: said.text, at: now };
       this.event(["c", one.id, said.text], { skip: one.id });
     } else if (kind === "e") {
@@ -362,7 +369,7 @@ export class Room {
       if (this.rounds.get(round.game) === round) this.thaw(round);
     }, 2000);
   }
-  /** Ticks since the countdown by the room's clock, or the page's own if the two agree. */
+  /** Ticks since the countdown by the room's clock, or the page's own if the two agree: that is what the runner has seen. */
   timed(round, ticks) {
     const real = Math.max(0, Math.round((this.now() - round.started) / 50) - COUNTDOWN);
     return ticks !== null && Math.abs(ticks - real) <= SLACK ? ticks : real;
@@ -379,12 +386,23 @@ export class Room {
     }
     if (one.how !== "in") return;
     Object.assign(one, { how, ticks: this.timed(round, ticks), result });
-    this.event(["o", round.game, id, how, one.ticks], { only: new Set(round.players.keys()) });
-    const left = [...round.players].filter(([, other]) => other.how === "in");
+    this.event(["o", round.game, id, how, one.ticks, one.result ?? null], { only: new Set(round.players.keys()) });
+    let left = [...round.players].filter(([, other]) => other.how === "in");
+    // TNT Run: whoever has not stepped on a single block since the go is not the last one standing, but not playing.
+    if (round.game === "tntrun" && left.length === 1 && !left[0][1].ran && this.now() - round.started > COUNTDOWN * 50 + 2000) {
+      const [still, them] = left[0];
+      Object.assign(them, { how: "out", ticks: 0 });
+      this.event(["o", round.game, still, "out", 0, null], { only: new Set(round.players.keys()) });
+      left = [];
+    }
     // TNT Run: the last one standing has won, the room tells them so.
     if (round.game === "tntrun" && left.length <= 1) {
-      // Their time is that of the last one to fall, on the same clock as everybody else's: the pages count from the go.
-      if (left.length === 1) { const [winner, them] = left[0], longest = Math.max(0, ...[...round.players.values()].filter((other) => other !== them).map((other) => other.ticks ?? 0)); Object.assign(them, { how: "won", ticks: longest }); this.event(["!", "last", round.game], { only: new Set([winner]) }); }
+      // They have stood until now by the room's clock, and see the same time on their page and on the board.
+      if (left.length === 1) {
+        const [winner, them] = left[0], longest = Math.max(0, ...[...round.players.values()].filter((other) => other !== them).map((other) => other.ticks ?? 0));
+        Object.assign(them, { how: "won", ticks: Math.max(longest, this.timed(round, null)) });
+        this.event(["!", "last", round.game, them.ticks], { only: new Set([winner]) });
+      }
       this.end(round);
     } else if (!left.length) this.end(round);
   }
@@ -396,20 +414,32 @@ export class Room {
     this.event(["W", round.game, places(round).map(([id, one], i) => [i + 1, id, one.nick, one.mask, one.how, one.ticks, one.result ?? null])]);
   }
   // Blocks of TNT Run under the feet of a runner: the first word wins, and everybody else hears of it, so that whoever
-  // watches sees the same floor.
+  // watches sees the same floor. Only blocks of the floors, and only near where the runner is: a page that names others
+  // drops nothing under anybody, and is out like one that stands still.
   cells(socket, one, list) {
     const round = this.rounds.get("tntrun");
     if (round?.phase !== "run" || round.players.get(one.id)?.how !== "in") return;
     if (list.length === 0 || list.length > 24 || list.length % 3 || !list.every((v, i) => int(v, i % 3 === 1 ? -64 : -512, i % 3 === 1 ? 320 : 512))) { this.strike(socket, one); return; }
-    round.players.get(one.id).stepped = this.now();
     const fresh = [];
     for (let i = 0; i < list.length; i += 3) {
+      if (!this.under(one, list[i], list[i + 1], list[i + 2])) continue;
+      Object.assign(round.players.get(one.id), { stepped: this.now(), ran: true });
       const key = `${list[i]},${list[i + 1]},${list[i + 2]}`;
       if (round.fallen.has(key) || round.fallen.size >= 4000) continue;
       round.fallen.add(key);
       fresh.push(list[i], list[i + 1], list[i + 2]);
     }
     if (fresh.length) this.event(["T", one.id, ...fresh], { skip: one.id });
+  }
+  // Whether somebody who was last known to be where they were can have stepped on this block. On a day over its share
+  // (tired) the pages say no more where they are.
+  under(one, x, y, z) {
+    if (!onFloors(x, y, z)) return false;
+    if (this.tired) return true;
+    if (!one.state) return false;
+    const [px, py, pz] = one.state.map((v) => v / 16);
+    return px > HALL.from[0] - 1 && px < HALL.to[0] + 1 && pz > HALL.from[2] - 1 && pz < HALL.to[2] + 1
+      && Math.abs(px - x) <= STEP && Math.abs(pz - z) <= STEP && y <= py + 1 && y >= py - DROP;
   }
 }
 

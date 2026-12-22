@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { DELAY, EVERY, Track, stamp } from "../src/track.js";
 import { pages as owner, roomNote } from "../worker/room-admin.js";
+import { ANYWHERE, WHOLE } from "../worker/nick.js";
 import { EMOTES, ROOM, ROUNDS, Room, cost, nickHeader, places, room, screen } from "../worker/room.js";
+import { word } from "../worker/words.js";
 
 // A clock that moves only when told: later() waits for advance().
 function clock() {
@@ -114,15 +116,21 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   assert.equal(island.people.get(a).tokens.p.left < 1, true, "eight positions at once, the rest are dropped");
   tick(time);
   assert.deepEqual(read(b).events, [["p", 1, 7, 800, 0, 0, 0, 0, 0]]);
-  for (const text of ["раз", "два", "три", "четыре"]) say(a, "c", text);
+  read(a);
+  for (const text of ["раз", "два", "три", "четыре", "пять", "шесть", "семь"]) say(a, "c", text);
   tick(time);
-  assert.deepEqual(kinds(read(b).events, "c").map((e) => e[2]), ["раз", "два", "три"], "three lines at once, then one in 2.5 s");
-  time.advance(2600);
-  say(a, "c", "пять"); say(a, "c", "пять");
-  time.advance(2600);
-  say(a, "c", "пять");
+  assert.deepEqual(kinds(read(b).events, "c").map((e) => e[2]), ["раз", "два", "три", "четыре", "пять"], "five lines at once, then one in 2 s");
+  assert.deepEqual(read(a).events, [["!", "slow"]], "whoever wrote the lost lines is told, once");
+  time.advance(6000);
+  say(a, "c", "да"); say(a, "c", "да");
+  time.advance(3000);
+  say(a, "c", "да");
   tick(time);
-  assert.deepEqual(kinds(read(b).events, "c").map((e) => e[2]), ["пять"], "the same line twice within 20 s goes once");
+  assert.deepEqual(kinds(read(b).events, "c").map((e) => e[2]), ["да"], "the same line again at once goes only once");
+  time.advance(3000);
+  say(a, "c", "да");
+  tick(time);
+  assert.deepEqual(kinds(read(b).events, "c").map((e) => e[2]), ["да"], "but the same answer to the next question is an answer");
   say(a, "e", "wave"); say(a, "e", "dance");
   tick(time);
   assert.deepEqual(read(b).events, [["e", 1, "wave"]]); assert.deepEqual(EMOTES, ["wave"]);
@@ -196,6 +204,16 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   assert.deepEqual(screen("смотрите https://evil.example/x и vk.com"), { text: "смотрите *** и ***" });
   assert.deepEqual(screen("ты пидор"), { refused: true });
   assert.deepEqual(screen("heil hitler"), { refused: true });
+  // Look-alike letters, digits, letters apart, prefixes, Latin letters.
+  assert.deepEqual(screen("xуй вам, хyй, e6ать!"), { text: "*** вам, ***, *****!" });
+  assert.deepEqual(screen("ты х у й"), { text: "ты ***" }); assert.deepEqual(screen("и в а н пришёл"), { text: "и в а н пришёл" });
+  for (const one of "похуй нихуя хуеcос хууууй ёбаный долбоёб отъебись спиздил п1здец cyka blyat pizdec nahuy zaebal f.u.c.k bullshit qo'toq қўтоқ jalab иди-нахуй".split(" ")) assert.equal(word(one), "adult", one);
+  for (const one of "нигер нигеры жид жиды хач хачи чурка хохлы пидoр п1дор п.и.д.о.р пидр pidoras nigger n1gga kike 1488".split(" ")) assert.equal(word(one), "refused", one);
+  // Every word of the lists for nicknames counts in the chat too, but for those that are fine to say.
+  const fine = "убью kkk член suki debil дебил naked nude nudes horny sexual анал".split(" ");
+  for (const rated of ["refused", "adult"]) for (const one of [...ANYWHERE[rated], ...WHOLE[rated]].map((root) => root.replace("*", ""))) if (!fine.includes(one)) assert.notEqual(word(one), "ok", `${one} is on the list of ${rated} nicknames`);
+  // Ordinary words that hold such a root, begin like one, or did so once.
+  for (const one of "учёба плохую тихую сухую страхуй психуй спорный упорный опорный требовать требовательный колебаться хлебать ребята небо себе хлеб употреблять оскорбление победа гребля хулиган художник хутор хуже худи хачу хачапури Херсон херес жидкий жидкость хохлома хохолок печурка Нигерия Екатеринбург Ебург мандарин команда мудрый бляшка сучок сукно секстан страна сразу ссылка рассказ нацелился убью дебил who're they're shiitake ashita Scunthorpe snigger assassin cockpit peacock Dickens analysis hello qalaysan o'zbekcha yo'q 8-800 28 :) xD".split(" ")) assert.equal(word(one), "ok", one);
   assert.equal(screen("   \u200b\u202e  "), null);
   assert.equal(screen("a".repeat(300)).text.length, ROOM.line);
   assert.equal(screen("<img src=x onerror=alert(1)>").text, "<img src=x onerror=alert(1)>", "kept as text: the page puts it in with textContent");
@@ -222,48 +240,66 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   say(b, "join", "tntrun"); say(c, "join", "tntrun");
   tick(time);
   assert.deepEqual(read(watcher).events.at(-1).slice(0, 3), ["L", "tntrun", 1]);
-  say(a, "T", 10, 30, 1); // not yet: the round has not begun
+  const stand = (one, x, y, z) => say(one, "p", x * 16, y * 16, z * 16, 0, 0, 0, 0); // where they are: the room asks before a block falls
+  say(a, "T", 20, 29, 1); // not yet: the round has not begun
   time.advance(ROOM.lobby);
   const started = kinds(read(b).events, "R")[0];
   assert.equal(started[1], "tntrun"); assert.deepEqual(started[2], [1, 2, 3]);
   assert.equal(island.rounds.get("tntrun").fallen.size, 0);
   // The blocks under the runners: the first word wins, the others in the round hear of it, nobody else.
-  say(a, "T", 10, 30, 1, 11, 30, 1);
-  say(b, "T", 11, 30, 1, 12, 30, 1);
-  say(watcher, "T", 13, 30, 1);
+  stand(a, 20, 29.5, 1); stand(b, 22, 29.5, 1); stand(c, 22, 29.5, 3); stand(watcher, 23, 29.5, 1);
+  say(a, "T", 20, 29, 1, 21, 29, 1);
+  say(b, "T", 21, 29, 1, 22, 29, 1);
+  say(watcher, "T", 23, 29, 1);
   tick(time);
-  assert.deepEqual(kinds(read(c).events, "T"), [["T", 1, 10, 30, 1, 11, 30, 1], ["T", 2, 12, 30, 1]]);
-  assert.deepEqual(kinds(read(a).events, "T"), [["T", 2, 12, 30, 1]]);
-  assert.deepEqual(kinds(read(watcher).events, "T"), [["T", 1, 10, 30, 1, 11, 30, 1], ["T", 2, 12, 30, 1]], "whoever watches sees the same floors");
+  assert.deepEqual(kinds(read(c).events, "T"), [["T", 1, 20, 29, 1, 21, 29, 1], ["T", 2, 22, 29, 1]]);
+  assert.deepEqual(kinds(read(a).events, "T"), [["T", 2, 22, 29, 1]]);
+  assert.deepEqual(kinds(read(watcher).events, "T"), [["T", 1, 20, 29, 1, 21, 29, 1], ["T", 2, 22, 29, 1]], "whoever watches sees the same floors");
+  // A block far from the runner, above them, or that is no floor at all does not fall.
+  say(a, "T", 27, 29, 7, 20, 34, 1, 20, 28, 1, 13, 29, 1, 20, 24, 2);
+  tick(time);
+  assert.deepEqual(kinds(read(c).events, "T"), [["T", 1, 20, 24, 2]], "only the one on the floor below, where they may be falling");
   const late = enter("Late");
-  assert.deepEqual(read(late).messages[0][3], [["tntrun", "run", 1, 0, [1, 2, 3], [10, 30, 1, 11, 30, 1, 12, 30, 1]]], "and so does whoever comes in the middle");
-  assert.equal(island.rounds.get("tntrun").fallen.size, 3);
+  assert.deepEqual(read(late).messages[0][3], [["tntrun", "run", 1, 0, [1, 2, 3], [20, 29, 1, 21, 29, 1, 22, 29, 1, 20, 24, 2]]], "and so does whoever comes in the middle");
+  assert.equal(island.rounds.get("tntrun").fallen.size, 4);
   say(b, "T", 1, 2); // a broken list
   assert.equal(island.people.get(b).strikes, 1);
   // Two fall into the water; the last one standing has won and is told so. The clock is the page's while it agrees with the
   // room's (three seconds of countdown, then ticks of 50 ms).
-  const steps = (who, seconds, n) => { for (let i = 0; i < seconds; i += 1) { time.advance(1000); for (const one of who) say(one, "T", n + i, 30, -5); } };
-  steps([a, b, c], 9, 20);
+  const steps = (who, seconds) => { for (let i = 0; i < seconds; i += 1) { time.advance(1000); for (const one of who) { stand(one, 16 + (i % 10), 29.5, -4); say(one, "T", 16 + (i % 10), 29, -4); } } };
+  steps([a, b, c], 9);
   time.advance(1000);
   say(b, "out", "tntrun", 141);
-  steps([a, c], 5, 40);
+  steps([a, c], 5);
   say(a, "out", "tntrun", 9000);
   tick(time);
-  assert.deepEqual(kinds(read(c).events, "!"), [["!", "last", "tntrun"]]);
+  const [[, , , won]] = kinds(read(c).events, "!");
   const [, game, rows] = kinds(read(watcher).events, "W")[0];
   assert.equal(game, "tntrun");
   assert.deepEqual(rows.map(([place, id, nick, , how]) => [place, id, nick, how]), [[1, 3, "C", "won"], [2, 1, "A", "out"], [3, 2, "B", "out"]]);
   assert.equal(rows[2][5], 141, "the page's clock agrees with the room's");
-  assert.ok(Math.abs(rows[1][5] - 240) < 10, `a made-up time is not taken: ${rows[1][5]}`);
-  assert.equal(rows[0][5], rows[1][5], "the winner's time is that of the last one to fall");
+  assert.ok(Math.abs(rows[1][5] - 250) < 10, `a made-up time is not taken: ${rows[1][5]}`);
+  assert.equal(rows[0][5], won, "the winner is told the same time as the board shows"); assert.ok(won >= rows[1][5] && won - rows[1][5] < 10, "and has stood until the last one fell");
   assert.equal(island.rounds.size, 0);
   // Somebody whose page stands still in a menu does not win by waiting.
   read(a); read(b);
   say(a, "open", "tntrun"); say(b, "join", "tntrun"); say(c, "join", "tntrun"); say(a, "go", "tntrun");
-  steps([a, b], 18, 60);
+  steps([a, b], 18);
   assert.deepEqual(kinds(read(a).events, "o").map(([, game, id, how]) => [game, id, how]), [["tntrun", 3, "out"]]);
-  steps([a], 9, 80);
+  steps([a], 9);
   assert.equal(kinds(read(a).events, "W")[0][2][0][1], 1);
+  // Nor does a script that stays on the platform and names blocks under the others.
+  say(a, "open", "tntrun"); say(b, "join", "tntrun"); say(a, "go", "tntrun"); tick(time); read(a); read(b);
+  time.advance(3000); stand(b, 13, 30.5, 2.5); stand(a, 20, 29.5, 1);
+  for (let i = 0; i < 15; i += 1) { time.advance(1000); stand(a, 16 + (i % 9), 29.5, 1); say(a, "T", 16 + (i % 9), 29, 1); say(b, "T", 18 + (i % 9), 29, 1, 15, 29, 2); }
+  tick(time);
+  const cheated = read(a).events;
+  assert.equal(kinds(cheated, "T").length, 0, "nothing falls under the one who plays"); assert.deepEqual(kinds(cheated, "W")[0][2].map(([, id, , , how]) => [id, how]), [[1, "won"], [2, "out"]]);
+  read(b); time.advance(5000);
+  say(a, "open", "tntrun"); say(b, "join", "tntrun"); say(a, "go", "tntrun");
+  time.advance(8000); stand(a, 20, 29.5, 1); say(a, "T", 20, 29, 1); say(a, "out", "tntrun", 95);
+  tick(time);
+  assert.deepEqual(kinds(read(a).events, "W")[0][2].map(([place, id, , , how]) => [place, id, how]), [[1, 1, "out"], [2, 2, "out"]], "nor does whoever has not taken a step");
   // The one who opened the lobby goes: the next one has it.
   say(a, "open", "parkour"); say(b, "join", "parkour"); say(a, "leave", "parkour");
   tick(time);
@@ -292,6 +328,8 @@ const kinds = (events, kind) => events.filter((e) => e[0] === kind);
   say(a, "open", "range"); say(b, "join", "range");
   time.advance(ROOM.lobby);
   say(b, "done", "range", 600, 210);
+  tick(time);
+  assert.deepEqual(kinds(read(a).events, "o").map(([, game, id, how, , result]) => [game, id, how, result]), [["range", 2, "done", 210]], "the others hear of the points");
   time.advance(ROUNDS.range.most);
   const range = kinds(read(a).events, "W")[0][2];
   assert.deepEqual(range.map(([place, id, , , how, , result]) => [place, id, how, result]), [[1, 2, "done", 210], [2, 1, "late", null]]);

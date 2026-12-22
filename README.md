@@ -154,8 +154,8 @@ a way between the doors, the warps and the spawn, or leave less than two blocks 
 ## Playing together
 
 Whoever is on the island at the same time sees each other: bodies with names over them, the chat (everybody reads it, and a
-line floats over the head for a few seconds), snowballs, a wave (G). «На острове: N» at the top or Tab shows who is where, on a
-phone the button with a head in the top row; `/tp name` goes to somebody. Parkour, the dropper, TNT Run and the range can be
+line floats over the head for a few seconds), snowballs, a wave (G). «На острове: N» at the top or Tab shows who is where (with
+music playing a short press of Tab still frees the cursor for the player), on a phone the button with a head in the top row; `/tp name` goes to somebody. Parkour, the dropper, TNT Run and the range can be
 played by several at once: starting one with somebody within reach, or «Позвать всех» in the hotbar of the game, opens a lobby
 of 20 seconds, the others get an invitation (J or its button takes them to the start), all start after one countdown, and a board
 shows the places. A game alone is as before, and its results go to the same tables either way.
@@ -163,8 +163,12 @@ shows the places. A game alone is as before, and its results go to the same tabl
 - The room is `worker/room.js`: a Durable Object with hibernating WebSockets behind `GET /api/room` (Origin checked, 12 new lines a
   minute from one address by `ROOM_LIMIT`), one for 40 people, then the next. It checks every message by type, size and rate, closes a line
   that floods or has been silent for two minutes, gathers what has happened and sends it once in 150 ms. It decides what must be
-  the same for all: who is in a round, when it starts, which blocks of TNT Run fall, who was last, and the clock when a page's own is
-  off. Lines of the chat pass the word lists of `worker/nick.js` and `worker/talk.js`, no AI is asked. A visitor is known to the others by a
+  the same for all: who is in a round, when it starts, which blocks of TNT Run fall (only those near the runner who names them), who
+  was last, and the clock when a page's own is off. A shared round runs on the clock on the wall, not on the ticks of a page, so the
+  time on the screen and on the board is one. In a race the others are see-through when they come close.
+- Lines of the chat pass `worker/words.js`, no AI is asked: swearing and sexual words become stars, a line with a slur is not passed on
+  and its writer is told so. The rule looks at how a word begins, so ordinary words that only hold such letters stay as they are; new words
+  go into its lists, `node work/check-room.mjs` holds the examples. A visitor is known to the others by a
   number and the nickname that `shown()` allows, nothing else; nothing said in the chat is stored or sent to Telegram, the note about a
   visit only counts («Играли вместе: N»).
 - What it costs on the free plan is worked out at the top of that file and in its `cost()`: 5 requests an hour for somebody alone (a ping

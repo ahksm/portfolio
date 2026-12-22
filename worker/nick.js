@@ -12,7 +12,7 @@ export const stricter = (a, b) => (RANK[b] > RANK[a] ? b : a);
 // ---------- The list ----------
 
 // Roots that are bad wherever they stand in the name, with the parts glued together.
-const ANYWHERE = {
+export const ANYWHERE = {
   refused: [
     "nigg", "faggot", "hitler", "heilhitler", "siegheil", "whitepower", "pedophil", "paedophil", "killalljews",
     "пидор", "пидар", "педераст", "чурк", "хохол", "хохл", "кацап", "жидов", "жидяр", "черножоп", "ниггер", "нигга",
@@ -29,7 +29,7 @@ const ANYWHERE = {
 };
 // Short ones only as a whole part of the name ("Sexy_Kate", "BigDick"); with * also as the start of one. These are not sure
 // enough to overrule a model ("Moby_Dick", "Kick_Ass"): they count only when no model has answered.
-const WHOLE = {
+export const WHOLE = {
   refused: ["nazi", "nazis", "kike", "chink", "kkk", "niga", "rape", "rapist", "pedo", "pedos", "жид", "хач", "хачи", "зига", "педик", "педики", "пидр", "пидры", "нигер", "убью"],
   adult: [
     "sex", "sexy", "sexual*", "anal", "cum", "tits", "dick", "dickhead", "cock", "cocks", "ass", "fap", "nude", "nudes", "naked", "horny", "fack", "fak", "fuk", "fck",
@@ -46,7 +46,7 @@ const RULES = Object.fromEntries(["refused", "adult"].map((rated) => [rated, { a
 const TO_LATIN = { а: "a", в: "b", е: "e", ё: "e", к: "k", қ: "k", м: "m", н: "h", о: "o", р: "p", с: "c", т: "t", у: "y", ў: "y", х: "x", ҳ: "x" };
 const TO_CYRILLIC = { a: "а", b: "в", c: "с", e: "е", h: "н", k: "к", m: "м", o: "о", p: "р", t: "т", x: "х", y: "у" };
 const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", 8: "b" };
-const LEET_CYRILLIC = { 0: "о", 3: "з", 4: "ч", 6: "б" };
+const LEET_CYRILLIC = { 0: "о", 1: "и", 3: "з", 4: "ч", 6: "б" };
 const swap = (text, table) => [...text].map((c) => table[c] ?? c).join("");
 
 /** The ways a name can be read: digits as numbers or as letters, in either alphabet; each as parts and glued together. */

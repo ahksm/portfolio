@@ -1648,6 +1648,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .touch :is(.round-box, .others-list) { top: calc(var(--top) + var(--dot) * 18 + 12px); }
 .touch .others-list { max-height: calc(100% - var(--top) - var(--dot) * 18 - 24px); }
 .touch .others-rows :is(p, button) { min-height: 32px; align-items: center; }
+.touch .others-buttons { position: sticky; bottom: calc(var(--px) * -4); margin: 0 calc(var(--px) * -4) calc(var(--px) * -4); padding: calc(var(--px) * 3) 0 calc(var(--px) * 4); background: #111; } /* in sight however long the list is */
 .touch :is(.round-box, .others-buttons) .button { min-height: 44px; line-height: 38px; }
 .touch.chatting :is(.round-box, .others-list) { visibility: hidden; }
 .touch:has(.round-box.board:not([hidden])) .chat:not(.open) .chat-log { visibility: hidden; } /* the chat is under the board there */

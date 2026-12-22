@@ -13,6 +13,9 @@ import { fold, player, rate, rating } from "./players.js";
 const STAYED = 30; // seconds on the title screen that make a visitor of somebody
 const DAILY = 400; // visits a day that are written down
 const KEPT = 90 * 24 * 3600 * 1000;
+// ms the owner's computer has to say what an unknown name is before the message goes without it: the message is sent from
+// what runs after the answer (ctx.waitUntil), which is cut at 30 s, and a "told" written before a cut would lose it
+const RATE = 8000;
 const BOTS = /bot\b|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|curl|python|monitor/i;
 
 // What a page may say. Everything else is dropped, so that nobody can write into the owner's Telegram.
@@ -83,8 +86,8 @@ async function deliver(env, id, ctx) {
   if (visit.player) await rating(env);
   const named = visit.player && await env.DB.prepare("SELECT id, rated FROM players WHERE same = ? AND name = ?").bind(fold(visit.player), visit.player).first();
   // A name from before the AI is asked about now, so that the message can say what it is: by the owner's computer only, as
-  // a name nobody waits for (worker/players.js); without it the list's word stands until a model is asked again.
-  const rated = named ? named.rated ?? await rate(env, ctx, visit.player, { player: named.id, background: true }).catch((error) => { console.warn("nick:", error.message); return null; }) : null;
+  // a name nobody waits for (worker/players.js), for RATE; without it the list's word stands until a model is asked again.
+  const rated = named ? named.rated ?? await rate(env, ctx, visit.player, { player: named.id, background: true, wait: RATE }).catch((error) => { console.warn("nick:", error.message); return null; }) : null;
   const { title, body } = describe({ ...visit, rated }, results), text = `<b>${html(title)}</b>\n${html(body)}`.slice(0, 4000), keyboard = await buttons(env, visit, named);
   const call = (method, data) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_TOKEN}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" },

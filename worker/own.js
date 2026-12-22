@@ -4,7 +4,8 @@
 // PC first: every question goes out with its kind and the time the computer has for it ({ id, kind, wait, messages }), so the
 // computer answers a visitor's talk before a name in the background and drops what it cannot answer in time; a line program
 // that knows only { id, messages } reads past the rest. A line counts only while it is heard: a power cut sends no close,
-// so a socket that has not pinged for QUIET is dead and the cloud is asked at once. A visit (worker/visits.js) asks the
+// so a socket that has not pinged for QUIET is dead and the cloud is asked at once; so is one that leaves a question with
+// no answer at all, if its program has said it answers every question by its deadline (GRACE). A visit (worker/visits.js) asks the
 // computer to load its model (warm); the cron of the playlist asks the object about the line (watchLine): one Telegram
 // message to the owner when it has been gone for 10 minutes, one when it is back.
 // Pictures: a second program on the computer may call with ?role=paint; it draws what /api/pictures asks for
@@ -12,12 +13,18 @@
 // The two lines live side by side: a new line closes only an old one of its own role, and only the talk line is watched.
 import { ready, telegram } from "./admin.js";
 
-/** ms the computer has for a question of each kind: talk.js gives the own model 20 s alone; later: names nobody waits for. */
-export const WAIT = { talk: 20000, nick: 8000, plan: 15000, picture: 12000, later: 30000, other: 14000, paint: 60000 };
+/** ms the computer has for a question of each kind: talk.js gives the own model 20 s alone; later: names nobody waits for
+ * (worker/players.js), well inside the 30 s a waitUntil may run on after the answer. */
+export const WAIT = { talk: 20000, nick: 8000, plan: 15000, picture: 12000, later: 20000, other: 14000, paint: 60000 };
 export const ROLES = ["talk", "paint"]; // the socket's role: "talk" (the language model, the default) or "paint" (pictures)
 const roleOf = (socket) => (socket.deserializeAttachment()?.role === "paint" ? "paint" : "talk");
 const PICTURE_MOST = 3_000_000; // base64 characters of a picture the computer may send (a 768 px JPEG is about 200 KB)
-export const QUIET = 90_000; // the computer pings every 25 s; a socket silent this long is dead
+export const QUIET = 60_000; // the computer pings every 25 s; a socket silent this long is dead
+const QUIET_PAINT = 90_000; // a painting program may be late with its ping while it draws
+// A line program that answers every question by its deadline, null at worst, says so when it calls (X-Own-Line: deadlines).
+// A question of such a line with no answer at all GRACE ms after its wait has met a dead socket (a power cut sends no close):
+// the socket is closed, so the next questions go to the cloud at once instead of each waiting out its wait until QUIET.
+export const GRACE = 5000;
 export const WARM = 5 * 60_000; // the computer is asked to load its model at most this often
 export const ALERT_AFTER = 10 * 60_000;
 const same = async (a, b) => {
@@ -33,10 +40,10 @@ export async function line(request, env, ctx) {
   return object(ctx).fetch(request);
 }
 
-/** (messages) -> the raw text of the model; null if there is none to ask here. kind: a key of WAIT. */
-export const own = (env, ctx, kind = "other") => (env.OWN_KEY && object(ctx) ? async (messages) => {
+/** (messages) -> the raw text of the model; null if there is none to ask here. kind: a key of WAIT; wait: ms in place of its WAIT. */
+export const own = (env, ctx, kind = "other", wait = undefined) => (env.OWN_KEY && object(ctx) ? async (messages) => {
   const known = Object.hasOwn(WAIT, kind) ? kind : "other";
-  const answer = await object(ctx).fetch("https://line/ask", { method: "POST", body: JSON.stringify({ kind: known, wait: WAIT[known], messages }) });
+  const answer = await object(ctx).fetch("https://line/ask", { method: "POST", body: JSON.stringify({ kind: known, wait: wait ?? WAIT[known], messages }) });
   if (!answer.ok) throw new Error(`own: ${answer.status === 503 ? "no line" : answer.status}`);
   return answer.text();
 } : null);
@@ -72,7 +79,11 @@ const TASHKENT = 5 * 3600_000, DAY = 86_400_000;
 const hourOf = (ms) => new Date(ms + TASHKENT).getUTCHours();
 const isNight = (ms) => hourOf(ms) >= 23 || hourOf(ms) < 8;
 const nightOf = (ms) => Math.floor((ms + TASHKENT - 8 * 3600_000) / DAY); // the same number from 23:00 to 08:00
-const clock = (ms) => new Date(ms + TASHKENT).toISOString().slice(11, 16); // "14:05"
+// "14:05", or "20.12 23:40" when it was not the day of now
+const clock = (ms, now) => {
+  const at = new Date(ms + TASHKENT).toISOString();
+  return at.slice(0, 10) === new Date(now + TASHKENT).toISOString().slice(0, 10) ? at.slice(11, 16) : `${at.slice(8, 10)}.${at.slice(5, 7)} ${at.slice(11, 16)}`;
+};
 const span = (ms) => { const m = Math.max(1, Math.round(ms / 60_000)); return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч ${m % 60} мин`; };
 
 /**
@@ -89,11 +100,11 @@ export function notice(memory, { up, since }, now) {
   if (up) {
     if (!memory.told) return { memory: keep({ night: memory.night }) };
     if (quiet) return { memory: keep({ ...memory, back: memory.back ?? now }) };
-    return { text: `Компьютер снова на связи (не было ${span((memory.back ?? now) - memory.told)}).`, memory: sent({}) };
+    return { text: `akasymov.com: своя модель снова на связи (не было ${span((memory.back ?? now) - memory.told)}).`, memory: sent({}) };
   }
   if (memory.told) return { memory: keep({ ...memory, back: undefined }) };
   if (!since || now - since < ALERT_AFTER || quiet) return { memory: keep(memory) };
-  return { text: `Компьютер с моделью не на связи с ${clock(since)}. Жители отвечают через облако, пока лимит есть.`, memory: sent({ told: since }) };
+  return { text: `akasymov.com: своя модель не на связи с ${clock(since, now)} (ПК выключен или Ollama не отвечает). Жители отвечают через облако, пока лимит есть.`, memory: sent({ told: since }) };
 }
 
 // ---------- The object ----------
@@ -103,6 +114,8 @@ export class OwnModel {
     this.state = state;
     this.env = env;
     this.waiting = new Map(); // question -> { done, line }: the one who waits for it, and the line it went out on
+    this.overdue = new Map(); // question -> the timer that buries its socket if no answer comes within GRACE after its wait
+    this.grace = GRACE;
     this.seenAt = 0; // when "seen" was last written
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -111,7 +124,7 @@ export class OwnModel {
   heard(socket) {
     return Math.max(this.state.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0, socket.deserializeAttachment()?.at ?? 0);
   }
-  alive(socket) { return socket.readyState === 1 && Date.now() - this.heard(socket) < QUIET; }
+  alive(socket) { return socket.readyState === 1 && Date.now() - this.heard(socket) < (roleOf(socket) === "paint" ? QUIET_PAINT : QUIET); }
 
   /** Every question that went out on this socket gets null at once: the cloud is asked instead of waiting it out. */
   release(socket) {
@@ -122,16 +135,19 @@ export class OwnModel {
   /** Keeps the latest sign of life of a line that has gone. */
   async lost(at) { await this.state.storage.put("lost", Math.max(at, (await this.state.storage.get("lost")) ?? 0)); }
 
+  /** A socket that is open but dead is closed: its questions get null, and if it was the talk line and no other one is alive, its last sign of life is kept as the time the line went. */
+  async bury(socket, why) {
+    if (socket.readyState !== 1) return;
+    const last = this.heard(socket);
+    try { socket.close(1011, why); } catch { /* already closed */ }
+    this.release(socket);
+    if (roleOf(socket) === "talk" && !this.state.getWebSockets().some((one) => one !== socket && roleOf(one) === "talk" && this.alive(one))) await this.lost(last);
+  }
+
   /** The socket that is alive, or null; silent ones are closed on the way. */
   async socket(role = "talk") {
     const sockets = this.state.getWebSockets().filter((one) => roleOf(one) === role), alive = sockets.find((one) => this.alive(one)) ?? null;
-    for (const dead of sockets) {
-      if (dead === alive || dead.readyState !== 1 || this.alive(dead)) continue;
-      const last = this.heard(dead);
-      try { dead.close(1011, "silent"); } catch { /* already closed */ }
-      this.release(dead);
-      if (!alive && role === "talk") await this.lost(last);
-    }
+    for (const dead of sockets) if (dead !== alive && dead.readyState === 1 && !this.alive(dead)) await this.bury(dead, "silent");
     if (alive && role === "talk" && Date.now() - this.seenAt > 60_000) { this.seenAt = Date.now(); await this.state.storage.put("seen", this.seenAt); }
     return alive;
   }
@@ -158,7 +174,8 @@ export class OwnModel {
       }
       const { 0: theirs, 1: ours } = new WebSocketPair();
       this.state.acceptWebSocket(ours);
-      ours.serializeAttachment({ at: Date.now(), line: crypto.randomUUID(), ...(role === "paint" ? { role } : {}) });
+      const sure = request.headers.get("X-Own-Line") === "deadlines";
+      ours.serializeAttachment({ at: Date.now(), line: crypto.randomUUID(), ...(role === "paint" && { role }), ...(sure && { sure }) });
       if (role === "talk") {
         await this.state.storage.delete("lost");
         await this.state.storage.put("seen", Date.now());
@@ -187,9 +204,13 @@ export class OwnModel {
     if (!socket) return new Response(null, { status: 503 });
     if (kind === "paint" ? !draw : !Array.isArray(asked?.messages)) return new Response(null, { status: 400 });
     const wait = Number.isFinite(asked.wait) ? Math.min(Math.max(asked.wait, 1000), 60_000) : WAIT[kind];
-    const id = crypto.randomUUID(), line = socket.deserializeAttachment()?.line;
+    const id = crypto.randomUUID(), { line, sure } = socket.deserializeAttachment() ?? {};
     const text = await new Promise((done) => {
-      const timer = setTimeout(() => { this.waiting.delete(id); done(null); }, wait);
+      const timer = setTimeout(() => {
+        this.waiting.delete(id); done(null);
+        // A program that answers by its deadlines has not answered at all: GRACE more for the way, then the socket is dead.
+        if (sure) this.overdue.set(id, setTimeout(() => { this.overdue.delete(id); this.bury(socket, "no answer").catch((error) => console.warn("own:", error.message)); }, this.grace));
+      }, wait);
       this.waiting.set(id, { line, done: (said) => { clearTimeout(timer); done(said); } });
       try { socket.send(JSON.stringify(draw ? { id, kind, wait, draw } : { id, kind, wait, messages: asked.messages })); } catch { this.waiting.get(id)?.done(null); }
     });
@@ -205,7 +226,8 @@ export class OwnModel {
     if (!ready(this.env)) return { ...state, said: null };
     await storage.put("alert", next);
     // sendMessage only: the bot's token is shared with a program that reads its updates (worker/admin.js).
-    const answer = await telegram(this.env, "sendMessage", { text, link_preview_options: { is_disabled: true }, ...(state.up && { disable_notification: true }) });
+    // Quiet when it is good news, and at night: he cannot help it then, and the message is there in the morning.
+    const answer = await telegram(this.env, "sendMessage", { text, link_preview_options: { is_disabled: true }, ...((state.up || isNight(now)) && { disable_notification: true }) });
     if (!answer.ok) await storage.put("alert", memory); // tried again on the next look
     return { ...state, said: answer.ok ? text : null };
   }
@@ -213,6 +235,8 @@ export class OwnModel {
   webSocketMessage(socket, message) {
     let said = null;
     try { said = JSON.parse(message); } catch { return; }
+    const late = this.overdue.get(said?.id);
+    if (late !== undefined) { clearTimeout(late); this.overdue.delete(said.id); } // late, but the line lives
     const waiting = this.waiting.get(said?.id);
     if (!waiting) return;
     // A painting line answers with a picture: it goes on as JSON, the way paint() reads it.

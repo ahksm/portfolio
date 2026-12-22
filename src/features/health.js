@@ -4,8 +4,8 @@
 // The game's numbers: 20 points of health (ten hearts); lava 4 every half second and sets on fire, a fire block 1 every
 // half second, burning 1 a second for 8 seconds, a magma block 1 every half second unless one sneaks. Whoever is not
 // hurt for a while gets a point back every 2 seconds (the hunger bar here is always full).
-// Nothing hurts in creative or spectator mode, in flight, in a minecart or on a seat, or while a mini-game is on: the
-// games keep their own rules (src/games.js).
+// Nothing hurts in creative or spectator mode, in flight, in a minecart or on a seat, while one builds by hand on the
+// plot, or while a mini-game is on: the games keep their own rules (src/games.js).
 //   game.health.hp, game.health.burning (ticks), game.health.hurt(points, cause), game.health.heal()
 const MOST = 20;
 const BURN = 160; // ticks on fire after leaving lava or a fire
@@ -66,7 +66,7 @@ export function health(game) {
   }
   function heal() { hp = MOST; stopBurning(false); still = 0; blink = 0; wasLava = false; draw(); }
 
-  const immune = () => /^(creative|spectator)$/.test(game.powers?.mode ?? "") || player.flying || player.noclip || player.vehicle || game.ride?.on || Boolean(game.games?.running);
+  const immune = () => /^(creative|spectator)$/.test(game.powers?.mode ?? "") || player.flying || player.noclip || player.vehicle || game.ride?.on || Boolean(game.games?.running) || Boolean(game.creative?.active);
   const nameAt = (x, y, z) => world.nameAt(Math.round(x), Math.round(y), Math.round(z)) ?? ""; // the world wants whole blocks
   // Whether the visitor's box touches a block of that kind, at the feet or the body. A hair inside the box: pressed against
   // the side of a block, its edge lies on the border of the next column, which Math.round counts as that column.

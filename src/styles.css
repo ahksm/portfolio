@@ -1616,6 +1616,64 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .rotate-simple { margin-top: 10px; padding: 8px 14px; border: 6px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch; image-rendering: pixelated; color: #e0e0e0; text-decoration: none; }
 .turn-phone :is(.touch-pad, .touch-buttons, .radio-mini) { visibility: hidden; }
 
+/* ---------- Building by hand on the plot (src/features/creative.js) ---------- */
+
+.building .stats { display: none; } /* no hearts, as in creative mode */
+.building .item-name { bottom: calc(var(--px) * 37 + var(--bottom)); }
+.creative-bar { position: fixed; z-index: 5; top: calc(var(--top, 0px) + 6px); right: calc(var(--right, 0px) + 6px); display: flex; gap: 6px; }
+.creative-bar[hidden], .in-menu .creative-bar { display: none; }
+.creative-button { width: max(var(--px) * 24, 44px); height: max(var(--px) * 20, 44px); line-height: calc(max(var(--px) * 20, 44px) - var(--px) * 6); }
+.creative-button.wide-ish { width: max(var(--px) * 60, 84px); }
+.creative-button:is(.undo, .redo)::before { content: ""; position: absolute; inset: 0; margin: auto; width: calc(var(--px) * 23); height: calc(var(--px) * 13); background: url(../assets/minecraft/textures/gui/sprites/widget/page_backward.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+.creative-button.redo::before { background-image: url(../assets/minecraft/textures/gui/sprites/widget/page_forward.png); }
+/* The game's creative screen, drawn from its own pictures: a panel of 195 by 136, tabs of 26 by 32 above and below that
+   reach 4 under its edge. --c is its pixel (fit() in the feature): the screen is as large as the window allows. */
+.menu[data-screen="blocks"] { justify-content: center; }
+.creative-screen { --c: 2px; margin: auto; display: flex; align-items: center; gap: calc(var(--c) * 4); font: calc(var(--c) * 8) / calc(var(--c) * 9) Minecraft, monospace; }
+.creative-screen.upright { flex-direction: column; }
+.creative-box { position: relative; flex: none; width: calc(var(--c) * 195); height: calc(var(--c) * 192); }
+.creative-panel { position: absolute; z-index: 1; top: calc(var(--c) * 28); left: 0; width: calc(var(--c) * 195); height: calc(var(--c) * 136); background: url(../assets/minecraft/textures/gui/container/creative_inventory/tab_item_search.png) 0 0 / calc(var(--c) * 256); image-rendering: pixelated; }
+.creative-tabs { position: absolute; left: 0; display: flex; gap: var(--c); }
+.creative-tabs.above { top: 0; }
+.creative-tabs.below { bottom: 0; }
+.creative-tab { position: relative; width: calc(var(--c) * 27); height: calc(var(--c) * 32); margin: 0 calc(var(--c) * -1) 0 0; padding: 0; border: 0; background: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_unselected_2.png) 0 0 / calc(var(--c) * 26) calc(var(--c) * 32) no-repeat; image-rendering: pixelated; }
+.creative-tab:first-child { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_unselected_1.png); }
+.creative-tab:nth-child(7) { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_unselected_7.png); }
+.creative-tab[aria-pressed="true"] { z-index: 2; background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_selected_2.png); }
+.creative-tab[aria-pressed="true"]:first-child { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_selected_1.png); }
+.creative-tab[aria-pressed="true"]:nth-child(7) { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_top_selected_7.png); }
+.below .creative-tab { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_bottom_unselected_2.png); }
+.below .creative-tab:first-child { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_bottom_unselected_1.png); }
+.below .creative-tab[aria-pressed="true"] { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_bottom_selected_2.png); }
+.below .creative-tab[aria-pressed="true"]:first-child { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/tab_bottom_selected_1.png); }
+.creative-screen .item { position: absolute; width: calc(var(--c) * 16); height: calc(var(--c) * 16); inset: auto; background-repeat: no-repeat; pointer-events: none; }
+.creative-tab .item { left: calc(var(--c) * 5); top: calc(var(--c) * 9); }
+.below .creative-tab .item { top: calc(var(--c) * 7); }
+.creative-tab:focus-visible { outline: none; }
+.creative-tab:focus-visible .item { outline: var(--c) solid #fff; }
+.creative-title { position: absolute; left: calc(var(--c) * 8); top: calc(var(--c) * 6); margin: 0; font: inherit; color: #404040; text-shadow: none; }
+.creative-find { position: absolute; left: calc(var(--c) * 80); top: 0; width: calc(var(--c) * 90); height: calc(var(--c) * 17); margin: 0; padding: calc(var(--c) * 3) calc(var(--c) * 2) 0; border: 0; border-radius: 0; background: none; color: #fff; font: inherit; text-shadow: none; outline: none; appearance: none; -webkit-appearance: none; }
+.creative-find::placeholder { color: #a0a0a0; opacity: 1; }
+.creative-find::-webkit-search-cancel-button { display: none; }
+/* Slots as the game draws them; the empty ones are the picture behind the list, which scrolls with it. */
+.creative-grid, .creative-hotbar { position: absolute; left: calc(var(--c) * 8); width: calc(var(--c) * 162); display: grid; grid-template-columns: repeat(9, calc(var(--c) * 18)); grid-auto-rows: calc(var(--c) * 18); }
+.creative-grid { top: calc(var(--c) * 17); height: calc(var(--c) * 90); overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; background: url(../assets/minecraft/textures/gui/sprites/container/slot.png) 0 0 / calc(var(--c) * 18) local; outline: none; touch-action: pan-y; }
+.creative-grid::-webkit-scrollbar { display: none; }
+.creative-hotbar { top: calc(var(--c) * 111); height: calc(var(--c) * 18); }
+.creative-slot { position: relative; padding: 0; border: 0; background: none; outline: none; }
+.creative-slot .item { left: var(--c); top: var(--c); }
+.creative-slot:is(:hover, :focus-visible)::after { content: ""; position: absolute; inset: var(--c); background: rgba(255, 255, 255, 0.5); }
+.creative-hotbar .creative-slot[aria-pressed="true"]::before { content: ""; position: absolute; z-index: 1; inset: calc(var(--c) * -1); border: calc(var(--c) * 2) solid #fff; outline: var(--c) solid #373737; pointer-events: none; }
+.creative-rail { position: absolute; left: calc(var(--c) * 175); top: calc(var(--c) * 18); width: calc(var(--c) * 12); height: calc(var(--c) * 110); touch-action: none; }
+.creative-rail::before { content: ""; position: absolute; inset: 0 calc(var(--c) * -6); } /* wide enough for a finger */
+.creative-thumb { position: absolute; left: 0; top: 0; width: calc(var(--c) * 12); height: calc(var(--c) * 15); background: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/scroller.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+.creative-rail.off .creative-thumb { background-image: url(../assets/minecraft/textures/gui/sprites/container/creative_inventory/scroller_disabled.png); }
+.creative-none { grid-column: 1 / -1; margin: calc(var(--c) * 4); height: 0; color: #fff; text-shadow: var(--c) var(--c) 0 #3f3f3f; }
+.creative-actions { flex: none; display: flex; flex-direction: column; gap: calc(var(--c) * 4); width: calc(var(--c) * 82); }
+.creative-actions .button { width: 100%; font: calc(var(--px) * 8) / calc(var(--h) - var(--px) * 6) Minecraft, monospace; }
+.creative-screen.upright .creative-actions { width: calc(var(--c) * 195); display: grid; grid-template-columns: 1fr 1fr; }
+@media (hover: none) { .creative-slot:hover::after { display: none; } }
+
 /* The name of the part of the island one walks into (src/features/districts.js): high above the crosshair, half the size of
    a /title, gone in a moment. */
 .place-title { position: absolute; left: 0; right: 0; top: calc(var(--top) + var(--cy) * 0.36); text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.6s ease-in; z-index: 43; }

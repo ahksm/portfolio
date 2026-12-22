@@ -3,11 +3,21 @@
 // sculpture, twice what a request may take on Workers Free; a phone does it without a sound. The boxes are drawn one at a time
 // as they come near the screen, so that a page of 50 never holds the scrolling up. Bundled by work/build-site.mjs.
 import { clean } from "./plan.js";
-import { sketch } from "./sketch.js";
+import { sketch, sketchBlocks } from "./sketch.js";
+import { placeOf, unpack } from "./handmade.js";
 
+// A build made by hand keeps its blocks, not a plan.
+function blocks(hand) {
+  const { cells } = unpack(hand);
+  return cells ? cells.flatMap((state, i) => (state ? [[...placeOf(i), state]] : [])) : null;
+}
 function draw(box) {
   let svg = null;
-  try { const plan = clean(JSON.parse(box.dataset.plan)); svg = plan && sketch(plan); } catch { /* said below */ }
+  try {
+    const given = JSON.parse(box.dataset.plan), list = given?.hand ? blocks(given.hand) : null;
+    const plan = list ? null : clean(given);
+    svg = list ? sketchBlocks(list) : plan && sketch(plan);
+  } catch { /* said below */ }
   box.removeAttribute("data-plan");
   // The picture is made of numbers and colours only, never of a visitor's words.
   if (svg) box.innerHTML = svg;

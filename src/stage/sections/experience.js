@@ -86,7 +86,8 @@ export default {
         const at = stage.turn.at, near = ((Math.round(at) % count) + count) % count;
         if (near !== current && target) { current = near; fill(near); rows.forEach((row, i) => { if (i === near) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current"); }); }
         open = clamp(1.25 - Math.abs(at - Math.round(at)) * 4);
-        for (const node of [left, right]) { node.style.opacity = target ? open : ""; node.style.visibility = open < 0.02 ? "hidden" : ""; }
+        // Not before the new world has come down to them: on a phone what he did stands low.
+        for (const node of [left, right]) { node.style.opacity = target ? open * (node === right && view.narrow ? clamp((shown - 0.8) * 6) : clamp((shown - 0.3) * 4)) : ""; node.style.visibility = open < 0.02 ? "hidden" : ""; }
         // How green: between two places, on the way.
         const age = (i) => { const job = jobs[((i % count) + count) % count]; return (now - job.from) / Math.max(1, now - last); }, k = at - Math.floor(at);
         if (target) stage.figure.tune({ share: -0.1 + 1.2 * (age(Math.floor(at)) * (1 - ease(k)) + age(Math.floor(at) + 1) * ease(k)) });

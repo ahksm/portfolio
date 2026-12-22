@@ -147,13 +147,14 @@ Where the ways run and what they look like are two things.
 A new style is a new file. The build stops with `N things are wrong on the ways: ...` when a style puts something on a way, too high
 beside it or into something else, and also when a later file of the map stands on a way. A good way has one stone for more than
 half of it and three or four more of nearly the same brightness in clusters, no line of a dark stone along it, and an edge made by
-snow, posts and hedges.
+snow, posts and hedges. Shapes of its own have names that begin with `way_`: the page and the checks take them for ground.
 
 These hold for every style; run them after every change (the build writes what it laid to `work/map/ways/laid.json` for them):
 
-- `work/check-paving.mjs`: no hole, nothing on a way, every step climbs the right way, nothing floats, no plant under a block, every way
-  is reached from the main street without a jump, two blocks wide or more, eight blocks at most to the next light, nobody and
-  no door behind a post. It also prints the shares of the stones and how many blocks lie alone. `--all` lists every way.
+- `work/check-paving.mjs`: no hole, nothing on a way, every step climbs the right way, nothing floats, no plant under a block, two blocks
+  wide or more, eight blocks at most to the next light, nobody and no door behind a post. The player of `src/player.js` walks from
+  every block to the next, from the main street to all of them and back, and never has to jump. It also prints the shares of the
+  stones and how many blocks lie alone. `--all` lists every way.
 - `work/check-props.mjs`: nothing stands where people walk between the places. `work/check-ways.mjs`: three blocks wide to every door.
 
 ## Features

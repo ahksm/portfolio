@@ -13,6 +13,10 @@ import { cleanBuildOutputDir, getWorkerBundleDir, writeAssets, writeRootConfig, 
 import { collect, complete } from "../worker/github.js";
 import { rootJsonLd, TEXTURES as SIMPLE_TEXTURES, writeSimpleSite } from "./simple-site.mjs";
 
+// The map first. world.json lies in the repository, but whoever changes work/map/ rarely commits it (it is one line of a
+// megabyte): from 21 to 22.12.2026 the site showed the old streets with the new signposts, because this build only read it.
+execFileSync(process.execPath, ["work/build-map.mjs"], { stdio: ["ignore", "ignore", "inherit"] });
+
 const out = "dist";
 rmSync(out, { recursive: true, force: true });
 mkdirSync(`${out}/src`, { recursive: true });
@@ -65,6 +69,8 @@ for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imp
 for (const { name } of read("assets/imported/world.json").palette) {
   if (/glass(_pane)?$/.test(name)) refs.add(`block/${name.replace(/_pane$/, "")}`);
 }
+for (const path of read("assets/imported/world.json").later.textures) refs.add(path); // the blocks for building by hand (src/features/creative.js)
+for (const path of Object.values(read("assets/imported/hand.json").icons)) refs.add(path); // their pictures in the inventory
 for (const [, icon] of source.matchAll(/(?:icon: |showAdvancement\("[^"]*", )"(\w+)"/g)) refs.add(`item/${icon}`);
 for (const [, icon] of source.matchAll(/\["(?:about|projects|experience|skills|contact|github)", "(\w+)"\]/g)) refs.add(`item/${icon}`);
 // Any quoted texture path in the code, such as "gui/sprites/widget/button".

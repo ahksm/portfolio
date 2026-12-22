@@ -193,9 +193,10 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 /** The first good result of run(model). They are asked one after the other: the next one as soon as the one before has
  * failed or takes too long. own: ms the own model has alone before the cloud is asked (it is free; a line that is down
- * fails at once), patience: ms each cloud model has before the next. Also for other questions than talk (the plans of
- * the builder, worker/builds.js). */
-export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT, own = Math.max(patience, Math.round(limit * 2 / 3)) } = {}) {
+ * fails at once), as much as patience unless said: the talk and the names say it; the builder and the pictures keep their
+ * patience until they are moved to the computer as well. patience: ms each cloud model has before the next. Also for
+ * other questions than talk (the plans of the builder, worker/builds.js; the pictures, worker/pictures.js). */
+export async function first(env, run, { qwen = true, gemma = true, patience = PATIENCE, limit = LIMIT, own = patience } = {}) {
   const models = [env.OWN && OWN, qwen && QWEN, gemma && GEMMA].filter(Boolean), answers = [];
   let answered = false, turn = Promise.resolve();
   for (const model of models) {

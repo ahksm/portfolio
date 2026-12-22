@@ -81,17 +81,20 @@ export function rating(env) {
 // a name costs about a third of a talk's reply (430 tokens in, 8 out).
 const ASK = { qwen: 10, cloud: 40, all: 600 };
 const AGAIN = HOUR; // a name the list has decided waits this long before a model is asked again
-const BACKGROUND = 30000; // ms the own model has for a name nobody waits for
+// ms the own model has for a name nobody waits for: what runs after an answer (ctx.waitUntil) is cut at 30 s, and the
+// questions to the database before and after it need their time too
+const BACKGROUND = 20000;
 const asking = new Set(); // names being asked about in this isolate: the tables do not ask twice at once
 
 /**
  * The class of a name: the answer kept, or a model's. address: the visitor who wants the name, for the limit of questions a
  * minute (NICK_LIMIT); without one, as for the names in the tables, only the day's share counts. player: the id of the one
  * who has it, and was: their rated, to spare a write. again: ask a model even if the list has decided within the hour.
- * background: nobody waits for the answer, so only the own model is asked.
+ * background: nobody waits for the answer, so only the own model is asked, for at most wait ms (the message to the owner
+ * waits for it, worker/visits.js, and gives it less).
  * -> "ok", "adult" or "refused"; null if it may not be asked now and nothing is known.
  */
-export async function rate(env, ctx, name, { address = null, player = null, was, again = false, background = false } = {}) {
+export async function rate(env, ctx, name, { address = null, player = null, was, again = false, background = false, wait = BACKGROUND } = {}) {
   await rating(env);
   const same = fold(name), now = Date.now();
   // By the id as well: a row written before the comparison changed may keep another "same".
@@ -119,7 +122,7 @@ export async function rate(env, ctx, name, { address = null, player = null, was,
     // A name nobody waits for (background: the tables, the page's minute ping) is never worth the cloud: the own model has
     // its time, and without its answer the list's word stands until a model is asked again (AGAIN).
     const said = used?.all >= ASK.all ? { rated: listed(name), by: "words" }
-      : background ? await classify({ AI: env.AI, OWN: ctx ? own(env, ctx, "later") : null }, name, { qwen: false, gemma: false, own: BACKGROUND, limit: BACKGROUND })
+      : background ? await classify({ AI: env.AI, OWN: ctx ? own(env, ctx, "later", wait) : null }, name, { qwen: false, gemma: false, own: wait, limit: wait })
         : await classify({ AI: env.AI, OWN: ctx ? own(env, ctx, "nick") : null }, name, { qwen: cloud && !(used?.qwen >= ASK.qwen), gemma: cloud });
     return await keep(said.rated, said.by);
   } finally { asking.delete(same); }

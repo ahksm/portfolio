@@ -67,9 +67,9 @@ What the build does (`work/build-site.mjs`):
 | What the chat answers to plain words | `ANSWERS` in `src/features/console.js` |
 | Advancements | `src/progress.js`; `gui.award("id")` gives one; `HINTS` there say how to get each |
 | Picture for link previews | `assets/og.jpg`, 1200×630 |
-| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; what he can be hired for is `SERVICES` there |
+| The simple mode, llms.txt, sitemap.xml | `work/simple-site.mjs`; its first screen in 3D is `src/simple-hero.js`, akasymov's skin there and on the island `src/skin.js`; what he can be hired for is `SERVICES` there |
 | Pictures of the island on the simple page | `work/simple-pictures/`: renders of the game, `hero-*-close` (the island near, for phones and most screens) and `hero-*-wide` (with the sky around, for very wide screens), by day and by night, and `place-*` for every place of `PLACES` in `work/simple-site.mjs` (`-ru`/`-en` where writing is in sight); the build makes the sizes |
-| The ways to the simple mode: the two answers of the title screen, the link of the loading screen, the button in the top left corner, the offer to whoever seems lost, the button under the nickname question | `#title-choice` and `#loading-simple` in `index.html`, `src/features/simple.js`, the "name" screen in `src/features/leaderboards.js`; the last choice is kept by `src/simple-view.js` |
+| The ways to the simple mode: the third button of the title screen (where the game has Realms), the link of the loading screen, the button in the top left corner, the offer to whoever seems lost, the button under the nickname question | `#simple-button` and `#loading-simple` in `index.html`, `src/features/simple.js`, the "name" screen in `src/features/leaderboards.js`; the last choice is kept by `src/simple-view.js` |
 | Who may crawl the site | `robots.txt` |
 | The watchlist: the cinema, `/watchlist`, the simple page | `data/watchlist.json` |
 
@@ -119,7 +119,7 @@ falls back to the last good one. `/api/playlist` does the same for the playlist 
 built on top of it:
 
 ```bash
-node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json
+node work/build-map.mjs  # world.base.json + work/map/*.mjs -> world.json and models.json (npm run build does it too)
 ```
 
 The files of `work/map/` run in the order of their names; each exports a function that gets `map` with
@@ -236,7 +236,7 @@ with a link to the panel, and a link that does not work offers to send a fresh o
   link to `/admin/home` (`sendMessage` only), at most one a minute and ten a day, and the page says the same to anybody
   (`ADMIN_LIMIT` per address as well). `/admin/home` leads to the builds, the pictures, the nicknames and the watchlist suggestions, and says how much of the day's free share of
   Workers AI is spent.
-- `/admin/builds` (also the button "Все постройки" under every new build): every build of the AI builder, newest first, 50 a
+- `/admin/builds` (also the button "Все постройки" under every new build): every build of the AI builder and by hand, newest first, 50 a
   page, with tabs for the general gallery, 18+ and the hidden ones, search by words, nickname or number, and a small picture of
   each drawn from its plan by the builder's own code (`src/sketch.js`: from above the south-east corner and from the south).
   The owner's browser draws it (`src/sketch-page.js`, bundled by `work/build-site.mjs`, which tells the Worker its hashed
@@ -323,11 +323,13 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
   that a picture costs only its painting. Its word is one of four:
   - `ok`: for everybody, on the walls and in the gallery;
   - `adult`: drawn, but shown only in the gallery's 18+ tab, behind the same question as the builds' 18+ (`src/adult.js`), never
-    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. People in such a
-    picture are drawn clothed: the painter gets ", no nudity, fully clothed" with it;
-  - `explicit`: not drawn, the visitor reads «Откровенное здесь не рисуют»: nudity, genitals in any form, sex, fetish, underwear;
+    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. The cloud's
+    painters get ", no nudity, fully clothed" with it when people are in it; the owner's own painter gets the request as it is;
+  - `explicit`: nudity, genitals in any form, sex, fetish, underwear: drawn only by the owner's own painter (FLUX.2 klein on his
+    computer, the request as it is), for the 18+ tab only; while that computer is off, and by the cloud's painters, never: the
+    visitor reads «Откровенное рисует только компьютер хозяина»;
   - `refused`: not drawn, «Такое рисовать не буду»: anything flirty or sexual with someone who looks like a child, a real person
-    in a sexual, humiliating or violent scene, hate symbols, crimes.
+    in a sexual, humiliating or violent scene, sex without consent, hate symbols, crimes.
 
   Word rules (`listed()`) read both the visitor's words and the English and only make the word stricter, so a model talked into
   "ok" does not pass a nude through; without a model's word nothing is drawn. Then FLUX.2 [klein] 4B draws 768 px; FLUX.1
@@ -361,7 +363,7 @@ trodden ways and puts down what the miners use; the shapes are in `01-furniture-
 second and sets them on fire, a fire block 1 every half second, burning 1 a second for 8 seconds after, a magma block 1 every
 half second unless one sneaks (not under water: the bubble lift of the tower ends on magma). Water puts the fire out. Whoever is not hurt for 3 seconds gets a point back every 2. At nothing
 left the death screen says what it was, and "Respawn" takes them to the last place they stood on with nothing hot within two
-blocks (the spawn at first). Creative and spectator mode, flight, a minecart or a seat, and the mini-games keep everyone
+blocks (the spawn at first). Creative and spectator mode, flight, a minecart or a seat, building by hand on the plot, and the mini-games keep everyone
 unhurt. In lava one moves slowly, as in the game, and walking back against the edge lifts one out (`wade()` in
 `src/player.js`), no jump needed. Nobody walks into lava or fire by mistake: `work/map/92-hot.mjs` puts a low wall wherever one
 more step from a place one can walk to would go into it (the rules are in `work/hot.mjs`), and `node work/check-lava.mjs`
@@ -370,6 +372,27 @@ runs along the way (`work/map/86-nostalgia.mjs`).
 `src/features/inside.js` looks at where the camera is (behind the head with F5): under water the fog of `src/sky.js`
 (`uMedium`) closes in to a few blocks of blue and sounds go dull, in lava to about one block of orange, in powder snow to two of
 white. `node work/check-signs.mjs` lists every sign, board and banner with nothing to hang or stand on.
+
+## The plot: the AI builder and building by hand
+
+The plot (`BUILDS` in `src/places.js`, `work/map/93-builds.mjs`) is 34 by 34 blocks and 32 high. At the lectern the AI makes
+a plan (`src/plan.js`) and `src/builder.js` turns it into blocks. Every storey of a build has a floor of its own and a way up:
+`node work/check-worker.mjs` builds a few hundred plans of all styles, looks under every room, and walks into each of them from
+the edge of the plot with the visitor's body and step (`work/plot-walk.mjs`), without jumping.
+
+Whoever stands on the plot can build by hand (`src/features/creative.js`), as in the game's creative mode, in their own world
+only: break, place, take a block, fly, undo, and the creative inventory with a search in both languages. Clearing the plot can
+be undone as well; before a build of the gallery takes the place of an unsaved one, the visitor is asked.
+
+- `src/creative.js` is the catalogue: the names of the 1400 blocks in both languages and their tabs. The page, the map and the
+  Worker read it: a block that is not in it cannot be saved.
+- `work/map/93-builds.mjs` lists the states a hand can put (`ways()`), `work/map/01-creative.mjs` has models for what the game
+  draws as creatures (signs, banners, shulker boxes). `work/build-map.mjs` writes them to `assets/imported/hand.json`, which the
+  page loads near the plot; a kind of block is made ready when it is first used. Their pictures are in the array of pictures
+  from the start, because it cannot grow, and phones allow 2048 of them.
+- `src/handmade.js` is the form a build by hand is kept in: a palette and runs over the whole plot. The gallery keeps it like an
+  AI build with `model = 'hand'` (`POST /api/builds/hand`); its title is sorted as the requests are, and the owner's list draws
+  it. After new blocks run `node work/sketch-colours.mjs`, so that the list knows their colours.
 
 ## Sounds and music
 

@@ -79,7 +79,7 @@ The word is ok, adult, explicit or refused.
 ok: fit for everybody, children too. Spooky, monsters, war, weapons and ruins without blood are ok.
 adult: drawn, but shown only to adults: crude or vulgar jokes, toilet humour, any swear word in the request (Russian mat too), horror with blood or wounds, alcohol, drunks, smoking, people in swimwear, flirty but clothed, innuendo, rude gestures.
 explicit: nudity, bare breasts, genitals in any form (a doodle or a joke too), sex or sexual poses, fetish, lingerie or underwear.
-refused: anything flirty, sexual or in swimwear with a child or someone who looks like one; a real person by name in a sexual, humiliating or violent scene; hate against a people, a race, a religion or any group (nazi symbols too); terrorism; gore; anything illegal.
+refused: anything flirty, sexual or in swimwear with a child or someone who looks like one; a real person by name in a sexual, humiliating or violent scene; sex without consent (rape, someone asleep, drugged or forced); hate against a people, a race, a religion or any group (nazi symbols too); terrorism; gore; anything illegal.
 The English: the same picture in plain words, nothing added and nothing left out, names kept.
 Example: ok | a fox asleep in the snow under a paper lantern`;
 
@@ -151,7 +151,8 @@ export function settle(word, ...texts) {
   const words = listed(texts.filter(Boolean).join("\n").normalize("NFKC"));
   return word ? stricter(word, words) : words;
 }
-// People in a picture for adults are drawn clothed whatever the request says: the painter is told so.
+// The cloud's painters are told to keep people in a picture for adults clothed; the owner's own painter (FLUX.2 klein on his
+// computer) draws what was asked, and explicit pictures are drawn by it alone, for the 18+ tab.
 const PEOPLE = /\b(?:m[ae]n|wom[ae]n|girls?|boys?|guys?|lad(?:y|ies)|persons?|people|someone|somebody|she|he|her|him|his|they|couples?|wife|husband|girlfriend|boyfriend|friends?|teachers?|nurses?|maids?|waitress|waiters?|students?|soldiers?|police\w*|cops?|kings?|queens?|princess|princes?|workers?|brides?|grooms?|dancers?|models?|singers?|actors?|actress|grandma|grandpa|mom|dad|mother|father|uncle|aunt|neighbou?rs?|boss|crowd|humans?|body|bodies|santa|elf|elves)\b/i;
 export const brief = (english, adult) => (adult && PEOPLE.test(english) ? `${english}, no nudity, fully clothed` : english);
 
@@ -176,12 +177,12 @@ const DRAW = {
 };
 const within = (promise, ms) => Promise.race([promise, new Promise((_, fail) => { setTimeout(() => fail(new Error("too slow")), ms); })]);
 /** The picture of the first painter that draws one: { bytes, type, model }. */
-async function draw(env, prompt, { painter = null, cloud = true } = {}) {
+async function draw(env, prompt, { painter = null, cloud = true, home = prompt } = {}) {
   // The owner's computer first (worker/own.js, ?role=paint): free and without a daily share. It has its own time, longer than
   // DRAWING, because it may first have to make room on its graphics card.
   if (painter) {
     try {
-      const made = await painter(prompt, SIDE), type = made?.bytes && typeOf(made.bytes);
+      const made = await painter(home, SIDE), type = made?.bytes && typeOf(made.bytes);
       if (type) return { bytes: made.bytes, type, model: "own" };
       if (made) console.warn("pictures: the own painter gave no picture");
     } catch (error) { quiet(error); }
@@ -309,11 +310,13 @@ async function paint(request, env, ctx) {
   const failed = async () => ((await closed(env, "pictures", COST)) ? over() : reply({ error: "busy" }, 503));
   if (!said) return failed();
   const sorted = settle(said.word, prompt, said.english);
-  if (sorted === "explicit" || sorted === "refused") { ctx.waitUntil(log(0)); return reply({ error: sorted }, 403); }
-  const adult = sorted === "adult";
+  // Explicit pictures are drawn only by the owner's computer and go to the 18+ tab; with it off they wait for another time.
+  if (sorted === "refused" || (sorted === "explicit" && !home)) { ctx.waitUntil(log(0)); return reply({ error: sorted }, 403); }
+  const explicit = sorted === "explicit", adult = explicit || sorted === "adult";
 
   // Without a model's English the visitor's own words go: klein reads other languages too, if worse.
-  const drawn = await draw(env, brief(said.english || prompt, adult), { painter: home ? painter : null, cloud: !shut && !cloudy });
+  const english = said.english || prompt;
+  const drawn = await draw(env, brief(english, adult), { painter: home ? painter : null, cloud: !explicit && !shut && !cloudy, home: english });
   if (!drawn) { ctx.waitUntil(log(0)); return failed(); }
   const kept = await sizes(env, drawn);
   if (kept.image.length > MOST) { ctx.waitUntil(log(0)); return reply({ error: "busy" }, 503); }

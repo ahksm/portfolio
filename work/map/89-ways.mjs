@@ -282,6 +282,19 @@ export function clear(map) {
   if (wrong.length) throw new Error(`${wrong.length} things stand on the ways:\n  ${wrong.join("\n  ")}`);
 }
 
+// What fell from a cherry on the snow: three ways of lying, on snow of two depths (as src/world.js lays it). The catalogue of
+// the plot (src/creative.js) has one of them too.
+const FALLEN = {
+  a: [[2, 3, "pink"], [6.4, 1.6, "pale"], [11, 6.4, "pink"], [4.6, 12, "pink"]],
+  b: [[12.4, 2.6, "pink"], [3.6, 7, "pink"], [8.6, 9.4, "pale"], [13, 13.2, "pink"], [6.2, 14, "pink"]],
+  c: [[7.4, 4, "pink"], [2.6, 11.4, "pale"], [10.6, 12, "pink"]]
+};
+function petals(map) {
+  for (const [suffix, y] of [["", 2], ["_deep", 4]]) for (const [kind, list] of Object.entries(FALLEN)) map.define(`ny_petals_${kind}${suffix}_carpet`, {
+    textures: { snow: "block/snow", pink: "block/pink_concrete_powder", pale: "block/white_wool" }, elements: [box([0, 0, 0], [16, y, 16], "snow"), ...list.map(([x, z, t]) => box([x, y, z], [x + 1.4, y + 0.3, z + 1.2], t))]
+  });
+}
+
 // Half a slab: the picture of smooth stone has a joint on all its four sides, and here the one towards the other half is left
 // out, so that two blocks are one long stone. The game has no such block; these four are made of its own picture. A step has the
 // same stone on top and the stone of the kerb in front.
@@ -302,6 +315,7 @@ function models(map) {
   map.define("kerb_stairs", { ...wall, elements: [box([0, 0, 0], [16, 6, 16], "brick"), box([0, 6, 0], [16, 8, 16], "stone"), box([0, 8, 8], [16, 14, 16], "brick"), box([0, 14, 8], [16, 16, 16], "stone")] });
   map.define("way_field", { textures: { stone: `block/${KERB}`, earth: "block/farmland_moist" }, elements: [{ from: [0, 0, 0], to: [16, 15, 16], faces: { ...sides, up: { texture: "#earth" } } }] });
   shrine(map);
+  petals(map);
 }
 
 // ---- The lanterns ----

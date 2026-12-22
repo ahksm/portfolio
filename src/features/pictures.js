@@ -26,7 +26,7 @@ const TEXT = {
   developing: { en: "The picture is developing…", ru: "Картина проявляется…" },
   ready: { en: "Ready, it's on the wall. Click it to take a closer look.", ru: "Готово, картина на стене. Нажмите на неё, чтобы рассмотреть." },
   readyTouch: { en: "Ready, it's on the wall. Tap it to take a closer look.", ru: "Готово, картина на стене. Коснитесь её, чтобы рассмотреть." },
-  explicit: { en: "Nothing explicit is drawn here. Try something else.", ru: "Откровенное здесь не рисуют. Попробуйте что-нибудь другое." },
+  explicit: { en: "Explicit pictures are drawn only on the owner's computer, and it is off now. Try later or ask for something else.", ru: "Откровенное рисует только компьютер хозяина, а он сейчас выключен. Попробуйте позже или попросите другое." },
   refused: { en: "I won't draw that.", ru: "Такое рисовать не буду." },
   slow: { en: "Too many requests, wait a minute.", ru: "Слишком часто, подождите минуту." },
   // until: when the share comes back (00:00 UTC), said in the visitor's own time; mine: the visitor's own share, not everybody's.

@@ -38,7 +38,9 @@ async function made(path) {
   const island = (name) => `/work/simple-pictures/${CUTS[name]?.from ?? name}.webp`;
   const tex = (path) => `/assets/minecraft/textures/${path}.png`;
   const face = (name) => `/assets/fonts/${name}.woff2`;
-  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", face, tex, picture, island, resume: "/assets/portfolio/resume.pdf" })[path];
+  // The 3D first screen straight from src/, with three.js from node_modules (the build bundles them into one file).
+  const hero = { src: "/src/simple-hero.js", map: { three: "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } };
+  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", face, tex, picture, island, resume: "/assets/portfolio/resume.pdf", hero })[path];
 }
 
 createServer((request, response) => {

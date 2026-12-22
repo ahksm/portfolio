@@ -50,14 +50,14 @@ export default {
       ready: Promise.all(cards.slice(0, 4).map(({ card }) => card.loaded)),
       enter() { target = 1; setTimeout(bringHouses, stage.first ? 900 : 200); },
       leave() { target = 0; },
-      size() { hush.over([stage.strip]); },
+      size() { hush.over([stage.strip, stage.list]); },
       get current() { return ((Math.round(stage.turn.aim - 0.12) % count) + count) % count; },
       frame(dt) {
         shown += Math.max(-dt * 2.6, Math.min(dt * 1.15, target - shown));
         cards.forEach((one, i) => { one.card.uniforms.uShow.value = Math.max(0, Math.min(1, shown * 1.9 - 0.9 * ((i * 7) % count) / count)); one.grow = one.card.uniforms.uShow.value > 0.01 ? 1 : 0; });
         for (const one of helix.things) {
           one.lift += ((one === stage.hover ? 1 : 0) - one.lift) * (1 - Math.exp(-dt * 9));
-          if (one.kind === "house") { one.born = Math.min(1, one.born + dt * 1.3); one.mesh.material.uniforms.uGone.value = 1 - Math.min(one.born, shown); one.grow = Math.min(one.born, shown) > 0.02 ? 1 : 0; }
+          if (one.kind === "house") { one.born = Math.min(1, one.born + dt * 1.3); one.grow = Math.min(one.born, shown) > 0.02 ? 1 : 0; }
         }
       },
       // Puts everything where it belongs, in this world or in the other one (for the little window).
@@ -66,17 +66,19 @@ export default {
         for (const one of helix.things) {
           if (one.kind === "card") {
             const { uFar, uPaper, uNegative, uLift, uDim } = one.card.uniforms;
-            uDim.value = 0.78 * hush.of(one.mesh, 0.72 * view.cardScale, { high: 0.5 * view.cardScale, flat: true }) * (1 - one.lift); uFar.value = one.far; uPaper.value = palette.paper; uNegative.value = palette.negative * (1 - one.lift * 0.9); uLift.value = one.lift;
+            uDim.value = (0.78 + 0.17 * palette.night) * hush.of(one.mesh, 0.72 * view.cardScale, { high: 0.5 * view.cardScale, flat: true }) * (1 - one.lift); uFar.value = one.far; uPaper.value = palette.paper; uNegative.value = palette.negative * (1 - one.lift * 0.9); uLift.value = one.lift;
           } else {
-            const u = one.mesh.material.uniforms;
+            const u = one.mesh.material.uniforms, { x, y, z } = one.mesh.position;
+            // Before it would pass in front of his hat it crumbles, block by block, and is whole again at the other end.
+            u.uGone.value = Math.max(1 - Math.min(one.born, shown), 1.05 * (1 - zero) * smooth(z / 0.5) * smooth((1.5 - Math.abs(x)) / 0.5) * smooth((y / view.tall - 0.25) / 0.12));
             // At the upper edge a house sinks into the snow before it is torn, or it would leave a brown smear there.
-            u.uFar.value = Math.max(one.far * 0.4, 0.86 * smooth((one.mesh.position.y / view.tall - 0.24) / 0.16), 0.86 * hush.of(one.mesh, view.house * 0.42) * (1 - one.lift)); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light); u.uNight.value = palette.night;
+            u.uFar.value = Math.max(one.far * 0.4, 0.86 * smooth((y / view.tall - 0.24) / 0.16), (0.86 + 0.1 * palette.night) * hush.of(one.mesh, view.house * 0.42) * (1 - one.lift)); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light); u.uNight.value = palette.night;
           }
         }
       },
       // The three cards that throw the most colour on him.
       glows: () => cards.map((one) => ({ at: one.mesh.position, colour: one.card.glow, power: one.mesh.visible ? Math.max(0, one.mesh.position.z / view.radius + 0.35) * Math.max(0, 1 - Math.abs(one.mesh.position.y) / 2.6) * one.card.uniforms.uShow.value : 0 })),
-      targets: () => helix.things.filter((one) => one.mesh.visible && one.grow > 0.5),
+      targets: () => helix.things.filter((one) => one.mesh.visible && one.grow > 0.5 && !(one.kind === "house" && one.mesh.material.uniforms.uGone.value > 0.5)),
       hint: (one) => (one.kind === "house" && one.project.house ? { text: `${one.project.title} · ${say.house}`, pixel: true } : { text: `${say.open}: ${one.project.title}` }),
       tap(one) { stage.open(one.project.slug); },
       go(place) { stage.input.bring(place, count); },

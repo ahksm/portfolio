@@ -1,7 +1,8 @@
 // The gallery of the Montix house (src/features/pictures.js): a visitor writes what to draw, a model of Workers AI draws it, and
 // the picture hangs on the walls of the house and in the gallery for everybody, or only in its 18+ tab.
-//   POST /api/pictures { prompt, lang, visit?, key? }  -> { id, prompt, english, nick, created, likes, adult? }; adult: drawn, shown only
-//                                                        in the 18+ tab, never on the walls. 403 { error: "explicit" | "refused" }
+//   POST /api/pictures { prompt, lang, visit?, key?, adult? }  -> { id, prompt, english, nick, created, likes, adult? }; adult: drawn, shown only
+//                                                        in the 18+ tab, never on the walls. 403 { error: "explicit" | "refused" | "age" }; age:
+//                                                        for adults, and the page did not send adult: true ("I am 18 or older")
 //                                                        (nothing sexual or naked is drawn here at all), 429 { error: "slow" | "hour" },
 //                                                        429 { error: "today", until, mine? } when today's pictures are used up: the
 //                                                        visitor's own share (mine) or the free share of Workers AI (worker/budget.js);
@@ -313,6 +314,8 @@ async function paint(request, env, ctx) {
   // Explicit pictures are drawn only by the owner's computer and go to the 18+ tab; with it off they wait for another time.
   if (sorted === "refused" || (sorted === "explicit" && !home)) { ctx.waitUntil(log(0)); return reply({ error: sorted }, 403); }
   const explicit = sorted === "explicit", adult = explicit || sorted === "adult";
+  // Nothing for adults is drawn for whoever has not said they are 18 or older (src/adult.js): the page asks and sends it again.
+  if (adult && asked.adult !== true) { ctx.waitUntil(log(0)); return reply({ error: "age" }, 403); }
 
   // Without a model's English the visitor's own words go: klein reads other languages too, if worse.
   const english = said.english || prompt;

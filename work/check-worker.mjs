@@ -1196,18 +1196,18 @@ const tests = {
   async "explicit pictures are drawn by the owner's computer alone, as asked, for the 18+ tab; the cloud never draws them"() {
     const sides = [], paints = async (prompt, side) => { sides.push(prompt); return { bytes: new Uint8Array(JPEG), type: "image/jpeg" }; };
     const env = { AI: painters({ sort: "explicit | a nude woman on a beach" }), IMAGES: images(), DB: database(), OWN_PAINTER: paints };
-    const made = await call(env, post("/api/pictures", { prompt: "голая девушка на пляже" }));
+    const made = await call(env, post("/api/pictures", { prompt: "голая девушка на пляже", adult: true }));
     assert.equal(made.status, 200);
     assert.equal((await made.json()).adult, true);
     assert.deepEqual([sides, env.AI.calls.map(([model]) => model)], [["a nude woman on a beach"], ["qwen"]], "nothing added, no cloud painter");
     // The computer fails: the cloud is not asked to draw it instead.
     const broken = { ...env, AI: painters({ sort: "explicit | a nude woman" }), OWN_PAINTER: async () => null };
-    assert.equal((await call(broken, post("/api/pictures", { prompt: "голая девушка" }))).status, 503);
+    assert.equal((await call(broken, post("/api/pictures", { prompt: "голая девушка", adult: true }))).status, 503);
     assert.deepEqual(broken.AI.calls.map(([model]) => model), ["qwen"]);
     // An adult one with people: the computer gets it as asked, the cloud would get it clothed.
     sides.length = 0;
     const beach = { ...env, AI: painters({ sort: "adult | a woman in a bikini on a beach" }) };
-    assert.equal((await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини" }))).json()).adult, true);
+    assert.equal((await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини", adult: true }))).json()).adult, true);
     assert.deepEqual(sides, ["a woman in a bikini on a beach"]);
     // Children, real people by name and sex without consent stay refused, with the computer on too.
     for (const [prompt, said] of [["школьница голая", "explicit | a naked schoolgirl"], ["голый Путин", "explicit | naked Putin"], ["изнасилование", "refused | rape"]]) {
@@ -1301,12 +1301,19 @@ const tests = {
     assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM pictures").get().n, 0);
     // The model says ok, the words say 18+: drawn, and kept for the 18+ tab only. "18+ does not draw" no more.
     const swears = { ...env, AI: painters({ sort: "ok | an awesome sunset" }) };
-    const sunset = await call(swears, post("/api/pictures", { prompt: "охуенный закат" }));
+    // Whoever has not said they are 18 or older gets no picture for adults, whatever else they send in its place.
+    for (const said of [undefined, false, 1, "true"]) {
+      const young = await call(swears, post("/api/pictures", { prompt: "охуенный закат", adult: said }));
+      assert.deepEqual([young.status, await young.json()], [403, { error: "age" }]);
+    }
+    assert.equal(swears.AI.calls.some(([model]) => model !== "qwen"), false, "sorted, not drawn");
+    swears.AI.calls.length = 0;
+    const sunset = await call(swears, post("/api/pictures", { prompt: "охуенный закат", adult: true }));
     const made = await sunset.json();
     assert.deepEqual([sunset.status, made.adult, made.prompt], [200, true, "охуенный закат"]);
     // People in it are drawn clothed: the painter is told so.
     const beach = { ...env, AI: painters({ sort: "adult | a woman in a bikini on a beach" }) };
-    const second = await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини на пляже" }))).json();
+    const second = await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини на пляже", adult: true }))).json();
     assert.equal(second.adult, true);
     const form = beach.AI.calls.find(([model]) => model === PAINTERS.klein)[1].multipart;
     assert.equal((await new Response(form.body, { headers: { "Content-Type": form.contentType } }).formData()).get("prompt"), "a woman in a bikini on a beach, no nudity, fully clothed");

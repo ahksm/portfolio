@@ -374,7 +374,8 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
   - `ok`: for everybody, on the walls and in the gallery;
   - `adult`: drawn, but shown only in the gallery's 18+ tab, behind the same question as the builds' 18+ (`src/adult.js`), never
     on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. The cloud's
-    painters get ", no nudity, fully clothed" with it when people are in it; the owner's own painter gets the request as it is;
+    painters get ", no nudity, fully clothed" with it when people are in it; the owner's own painter gets the request as it is. Asked for by a page
+    that has not said "I am 18 or older" it is not drawn: 403 `age`, the page puts the question and sends the request again;
   - `explicit`: nudity, genitals in any form, sex, fetish, underwear: drawn only by the owner's own painter (FLUX.2 klein on his
     computer, the request as it is), for the 18+ tab only; while that computer is off, and by the cloud's painters, never: the
     visitor reads «Откровенное рисует только компьютер хозяина»;

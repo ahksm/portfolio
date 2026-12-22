@@ -28,6 +28,7 @@ const TEXT = {
   readyTouch: { en: "Ready, it's on the wall. Tap it to take a closer look.", ru: "Готово, картина на стене. Коснитесь её, чтобы рассмотреть." },
   explicit: { en: "Explicit pictures are drawn only on the owner's computer, and it is off now. Try later or ask for something else.", ru: "Откровенное рисует только компьютер хозяина, а он сейчас выключен. Попробуйте позже или попросите другое." },
   refused: { en: "I won't draw that.", ru: "Такое рисовать не буду." },
+  age: { en: "This picture is for adults. Say that you are 18 or older, and the AI will draw it.", ru: "Эта картина для взрослых. Подтвердите, что вам есть 18, и ИИ её нарисует." },
   slow: { en: "Too many requests, wait a minute.", ru: "Слишком часто, подождите минуту." },
   // until: when the share comes back (00:00 UTC), said in the visitor's own time; mine: the visitor's own share, not everybody's.
   today: {
@@ -265,7 +266,7 @@ export function pictures(game) {
     dress();
     gui.actionBar(pick(TEXT.developing));
     const sparkle = window.setInterval(() => particles.burst("rune", [PICTURES.lectern[0], PICTURES.lectern[1] + 1.2, PICTURES.lectern[2]], { count: 8, spread: 0.5 }), 600);
-    const answer = await call("/api/pictures", { prompt, lang: settings.lang, visit: game.talk?.visit ?? null, key: who.key || undefined }, 70000);
+    const answer = await call("/api/pictures", { prompt, lang: settings.lang, visit: game.talk?.visit ?? null, key: who.key || undefined, adult: adult() || undefined }, 70000);
     window.clearInterval(sparkle);
     state.busy = false;
     const error = answer?.data?.error;
@@ -275,8 +276,9 @@ export function pictures(game) {
       // Until the share comes back the lectern says so at once, instead of letting the visitor write a request for nothing.
       if (answer?.status === 429 && error === "today" && Number.isFinite(answer.data.until)) state.closed = { until: answer.data.until, mine: Boolean(answer.data.mine) };
       say(answer?.status === 429 && error === "today" ? pick(TEXT.today)(clock(answer.data.until), answer.data.mine)
-        : pick(answer?.status === 403 ? (error === "explicit" ? TEXT.explicit : TEXT.refused) : answer?.status === 429 ? (TEXT[error] ?? TEXT.slow) : answer ? TEXT.busy : TEXT.offline), "red");
+        : pick(answer?.status === 403 ? (error === "explicit" ? TEXT.explicit : error === "age" ? TEXT.age : TEXT.refused) : answer?.status === 429 ? (TEXT[error] ?? TEXT.slow) : answer ? TEXT.busy : TEXT.offline), "red");
       dress();
+      if (error === "age" && !adult() && !gui.screen) gui.askAdult(() => draw(prompt));
       return;
     }
     // One for adults: never on the wall. It is shown to the one who asked for it, after the question if this browser has not

@@ -17,7 +17,7 @@
 //                                                       names begin with "way_", by that the page and the checks know them for ground
 //   export const shape = (cell) => true                 false gives a block of the outer row back to the snow, for an uneven edge.
 //                                                       Never where the way would be less than two blocks wide, at a step or a door
-//   export default (tools) => ({ ground, beside, lamp, dress })
+//   export default (tools) => ({ ground, beside, foot, lamp, dress })
 //     ground(cell)  what one walks on: a state, or { state, over }. over: a layer or two of snow (outer row only), petals, a
 //                   carpet, a mat (trapdoor), a slab. A step (cell.step) has to be stairs that climb that way; where no other step
 //                   comes after it (cell.flight "top" or "only") a slab will do.
@@ -25,6 +25,7 @@
 //                   part of its shape, and from one block to the next it goes up by half a block at most.
 //     beside(spot)  the ground beside a way: nothing (flat snow), a state that stands on the snow, or { ground, over }; over is
 //                   one state or a list from below upwards, null for bare ground. No more than spot.most blocks high.
+//     foot(spot)    the ground under a thing that somebody else has put beside a way (spot.block): nothing (snow) or a state
 //     lamp({ x, y, z, tall, spot })  the blocks of a light at a place of LAMPS, from below upwards
 //     dress({ put })                 what goes over more than one block, after all the rest: put(x, y, z, state)
 //
@@ -113,7 +114,7 @@ function lay(map) {
 
   const cellsOf = [...paved.values()];
   const tools = { cells: cellsOf, spots: spotsOf, cell: (x, z) => paved.get(key(x, z)) ?? null, spot: (x, z) => sides.get(key(x, z)) ?? null, name: (x, y, z) => there(map, x, y, z), patches };
-  const { ground, beside: dressing = () => null, lamp = ({ tall }) => [...(tall ? ["chiseled_stone_bricks"] : []), "andesite_wall", "toro_head"], dress } = style.default(tools);
+  const { ground, beside: dressing = () => null, foot, lamp = ({ tall }) => [...(tall ? ["chiseled_stone_bricks"] : []), "andesite_wall", "toro_head"], dress } = style.default(tools);
 
   // ---- The ways ----
   for (const c of cellsOf) {
@@ -152,7 +153,8 @@ function lay(map) {
   // ---- What stands beside them ----
   let things = 0;
   for (const s of spotsOf) {
-    if (s.what === "thing" || own.has(key(s.x, s.z))) continue;
+    if (own.has(key(s.x, s.z))) continue;
+    if (s.what === "thing") { const under = foot?.(s); if (under) put(s.x, s.y, s.z, under, false); continue; }
     const said = dressing(s), { ground: under = "snow_block", over = "snow[layers=1]" } = said == null ? {} : typeof said === "string" || Array.isArray(said) ? { over: said } : said;
     const list = over === null ? [] : [over].flat(), high = list.length === 1 && LOW.test(list[0]) ? 0 : list.length;
     if (high > s.most) { wrong.push(`${list.join(" + ")} at ${s.x}, ${s.y + 1}, ${s.z} beside "${s.way}": ${s.most ? `${s.most} high at most` : "only low snow"} (${s.why})`); continue; }

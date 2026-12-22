@@ -1,33 +1,67 @@
-// Style 1: the street of a snowy hot-spring town. Rough cobble, quiet and gray, with clusters of andesite, moss along the walls
-// and a little gravel at the edge; no kerb. The edge is made by the snow, which lies in heaps of different heights and comes over
-// the outer row here and there, and by low stone posts between the lights.
+// Style 1: the street of a snowy hot-spring town, after the town of @otakenobori. Rough cobble, quiet and gray, with moss where it
+// is damp and clusters of andesite; no kerb. The street is swept, the snow comes back over its edge in soft bays and lies in low
+// drifts beside it. What says "somebody made this" are the stairs of cut stone between rough cheeks, with a post at each end, the
+// mats before the doors, the low posts with a cap of snow or a lantern, and red lamps on dark posts along the main street. The
+// garden walks have the banks of style 4.
+import { LAMPS } from "./plan.mjs";
+import { bank, held, layers, shore, shores } from "./snow.mjs";
+
 export const name = "snowy onsen street";
 export const round = { inner: 1, outer: 0 };
 export const wall = "cobblestone";
 export const porch = "stone_bricks";
 
-export default function onsen({ patches }) {
-  const stone = patches({ cobblestone: 62, andesite: 18, mossy_cobblestone: 12, gravel: 8 }, { salt: 1, only: {
-    mossy_cobblestone: ({ near }) => near.wall < 2 || near.water < 2 || near.tree < 2, gravel: ({ edge, step, near }) => edge < 3 && !step && near.door > 2
+const SIDES = ["down", "up", "north", "south", "west", "east"];
+const box = (from, to, texture) => ({ from, to, faces: Object.fromEntries(SIDES.map((side) => [side, { texture: `#${texture}` }])) });
+export const models = (define) => {
+  shores(define);
+  // A low post with a cap of snow, one block high with it: for the many places where nothing higher may stand.
+  define("way_post", { textures: { stone: "block/andesite", snow: "block/snow" }, elements: [box([5, 0, 5], [11, 11, 11], "stone"), box([4.4, 11, 4.4], [11.6, 13, 11.6], "snow")] });
+};
+const POST = "way_post[warm=true]"; // it has its snow already
+
+export default function onsen(tools) {
+  const stone = tools.patches({ cobblestone: 62, mossy_cobblestone: 16, andesite: 16, gravel: 6 }, { salt: 1, only: {
+    mossy_cobblestone: ({ near, kind, edge }) => near.wall < 3 || near.water < 3 || near.tree < 3 || (kind !== "main" && edge === 1), gravel: ({ edge, step, near }) => edge < 3 && !step && near.door > 2
   } });
-  // Snow blown over the outer row, in strips and never before a door or where ways meet.
-  const drift = ({ edge, step, crossing, near, noise }) => (edge === 1 && !step && !crossing && near.door > 2 && noise(4, 7) > 0.6 ? 1 + (noise(4, 7) > 0.72) : 0);
+  const over = shore(tools, (here, there) => (there === null ? (here - 0.4) * 8 : (here - there) * 6 + 0.7), { size: 4, salt: 32 }), cheek = held(tools);
+  const lit = ({ x, z }) => LAMPS.some(({ at }) => Math.max(Math.abs(at[0] - x), Math.abs(at[2] - z)) < 5);
+  // Low posts along a way, three blocks apart, with room to walk out between them; every second one has a lantern.
+  const post = (spot) => {
+    const { stretch: s, most } = spot; if (!s || s.long < 5) return null;
+    const i = s.at - (((s.long - 1) % 3) >> 1);
+    return i % 3 ? null : i % 6 === 3 && most > 1 && !lit(spot) ? ["andesite_wall", "lantern"] : POST;
+  };
 
   return {
     ground(cell) {
-      if (cell.step) return `${stone(cell) === "andesite" ? "andesite" : "cobblestone"}_stairs[facing=${cell.step}]`;
-      if (cell.near.door === 1 && cell.kind !== "garden") return "stone_bricks"; // the threshold of a house, a bridge, a gate
-      const layers = drift(cell);
-      return { state: stone(cell), over: layers ? `snow[layers=${layers}]` : null };
+      if (cell.step) return `stone_brick_stairs[facing=${cell.step}]`; // cut stone, so that a flight stands out from its rough cheeks
+      if (cell.near.door === 1 && cell.kind !== "garden") { // the threshold of a house, a bridge, a gate; before a door lies a mat
+        const mat = /^door of/.test(cell.way) && Object.values(cell.next).some(({ what }) => what === "floor");
+        return { state: "stone_bricks", over: mat ? "dark_oak_trapdoor[half=bottom]" : null };
+      }
+      return { state: stone(cell), over: over(cell) };
     },
 
     beside(spot) {
-      const { far, near, most, run, along, noise, chance, inner, side, step } = spot;
-      if (far === 1 && most > 1 && run && side && !step && (along + (/north|west/.test(side) ? 0 : 6)) % 12 === 0) return ["cobblestone_wall", "snow[layers=1]"];
+      const { far, near, most, kind, along, run, noise, chance, inner, step, flight } = spot, ground = cheek(spot) ? "cobblestone" : "snow_block";
+      if (far === 1 && step && most && (flight !== "only" ? flight !== "middle" : along % 4 === 2)) return { ground, over: POST };
+      if (step) return { ground, over: layers(1) };
+      if (kind === "garden") return { ground, over: layers(bank(spot, { top: [2, 6] })) };
+      const p = post(spot); if (p) return { ground, over: p };
+      // Wood for the winter and a barrel against a wall of a side lane, berries in the open.
+      if (kind === "lane" && near.wall === 1 && near.door > 3 && most > 0 && noise(2.5, 21) > 0.72) return chance(4) < 0.3 ? "barrel[facing=up]" : `spruce_log[axis=${run === "x" ? "z" : "x"}]`;
       if (far === 2 && most > 0 && noise(3, 11) > 0.68 && chance(3) < 0.6) return "sweet_berry_bush[age=3]";
-      // One or two layers at the stone, three or four behind it, a heap in a corner and against a wall.
-      const high = (far === 1 ? 1 : 2) + Math.round(noise(3, 5) * 2) + (inner ? 1 : 0) + (near.wall === 1 ? 2 : 0);
-      return `snow[layers=${Math.max(1, Math.min(high, most ? 6 : near.wall === 1 ? 3 : 2))}]`;
+      // One soft field of drifts for all of it, lower at the stone, a heap in a corner and under a roof.
+      const high = 1 + noise(4.5, 5) * 2.6 - (far === 1 ? 1.2 : 0) + (inner ? 1 : 0) + (near.wall === 1 ? 1.4 : 0);
+      return { ground, over: layers(Math.min(high, most ? 6 : near.wall === 1 ? 3 : 2)) };
+    },
+
+    foot: (spot) => (cheek(spot) ? "cobblestone" : null),
+    // Red lamps on dark posts on the main street, a lantern on a low post everywhere else.
+    lamp: ({ tall }) => (tall ? ["dark_oak_fence", "dark_oak_fence", "dark_oak_fence", "shroomlight", "mangrove_slab"] : ["andesite_wall", "lantern"]),
+    dress({ put }) {
+      for (const { at: [x, y, z], tall } of LAMPS) if (tall) for (const [side, a, b] of [["north", 0, -1], ["south", 0, 1], ["west", -1, 0], ["east", 1, 0]]) put(x + a, y + 3, z + b, `mangrove_trapdoor[facing=${side},open=true]`);
     }
   };
 }

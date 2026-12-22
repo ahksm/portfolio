@@ -28,9 +28,13 @@ function grotto(map) {
   const spur = (x, y, z) => { const d = hypot(x - X, z - Z), b = soft(x, y, z) * 0.7; return y > LAKE + 5 ? d < 3.1 + b + min(1.6, max(0, 13 - y) * 0.4) : d < min(5.1, 3 + (y - FOOT + 3) * 0.7) + b; };
   const deep = blend({ deepslate: 5, cobbled_deepslate: 3, tuff: 1 }, 3), high = blend({ stone: 6, andesite: 2, tuff: 1, cobblestone: 1 }, 5);
   const rock = (x, y, z) => (y + chance(x, y, z, 7) * 4 < 16 ? deep : high)(x, y, z);
+  // The way to the lake cuts through the shell of the island beyond the spur: two blocks of rock on the side of the open air there,
+  // or one looks out of the cave into the sky, and all that grows in the cave (89-grotto.mjs) grows out over the whole island.
+  const air = openAir(map), lane = (x, y, z) => { for (let a = -2; a <= 2; a += 1) for (let b = -2; b <= 2; b += 1) for (let c = -2; c <= 2; c += 1) if (hypot(a, b, c) < 2.5 && room(x + a, y + b, z + c)) return true; return false; };
   let put = 0;
-  for (let y = 0; y <= 27; y += 1) for (let x = X - 7; x <= X + 7; x += 1) for (let z = Z - 7; z <= Z + 7; z += 1) {
-    if (map.name(x, y, z) || room(x, y, z) || !spur(x, y, z) || inside(map, x, y, z)) continue;
+  for (let y = 0; y <= 27; y += 1) for (let x = X - 7; x <= X + 9; x += 1) for (let z = Z - 7; z <= Z + 7; z += 1) {
+    if (map.name(x, y, z) || room(x, y, z)) continue;
+    if (air.has(`${x},${y},${z}`) ? !spur(x, y, z) && !lane(x, y, z) : x > X + 7 || !spur(x, y, z) || inside(map, x, y, z)) continue;
     map.set(x, y, z, rock(x, y, z)); put += 1;
   }
   const floor = blend({ clay: 3, moss_block: 1, gravel: 1 }, 9);
@@ -54,6 +58,17 @@ function grotto(map) {
   for (const [x, z] of [[X + 9, 5], [X + 9, Z + 1], [X + 5, Z + 2], [X + 6, Z - 1]]) { if (map.name(x, LAKE + 1, z)) continue; map.set(x, LAKE, z, "stripped_spruce_log"); map.set(x, LAKE + 1, z, "spruce_fence"); map.set(x, LAKE + 2, z, "lantern"); }
   console.log(`  the grotto behind the lake: ${put} blocks of rock`);
 }
+// The open air west of the island, as far as the grotto may reach: everything empty one comes to from out there.
+function openAir(map) {
+  const far = 14, seen = new Set(), queue = [[X - far, 10, Z]], soft = /^(short_grass|tall_grass|moss_carpet|vine|glow_lichen|cave_vines.*|hanging_roots|fern)$/;
+  for (const [x, y, z] of queue) for (const [a, b, c] of [...SIDES.map(([p, q]) => [p, 0, q]), [0, 1, 0], [0, -1, 0]]) {
+    const t = [x + a, y + b, z + c], k = t.join(), n = map.name(...t);
+    if (t[0] < X - far || t[0] > X + far || t[2] < Z - far || t[2] > Z + far || t[1] < 0 || t[1] > 28 || seen.has(k) || (n && !soft.test(n))) continue;
+    seen.add(k); queue.push(t);
+  }
+  if (seen.has(`${X + 9},${LAKE + 2},${Z - 2}`)) throw new Error("the shell of the island behind the lake is open before the grotto is built");
+  return seen;
+}
 // The cave above is open: no rock where one looks from it. A place is inside if the shell of the island lies west of it.
 function inside(map, x, y, z) {
   if (y < 16) return false;
@@ -75,21 +90,22 @@ function column(map) {
 }
 
 // ---- The well: a curb of beams laid crosswise on the stones of the street, four slim posts and a tiled roof over it. The water
-// stands two blocks over the curb between the posts, so that one sees from the street what comes up here. ----
+// stands two blocks over the curb between the posts, so that one sees from the street what comes up here. Whoever comes up floats
+// on top of it: between the water and the board with the name there is room for a head, or nobody could step out. ----
 function house(map) {
   const stones = blend({ stone_bricks: 5, cracked_stone_bricks: 1, mossy_stone_bricks: 1 }, 8), wide = 2, wood = (axis) => `stripped_dark_oak_log[axis=${axis}]`;
   // The corner of the garden is cut down to the street; what is left of it holds its earth back with a wall.
   for (let x = X - 2; x <= X + 2; x += 1) for (let z = Z - wide; z <= Z + 1; z += 1) {
-    map.fill([x, STREET + 1, z], [x, STREET + 9, z], null); map.set(x, STREET, z, stones(x, STREET, z)); map.sweep(x, z);
+    map.fill([x, STREET + 1, z], [x, STREET + 10, z], null); map.set(x, STREET, z, stones(x, STREET, z)); map.sweep(x, z);
   }
   map.fill([X - 2, STREET + 1, Z - wide], [X - 2, STREET + 2, Z + 1], "polished_andesite"); map.fill([X - 2, STREET + 3, Z - wide], [X - 2, STREET + 3, Z + 1], "snow");
   map.fill([X, STREET, Z], [X, STREET + 3, Z], "bubble_column_up");
   for (const a of [-1, 1]) for (let b = -1; b <= 1; b += 1) map.set(X + a, STREET + 1, Z + b, "stripped_spruce_log[axis=z]");
   for (const b of [-1, 1]) map.set(X, STREET + 1, Z + b, "stripped_spruce_log[axis=x]");
-  for (const [a, b] of CORNERS) map.fill([X + a, STREET + 2, Z + b], [X + a, STREET + 4, Z + b], "roof_post");
-  map.fill([X - 1, STREET + 5, Z - wide], [X - 1, STREET + 5, Z + wide], (x, y, z) => (map.name(x, y, z) && !/leaves/.test(map.name(x, y, z)) ? undefined : wood("z")));
-  for (const b of [-1, 1]) { map.set(X, STREET + 5, Z + b, wood("x")); map.set(X + 1, STREET + 5, Z + b * wide, wood("z")); } // between them hangs the board with the name (LANDMARKS)
-  ridge(map, [X, STREET + 6, Z + wide], "z", 5, "stall");
-  for (const b of [-wide, wide]) map.set(X + 1, STREET + 4, Z + b, "chochin_white"); // under the ends of the beam
+  for (const [a, b] of CORNERS) map.fill([X + a, STREET + 2, Z + b], [X + a, STREET + 5, Z + b], "roof_post");
+  map.fill([X - 1, STREET + 6, Z - wide], [X - 1, STREET + 6, Z + wide], (x, y, z) => (map.name(x, y, z) && !/leaves/.test(map.name(x, y, z)) ? undefined : wood("z")));
+  for (const b of [-1, 1]) { map.set(X, STREET + 6, Z + b, wood("x")); map.set(X + 1, STREET + 6, Z + b * wide, wood("z")); } // between them hangs the board with the name (LANDMARKS)
+  ridge(map, [X, STREET + 7, Z + wide], "z", 5, "stall");
+  for (const b of [-wide, wide]) map.set(X + 1, STREET + 5, Z + b, "chochin_white"); // under the ends of the beam
   map.set(X, STREET + 1, Z - wide, "onsen_buckets[facing=east]");
 }

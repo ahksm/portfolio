@@ -25,10 +25,11 @@ export default function grotto(map) {
     const [x, y, z] = queue.pop();
     for (const [a, b, c] of AROUND) {
       const t = [x + a, y + b, z + c], k = key(...t);
-      if (t[1] > 47 || t[1] < 2 || open.has(k) || abs(t[0]) > 52 || abs(t[2]) > 52 || (t[1] > 42 && t[0] >= -8 && t[0] <= 6 && t[2] >= 8 && t[2] <= 19)) continue;
+      if (t[1] > 47 || t[1] < 2 || open.has(k) || abs(t[0]) > 52 || abs(t[2]) > 52) continue;
       if (passes(map.name(...t)) && !WET.test(map.name(x, y, z) ?? "")) { open.add(k); queue.push(t); }
     }
   }
+  if ([[-52, 30, 0], [52, 30, 0], [0, 30, -52], [0, 30, 52]].some((t) => open.has(key(...t)))) throw new Error("the cave is open to the outside: moss would grow all over the island");
   // What somebody built, and a little around it: nothing of rock or wood grows there.
   map.each((x, y, z, { name }) => {
     if (y > 50) return;

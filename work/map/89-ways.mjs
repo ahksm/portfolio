@@ -58,7 +58,7 @@ function band(points, r) {
 const open = (map, x, y, z) => GROUND.test(map.name(x, y, z) ?? "") && [1, 2].every((h) => !map.name(x, y + h, z) || SOFT.test(map.name(x, y + h, z)));
 // The ground of a column near y, or null where a house or a thing stands.
 const ground = (map, x, z, y) => [y, y - 1, y + 1].find((h) => open(map, x, h, z)) ?? null;
-const lay = (map, x, y, z, state) => { map.set(x, y, z, state); if (SOFT.test(map.name(x, y + 1, z) ?? "")) map.set(x, y + 1, z, null); };
+const lay = (map, x, y, z, state) => { map.set(x, y, z, state); if (SOFT.test(map.name(x, y + 1, z) ?? "")) map.set(x, y + 1, z, null); if (map.name(x, y + 2, z) === "tall_grass" && !map.name(x, y + 1, z)) map.set(x, y + 2, z, null); };
 // Swept: no snow on it. Over y 52 the world keeps only what says so bare (src/world.js), so the stone says warm=true there.
 const pave = (map, x, y, z, state) => { lay(map, x, y, z, y < 53 ? state : /\]$/.test(state) ? state.replace(/\]$/, ",warm=true]") : `${state}[warm=true]`); map.sweep(x, z); };
 const PETALS = ["north", "east", "south", "west"];
@@ -256,8 +256,9 @@ function bridges(map) {
 }
 
 // ---- West from the way to the club, the cinema: stepping stones in the snow, low stone lanterns at the turns ----
-// Where people go: off the way to the club past the front of the fisherman's stall, between his post box and the glass case of
-// smari (84-square.mjs keeps three blocks there), past the stall to the booth; then from the booth between the back of
+// Where people go: off the way to the club past the front of the fisherman's stall and his post box (84-square.mjs keeps three
+// blocks there) to the booth, or straight off the street between the two stalls, where the arrow at the tree points: a kerb and a
+// stone lantern closed that gap as long as a glass case stood in it; then from the booth between the back of
 // the sweet wine stall and the bank, under the cherry, to the cinema. The yard of the booth (x -12..-8, z -28..-23) and what
 // is north of z -33 are the cinema's own (89-cinema.mjs): the stones stop at their edges.
 function cinema(map) {
@@ -265,8 +266,9 @@ function cinema(map) {
   // From the street to the booth: a bed of gravel two blocks wide, raked and swept, with pale stepping stones laid flush in it
   // and a broken line of old stones along its edges. Stones lying on the snow were not seen from three blocks away.
   const square = garden(map, [[-2.2, -14.2], [-3.4, -17.6], [-5.6, -20.6], [-6.6, -23.4], [-7.4, -25.6]], 49, { keep: (x, z) => !theirs(x, z) && x <= -2, salt: 402 });
+  const mouth = garden(map, [[-1.6, -22.4], [-5.4, -22.8]], 49, { keep: (x, z) => !theirs(x, z) && x <= -2, salt: 406 });
   const bank = stepping(map, [[-9.4, -29.2], [-10.8, -30.8], [-11.6, -32.6]], 49, { keep: (x, z) => !theirs(x, z), petal: 0.45, salt: 404 });
-  if (square < 9 || bank < 3) throw new Error(`the stones to the cinema did not find their ground: ${square} and ${bank}`);
+  if (square < 9 || mouth < 6 || bank < 3) throw new Error(`the stones to the cinema did not find their ground: ${square}, ${mouth} and ${bank}`);
   // A low lantern on the bank across from the stall's back, on a post; the one where the stones leave the square for the booth
   // is gone (the square has the lights of its stalls).
   toro(map, -14, room(map, -14, -30, 49, "a lantern"), -30);
@@ -563,12 +565,12 @@ function streets(map) {
   const cells = (xs, zs, along) => xs.flatMap((x) => zs.map((z) => [x, z, Math.abs(x - 1), along(z), x - 1]));
   const span = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
   patch(cells([-3, -2, -1, 3, 4, 5], span(-13, -10), (z) => -z - 9.6), sando(461, Infinity));
-  // South of the pavilion the same street goes on to the stairs of the cat café and the tower, round the fire.
+  // South of the pavilion the same street goes on to the stairs of the cat café and the tower.
   patch(cells(span(-3, 6), span(18, 21), (z) => z - 17.6), sando(462, 3.6));
   // The west street, from the landing past Montix and Sorevis to Kartext and the parkour: long pale stones across it with dark
   // joints, as in an old town; a pale kerb, lamps on posts. At its east end, from the stall of Smari on, it opens north into
   // the square where the stones to the cinema leave it: people turn that corner, and its first lamp stood right in the turn -
-  // the way from Montix to the cinema went round it, through the gap behind the glass cases of Montix and the rice cakes.
+  // the way from Montix to the cinema went round it, through the gap behind the stall.
   const opens = (x, z) => x >= -10 && z <= -13;
   // Two blocks wider than the three it was: it runs between the pavilion and the houses, and is what one walks first.
   const west = street(map, WEST, { r: 2.1, plan: tuffs(441),

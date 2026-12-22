@@ -164,7 +164,7 @@ export const GUIDES = [
     { to: "tower", yaw: 45, up: 2.75, long: 1.5, words: { en: "Contact", ru: "Контакты" } },
     { to: "garden", yaw: 270, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }, { to: "parkour", yaw: 90, up: 1.875, long: 1.6, words: { en: "Parkour", ru: "Паркур" } }
   ] },
-  { at: [13, 50, -14], arrows: [ // where the east street comes onto the winter square, beside the gate of the mine
+  { at: [13, 50, -11], arrows: [ // where the east street comes onto the winter square, beside the corner of the garden and its bench: off the ice and off the way to the mine
     { to: "mine", yaw: 270, up: 2.75, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }, { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } },
     { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "garden", yaw: 315, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } },
     { to: "spawn", yaw: 45, up: 1.875, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
@@ -209,7 +209,7 @@ export const LANDMARKS = [
   { to: "tower", at: [1, 62.5, 26.49], width: 9, height: 2, yaw: 180, name: { en: "Contact", ru: "Контакты" }, what: { en: "Telegram, email, GitHub: at the top", ru: "Telegram, почта, GitHub — наверху" } },
   { to: "mine", at: [19.49, 56.5, -15], width: 5, height: 2, yaw: 90, name: { en: "Mine", ru: "Шахта" }, what: { en: "experience, skills, commits", ru: "опыт, навыки, коммиты" } },
   { to: "dropper", at: [5, 53.5, -32.49], width: 5, height: 2, yaw: 0, name: { en: "Dropper", ru: "Дроппер" }, what: { en: "25 blocks down, three levels", ru: "25 блоков вниз, три уровня" } },
-  { at: [-16.49, 54, 12], width: 3, height: 1, yaw: 270, name: { en: "Well", ru: "Колодец" }, what: { en: "the bubbles bring you up from the cave", ru: "пузыри поднимают из пещеры" } }
+  { at: [-16.49, 55, 12], width: 3, height: 1, yaw: 270, name: { en: "Well", ru: "Колодец" }, what: { en: "the bubbles bring you up from the cave", ru: "пузыри поднимают из пещеры" } }
 ];
 // The board with the map of the island in the pavilion of the spawn, beside its north-western post, turned to whoever arrives:
 // the middle of its face, and the height of the floor under it. A click opens the map of M (src/features/overview.js).

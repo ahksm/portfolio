@@ -188,6 +188,7 @@ async function stages(browser, site) {
       const wrong = await page.evaluate(laid);
       // The other sections: the same rules for the words each of them brings.
       for (const id of ["skills", "experience", "about", "contact"]) {
+        if (id === "about" && await page.evaluate(() => { const root = document.querySelector("#stage"); root.scrollTop = 1e4; const slid = root.scrollTop; root.scrollTop = 0; return slid; })) wrong.push("#experience: the stage can be scrolled out of the window");
         await page.evaluate((name) => document.querySelector(`.st-nav a[href="#${name}"]`).click(), id);
         await page.waitForFunction((name) => { const { section, words } = document.querySelector("#stage").dataset; return section === name && words === "in"; }, id).catch(() => wrong.push(`#${id} does not come`));
         await page.waitForTimeout(900); wrong.push(...(await page.evaluate(laid)).map((what) => `#${id}: ${what}`));
@@ -206,9 +207,9 @@ async function stages(browser, site) {
   { // Less motion, and the stage chosen all the same: nothing moves by itself there, but it may not come to rest half built.
     const { page, context, up } = await open("/simple/?stage", { width: 1024, height: 700, reducedMotion: "reduce" });
     await page.click(".to-stage"); if (!await up()) fail("the calm stage", "did not come up");
-    await page.waitForFunction(() => { // every card and every house of the first section, whole
-      const parts = []; window.stage?.stage.world.traverse(({ material }) => { const { uGone, uShow } = material?.uniforms ?? {}; if (uGone || uShow) parts.push(uGone ? uGone.value <= 0.01 : uShow.value >= 0.99); });
-      return parts.length > 15 && parts.every(Boolean);
+    await page.waitForFunction(() => { // every card and every house of the first section, whole; one house may be away altogether, where it would hide his hat
+      const parts = []; let away = 0; window.stage?.stage.world.traverse(({ material }) => { const { uGone, uShow } = material?.uniforms ?? {}; if (uGone?.value >= 1) away += 1; else if (uGone || uShow) parts.push(uGone ? uGone.value <= 0.01 : uShow.value >= 0.99); });
+      return parts.length > 14 && away <= 1 && parts.every(Boolean);
     }, null).catch(() => fail("the calm stage", "it rests before its cards and houses are there"));
     await context.close();
   }

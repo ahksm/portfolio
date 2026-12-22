@@ -70,7 +70,9 @@ export default {
           } else {
             const u = one.mesh.material.uniforms, { x, y, z } = one.mesh.position;
             // Before it would pass in front of his hat it crumbles, block by block, and is whole again at the other end.
-            u.uGone.value = Math.max(1 - Math.min(one.born, shown), 1.05 * (1 - zero) * smooth(z / 0.5) * smooth((1.5 - Math.abs(x)) / 0.5) * smooth((y / view.tall - 0.25) / 0.12));
+            // Where nothing moves by itself it is either there or not: half a house would stand there for good.
+            const crumbled = 1.05 * (1 - zero) * smooth(z / 0.5) * smooth((1.5 - Math.abs(x)) / 0.5) * smooth((y / view.tall - 0.25) / 0.12);
+            u.uGone.value = Math.max(1 - Math.min(one.born, shown), stage.calm ? Math.round(crumbled) : crumbled);
             // At the upper edge a house sinks into the snow before it is torn, or it would leave a brown smear there.
             u.uFar.value = Math.max(one.far * 0.4, 0.86 * smooth((y / view.tall - 0.24) / 0.16), (0.86 + 0.1 * palette.night) * hush.of(one.mesh, view.house * 0.42) * (1 - one.lift)); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light); u.uNight.value = palette.night;
           }

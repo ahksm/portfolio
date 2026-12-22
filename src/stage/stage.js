@@ -12,7 +12,7 @@
 //     nodes                words of its own at the edges, elements of class st-own
 //     slots                how many places a full turn has: after one, the next section is named
 //     feel                 how the wheel, a finger and the time wind it (FEEL in src/stage/input.js)
-//     him                  { hint(), tap() }: what he says under the pointer and does when he is hit
+//     him                  { hint(), tap(), quiet }: what he says under the pointer and does when he is hit; quiet: a finger sees it anyway
 //     size()               the window has another size, or may have since it was here last
 //     ready                a promise: enough is loaded to be seen
 //     enter(), leave()     its things come and go; after leave() it has LEAVE seconds of frames until its group is taken out
@@ -197,18 +197,33 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   function hover(event) {
     wake();
     if (!event || event.pointerType !== "mouse" || inWords(event)) { over = false; return; }
-    over = true;
-    chip.style.transform = `translate3d(${input.pointer.px + 16}px, ${input.pointer.py + 14}px, 0)`;
+    over = true; putChip();
+  }
+  // Beside the pointer; at the right edge on its other side, and never out of the window.
+  let chipWide = 0, naming = 0;
+  function putChip(over = 0) { // over: a finger covers what is under it
+    const { px, py } = input.pointer, x = px + 16 + chipWide < width - 8 ? px + 16 : Math.max(8, Math.min(px - 12, width - 8) - chipWide);
+    chip.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(over ? Math.max(8, py - over - chip.offsetHeight) : Math.min(py + 14, height - 40))}px, 0)`;
+  }
+  function tell(hint, over) {
+    chip.hidden = !hint; if (!hint) return;
+    chip.textContent = hint.text; chip.classList.toggle("pixel", Boolean(hint.pixel));
+    chipWide = chip.offsetWidth; putChip(over);
   }
   function look() {
     const thing = over && !sheet.open ? find() : null;
     if (thing === stage.hover) return;
     stage.hover = thing;
-    const hint = thing && (thing === made.him ? made.him.hint() : made.hint(thing));
-    chip.hidden = !hint; canvas.style.cursor = thing ? "pointer" : "";
-    if (hint) { chip.textContent = hint.text; chip.classList.toggle("pixel", Boolean(hint.pixel)); }
+    canvas.style.cursor = thing ? "pointer" : "";
+    tell(thing && (thing === made.him ? made.him.hint() : made.hint(thing)));
   }
-  function tap(event) { if (inWords(event)) return; const thing = find(); if (thing === made?.him) thing?.tap(input.pointer); else if (thing) made.tap(thing); }
+  function tap(event) {
+    if (inWords(event)) return;
+    const thing = find(), his = thing && thing === made?.him;
+    // A finger has no hover: what it touched says for a moment what it is, unless the touch already did something to see.
+    if (event.pointerType !== "mouse" && !(his && thing.quiet)) { clearTimeout(naming); tell(thing && (his ? thing.hint() : made.hint(thing)), 26); naming = setTimeout(() => { if (!over) chip.hidden = true; }, 2400); }
+    if (his) thing.tap(input.pointer); else if (thing) made.tap(thing);
+  }
   function keys(event) {
     if (event.altKey || event.ctrlKey || event.metaKey || root.hidden) return;
     if (sheet.open) { const n = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (event.key === "Escape") closeSheet(); else if (n) { const all = data.projects, at = all.findIndex(({ slug }) => slug === sheet.open), to = all[(at + n + all.length) % all.length].slug; address.write(to, { instead: true }); showProject(to); } return; }

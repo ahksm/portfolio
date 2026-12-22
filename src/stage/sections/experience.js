@@ -8,7 +8,7 @@ import { AMBER, END_INK } from "../palettes.js";
 import { el } from "../words.js";
 
 const skin = twoSkin({ blot: 5.5, seed: 5, flat: 0.3 });
-const FAINT = 0.46;
+const FAINT = 0.52;
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v) => Math.max(0, Math.min(1, v));
 
 export default {
@@ -77,7 +77,7 @@ export default {
     return {
       group, nodes: [nav, left, right], slots: count, feel: { wheel: 0.42, touch: view.narrow ? 0.9 : 0.72, drift: 0, snap: true },
       ready: Promise.resolve(),
-      him: { hint: () => ({ text: say.copper }), tap() {} },
+      him: { hint: () => ({ text: stage.zero ? say.purpur : say.copper }), tap() {} },
       enter() { target = 1; lay(); }, leave() { target = 0; },
       size: lay,
       get current() { return ((Math.round(stage.turn.aim) % count) + count) % count; },

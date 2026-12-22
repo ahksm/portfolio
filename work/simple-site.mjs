@@ -752,6 +752,8 @@ const STAGE_WORDS = {
   forge: { en: "The forge on the island", ru: "Кузница на острове" }, tower: { en: "The room at the top of the tower", ru: "Комната на вершине башни" }, ride: { en: "The minecart ride past these jobs", ru: "Вагонетка мимо этих мест" },
   ofOre: { en: "Deepslate with the ore of the skill in front", ru: "Глубинный сланец с рудой того навыка, что впереди" },
   copper: { en: "Copper: the older the job, the greener it gets", ru: "Медь: чем раньше работа, тем она зеленее" },
+  ofEnd: { en: "End stone with the ore of the skill in front", ru: "Эндерняк с рудой того навыка, что впереди" },
+  purpur: { en: "Purpur: the older the job, the more end stone in it", ru: "Пурпур: чем раньше работа, тем больше в нём эндерняка" },
   hit: { en: "Hit the ice", ru: "Ударьте по льду" }, more: { en: "%s more", ru: "Ещё %s" }, less: { en: "Less", ru: "Свернуть" },
   scroll: { en: "Scroll to read about me", ru: "Крутите колесо, там обо мне" }, swipe: { en: "Swipe up to read about me", ru: "Листайте вверх, там обо мне" },
   copy: { en: "Copy", ru: "Скопировать" }, copied: { en: "Copied", ru: "Скопировано" }

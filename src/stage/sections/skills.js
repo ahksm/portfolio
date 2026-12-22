@@ -13,7 +13,7 @@ const MINERAL = {
   diamond_ore: ["#0f8a8c", "#3fe0d8", "#d9fffb"], lapis_ore: ["#142f9c", "#3565e6", "#9db9ff"], iron_ore: ["#8a5a3c", "#dda77f", "#ffe2cc"], gold_ore: ["#b06a00", "#ffc02e", "#fff3a0"],
   emerald_ore: ["#0a7a32", "#22d860", "#c8ffd6"], redstone_ore: ["#8c0000", "#ff2a1c", "#ffb0a2"], coal_ore: ["#050507", "#2b2b33", "#8e8ea0"], copper_ore: ["#2f7d5f", "#f0764a", "#ffc9a8"]
 };
-const SLATE = ["#24252d", "#6d6e7c", "#b9bac8"], skin = twoSkin({ blot: 2.4, seed: 3, flat: 0.45 });
+const SLATE = ["#1b1c23", "#51525e", "#9b9cab"], skin = twoSkin({ blot: 2.4, seed: 3, flat: 0.45 });
 const SHARE = 0.2;
 const RISE = [0, 0.2, -0.16, 0.24, -0.1, 0.14, -0.22, 0.08];
 const colours = ORES.map(({ block }) => MINERAL[block].map((hex) => new THREE.Color(hex)));
@@ -63,7 +63,7 @@ export default {
     return {
       group: helix.group, helix, nodes: [box], slots: count, feel: { wheel: 0.3, touch: 0.66, drift: 0.055 },
       ready: ores,
-      him: { hint: () => ({ text: say.ofOre }), tap() {} },
+      him: { hint: () => ({ text: stage.zero ? say.ofEnd : say.ofOre }), tap() {} },
       enter() { target = 1; }, leave() { target = 0; },
       size: fit,
       get current() { return ((Math.round(stage.turn.aim - 0.1) % count) + count) % count; },

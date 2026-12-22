@@ -100,7 +100,7 @@ export default {
       group, nodes: [said, hint, blow], feel: { wheel: 0.34, touch: 0.42, drift: 0 },
       get slots() { return last + 0.4; }, // the next section is named with his last words, not after them
       ready: Promise.resolve(), current: 0,
-      him: { hint: () => ({ text: say.hit }), tap: strike },
+      him: { hint: () => ({ text: say.hit }), tap: strike, quiet: true },
       enter() { target = 1; blows = 0; crack = figure.uniforms.uCrack.value = 0; lay(); }, leave() { target = 0; },
       size: lay,
       frame(dt) {

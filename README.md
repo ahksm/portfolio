@@ -288,14 +288,16 @@ same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads
 
 `src/places.js` says where everything that names a place stands, `work/map/88-guides.mjs` builds it, the features write on it
 and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `FLAGS`: tall flags where the way to a place
-turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
+turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower, on the gates of the mine and of the dropper and on the well. `ISLAND_MAP`: the map at the
 spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
 board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
 of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
 
 ## The glass cases
 
-Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,
+Every house but Genesis has a case with the project in miniature. All of them stand in the beds round the pavilion where
+visitors arrive, clear of its bridges, their backs to it, each facing the street with its house, so that none is in front of a
+door, a board or a villager and nobody has to walk round one. Where: `STANDS` in `src/places.js`; the scenery,
 `work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
 their own in `src/features/genesis.js`.
 

@@ -1,8 +1,8 @@
 // Signposts where the ways part (GUIDES in src/places.js, built by work/map/88-guides.mjs).
 // The name of the place is written on both faces of every arrow, all the faces of a post in one mesh. Whoever clicks an
 // arrow is led there by the allay; if it is switched off, the arrow takes them there at once. The same for the tall flags
-// with the name of a place written from top to bottom (FLAGS) and for the large boards on the tower and on the gate of the
-// mine (LANDMARKS).
+// with the name of a place written from top to bottom (FLAGS) and for the large boards on the tower, on the gates of the mine
+// and of the dropper (LANDMARKS; the one on the well only says what it is).
 
 import { pick } from "../lang.js";
 import { settings } from "../settings.js";
@@ -42,10 +42,10 @@ export function guides(game) {
     clickable(flag.to, [x, y, z], flag.yaw % 180 ? [0.3, FLAG.high, FLAG.wide] : [FLAG.wide, FLAG.high, 0.3], 14);
   }
   signs.writeAll(large);
-  for (const { to, at, width, height, yaw } of LANDMARKS) clickable(to, at, yaw % 180 ? [0.3, height, width] : [width, height, 0.3], 20);
+  for (const { to, at, width, height, yaw } of LANDMARKS) if (to) clickable(to, at, yaw % 180 ? [0.3, height, width] : [width, height, 0.3], 20);
 
   function clickable(id, at, size, reach = 10) {
-    const place = WARPS.find((warp) => warp.id === id), led = () => game.companion?.follow && settings.allay !== "off" && id !== "dropper"; // into the dropper there is only the portal
+    const place = WARPS.find((warp) => warp.id === id), led = () => game.companion?.follow && settings.allay !== "off";
     interact.addTarget({ at, size, reach, label: () => pick(led() ? TEXT.lead : TEXT.go).replace("%s", pick(place.name)), use: () => { if (led()) game.companion.follow(id); else game.travel.to(id); } });
   }
   function target(guide, arrow) {

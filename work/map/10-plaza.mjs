@@ -1,6 +1,7 @@
-// The plaza around the pavilion: a swept way, few lamps, a fire with a red bench before the tower.
+// The plaza around the pavilion: a swept way with nothing on it. The fire with its red bench burns in a corner of its own
+// (87-hearth.mjs), the lamps stand in the beds beside the glass cases (89-stands.mjs).
 // The winter square in the north comes later (84-square.mjs), what hangs over the streets last of all (87-evening.mjs).
-import { lampPost, stand } from "./01-street.mjs";
+import { stand } from "./01-street.mjs";
 
 export default function plaza(map) {
   console.log(`  ${beds(map)} cells of the beds round the pavilion given to the plaza`);
@@ -10,17 +11,9 @@ export default function plaza(map) {
   for (const z of [2, 6]) map.fill([14, 51, z], [14, 53, z], null);
 
   swept(map);
-  // A fire to warm the hands at: a bench with a red cloth. The log in the middle of the street and the barrels of sake are gone: the
-  // corner at the foot of the stairs to the tower is where the ways to the dropper, the cats and the hot spring part.
-  map.set(3, 50, 19, "campfire[lit=true]");
-  // The bench is on the far side of the fire, so that the way to the mine and the cats keeps its width between them.
-  map.set(4, 50, 21, "ny_bench_left[facing=north]"); map.set(3, 50, 21, "ny_bench_right[facing=north]");
   // A snowman in the corner by the garden of IronLab, out of the streets to the rink and to the wood (the snow houses with
   // candles beside him are gone).
   stand(map, 18, 50, -3, "ny_snowman[facing=west]");
-  // Two lamp posts by the south stairs; the west and the east street have lamps of their own (89-ways.mjs).
-  for (const [x, z] of [[8, 13], [-8, 13]]) lampPost(map, x, 50, z);
-
 }
 
 // The snow is shovelled away where everybody walks: around the pavilion and from its stairs to the doors.

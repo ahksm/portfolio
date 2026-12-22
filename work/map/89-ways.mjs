@@ -6,7 +6,7 @@
 // pavilion, mud bricks in the yard of the mine gate), laid in patches that run with the way (worn()), never block by block.
 // work/check-props.mjs and work/check-ways.mjs measure the room; the stalls and lanterns of the square are in 84-square.mjs,
 // the lantern path to the hot spring in 87-garden.mjs. The ground of the cinema and of its booth is 89-cinema.mjs's.
-import { HOUSES, MINE, OWNER, STANDS } from "../../src/places.js";
+import { DROPPER, HOUSES, MINE, OWNER, STANDS } from "../../src/places.js";
 import { bench, chance } from "../map-lib.mjs";
 import { lampPost, stand } from "./01-street.mjs";
 
@@ -387,10 +387,10 @@ function wood(map) {
   for (const [x, y, z] of [[16, 52, 17], [16, 53, 17], [16, 52, 20], [16, 53, 20], [16, 52, 21]]) if (map.name(x, y, z) && !/leaf_litter/.test(map.name(x, y, z))) throw new Error(`the path is not free at ${x}, ${y}, ${z}: ${map.name(x, y, z)}`);
 }
 
-// ---- The steps up to the parkour: lanterns on the low wall beside them ----
+// ---- The steps up to the parkour: a lantern on the low wall beside them, below it stands the flag (88-guides.mjs) ----
 // The bush over the north edge of the steps stays: without it the way finder sends walkers along that edge, into the roof post at head height.
 function parkour(map) {
-  for (const [x, y, z] of [[-17, 53, 18], [-20, 54, 18]]) {
+  for (const [x, y, z] of [[-20, 54, 18]]) {
     if (map.name(x, y, z) || !map.name(x, y - 1, z)) throw new Error(`no wall for a lantern at ${x}, ${y}, ${z}`);
     map.set(x, y, z, "lantern");
   }
@@ -399,8 +399,7 @@ function parkour(map) {
 // ---- Places to stop on the way, in the bays beside it, never in its three blocks ----
 function rest(map) {
   const put = (x, z, what, y = 49, high = 1) => stand(map, x, room(map, x, z, y, what, high), z, what);
-  // On the west street, against Montix's wall where the street turns: a red bench.
-  put(-13, -5, "ny_bench_left[facing=east]"); put(-13, -4, "ny_bench_right[facing=east]");
+  // On the west street one sits by the fire (87-hearth.mjs).
   // On the east street: a bench that looks at the ice, and at the foot of the stairs of Genesis a small shrine on a stone with a
   // snowy shrub beside it.
   put(12, -10, "ny_bench_left[facing=west]"); put(12, -9, "ny_bench_right[facing=west]");
@@ -416,9 +415,9 @@ function rest(map) {
 // a door, a square, another path, a thing that stands there.
 // points: its middle line; r: half its width; stuff(x, z, along, across): the stone of a place; kerb: [stone, slab] or null;
 // gap(x, z): where it opens into a square, with nothing along its edge.
-// Before a door and before a glass case people stop and turn, and where a villager or the owner stands he stands on the ground:
+// Before a door, a glass case and the gatehouse of the dropper people stop and turn, and where a villager or the owner stands he stands on the ground:
 // no kerb, no bank of snow and no lamp there.
-const FRONTS = [...HOUSES.map((h) => h.door.feet), ...STANDS.map(({ at: [x, , z], face: [a, b] }) => [x + a * 2, 0, z + b * 2])];
+const FRONTS = [...HOUSES.map((h) => h.door.feet), ...STANDS.map(({ at: [x, , z], face: [a, b] }) => [x + a * 2, 0, z + b * 2]), [5, 0, DROPPER.gate.front + 2]];
 const PEOPLE = [...HOUSES.map((h) => h.villager.feet), OWNER.feet];
 const front = (x, z) => FRONTS.some(([fx, , fz]) => Math.hypot(x - fx, z - fz) < 2.6) || PEOPLE.some(([px, , pz]) => Math.hypot(x - px, z - pz) < 1.8);
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];

@@ -112,6 +112,6 @@ export function inPool({ at: [a, b], r: [rx, rz], turn }, x, z) {
   const dx = (x - a) / rx, dz = (z - b) / rz, way = atan2(dz, dx);
   return hypot(dx, dz) / (1 + 0.15 * sin(2 * way + turn) + 0.09 * sin(3 * way + turn * 2.3) + 0.06 * cos(5 * way - turn));
 }
-// The deep water in the middle: under the hole in the plaza, around the lift and where the axolotls live. Distance to its shore, inside > 0.
+// The deep water in the middle: under the western plaza, and where the axolotls live; the lift stands in a grotto behind its western shore (work/map/87-well.mjs). Distance to its shore, inside > 0.
 const BASIN = [[-10, 5, 7.5, 12.5], [-3, -4, 7, 4.6], [-5, 13, 6, 4]];
 export const inLake = (x, z) => max(...BASIN.map(([a, b, rx, rz]) => (1 - hypot((x - a) / rx, (z - b) / rz)) * min(rx, rz))) + (sin(x * 0.7 + 1) + sin(z * 0.6 + 2) + sin((x + z) * 0.45)) * 0.35;

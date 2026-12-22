@@ -15,7 +15,6 @@ const FIRST = -10, LAST = SEAM - BY + 1; // its rows of z, south to north
 export default function square(map) {
   ground(map);
   clock(map);
-  lanterns(map);
   fisherman(map); amazake(map);
   tree(map);
   rink(map);
@@ -59,14 +58,6 @@ function clock(map) {
   // Nothing at its feet: it is the first thing one sees from the pavilion, and the way to the club goes through it.
 }
 
-// Two poles of the old rows of lanterns, between the way and the stalls: they keep the way to the booth of the cinema off the glass
-// case of smari. The lanterns are gone (20.12, "too much noise"), and with them the poles on the other side: nothing stands
-// between the way and the tree any more, the street and the square are one open place.
-function lanterns(map) {
-  const x = POSTS[0];
-  for (const z of [-22, -31]) { stand(map, x, 50, z, "roof_post_foot"); post(map, x, 50, z, 5); map.set(x, 55, z, "dark_oak_slab"); }
-}
-
 // ---- The fair ----
 // A yatai: four posts, a counter, a curved roof that comes out over the guests. Five blocks long, seen from the counter.
 function yatai(map, at, open, cloth) {
@@ -108,6 +99,7 @@ function amazake(map) {
   const f = yatai(map, [-6, 49, -28], "east", "red");
   f.set(3, 1, 0, "furnace[facing=F,lit=true]"); f.set(3, 2, 0, "cauldron"); f.set(1, 2, 0, "cup_tea[facing=F]"); f.set(2, 2, 0, "daruma[facing=F]");
   f.set(1, 1, 2, "ny_keg_indigo[facing=F]"); f.set(2, 1, 2, "ny_keg_red[facing=F]"); f.set(3, 1, 2, "ny_keg_pine[facing=F]");
+  for (const u of [0, 4]) f.set(u, 1, 1, "spruce_fence_gate[facing=R]"); // as at the fisherman's: the way from the cinema to the dropper goes past the front
 }
 
 // ---- The tree, the ice, the bell ----

@@ -63,7 +63,7 @@ export function where(game) {
     ...GUIDES.map(({ at }) => ({ at, name: () => T("a signpost", "указатель") })),
     ...Object.entries(TABLES).map(([id, { at }]) => ({ at, name: () => T(`the board of best results of ${warp(id)?.name.en ?? id}`, `доска рекордов: ${warp(id)?.name.ru ?? id}`) })),
     { at: MINE.board.feet, name: () => T("the minecart past his jobs", "вагонетка мимо мест его работы") },
-    { at: DROPPER.gate.film[0], far: true, name: () => T("the portal to the dropper", "портал в дроппер") },
+    { at: [5, 52, DROPPER.gate.front], far: true, name: () => T("the gatehouse of the dropper, with stairs down to it", "домик дроппера с лестницей вниз") },
     { at: CATS.bowl, name: () => T("a bowl of fish for the cats", "миска с рыбой для кошек") },
     { at: GENESIS.telescope, name: () => T("the telescope of Genesis", "телескоп Genesis") },
     { at: TOWER.elytra, name: () => T("elytra", "элитры") },

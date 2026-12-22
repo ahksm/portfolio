@@ -1,7 +1,7 @@
 // Signposts where the ways part, as they stand in a street: a slim post in a foot of stone, arrows of wood that point where
 // one goes, a small paper lamp under a roof on top. GUIDES in src/places.js says where and what; src/features/guides.js writes
 // on both faces of every arrow and makes it lead there. The same for the tall flags with a name (FLAGS), the boards on the
-// tower and on the mine gate (LANDMARKS) and the board with the map at the spawn (ISLAND_MAP).
+// tower, on the gates of the mine and of the dropper and on the well (LANDMARKS) and the board with the map at the spawn (ISLAND_MAP).
 // Names decide behaviour (src/world.js): guide_ lets the snow through, guide_sign_ is walked through and not aimed at, guide_lamp_ shines.
 import { ARROW, FLAG, FLAGS, GUIDES, ISLAND_MAP, LANDMARKS } from "../../src/places.js";
 

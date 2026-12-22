@@ -3,7 +3,7 @@
 import { AROUND, domeAt, key, rideCells, vaultOver } from "../cave.mjs";
 
 const THIN = /fence|_gate$|_wall$|_door$|trapdoor|torch|_pane$|bars$|^potted|flower_pot|carpet|lantern$|rail$|button|lever|candle|chain|rod$|head$|lichen|ladder|vine|cobweb|leaves$|grass$|tulip|poppy|dandelion|bluet|daisy|mushroom|fern|bush|allium|orchid|cornflower|water|^snow$|^bulb|icicle|sign/;
-const OPEN = [[-12, 8, -4, 16], [2, 11, 5, 14], [-3, 37, 1, 41], [5, 21, 11, 26], [27, -18, 43, -7], [20, -4, 34, 15]]; // [x0, z0, x1, z1]
+const OPEN = [[2, 11, 5, 14], [-3, 37, 1, 41], [5, 21, 11, 26], [27, -18, 43, -7], [20, -4, 34, 15]]; // [x0, z0, x1, z1]
 const ROCK = ["stone", "andesite", "stone", "cobblestone", "tuff"];
 
 export default function ceiling(map) {
@@ -35,9 +35,6 @@ function vault(map) {
     const name = map.name(x, y, z) ?? "";
     if ((y <= top && ROCKS.test(name) && !(y < 38 && z > 3)) || (LAMPS.test(name) && y > (x > 12 ? 38 : 41))) map.set(x, y, z, null);
   }
-  // The room with the portal and the stairs to it are no cave: the skin goes around them.
-  const ROOMS = [[[-7, 45, 9], [5, 48, 14]], [[-6, 45, 14], [-4, 50, 17]]];
-  const inRoom = ([x, y, z]) => ROOMS.some(([a, b]) => x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]);
   const seen = new Set(["0,10,-10"]), queue = [[0, 10, -10]];
   const soft = (name) => !name || (THIN.test(name) && !/^(water|sea_lantern)$/.test(name));
   for (const [x, y, z] of queue) for (const [a, b, c] of AROUND) {
@@ -47,7 +44,7 @@ function vault(map) {
     seen.add(k); queue.push(t);
   }
   const top = vaultOver(seen), ride = rideCells();
-  const open = ([x, y, z]) => y <= top(x, z) || inRoom([x, y, z]) || ride.has(key(x, y, z));
+  const open = ([x, y, z]) => y <= top(x, z) || ride.has(key(x, y, z));
   let put = 0;
   for (const t of queue) {
     if (open(t) || map.name(...t)) continue;

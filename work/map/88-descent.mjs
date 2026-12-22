@@ -2,7 +2,7 @@
 // cats. Until 20.12 a second flight came down to the station from the plaza, behind the bridge of the spawn, under a gate
 // with a board "Mine", and the mine had two ways in. It is gone: the one way in is the gatehouse in the north-east
 // (mineEntrance in 60-island.mjs, its tunnel in 69-entrance.mjs). Where it began on the plaza is a small garden now
-// (89-yard.mjs, laid after the ways).
+// (the ring round the pavilion, 89-ways.mjs).
 import { chance } from "../map-lib.mjs";
 
 const ROCK = /^(stone|andesite|granite|diorite|tuff|calcite|deepslate|.*basalt|dirt|coarse_dirt|grass_block|clay|gravel|moss_block|dripstone_block|polished_(andesite|diorite)|snow.*|short_grass|fern|.*terracotta|glowstone|cobblestone|mossy_cobblestone)$/;

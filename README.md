@@ -130,6 +130,36 @@ roof of a column all over (the music room's, which its cherry would otherwise le
 stalls, are in `work/map-lib.mjs`. Coordinates come from `src/places.js`, so that the map and the features
 cannot disagree. `?festive=1` and `?festive=0` in the address show the island with and without the decorations.
 
+### The ways
+
+Where the ways run and what they look like are two things.
+
+- `work/map/ways/plan.mjs`, the plan: every way with its kind (`main`, the street from the clock to the club; `lane`, the streets
+  past the houses; `garden`, the walks), its points, landings and steps, the places of the lights, the floors a way runs onto.
+  To change a way, change its line there. Widths are 5, 3 and 2; a way with a `wide` of its own has no room for more.
+- `work/map/ways/<name>.mjs`, a style: which stone lies on a block and what stands beside the way. `flagstones.mjs` is the one in use;
+  `WAYS=<name> node work/build-map.mjs` tries another. Its pictures are drawn by `work/map/ways/stones.mjs`: stones of every size over
+  a field of 8 by 8 blocks, cut into one picture for each block, and the snow that comes back over their edge. A picture for a single
+  block shows five small stones at best, and from the eyes of a walker that flickers. The build writes them to `assets/minecraft`,
+  which is not in git.
+- `work/map/89-ways.mjs` brings them together. It tells the style about every block (kind, distance to the edge, direction,
+  neighbours, what is beside it, crossing, corner, step, door, soft noise and `patches()` for clusters) and about every block of
+  the two rows beside the way: how high a thing may stand there (`most`) and why (a door, a signpost, a glass case, a bench, the
+  line of sight to the owner, to the clock or to the sign of a house). The head of the file describes the interface.
+
+A new style is a new file. The build stops with `N things are wrong on the ways: ...` when a style puts something on a way, too high
+beside it or into something else, and also when a later file of the map stands on a way. A good way has one stone for more than
+half of it and three or four more of nearly the same brightness in clusters, no line of a dark stone along it, and an edge made by
+snow, posts and hedges. Shapes of its own have names that begin with `way_`: the page and the checks take them for ground.
+
+These hold for every style; run them after every change (the build writes what it laid to `work/map/ways/laid.json` for them):
+
+- `work/check-paving.mjs`: no hole, nothing on a way, every step climbs the right way, nothing floats, no plant under a block, two blocks
+  wide or more, eight blocks at most to the next light, nobody and no door behind a post. The player of `src/player.js` walks from
+  every block to the next, from the main street to all of them and back, and never has to jump. It also prints the shares of the
+  stones and how many blocks lie alone. `--all` lists every way.
+- `work/check-props.mjs`: nothing stands where people walk between the places. `work/check-ways.mjs`: three blocks wide to every door.
+
 ## Features
 
 A feature is a function that gets `game` (see `src/main.js`) and adds its part. The most used things:
@@ -289,14 +319,16 @@ same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads
 
 `src/places.js` says where everything that names a place stands, `work/map/88-guides.mjs` builds it, the features write on it
 and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `FLAGS`: tall flags where the way to a place
-turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
+turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower, on the gates of the mine and of the dropper and on the well. `ISLAND_MAP`: the map at the
 spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
 board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
-of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
+of these build the map and run `work/check-props.mjs` and `work/check-paving.mjs`: nothing may stand on a way.
 
 ## The glass cases
 
-Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,
+Every house but Genesis has a case with the project in miniature. All of them stand in the beds round the pavilion where
+visitors arrive, clear of its bridges, their backs to it, each facing the street or the square with its house, so that none is in front of a
+door, a board or a villager and nobody has to walk round one. The arrows "Glass cases" of the signposts say where to look. Where: `STANDS` in `src/places.js`; the scenery,
 `work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
 their own in `src/features/genesis.js`.
 
@@ -411,7 +443,7 @@ them on paper, `render.py <folder of the Salamander Grand>` plays them into MP3 
 
 ## The music room
 
-A small house by the lantern path to the hot spring (`work/map/91-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
+A small house by the lantern path to the hot spring (`work/map/88-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
 where the owner's own recordings play. `src/features/playlist.js` fills two boards with his Yandex Music playlist (the address
 is `links.music` in `src/portfolio.js`): its name with a link to it and the list of its tracks; on the way in the player of
 `src/radio.js` slides out. It plays his recordings in full, in the order of that playlist, and its button «Слушать в Яндекс

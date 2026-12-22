@@ -55,6 +55,9 @@ const DEFAULTS = {
 };
 const ownDefaults = (name) => (/campfire$|^redstone_torch$|^redstone_wall_torch$/.test(name) ? { ...DEFAULTS, lit: "true" } : /rail$/.test(name) ? { ...DEFAULTS, shape: "north_south" } : /_door$/.test(name) ? { ...DEFAULTS, half: "lower" } : /^(fire|vine|glow_lichen|sculk_vein|resin_clump|chorus_plant)$/.test(name) ? { ...DEFAULTS, up: "false" } : MODES[name] ? { ...DEFAULTS, mode: MODES[name] } : DEFAULTS); // up: a wall has its post
 const MODES = { structure_block: "load", test_block: "start" }; // as they are when they are put down
+// `up` above is the post of a wall. What creeps over the faces of other blocks has only the faces its state names: with that
+// default every vine and lichen also had a flat leaf hanging in the air above it.
+const CREEPERS = /^(vine|glow_lichen|sculk_vein|resin_clump)$/;
 
 // Things the game has no block model for (signs, strings of lights, wreaths): models written by the map files.
 // define("wreath", { textures, elements }) makes "wreath" a block; its model faces south and is turned with [facing=...].
@@ -77,7 +80,7 @@ export function paletteIndex(state) {
   if (/^bubble_column_(up|down)$/.test(name)) return add({}, [{ model: "block/water", x: 0, y: 0 }]);
   const file = `${MC}/blockstates/${name}.json`;
   if (!existsSync(file)) throw new Error(`no such block: ${name}`);
-  const { variants, multipart } = read(file), defaults = ownDefaults(name);
+  const { variants, multipart } = read(file), defaults = { ...ownDefaults(name), ...(CREEPERS.test(name) && { up: "false" }) };
   let picked = [], props = given;
   if (multipart) picked = multipart.filter((part) => !part.when || matches(part.when, { ...defaults, ...given })).map((part) => part.apply);
   else {

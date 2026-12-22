@@ -4,8 +4,6 @@ import { old } from "../north.mjs";
 
 const { COMMITS, MINE, TNTRUN } = old;
 import { blend, chance, disc, frame } from "../map-lib.mjs";
-import { DROPPER } from "../../src/places.js";
-import { gate } from "./83-dropper.mjs";
 
 const LAKE = 4; // the block height of its surface
 
@@ -117,25 +115,7 @@ export default function mine(map) {
   commits(map);
   for (const [n, s] of stations.entries()) stage(map, s, STAGES[n]);
 
-  // ---- The lift of bubbles from the lake to the plaza ----
-  const [lx, lz] = MINE.lift;
-  map.set(lx, 0, lz, "soul_sand");
-  for (let y = 1; y <= 49; y += 1) {
-    map.set(lx, y, lz, "bubble_column_up");
-    if (y > LAKE && y < 49) {
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) map.set(lx + dx, y, lz + dz, y % 12 === 8 ? "chiseled_copper" : "glass");
-      if (y % 12 === 8) for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) map.set(lx + dx, y, lz + dz, "copper_block");
-    }
-  }
-  for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { map.fill([lx + dx, 1, lz + dz], [lx + dx, LAKE + 1, lz + dz], "copper_block"); map.set(lx + dx, LAKE + 2, lz + dz, "lantern"); }
-  // Open above the water on all four sides, with a landing stage around it that reaches the line of the railway: nobody has to dive.
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) map.fill([lx + dx, LAKE + 1, lz + dz], [lx + dx, LAKE + 2, lz + dz], null);
-  const pier = blend({ spruce_planks: 4, dark_oak_planks: 1 });
-  map.fill([lx - 2, LAKE, lz - 2], [lx + 2, LAKE, lz + 2], (x, y, z) => (Math.max(Math.abs(x - lx), Math.abs(z - lz)) === 2 || Math.abs(x - lx) + Math.abs(z - lz) === 1 ? pier(x, y, z) : undefined));
-  map.fill([lx - 1, LAKE, lz - 4], [lx, LAKE, lz - 3], pier);
-
   arena(map);
-  gateRoom(map);
   void isAir; void put;
 }
 
@@ -379,22 +359,4 @@ function takeDown(map) {
   });
   for (const [[x, y, z]] of SHAFT) map.set(x + X, y, z + Z, null);
   for (let i = SHAFT.length - 1; i >= 0; i -= 1) if (SHAFT[i][0][1] < 17) SHAFT.splice(i, 1);
-}
-
-// The room beside the plaza from which one used to jump into it: a portal leads to the dropper now.
-function gateRoom(map) {
-  const wall = blend({ stone_bricks: 5, cracked_stone_bricks: 1, mossy_stone_bricks: 1 });
-  map.fill([-7, 44, 9], [5, 49, 14], (x, y, z) => (y === 49 ? (map.name(x, y, z) ? undefined : "stone_bricks") : x === -7 || x === 5 || z <= 10 || z === 14 || y === 44 || y === 48 && z === 11 ? wall(x, y, z) : y === 45 ? "polished_andesite" : null));
-  gate(map, DROPPER.gate, "north");
-  map.set(-1, 47, 11, "wall_torch[facing=south]"); map.set(3, 47, 11, "wall_torch[facing=south]");
-  map.set(-5, 48, 12, "lantern[hanging=true]"); map.set(4, 46, 13, "barrel[facing=up]"); map.set(4, 47, 13, "lantern"); map.set(-6, 46, 11, "barrel[facing=south]");
-  // Stairs from the plaza, west of the steps of the pavilion.
-  for (let i = 0; i < 4; i += 1) {
-    const z = 17 - i, y = 49 - i;
-    map.fill([-5, y, z], [-5, 51, z], (x, h) => (h > 50 && z === 14 && map.name(x, h, z) ? undefined : null));
-    map.set(-5, y, z, "stone_brick_stairs[facing=south]");
-    map.set(-5, y - 1, z, "stone_bricks");
-    for (const x of [-6, -4]) map.fill([x, 44, z], [x, 48, z], wall);
-  }
-  map.fill([-5, 46, 14], [-5, 48, 14], (x, y) => (y === 46 ? "stone_brick_stairs[facing=south]" : null));
 }

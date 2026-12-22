@@ -213,7 +213,7 @@ export function builder(game) {
   const [lx, ly, lz] = BUILDS.lectern;
   let mason = null;
   if (game.mobs) {
-    const mob = new game.mobs.Mob("villager", { skin: "villager/toolsmith", feet: [lx - 1, ly - 0.5, lz + 1], yaw: 200, roam: 0, fixed: true, range: 40 });
+    const mob = new game.mobs.Mob("villager", { skin: "villager/toolsmith", feet: [lx - 2, ly - 0.5, lz], yaw: 200, roam: 0, fixed: true, range: 40 });
     mob.touchable({ label: () => pick(TEXT.use), use: () => open(), tag: TEXT.builder });
     const eye = mob.pos.clone();
     mason = {

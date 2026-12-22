@@ -1,4 +1,4 @@
-// Who lives in the glass cases before the houses (STANDS in src/places.js, the scenery is in work/map/89-stands.mjs): people
+// Who lives in the glass cases round the pavilion (STANDS in src/places.js, the scenery is in work/map/89-stands.mjs): people
 // a hand high who do, over and over, what the project is for. Everybody follows a small script; a click on somebody says what
 // they are at, a click on the case itself opens the project. Nothing moves while nobody is near.
 import { pick } from "../lang.js";

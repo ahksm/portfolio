@@ -160,6 +160,9 @@ export const GUIDES = [
     { to: "mine", yaw: 90, up: 2.3125, long: 1.9, words: { en: "Cart: experience", ru: "Вагонетка: опыт" } }, { to: "forge", yaw: 270, up: 2.3125, long: 1.6, words: { en: "Skills", ru: "Навыки" } },
     { to: "commits", yaw: 135, up: 1.875, long: 1.6, words: { en: "Commits", ru: "Коммиты" } }, { to: "tntrun", yaw: 0, up: 1.875, long: 1.6, words: { en: "TNT Run", ru: "TNT Run" } }
   ] },
+  { at: [-9, 5, 13], arrows: [ // at the lake of the cave, where the boards turn into the grotto with the bubbles
+    { to: "projects", yaw: 90, up: 2.3125, long: 1.9, words: { en: "Way up: bubbles", ru: "Наверх: пузыри" } }
+  ] },
   { at: [5, 50, 21], arrows: [ // where the street from the southern stairs of the spawn meets the stairs of the tower
     { to: "tower", yaw: 45, up: 2.75, long: 1.5, words: { en: "Contact", ru: "Контакты" } },
     { to: "garden", yaw: 270, up: 2.3125, long: 1.75, words: { en: "Hot spring", ru: "Источник" } }, { to: "parkour", yaw: 90, up: 1.875, long: 1.6, words: { en: "Parkour", ru: "Паркур" } }
@@ -196,7 +199,7 @@ export const arrowBoard = ({ at: [x, y, z] }, { yaw, up, long }) => {
 // to a place turns off, seen from the gates of the spawn or from the last crossing. at: the foot of the pole, yaw: where the
 // front faces, side: 1 the cloth hangs to the right of the pole for whoever looks at the front, -1 to the left.
 export const FLAGS = [
-  { to: "mine", at: [7, 50, -13], yaw: 0, side: 1, colour: "orange", words: { en: "MINE", ru: "ШАХТА" } }, // in the north view, right of the clock
+  { to: "mine", at: [7, 50, -12], yaw: 0, side: 1, colour: "orange", words: { en: "MINE", ru: "ШАХТА" } }, // in the north view, right of the clock, close to the fence of the garden, so that the way from the ice to the street is free
   { to: "parkour", at: [-17, 53, 18], yaw: 270, side: 1, colour: "green", words: { en: "PARKOUR", ru: "ПАРКУР" } }, // in the west view, on the wall beside the steps to its gate
   { to: "playlist", at: [18, 52, 11], yaw: 90, side: 1, colour: "purple", words: { en: "MUSIC", ru: "МУЗЫКА" } } // in the east view, at the gate of the wood
 ];

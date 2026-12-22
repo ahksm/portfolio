@@ -55,7 +55,9 @@ function grotto(map) {
   planks(X + 7, X + 8, 5, Z + 1); planks(X + 1, X + 6, Z, Z + 1);
   for (const [a, b] of [...SIDES, ...CORNERS]) planks(X + a, X + a, Z + b, Z + b);
   map.fill([X + 1, LAKE + 1, Z], [X + 8, LAKE + 3, Z + 1], (x, y, z) => (ROCK.test(map.name(x, y, z) ?? "") ? null : undefined));
-  for (const [x, z] of [[X + 9, 5], [X + 9, Z + 1], [X + 5, Z + 2], [X + 6, Z - 1]]) { if (map.name(x, LAKE + 1, z)) continue; map.set(x, LAKE, z, "stripped_spruce_log"); map.set(x, LAKE + 1, z, "spruce_fence"); map.set(x, LAKE + 2, z, "lantern"); }
+  // The lamp at the turn is that of a signpost (GUIDES).
+  for (const [x, z] of [[X + 9, 5], [X + 5, Z + 2], [X + 6, Z - 1]]) { if (map.name(x, LAKE + 1, z)) continue; map.set(x, LAKE, z, "stripped_spruce_log"); map.set(x, LAKE + 1, z, "spruce_fence"); map.set(x, LAKE + 2, z, "lantern"); }
+  map.set(X + 9, LAKE, Z + 1, "stripped_spruce_log");
   console.log(`  the grotto behind the lake: ${put} blocks of rock`);
 }
 // The open air west of the island, as far as the grotto may reach: everything empty one comes to from out there.

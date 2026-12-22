@@ -137,13 +137,14 @@ async function layout() {
 
 // The stage in a browser. window.stageForce lets it run without a graphics card, slowly.
 async function stages(browser, site) {
-  const open = async (path, { width = 1440, height = 900, ...more } = {}, list = false) => {
+  const open = async (path, { width = 1440, height = 900, first = false, ...more } = {}, list = false) => {
     const phone = width < 700, context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, ...more }), page = await context.newPage(), errors = [];
-    await context.addInitScript((stored) => { window.stageForce = true; sessionStorage.setItem("stageSeen", "1"); if (stored && !localStorage.getItem("simpleView")) localStorage.setItem("simpleView", stored); }, list ? "list" : null);
+    page.setDefaultTimeout(120000); // without a graphics card a frame can take seconds on a busy machine; what happens is checked here, not how fast
+    await context.addInitScript(([stored, seen]) => { window.stageForce = true; if (seen) sessionStorage.setItem("stageSeen", "1"); if (stored && !localStorage.getItem("simpleView")) localStorage.setItem("simpleView", stored); }, [list ? "list" : null, !first]);
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
     await page.goto(`${site}${path}`, { waitUntil: "load" });
-    return { page, context, errors, up: () => page.waitForFunction(() => document.querySelector("#stage").dataset.words === "in", null, { timeout: 60000 }).then(() => true, () => false) };
+    return { page, context, errors, up: () => page.waitForFunction(() => document.querySelector("#stage").dataset.words === "in", null).then(() => true, () => false) };
   };
   const covered = (page) => page.evaluate(() => document.documentElement.classList.contains("on-stage"));
   { // the page as it is for less motion; and is there anything here to draw the stage with
@@ -170,10 +171,16 @@ async function stages(browser, site) {
       await context.close();
     }
   }
+  { // The very first visit, by a link to a project: the field of the loader has to be gone although a sheet lies over the stage.
+    const { page, context, up } = await open("/simple/#genesis", { width: 1024, height: 700, first: true });
+    if (!await up()) fail("the stage", "the loader stays behind the sheet of a link to a project");
+    await page.waitForFunction(() => document.querySelector(".st-sheet:not([hidden]) h2")?.textContent === "Genesis", null).catch(() => fail("the stage", "a link to a project does not open its sheet after the loader"));
+    await context.close();
+  }
   // Addresses, keys, the sheet of a project, the way to the list and back.
-  const { page, context, errors, up } = await open("/simple/#genesis");
+  const { page, context, errors, up } = await open("/simple/#genesis", { width: 1024, height: 700 });
   const at = () => page.evaluate(() => ({ hash: location.hash, sheet: document.querySelector(".st-sheet:not([hidden]) h2")?.textContent ?? null, section: document.querySelector("#stage").dataset.section, focus: document.activeElement?.className ?? "" }));
-  const expect = async (what, test) => { for (let i = 0; i < 60; i += 1) { if (test(await at())) return; await page.waitForTimeout(100); } fail("the stage", `${what}: ${JSON.stringify(await at())}`); };
+  const expect = async (what, test) => { for (const end = Date.now() + 40000; Date.now() < end;) { if (test(await at())) return; await page.waitForTimeout(100); } fail("the stage", `${what}: ${JSON.stringify(await at())}`); };
   if (!await up()) fail("the stage", "did not come up at #genesis");
   else {
     await expect("#genesis opens its sheet", ({ sheet }) => sheet === "Genesis");

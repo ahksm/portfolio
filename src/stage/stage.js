@@ -156,10 +156,12 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
 
   // ---------- Projects ----------
   let pushed = false;
+  // Nothing has to move under an open sheet, once whatever was on its way has arrived.
+  function sleepUnder() { if (!sheet.open) return; if (post.uniforms.uOpen.value < 1 || burst || mixed < 1) setTimeout(sleepUnder, 200); else resting = true; }
   function showProject(slug, focus) {
     const place = built.get("projects")?.made.place(slug) ?? -1;
     if (place >= 0) built.get("projects").made.go(place);
-    sheet.show(slug, focus); root.classList.add("sheet"); chip.hidden = true; setTimeout(() => { if (sheet.open) resting = true; }, 900);
+    sheet.show(slug, focus); root.classList.add("sheet"); chip.hidden = true; setTimeout(sleepUnder, 900);
     for (const node of root.children) if (!node.matches(".st-sheet, .st-veil")) node.inert = true;
   }
   function openProject(slug) { pushed = true; address.write(slug); const row = made?.place(slug) ?? -1; showProject(slug, document.activeElement?.closest?.(".st-items") ? document.activeElement : row >= 0 && !words.more.offsetParent ? words.row(row) : null); }
@@ -324,7 +326,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
       setTimeout(speak, calm ? 0 : 350);
       setTimeout(() => { stage.first = false; }, 5000); // by then the houses are there too
       wake();
-      if (start.project) setTimeout(() => showProject(start.project), calm ? 0 : 1000);
+      // The sheet of an address waits for the field too, and does not come after somebody who has gone elsewhere already.
+      const unfold = () => { if (post.uniforms.uOpen.value < 1) setTimeout(unfold, 60); else if (address.read().project === start.project && !sheet.open) showProject(start.project); };
+      if (start.project) setTimeout(unfold, calm ? 0 : 1000);
     },
     show(yes) { root.hidden = !yes; if (yes) { size(); dress(); wake(); } else { hideSheet(); running = false; for (const [node, was] of bars) node.content = was; } },
     follow: () => { const to = address.read(); if (to.page) return false; if (to.section !== section.id) go(to.section, { write: false }); if (to.project) showProject(to.project); return true; },

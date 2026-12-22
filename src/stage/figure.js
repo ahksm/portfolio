@@ -270,5 +270,5 @@ export function makeFigure({ phone }) {
     return { from, colour };
   }
   function dispose() { geometry.dispose(); material.dispose(); cast.material.dispose(); shade.dispose(); for (const map of skins.values()) map.dispose(); }
-  return { mesh, uniforms, frame, asIf, change, tune, knock, greet, clear, hit, outline, castShadow, places, dispose, face: own.data, POSES };
+  return { mesh, uniforms, frame, asIf, change, tune, knock, greet, clear, hit, outline, castShadow, places, dispose, face: own.data };
 }

@@ -4,7 +4,7 @@
 // mats before the doors, the low posts with a cap of snow or a lantern, and red lamps on dark posts along the main street. The
 // garden walks have the banks of style 4.
 import { LAMPS } from "./plan.mjs";
-import { bank, held, layers, shore, shores } from "./snow.mjs";
+import { bank, drifts, held, shore, shores } from "./snow.mjs";
 
 export const name = "snowy onsen street";
 export const round = { inner: 1, outer: 0 };
@@ -26,6 +26,8 @@ export default function onsen(tools) {
   } });
   const over = shore(tools, (here, there) => (there === null ? (here - 0.3) * 7.5 : (here - there) * 6 + 1), { size: 4, salt: 127 }), cheek = held(tools);
   const lit = ({ x, z }) => LAMPS.some(({ at }) => Math.max(Math.abs(at[0] - x), Math.abs(at[2] - z)) < 5);
+  // One soft field of drifts, a heap in a corner and under a roof; on the garden walks the banks of style 4.
+  const snow = drifts(tools, (spot) => (spot.step ? 1 : spot.kind === "garden" ? bank(spot, { high: 0.8 }) : Math.min(1 + spot.noise(4.5, 5) * 2.8 + (spot.inner ? 1 : 0) + (spot.near.wall === 1 ? spot.noise(3, 6) * 2.6 : 0), spot.most ? 6 : 2.4)));
   // Low posts along a way, three blocks apart, with room to walk out between them; every second one has a lantern.
   const post = (spot) => {
     const { stretch: s, most } = spot; if (!s || s.long < 5) return null;
@@ -44,19 +46,16 @@ export default function onsen(tools) {
     },
 
     beside(spot) {
-      const { far, near, most, kind, side, along, run, noise, chance, inner, step, flight } = spot, ground = cheek(spot) ? "cobblestone" : "snow_block";
+      const { far, near, most, kind, side, along, run, noise, chance, step, flight } = spot, ground = cheek(spot) ? "cobblestone" : "snow_block";
       if (far === 1 && step && most && (flight !== "only" ? flight !== "middle" : along % 4 === 2)) return { ground, over: POST };
-      if (step) return { ground, over: layers(1) };
-      if (kind === "garden") return { ground, over: layers(bank(spot, { high: 0.8 })) };
+      if (step || kind === "garden") return { ground, over: snow(spot) };
       const p = post(spot); if (p) return { ground, over: p };
       // Along a house its stone foot, a narrow step, with gaps where the snow from the roof lies.
       if (far === 1 && side && spot.next[side].what === "wall" && kind === "lane" && noise(5, 31) > 0.4) return { ground, over: "stone_brick_slab[warm=true]" };
       // Wood for the winter and a barrel against a wall of a side lane, berries in the open.
       if (kind === "lane" && near.wall === 1 && near.door > 3 && most > 0 && noise(2.5, 21) > 0.72) return chance(4) < 0.3 ? "barrel[facing=up]" : `spruce_log[axis=${run === "x" ? "z" : "x"}]`;
       if (far === 2 && most > 0 && noise(3, 11) > 0.68 && chance(3) < 0.6) return "sweet_berry_bush[age=3]";
-      // One soft field of drifts for all of it, lower at the stone, a heap in a corner and under a roof.
-      const high = 1 + noise(4.5, 5) * 2.6 - (far === 1 ? 1.2 : 0) + (inner ? 1 : 0) + (near.wall === 1 ? 1.4 : 0);
-      return { ground, over: layers(Math.min(high, most ? 6 : near.wall === 1 ? 3 : 2)) };
+      return { ground, over: snow(spot) };
     },
 
     foot: (spot) => (cheek(spot) ? "cobblestone" : null),

@@ -28,7 +28,8 @@ export const shores = (define) => {
 /**
  * The snow over the outer row of a way: (cell) -> a state or null. deep(here, there) says how far it comes in, in quarters of a
  * block, from a soft number 0..1 for this side of the way; there: the same for the other side, null on a way wider than three
- * blocks. size: how long its bays are; salt, broad: the seeds of narrow and of broad ways. Nothing at a step, before a door and where ways meet; it runs out before them.
+ * blocks. size: how long its bays are; salt, broad: the seeds of narrow and of broad ways. Nothing at a step,
+ * before a door and where ways meet; it runs out before them.
  */
 export function shore({ cell: cellAt }, deep, { size = 5, salt = 0, broad = salt } = {}) {
   const names = Object.keys(DIR), may = ({ edge, step, crossing, mouth, near }) => edge === 1 && !step && !crossing && !mouth && near.door > 2;
@@ -53,8 +54,20 @@ export function shore({ cell: cellAt }, deep, { size = 5, salt = 0, broad = salt
 const HEAP = [[0, 1], [1, 2.4], [1.9, 5], [3, 4], [5, 2], [9, 1.4]];
 export function bank({ far, near, most, inner, kind, noise }, { high = 1, salt = 3 } = {}) {
   const from = Math.max(0, far - 0.4 + (noise(2.6, salt) - 0.5) * 4.4), i = Math.max(1, HEAP.findIndex(([d]) => d >= from)), [[d0, n0], [d1, n1]] = [HEAP[i - 1], HEAP[i]];
-  const n = 1 + (n0 + ((n1 - n0) * (from - d0)) / (d1 - d0) - 1) * high * (0.6 + noise(5, salt + 1) * 0.9) + (inner ? 1 : 0) + (near.wall === 1 ? 1.5 : 0) - (near.door < 3 ? 2 : 0);
-  return Math.max(1, Math.min(Math.round(n), !most ? 2 : far === 1 ? (kind === "main" ? 2 : 3) : kind === "main" ? 4 : 6)); // low at the stone, and no heap as high as a block: that is a white cube
+  const n = 1 + (n0 + ((n1 - n0) * (from - d0)) / (d1 - d0) - 1) * high * (0.6 + noise(5, salt + 1) * 0.9) + (inner ? 1 : 0) + (near.wall === 1 ? noise(3, salt + 2) * 3 : 0) - (near.door < 3 ? 2 : 0);
+  return Math.min(n, !most ? 2 : kind === "main" ? 4 : 6); // no heap as high as a block: that is a white cube
+}
+
+// Snow slides: a heap never stands two steps over what lies next to it, or it is a mattress somebody forgot there. (spot) -> layers,
+// from height(spot), what would lie there alone; stone and floors are swept, a wall and a post hold it up.
+export function drifts({ spots, cell, spot }, height, { steep = 1.7 } = {}) {
+  const lies = new Map(spots.map((s) => [s, Math.max(1, height(s))])), next = new Map(spots.map((s) => [s, Object.values(DIR).map(([a, b]) => [s.x + a, s.z + b])]));
+  const beside = (x, z, y) => { if (cell(x, z)) return 0.6; const n = spot(x, z); return !n || n.y !== y ? null : lies.get(n) ?? (/floor|water/.test(n.what) ? 0.8 : null); };
+  for (let pass = 0, moved = true; moved && pass < 9; pass += 1) {
+    moved = false;
+    for (const s of spots) for (const [x, z] of next.get(s)) { const n = beside(x, z, s.y); if (n !== null && lies.get(s) > n + steep) { lies.set(s, Math.max(1, n + steep)); moved = true; } }
+  }
+  return (s) => layers(lies.get(s));
 }
 
 // Ground that shows its side: beside a step, over a slope, where the next block lies lower. A white cube there looks like a

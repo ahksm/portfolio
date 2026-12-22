@@ -3,7 +3,7 @@
 // and in its bays stand the lanterns, berry bushes and young spruces. Behind the stone it is piled up as a shovel leaves it.
 import { LAMPS } from "./plan.mjs";
 import { field } from "../../map-lib.mjs";
-import { bank, held, layers, shore, shores } from "./snow.mjs";
+import { bank, drifts, held, shore, shores } from "./snow.mjs";
 
 export const name = "path trodden through the snow";
 export const round = { inner: 2, outer: 1 };
@@ -18,6 +18,7 @@ export const shape = (cell) => { const s = Math.sign(cell.across), here = bay(ce
 export default function trodden(tools) {
   const stone = tools.patches({ andesite: 58, cobblestone: 26, gravel: 16 }, { salt: 4, only: { gravel: ({ near }) => near.door > 2 } });
   const over = shore(tools, (here, there) => (there === null ? (here - 0.26) * 7 : (here - there) * 8 + 1.2), { size: 3.6, salt: 38, broad: 579 }), cheek = held(tools);
+  const snow = drifts(tools, (spot) => (spot.step ? 1 + spot.noise(2, 8) * 2 : bank(spot)), { steep: 2 });
 
   return {
     ground(cell) {
@@ -27,10 +28,9 @@ export default function trodden(tools) {
 
     beside(spot) {
       const { far, most, near, chance, noise, step } = spot, ground = cheek(spot) ? "andesite" : "snow_block";
-      if (step) return { ground, over: layers(1 + noise(2, 8) * 2) };
       // Berries and young spruces, a few together, in the bays and on the bank.
-      if (far < 3 && most > 0 && near.door > 3 && noise(3, 11) > 0.62 && chance(3) < 0.35) return { ground, over: chance(4) < 0.6 ? "sweet_berry_bush[age=3]" : "spruce_sapling[warm=true]" };
-      return { ground, over: layers(bank(spot)) };
+      if (!step && far < 3 && most > 0 && near.door > 3 && noise(3, 11) > 0.62 && chance(3) < 0.35) return { ground, over: chance(4) < 0.6 ? "sweet_berry_bush[age=3]" : "spruce_sapling[warm=true]" };
+      return { ground, over: snow(spot) };
     },
     foot: (spot) => (cheek(spot) ? "andesite" : null),
 

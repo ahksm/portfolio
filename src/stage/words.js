@@ -22,14 +22,14 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   zero.addEventListener("click", () => on.zero());
   for (const [name, show] of [["pointerenter", true], ["focus", true], ["pointerleave", false], ["blur", false]]) zero.addEventListener(name, (event) => { if (!show || event.pointerType === "mouse" || (name === "focus" && zero.matches(":focus-visible"))) on.peek(show); }); // a finger has nothing to hover with
 
+  const play = el("a", { className: "st-play", href: "/", attrs: { "aria-label": say.playLong } }, el("span", { className: "st-block", attrs: { "aria-hidden": "true" } }), el("span", { textContent: say.play }));
   const words = el("div", { className: "st-words" },
     el("a", { className: "st-mark", href: "#projects", attrs: { "aria-label": say.home }, onclick: (event) => { event.preventDefault(); on.section("projects"); } }, "akasymov"), clock,
-    el("nav", { className: "st-nav", attrs: { "aria-label": say.sectionsLabel } }, ...links.values()),
+    el("nav", { className: "st-nav", attrs: { "aria-label": say.sectionsLabel } }, ...links.values()), play,
     el("div", { className: "st-strip" }, label, strip), panel,
     el("div", { className: "st-foot" }, el("p", { className: "st-year", textContent: `${new Date().getFullYear()} © ${say.owner}` }), list, el("a", { className: "st-lang", href: say.otherPage, hreflang: say.otherLang, lang: say.otherLang, textContent: say.other, onclick() { this.href = `${say.otherPage}${location.hash}`; } })),
     zero);
-  const play = el("a", { className: "st-play", href: "/", attrs: { "aria-label": say.playLong } }, el("span", { className: "st-block", attrs: { "aria-hidden": "true" } }), el("span", { textContent: say.play }));
-  root.append(mark, words, play);
+  root.append(mark, words);
 
   const run = makeStrip(strip, { calm });
   const tick = () => { const now = new Date(Date.now() + 5 * 3600e3).toISOString().slice(11, 16); if (time.textContent !== now) time.textContent = now; }; // Tashkent, UTC+5 all year

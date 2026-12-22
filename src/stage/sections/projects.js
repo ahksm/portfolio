@@ -86,7 +86,7 @@ export default {
       // The three cards that throw the most colour on him.
       glows: () => cards.map((one) => ({ at: one.mesh.position, colour: one.card.glow, power: one.mesh.visible ? Math.max(0, one.mesh.position.z / view.radius + 0.35) * Math.max(0, 1 - Math.abs(one.mesh.position.y) / 2.6) * one.card.uniforms.uShow.value : 0 })),
       targets: () => helix.things.filter((one) => one.mesh.visible && one.grow > 0.5),
-      hint: (one) => (one.kind === "house" ? { text: `${one.project.title} · ${say.house}`, pixel: true } : { text: `${say.open}: ${one.project.title}` }),
+      hint: (one) => (one.kind === "house" && one.project.house ? { text: `${one.project.title} · ${say.house}`, pixel: true } : { text: `${say.open}: ${one.project.title}` }),
       tap(one) { stage.open(one.project.slug, one); },
       go(place) { stage.input.bring(place, count); },
       openCurrent(place) { stage.open(data.projects[place].slug); },

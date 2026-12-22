@@ -12,10 +12,11 @@
 /* The words turn into the opposite of whatever passes behind them; in a world of one strong colour they are its ink. */
 .st-words { position: absolute; inset: 0; pointer-events: none; touch-action: none; }
 .st-words > * { mix-blend-mode: difference; }
+.st-words > .st-play { mix-blend-mode: normal; }
 .st[data-blend="ink"] .st-words { color: var(--st-ink); }
 .st[data-blend="ink"] .st-words > * { mix-blend-mode: normal; }
 .st-words a, .st-words button { pointer-events: auto; }
-.st-words a, .st-words button { transition: opacity .25s; }
+:where(.st-words a, .st-words button) { transition: opacity .25s; }
 .st-mark, .st-time, .st-nav, .st-foot, .st-zero, .st-play, .st-face { position: absolute; }
 .st-face { left: var(--st-pad); top: calc(var(--st-pad) - 4px); width: 24px; height: 24px; image-rendering: pixelated; }
 .st-mark { left: calc(var(--st-pad) + 34px); top: var(--st-pad); font-weight: 600; font-size: 15px; line-height: 16px; letter-spacing: -.03em; }
@@ -107,7 +108,7 @@
 .st-sheet figure img, .st-sheet figure canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; filter: blur(24px); transform: scale(1.06); transition: filter .7s var(--ease), transform .9s var(--ease); }
 .st-sheet figure.in img, .st-sheet figure.in canvas { filter: none; transform: none; }
 .st-sheet figcaption { position: absolute; left: 0; bottom: 0; padding: 7px 11px; background: #0c1410; color: #fff; font-size: 12px; }
-.st-photo .st-door { position: absolute; right: 12px; bottom: 12px; }
+.st-sheet figcaption::first-letter { text-transform: uppercase; }
 
 /* ---- Phones ---- */
 @media (max-width: 1180px) and (min-width: 761px) { .st-time { display: none; } .st-strip { max-width: 20vw; } }

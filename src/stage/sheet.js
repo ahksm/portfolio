@@ -40,12 +40,11 @@ export function makeSheet(root, { say, data, photo, on }) {
       figure.classList.add("in"); right.append(figure);
     }
     box.replaceChildren(left, right);
-    const turn = ++asked, door = links.find((link) => link.className === "st-door");
+    const turn = ++asked, house = data.projects[at].house ? say.house : null; // not every little building stands on the island
     photo(id)?.then((canvas) => {
       if (turn !== asked || !canvas) return;
-      canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", `${title.textContent.trim()}: ${say.house}`);
-      const figure = el("figure", { className: "st-photo in" }, canvas, el("figcaption", { textContent: say.house }));
-      if (door) { const link = door.cloneNode(true); link.className = "st-door"; figure.append(link); }
+      canvas.setAttribute("role", "img"); canvas.setAttribute("aria-label", [title.textContent.trim(), house].filter(Boolean).join(": "));
+      const figure = el("figure", { className: "st-photo in" }, canvas, house && el("figcaption", { textContent: house }));
       pictures[0]?.after(figure);
     }).catch(() => {});
   }

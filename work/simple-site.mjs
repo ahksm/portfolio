@@ -595,9 +595,12 @@ main > section.hero { margin-top: 0; }
 .to-stage { min-height: 40px; padding: 6px 14px; border: 1px solid var(--rule); border-radius: 999px; background: none; font: 500 14px/1 var(--f-text); white-space: nowrap; cursor: pointer; }
 .to-stage:hover { border-color: var(--ink); }
 .to-stage[hidden], .stage-loader { display: none; }
+@media screen { /* on paper the page is the page */
 html.on-stage, html.on-stage body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #fafcfe; }
 html.on-stage body > :not(#stage):not(.stage-loader) { display: none; }
 html.on-stage .stage-loader:not([hidden]) { display: grid; place-items: center; position: fixed; inset: 0; z-index: 60; background: #0f9f5c; perspective: 1400px; }
+}
+.stage-skip { position: absolute; bottom: 12vh; min-height: 44px; padding: 0 18px; border: 1px solid #fff; background: none; color: #fff; font: 500 15px/1 var(--f-text); cursor: pointer; }
 .stage-block { --s: clamp(104px, 17vh, 168px); position: relative; width: var(--s); height: var(--s); transform-style: preserve-3d; transform: rotateX(-28deg) rotateY(45deg); }
 .stage-block i { position: absolute; inset: 0; background: ${crack} 0 calc(var(--n, 0) * 100% / 9) / 100% 1000%, url(${tex("block/snow")}) 0 0 / 100% 100%, #f2fafa; background-blend-mode: multiply; image-rendering: pixelated; }
 .stage-block i:nth-child(1) { transform: translateZ(calc(var(--s) / 2)); filter: brightness(.93); }
@@ -713,7 +716,7 @@ html.on-stage .stage-loader:not([hidden]) { display: grid; place-items: center; 
 }
 
 @media print {
-  .mast-nav, .langs, .gate, .door, .isle, .peek, .btn, .suggest, .copy, .status { display: none !important; }
+  .st, .stage-loader, .to-stage, .mast-nav, .langs, .gate, .door, .isle, .peek, .btn, .suggest, .copy, .status { display: none !important; }
   body { background: #fff; color: #000; font-size: 11pt; }
   main > section { margin-top: 32px; }
   .case, .job { break-inside: avoid; }
@@ -758,7 +761,7 @@ function stageData(lang, { css, picture, island, resume }) {
   return {
     lang, css, say,
     projects: [
-      ...portfolio.projects.map((item) => ({ slug: item.slug, title: item.title, card: picture(shotOf(item.slug, lang), 720), small: picture(shotOf(item.slug, lang), CARD_WIDTH), places: places(item.slug) })),
+      ...portfolio.projects.map((item) => ({ slug: item.slug, title: item.title, card: picture(shotOf(item.slug, lang), 720), small: picture(shotOf(item.slug, lang), CARD_WIDTH), house: DEEP_LINKS.includes(item.slug), places: places(item.slug) })),
       { slug: "yours", title: of(SIGNS.yours, lang), card: island(YOURS, 720), small: island(YOURS, CARD_WIDTH), places: [] }
     ],
     skills: skills(lang).map(([name, text]) => ({ name, text })),

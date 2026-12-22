@@ -70,7 +70,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
 
   root.append(canvas);
   const input = makeInput(root, { busy: () => sheet.open !== null, onTap: tap, onMove: hover });
-  const words = makeWords(root, { say, lang, sections: Object.keys(SECTIONS), face: figure.face, calm, on: { list: onList, section: (id) => { closeSheet(true); go(id); }, zero: weightless, peek: (yes) => { peekAim = yes ? 1 : 0; wake(); } } });
+  const words = makeWords(root, { say, lang, sections: Object.keys(SECTIONS), face: figure.face, calm, on: { list: () => onList(section.id === "projects" ? null : section.id), section: (id) => { closeSheet(true); go(id); }, zero: weightless, peek: (yes) => { peekAim = yes ? 1 : 0; wake(); } } });
   const said = el("p", { className: "st-detail" }), chip = el("p", { className: "st-chip", hidden: true, attrs: { "aria-hidden": "true" } }), pane = el("div", { className: "st-pane", attrs: { "aria-hidden": "true" } });
   root.querySelector(".st-strip").append(said);
   root.append(chip, pane);
@@ -83,8 +83,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   function size() {
     width = root.clientWidth || innerWidth; height = root.clientHeight || innerHeight;
     Object.assign(stage.view, viewOf(width, height));
-    // Never more pixels than the picture gains from: about 3 million on a computer, 1.4 on a phone, fewer if it turns out slow.
-    ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2, Math.sqrt((phone ? 1.4e6 : 3e6) / (width * height))) * [1, 0.8, 0.66, 0.52][level];
+    // Never more pixels than the picture gains from: about 3 million on a computer, 1.4 on a phone, fewer if it turns out slow (judge).
+    ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2, Math.sqrt((phone ? 1.4e6 : 3e6) / (width * height)));
+    ratio = Math.max(ratio * [1, 0.8, 0.6][level], Math.min(ratio, 0.7));
     renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
     const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
     post.size(w, h, Math.max(8, Math.round(height / 30)) * ratio);
@@ -218,6 +219,20 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   }
 
   // ---------- A frame ----------
+  // Slow here? Then fewer pixels, but only if that helps: when something else holds the frames up the picture stays sharp.
+  // Later it tries, a step at a time, whether they can come back.
+  let trial = null, calmUntil = 0;
+  function judge(middle, now) {
+    const set = (next, more) => { trial = { from: level, ...more }; level = next; size(); };
+    if (trial) {
+      const { from, was: before } = trial, good = before ? middle < before * 0.8 : middle < 0.021; trial = null;
+      if (good) { calmUntil = now + 20e3; return; }
+      calmUntil = before ? now + 60e3 : Infinity; level = from; size();
+    } else if (now < calmUntil) return;
+    else if (middle > 0.027 && level < 2) set(2, { was: middle });
+    else if (middle < 0.021 && level) set(level - 1);
+  }
+
   let running = false, resting = false, last = 0, skip = false, burst = null, opening = 1;
   const times = [];
   const wake = () => { resting = false; if (!running && !document.hidden && !root.hidden) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
@@ -275,8 +290,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (calm && input.idle > 1500 && !burst && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
     const dt = (now - last) / 1000; last = now;
     if (dt > 0.0001) frame(Math.min(dt, 0.05));
-    // Slow on this machine: fewer pixels, step by step.
-    if (!still && stage.first === false && dt < 0.5) { times.push(dt); if (times.length >= 60) { const middle = times.sort((a, b) => a - b)[30]; times.length = 0; if (middle > 0.027 && level < 3) { level += 1; size(); } } }
+    if (!still && !stage.first && dt < 0.5) { times.push(dt); if (times.length >= 60) { judge(times.sort((a, b) => a - b)[30], now); times.length = 0; } } else times.length = 0;
   }
   const hidden = () => { if (!document.hidden) wake(); };
   document.addEventListener("visibilitychange", hidden);
@@ -294,7 +308,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   post.uniforms.uOpen.value = 1; frame(0.016); renderer.compile(scene, camera); // everything is drawn once under the loader, so nothing stutters after it
 
   return {
-    stage,
+    stage, post,
     // field: the colour of the loader; block: { size: its edge in pixels of the window, turn } or null when there was no loader
     async open({ field, block }) {
       const id = section.id, look2 = section.look, turn = going;
@@ -308,7 +322,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
       // The words come when the field of the loader is out of their way.
       const speak = () => { if (post.uniforms.uOpen.value < 1) setTimeout(speak, 60); else if (turn === going || section.id === id) root.dataset.words = "in"; };
       setTimeout(speak, calm ? 0 : 350);
-      setTimeout(() => { stage.first = false; }, 2500);
+      setTimeout(() => { stage.first = false; }, 5000); // by then the houses are there too
       wake();
       if (start.project) setTimeout(() => showProject(start.project), calm ? 0 : 1000);
     },

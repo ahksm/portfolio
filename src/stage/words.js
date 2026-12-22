@@ -50,7 +50,7 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
 
   let own = [];
   return {
-    links, zero, more, strip: changing,
+    links, zero, more, strip: changing, list: items,
     say(text) { told.textContent = text; },
     // How far the words at the upper edge go in from both sides, in shares of the window: behind them the mist is thick.
     edges() {

@@ -27,7 +27,7 @@
 //     dispose()
 // What it gets, `stage`: camera, input.turn as turn, view, palette (the colours of this moment), data
 // and say (the page's own words), figure, phone (a small window), finger (nothing to hover with), calm, first, hover, open(slug),
-// strip (the words at the left that change), ratio (pixels of the screen for one of the window), family (the face of the page), zero (0 or 1: which world), arrived(): something loaded has to be drawn, shatter(tint): he bursts and comes back,
+// strip, list (the words at the left that change, the rows at the right), ratio (pixels of the screen for one of the window), family (the face of the page), zero (0 or 1: which world), arrived(): something loaded has to be drawn, shatter(tint): he bursts and comes back,
 // chip(pointer, tint, count): splinters fly from where he was hit.
 import * as THREE from "three";
 import { makeAddress } from "./address.js";
@@ -72,7 +72,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   const stage = {
     scene, world, camera, renderer, figure, data, say, lang, calm, phone, first: true, hover: null, view: viewOf(innerWidth, innerHeight), palette: live,
     get turn() { return input.turn; }, get input() { return input; }, get ratio() { return sharp; }, get family() { return getComputedStyle(root).fontFamily; },
-    finger: matchMedia("(pointer: coarse)").matches, get strip() { return words.strip; },
+    finger: matchMedia("(pointer: coarse)").matches, get strip() { return words.strip; }, get list() { return words.list; },
     open: (slug) => openProject(slug), shatter: (tint) => shatter(tint), chip: (at, tint, count) => splinters(at, tint, count), get zero() { return zeroAim; },
     arrived: () => { if (!sheet.open) wake(2.5); }
   };
@@ -208,8 +208,8 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     if (!made || input.pointer.px < 0) return null;
     spot.set(input.pointer.px / width * 2 - 1, 1 - input.pointer.py / height * 2);
     ray.setFromCamera(spot, camera);
-    const hit = ray.intersectObjects([...made.targets().map(({ mesh }) => mesh)], false)[0], his = made.him ? figure.hit(ray.ray) : null;
-    if (his !== null && !(hit?.distance < his)) return made.him;
+    const hit = ray.intersectObjects([...made.targets().map(({ mesh }) => mesh)], false)[0], his = figure.hit(ray.ray);
+    if (his !== null && !(hit?.distance < his)) return made.him ?? null; // what is behind him cannot be meant
     return hit?.object.userData.thing ?? null;
   }
   const inWords = (event) => event?.target?.closest?.("a, button, .st-sheet");

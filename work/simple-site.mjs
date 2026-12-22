@@ -733,7 +733,8 @@ const FIRST = `(() => {
   // The page instead of the stage, at the part with this id or the one in the address: at its full length first (PAGE_SCRIPT
   // cuts the long texts, which it cannot while nothing of the page is shown), or the part would lie somewhere else.
   window.thePage = (at) => {
-    html.classList.remove("on-stage"); window.pageShown?.();
+    html.classList.remove("on-stage"); const stage = document.getElementById("stage"); if (stage) stage.hidden = true; // it may still be loading
+    window.pageShown?.();
     try { at ??= decodeURIComponent(location.hash.slice(1)); } catch {}
     const node = at && document.getElementById(at); if (node) node.scrollIntoView({ behavior: "instant" }); else scrollTo({ top: 0, behavior: "instant" });
   };

@@ -164,8 +164,24 @@ async function stages(browser, site) {
     links.forEach(([name, box, nav], i) => { if (box.height > 24 || box.right > nav.right + 0.5 || (i && box.left < links[i - 1][1].right + 3)) out.push(`"${name}" of the sections has no room`); });
     return out;
   };
+  // What he did at a job, opened: all of it can be read, it lies on nothing and can be closed again.
+  const opened = async (page) => {
+    const button = page.locator(".st-did .st-line"), wrong = [];
+    if (!await button.isVisible()) return wrong;
+    await button.click(); await page.waitForTimeout(300); wrong.push(...await page.evaluate(laid));
+    wrong.push(...await page.evaluate(() => {
+      const box = document.querySelector(".st-did"), shut = box.querySelector(".st-line"), out = [], under = (node) => { const { left, right, top, bottom } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)); };
+      if (!under(shut)) out.push("cannot be closed again");
+      box.scrollTop = 1e5; const last = [...box.querySelectorAll("li")].at(-1).getBoundingClientRect(), all = box.getBoundingClientRect();
+      if (last.bottom > shut.getBoundingClientRect().top + 2 || all.bottom > innerHeight) out.push("its end cannot be read");
+      if (box.scrollTop && !/auto|scroll/.test(getComputedStyle(box).overflowY)) out.push("does not scroll");
+      return out;
+    }));
+    await button.click(); if (await page.evaluate(() => document.querySelector(".st-did").classList.contains("all"))) wrong.push("stays open");
+    return wrong.map((what) => `the opened job: ${what}`);
+  };
   for (const path of ["/simple/", "/en/simple/"]) {
-    for (const [width, height] of [[320, 568], [360, 740], [430, 932], [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300], [844, 390]]) {
+    for (const [width, height] of [[320, 568], [360, 740], [430, 932], [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1300], [844, 390], [667, 375], [1024, 480]]) {
       const where = `the stage of ${path} at ${width}x${height}`, { page, context, errors, up } = await open(path, { width, height });
       if (!await up()) { fail(where, `did not come up: ${errors.join(" ")}`); await context.close(); continue; }
       await page.waitForTimeout(1200);
@@ -175,6 +191,7 @@ async function stages(browser, site) {
         await page.evaluate((name) => document.querySelector(`.st-nav a[href="#${name}"]`).click(), id);
         await page.waitForFunction((name) => { const { section, words } = document.querySelector("#stage").dataset; return section === name && words === "in"; }, id).catch(() => wrong.push(`#${id} does not come`));
         await page.waitForTimeout(900); wrong.push(...(await page.evaluate(laid)).map((what) => `#${id}: ${what}`));
+        if (id === "experience") wrong.push(...await opened(page));
       }
       for (const problem of [...wrong, ...errors.map((error) => `script: ${error}`)]) fail(where, problem);
       await context.close();
@@ -195,6 +212,37 @@ async function stages(browser, site) {
     }, null).catch(() => fail("the calm stage", "it rests before its cards and houses are there"));
     await context.close();
   }
+  { // Whoever only turns the wheel is told after one round which section comes next, in every one of them, and gets there.
+    const { page, context, up } = await open("/simple/", { width: 1024, height: 700 }), ids = ["projects", "skills", "experience", "about", "contact"];
+    if (!await up()) fail("the stage", "did not come up for the round");
+    else for (const [i, id] of ids.entries()) {
+      const name = await page.evaluate((to) => document.querySelector(`.st-nav a[href="#${to}"]`).textContent, ids[(i + 1) % ids.length]);
+      await page.evaluate(() => { for (let n = 0; n < 60; n += 1) document.querySelector(".st-canvas").dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true })); });
+      if (!await page.waitForFunction((next) => { const node = document.querySelector(".st-next"); return !node.hidden && node.textContent.includes(next); }, name, { timeout: 60000 }).then(() => true, () => false)) { fail(`#${id} of the stage`, "a whole round does not name the next section"); break; }
+      await page.click(".st-next"); if (!await page.waitForFunction((to) => { const { section, words } = document.querySelector("#stage").dataset; return section === to && words === "in"; }, ids[(i + 1) % ids.length], { timeout: 60000 }).then(() => true, () => false)) { fail(`#${id} of the stage`, "the line of the next section does not go there"); break; }
+      await page.waitForTimeout(600);
+    }
+    await context.close();
+  }
+  { // The page is as long and its links land in the same place, whether one comes to it directly, from the stage, or because the stage failed.
+    const measure = (page) => page.evaluate(() => ({ high: document.querySelector("#projects").offsetHeight, off: Math.round(document.querySelector("#experience").getBoundingClientRect().top) }));
+    for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 810 }]) {
+      const seen = {}, one = async (what, path, list, before, act) => {
+        const context = await browser.newContext({ viewport: size, isMobile: size.width < 700, hasTouch: size.width < 700 }), page = await context.newPage(); page.setDefaultTimeout(120000);
+        await context.addInitScript((stored) => { window.stageForce = true; sessionStorage.setItem("stageSeen", "1"); if (stored) localStorage.setItem("simpleView", "list"); }, list);
+        await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort()); if (before) await page.route(before, (route) => route.abort());
+        await page.goto(`${site}${path}`, { waitUntil: "load" }); await act?.(page);
+        await page.waitForFunction(() => !document.documentElement.classList.contains("on-stage")).catch(() => fail(what, "the page does not come back")); await page.waitForTimeout(700);
+        seen[what] = await measure(page); await context.close();
+      };
+      await one("a direct visit", "/simple/#experience", true);
+      await one(`"As a list"`, "/simple/#experience", false, null, async (page) => { await page.waitForFunction(() => document.querySelector("#stage").dataset.words === "in"); await page.click(".st-list"); });
+      await one("a stage that cannot be fetched", "/simple/#experience", false, /\/stage-[^/]*\.js/);
+      await one("no script of the stage", "/simple/#experience", false, /\/boot-[^/]*\.js/);
+      await one("a section that cannot be fetched", "/simple/", false, /\/experience-[^/]*\.js/, async (page) => { await page.waitForFunction(() => document.querySelector("#stage").dataset.words === "in"); await page.click('.st-nav a[href="#experience"]'); });
+      for (const [what, { high, off }] of Object.entries(seen)) if (Math.abs(high - seen["a direct visit"].high) > 2 || Math.abs(off - seen["a direct visit"].off) > 4 || Math.abs(off) > 120) fail(`${what} at ${size.width}px`, `the page has ${high}px of projects and #experience at ${off}px, a direct visit ${JSON.stringify(seen["a direct visit"])}`);
+    }
+  }
   // Addresses, keys, the sheet of a project, the way to the list and back.
   const { page, context, errors, up } = await open("/simple/#genesis", { width: 1024, height: 700 });
   const at = () => page.evaluate(() => ({ hash: location.hash, sheet: document.querySelector(".st-sheet:not([hidden]) h2")?.textContent ?? null, section: document.querySelector("#stage").dataset.section, focus: document.activeElement?.className ?? "" }));
@@ -210,6 +258,7 @@ async function stages(browser, site) {
     await page.click('.st-nav a[href="#projects"]'); await expect("#projects", ({ section }) => section === "projects"); await page.waitForTimeout(600);
     await page.evaluate(() => document.querySelectorAll(".st-items li button")[3].focus()); await page.keyboard.press("Enter"); await page.waitForTimeout(1500); await page.keyboard.press("Enter");
     await expect("the row pressed twice opens its project", ({ sheet, focus }) => sheet !== null && /st-|^$/.test(focus)); await page.keyboard.press("Escape"); await expect("and closes", ({ sheet }) => sheet === null);
+    if (!await page.evaluate(() => document.activeElement.matches(".st-items li button:focus-visible"))) fail("the stage", "after Esc the focus is not back in the row that opened the project");
     await page.click(".st-list"); if (await covered(page) || await page.evaluate(() => localStorage.getItem("simpleView")) !== "list") fail("the stage", `"As a list" does not give the page`);
     await page.reload(); if (await covered(page)) fail("the stage", "the choice of the list is forgotten");
     await page.click(".to-stage"); if (!await up() || !await covered(page)) fail("the stage", "no way back from the list");
@@ -321,7 +370,7 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
   // The stage over the page (src/stage/). Without it the page is whole: nothing in the served HTML hides it, only a script does.
   if (/<html[^>]*class=/.test(html) || !/\.to-stage\[hidden\], \.stage-loader \{ display: none; \}/.test(css)) fail(name, "the page is hidden or the loader shown before any script has run");
   if (!/<button type="button" class="to-stage"[^>]*hidden>/.test(html)) fail(name, "no hidden button of the way to the stage");
-  if (!/onerror="document\.documentElement\.classList\.remove\('on-stage'\)"/.test(html) || !html.includes("prefers-reduced-motion: reduce") || !html.includes("saveData")) fail(name, "the page does not come back when the stage cannot run or is not wanted");
+  if (!/onerror="thePage\(\)"/.test(html) || !/window\.thePage = [\s\S]{0,80}classList\.remove\("on-stage"\)/.test(html) || !/class="stage-skip" onclick=/.test(html) || !html.includes("prefers-reduced-motion: reduce") || !html.includes("saveData")) fail(name, "the page does not come back when the stage cannot run or is not wanted");
   const stage = JSON.parse(/<script type="application\/json" id="stage-data">([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "null");
   if (!stage) fail(name, "no data of the stage");
   else {

@@ -39,7 +39,7 @@ export default {
       // On a phone they run on in lines above him, one after another.
       const { narrow, width, height } = view, most = narrow ? Math.min(44, width * 0.074) : Math.min(76, width * 0.042), least = narrow ? 15 : 17, room = height * (narrow ? 0.125 : 0.44);
       for (let size = most; size > least; size -= size > 40 ? 2 : 1) { list.style.fontSize = `${size}px`; if (list.scrollWidth <= list.clientWidth + 1 && list.offsetHeight <= room && (narrow || [...list.children].every((li) => li.offsetHeight < size * 2.5))) break; }
-      hush.over([list, legend, label]);
+      hush.over([list, legend, label, stage.list]);
     }
     function say2(i) {
       const { name, items } = data.skills[i], ore = ORES[i].name[lang];

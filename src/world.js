@@ -48,7 +48,7 @@ const isRoofing = (n, y) => (/^(red_)?nether_brick|^(cracked_)?deepslate_tile|^n
 function emission(name, props) {
   if (isLitFurniture(name)) return /^stand_/.test(name) ? 5 : /shoji|vending|helmets|table/.test(name) ? 9 : 12;
   if (/^screen/.test(name)) return 8;
-  if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit_lamp|toro_|way_lamp)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs, ways/1.mjs)
+  if (name === "bulb_star" || /^(chochin|andon|string_lamps|ny_lit_lamp|toro_)/.test(name)) return 14; // paper lanterns (work/map/01-wa.mjs, 01-street.mjs)
   if (/^guide_lamp/.test(name)) return 11; // the small lamp on top of a signpost (work/map/88-guides.mjs)
   if (/^bulb/.test(name)) return 7; // strings of lights (work/map), see `twinkle` in sky.js
   if (props?.lit === "false") return 0;

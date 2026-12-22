@@ -1,7 +1,7 @@
 // The ways between the places, laid after everything that stands beside them. Three things come together here:
 // - the PLAN, ways/plan.mjs: where a way runs, how high, what kind it is. It has no stones in it.
-// - a STYLE, ways/<n>.mjs: which stone lies where, and what stands beside it. One of four, chosen here or with WAYS=<n>:
-//   1 the street of a snowy hot-spring town, 2 a street of town houses, 3 setts with gaps, 4 a path trodden through the snow.
+// - a STYLE, ways/<name>.mjs: which stone lies where, and what stands beside it. flagstones.mjs is the one in use; to try another,
+//   write its file and build with WAYS=<name>.
 // - this file: it looks round every block, asks the style, and lays what the style says, or stops the build and says what is
 //   wrong: a thing on a way, a post before a door, a lantern in the air.
 // The stalls and the ice of the square are in 84-square.mjs, the hill in 87-garden.mjs, the cinema in 89-cinema.mjs.
@@ -57,8 +57,7 @@ import { ANIMALS, BELL, CAMPFIRES, COUNTDOWN, FLAGS, GUIDES, HOUSES, LUCKY, MINE
 import { stand } from "./01-street.mjs";
 import { AWAY, FILLED, FLOORS, INSIDE, LAMPS, OPEN, PIT, PLAN, PORCH, TERRACE, cells, within } from "./ways/plan.mjs";
 
-const STYLE = 1;
-const picked = Number(process.env.WAYS || STYLE), file = new URL(`./ways/${picked}.mjs`, import.meta.url);
+const picked = process.env.WAYS || "flagstones", file = new URL(`./ways/${picked}.mjs`, import.meta.url);
 if (!existsSync(file)) throw new Error(`there is no style ${picked} of the ways: work/map/ways/${picked}.mjs`);
 const style = await import(file);
 const { wall: WALL = "cobblestone", porch: FLOOR = "stone_bricks" } = style;
@@ -173,7 +172,7 @@ function lay(map) {
 
   laid = { paved, sides, stands };
   const lies = new Map(); for (const { state } of cellsOf) lies.set(state, (lies.get(state) ?? 0) + 1);
-  console.log(`  the ways, style ${picked}, ${style.name}: ${cellsOf.length} blocks: ${[...lies].sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n} ${k}`).join(", ")}`);
+  console.log(`  the ways, ${style.name}: ${cellsOf.length} blocks of ${lies.size} kinds`);
   console.log(`  ${spotsOf.length} blocks beside them, ${things} with something on them; ${count.dug} blocks of earth dug away, ${count.wall} of wall under them, ${count.leaves} leaves cut over them`);
 
   // ---- How it is done ----

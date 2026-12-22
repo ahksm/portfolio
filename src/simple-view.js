@@ -1,6 +1,6 @@
 // The simple view: the portfolio as a plain page without the game (work/simple-site.mjs), /simple/ in Russian and
-// /en/simple/ in English. Every way to it goes through here, so that the choice is remembered in one place: the title
-// screen puts the one taken last first, and asks again on every visit.
+// /en/simple/ in English. Every way to it goes through here, so that the choice is remembered in one place: who
+// took the plain page last time is not led straight into the game (src/main.js).
 import { settings } from "./settings.js";
 
 const KEY = "voxelChoice"; // "game" or "simple"; index.html and the simple page write it too

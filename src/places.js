@@ -48,7 +48,8 @@ export const WARPS = [
 ];
 
 // The owner of the portfolio, who greets visitors. feet, yaw.
-export const OWNER = { feet: [6, 49.5, -16], yaw: 35 };
+// He is in full view from the end of the north bridge and from the warp "owner": the lantern beside the street stands left of that line.
+export const OWNER = { feet: [5, 49.5, -17], yaw: 31 };
 
 // The New Year tree: foot of the trunk and the star on top.
 export const TREE = { at: [12, 50, -27], star: [12, 66, -27] };
@@ -75,7 +76,7 @@ export const HOUSES = [
   { project: "anilay", villager: { feet: [-5, 49.5, -33], yaw: 315 }, sign: { at: [-2, 58.53, -35.23], width: 2.9, height: 1.8, yaw: 0 }, door: { feet: [-1, 49.5, -26], yaw: 176 } },
   { project: "smari", villager: { feet: [-7, 49.5, -16], yaw: 270 }, sign: { at: [-6.23, 55.19, -17], width: 2.7, height: 1.1, yaw: 270 }, door: { feet: [-3.6, 49.5, -16.6], yaw: 90 } }, // a stall on the northern square
   { project: "montix", villager: { feet: [-15, 49.5, -10], yaw: 315 }, sign: { at: [-13.81, 54.52, -14.81], width: 4.7, height: 1.8, yaw: 315 }, door: { feet: [-11, 49.5, -11], yaw: 135 } },
-  { project: "ironlab", villager: { feet: [18, 49.5, 2], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
+  { project: "ironlab", villager: { feet: [18, 49.5, -1], yaw: 90 }, sign: { at: [21.49, 52, 1], width: 5, height: 1, yaw: 90 }, door: { feet: [17, 49.5, 1], yaw: 270 } },
   { project: "kartext", villager: { feet: [-8, 49.5, 17], yaw: 180 }, sign: { at: [-11, 53, 17.49], width: 5, height: 1, yaw: 180 }, door: { feet: [-12, 49.5, 16.2], yaw: 0 }, view: { feet: [-14, 49.5, 9.5], yaw: 340, pitch: -8 } },
   { project: "yours", villager: { feet: [9, 49.5, 15], yaw: 180 }, sign: { at: [12, 55, 15.49], width: 5, height: 1, yaw: 180 }, door: { feet: [12, 49.5, 13], yaw: 0 } },
   { project: "genesis", villager: { feet: [40, 55.5, -17.4], yaw: 75 }, sign: { at: [40.49, 59, -13], width: 5, height: 1, yaw: 90 }, door: { feet: [38, 55.5, -13], yaw: 270 } }
@@ -168,7 +169,7 @@ export const GUIDES = [
     { to: "range", yaw: 180, up: 2.75, long: 1.75, words: { en: "Snowball range", ru: "Снежный тир" } }, { to: "cinema", yaw: 120, up: 2.75, long: 1.5, words: { en: "Cinema", ru: "Кинозал" } },
     { to: "builds", yaw: 225, up: 2.3125, long: 1.75, words: { en: "AI builder", ru: "ИИ-строитель" } }, { to: "spawn", yaw: 0, up: 2.3125, long: 1.5, words: { en: "Spawn", ru: "Спавн" } }
   ] },
-  { at: [-8, 50, 8], arrows: [ // on the south street beside the lift, left of the western stairs of the spawn
+  { at: [-11, 50, 8], arrows: [ // in the corner of the west and the south street, in full view of whoever comes down the western stairs of the spawn
     { to: "parkour", yaw: 45, up: 2.75, long: 1.5, words: { en: "Parkour", ru: "Паркур" } }, { to: "cinema", yaw: 180, up: 2.75, long: 1.5, words: { en: "Cinema", ru: "Кинозал" } },
     { to: "tower", yaw: 315, up: 2.3125, long: 1.5, words: { en: "Contact", ru: "Контакты" } }, { to: "mine", yaw: 225, up: 2.3125, long: 1.9, words: { en: "Mine, skills", ru: "Шахта, навыки" } }
   ] },
@@ -243,20 +244,20 @@ export const ANIMALS = [
   { kind: "snow_golem", feet: [-8, 49.63, -11], yaw: 330, roam: 1.5 }, { kind: "snow_golem", feet: [6, 51.5, -55], yaw: 180, roam: 2 }, // on the square, at the range
   { kind: "rabbit", feet: [48, 47.63, 4], yaw: 0, roam: 3 }, // Fluff: the meadow under the eastern houses
   { kind: "rabbit", feet: [-9, 53.5, 29], yaw: 120, roam: 4 }, // Snowflake: the grass west of the cat café
-  { kind: "rabbit", feet: [18, 49.5, -33], yaw: 200, roam: 3 }, // Ears: by the wheat
+  { kind: "rabbit", feet: [19, 49.5, -33], yaw: 200, roam: 2 }, // Ears: by the wheat
   { kind: "wolf", feet: [-18, 51.5, -7], yaw: 60, roam: 3 }, // Sharik: the lawn of the western plaza
   { kind: "wolf", feet: [4, 51.5, 38], yaw: 90, roam: 4 }, // Tuzik: the meadow under the tower
   { kind: "parrot", feet: [-20, 54.5, 35], yaw: 0, roam: 2 }, // Kesha, in the music pavilion
   { kind: "axolotl", feet: [-4, 3, -4], yaw: 0, roam: 5 }, { kind: "bat", feet: [0, 30, -14], yaw: 0, roam: 8 }, { kind: "bat", feet: [-14, 24, 10], yaw: 0, roam: 8 },
   { kind: "fox", feet: [46.2, 48.86, 20.6], yaw: 100, still: true, name: { en: "Yuki", ru: "Юки" } }, { kind: "fox_baby", feet: [45.3, 48.98, 19.5], yaw: 70, still: true, name: { en: "Kon", ru: "Кон" } },
-  { kind: "rabbit", feet: [45, 49.5, 26], yaw: 200, roam: 2 }, // Carrot, beside the hot spring, its circle short of the path at x = 42
+  { kind: "rabbit", feet: [45, 49.5, 25], yaw: 140, still: true }, // Carrot, on the warm stones between the bench and the hot spring
   { kind: "wolf_baby", feet: [1, 51.5, 38], yaw: 120, roam: 3 }, // Bobik, beside Tuzik
   { kind: "rabbit_baby", feet: [45, 47.5, 0], yaw: 30, roam: 3 }, // beside Fluff
-  { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 3 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square
+  { kind: "polar_bear", feet: [25, 48.63, -25], yaw: 200, roam: 2 }, { kind: "polar_bear_baby", feet: [28, 47.5, -26], yaw: 160, roam: 3 }, // the lawn east of the square, their walks end before the gate of the mine
   { kind: "creeper", feet: [14, 53.5, 27], yaw: 90, roam: 2 }, // Gary, round the corner from the dirt hut
   // The cats that do not live in the café.
   // Ginger, the owner's cat, lives beside him by the stone lantern, not on the rink: people cross the ice from its west gap.
-  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [8, 49.5, -13], yaw: 200, roam: 2 },
+  { kind: "cat", cat: "tree", feet: [17, 49.5, -22], yaw: 250, roam: 4 }, { kind: "cat", cat: "owner", feet: [7, 49.5, -15], yaw: 200, roam: 2 },
   { kind: "cat", cat: "houses", feet: [4, 51.5, 23], yaw: 0, roam: 4 }, { kind: "cat", cat: "spawn", feet: [6, 50.5, -3], yaw: 300, roam: 4 }
 ];
 
@@ -353,7 +354,7 @@ export const TNTRUN = {
 // The shooting range for snowballs: where one stands, the target block on the counter, where the targets move ([from, to]).
 export const RANGE = { feet: [4, 51.5, -52], yaw: 180, counter: [3, 53, -56], targets: [[[-10, 53, -64], [8, 53, -64]], [[8, 56, -68], [-10, 56, -68]], [[-8, 59, -72], [6, 59, -72]]] };
 // Lucky blocks: places of the blocks, each beside a way and never on it (work/check-props.mjs).
-export const LUCKY = [[8, 50, 16], [-9, 50, 1], [19, 50, -32], [-7, 50, -14], [5, 52, -54], [22, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
+export const LUCKY = [[8, 50, 16], [-9, 50, 1], [20, 49, -32], [-7, 50, -14], [5, 52, -54], [22, 52, 25], [-12, 55, 35], [33, 54, 6], [44, 48, -1], [-5, 81, 35]];
 // The cat café: middle of the room, places to sit on ({ feet, yaw }), the bowl of fish.
 export const CATS = {
   feet: [8, 52.5, 31], yaw: 270, bowl: [7, 53, 32],
@@ -369,7 +370,7 @@ export const SHRINE = { at: [-6, 30, 35], feet: [-5, 28.5, 33], yaw: 0 };
 // A block as [x, y, z]; signs: the block and the side one reads them from; feet and roam as in ANIMALS.
 export const MEMORIES = {
   generator: { water: [14, 34, 8], cobble: [15, 34, 8], lava: [16, 34, 8], fence: [15, 35, 7] }, // the fence keeps feet off the cobblestone beside the lava
-  field: { from: [15, 50, -33], to: [17, 50, -31], hoe: [18.1, 49.5, -31.6] }, // wheat around one block of water
+  field: { from: [16, 50, -33], to: [18, 50, -31], hoe: [19.1, 49.5, -31.6] }, // wheat around one block of water
   cake: { at: [1, 27, -32], sign: [-1, 26, -32, "south"] },
   sheep: { feet: [19, 49.5, -27], roam: 1.5 }, chicken: { feet: [-26, 51.5, -28], roam: 2 }, rabbit: { feet: [-6, 50.5, -1], roam: 2 }, pig: { feet: [25, 46.5, -31], roam: 3 },
   booth: { door: [-11, 50, -25], feet: [-10, 49.5, -25], yaw: 90 }, // somebody is in there

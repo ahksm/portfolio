@@ -227,7 +227,7 @@ function things(map, { top }) {
   }
   // Petals of the cherry on the stones that are swept.
   for (const [x, y, z, n, f] of [[22, 55, 30, 2, "north"], [24, 55, 31, 3, "east"], [27, 56, 30, 4, "south"], [28, 56, 31, 1, "west"], [30, 56, 30, 3, "north"], [32, 55, 29, 2, "east"], [33, 55, 30, 4, "west"], [34, 55, 29, 1, "south"]]) if (/stone|andesite/.test(map.name(x, y - 1, z) ?? "") && !map.name(x, y, z)) map.set(x, y, z, `pink_petals[flower_amount=${n},facing=${f}]`);
-  map.set(44, 50, 26, "onsen_bucket[facing=east]"); // beside the way down to the water, not in it
+  map.set(43, 50, 24, "onsen_bucket[facing=east]"); // at the edge of the water, not in the way to it
   const [x, y, z] = ONSEN.shishi;
   map.dynamic("shishi", [x, y, z], { up: "onsen_shishi_up[facing=east]", down: "onsen_shishi_down[facing=east]" });
 }

@@ -63,8 +63,8 @@ const room = new Map();
 }
 // A step costs more near a wall: the ways keep to the middle of a street, as people do.
 const COST = [0, 3, 1.2, 0.4, 0, 0];
-// And they keep to the paving (work/map/89-ways.mjs) where there is one: across the snow only when it saves a good piece.
-const off = ({ at: [x, y, z] }) => (name(x, y - 1, z) === "snow_block" ? 3 : 0);
+// And they keep to the paving (work/map/89-ways.mjs) where there is one: across the snow and the ice only when it saves a good piece.
+const off = ({ at: [x, y, z] }) => (/^(snow_block|ice|packed_ice)$/.test(name(x, y - 1, z) ?? "") ? 3 : 0);
 // On a square a thing may stand where a way or two goes by, but not where many of them meet.
 const TRAFFIC = +(process.env.TRAFFIC ?? 4);
 function ways(from) {

@@ -3,7 +3,7 @@
 // Usage: node work/build-map.mjs && node work/check-paving.mjs [--all] (--all lists every place that is counted)
 import { readFileSync } from "node:fs";
 import { ANIMALS, CAMPFIRES, HOUSES, LUCKY, OWNER, PRESENTS } from "../src/places.js";
-import { cells, GATES, KERB, OPEN, PLAN, SLAB } from "./map/89-ways.mjs";
+import { cells, GATES, isKerb, KERB, OPEN, PLAN, PLINTH, RAILED, SLAB, TERRACE } from "./map/89-ways.mjs";
 
 const { center: [cx, cy, cz], palette, blocks } = JSON.parse(readFileSync("assets/imported/world.json", "utf8"));
 const world = new Map(blocks.map(([x, y, z, p]) => [`${x - cx},${y - cy},${z - cz}`, palette[p]]));
@@ -24,6 +24,14 @@ for (const { x, z, y, way } of slabs.values()) {
 }
 console.log(`${slabs.size} blocks of the ways: ${count(lying)}`);
 
+// ---- One net: from the main street one can walk to every slab on slabs alone, no kerb across a mouth. Only a way that a gate, a
+// bridge or a wooden floor of the plan (OPEN) parts from the rest is reached over that floor. ----
+const reached = new Set(["1,-20"]);
+for (const k of reached) { const [x, z] = k.split(",").map(Number), y = slab(x, z)?.y; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = slab(x + a, z + b); if (c && Math.abs(c.y - y) <= 1) reached.add(`${x + a},${z + b}`); } }
+const cut = [...slabs].filter(([k]) => !reached.has(k));
+console.log(`${reached.size} of them hang together`);
+for (const way of new Set(cut.map(([, c]) => c.way))) faults.push(`"${way}": ${cut.filter(([, c]) => c.way === way).length} slabs do not join the main street, from ${cut.find(([, c]) => c.way === way)[0]}`);
+
 // ---- The narrowest place: how many blocks in a row are free across the way, on slabs and on the floors they run into ----
 const free = (x, y, z) => { for (const h of [y, y + 1, y - 1]) { const c = slab(x, z); if (c ? Math.abs(c.y - y) <= 1 : within(OPEN, x, z) && name(x, h, z) && !name(x, h + 1, z) && !name(x, h + 2, z)) return true; } return false; };
 const run = ({ x, y, z }, a, b) => { let n = 1; for (const s of [1, -1]) for (let k = 1; k < 12 && free(x + a * k * s, y, z + b * k * s); k += 1) n += 1; return n; };
@@ -41,11 +49,12 @@ for (const { x, z, y, way, round } of slabs.values()) for (let a = -1; a <= 1; a
   const k = `${x + a},${z + b}`; if ((round && a && b) || slabs.has(k)) continue;
   const was = edge.get(k), straight = !(a && b); if (!was || (straight && !was.straight) || (straight === was.straight && y > was.y)) edge.set(k, { x: x + a, z: z + b, y, way, straight });
 }
-const kinds = { kerb: [], curb: [], wall: [], floor: [], gate: [], water: [], gap: [] };
+const kinds = { kerb: [], rail: [], curb: [], wall: [], floor: [], gate: [], water: [], gap: [] };
 for (const e of edge.values()) {
   const { x, z, y, way } = e, n = name(x, y, z), over = name(x, y + 1, z);
-  e.kind = over === KERB ? "curb" : within(OPEN, x, z) ? "floor" : n === KERB ? "kerb" : GATES.some(([a, b]) => a === x && b === z) ? "gate" : /^bubble_column|^water/.test(n ?? "") ? "water" : over && !LOOSE.test(over) ? "wall" : "gap";
+  e.kind = over === KERB || over === "way_field" ? "curb" : within(OPEN, x, z) ? "floor" : isKerb(n) ? (within(RAILED, x, z) ? "rail" : "kerb") : GATES.some(([a, b]) => a === x && b === z) ? "gate" : /^bubble_column|^water/.test(n ?? "") ? "water" : over && !LOOSE.test(over) ? "wall" : "gap";
   if (e.kind === "kerb" && over && !LOOSE.test(over)) faults.push(`"${way}": ${over} stands on the kerb at ${x}, ${y + 1}, ${z}`);
+  if (e.kind === "curb" && !within(PLINTH, x, z) && !within(TERRACE, x, z)) faults.push(`"${way}": a single dark block at the foot of a wall at ${x}, ${y + 1}, ${z}`);
   if (e.kind === "gap") faults.push(`"${way}": a gap of the kerb at ${x}, ${y}, ${z}: ${n ?? "nothing"} under ${over ?? "nothing"}`);
   kinds[e.kind].push(`${x},${z}`);
 }

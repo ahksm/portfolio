@@ -25,7 +25,7 @@ const SMALL = /_fence$|_fence_gate$|_wall$|_pane$|_bars$|lantern$|^chain$|candle
 const WOOL = { white: 0xe8e8e8, orange: 0xd8782f, magenta: 0xb04fb0, light_blue: 0x5fa0d0, yellow: 0xe3c33a, lime: 0x79b833, pink: 0xe795b0, gray: 0x4a4f54, light_gray: 0x9d9d97, cyan: 0x2b7f8c, purple: 0x7a2fa8, blue: 0x35399d, brown: 0x6a4429, green: 0x55702c, red: 0x9c2f2a, black: 0x2a2a30 };
 // The colour of a block seen from above, the first rule that fits.
 const COLOURS = [
-  [/^(snow|snow_block|powder_snow|grass_block)$/, 0xe9eef3], [/ice$/, 0xb6d4ec], [/^water$|bubble_column/, 0x4a7fc1], [/^lava$|magma/, 0xd8641c],
+  [/^kerb_/, 0x4a4f54], [/^(snow|snow_block|powder_snow|grass_block)$/, 0xe9eef3], [/ice$/, 0xb6d4ec], [/^water$|bubble_column/, 0x4a7fc1], [/^lava$|magma/, 0xd8641c],
   [/cherry_leaves|^pink_wool$|flowering_azalea/, 0xefb4cd], [/spruce_leaves/, 0x3f6a4d], [/_leaves$|^azalea$|moss_block|^bush$/, 0x527f55],
   [/glowstone|sea_lantern|shroomlight|_lamp$|froglight/, 0xf3c35b], [/glass/, 0xa9c6d6],
   [/nether_brick|nether_wart_block|^netherrack$|crimson|^red_sandstone|mangrove/, 0x93403a], [/deepslate_(tile|brick)|blackstone/, 0x4b4f5a],

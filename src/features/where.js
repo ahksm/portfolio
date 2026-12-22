@@ -51,7 +51,7 @@ export function where(game) {
     { at: COUNTDOWN.at, far: true, name: () => T("the countdown to New Year and akasymov's birthday", "часы до Нового года и дня рождения akasymov") },
     { at: BELL.at, far: true, name: () => T("a bell in a little belfry", "колокол на маленькой звоннице") },
     { at: BUILDS.lectern, far: true, name: () => T("the lectern of the AI builder: write there what to build on the plot", "кафедра ИИ-строителя: там пишут, что построить на площадке") },
-    { at: [12.5, 49, -15], far: true, name: () => T("a patch of ice in a bank of snow", "лёд в кольце из снега") }, // 84-square.mjs
+    { at: [11, 49, -13.5], far: true, name: () => T("a patch of ice in a bank of snow", "лёд в кольце из снега") }, // 84-square.mjs
     { at: CINEMA.sign.at, far: true, name: () => T("the cinema of the watchlist", "кинозал вотчлиста") },
     { at: MEMORIES.booth.door, name: () => T("a wooden outhouse, occupied", "деревянный туалет, занято") },
     { at: JUKEBOX.at, name: () => T("a jukebox and a row of note blocks", "проигрыватель и ряд нотных блоков") },

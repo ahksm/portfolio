@@ -133,13 +133,15 @@ cannot disagree. `?festive=1` and `?festive=0` in the address show the island wi
 
 One paving for the whole surface: pale smooth slabs, a dark kerb on both sides, flat snow behind it. `PLAN` in
 `work/map/89-ways.mjs` lists the ways (points, a width of 5, 3 or 2 blocks, landings, steps); the kerb, the open mouths, the
-corners and the snow follow from it. To change a way, change its line there, and nothing else.
+corners and the snow follow from it. Beside a step the kerb climbs with it (`kerb_stairs`), over a slope it is a dark coping on
+stone (`kerb_coping`). To change a way, change its line there, and nothing else.
 
 - Nothing stands on the slabs or on the kerb. The build stops with `N things stand on the ways: ...` and names each thing
   and its place: move it one block behind the kerb. Places from `src/places.js` that only the page fills (villagers, lucky
   blocks, presents, fires) are checked by `work/check-paving.mjs`.
-- `node work/check-paving.mjs` measures the built map: what lies on the ways, the narrowest place of every way, gaps of the
-  kerb, the snow within two blocks, the farthest place from a light. It exits 1 when something is wrong; `--all` lists places.
+- `node work/check-paving.mjs` measures the built map: what lies on the ways, the narrowest place of every way, whether
+  all slabs hang together (no kerb across a mouth), gaps of the kerb, single dark blocks at a wall, the snow within two blocks,
+  the farthest place from a light. It exits 1 when something is wrong; `--all` lists places.
 - `WAYS=1 node work/build-map.mjs` prints which walls are the edge of a way, `KERB=<block>` tries another stone for the kerb.
 
 ## Features

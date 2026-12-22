@@ -16,6 +16,11 @@ const BOW = { ...PICTURE, third: [[-80, 260, -40], [-1, -2, 2.5], [0.9, 0.9, 0.9
 const SPYGLASS = { gui: NONE, first: NONE, third: [[0, 0, 0], [0, -2, 0], [1, 1, 1]], flat: true };
 // What has no item in the game (the furniture of the map, a potted flower) is shown as a chest is, whose front looks south too.
 const STANDING = { gui: [[30, 45, 0], [0, 0, 0], [0.625, 0.625, 0.625]], first: [[0, 315, 0], [0, 0, 0], [0.4, 0.4, 0.4]], third: [[75, 315, 0], [0, 2.5, 0], [0.375, 0.375, 0.375]] };
+// What is low is lifted into sight, as the game does with a carpet: up to where the top of a carpet is in its hand, 4.2 pixels up.
+function standing(top) {
+  const lift = Math.max(0, 1.4 - top * PX * 0.4), { gui, first, third } = STANDING;
+  return lift ? { gui, first: [first[0], [0, lift, 0], first[2]], third: [third[0], [0, 2.5, Math.min(2, lift / 2.1)], third[2]] } : STANDING;
+}
 const displayOf = (picture) => (/_(sword|pickaxe|axe|shovel|hoe)$|\/(stick|bone|blaze_rod|breeze_rod|bamboo)$/.test(picture) ? TOOL : /rod$|on_a_stick$/.test(picture) ? ROD : /\/bow$/.test(picture) ? BOW : PICTURE);
 
 /** A display as a matrix, for a thing whose middle is at the origin. unit: how long a block is. */
@@ -145,7 +150,13 @@ export function createItems({ renderer, world, materials, texturesBase }) {
   const sideOf = (kind) => ({ transparent: kind === "blend", depthWrite: kind !== "blend", toneMapped: false, vertexShader: VERTEX, fragmentShader: FRAGMENT });
 
   // The picture of a flat thing as a canvas, its first frame, in the colour the game gives it (grass, leaves, lily pads).
+  // "one+two": the second lies over the first.
   async function pictureOf(path, tint) {
+    if (path.includes("+")) {
+      const [first, ...rest] = await Promise.all(path.split("+").map((one) => pictureOf(one, tint)));
+      for (const canvas of rest) first.getContext("2d").drawImage(canvas, 0, 0);
+      return first;
+    }
     flats ??= packedTiles(texturesBase, "flat").catch((error) => { flats = null; throw error; });
     const tiles = Object.keys(looks).length ? (await flats)(path) : null, canvas = document.createElement("canvas");
     if (tiles) { canvas.width = canvas.height = PX; canvas.getContext("2d", { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(tiles[0]), PX, PX), 0, 0); } else {
@@ -188,7 +199,8 @@ export function createItems({ renderer, world, materials, texturesBase }) {
     }
     const size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3()), most = Math.max(size.x, size.y, size.z);
     const fit = most > 1.01 ? 1 / most : most < 0.5 ? Math.min(2, 0.6 / most) : 1, out = Math.max(...[box.min, box.max].flatMap((v) => v.toArray().map(Math.abs))) > 0.51;
-    return { display: /_painting$/.test(block) ? PICTURE : STANDING, glow, fit: new THREE.Matrix4().makeScale(fit, fit, fit).multiply(new THREE.Matrix4().makeTranslation(fit !== 1 || out ? middle.multiplyScalar(-1) : new THREE.Vector3())), parts };
+    const moved = fit !== 1 || out ? middle.multiplyScalar(-1) : new THREE.Vector3();
+    return { display: /_painting$/.test(block) ? PICTURE : standing((box.max.y + moved.y) * fit), glow, fit: new THREE.Matrix4().makeScale(fit, fit, fit).multiply(new THREE.Matrix4().makeTranslation(moved)), parts };
   }
   function of(what) {
     const key = what.icon ?? `${what.block}|${what.state ?? ""}`;
@@ -262,12 +274,19 @@ export function createItems({ renderer, world, materials, texturesBase }) {
       for (const [name, [state]] of list.splice(0, ROW * ROWS)) {
         queue.delete(name);
         const thing = await of({ block: name, state });
-        if (!thing) give(name, null); else if (thing.canvas) give(name, thing.canvas.toDataURL()); else ready.push([name, thing]);
+        if (!thing) give(name, null); else if (thing.canvas) give(name, flatIcon(thing)); else ready.push([name, thing]);
       }
       if (ready.length) shoot(ready);
-      if (performance.now() > until) break;
+      if (ready.length || performance.now() > until) break; // one sheet for the card in a frame
     }
     drawing = queue.size ? requestAnimationFrame(draw) : 0;
+  }
+  // A flat picture is its own icon, moved by whole pixels where the game moves it (the buds of amethyst sit higher).
+  function flatIcon({ canvas, display: { gui: [, [x, y]] } }) {
+    if (!x && !y) return canvas.toDataURL();
+    const moved = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height }), step = canvas.width / PX;
+    moved.getContext("2d").drawImage(canvas, x * step, -y * step);
+    return moved.toDataURL();
   }
   function shoot(list) {
     target ??= new THREE.WebGLRenderTarget(CELL * ROW, CELL * ROWS, { samples: 4, generateMipmaps: false });
@@ -284,9 +303,13 @@ export function createItems({ renderer, world, materials, texturesBase }) {
       room.clear(); room.add(mesh(thing, slot));
       renderer.render(scene, eye);
     });
-    const data = new Uint8Array(CELL * ROW * CELL * ROWS * 4);
-    renderer.readRenderTargetPixels(target, 0, 0, CELL * ROW, CELL * ROWS, data);
+    // The card hands the pixels over when it is done with them: waiting for it would hold up the frame.
+    const data = new Uint8Array(CELL * ROW * CELL * ROWS * 4), gl = renderer.getContext();
+    renderer.readRenderTargetPixelsAsync(target, 0, 0, CELL * ROW, CELL * ROWS, data).then(() => cut(list, data), () => { for (const [name] of list) asked.delete(name); });
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); // three leaves its buffer bound meanwhile, and nobody else could read
     renderer.setRenderTarget(before.target); renderer.autoClear = before.clear; renderer.setClearColor(before.colour, before.alpha);
+  }
+  function cut(list, data) { // the sheet into the pictures of its things
     list.forEach(([name], i) => {
       const canvas = Object.assign(document.createElement("canvas"), { width: CELL, height: CELL }), context = canvas.getContext("2d", { willReadFrequently: true }), pixels = context.createImageData(CELL, CELL);
       for (let y = 0; y < CELL; y += 1) for (let x = 0; x < CELL; x += 1) {

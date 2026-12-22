@@ -1,11 +1,12 @@
 // How a block of the plot stands, by the rules of the game: which way it turns when it is put down, what it needs to hold
 // on to, what it grows on, and how it joins what is beside it. src/features/creative.js puts and breaks with it.
-//   placing({ world, choose, knows }) -> { forms, stands, joined, near, more, switched, joins }
+//   placing({ world, choose, knows }) -> { forms, stands, joined, near, more, vacant, switched, joins }
 //   forms(name, hit, eye): what a hand could put there, [[name, wish], ...], the best first; hit { normal, point, at }, eye { yaw, pitch, sneaking }
 //   stands(name, at, props): null when it can stay there, or why not: "water", "hold", "room", or the name of a block it grows on
 //   joined(name, at, props): its state among its neighbours now;  joins(name): whether that depends on them
 //   near(at, name): the places whose blocks may look or stand differently after a change there
-//   more(name, props): the state with one more candle, pickle or layer of snow in it, or null
+//   more(name, props): the state with one more candle, pickle, petal, egg or layer of snow in it, or null
+//   vacant(name, at): whether the same vine or lichen is there already and can take hold of one more side
 //   switched(name, props): the state after the right button: a door opens, a statue sits down
 // at: [x, y, z]; wish and props: { facing: "north", ... } as in the game's blockstates.
 import { HEADS, PAINTINGS, STEMS, WALLED } from "./creative.js";
@@ -20,7 +21,7 @@ const plus = (at, side, steps = 1) => at.map((v, i) => v + STEP[side][i] * steps
 const only = (...names) => new RegExp(`^(${names.join("|")})$`);
 
 const FLUID = /^(water|lava)$/;
-const LOOKING = /_stairs$|_door$|_trapdoor$|fence_gate$|campfire$|^calibrated_sculk_sensor$|^bell$/; // these face where one looks; the rest face whoever puts them
+const LOOKING = /_stairs$|_door$|_trapdoor$|fence_gate$|campfire$|^(calibrated_sculk_sensor|decorated_pot|bell)$/; // these face where one looks; the rest face whoever puts them
 const POINTING = /end_rod$|_bud$|amethyst_cluster$|lightning_rod$/; // these point away from the face they are put on
 const ANY_WAY = /^(barrel|(sticky_)?piston|dispenser|dropper|((chain|repeating)_)?command_block|observer)$/; // these can look up and down too
 const FACED = /_button$|^lever$|^grindstone$/; // on a floor, a wall or a ceiling; on a wall turned away from it
@@ -44,12 +45,17 @@ const GROUND = [
   [only("bamboo(_sapling)?"), only(EARTH, SANDS, "(suspicious_)?gravel", "bamboo(_sapling)?"), "grass_block"],
   [only("sugar_cane"), only(EARTH, SANDS, "sugar_cane"), "sand"], [only("cactus"), only(SANDS, "cactus"), "sand"],
   [only("small_dripleaf"), only("clay", "moss_block"), "clay"], [only("big_dripleaf(_stem)?"), only(EARTH, "farmland", "clay", "big_dripleaf(_stem)?"), "clay"],
-  [only("chorus_(plant|flower)"), only("end_stone", "chorus_plant"), "end_stone"], [only("cactus_flower"), only("cactus", "farmland"), "cactus"],
+  [only("cactus_flower"), only("cactus", "farmland"), "cactus"],
   [only("(tall_|short_)?grass|(large_)?fern|(firefly_)?bush|red_shrub|sweet_berry_bush|pink_petals|wildflowers|pitcher_plant", "\\w+_sapling",
     "(golden_)?dandelion|torchflower|poppy|blue_orchid|allium|azure_bluet|\\w+_tulip|oxeye_daisy|cornflower|lily_of_the_valley|(open|closed)_eyeblossom|sunflower|lilac|rose_bush|peony"), only(EARTH, "farmland"), "grass_block"]
 ];
-const COUNTED = { candles: 4, pickles: 4, layers: 8 }; // what is put on itself, up to so many
-const countOf = (name) => (/(^|_)candle$/.test(name) ? "candles" : name === "sea_pickle" ? "pickles" : name === "snow" ? "layers" : null);
+const COUNTED = { candles: 4, pickles: 4, layers: 8, flower_amount: 4, segment_amount: 4, eggs: 4 }; // what is put on itself, up to so many
+const countOf = (name) => (/(^|_)candle$/.test(name) ? "candles" : { sea_pickle: "pickles", snow: "layers", pink_petals: "flower_amount", wildflowers: "flower_amount", leaf_litter: "segment_amount", turtle_egg: "eggs" }[name] ?? null);
+const FRAME = /^(glow_)?item_frame$/; // lies flat on any of the six sides of a block
+const FRONT_AND_TOP = /^(crafter|jigsaw)$/; // these turn over as well: "up_north" looks up, and its top is in the north
+// To these a fence, a pane or a wall does not join, whole as they are.
+const ALOOF = /_leaves$|^(carved_)?pumpkin$|^jack_o_lantern$|^melon$|shulker_box$|^barrier$/;
+const CHORUS = /^chorus_(plant|flower)$/;
 const POSES = [undefined, "sitting", "running", "star"];
 
 export function placing({ world, choose, knows }) {
@@ -59,9 +65,18 @@ export function placing({ world, choose, knows }) {
     const name = nameAt(at);
     if (!name || FLUID.test(name) || /_leaves$/.test(name)) return false;
     if (world.opaqueAt(...at)) return true;
-    const axis = STEP[side].findIndex(Boolean), up = STEP[side][axis] > 0, wide = small ? 0.06 : 0.499;
-    return world.boxesOf(world.stateAt(...at)).some((box) => (up ? box[axis + 3] > 0.499 : box[axis] < -0.499) && [0, 1, 2].every((i) => i === axis || (box[i] <= -wide && box[i + 3] >= wide)));
+    const axis = STEP[side].findIndex(Boolean), up = STEP[side][axis] > 0, wide = small ? 0.06 : 0.499, [u, v] = [0, 1, 2].filter((i) => i !== axis);
+    const there = world.boxesOf(world.stateAt(...at)).filter((box) => (up ? box[axis + 3] > 0.499 : box[axis] < -0.499));
+    if (there.some((box) => box[u] <= -wide && box[u + 3] >= wide && box[v] <= -wide && box[v + 3] >= wide)) return true;
+    if (small || there.length < 2) return false;
+    // The back of stairs is two boxes: every pixel of the side belongs to one of them.
+    const pixels = Array.from({ length: 16 }, (_, i) => (i + 0.5) / 16 - 0.5);
+    return pixels.every((a) => pixels.every((b) => there.some((box) => box[u] <= a && box[u + 3] >= a && box[v] <= b && box[v + 3] >= b)));
   }
+  /** Whether a vine, a lichen, a vein or a clump gets hold of that side of its place; a vine also hangs on the vine above it. */
+  const clings = (name, at, side) => !(name === "vine" && side === "down") && (holds(plus(at, side), BACK[side]) || /_leaves$/.test(nameAt(plus(at, side)) ?? "")
+    || (name === "vine" && !STEP[side][1] && nameAt(plus(at, "up")) === "vine" && propsAt(plus(at, "up"))[side] === "true"));
+  const vacant = (name, at) => HUNG.test(name) && nameAt(at) === name && Object.keys(STEP).some((side) => propsAt(at)[side] !== "true" && clings(name, at, side));
   const solid = (at) => { const name = nameAt(at); return Boolean(name) && !FLUID.test(name) && world.boxesOf(world.stateAt(...at)).length > 0; };
 
   function stands(name, at, props = {}) {
@@ -78,7 +93,14 @@ export function placing({ world, choose, knows }) {
     if (/^(hanging_roots|spore_blossom)$/.test(name)) return needs(holds(above, "down"));
     if (/^(pointed_dripstone|sulfur_spike)$/.test(name)) { const root = props.vertical_direction === "down" ? above : below; return needs((nameAt(root) === name && propsAt(root).vertical_direction === props.vertical_direction) || holds(root, props.vertical_direction ?? "up")); }
     if (BURNS.test(name)) { const side = Object.keys(STEP).find((one) => props[one] === "true"); return needs(side ? holds(plus(at, side), BACK[side]) : holds(below, "up")); }
-    if (HUNG.test(name)) return needs(Object.keys(STEP).some((side) => props[side] === "true" && holds(plus(at, side), BACK[side])) || (name === "vine" && nameAt(above) === "vine"));
+    if (HUNG.test(name)) return needs(Object.keys(STEP).some((side) => props[side] === "true" && clings(name, at, side)));
+    if (FRAME.test(name)) return needs(!behind || solid(behind)); // one of an old build has no side of its own
+    if (CHORUS.test(name)) { // on the end stone or on itself; a branch beside a stem that stands
+      const beside = DIRS.map(([side]) => plus(at, side)), roots = /^(end_stone|chorus_plant)$/;
+      if (roots.test(under)) return null;
+      const branches = beside.filter((cell) => nameAt(cell) === "chorus_plant" && (name === "chorus_flower" || roots.test(nameAt(plus(cell, "down")) ?? "")));
+      return (name === "chorus_flower" ? !under && branches.length === 1 : branches.length && !(under && nameAt(above))) ? null : "end_stone";
+    }
     if (/_wall_(sign|banner)$/.test(name)) return needs(solid(behind));
     if (FRAMES.has(name)) { // the whole of it on a wall, and nothing in its way: its middle is where it was put, or to the right of that and above
       const [w, h] = FRAMES.get(name), cells = Array.from({ length: w * h }, (_, i) => plus(plus(at, LEFT[props.facing], (i % w) - Math.floor((w - 1) / 2)), "up", Math.floor(i / w) - Math.floor((h - 1) / 2)));
@@ -107,6 +129,7 @@ export function placing({ world, choose, knows }) {
       hanging: String(normal[1] < 0), face: normal[1] > 0 ? "floor" : normal[1] < 0 ? "ceiling" : "wall", shape: /east|west/.test(look) ? "east_west" : "north_south", vertical_direction: normal[1] < 0 ? "down" : "up"
     };
     const one = (more = {}, as = name) => [as, { ...wish, ...more }];
+    if (countOf(name)) wish[countOf(name)] = "1";
     if (/_hanging_sign$/.test(name)) { // on the side of a block across it, or under one: on two chains straight, or meeting in one point
       const across = Object.keys(STEP).filter((side) => !STEP[side][1] && !STEP[side][STEP[away].findIndex(Boolean)]).sort((a, b) => STEP[a].reduce((s, d, i) => s + d * way[i], 0) - STEP[b].reduce((s, d, i) => s + d * way[i], 0))[0];
       const above = nameAt(plus(at, "up")) ?? "", straight = !sneaking && holds(plus(at, "up"), "down");
@@ -127,7 +150,15 @@ export function placing({ world, choose, knows }) {
     if (name === "cocoa") return wall ? [one({ facing: BACK[away] })] : [];
     if (ASIDE.test(name)) return (wall ? [away] : [BACK[look], RIGHT[look], LEFT[look], look]).map((facing) => one({ facing }));
     if (name === "fire") return [one(), ...(away === "up" ? [] : [one({ [BACK[away]]: "true" })])];
-    if (HUNG.test(name)) { const side = BACK[away]; return name === "vine" && side === "down" ? [] : [one({ [side]: "true" })]; }
+    if (HUNG.test(name)) { // on the side that was pointed at, else on the one that is looked at most; what is there already keeps its sides
+      const has = nameAt(at) === name ? Object.keys(STEP).filter((side) => propsAt(at)[side] === "true") : [], along = (side) => STEP[side].reduce((sum, d, i) => sum + d * way[i], 0);
+      return [BACK[away], ...Object.keys(STEP).sort((a, b) => along(b) - along(a))].filter((side) => !has.includes(side) && clings(name, at, side)).map((side) => one(Object.fromEntries([...has, side].map((s) => [s, "true"]))));
+    }
+    if (FRAME.test(name)) return [one({ facing: away })];
+    if (FRONT_AND_TOP.test(name)) { // a crafter looks at whoever puts it, a jigsaw away from the block it is put on
+      const front = name === "crafter" ? BACK[sideOf(way)] : away;
+      return [one({ orientation: `${front}_${front === "down" ? BACK[look] : front === "up" ? (name === "crafter" ? look : BACK[look]) : "up"}` })];
+    }
     if (FACED.test(name)) return [one({ facing: wall ? away : look })];
     if (FAMILY(name) === "chest") return [one({ type: "new", alone: sneaking })];
     if (name === "bell") return [one(wall ? { attachment: "single_wall", facing: BACK[away] } : normal[1] < 0 ? { attachment: "ceiling", facing: look } : { facing: look })];
@@ -139,7 +170,7 @@ export function placing({ world, choose, knows }) {
   // ---------- Joining ----------
   const FAMILY = (name) => (/_stairs$/.test(name) ? "stairs" : /(^|_)fence$/.test(name) ? "fence" : /(^|_)pane$|_bars$/.test(name) ? "pane" : /_wall$/.test(name) && !/^(wa|shoji)_/.test(name) ? "wall"
     : /(^|_)rail$/.test(name) && name !== "towel_rail" ? "rail" : name === "redstone_wire" ? "wire" : name === "tripwire" ? "string" : /chest$/.test(name) && name !== "ender_chest" ? "chest"
-      : /^(pointed_dripstone|sulfur_spike)$/.test(name) ? "spike" : STEMS[name] || STEM[name] ? "stem" : name === "bamboo" ? "bamboo" : name === "pale_hanging_moss" ? "moss" : null);
+      : HUNG.test(name) ? "creeper" : name === "chorus_plant" ? "chorus" : /^(pointed_dripstone|sulfur_spike)$/.test(name) ? "spike" : STEMS[name] || STEM[name] ? "stem" : name === "bamboo" ? "bamboo" : name === "pale_hanging_moss" ? "moss" : null);
   const JOIN = {
     stairs(name, at, props) { // they turn round a corner
       const beside = (side) => { const there = plus(at, side); return /_stairs$/.test(nameAt(there) ?? "") && (propsAt(there).half ?? "bottom") === (props.half ?? "bottom") ? propsAt(there).facing : null; };
@@ -148,12 +179,15 @@ export function placing({ world, choose, knows }) {
       if (across(behind) && beside(behind) !== props.facing) return { shape: behind === LEFT[props.facing] ? "inner_left" : "inner_right" };
       return { shape: "straight" };
     },
-    // A fence, a pane or a wall joins its own kind and whole blocks on its four sides.
+    // A fence, a pane or a wall joins its own kind and every whole side of a block (glass, the back of stairs) on its four
+    // sides; panes and walls join each other, fences of wood and of nether brick do not, and a gate is joined at its ends.
     sides(name, at, family) {
       return Object.fromEntries(DIRS.map(([side]) => {
         const there = plus(at, side), other = nameAt(there), theirs = other && FAMILY(other);
-        const same = /^(fence|pane|wall)$/.test(theirs) && (theirs === family || (family !== "fence" && theirs !== "fence")), gate = other && family !== "pane" && /fence_gate$/.test(other);
-        return [side, Boolean(same || gate || (other && world.opaqueAt(...there)) || (family === "pane" && other && /glass/.test(other)))];
+        if (!other) return [side, false];
+        const same = family === "fence" ? theirs === "fence" && /nether/.test(other) === /nether/.test(name) : theirs === "pane" || theirs === "wall";
+        const gate = family !== "pane" && /fence_gate$/.test(other) && Boolean(STEP[propsAt(there).facing ?? "north"][0]) !== Boolean(STEP[side][0]);
+        return [side, same || gate || (!ALOOF.test(other) && holds(there, BACK[side]))];
       }));
     },
     fence: (name, at) => Object.fromEntries(Object.entries(JOIN.sides(name, at, "fence")).map(([side, on]) => [side, String(on)])),
@@ -199,6 +233,12 @@ export function placing({ world, choose, knows }) {
       return { thickness: !same(next) ? "tip" : !same(plus(next, way)) ? "frustum" : same(plus(at, BACK[way])) ? "middle" : "base" };
     },
     bamboo(name, at) { const high = nameAt(plus(at, "up")) !== name; return { age: undefined, leaves: high ? "large" : nameAt(plus(plus(at, "up"), "up")) !== name ? "small" : undefined }; },
+    // What has lost one of the sides it held on to keeps the others; with none it stays as it is, and falls.
+    creeper(name, at, props) {
+      const on = Object.keys(STEP).filter((side) => props[side] === "true" && clings(name, at, side));
+      return on.length ? Object.fromEntries(Object.keys(STEP).map((side) => [side, String(on.includes(side))])) : {};
+    },
+    chorus: (name, at) => Object.fromEntries(Object.keys(STEP).map((side) => { const other = nameAt(plus(at, side)) ?? ""; return [side, String(CHORUS.test(other) || (side === "down" && other === "end_stone"))]; })),
     moss: (name, at) => ({ tip: String(nameAt(plus(at, "down")) !== name) })
   };
   function joined(name, at, props) {
@@ -211,7 +251,7 @@ export function placing({ world, choose, knows }) {
   }
   function near(at) {
     const cells = Object.keys(STEP).map((side) => plus(at, side));
-    for (const [side] of DIRS) for (const level of ["up", "down"]) { const there = plus(plus(at, side), level); if (/^(rail|wire)$/.test(FAMILY(nameAt(there) ?? ""))) cells.push(there); }
+    for (const [side] of DIRS) for (const level of ["up", "down"]) { const there = plus(plus(at, side), level); if (/^(rail|wire|chorus)$/.test(FAMILY(nameAt(there) ?? ""))) cells.push(there); }
     for (const level of ["up", "down"]) for (let there = plus(plus(at, level), level), i = 0; i < 2 && /^(spike|bamboo|wall)$/.test(FAMILY(nameAt(there) ?? "")); i += 1, there = plus(there, level)) cells.push(there);
     return cells;
   }
@@ -228,5 +268,5 @@ export function placing({ world, choose, knows }) {
     if (there === "flower_pot") return [`potted_${name}`, `potted_${name}_bush`].find(knows) ?? null;
     return there === "cake" && /(^|_)candle$/.test(name) && knows(`${name}_cake`) ? `${name}_cake` : null;
   }
-  return { forms, stands, joined, near, more, switched, into, joins: (name) => Boolean(FAMILY(name)), kin: (name) => (HEADS[name] ? name : kin(name)) };
+  return { forms, stands, joined, near, more, vacant, switched, into, joins: (name) => Boolean(FAMILY(name)), kin: (name) => (HEADS[name] ? name : kin(name)) };
 }

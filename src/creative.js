@@ -167,7 +167,7 @@ const WORDS = (
   "sugar_cane=сахарный тростник/m;oxeye_daisy=нивяник/m;azure_bluet=хаустония/f;blast_furnace=плавильная печь/f;brewing_stand=варочная стойка/f;" +
   "cartography_table=стол картографа/m;fletching_table=стол лучника/m;smithing_table=стол кузнеца/m;enchanting_table=стол зачарований/m;" +
   "respawn_anchor=якорь возрождения/m;spore_blossom=спороцвет/m;pointed_dripstone=сталактит/m;leaf_litter=опавшие листья/p;dirt_path=тропинка/f;" +
-  "item_frame=рамка/f;glow_item_frame=светящаяся рамка/f;armor_stand=стойка для доспехов/f;bee_nest=пчелиное гнездо/n;dragon_egg=яйцо дракона/n;" +
+  "item_frame=рамка/f;glow_item_frame=светящаяся рамка/f;armor_stand=стойка для брони/f;bee_nest=пчелиное гнездо/n;dragon_egg=яйцо дракона/n;" +
   "slime_block=блок слизи/m;honey_block=блок мёда/m;honeycomb_block=блок сот/m;bone_block=костный блок/m;hay_block=сноп сена/m;" +
   "sea_pickle=морской огурец/m;short_grass=трава/f;tall_grass=высокая трава/f;short_dry_grass=сухая трава/f;tall_dry_grass=высокая сухая трава/f;" +
   "barber_chair=кресло парикмахера/n;coin_box=копилка/f;wishing_well=колодец желаний/m;shoe_shelf=обувница/f;towel_rail=полотенцесушитель/m;" +
@@ -306,7 +306,7 @@ const STREET = (
 ).split(";").map((entry) => entry.split("|"));
 // The furniture of the map whose names say little by themselves: "name|English|Russian".
 const ROOM = (
-  "armor_stand|Armor Stand with Elytra|Стойка для доспехов с элитрами;armor_stand_bare|Armor Stand|Стойка для доспехов;ball_gold|Gold Bauble|Золотой ёлочный шар;ball_red|Red Bauble|Красный ёлочный шар;ball_white|White Bauble|Белый ёлочный шар;barber_chair|Barber's Chair|Кресло парикмахера;" +
+  "armor_stand|Armor Stand with Elytra|Стойка для брони с элитрами;armor_stand_bare|Armor Stand|Стойка для брони;ball_gold|Gold Bauble|Золотой ёлочный шар;ball_red|Red Bauble|Красный ёлочный шар;ball_white|White Bauble|Белый ёлочный шар;barber_chair|Barber's Chair|Кресло парикмахера;" +
   "bell_frame|Bell in a Frame|Колокол в раме;boards_carpet|Floorboards|Половицы;boards_wa_carpet|Dark Floorboards|Тёмные половицы;bowl|Cat Bowl|Кошачья миска;brush_rack|Brush Rack|Стойка с кистями;byobu_panel|Folding Screen|Складная ширма;" +
   "cake_layer|Cake Tier|Ярус торта;candy_stick|White Pole|Белый столбик;chabudai_cups|Low Table with Cups|Столик тябудай с чашками;chabudai_ink_mat|Low Table with Ink (on tatami)|Столик тябудай с тушью (на татами);" +
   "chabudai_paper_mat|Low Table with Paper (on tatami)|Столик тябудай с бумагой (на татами);chabudai_tea|Low Table with Tea|Столик тябудай с чаем;counter_lattice|Counter with a Lattice|Прилавок с решёткой;cup|Paper Cup of Coffee|Стаканчик кофе;" +
@@ -316,7 +316,7 @@ const ROOM = (
   "cup_wa_kettles|Kettles|Чайники;cup_wa_ledger|Account Book|Книга учёта;cup_wa_mikan|Mandarins|Мандарины;cup_wa_mill|Coffee Mill|Кофемолка;cup_wa_rolled|Rolled Paper|Свёрнутая бумага;cup_wa_set|Tea Set|Чайный набор;" +
   "cup_wa_siphon|Coffee Siphon|Кофейный сифон;cup_wa_tea|Cup of Tea|Чашка чая;cup_wires|Coils of Wire|Мотки провода;cushion_cinema|Cinema Seat|Кресло кинозала;daruma|Daruma|Дарума;daruma_wish|Daruma with One Eye|Дарума с одним глазом;" +
   "ema_a|Wish Tablet 1|Табличка эма 1;ema_b|Wish Tablet 2|Табличка эма 2;ema_c|Wish Tablet 3|Табличка эма 3;ema_d|Wish Tablet 4|Табличка эма 4;fish|Plate of Fish|Тарелка с рыбой;fox_statue|Stone Fox|Каменная лиса;" +
-  "futon_foot|Futon, Foot|Футон, изножье;futon_head|Futon, Head|Футон, изголовье;head_creeper|Creeper Head|Голова крипера;head_pumpkin|Pumpkin Mask|Тыквенная маска;icicle_short|Short Icicles|Короткие сосульки;icicle_long|Long Icicles|Длинные сосульки;" +
+  "futon_foot|Futon|Футон;futon_head|Futon, Head|Футон, изголовье;head_creeper|Creeper Head|Голова крипера;head_pumpkin|Pumpkin Mask|Тыквенная маска;icicle_short|Short Icicles|Короткие сосульки;icicle_long|Long Icicles|Длинные сосульки;" +
   "kotatsu_bare|Kotatsu|Котацу;manga_a|Manga Shelf 1|Полка манги 1;manga_b|Manga Shelf 2|Полка манги 2;manga_c|Manga Shelf 3|Полка манги 3;manga_d|Manga Shelf 4|Полка манги 4;mask_fox|Fox Mask|Маска лисы;mine_barrow|Wheelbarrow|Тачка;" +
   "mine_bench|Workbench with Tools|Верстак с инструментами;mine_boxes|Stacked Boxes|Ящики друг на друге;mine_crate_gold|Crate of Gold|Ящик с золотом;mine_crate_iron|Crate of Iron|Ящик с железом;mine_crate_tnt|Crate of Dynamite|Ящик с динамитом;" +
   "mine_helmets|Miners' Helmets|Каски шахтёров;mine_lamp|Miner's Lamp|Шахтёрская лампа;mine_pipe|Pipe with a Valve|Труба с вентилем;mine_plunger|Detonator|Детонатор;mine_sacks|Sacks|Мешки;mine_shelf|Miners' Shelf|Полка шахтёров;" +
@@ -426,6 +426,12 @@ const COLOR = /^(white|light_gray|gray|black|brown|red|orange|yellow|lime|green|
 const NATURE = /(^|_)(grass_block|dirt|podzol|mycelium|sand|gravel|clay|mud|ore|debris|leaves|sapling|propagule|flower|tulip|orchid|allium|bluet|daisy|poppy|dandelion|cornflower|lily|rose|lilac|peony|sunflower|fern|grass|bush|mushroom|fungus|roots|coral|coral_block|coral_fan|ice|snow|snow_block|moss|moss_block|moss_carpet|dripleaf|vines|kelp|seagrass|cactus|bamboo|sugar_cane|pumpkin|melon|hay_block|netherrack|nylium|obsidian|bedrock|magma_block|calcite|amethyst_block|amethyst_cluster|bud|dripstone|sponge|nest|shroomlight|glowstone|petals|wildflowers|eyeblossom|azalea|blossom|chorus_plant|chorus_flower|egg|litter|cobweb|pickle|hanging_moss|bone_block|sprouts|torchflower|pitcher_plant|farmland|path|wart_block|sculk|soul_sand|soul_soil|froglight|honeycomb_block|honey_block|slime_block|dried_kelp_block|resin_block)$/;
 const USE = /(crafting_table|furnace|smoker|lantern|torch|campfire|anvil|bookshelf|lectern|bell|barrel|chain|ladder|flower_pot|^potted_|candle|enchanting|brewing|jukebox|note_block|loom|cartography|fletching|smithing|stonecutter|grindstone|composter|beacon|respawn_anchor|lodestone|redstone_lamp|end_rod|sea_lantern|bulb|cake|beehive|end_portal_frame|tnt|heavy_core|shelf|jack_o_lantern|bars|item_frame|cauldron|copper_grate|iron_chain)/;
 const FURNISHED = new Set([...FURNITURE, ...OWN]);
+// What a kind of wood is called by itself: a search for "тополь" finds "Тополевые доски".
+const TREES = {
+  oak: "дуб", spruce: "ель елка", birch: "береза", jungle: "джунгли тропическое дерево", acacia: "акация", dark_oak: "темный дуб", mangrove: "мангр", cherry: "вишня сакура", pale_oak: "бледный дуб",
+  poplar: "тополь", bamboo: "бамбук", crimson: "багровый гриб", warped: "искаженный гриб"
+};
+const nouns = (name) => pieces(name).map((word) => TREES[word] ?? DICTIONARY.get(word)?.noun).filter(Boolean);
 const WOOD = /^(stripped_)?(oak|spruce|birch|jungle|acacia|dark_oak|mangrove|cherry|pale_oak|poplar|bamboo|crimson|warped)_(planks|log|wood|stem|hyphae|stairs|slab|fence|fence_gate|door|trapdoor|block|mosaic|mosaic_stairs|mosaic_slab)$|^bamboo_mosaic$/;
 const STONE = /stone|cinnabar|sulfur|cobble|brick|andesite|diorite|granite|deepslate|tuff|basalt|prismarine|quartz|purpur|calcite|obsidian|^(polished|chiseled|cut|cracked|mossy|smooth)_/;
 const LIGHTS = /(^|_)(lantern|torch|lamp|andon|chochin|toro|glowstone|froglight|shroomlight|end_rod|candle|campfire|bulb|beacon|sea_pickle|sconce)($|_)|^wa_andon|^wa_chochin|^wa_panel_light|^wa_shoji_lit/;
@@ -473,12 +479,12 @@ const place = ({ name, tab }) => { const i = (ORDER[tab] ?? []).findIndex((test)
 /** Every block of the catalogue, in its order: { name, tab, en, ru, words } (words: what a search looks in). The words are
  *  made when somebody reads them: the Worker needs only the names, and pays for this file at every start. */
 const GAME = new Map(); // name -> [en, ru] as the game says it, where the words above say it otherwise
-export const BLOCKS = [...VANILLA, ...FURNITURE, ...OWN].map((name) => {
+export const BLOCKS = [...VANILLA, ...FURNITURE, ...OWN].filter((name) => name !== "futon_head").map((name) => { // that comes with its foot, see HEADS
   const furniture = FURNISHED.has(name), made = {}, once = (key, make) => ({ enumerable: true, get: () => (made[key] ??= make()) }), one = { name, tab: tabOf(name) };
   const own = once("own", () => [english(name, furniture), russian(name, furniture)]);
   return Object.defineProperties(one, {
     own: { ...own, enumerable: false }, en: { enumerable: true, get: () => GAME.get(name)?.[0] || one.own[0] }, ru: { enumerable: true, get: () => GAME.get(name)?.[1] || one.own[1] },
-    words: { enumerable: true, get: () => (made[GAME.size] ??= [name.replace(/_/g, " "), ...one.own, ...(GAME.get(name) ?? [])].join(" ").toLowerCase().replace(/ё/g, "е")) }
+    words: { enumerable: true, get: () => (made[GAME.size] ??= [name.replace(/_/g, " "), ...one.own, ...(GAME.get(name) ?? []), ...nouns(name)].join(" ").toLowerCase().replace(/ё/g, "е")) }
   });
 }).map((one) => [place(one), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
 export const NAMES = new Set(BLOCKS.map(({ name }) => name));
@@ -494,7 +500,7 @@ export const WALLED = {
   ...Object.fromEntries(VANILLA.filter((name) => /_coral_fan$/.test(name)).map((name) => [name, name.replace("_fan", "_wall_fan")]))
 };
 // A bed is two blocks: its head goes behind its foot, seen from whoever puts it down.
-export const HEADS = Object.fromEntries([...COLOURS, "straw"].map((c) => [`bed_${c}_foot`, `bed_${c}_head`]));
+export const HEADS = { ...Object.fromEntries([...COLOURS, "straw"].map((c) => [`bed_${c}_foot`, `bed_${c}_head`])), futon_foot: "futon_head" };
 // What grows on: the older part of a vine, of kelp or of a tall dripleaf is another block than its end.
 export const STEMS = { kelp: "kelp_plant", cave_vines: "cave_vines_plant", weeping_vines: "weeping_vines_plant", twisting_vines: "twisting_vines_plant", big_dripleaf: "big_dripleaf_stem" };
 // What the AI builder puts that is not offered here: a build started from an AI build may hold it. worker/builds.js takes

@@ -50,9 +50,11 @@ const matches = (when, props) => {
 const DEFAULTS = {
   shape: "straight", half: "bottom", facing: "north", open: "false", powered: "false", hinge: "left", type: "bottom", axis: "y",
   hanging: "false", candles: "1", part: "foot", face: "floor", attachment: "floor", in_wall: "false", up: "true", has_book: "false",
-  signal_fire: "false", vertical_direction: "up", thickness: "tip", level: "0", age: "0", lit: "false", extended: "false", enabled: "true", triggered: "false", crafting: "false"
+  signal_fire: "false", vertical_direction: "up", thickness: "tip", level: "0", age: "0", lit: "false", extended: "false", enabled: "true", triggered: "false", crafting: "false",
+  sculk_sensor_phase: "inactive"
 };
-const ownDefaults = (name) => (/campfire$|^redstone_torch$|^redstone_wall_torch$/.test(name) ? { ...DEFAULTS, lit: "true" } : /rail$/.test(name) ? { ...DEFAULTS, shape: "north_south" } : /_door$/.test(name) ? { ...DEFAULTS, half: "lower" } : name === "fire" ? { ...DEFAULTS, up: "false" } : DEFAULTS);
+const ownDefaults = (name) => (/campfire$|^redstone_torch$|^redstone_wall_torch$/.test(name) ? { ...DEFAULTS, lit: "true" } : /rail$/.test(name) ? { ...DEFAULTS, shape: "north_south" } : /_door$/.test(name) ? { ...DEFAULTS, half: "lower" } : /^(fire|vine|glow_lichen|sculk_vein|resin_clump|chorus_plant)$/.test(name) ? { ...DEFAULTS, up: "false" } : MODES[name] ? { ...DEFAULTS, mode: MODES[name] } : DEFAULTS); // up: a wall has its post
+const MODES = { structure_block: "load", test_block: "start" }; // as they are when they are put down
 
 // Things the game has no block model for (signs, strings of lights, wreaths): models written by the map files.
 // define("wreath", { textures, elements }) makes "wreath" a block; its model faces south and is turned with [facing=...].
@@ -70,7 +72,7 @@ export function paletteIndex(state) {
   };
   if (own.has(name)) return add(given, [{ model: own.get(name), x: 0, y: TURN[given.facing ?? "south"] }]);
   const one = /^(ender_|trapped_)?chest$|^purple_shulker_box$/.test(name) ? null : creature(name, given); // those are drawn by src/world.js
-  if (one?.parts) return add(given, one.parts);
+  if (one?.parts) { for (const { model } of one.parts) addModel(model); return add(given, one.parts); }
   if (one && one.state !== state) return add(given, palette[paletteIndex(one.state)].parts);
   if (/^bubble_column_(up|down)$/.test(name)) return add({}, [{ model: "block/water", x: 0, y: 0 }]);
   const file = `${MC}/blockstates/${name}.json`;
@@ -95,7 +97,10 @@ export function paletteIndex(state) {
 // what has pictures larger than a block's cut from them (cut/), which the island keeps as it is.
 function byHand(state) {
   const [name, given] = parse(state), one = creature(name, given), props = Object.keys(given).length ? given : null;
-  const entry = one?.parts ? { name, props, parts: one.parts } : one ? { name, props, parts: palette[paletteIndex(one.state)].parts } : { ...palette[paletteIndex(state)] };
+  // A mushroom's block has its skin on every side when it is put down; the island has it with the flesh outside.
+  const whole = /^((brown|red)_mushroom_block|mushroom_stem)$/.test(name) ? `${name}[${["down", "east", "north", "south", "up", "west"].map((side) => `${side}=true`)}]` : null;
+  for (const { model } of one?.parts ?? []) addModel(model);
+  const entry = one?.parts ? { name, props, parts: one.parts } : one || whole ? { name, props, parts: palette[paletteIndex(whole ?? one.state)].parts } : { ...palette[paletteIndex(state)] };
   if (name === "bell") entry.parts = [...entry.parts, { model: "made/bell", x: 0, y: entry.parts[0].y }];
   return { ...entry, parts: entry.parts.map((part) => { const cut = `cut/${strip(part.model).slice(6)}`; return /^block\//.test(strip(part.model)) && models[cut] ? { ...part, model: cut } : part; }) };
 }
@@ -324,7 +329,7 @@ for (const [state, { name, props, parts }] of later) { // all of them, also thos
 }
 
 // ---- How a block looks in a slot and in the hand: what the game itself says of its item ----
-// { name: [index in displays, picture or model, tint] }: a flat picture ("item/oak_door", "block/torch"), or the index of a model,
+// { name: [index in displays, picture or model, tint] }: a flat picture ("item/oak_door", "block/torch", two with a "+"), or the index of a model,
 // or [[model, x, y, dx, dy, dz], ...] for one made of several. Not in the list: what is no item (furniture, a potted flower),
 // which src/items.js shows as it stands. displays: { gui, first, third }, each [rotation, translation, scale], and flat: lit from the front.
 const GRASS = 0x7cbd6b; // the game's grass in a slot
@@ -358,7 +363,8 @@ function lookOf(name) {
   const chain = chainOf(first), elements = chain.some((m) => m.elements), said = colour === undefined || colour === 0xffffff ? [] : [colour];
   if (!elements) { // item/generated: a picture
     const textures = Object.assign({}, ...chain.slice().reverse().map((m) => m.textures ?? {}));
-    return textures.layer0 ? [displayOf(first), FLAMES[name] ?? strip(textures.layer0.sprite ?? textures.layer0), ...said] : null;
+    const layers = [textures.layer0, textures.layer1].filter(Boolean).map((one) => strip(one.sprite ?? one)); // the second lies over the first (the heart of an open eyeblossom)
+    return layers.length ? [displayOf(first), FLAMES[name] ?? layers.join("+"), ...said] : null;
   }
   const parts = all.map(({ model, transformation: { translation: [x, y, z] = [0, 0, 0], left_rotation: turn = [0, 0, 0, 1] } = {} }) => {
     const cut = `cut/${strip(model).slice(6)}`, back = Math.abs(turn[1]) > 0.9; // turned about the corner of the block, half way round (the bed of straw)
@@ -372,16 +378,17 @@ for (const { name } of BLOCKS) {
   const look = lookOf(name);
   if (look) hand.looks[name] = look;
 }
+hand.looks.futon_foot = [hand.looks.bed_red_foot[0], [[handModel("custom/futon_head"), 0, 0, 0, 0, 0], [handModel("custom/futon_foot"), 0, 0, 0, 0, 16]]]; // shown as a bed is, whole
 hand.block = displayOf("block/block"); // for what is no item
 hand.textures = [...handTextures].sort(); hand.glass = [...handGlass].sort();
 
 // Its names in the game's own words, where src/creative.js makes them otherwise.
-const said = { en: read(`${MC}/lang/en_us.json`), ru: read(`${MC}/lang/ru_ru.json`) }, NOT_ITS = new Set(["wheat", "cocoa", "torchflower_crop", "redstone_wire", "melon_stem", "pumpkin_stem", "tripwire", "player_head", "skeleton_skull"]);
+const said = { en: read(`${MC}/lang/en_us.json`), ru: read(`${MC}/lang/ru_ru.json`) }, NOT_ITS = new Set(["wheat", "cocoa", "redstone_wire", "melon_stem", "pumpkin_stem", "tripwire"]);
 for (const { name, en, ru } of BLOCKS) {
   if (NOT_ITS.has(name) || (FURNITURE_NAMES.has(name) && !creature(name, { type: "single" }))) continue;
   const painting = /^(\w+)_painting$/.exec(name);
   if (painting) { hand.names[name] = [en, ru].map((text, i) => text.replace(/^(\S+) .*, /, `$1 ${["“%”", "«%»"][i].replace("%", said[["en", "ru"][i]][`painting.minecraft.${painting[1]}.title`])}, `)); continue; }
-  const [a, b] = ["en", "ru"].map((language) => said[language][`block.minecraft.${itemOf(name)}`] ?? said[language][`item.minecraft.${itemOf(name)}`]);
+  const [a, b] = ["en", "ru"].map((language) => (FLAMES[name] || name === "torchflower_crop" ? said[language][`block.minecraft.${name}`] : null) ?? said[language][`block.minecraft.${itemOf(name)}`] ?? said[language][`item.minecraft.${itemOf(name)}`]);
   if ((a && a !== en) || (b && b !== ru)) hand.names[name] = [a && a !== en ? a : "", b && b !== ru ? b : ""];
 }
 if (blank.size) console.log(`  nothing to see of: ${[...blank].join(" ")}`);

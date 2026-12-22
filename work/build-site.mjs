@@ -130,7 +130,7 @@ await pack("blocks", [...refs].filter((name) => name.startsWith("block/")));
     }
   }
   await pack("more", hand.textures.filter((name) => !shown.has(name)));
-  await pack("flat", new Set(Object.values(hand.looks).map(([, look]) => look).filter((look) => typeof look === "string")), { still: true });
+  await pack("flat", new Set(Object.values(hand.looks).map(([, look]) => look).filter((look) => typeof look === "string").flatMap((look) => look.split("+"))), { still: true });
 }
 cpSync(`${from}/models/block-bundle.json`, `${to}/models/block-bundle.json`);
 cpSync(`${from}/models/entities.json`, `${to}/models/entities.json`);

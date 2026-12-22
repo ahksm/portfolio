@@ -7,6 +7,7 @@ import { early, PAUSES, pause } from "./early.js";
 const PX = 16;
 const KINDS = ["solid", "cutout", "blend"];
 const CHUNK = { solid: 26, cutout: 52 }; // a mesh costs time when it is first sent to the graphics card, so there are not too many
+const isWhole = (box) => box.every((v) => Math.abs(v) === 0.5);
 const DIRS = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
 const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6];
 const FACE_NAMES = ["down", "up", "north", "south", "west", "east"];
@@ -25,7 +26,7 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4), litter: rgb(0x8f7a5a), ripe: rgb(0xe0c71c), dust: rgb(0x4b0000) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4), item: rgb(0x7cbd6b), litter: rgb(0x8f7a5a), ripe: rgb(0xe0c71c), dust: rgb(0x4b0000) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
 const WHITE = [1, 1, 1];
 
 const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/.test(n);
@@ -55,12 +56,13 @@ function emission(name, props) {
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
   if (/candle/.test(name)) return props?.lit === "true" ? 3 * Number(props.candles ?? 1) : 0;
   if (/copper_bulb$/.test(name)) return props?.lit === "true" ? /oxidized/.test(name) ? 4 : /weathered/.test(name) ? 8 : /exposed/.test(name) ? 12 : 15 : 0;
-  if (/^(redstone_lamp|.*furnace|smoker)$/.test(name)) return props?.lit === "true" ? 14 : 0;
-  if (/^(glowstone|sea_lantern|lava|lava_cauldron|lantern|\w*copper_lantern|respawn_anchor|jack_o_lantern|shroomlight|campfire|beacon|conduit|end_portal|.*_froglight)$/.test(name)) return 15;
+  if (/^(redstone_lamp|.*furnace|smoker)$/.test(name)) return props?.lit === "true" ? (name === "redstone_lamp" ? 15 : 13) : 0;
+  if (name === "sea_pickle") return 3 + 3 * Number(props?.pickles ?? 1); // in the game only under water; here it always glows
+  if (/^(glowstone|sea_lantern|lava|lava_cauldron|lantern|\w*copper_lantern|respawn_anchor|jack_o_lantern|shroomlight|campfire|fire|beacon|conduit|end_portal|.*_froglight)$/.test(name)) return 15;
   if (/^redstone_(wall_)?torch$/.test(name)) return 7;
   if (/^soul_(wall_)?(torch|lantern|campfire|fire)$/.test(name)) return 10;
   if (/torch$|fire$|^end_rod$/.test(name)) return 14;
-  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, sculk_catalyst: 6, vault: 6, trial_spawner: 4, amethyst_cluster: 5, large_amethyst_bud: 4, medium_amethyst_bud: 2, small_amethyst_bud: 1, firefly_bush: 2, lucky_block: 5, magma_block: 3, brown_mushroom: 1, sculk_sensor: 1, calibrated_sculk_sensor: 1, brewing_stand: 1, dragon_egg: 1, end_portal_frame: 1 }[name] ?? 0;
+  return { nether_portal: 11, crying_obsidian: 10, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, sculk_catalyst: 6, vault: 6, trial_spawner: 4, amethyst_cluster: 5, large_amethyst_bud: 4, medium_amethyst_bud: 2, small_amethyst_bud: 1, firefly_bush: 2, lucky_block: 5, magma_block: 3, brown_mushroom: 1, sculk_sensor: 1, calibrated_sculk_sensor: 1, brewing_stand: 1, dragon_egg: 1, end_portal_frame: 1 }[name] ?? 0;
 }
 
 // The dyes of old Japanese cloth, for the parts of the furniture that are marked for it; and mats that are still a little green.
@@ -473,6 +475,13 @@ function plantBox(name, props = {}) {
   const found = PLANT_BOXES.find(([names]) => names.test(name));
   return found ? upright(...found.slice(1)) : null;
 }
+// What one bumps into and stands on where the game has another box than the model: not on the flames of a campfire or the
+// saw of a stonecutter, a little into soul sand. In pixels. Also used by the checks in work/.
+const BUMPS = [
+  [/^(soul_)?campfire$/, [0, 0, 0, 16, 7, 16]], [/^stonecutter$/, [0, 0, 0, 16, 9, 16]], [/^(repeater|comparator)$/, [0, 0, 0, 16, 2, 16]], [/^decorated_pot$/, [1, 0, 1, 15, 16, 15]],
+  [/^(soul_sand|mud)$/, [0, 0, 0, 16, 14, 16]], [/^(honey_block|cactus)$/, [1, 0, 1, 15, 15, 15]], [/^enchanting_table$/, [0, 0, 0, 16, 12, 16]], [/^sculk_(sensor|shrieker)$|^calibrated_sculk_sensor$/, [0, 0, 0, 16, 8, 16]]
+];
+export const bumpOf = (name) => { const box = BUMPS.find(([names]) => names.test(name))?.[1]; return box ? [box.map((v) => (v - 8) / PX)] : null; };
 // The pictures on the faces of every box of a model, in the order of modelBoxes().
 function modelSkins({ elements, textures, boxes }) {
   if (boxes) return boxes.map(() => []);
@@ -667,6 +676,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     if (name.startsWith("savanna_")) type.boxes.length = 1; // the ground; nobody gets caught in its grass
     const plant = !type.parts.some((part) => part.own) && plantBox(name, type.props); // two crossed planes are hard to point at
     if (plant) { type.outline = [plant]; if (!PASSABLE.test(name) || /^cave_vines/.test(name)) { type.boxes = [plant]; type.skins = [[]]; } }
+    const bump = bumpOf(name);
+    if (bump) { type.shape = type.boxes; if (!type.boxes.some(isWhole)) type.outline ??= type.boxes; type.boxes = bump; type.skins = [[]]; } // seen and pointed at as it is drawn
     if (/^guide_sign/.test(name)) type.boxes = []; // the arrows of a signpost are turned; the feature that writes on them makes them clickable
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
@@ -676,6 +687,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const tileAt = (layer) => (layer >= MORE ? more.tiles[layer - MORE] : layers.tiles[layer]);
   // The grass on the side of a block is a second face in the same plane, which flickers from afar: paint it on.
   const painting = layers.info.has("block/grass_block_side_overlay");
+  const FOR_ITEMS = "block/grass_block_side@"; // the same in the green a slot and the hand have in the game, whatever grows here in the cold
   const paint = (type) => { if (painting && type.quads.some((q) => /side_overlay/.test(q.tex))) type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q)); };
   if (painting) {
     const tileOf = (name) => layers.tiles[layers.info.get(name).layer];
@@ -697,7 +709,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   function finish(type) {
     if (type.quads.length > 1) type.quads = untangle(type.quads, solid);
     if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(tileAt(layers.info.get(type.tex).layer)), "blend");
-    const cube = type.boxes.some((b) => b.every((v, i) => Math.abs(v) === 0.5));
+    const cube = (type.shape ?? type.boxes).some(isWhole);
     type.cube = cube && !type.pane && !type.fluid;
     type.opaque = type.cube && !type.glass && type.quads.every((q) => /overlay/.test(q.tex) || layers.info.get(q.tex).alpha === "solid");
     type.shadesCorners = type.cube && !type.glass && type.name !== "ice";
@@ -1268,6 +1280,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     more = new TextureLayers(texturesBase, "more", MORE);
     await more.load(new Set(textures.filter((tex) => !layers.info.has(tex))));
     for (const [tex, info] of more.info) layers.info.set(tex, info);
+    if (painting) { const tileOf = (name) => tileAt(layers.info.get(name).layer); layers.info.set(FOR_ITEMS, more.add(FOR_ITEMS, [painted(tileOf("block/grass_block_side"), tileOf("block/grass_block_side_overlay"), TINT.item)], "solid")); }
     for (const tex of glass) if (!layers.info.has(`${tex}#`)) layers.info.set(`${tex}#`, more.add(`${tex}#`, glassTiles(tileAt(layers.info.get(tex).layer)), "blend"));
     uMore.value.dispose(); uMore.value = more.texture();
     data.needs ??= {};
@@ -1301,6 +1314,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     quads = quads.filter((q) => layers.info.has(q.tex)); // the picture of a particle
     const made = { quads };
     paint(made);
+    if (layers.info.has(FOR_ITEMS)) for (const q of made.quads) if (q.tex === "block/grass_block_side#") q.tex = FOR_ITEMS;
     return build(untangle(made.quads, solid), null, tint, 0);
   }
 
@@ -1339,7 +1353,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       return found;
     },
     // Collision boxes of a block that is not a full cube.
-    boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },
+    boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && (!type.cube || type.shape) ? type.boxes : undefined; },
     // What the crosshair can point at: everything but air and water.
     outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid && type.boxes.length ? type.outline ?? type.boxes : null; },
     heights: { data: heights, width: sx, depth: sz, x: lo[0], z: lo[2] },

@@ -94,11 +94,12 @@ export function creative(game) {
   }
 
   // ---------- The states the world knows for each block ----------
+  // The plot's own come first: the island has some of them otherwise (a sprout of wheat, a burning furnace, an open barrel).
   let ways = null; // name -> [{ state, props }]
   function waysOf(name) {
     if (!ways) {
       ways = new Map();
-      for (const state of new Set([...Object.keys(world.needs), ...kinds])) {
+      for (const state of new Set([...kinds, ...Object.keys(world.needs)])) {
         const name = nameOf(state);
         if (!ALLOWED.has(name)) continue;
         if (!ways.has(name)) ways.set(name, []);
@@ -118,7 +119,7 @@ export function creative(game) {
   }
 
   // ---------- Pictures in the slots: src/items.js draws them as the game does ----------
-  const iconState = (name, facing = /_stairs$/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
+  const iconState = (name, facing = /_stairs$/.test(name) ? "west" : "south") => choose(name, { facing, half: TALL.test(name) ? "upper" : "bottom", type: "bottom", axis: "y", face: "floor", orientation: "south_up", shape: "straight", open: "false", hanging: "false", north: "true", south: "true", east: "false", west: "false" });
   // node: the picture of a slot; it keeps the name, so that a picture that comes late does not land on another block.
   function paintIcon(node, name) {
     const show = (url) => { if (node.dataset.shows === name) Object.assign(node.style, { backgroundImage: url ? `url(${url})` : "", backgroundSize: "100% 100%", imageRendering: game.models.flatOf(name) ? "pixelated" : "auto" }); };
@@ -193,7 +194,7 @@ export function creative(game) {
     }
     const way = HEADS[name] ? -1 : FEET[name] ? 1 : 0; // the head of a bed lies behind its foot
     if (!way || !STEP[props.facing]) return null;
-    const other = [at[0] + STEP[props.facing][0] * way, at[1], at[2] + STEP[props.facing][1] * way];
+    const other = [at[0] + STEP[props.facing][0] * way, at[1], at[2] + STEP[props.facing][2] * way];
     return world.nameAt(...other) === (HEADS[name] ?? FEET[name]) && cellAt(other) >= 0 ? other : null;
   }
   // A door, a gate, a trapdoor or a lever moves, a statue takes another pose, unless one sneaks.
@@ -209,18 +210,21 @@ export function creative(game) {
   function place(screen, again = false) {
     const inHand = slots[game.slot]?.block;
     let block = aimed(screen);
-    if (/^(lily_pad|frogspawn)$/.test(inHand)) { const water = fluidOnTheWay(screen, block?.distance ?? reach()); if (water) block = { x: water[0], y: water[1], z: water[2], normal: [0, 1, 0], point: { y: water[1] + 0.5 } }; }
+    const water = /^(lily_pad|frogspawn)$/.test(inHand) && fluidOnTheWay(screen, block?.distance ?? reach()); // these lie on it
+    if (water) block = { x: water[0], y: water[1], z: water[2], normal: [0, 1, 0], point: { y: water[1] + 0.5 } };
     if (!block) return null;
     if (!again && used(block)) return "used";
     if (!inHand) return null;
     const { normal } = block, there = [block.x, block.y, block.z], next = there.map((v, i) => v + normal[i]);
     const slabThere = (at) => /_slab$/.test(inHand) && world.nameAt(...at) === inHand && world.propsAt(...at).type;
-    const givesWay = (at) => { const name = world.nameAt(...at); return !name || (GIVES_WAY.test(name) && name !== inHand && !(Number(world.propsAt(...at).layers) > 1)); };
-    let at = givesWay(there) ? there : next, name = inHand, wish = null, state = null;
-    // The second half of a slab: into the block one points at, or into the one beside it. One more candle, a flower into its pot.
+    const givesWay = (at) => { const name = world.nameAt(...at); return !name || (GIVES_WAY.test(name) && name !== inHand && !(Number(world.propsAt(...at).layers) > 1)) || rules.vacant(inHand, at); };
+    let at = !water && givesWay(there) ? there : next, name = inHand, wish = null, state = null;
+    // The second half of a slab: into the block one points at, or into the one beside it. One more candle or petal the same
+    // way (snow grows from above only), a flower into its pot.
     if ((slabThere(there) === "bottom" && normal[1] > 0) || (slabThere(there) === "top" && normal[1] < 0)) at = there;
-    const potted = player.sneaking ? null : rules.into(inHand, block.name), more = player.sneaking || block.name !== inHand ? null : rules.more(inHand, world.propsAt(...there));
-    if (potted || more) at = there;
+    const potted = player.sneaking ? null : rules.into(inHand, block.name), oneMore = (at) => (player.sneaking || world.nameAt(...at) !== inHand ? null : rules.more(inHand, world.propsAt(...at)));
+    let more = inHand === "snow" && normal[1] < 1 ? null : oneMore(there);
+    if (potted || more) at = there; else if (at === next) more = oneMore(next);
     if (cellAt(at) < 0) { warn(TEXT.outside); return null; }
     if (potted || more) state = more ?? choose(potted, { lit: "true" });
     else if (/^(bottom|top)$/.test(slabThere(at) || "")) state = choose(name, { type: "double" });
@@ -250,9 +254,9 @@ export function creative(game) {
       list[0].to = choose(name, { ...wish, half: "lower" });
       list.splice(1, list.length, { at: other, to: choose(HEADS[name] ?? name, { ...wish, half: "upper" }) });
     }
-    // Not into the visitor's own body.
+    // Not into the visitor's own body, which is 0.6 wide and 1.8 high.
     const { x, y, z } = player.pos;
-    if (list.some(({ at: [X, Y, Z], to }) => to && Math.abs(X - x) < 0.8 && Math.abs(Z - z) < 0.8 && world.boxesOf(to).some(([, y0, , , y1]) => Y + y1 > y + 0.01 && Y + y0 < y + 1.8))) { warn(TEXT.body); return null; }
+    if (list.some(({ at: [X, Y, Z], to }) => to && world.boxesOf(to).some(([x0, y0, z0, x1, y1, z1]) => X + x1 > x - 0.3 && X + x0 < x + 0.3 && Z + z1 > z - 0.3 && Z + z0 < z + 0.3 && Y + y1 > y + 0.01 && Y + y0 < y + 1.8))) { warn(TEXT.body); return null; }
     finish(list);
     audio.blockSound(inHand, "place", at, { volume: 0.8 });
     game.emit("swing");

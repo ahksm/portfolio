@@ -20,7 +20,7 @@ KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", 
         # What the game draws as creatures, for the blocks one builds with on the plot (work/bundle-made.mjs).
         "textures/entity/chest/", "textures/entity/shulker/shulker", "textures/entity/skeleton/skeleton.png", "textures/entity/skeleton/wither_skeleton.png",
         "textures/entity/zombie/zombie.png", "textures/entity/piglin/piglin.png", "textures/entity/enderdragon/dragon.png", "textures/entity/decorated_pot/decorated_pot",
-        "textures/entity/conduit/base.png", "textures/entity/bell/", "textures/entity/copper_golem/",
+        "textures/entity/conduit/base.png", "textures/entity/bell/", "textures/entity/copper_golem/", "textures/painting/",
         *(f"textures/mob_effect/{name}.png" for name in ("speed", "jump_boost", "slow_falling", "night_vision", "glowing")),
         # Creatures, for work/bundle-entities.mjs.
         "textures/misc/shadow.png", "textures/misc/powder_snow_outline.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
@@ -64,10 +64,11 @@ count = unpack(jar, "assets/minecraft/", KEEP, OUT)
 # The game goes on, the island keeps its look: from 26.3 come only the files that 1.21.10 does not have, for building on
 # the plot (poplar, cinnabar, sulfur, stairs of wool), pinned by the checksum of the jar, which is its address too. What
 # is taken from it all the same: how a thing is held and shown in a slot (items/, models/item/, which nothing else here
-# uses), and the states of beds and signs, which 1.21.10 draws as creatures and 26.3 as blocks.
+# uses), the states of beds and signs, which 1.21.10 draws as creatures and 26.3 as blocks, and its English names. Any
+# other folder asked for here that 1.21.10 has too must stand in KEEP as well, or its older files come from neither.
 LATER = "e877b6a07acd633fb3bb475002175cec036e7b87"
 older = {name.removeprefix("assets/minecraft/") for name in names(jar)}
-said = re.compile(r"(items|models/item)/|blockstates/\w+_(bed|sign)\.json$")
+said = re.compile(r"(items|models/item)/|blockstates/\w+_(bed|sign)\.json$|lang/en_us\.json$")
 count += unpack(checked(f"https://piston-data.mojang.com/v1/objects/{LATER}/client.jar", LATER), "assets/minecraft/",
                 ("textures/block/", "textures/item/", "textures/entity/cushion/", "textures/painting/", "models/block/", "models/item/", "items/", "blockstates/", "lang/en_us"), OUT,
                 lambda rel: (rel in older and not said.match(rel)) or rel.endswith(".mcmeta"))

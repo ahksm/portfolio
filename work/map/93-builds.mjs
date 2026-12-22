@@ -81,12 +81,14 @@ export default function builds(map) {
 // The states of a block a hand may put (src/features/creative.js): turned four ways (signs, banners and heads sixteen), top or
 // bottom, along any axis, the two halves of a door, open and shut with its hinge on either side, the corners of stairs, on a
 // floor, a wall or a ceiling (buttons, levers, bells), rails with their curves and slopes; fences, panes, walls and dust joined
-// to any of their four sides; vines and lichen on one side; one to four candles. The rest as it looks best standing by itself
-// (BEST): grown, lit, full of books. What stands in a build that was saved has to stay in this list.
+// to any of their four sides; vines, lichen and chorus plants on any of their sides together; one to four candles, petals or
+// eggs. The rest as it looks best standing by itself (BEST): grown, lit, full of books. What stands in a build that was saved
+// has to stay in this list.
 const TURNED = ["north", "east", "south", "west"];
+const together = (sides) => [...Array(1 << sides.length).keys()].slice(1).map((bits) => sides.filter((_, i) => (bits >> i) & 1)).sort((a, b) => a.length - b.length).map((some) => some.map((side) => `${side}=true`).join());
 const SIDES = [...Array(16).keys()].map((bits) => TURNED.map((side, i) => [side, (bits >> i) & 1]));
 const BETWEEN = [...Array(16).keys()].filter((n) => n % 4).map((n) => `rotation=${n}`); // of the sixteen, those with no facing
-const GROWN = { wheat: 7, carrots: 7, potatoes: 7, melon_stem: 7, pumpkin_stem: 7, beetroots: 3, nether_wart: 3, sweet_berry_bush: 3, cocoa: 2, torchflower_crop: 1, shelf_mushroom: 1 };
+const GROWN = { wheat: 7, carrots: 7, potatoes: 7, melon_stem: 7, pumpkin_stem: 7, beetroots: 3, nether_wart: 3, sweet_berry_bush: 3, cocoa: 2, torchflower_crop: 1 };
 const BEST = (name) => ({
   ...(GROWN[name] ? { age: GROWN[name] } : {}), ...(/candle(_cake)?$|^redstone_lamp$|copper_bulb$/.test(name) ? { lit: true } : {}),
   ...({
@@ -95,8 +97,9 @@ const BEST = (name) => ({
     cave_vines: { berries: true }, cave_vines_plant: { berries: true }
   })[name]
 });
+const UP_TO_FOUR = ["flower_amount", "segment_amount", "eggs"]; // put on themselves as well, but it is several that look best
 const MORE = { candles: ["2", "3", "4"], pickles: ["2", "3", "4"], layers: ["2", "3", "4", "5", "6", "7", "8"], leaves: ["small", "large"], tip: ["true"] }; // put on itself, as in the game
-const SHORT = /^(purple_shulker_box|ender_chest|trapped_chest|pointed_dripstone)$/; // so they are called in builds saved before they could be turned
+const SHORT = /^(purple_shulker_box|ender_chest|trapped_chest|pointed_dripstone|(glow_)?item_frame|crafter|jigsaw|chorus_plant)$/; // so they are called in builds saved before they could be turned
 function ways(name) {
   const turned = TURNED.map((facing) => `facing=${facing}`), all = (list) => [...(SHORT.test(name) ? [name] : []), ...list.map((props) => (props.length ? `${name}[${props}]` : name))];
   if (!FURNITURE_NAMES.has(name) || creature(name, { type: "single" })) {
@@ -108,7 +111,8 @@ function ways(name) {
     if (/golem_statue$/.test(name)) return all([...turned, ...["sitting", "running", "star"].flatMap((pose) => turned.map((one) => `${one},pose=${pose}`))]);
   }
   if (FURNITURE_NAMES.has(name) || !existsSync(`assets/minecraft/blockstates/${name}.json`)) return all(turned);
-  if (/^(vine|glow_lichen|sculk_vein|resin_clump)$/.test(name)) return all([...TURNED, "up", ...(name === "vine" ? [] : ["down"])].map((side) => `${side}=true`));
+  if (/^(glow_)?item_frame$/.test(name)) return all([...TURNED, "up", "down"].map((facing) => `facing=${facing}`));
+  if (/^(vine|glow_lichen|sculk_vein|resin_clump|chorus_plant)$/.test(name)) return all(together([...TURNED, "up", ...(name === "vine" ? [] : ["down"])]));
   if (name === "fire") return [name, ...all([...TURNED, "up"].map((side) => `${side}=true`))]; // on a floor, a wall or a ceiling
   const { variants, multipart } = JSON.parse(readFileSync(`assets/minecraft/blockstates/${name}.json`, "utf8"));
   const values = {};
@@ -123,6 +127,7 @@ function ways(name) {
     return all(["low", "tall"].flatMap((yes) => [...joined(yes).map((sides) => [...sides, "up=true"].join(",")), ...[5, 10].map((bits) => [...joined(yes)[bits], "up=false"].join(","))]));
   }
   if (name === "redstone_wire") return all(SIDES.map((sides) => sides.map(([side, one]) => `${side}=${one ? "side" : "none"}`).join(",")));
+  if (values.orientation) return all([...values.orientation].map((way) => `orientation=${way}`)); // a crafter, a jigsaw: up and down as well
   const opens = /_door$|_trapdoor$|_fence_gate$/.test(name), best = BEST(name);
   const KEPT = {
     facing: null, half: null, axis: null, hanging: null, face: null, type: ["bottom", "top", "double"], shape: /_stairs$|rail$/.test(name) ? null : ["north_south", "east_west"], open: opens ? null : [], hinge: opens ? null : [], powered: name === "lever" ? null : [],
@@ -136,5 +141,6 @@ function ways(name) {
     if (MORE[key] || key === "attachment") list = [...list, ...list.flatMap((props) => pick.map((value) => [...props, `${key}=${value}`]))];
     else if (pick.length > 1) list = list.flatMap((props) => pick.map((value) => [...props, `${key}=${value}`]));
   }
+  for (const key of UP_TO_FOUR) if (best[key]) list = [...list, ...[1, 2, 3, 4].filter((n) => n !== best[key]).flatMap((n) => list.map((props) => props.map((one) => (one.startsWith(`${key}=`) ? `${key}=${n}` : one))))];
   return all(list);
 }

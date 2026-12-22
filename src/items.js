@@ -188,7 +188,7 @@ export function createItems({ renderer, world, materials, texturesBase }) {
     }
     const size = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3()), most = Math.max(size.x, size.y, size.z);
     const fit = most > 1.01 ? 1 / most : most < 0.5 ? Math.min(2, 0.6 / most) : 1, out = Math.max(...[box.min, box.max].flatMap((v) => v.toArray().map(Math.abs))) > 0.51;
-    return { display: STANDING, glow, fit: new THREE.Matrix4().makeScale(fit, fit, fit).multiply(new THREE.Matrix4().makeTranslation(fit !== 1 || out ? middle.multiplyScalar(-1) : new THREE.Vector3())), parts };
+    return { display: /_painting$/.test(block) ? PICTURE : STANDING, glow, fit: new THREE.Matrix4().makeScale(fit, fit, fit).multiply(new THREE.Matrix4().makeTranslation(fit !== 1 || out ? middle.multiplyScalar(-1) : new THREE.Vector3())), parts };
   }
   function of(what) {
     const key = what.icon ?? `${what.block}|${what.state ?? ""}`;

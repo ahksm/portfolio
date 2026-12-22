@@ -52,7 +52,7 @@ const DEFAULTS = {
   hanging: "false", candles: "1", part: "foot", face: "floor", attachment: "floor", in_wall: "false", up: "true", has_book: "false",
   signal_fire: "false", vertical_direction: "up", thickness: "tip", level: "0", age: "0", lit: "false", extended: "false", enabled: "true", triggered: "false", crafting: "false"
 };
-const ownDefaults = (name) => (/campfire$|^redstone_torch$|^redstone_wall_torch$/.test(name) ? { ...DEFAULTS, lit: "true" } : /rail$/.test(name) ? { ...DEFAULTS, shape: "north_south" } : /_door$/.test(name) ? { ...DEFAULTS, half: "lower" } : DEFAULTS);
+const ownDefaults = (name) => (/campfire$|^redstone_torch$|^redstone_wall_torch$/.test(name) ? { ...DEFAULTS, lit: "true" } : /rail$/.test(name) ? { ...DEFAULTS, shape: "north_south" } : /_door$/.test(name) ? { ...DEFAULTS, half: "lower" } : name === "fire" ? { ...DEFAULTS, up: "false" } : DEFAULTS);
 
 // Things the game has no block model for (signs, strings of lights, wreaths): models written by the map files.
 // define("wreath", { textures, elements }) makes "wreath" a block; its model faces south and is turned with [facing=...].
@@ -379,6 +379,8 @@ hand.textures = [...handTextures].sort(); hand.glass = [...handGlass].sort();
 const said = { en: read(`${MC}/lang/en_us.json`), ru: read(`${MC}/lang/ru_ru.json`) }, NOT_ITS = new Set(["wheat", "cocoa", "torchflower_crop", "redstone_wire", "melon_stem", "pumpkin_stem", "tripwire", "player_head", "skeleton_skull"]);
 for (const { name, en, ru } of BLOCKS) {
   if (NOT_ITS.has(name) || (FURNITURE_NAMES.has(name) && !creature(name, { type: "single" }))) continue;
+  const painting = /^(\w+)_painting$/.exec(name);
+  if (painting) { hand.names[name] = [en, ru].map((text, i) => text.replace(/^(\S+) .*, /, `$1 ${["“%”", "«%»"][i].replace("%", said[["en", "ru"][i]][`painting.minecraft.${painting[1]}.title`])}, `)); continue; }
   const [a, b] = ["en", "ru"].map((language) => said[language][`block.minecraft.${itemOf(name)}`] ?? said[language][`item.minecraft.${itemOf(name)}`]);
   if ((a && a !== en) || (b && b !== ru)) hand.names[name] = [a && a !== en ? a : "", b && b !== ru ? b : ""];
 }

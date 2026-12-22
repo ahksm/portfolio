@@ -22,7 +22,7 @@ const RULES = [
   [/^(skeleton|wither_skeleton|zombie|player|creeper|piglin|dragon)(_wall)?_(skull|head)$/, ([name], props) => made(name, props)],
   [/^(?:waxed_)?(\w*copper_golem_statue)$/, ([, name], props) => made(`${name}_${props.pose ?? "standing"}`, props)],
   [/^(decorated_pot|conduit)$/, ([name], props) => made(name, props)],
-  [new RegExp(`^${colour}_cushion$`), ([name], props) => made(name, props)]
+  [new RegExp(`^${colour}_cushion$|^\\w+_painting$`), ([name], props) => made(name, props)]
 ];
 /** { parts: [{ model, x, y }] } or { state } of the game for a state of one of these; null for every other block. */
 export function creature(name, props = {}) {

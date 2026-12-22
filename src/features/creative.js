@@ -36,7 +36,7 @@ const TEXT = {
   },
   found: { en: "Search", ru: "Поиск" }, wait: { en: "The blocks are loading…", ru: "Блоки загружаются…" },
   none: { en: "Nothing found", ru: "Ничего не нашлось" },
-  grows: { en: "It grows on: %s", ru: "Растёт на блоке: %s" }, wet: { en: "It lives in water", ru: "Растёт только в воде" }, hold: { en: "Nothing to hold on to here", ru: "Здесь не на чем держаться" },
+  grows: { en: "It grows on: %s", ru: "Растёт на блоке: %s" }, wet: { en: "It lives in water", ru: "Растёт только в воде" }, room: { en: "A painting needs a wall of its size: %s", ru: "Картине нужна стена её размера: %s" }, hold: { en: "Nothing to hold on to here", ru: "Здесь не на чем держаться" },
   noRoom: { en: "No room for it here", ru: "Здесь не помещается" },
   undo: { en: "Undo", ru: "Отменить" }, redo: { en: "Redo", ru: "Вернуть" }, clear: { en: "Clear", ru: "Очистить" },
   ai: { en: "AI builder", ru: "ИИ-строитель" }, gallery: { en: "To the gallery", ru: "В галерею" }, save: { en: "Save", ru: "Сохранить" }, done: { en: "Done", ru: "Готово" },
@@ -102,7 +102,7 @@ export function creative(game) {
         const name = nameOf(state);
         if (!ALLOWED.has(name)) continue;
         if (!ways.has(name)) ways.set(name, []);
-        ways.get(name).push({ state, props: propsOf(state) });
+        ways.get(name)[state === name ? "unshift" : "push"]({ state, props: propsOf(state) }); // the plain one first: it is taken when nothing else is asked for
       }
     }
     return ways.get(name) ?? [];
@@ -234,7 +234,7 @@ export function creative(game) {
         if (!no) { [name, wish, state] = [as, how, one]; break; }
         if (no !== "hold") why = no;
       }
-      if (!state) { warn(why === "hold" ? TEXT.hold : why === "water" ? TEXT.wet : { en: TEXT.grows.en.replace("%s", blockOf(why)?.en ?? why), ru: TEXT.grows.ru.replace("%s", blockOf(why)?.ru ?? why) }); return null; }
+      if (!state) { const size = why === "room" && /\d.\d$/.exec(label(block.name))?.[0]; warn(why === "hold" ? TEXT.hold : why === "water" ? TEXT.wet : size ? { en: TEXT.room.en.replace("%s", size), ru: TEXT.room.ru.replace("%s", size) } : { en: TEXT.grows.en.replace("%s", blockOf(why)?.en ?? why), ru: TEXT.grows.ru.replace("%s", blockOf(why)?.ru ?? why) }); return null; }
       wish.tall = tall;
     }
     const list = [{ at, to: state }], over = partner(at);

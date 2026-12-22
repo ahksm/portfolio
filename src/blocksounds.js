@@ -22,7 +22,7 @@ const RULES = [
   ["", "air|cave_air|void_air|water|lava|bubble_column(_up|_down)?|light|barrier|structure_void"],
   // wood and its relatives
   ["bamboo_wood_hanging_sign", "bamboo_(wall_)?hanging_sign"], ["cherry_wood_hanging_sign", "cherry_(wall_)?hanging_sign"],
-  ["nether_wood_hanging_sign", "(crimson|warped)_(wall_)?hanging_sign"], ["hanging_sign", `${WOODS}_(wall_)?hanging_sign`], ["wood", "petrified_oak_slab|\\w*item_frame"],
+  ["nether_wood_hanging_sign", "(crimson|warped)_(wall_)?hanging_sign"], ["hanging_sign", `${WOODS}_(wall_)?hanging_sign`], ["wood", "petrified_oak_slab|\\w*item_frame|\\w+_painting"],
   ["shelf", "(\\w+_)?shelf"], ["chiseled_bookshelf", "chiseled_bookshelf"],
   ["poplar_leaves", "(red|orange|yellow)_poplar_leaves"], ["shelf_mushroom", "shelf_mushroom"], ["straw_bed", "bed_straw_(foot|head)"],
   ["cherry_leaves", "cherry_leaves"], ["cherry_sapling", "cherry_sapling"], ["cherry_wood", `(stripped_)?cherry${SHAPES}`],

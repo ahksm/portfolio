@@ -69,7 +69,7 @@ LATER = "e877b6a07acd633fb3bb475002175cec036e7b87"
 older = {name.removeprefix("assets/minecraft/") for name in names(jar)}
 said = re.compile(r"(items|models/item)/|blockstates/\w+_(bed|sign)\.json$")
 count += unpack(checked(f"https://piston-data.mojang.com/v1/objects/{LATER}/client.jar", LATER), "assets/minecraft/",
-                ("textures/block/", "textures/item/", "textures/entity/cushion/", "models/block/", "models/item/", "items/", "blockstates/", "lang/en_us"), OUT,
+                ("textures/block/", "textures/item/", "textures/entity/cushion/", "textures/painting/", "models/block/", "models/item/", "items/", "blockstates/", "lang/en_us"), OUT,
                 lambda rel: (rel in older and not said.match(rel)) or rel.endswith(".mcmeta"))
 # What it calls its blocks, in both languages of the site (work/build-map.mjs takes the names of the catalogue from here).
 RUSSIAN = "6daa46d0e8f5cbaa19d34002cb291ffc48a2a220"

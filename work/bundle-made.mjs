@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
-import { COLOURS } from "../src/creative.js";
+import { COLOURS, PAINTINGS } from "../src/creative.js";
 
 const MC = "assets/minecraft", OUT = `${MC}/textures/block/made`, PX = 16;
 const SIDES = ["down", "up", "north", "south", "west", "east"];
@@ -241,6 +241,14 @@ await make("conduit", [cuboid("entity/conduit/base", { uv: [0, 0], at: [-3, -3, 
 await make("bell", [cuboid("entity/bell/bell_body", { uv: [0, 0], at: [5, 6, 5], size: [6, 7, 6] }, {}), cuboid("entity/bell/bell_body", { uv: [0, 13], at: [4, 4, 4], size: [8, 2, 8] }, {})], [[4, 4, 4, 12, 13, 12]]);
 // A cushion of 26.3: in the game it is no block, but it lies in a room like one.
 for (const colour of COLOURS) await make(`${colour}_cushion`, [cuboid(`entity/cushion/${colour}_cushion`, { uv: [0, 0], at: [-8, -4, -8], size: [16, 4, 16], grow: -0.005 }, { flip: [1, -1, -1], at: [8, 0, 8] })], [[0, 0, 0, 16, 4, 16]]);
+// Paintings: a plate a pixel thick on the wall behind, its middle where the game has it (an even number of blocks reaches
+// further to the right and up), with the wood of its back on the edges.
+for (const [size, names] of Object.entries(PAINTINGS)) for (const name of names.split(" ")) {
+  const [w, h] = size.split("x").map(Number), x0 = -16 * Math.floor((w - 1) / 2), y0 = -16 * Math.floor((h - 1) / 2), x1 = x0 + w * 16, y1 = y0 + h * 16, wood = "painting/back";
+  const across = (x) => plain(wood, [x, y0, 0], [x + 16, y1, 1], { up: [0, 0, 16, 1], down: [0, 15, 16, 16] }), along = (y) => plain(wood, [x0, y, 0], [x1, y + 16, 1], { west: [0, 0, 1, 16], east: [15, 0, 16, 16] });
+  const back = (x, y) => plain(wood, [x, y, 0], [x + 16, y + 16, 1], { north: [0, 0, 16, 16] }), steps = (from, n) => Array.from({ length: n }, (_, i) => from + i * 16);
+  await make(`${name}_painting`, [plain(`painting/${name}`, [x0, y0, 0], [x1, y1, 1], { south: [0, 0, w * 16, h * 16] }), ...steps(x0, w).map(across), ...steps(y0, h).map(along), ...steps(x0, w).flatMap((x) => steps(y0, h).map((y) => back(x, y)))], [[0, 0, 0, 16, 16, 1]]);
+}
 
 // ---------- Models of the game whose pictures are larger than a tile, and beds, which show a third of theirs ----------
 const read = (name) => JSON.parse(readFileSync(`${MC}/models/${name}.json`, "utf8")), chain = (name) => { const list = []; for (let k = name; k && existsSync(`${MC}/models/${k}.json`); k = strip(read(k).parent ?? "")) list.push(read(k)); return list; };

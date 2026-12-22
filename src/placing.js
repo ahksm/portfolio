@@ -2,13 +2,13 @@
 // on to, what it grows on, and how it joins what is beside it. src/features/creative.js puts and breaks with it.
 //   placing({ world, choose, knows }) -> { forms, stands, joined, near, more, switched, joins }
 //   forms(name, hit, eye): what a hand could put there, [[name, wish], ...], the best first; hit { normal, point, at }, eye { yaw, pitch, sneaking }
-//   stands(name, at, props): null when it can stay there, or why not: "water", "hold", or the name of a block it grows on
+//   stands(name, at, props): null when it can stay there, or why not: "water", "hold", "room", or the name of a block it grows on
 //   joined(name, at, props): its state among its neighbours now;  joins(name): whether that depends on them
 //   near(at, name): the places whose blocks may look or stand differently after a change there
 //   more(name, props): the state with one more candle, pickle or layer of snow in it, or null
 //   switched(name, props): the state after the right button: a door opens, a statue sits down
 // at: [x, y, z]; wish and props: { facing: "north", ... } as in the game's blockstates.
-import { HEADS, STEMS, WALLED } from "./creative.js";
+import { HEADS, PAINTINGS, STEMS, WALLED } from "./creative.js";
 
 const DIRS = [["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]];
 export const BACK = { north: "south", south: "north", east: "west", west: "east", up: "down", down: "up" };
@@ -16,7 +16,7 @@ export const STEP = { north: [0, 0, -1], east: [1, 0, 0], south: [0, 0, 1], west
 export const LEFT = { north: "west", west: "south", south: "east", east: "north" }; // a quarter turn against the clock
 export const RIGHT = { north: "east", east: "south", south: "west", west: "north" };
 const ROUND = ["south", "west", "north", "east"]; // the sixteen turns of a sign begin in the south and go with the clock
-const plus = (at, side) => at.map((v, i) => v + STEP[side][i]);
+const plus = (at, side, steps = 1) => at.map((v, i) => v + STEP[side][i] * steps);
 const only = (...names) => new RegExp(`^(${names.join("|")})$`);
 
 const FLUID = /^(water|lava)$/;
@@ -24,8 +24,10 @@ const LOOKING = /_stairs$|_door$|_trapdoor$|fence_gate$|campfire$|^calibrated_sc
 const POINTING = /end_rod$|_bud$|amethyst_cluster$|lightning_rod$/; // these point away from the face they are put on
 const ANY_WAY = /^(barrel|(sticky_)?piston|dispenser|dropper|((chain|repeating)_)?command_block|observer)$/; // these can look up and down too
 const FACED = /_button$|^lever$|^grindstone$/; // on a floor, a wall or a ceiling; on a wall turned away from it
+const BURNS = /^(soul_)?fire$/; // on a floor; fire also on the side it is put on
 const HUNG = /^(vine|glow_lichen|sculk_vein|resin_clump)$/; // on the side they are put on
-const ASIDE = /^(ladder|tripwire_hook|shelf_mushroom)$/; // only on the side of a block
+const ASIDE = /^(ladder|tripwire_hook|shelf_mushroom|\w+_painting)$/; // only on the side of a block
+const FRAMES = new Map(Object.entries(PAINTINGS).flatMap(([size, names]) => names.split(" ").map((name) => [`${name}_painting`, size.split("x").map(Number)])));
 const SIXTEEN = /^(?!.*(_wall_|hanging)).*_(sign|banner|head|skull)$/;
 const STEM = Object.fromEntries(Object.entries(STEMS).map(([end, stem]) => [stem, end]));
 const kin = (name) => STEM[name] ?? name;
@@ -75,8 +77,13 @@ export function placing({ world, choose, knows }) {
     if (/^twisting_vines(_plant)?$/.test(name)) return needs(kin(under) === kin(name) || holds(below, "up"));
     if (/^(hanging_roots|spore_blossom)$/.test(name)) return needs(holds(above, "down"));
     if (/^(pointed_dripstone|sulfur_spike)$/.test(name)) { const root = props.vertical_direction === "down" ? above : below; return needs((nameAt(root) === name && propsAt(root).vertical_direction === props.vertical_direction) || holds(root, props.vertical_direction ?? "up")); }
+    if (BURNS.test(name)) { const side = Object.keys(STEP).find((one) => props[one] === "true"); return needs(side ? holds(plus(at, side), BACK[side]) : holds(below, "up")); }
     if (HUNG.test(name)) return needs(Object.keys(STEP).some((side) => props[side] === "true" && holds(plus(at, side), BACK[side])) || (name === "vine" && nameAt(above) === "vine"));
     if (/_wall_(sign|banner)$/.test(name)) return needs(solid(behind));
+    if (FRAMES.has(name)) { // the whole of it on a wall, and nothing in its way: its middle is where it was put, or to the right of that and above
+      const [w, h] = FRAMES.get(name), cells = Array.from({ length: w * h }, (_, i) => plus(plus(at, LEFT[props.facing], (i % w) - Math.floor((w - 1) / 2)), "up", Math.floor(i / w) - Math.floor((h - 1) / 2)));
+      return cells.every((cell) => solid(plus(cell, BACK[props.facing])) && (`${cell}` === `${at}` || (!solid(cell) && !/_painting$|item_frame$/.test(nameAt(cell) ?? "")))) ? null : "room";
+    }
     if (/wall_torch$|_wall_fan$/.test(name) || ASIDE.test(name)) return needs(holds(behind, props.facing));
     if (/_button$|^lever$/.test(name)) return needs(props.face === "floor" ? holds(below, "up") : props.face === "ceiling" ? holds(above, "down") : holds(behind, props.facing));
     if (/_bud$|amethyst_cluster$/.test(name)) return needs(props.facing && holds(behind, props.facing));
@@ -119,6 +126,7 @@ export function placing({ world, choose, knows }) {
     if (/anvil$/.test(name)) return [one({ facing: RIGHT[look] })];
     if (name === "cocoa") return wall ? [one({ facing: BACK[away] })] : [];
     if (ASIDE.test(name)) return (wall ? [away] : [BACK[look], RIGHT[look], LEFT[look], look]).map((facing) => one({ facing }));
+    if (name === "fire") return [one(), ...(away === "up" ? [] : [one({ [BACK[away]]: "true" })])];
     if (HUNG.test(name)) { const side = BACK[away]; return name === "vine" && side === "down" ? [] : [one({ [side]: "true" })]; }
     if (FACED.test(name)) return [one({ facing: wall ? away : look })];
     if (FAMILY(name) === "chest") return [one({ type: "new", alone: sneaking })];

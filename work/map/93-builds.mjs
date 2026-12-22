@@ -109,6 +109,7 @@ function ways(name) {
   }
   if (FURNITURE_NAMES.has(name) || !existsSync(`assets/minecraft/blockstates/${name}.json`)) return all(turned);
   if (/^(vine|glow_lichen|sculk_vein|resin_clump)$/.test(name)) return all([...TURNED, "up", ...(name === "vine" ? [] : ["down"])].map((side) => `${side}=true`));
+  if (name === "fire") return [name, ...all([...TURNED, "up"].map((side) => `${side}=true`))]; // on a floor, a wall or a ceiling
   const { variants, multipart } = JSON.parse(readFileSync(`assets/minecraft/blockstates/${name}.json`, "utf8"));
   const values = {};
   const note = (key, value) => { for (const one of String(value).split("|")) (values[key] ??= new Set()).add(one); };

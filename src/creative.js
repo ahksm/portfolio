@@ -347,6 +347,12 @@ const ROOM = (
 // Of the game, what it draws as creatures: beds (two blocks: the head follows the foot), chests, shulker boxes, signs, banners, heads.
 const RUST = [["", "", ""], ["exposed_", "Exposed ", "потемневший "], ["weathered_", "Weathered ", "состаренный "], ["oxidized_", "Oxidized ", "окисленный "]];
 const COPPER = (name, en, ru, gender) => ["", "waxed_"].flatMap((wax) => RUST.map(([age, old, said]) => [`${wax}${age}${name}`, `${wax && "Waxed "}${old}${en}`, big([wax && "вощёный", said.trim()].filter(Boolean).map((word) => agree(word, gender)).concat(ru).join(" "))]));
+// The paintings of the game by their size in blocks. They are no blocks there either, but hang on a wall like a sign.
+export const PAINTINGS = {
+  "1x1": "kebab aztec aztec2 alban bomb plant wasteland meditative", "2x1": "pool courbet sea sunset creebet", "1x2": "wanderer graham prairie_ride",
+  "2x2": "match bust stage void skull_and_roses wither baroque humble earth wind water fire", "3x3": "bouquet cavebird cotan dennis endboss fern owlemons sunflowers tides", "3x4": "backyard pond",
+  "4x2": "fighters changing finding lowmist passage", "4x3": "skeleton donkey_kong", "4x4": "pointer pigscene burning_skull orb unpacked"
+};
 const MADE = [
   ...DYES.map(([c, ru]) => [`bed_${c}_foot`, `${words(c)} Bed`, big(`${agree(ru, "f")} кровать`)]), ["bed_straw_foot", "Straw Bed", "Соломенная кровать"],
   ["shulker_box", "Shulker Box", "Шалкеровый ящик"], ...DYES.filter(([c]) => c !== "purple").map(([c, ru]) => [`${c}_shulker_box`, `${words(c)} Shulker Box`, big(`${ru} шалкеровый ящик`)]),
@@ -356,7 +362,8 @@ const MADE = [
   ["chest", "Chest", "Сундук"], ...COPPER("copper_chest", "Copper Chest", "медный сундук", "m"), ...COPPER("copper_golem_statue", "Copper Golem Statue", "статуя медного голема", "f"),
   ["skeleton_skull", "Skeleton Skull", "Череп скелета"], ["wither_skeleton_skull", "Wither Skeleton Skull", "Череп визер-скелета"], ["zombie_head", "Zombie Head", "Голова зомби"], ["player_head", "Player Head", "Голова игрока"],
   ["creeper_head", "Creeper Head", "Голова крипера"], ["piglin_head", "Piglin Head", "Голова пиглина"], ["dragon_head", "Dragon Head", "Голова дракона"],
-  ["decorated_pot", "Decorated Pot", "Декоративный горшок"], ["conduit", "Conduit", "Проводник"]
+  ["decorated_pot", "Decorated Pot", "Декоративный горшок"], ["conduit", "Conduit", "Проводник"],
+  ...Object.entries(PAINTINGS).flatMap(([size, names]) => names.split(" ").map((name) => [`${name}_painting`, `Painting ${words(name)}, ${size}`, `Картина ${words(name)}, ${size.replace("x", "×")}`])) // their titles come with the game's own names
 ];
 const OWN = [...MADE, ...STREET].map(([name]) => name);
 // Names the words below would not make right.
@@ -432,6 +439,7 @@ export function tabOf(name) {
   if (/^(spawner|trial_spawner|vault|nether_portal|creaking_heart|sculk_catalyst|conduit)$/.test(name)) return "useful";
   if (/copper_(grate|bars|chain)$|^iron_(bars|chain)$/.test(name)) return "metal";
   if (/_sign$|^decorated_pot$|chest$|_box$|_(skull|head|golem_statue)$|^bed_straw/.test(name) && !/^(wa|coin|toro|futon)_/.test(name)) return "useful";
+  if (/_painting$/.test(name)) return "furniture";
   if (/^infested_|^petrified_/.test(name)) return /oak/.test(name) ? "wood" : "stone";
   if (FURNISHED.has(name)) return LIGHTS.test(name) || /^bulb_|lamp/.test(name) ? "lights" : "furniture";
   if (REDSTONE.test(name)) return "redstone";
@@ -458,7 +466,7 @@ const ORDER = {
   nature: [/^(grass_block|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|dirt_path|farmland|mud|clay|gravel|sand|red_sand|snow|snow_block|ice|packed_ice|blue_ice|moss_block|moss_carpet|water)$/, /_leaves$|^(flowering_)?azalea$/, /_sapling$|propagule$/, /grass|fern|bush$/, /dandelion|poppy|orchid|allium|bluet|tulip|daisy|cornflower|lily|torchflower$|rose|sunflower|lilac|peony|petals|wildflowers|eyeblossom/, /_ore$/, /mushroom|fungus|wart|nylium|roots/, /^potted_/, /coral/],
   lights: [/lantern$|^torch$|lamp$|glowstone|shroomlight|froglight|_bulb$|campfire|end_rod/, /_candle$|^candle$/],
   useful: [/^(crafting_table|furnace|smoker|blast_furnace|chest|barrel|ladder|bookshelf|chiseled_bookshelf|lectern|bell|flower_pot|cauldron|scaffolding)$/, /^bed_/, /table$|loom|grindstone|stonecutter|anvil|composter|brewing_stand|jukebox/, /_shelf$/, /_sign$/, /chest$/, /_(skull|head)$/, /statue$/],
-  furniture: [/stool|cushion|chair|bench/, /chabudai|kotatsu|_table|counter|wa_bar$|easel/, /futon|tansu|shelf|coin_box|crate/, /shoji|window|koshi|byobu|wa_panel|ranma|shutter|alcove|toko$/, /tatami|boards|rug/, /andon|chochin|toro|lamp/, /vending|speaker|turntable|projector|screen|camera/, /noren|cloth|scroll|curtain/, /^cup|^wa_vase|bonsai|manga/, /^mine_/, /^onsen_/, /^ny_/, /^torii/]
+  furniture: [/stool|cushion|chair|bench/, /chabudai|kotatsu|_table|counter|wa_bar$|easel/, /futon|tansu|shelf|coin_box|crate/, /shoji|window|koshi|byobu|wa_panel|ranma|shutter|alcove|toko$/, /tatami|boards|rug/, /andon|chochin|toro|lamp/, /vending|speaker|turntable|projector|screen|camera/, /noren|cloth|scroll|curtain/, /^cup|^wa_vase|bonsai|manga/, /^mine_/, /^onsen_/, /^ny_/, /^torii/, /_painting$/]
 };
 const place = ({ name, tab }) => { const i = (ORDER[tab] ?? []).findIndex((test) => test.test(name)); return TABS.indexOf(tab) * 100 + (i < 0 ? 99 : i); };
 

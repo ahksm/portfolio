@@ -65,6 +65,8 @@ for (const models of [read(`${from}/models/block-bundle.json`), read("assets/imp
       const path = typeof ref === "string" ? ref : ref.sprite;
       if (path && !path.startsWith("#")) refs.add(path.replace("minecraft:", ""));
     }
+    // The models of work/bundle-made.mjs name their pictures in the faces themselves.
+    for (const { faces = {} } of model.elements ?? []) for (const { texture } of Object.values(faces)) if (/^(minecraft:)?block\//.test(texture)) refs.add(texture.replace("minecraft:", ""));
   }
 }
 for (const { name } of read("assets/imported/world.json").palette) {

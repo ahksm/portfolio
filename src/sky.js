@@ -136,7 +136,7 @@ precision highp sampler2DArray;
 #ifdef SINGLE_MAP
 uniform sampler2D uMap;
 #else
-uniform sampler2DArray uMap;
+uniform sampler2DArray uMap, uMore; // the pictures of the island, and those of the blocks for building by hand (src/world.js, MORE)
 #endif
 varying vec2 vUv;
 varying vec4 vLight;
@@ -169,7 +169,8 @@ void main() {
   #ifdef SINGLE_MAP
   vec4 tex = texture2D(uMap, vUv);
   #else
-  vec4 tex = texture(uMap, vec3(vUv, vLayer));
+  vec4 tex;
+  if (vLayer < 4095.5) tex = texture(uMap, vec3(vUv, vLayer)); else tex = texture(uMore, vec3(vUv, vLayer - 4096.0));
   #endif
   #ifdef CUTOUT
   // Mipmaps thin out leaves; keep their coverage with distance.
@@ -234,13 +235,13 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function blockMaterial({ map, kind, single = false }) {
+export function blockMaterial({ map, more, kind, single = false }) {
   const defines = {};
   if (kind === "cutout") defines.CUTOUT = "";
   if (single) defines.SINGLE_MAP = "";
   return new THREE.ShaderMaterial({
     defines, lights: true,
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...light, uMap: { value: map } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...light, uMap: { value: map }, ...(more ? { uMore: more } : {}) },
     vertexShader: BLOCK_VERTEX, fragmentShader: BLOCK_FRAGMENT,
     transparent: kind === "blend", depthWrite: kind !== "blend",
     side: single ? THREE.DoubleSide : THREE.FrontSide
@@ -248,11 +249,11 @@ export function blockMaterial({ map, kind, single = false }) {
 }
 
 // Shadow pass for blocks with holes.
-export function cutoutDepthMaterial(map) {
+export function cutoutDepthMaterial(map, more) {
   return new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: map } },
+    uniforms: { uMap: { value: map }, uMore: more },
     vertexShader: "attribute vec4 aTex; varying vec3 vUvw; void main() { vUvw = vec3(uv, aTex.x); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "precision highp sampler2DArray; uniform sampler2DArray uMap; varying vec3 vUvw;\n#include <packing>\nvoid main() { if (textureLod(uMap, vUvw, 0.0).a < 0.5) discard; gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }"
+    fragmentShader: "precision highp sampler2DArray; uniform sampler2DArray uMap, uMore; varying vec3 vUvw;\n#include <packing>\nvoid main() { if ((vUvw.z < 4095.5 ? textureLod(uMap, vUvw, 0.0) : textureLod(uMore, vUvw - vec3(0.0, 0.0, 4096.0), 0.0)).a < 0.5) discard; gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }"
   });
 }
 

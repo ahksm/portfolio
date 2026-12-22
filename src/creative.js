@@ -1,10 +1,9 @@
-// The blocks a visitor can build with on the plot by hand (src/features/creative.js): every block of the game that can be
-// seen (not the invisible technical ones, not the infested ones, which look like the stone they hide in, and not what
-// needs pictures that are not downloaded: heads, copper chests and golems), and the things made for this map, less what
-// belongs to its projects. What the game draws as creatures (beds, signs, banners, shulker boxes, pots) has models of its
-// own in work/map/01-creative.mjs. The map asks the world to know them all (work/map/93-builds.mjs), the Worker
+// The blocks a visitor can build with on the plot by hand (src/features/creative.js): every block of the game (26.3) that
+// has an item and can be seen (not air, barriers, light and structure voids), and the things made for this map, less what
+// belongs to its projects. What the game draws as creatures (beds, signs, banners, chests, shulker boxes, heads, pots)
+// has its models from work/bundle-made.mjs and work/creatures.mjs. The map asks the world to know them all (work/map/93-builds.mjs), the Worker
 // takes no other names in a build that is saved (worker/builds.js). Names in Russian are made of words: "oak_stairs" is
-// "Дубовые ступени", the adjective agreeing with the noun.
+// "Дубовые ступени", the adjective agreeing with the noun; the game's own names come with the list of blocks (called()).
 const VANILLA = (
   "acacia_leaves acacia_sapling acacia_shelf acacia_planks acacia_log acacia_wood acacia_stairs acacia_slab acacia_fence acacia_fence_gate acacia_door " +
   "acacia_trapdoor allium amethyst_block amethyst_cluster ancient_debris andesite andesite_stairs andesite_slab andesite_wall anvil azalea_leaves azalea " +
@@ -115,8 +114,20 @@ const VANILLA = (
   "white_candle_cake light_gray_candle_cake gray_candle_cake black_candle_cake brown_candle_cake red_candle_cake orange_candle_cake yellow_candle_cake " +
   "lime_candle_cake green_candle_cake cyan_candle_cake light_blue_candle_cake blue_candle_cake purple_candle_cake magenta_candle_cake pink_candle_cake " +
   // Redstone-looking things: they stand as the game draws them and do nothing, as everything on this island.
-  "crimson_stem warped_stem stripped_crimson_stem stripped_warped_stem mushroom_stem water scaffolding lever stone_button polished_blackstone_button oak_button spruce_button birch_button jungle_button acacia_button dark_oak_button mangrove_button cherry_button pale_oak_button bamboo_button crimson_button warped_button stone_pressure_plate polished_blackstone_pressure_plate light_weighted_pressure_plate heavy_weighted_pressure_plate oak_pressure_plate spruce_pressure_plate birch_pressure_plate jungle_pressure_plate acacia_pressure_plate dark_oak_pressure_plate mangrove_pressure_plate cherry_pressure_plate pale_oak_pressure_plate bamboo_pressure_plate crimson_pressure_plate warped_pressure_plate repeater comparator redstone_torch observer piston sticky_piston dispenser dropper crafter hopper target daylight_detector rail powered_rail detector_rail activator_rail tripwire_hook lightning_rod exposed_lightning_rod weathered_lightning_rod oxidized_lightning_rod waxed_lightning_rod waxed_exposed_lightning_rod waxed_weathered_lightning_rod waxed_oxidized_lightning_rod"
-).split(" ");
+  "crimson_stem warped_stem stripped_crimson_stem stripped_warped_stem mushroom_stem water scaffolding lever stone_button polished_blackstone_button oak_button spruce_button birch_button jungle_button acacia_button dark_oak_button mangrove_button cherry_button pale_oak_button bamboo_button crimson_button warped_button stone_pressure_plate polished_blackstone_pressure_plate light_weighted_pressure_plate heavy_weighted_pressure_plate oak_pressure_plate spruce_pressure_plate birch_pressure_plate jungle_pressure_plate acacia_pressure_plate dark_oak_pressure_plate mangrove_pressure_plate cherry_pressure_plate pale_oak_pressure_plate bamboo_pressure_plate crimson_pressure_plate warped_pressure_plate repeater comparator redstone_torch observer piston sticky_piston dispenser dropper crafter hopper target daylight_detector rail powered_rail detector_rail activator_rail tripwire_hook lightning_rod exposed_lightning_rod weathered_lightning_rod oxidized_lightning_rod waxed_lightning_rod waxed_exposed_lightning_rod waxed_weathered_lightning_rod waxed_oxidized_lightning_rod " +
+  // What came into the game after 1.21.10 (its files: work/fetch-minecraft-assets.py), and what looks like something else in it.
+  "poplar_planks poplar_log poplar_wood poplar_stairs poplar_slab poplar_fence poplar_fence_gate poplar_door " +
+  "poplar_trapdoor poplar_button poplar_pressure_plate poplar_shelf poplar_sapling stripped_poplar_log " +
+  "stripped_poplar_wood red_poplar_leaves orange_poplar_leaves yellow_poplar_leaves potted_poplar_sapling cinnabar " +
+  "cinnabar_stairs cinnabar_slab cinnabar_wall polished_cinnabar polished_cinnabar_stairs polished_cinnabar_slab " +
+  "polished_cinnabar_wall cinnabar_bricks cinnabar_brick_stairs cinnabar_brick_slab cinnabar_brick_wall " +
+  "chiseled_cinnabar sulfur sulfur_stairs sulfur_slab sulfur_wall polished_sulfur polished_sulfur_stairs " +
+  "polished_sulfur_slab polished_sulfur_wall sulfur_bricks sulfur_brick_stairs sulfur_brick_slab sulfur_brick_wall " +
+  "chiseled_sulfur potent_sulfur sulfur_spike golden_dandelion potted_golden_dandelion red_shrub shelf_mushroom " +
+  "heavy_core tripwire infested_stone infested_cobblestone infested_stone_bricks infested_mossy_stone_bricks " +
+  "infested_cracked_stone_bricks infested_chiseled_stone_bricks infested_deepslate petrified_oak_slab test_block " +
+  "test_instance_block"
+).split(" ").concat(["concrete", "wool"].flatMap((stuff) => ["stairs", "slab"].flatMap((shape) => "white light_gray gray black brown red orange yellow lime green cyan light_blue blue purple magenta pink".split(" ").map((c) => `${c}_${stuff}_${shape}`))));
 const FURNITURE = (
   "andon andon_mat armor_stand armor_stand_bare ball_gold ball_red ball_white barber_chair bell_frame boards_carpet boards_wa_carpet bonsai bonsai_mat " +
   "bowl brush_rack byobu_panel cake_layer candy candy_stick chabudai_cups chabudai_cups_mat chabudai_ink_mat chabudai_paper_mat chabudai_tea " +
@@ -144,6 +155,7 @@ const FURNITURE = (
   "wa_vending_popcorn_low wa_vending_popcorn_top wa_vending_red_low wa_vending_red_top wa_window wa_window_moon wa_window_old wishing_well wreath"
 ).split(" ");
 const WORDS = (
+  "poplar=//тополевый;cinnabar=киноварь/f/киноварный;sulfur=сера/f/серный;potent=//активный;spike=шип/m;golden=//золотой;shrub=куст/m;shelf_mushroom=трутовик/m;infested=//заражённый;petrified=//окаменевший;" +
   "button=кнопка/f;pressure_plate=нажимная плита/f;lever=рычаг/m;stem=стебель/m;mushroom_stem=ножка гриба/f;water=вода/f;" +
   "scaffolding=подмостки/p;repeater=повторитель/m;comparator=компаратор/m;observer=наблюдатель/m;piston=поршень/m;sticky=//липкий;" +
   "dispenser=раздатчик/m;dropper=выбрасыватель/m;crafter=автокрафтер/m;hopper=воронка/f;target=мишень/f;" +
@@ -155,7 +167,7 @@ const WORDS = (
   "sugar_cane=сахарный тростник/m;oxeye_daisy=нивяник/m;azure_bluet=хаустония/f;blast_furnace=плавильная печь/f;brewing_stand=варочная стойка/f;" +
   "cartography_table=стол картографа/m;fletching_table=стол лучника/m;smithing_table=стол кузнеца/m;enchanting_table=стол зачарований/m;" +
   "respawn_anchor=якорь возрождения/m;spore_blossom=спороцвет/m;pointed_dripstone=сталактит/m;leaf_litter=опавшие листья/p;dirt_path=тропинка/f;" +
-  "item_frame=рамка/f;glow_item_frame=светящаяся рамка/f;armor_stand=стойка для доспехов/f;bee_nest=пчелиное гнездо/n;dragon_egg=яйцо дракона/n;" +
+  "item_frame=рамка/f;glow_item_frame=светящаяся рамка/f;armor_stand=стойка для брони/f;bee_nest=пчелиное гнездо/n;dragon_egg=яйцо дракона/n;" +
   "slime_block=блок слизи/m;honey_block=блок мёда/m;honeycomb_block=блок сот/m;bone_block=костный блок/m;hay_block=сноп сена/m;" +
   "sea_pickle=морской огурец/m;short_grass=трава/f;tall_grass=высокая трава/f;short_dry_grass=сухая трава/f;tall_dry_grass=высокая сухая трава/f;" +
   "barber_chair=кресло парикмахера/n;coin_box=копилка/f;wishing_well=колодец желаний/m;shoe_shelf=обувница/f;towel_rail=полотенцесушитель/m;" +
@@ -235,7 +247,7 @@ const WORDS = (
   "tsukubai=цукубаи/n;tub=//+-кадка;tube=//трубчатый;tuff=туф/m/туфовый;tulip=тюльпан/m;turntable=проигрыватель/m;twisting=//вьющийся;umbrella=//+-зонт;" +
   "umbrellas=зонты/p;up=//+вверх;valley=//;vase=ваза/f;vat=чан/m;vending=автомат/m;verdant=//зелёный;vines=лозы/p;wall=стена/f/+-стена;" +
   "warped=//искажённый;wart=нарост/m/+нароста;waxed=//вощёный;weathered=//выветренный;weeping=//плакучий;well=//;wet=//мокрый;white=//белый;" +
-  "wildflowers=полевые цветы/p;window=окно/n;wires=провода/p;wish=//+желаний;wishing=колодец желаний/m;wither=//+иссушения;wood=древесина/f;wool=шерсть/f;" +
+  "wildflowers=полевые цветы/p;window=окно/n;wires=провода/p;wish=//+желаний;wishing=колодец желаний/m;wither=//+иссушения;wood=древесина/f;wool=шерсть/f/шерстяной;" +
   "wreath=венок/m;yellow=//жёлтый;a=//+A;b=//+B;c=//+C;d=//+D;lily=//;pale_oak=//+из бледного дуба;dark_oak=//+из тёмного дуба;wa=//;cup=//"
 );
 
@@ -256,16 +268,16 @@ function agree(adjective, gender) {
   return adjective.slice(0, at) + stem + ENDINGS[gender][kind];
 }
 
-// ---------- Things with models of their own in work/map/01-creative.mjs, and a few of the map's, with their names ----------
+// ---------- Things with models of their own (work/bundle-made.mjs, work/creatures.mjs), and a few of the map's, with their names ----------
 const DYES = [
   ["white", "белый"], ["light_gray", "светло-серый"], ["gray", "серый"], ["black", "чёрный"], ["brown", "коричневый"], ["red", "красный"], ["orange", "оранжевый"], ["yellow", "жёлтый"],
   ["lime", "лаймовый"], ["green", "зелёный"], ["cyan", "бирюзовый"], ["light_blue", "голубой"], ["blue", "синий"], ["purple", "фиолетовый"], ["magenta", "пурпурный"], ["pink", "розовый"]
 ];
 export const COLOURS = DYES.map(([name]) => name);
-export const WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson", "warped"];
+export const WOODS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "poplar", "bamboo", "crimson", "warped"];
 const words = (name) => name.split("_").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 const big = (text) => text.replace(/^./, (a) => a.toUpperCase());
-const OF = { oak: "из дуба", spruce: "из ели", birch: "из берёзы", jungle: "из тропического дерева", acacia: "из акации", dark_oak: "из тёмного дуба", mangrove: "из мангра", cherry: "из вишни", pale_oak: "из бледного дуба", bamboo: "из бамбука", crimson: "из багрового гриба", warped: "из искажённого гриба" };
+const OF = { oak: "из дуба", spruce: "из ели", birch: "из берёзы", jungle: "из тропического дерева", acacia: "из акации", dark_oak: "из тёмного дуба", mangrove: "из мангра", cherry: "из вишни", pale_oak: "из бледного дуба", poplar: "из тополя", bamboo: "из бамбука", crimson: "из багрового гриба", warped: "из искажённого гриба" };
 // Of the map: "name|English|Russian".
 const STREET = (
   "lucky_block|Lucky Block|Лаки-блок;bulb_white|White String Lights|Белая гирлянда;bulb_gold|Gold String Lights|Золотая гирлянда;bulb_red|Red String Lights|Красная гирлянда;" +
@@ -294,7 +306,7 @@ const STREET = (
 ).split(";").map((entry) => entry.split("|"));
 // The furniture of the map whose names say little by themselves: "name|English|Russian".
 const ROOM = (
-  "armor_stand_bare|Bare Armor Stand|Пустая стойка для доспехов;ball_gold|Gold Bauble|Золотой ёлочный шар;ball_red|Red Bauble|Красный ёлочный шар;ball_white|White Bauble|Белый ёлочный шар;barber_chair|Barber's Chair|Кресло парикмахера;" +
+  "armor_stand|Armor Stand with Elytra|Стойка для брони с элитрами;armor_stand_bare|Armor Stand|Стойка для брони;ball_gold|Gold Bauble|Золотой ёлочный шар;ball_red|Red Bauble|Красный ёлочный шар;ball_white|White Bauble|Белый ёлочный шар;barber_chair|Barber's Chair|Кресло парикмахера;" +
   "bell_frame|Bell in a Frame|Колокол в раме;boards_carpet|Floorboards|Половицы;boards_wa_carpet|Dark Floorboards|Тёмные половицы;bowl|Cat Bowl|Кошачья миска;brush_rack|Brush Rack|Стойка с кистями;byobu_panel|Folding Screen|Складная ширма;" +
   "cake_layer|Cake Tier|Ярус торта;candy_stick|White Pole|Белый столбик;chabudai_cups|Low Table with Cups|Столик тябудай с чашками;chabudai_ink_mat|Low Table with Ink (on tatami)|Столик тябудай с тушью (на татами);" +
   "chabudai_paper_mat|Low Table with Paper (on tatami)|Столик тябудай с бумагой (на татами);chabudai_tea|Low Table with Tea|Столик тябудай с чаем;counter_lattice|Counter with a Lattice|Прилавок с решёткой;cup|Paper Cup of Coffee|Стаканчик кофе;" +
@@ -304,7 +316,7 @@ const ROOM = (
   "cup_wa_kettles|Kettles|Чайники;cup_wa_ledger|Account Book|Книга учёта;cup_wa_mikan|Mandarins|Мандарины;cup_wa_mill|Coffee Mill|Кофемолка;cup_wa_rolled|Rolled Paper|Свёрнутая бумага;cup_wa_set|Tea Set|Чайный набор;" +
   "cup_wa_siphon|Coffee Siphon|Кофейный сифон;cup_wa_tea|Cup of Tea|Чашка чая;cup_wires|Coils of Wire|Мотки провода;cushion_cinema|Cinema Seat|Кресло кинозала;daruma|Daruma|Дарума;daruma_wish|Daruma with One Eye|Дарума с одним глазом;" +
   "ema_a|Wish Tablet 1|Табличка эма 1;ema_b|Wish Tablet 2|Табличка эма 2;ema_c|Wish Tablet 3|Табличка эма 3;ema_d|Wish Tablet 4|Табличка эма 4;fish|Plate of Fish|Тарелка с рыбой;fox_statue|Stone Fox|Каменная лиса;" +
-  "futon_foot|Futon, Foot|Футон, изножье;futon_head|Futon, Head|Футон, изголовье;head_creeper|Creeper Head|Голова крипера;head_pumpkin|Pumpkin Mask|Тыквенная маска;icicle_short|Short Icicles|Короткие сосульки;icicle_long|Long Icicles|Длинные сосульки;" +
+  "futon_foot|Futon|Футон;futon_head|Futon, Head|Футон, изголовье;head_creeper|Creeper Head|Голова крипера;head_pumpkin|Pumpkin Mask|Тыквенная маска;icicle_short|Short Icicles|Короткие сосульки;icicle_long|Long Icicles|Длинные сосульки;" +
   "kotatsu_bare|Kotatsu|Котацу;manga_a|Manga Shelf 1|Полка манги 1;manga_b|Manga Shelf 2|Полка манги 2;manga_c|Manga Shelf 3|Полка манги 3;manga_d|Manga Shelf 4|Полка манги 4;mask_fox|Fox Mask|Маска лисы;mine_barrow|Wheelbarrow|Тачка;" +
   "mine_bench|Workbench with Tools|Верстак с инструментами;mine_boxes|Stacked Boxes|Ящики друг на друге;mine_crate_gold|Crate of Gold|Ящик с золотом;mine_crate_iron|Crate of Iron|Ящик с железом;mine_crate_tnt|Crate of Dynamite|Ящик с динамитом;" +
   "mine_helmets|Miners' Helmets|Каски шахтёров;mine_lamp|Miner's Lamp|Шахтёрская лампа;mine_pipe|Pipe with a Valve|Труба с вентилем;mine_plunger|Detonator|Детонатор;mine_sacks|Sacks|Мешки;mine_shelf|Miners' Shelf|Полка шахтёров;" +
@@ -332,18 +344,31 @@ const ROOM = (
   "wa_vending_red_low|Red Vending Machine, Bottom|Красный автомат, низ;wa_vending_red_top|Red Vending Machine, Top|Красный автомат, верх;wa_window|Lattice Window|Окно с решёткой;wa_window_moon|Round Window|Круглое окно;wa_window_old|Old Window|Старое окно;" +
   "wreath|New Year Wreath|Новогодний венок"
 ).split(";").map((entry) => entry.split("|"));
-// Of the game: beds (two blocks: the head follows the foot), shulker boxes, signs, banners, a pot, a conduit.
+// Of the game, what it draws as creatures: beds (two blocks: the head follows the foot), chests, shulker boxes, signs, banners, heads.
+const RUST = [["", "", ""], ["exposed_", "Exposed ", "потемневший "], ["weathered_", "Weathered ", "состаренный "], ["oxidized_", "Oxidized ", "окисленный "]];
+const COPPER = (name, en, ru, gender) => ["", "waxed_"].flatMap((wax) => RUST.map(([age, old, said]) => [`${wax}${age}${name}`, `${wax && "Waxed "}${old}${en}`, big([wax && "вощёный", said.trim()].filter(Boolean).map((word) => agree(word, gender)).concat(ru).join(" "))]));
+// The paintings of the game by their size in blocks. They are no blocks there either, but hang on a wall like a sign.
+export const PAINTINGS = {
+  "1x1": "kebab aztec aztec2 alban bomb plant wasteland meditative", "2x1": "pool courbet sea sunset creebet", "1x2": "wanderer graham prairie_ride",
+  "2x2": "match bust stage void skull_and_roses wither baroque humble earth wind water fire", "3x3": "bouquet cavebird cotan dennis endboss fern owlemons sunflowers tides", "3x4": "backyard pond",
+  "4x2": "fighters changing finding lowmist passage", "4x3": "skeleton donkey_kong", "4x4": "pointer pigscene burning_skull orb unpacked"
+};
 const MADE = [
-  ...DYES.map(([c, ru]) => [`bed_${c}_foot`, `${words(c)} Bed`, big(`${agree(ru, "f")} кровать`)]),
+  ...DYES.map(([c, ru]) => [`bed_${c}_foot`, `${words(c)} Bed`, big(`${agree(ru, "f")} кровать`)]), ["bed_straw_foot", "Straw Bed", "Соломенная кровать"],
   ["shulker_box", "Shulker Box", "Шалкеровый ящик"], ...DYES.filter(([c]) => c !== "purple").map(([c, ru]) => [`${c}_shulker_box`, `${words(c)} Shulker Box`, big(`${ru} шалкеровый ящик`)]),
   ...DYES.map(([c, ru]) => [`${c}_banner`, `${words(c)} Banner`, big(`${agree(ru, "n")} знамя`)]),
+  ...DYES.map(([c, ru]) => [`${c}_cushion`, `${words(c)} Cushion`, big(`${agree(ru, "f")} подушка`)]),
   ...WOODS.flatMap((wood) => [[`${wood}_sign`, `${words(wood)} Sign`, big(`табличка ${OF[wood]}`)], [`${wood}_hanging_sign`, `${words(wood)} Hanging Sign`, big(`подвесная табличка ${OF[wood]}`)]]),
-  ["decorated_pot", "Decorated Pot", "Декоративный горшок"], ["conduit", "Conduit", "Проводник"]
+  ["chest", "Chest", "Сундук"], ...COPPER("copper_chest", "Copper Chest", "медный сундук", "m"), ...COPPER("copper_golem_statue", "Copper Golem Statue", "статуя медного голема", "f"),
+  ["skeleton_skull", "Skeleton Skull", "Череп скелета"], ["wither_skeleton_skull", "Wither Skeleton Skull", "Череп визер-скелета"], ["zombie_head", "Zombie Head", "Голова зомби"], ["player_head", "Player Head", "Голова игрока"],
+  ["creeper_head", "Creeper Head", "Голова крипера"], ["piglin_head", "Piglin Head", "Голова пиглина"], ["dragon_head", "Dragon Head", "Голова дракона"],
+  ["decorated_pot", "Decorated Pot", "Декоративный горшок"], ["conduit", "Conduit", "Проводник"],
+  ...Object.entries(PAINTINGS).flatMap(([size, names]) => names.split(" ").map((name) => [`${name}_painting`, `Painting ${words(name)}, ${size}`, `Картина ${words(name)}, ${size.replace("x", "×")}`])) // their titles come with the game's own names
 ];
 const OWN = [...MADE, ...STREET].map(([name]) => name);
 // Names the words below would not make right.
 const NAMED = new Map([...MADE, ...STREET, ...ROOM, ...(
-  "trapped_chest|Chest|Сундук;ender_chest|Ender Chest|Эндер-сундук;purple_shulker_box|Purple Shulker Box|Фиолетовый шалкеровый ящик;spawner|Monster Spawner|Рассадник монстров;trial_spawner|Trial Spawner|Рассадник испытаний;vault|Vault|Хранилище;" +
+  "trapped_chest|Trapped Chest|Сундук-ловушка;heavy_core|Heavy Core|Навершие булавы;tripwire|String|Нить;test_block|Test Block|Блок-тестер;test_instance_block|Test Instance Block|Блок-тестер экземпляра;ender_chest|Ender Chest|Эндер-сундук;purple_shulker_box|Purple Shulker Box|Фиолетовый шалкеровый ящик;spawner|Monster Spawner|Рассадник монстров;trial_spawner|Trial Spawner|Рассадник испытаний;vault|Vault|Хранилище;" +
   "sculk_sensor|Sculk Sensor|Скалк-сенсор;calibrated_sculk_sensor|Calibrated Sculk Sensor|Калиброванный скалк-сенсор;sculk_shrieker|Sculk Shrieker|Скалк-крикун;sculk_catalyst|Sculk Catalyst|Скалк-катализатор;" +
   "sculk_vein|Sculk Vein|Скалковая жила;vine|Vines|Лианы;glow_lichen|Glow Lichen|Светящийся лишайник;resin_clump|Resin Clump|Комок смолы;creaking_heart|Creaking Heart|Сердце скрипуна;command_block|Command Block|Командный блок;" +
   "chain_command_block|Chain Command Block|Цепной командный блок;repeating_command_block|Repeating Command Block|Повторяющий командный блок;structure_block|Structure Block|Структурный блок;jigsaw|Jigsaw Block|Блок-пазл;" +
@@ -397,23 +422,31 @@ const english = (name, furniture) => {
   return (words.length ? words : name.split("_")).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 };
 
-const COLOR = /^(white|light_gray|gray|black|brown|red|orange|yellow|lime|green|cyan|light_blue|blue|purple|magenta|pink)_(?!sand|mushroom|nether|ice|orchid|tulip|petals)/;
+const COLOR = /^(white|light_gray|gray|black|brown|red|orange|yellow|lime|green|cyan|light_blue|blue|purple|magenta|pink)_(?!sand|mushroom|nether|ice|orchid|tulip|petals|poplar|shrub)/;
 const NATURE = /(^|_)(grass_block|dirt|podzol|mycelium|sand|gravel|clay|mud|ore|debris|leaves|sapling|propagule|flower|tulip|orchid|allium|bluet|daisy|poppy|dandelion|cornflower|lily|rose|lilac|peony|sunflower|fern|grass|bush|mushroom|fungus|roots|coral|coral_block|coral_fan|ice|snow|snow_block|moss|moss_block|moss_carpet|dripleaf|vines|kelp|seagrass|cactus|bamboo|sugar_cane|pumpkin|melon|hay_block|netherrack|nylium|obsidian|bedrock|magma_block|calcite|amethyst_block|amethyst_cluster|bud|dripstone|sponge|nest|shroomlight|glowstone|petals|wildflowers|eyeblossom|azalea|blossom|chorus_plant|chorus_flower|egg|litter|cobweb|pickle|hanging_moss|bone_block|sprouts|torchflower|pitcher_plant|farmland|path|wart_block|sculk|soul_sand|soul_soil|froglight|honeycomb_block|honey_block|slime_block|dried_kelp_block|resin_block)$/;
 const USE = /(crafting_table|furnace|smoker|lantern|torch|campfire|anvil|bookshelf|lectern|bell|barrel|chain|ladder|flower_pot|^potted_|candle|enchanting|brewing|jukebox|note_block|loom|cartography|fletching|smithing|stonecutter|grindstone|composter|beacon|respawn_anchor|lodestone|redstone_lamp|end_rod|sea_lantern|bulb|cake|beehive|end_portal_frame|tnt|heavy_core|shelf|jack_o_lantern|bars|item_frame|cauldron|copper_grate|iron_chain)/;
 const FURNISHED = new Set([...FURNITURE, ...OWN]);
-const WOOD = /^(stripped_)?(oak|spruce|birch|jungle|acacia|dark_oak|mangrove|cherry|pale_oak|bamboo|crimson|warped)_(planks|log|wood|stem|hyphae|stairs|slab|fence|fence_gate|door|trapdoor|block|mosaic|mosaic_stairs|mosaic_slab)$|^bamboo_mosaic$/;
-const STONE = /stone|cobble|brick|andesite|diorite|granite|deepslate|tuff|basalt|prismarine|quartz|purpur|calcite|obsidian|^(polished|chiseled|cut|cracked|mossy|smooth)_/;
+// What a kind of wood is called by itself: a search for "тополь" finds "Тополевые доски".
+const TREES = {
+  oak: "дуб", spruce: "ель елка", birch: "береза", jungle: "джунгли тропическое дерево", acacia: "акация", dark_oak: "темный дуб", mangrove: "мангр", cherry: "вишня сакура", pale_oak: "бледный дуб",
+  poplar: "тополь", bamboo: "бамбук", crimson: "багровый гриб", warped: "искаженный гриб"
+};
+const nouns = (name) => pieces(name).map((word) => TREES[word] ?? DICTIONARY.get(word)?.noun).filter(Boolean);
+const WOOD = /^(stripped_)?(oak|spruce|birch|jungle|acacia|dark_oak|mangrove|cherry|pale_oak|poplar|bamboo|crimson|warped)_(planks|log|wood|stem|hyphae|stairs|slab|fence|fence_gate|door|trapdoor|block|mosaic|mosaic_stairs|mosaic_slab)$|^bamboo_mosaic$/;
+const STONE = /stone|cinnabar|sulfur|cobble|brick|andesite|diorite|granite|deepslate|tuff|basalt|prismarine|quartz|purpur|calcite|obsidian|^(polished|chiseled|cut|cracked|mossy|smooth)_/;
 const LIGHTS = /(^|_)(lantern|torch|lamp|andon|chochin|toro|glowstone|froglight|shroomlight|end_rod|candle|campfire|bulb|beacon|sea_pickle|sconce)($|_)|^wa_andon|^wa_chochin|^wa_panel_light|^wa_shoji_lit/;
 const REDSTONE = /_button$|_pressure_plate$|^lever$|^repeater$|^comparator$|^redstone_(torch|block|lamp)$|^observer$|piston$|^dispenser$|^dropper$|^crafter$|^hopper$|^target$|^daylight_detector$|(^|_)rail$|^tripwire_hook$|lightning_rod$|^note_block$|^tnt$/;
 /** Which tab a block is in (TABS). */
 export function tabOf(name) {
-  if (/^bed_|_shulker_box$|^shulker_box$|_banner$/.test(name) && COLOURS.some((c) => name.startsWith(c) || name.startsWith(`bed_${c}`))) return "colors";
-  if (/^savanna_|^potted_|^torchflower|^(turtle_egg|sniffer_egg|frogspawn|dried_ghast|vine|glow_lichen|sculk_vein|resin_clump|budding_amethyst|wheat|carrots|potatoes|beetroots|cocoa|melon_stem|pumpkin_stem|powder_snow)$/.test(name)) return "nature";
-  if (/command_block$|^(structure_block|jigsaw|redstone_wire|sculk_sensor|calibrated_sculk_sensor|sculk_shrieker)$/.test(name)) return "redstone";
+  if (/^bed_|_shulker_box$|^shulker_box$|_banner$|_cushion$/.test(name) && COLOURS.some((c) => name.startsWith(c) || name.startsWith(`bed_${c}`))) return "colors";
+  if (/^savanna_|^potted_|^sulfur_spike$|_shrub$|^shelf_mushroom$|^torchflower|^(turtle_egg|sniffer_egg|frogspawn|dried_ghast|vine|glow_lichen|sculk_vein|resin_clump|budding_amethyst|wheat|carrots|potatoes|beetroots|cocoa|melon_stem|pumpkin_stem|powder_snow)$/.test(name)) return "nature";
+  if (/command_block$|^(structure_block|jigsaw|test_block|test_instance_block|tripwire|redstone_wire|sculk_sensor|calibrated_sculk_sensor|sculk_shrieker)$/.test(name)) return "redstone";
   if (/^(fire|soul_fire|lava)$/.test(name)) return "lights";
   if (/^(spawner|trial_spawner|vault|nether_portal|creaking_heart|sculk_catalyst|conduit)$/.test(name)) return "useful";
   if (/copper_(grate|bars|chain)$|^iron_(bars|chain)$/.test(name)) return "metal";
-  if (/_sign$|^decorated_pot$|chest$|_box$/.test(name) && !/^(wa|coin)_/.test(name)) return "useful";
+  if (/_sign$|^decorated_pot$|chest$|_box$|_(skull|head|golem_statue)$|^bed_straw/.test(name) && !/^(wa|coin|toro|futon)_/.test(name)) return "useful";
+  if (/_painting$/.test(name)) return "furniture";
+  if (/^infested_|^petrified_/.test(name)) return /oak/.test(name) ? "wood" : "stone";
   if (FURNISHED.has(name)) return LIGHTS.test(name) || /^bulb_|lamp/.test(name) ? "lights" : "furniture";
   if (REDSTONE.test(name)) return "redstone";
   if (LIGHTS.test(name)) return "lights";
@@ -431,44 +464,48 @@ export const TAB_ICONS = { metal: "copper_block", wood: "oak_log", stone: "brick
 
 // The order of a tab, near to the game's: what is asked for most comes first; within a line as in the lists above.
 const ORDER = {
-  stone: [/^stone(_(stairs|slab))?$/, /^smooth_stone/, /^(mossy_)?cobblestone/, /^(chiseled_|cracked_|mossy_)?stone_brick/, /granite/, /diorite/, /andesite/, /^bricks$|^brick_/, /deepslate/, /tuff/, /blackstone/, /basalt/, /sandstone/, /quartz/, /prismarine|sea_lantern/, /nether|end_|purpur/, /mud_|resin_/],
-  wood: [...["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo", "crimson", "warped"].map((wood) => new RegExp(`^(stripped_)?${wood}_`)), /^bamboo/],
+  stone: [/^stone(_(stairs|slab))?$/, /^smooth_stone/, /^(mossy_)?cobblestone/, /^(chiseled_|cracked_|mossy_)?stone_brick/, /granite/, /diorite/, /andesite/, /^bricks$|^brick_/, /deepslate/, /tuff/, /blackstone/, /basalt/, /sandstone/, /quartz/, /prismarine|sea_lantern/, /nether|end_|purpur/, /mud_|resin_/, /cinnabar/, /sulfur/],
+  wood: [...WOODS.map((wood) => new RegExp(`^(stripped_)?${wood}_`)), /^bamboo/],
   glass: [/glass$/],
   metal: [/^iron_/, /^(gold|diamond|emerald|lapis|netherite|coal|raw_\w+)_block$/, /^(?!waxed)/],
-  colors: [/_wool$/, /_concrete$/, /_terracotta$|^terracotta$/, /_carpet$/, /_concrete_powder$/, /_banner$/],
+  colors: [/_wool$/, /_wool_/, /_concrete$/, /_concrete_(stairs|slab)$/, /_terracotta$|^terracotta$/, /_carpet$/, /_concrete_powder$/, /_banner$/, /^bed_/, /_cushion$/, /shulker_box$/],
   nature: [/^(grass_block|dirt|coarse_dirt|rooted_dirt|podzol|mycelium|dirt_path|farmland|mud|clay|gravel|sand|red_sand|snow|snow_block|ice|packed_ice|blue_ice|moss_block|moss_carpet|water)$/, /_leaves$|^(flowering_)?azalea$/, /_sapling$|propagule$/, /grass|fern|bush$/, /dandelion|poppy|orchid|allium|bluet|tulip|daisy|cornflower|lily|torchflower$|rose|sunflower|lilac|peony|petals|wildflowers|eyeblossom/, /_ore$/, /mushroom|fungus|wart|nylium|roots/, /^potted_/, /coral/],
   lights: [/lantern$|^torch$|lamp$|glowstone|shroomlight|froglight|_bulb$|campfire|end_rod/, /_candle$|^candle$/],
-  useful: [/^(crafting_table|furnace|smoker|blast_furnace|chest|barrel|ladder|bookshelf|chiseled_bookshelf|lectern|bell|flower_pot|cauldron|scaffolding)$/, /^bed_/, /table$|loom|grindstone|stonecutter|anvil|composter|brewing_stand|jukebox/, /_shelf$/, /_sign$/, /shulker_box$/],
-  furniture: [/stool|cushion|chair|bench/, /chabudai|kotatsu|_table|counter|wa_bar$|easel/, /futon|tansu|shelf|coin_box|crate/, /shoji|window|koshi|byobu|wa_panel|ranma|shutter|alcove|toko$/, /tatami|boards|rug/, /andon|chochin|toro|lamp/, /vending|speaker|turntable|projector|screen|camera/, /noren|cloth|scroll|curtain/, /^cup|^wa_vase|bonsai|manga/, /^mine_/, /^onsen_/, /^ny_/, /^torii/]
+  useful: [/^(crafting_table|furnace|smoker|blast_furnace|chest|barrel|ladder|bookshelf|chiseled_bookshelf|lectern|bell|flower_pot|cauldron|scaffolding)$/, /^bed_/, /table$|loom|grindstone|stonecutter|anvil|composter|brewing_stand|jukebox/, /_shelf$/, /_sign$/, /chest$/, /_(skull|head)$/, /statue$/],
+  furniture: [/stool|cushion|chair|bench/, /chabudai|kotatsu|_table|counter|wa_bar$|easel/, /futon|tansu|shelf|coin_box|crate/, /shoji|window|koshi|byobu|wa_panel|ranma|shutter|alcove|toko$/, /tatami|boards|rug/, /andon|chochin|toro|lamp/, /vending|speaker|turntable|projector|screen|camera/, /noren|cloth|scroll|curtain/, /^cup|^wa_vase|bonsai|manga/, /^mine_/, /^onsen_/, /^ny_/, /^torii/, /_painting$/]
 };
 const place = ({ name, tab }) => { const i = (ORDER[tab] ?? []).findIndex((test) => test.test(name)); return TABS.indexOf(tab) * 100 + (i < 0 ? 99 : i); };
 
 /** Every block of the catalogue, in its order: { name, tab, en, ru, words } (words: what a search looks in). The words are
  *  made when somebody reads them: the Worker needs only the names, and pays for this file at every start. */
-export const BLOCKS = [...VANILLA, ...FURNITURE, ...OWN].map((name) => {
+const GAME = new Map(); // name -> [en, ru] as the game says it, where the words above say it otherwise
+export const BLOCKS = [...VANILLA, ...FURNITURE, ...OWN].filter((name) => name !== "futon_head").map((name) => { // that comes with its foot, see HEADS
   const furniture = FURNISHED.has(name), made = {}, once = (key, make) => ({ enumerable: true, get: () => (made[key] ??= make()) }), one = { name, tab: tabOf(name) };
+  const own = once("own", () => [english(name, furniture), russian(name, furniture)]);
   return Object.defineProperties(one, {
-    en: once("en", () => english(name, furniture)), ru: once("ru", () => russian(name, furniture)),
-    words: once("words", () => `${name.replace(/_/g, " ")} ${one.en} ${one.ru}`.toLowerCase().replace(/ё/g, "е"))
+    own: { ...own, enumerable: false }, en: { enumerable: true, get: () => GAME.get(name)?.[0] || one.own[0] }, ru: { enumerable: true, get: () => GAME.get(name)?.[1] || one.own[1] },
+    words: { enumerable: true, get: () => (made[GAME.size] ??= [name.replace(/_/g, " "), ...one.own, ...(GAME.get(name) ?? []), ...nouns(name)].join(" ").toLowerCase().replace(/ё/g, "е")) }
   });
 }).map((one) => [place(one), one]).sort((a, b) => a[0] - b[0]).map(([, one]) => one);
 export const NAMES = new Set(BLOCKS.map(({ name }) => name));
 export const FURNITURE_NAMES = FURNISHED;
-// A torch, a sign or a banner put on the side of a block is another block of the game, turned away from that side.
+/** The names of the game itself, { name: [en, ru] }, from its language files (assets/imported/hand.json). A search knows both. */
+export const called = (names) => { for (const [name, said] of Object.entries(names ?? {})) GAME.set(name, said); };
+// A torch, a sign, a banner, a head or a fan of coral put on the side of a block is another block of the game, turned away
+// from that side.
 export const WALLED = {
   torch: "wall_torch", soul_torch: "soul_wall_torch", redstone_torch: "redstone_wall_torch", copper_torch: "copper_wall_torch",
-  ...Object.fromEntries(WOODS.map((wood) => [`${wood}_sign`, `${wood}_wall_sign`])), ...Object.fromEntries(COLOURS.map((c) => [`${c}_banner`, `${c}_wall_banner`]))
+  ...Object.fromEntries(WOODS.flatMap((wood) => [[`${wood}_sign`, `${wood}_wall_sign`], [`${wood}_hanging_sign`, `${wood}_wall_hanging_sign`]])), ...Object.fromEntries(COLOURS.map((c) => [`${c}_banner`, `${c}_wall_banner`])),
+  ...Object.fromEntries(MADE.map(([name]) => name).filter((name) => /_(skull|head)$/.test(name)).map((name) => [name, name.replace(/_(skull|head)$/, "_wall_$1")])),
+  ...Object.fromEntries(VANILLA.filter((name) => /_coral_fan$/.test(name)).map((name) => [name, name.replace("_fan", "_wall_fan")]))
 };
 // A bed is two blocks: its head goes behind its foot, seen from whoever puts it down.
-export const HEADS = Object.fromEntries(COLOURS.map((c) => [`bed_${c}_foot`, `bed_${c}_head`]));
+export const HEADS = { ...Object.fromEntries([...COLOURS, "straw"].map((c) => [`bed_${c}_foot`, `bed_${c}_head`])), futon_foot: "futon_head" };
+// What grows on: the older part of a vine, of kelp or of a tall dripleaf is another block than its end.
+export const STEMS = { kelp: "kelp_plant", cave_vines: "cave_vines_plant", weeping_vines: "weeping_vines_plant", twisting_vines: "twisting_vines_plant", big_dripleaf: "big_dripleaf_stem" };
 // What the AI builder puts that is not offered here: a build started from an AI build may hold it. worker/builds.js takes
 // these names and no others; work/check-worker.mjs checks that they cover the builder.
 export const BUILT = [];
-export const ALLOWED = new Set([...NAMES, ...BUILT, ...Object.values(WALLED), ...Object.values(HEADS)]);
-/** The blocks whose names have every word of a search in them, in English or Russian. */
-export function search(text, from = BLOCKS) {
-  const words = `${text}`.toLowerCase().replace(/ё/g, "е").split(/\s+/).filter(Boolean);
-  return words.length ? from.filter((block) => words.every((word) => block.words.includes(word))) : from;
-}
+export const ALLOWED = new Set([...NAMES, ...BUILT, ...Object.values(WALLED), ...Object.values(HEADS), ...Object.values(STEMS)]);
 // What the hotbar holds before the visitor picks anything.
 export const FIRST = ["oak_planks", "stone_bricks", "glass", "oak_log", "white_concrete", "bricks", "oak_stairs", "oak_slab", "lantern"];

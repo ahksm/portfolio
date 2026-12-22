@@ -21,7 +21,7 @@ const COLOURS = [
   [/^glass(_pane)?$/, "#cfe7ee"], [/^blue_ice$/, "#74a6f7"], [/^packed_ice$/, "#7da2e6"], [/ice$/, "#8db4fc"], [/^snow_block$/, "#f4fbfb"],
   [/^white_terracotta$/, "#d1b2a1"], [/^terracotta$/, "#985e43"],
   [/^cherry_leaves$/, "#e9a6c4"], [/^flowering_azalea_leaves$/, "#74803f"], [/^azalea(_leaves)?$/, "#5a7a2a"], [/^spruce_leaves$/, "#3d5f3d"], [/^birch_leaves$/, "#6b8f3f"],
-  [/^dark_oak_leaves$/, "#3f6a1f"], [/leaves$/, "#4b8a2b"], [/^cactus$/, "#5a8a2e"],
+  [/^dark_oak_leaves$/, "#3f6a1f"], [/^red_poplar_leaves$/, "#992c27"], [/^orange_poplar_leaves$/, "#bc5617"], [/^yellow_poplar_leaves$/, "#d68528"], [/leaves$/, "#4b8a2b"], [/^cactus$/, "#5a8a2e"],
   [/^grass_block$/, "#6a9a3c"], [/^moss_block$/, "#59702d"], [/^podzol$/, "#5b3f1d"], [/dirt$/, "#7a5537"], [/^dirt_path$/, "#94793f"], [/^gravel$/, "#847d7b"],
   [/^red_sand/, "#b5621f"], [/^sand$/, "#dbcfa3"], [/^clay$/, "#a0a6b3"], [/^packed_mud$|^mud_brick/, "#8e6b50"], [/^soul_soil$/, "#4c3a2e"],
   [/^stripped_birch/, "#c4b077"], [/^stripped_cherry/, "#d79499"], [/^stripped_crimson/, "#893a5b"], [/^stripped_dark_oak/, "#604a2e"], [/^stripped_/, "#74592f"],
@@ -37,10 +37,10 @@ const COLOURS = [
   [/^red_sandstone/, "#b5621f"], [/^smooth_sandstone/, "#e0d6aa"], [/sandstone/, "#d8cb9b"], [/^resin_brick/, "#c65e19"], [/^brick/, "#966153"],
   [/^red_nether_brick/, "#450709"], [/nether_brick/, "#2c161a"], [/^netherrack$/, "#612626"], [/^nether_wart_block$/, "#730303"], [/^shroomlight$/, "#f19646"],
   [/quartz/, "#ece6df"], [/^sea_lantern$/, "#acc8be"], [/^dark_prismarine/, "#335b4b"], [/prismarine/, "#63a29a"], [/^purpur/, "#a77aa7"],
-  [/^oxidized_/, "#4fab90"], [/copper/, "#bf6b50"], [/^iron_(block|bars)$/, "#d0d0d0"], [/^gold_block$/, "#f6d03d"], [/^diamond_block$/, "#62ede4"], [/^emerald_block$/, "#2acb57"],
+  [/^(waxed_)?oxidized_/, "#4fab90"], [/^(waxed_)?weathered_/, "#6b9b6e"], [/^(waxed_)?exposed_/, "#a17d67"], [/copper/, "#bf6b50"], [/^iron_(block|bars)$/, "#d0d0d0"], [/^gold_block$/, "#f6d03d"], [/^diamond_block$/, "#62ede4"], [/^emerald_block$/, "#2acb57"],
   [/^pearlescent_froglight$/, "#f3e6e6"], [/^verdant_froglight$/, "#d4e8b6"]
 ];
-const DYED = new RegExp(`^(${Object.keys(DYES).sort((a, b) => b.length - a.length).join("|")})_(concrete|concrete_powder|wool|terracotta|glazed_terracotta|stained_glass(_pane)?|shulker_box|banner|wall_banner)$`);
+const DYED = new RegExp(`^(${Object.keys(DYES).sort((a, b) => b.length - a.length).join("|")})_((concrete|wool)(_stairs|_slab)?|concrete_powder|cushion|terracotta|glazed_terracotta|stained_glass(_pane)?|shulker_box|banner|wall_banner)$`);
 const FALLBACK = "#8a8a8a";
 
 /** The colour of a state as "#rrggbb", null for what is not drawn; FALLBACK for a name no rule knows. */

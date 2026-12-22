@@ -20,7 +20,8 @@ import { clean } from "../worker/watch.js";
 import { hide as hideBuilds, requests } from "../worker/builds.js";
 import { known as colourKnown, sketch, sketchBlocks } from "../src/sketch.js";
 import { CELLS, LIMITS as HAND, VOLUME, cellOf, pack, placeOf, unpack } from "../src/handmade.js";
-import { BLOCKS, ALLOWED as HANDY, NAMES as CATALOG, TABS, search as searchBlocks } from "../src/creative.js";
+import { BLOCKS, ALLOWED as HANDY, NAMES as CATALOG, TABS } from "../src/creative.js";
+import { find } from "../src/find.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
 import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, brief, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
@@ -1843,7 +1844,7 @@ const tests = {
     assert(BLOCKS.every(({ en, ru }) => en && ru && !/[а-яё]/i.test(en)), "the English name has no Cyrillic");
     assert.equal(BLOCKS.find(({ name }) => name === "oak_stairs").ru, "Дубовые ступени");
     assert.equal(BLOCKS.find(({ name }) => name === "white_wool").ru, "Белая шерсть");
-    assert(searchBlocks("дубов ступ").some(({ name }) => name === "oak_stairs") && searchBlocks("oak stairs").some(({ name }) => name === "oak_stairs"));
+    assert(find("дубов ступ").list.some(({ name }) => name === "oak_stairs") && find("oak stairs").list.some(({ name }) => name === "oak_stairs"));
     assert(![...CATALOG].some((name) => /^(wa_post_github|stand_\w+)$|genesis/.test(name)), "the projects' own things are not for building");
     // The compact form: the whole plot, back as it was.
     const cells = new Array(CELLS).fill(null);

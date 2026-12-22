@@ -21,7 +21,8 @@ for (const [at, n] of [...cells]) if (n?.startsWith("stand_")) { const [x, y, z]
 // What the player bumps into, by the rules of src/world.js (its PASSABLE is read from there, so the two cannot disagree).
 const PASSABLE = new RegExp(/export const PASSABLE = \/(.*)\/;/.exec(readFileSync("src/world.js", "utf8"))[1]);
 const PLANT = /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/;
-const hard = (n) => Boolean(n) && !/^(lava|water|bubble_column.*|snow)$/.test(n) && !PLANT.test(n) && !PASSABLE.test(n);
+// A campfire is lower than a step: one walks over it.
+const hard = (n) => Boolean(n) && !/^(lava|water|bubble_column.*|snow|(soul_)?campfire)$/.test(n) && !PLANT.test(n) && !PASSABLE.test(n);
 // The presents (src/features/presents.js) and the old chest of the memories become chests when the page starts.
 for (const at of [...PRESENTS.map((p) => p.at), MEMORIES.chest.at]) if (!hard(name(...at))) cells.set(at.join(), "chest");
 // The parts of houses, streets (way_...: shapes of the paving) and gardens; whatever else is hard is a thing that was put down.

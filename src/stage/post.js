@@ -1,0 +1,71 @@
+// The one pass over the finished picture. Towards the upper and the lower edge of the window everything opens outwards like
+// the rim of a drum and tears into a soft blur in which the colours come apart. It also draws the field of the loader and
+// opens it in pixels, and puts the little window of the other world into its corner.
+import * as THREE from "three";
+
+const VERTEX = /* glsl */`
+varying vec2 vUv;
+void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const FRAGMENT = /* glsl */`
+uniform sampler2D uPicture;
+uniform vec3 uField;
+uniform float uRim, uOpen, uCell, uRound;
+uniform vec2 uSize;
+varying vec2 vUv;
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void main() {
+  vec2 from = vUv - 0.5;
+  float d = clamp((abs(from.y) - (0.5 - uRim)) / uRim, 0.0, 1.0), t = d * d * (1.6 - 0.6 * d);
+  vec3 colour;
+  if (t < 0.0005) colour = texture2D(uPicture, vUv).rgb;
+  else {
+    vec3 sum = vec3(0.0), weight = vec3(0.0);
+    float shift = hash(gl_FragCoord.xy) - 0.5, up = sign(from.y);
+    for (int i = 0; i < TAPS; i++) {
+      float k = (float(i) + 0.5 + shift) / float(TAPS), off = k - 0.5;
+      // Red bends least and blue most, as in glass.
+      vec3 share = clamp(vec3(1.0 - abs(k - 0.24) * 2.3, 1.0 - abs(k - 0.5) * 2.3, 1.0 - abs(k - 0.76) * 2.3), 0.0, 1.0) + 0.02;
+      vec2 at = vec2(from.x / (1.0 + t * (0.5 + off * 0.85)), up * (0.5 - uRim + uRim * (d - t * (0.42 + off * 0.75))));
+      sum += texture2D(uPicture, at + 0.5).rgb * share; weight += share;
+    }
+    colour = sum / weight;
+  }
+  if (uOpen < 1.0) { // the field of the loader leaves in squares, from the middle outwards
+    vec2 cell = floor(gl_FragCoord.xy / uCell), middle = floor(uSize * 0.5 / uCell);
+    float far = length((cell - middle) * uCell) / length(uSize * 0.5), edge = uOpen * 1.5 - far - hash(cell) * 0.42;
+    if (edge < 0.0) colour = uField * (1.0 + 0.35 * smoothstep(-0.12, 0.0, edge) * step(0.001, uOpen));
+  }
+  if (uRound > 0.0) { vec2 corner = max(abs(from * uSize) - uSize * 0.5 + uRound, 0.0); if (corner.x > 0.0 && corner.y > 0.0 && corner.x + corner.y > uRound) discard; }
+  gl_FragColor = vec4(colour, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+export function makePost({ phone }) {
+  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uRim: { value: phone ? 0.07 : 0.1 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const material = new THREE.ShaderMaterial({ name: "post", vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { TAPS: phone ? 9 : 16 }, depthTest: false, depthWrite: false });
+  const mesh = new THREE.Mesh(geometry, material), scene = new THREE.Scene(), camera = new THREE.Camera();
+  mesh.frustumCulled = false; scene.add(mesh);
+  const target = (samples) => { const made = new THREE.WebGLRenderTarget(4, 4, { samples, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); made.texture.colorSpace = THREE.SRGBColorSpace; return made; };
+  const picture = target(4);
+  let small = null;
+  return {
+    uniforms, picture,
+    size(width, height, cell) { picture.setSize(width, height); uniforms.uCell.value = cell; },
+    small(width, height) { small ??= target(2); small.setSize(width, height); return small; },
+    draw(renderer) {
+      uniforms.uPicture.value = picture.texture; uniforms.uSize.value.set(picture.width, picture.height); uniforms.uRound.value = 0;
+      renderer.setRenderTarget(null); renderer.render(scene, camera);
+    },
+    // rect: [x, y, width, height] in the pixels of the canvas, y from below
+    drawSmall(renderer, rect, round, scale) {
+      const open = uniforms.uOpen.value;
+      uniforms.uPicture.value = small.texture; uniforms.uSize.value.set(rect[2], rect[3]); uniforms.uRound.value = round; uniforms.uOpen.value = 1;
+      renderer.setRenderTarget(null); renderer.setViewport(...rect.map((v) => v / scale)); renderer.autoClear = false;
+      renderer.render(scene, camera);
+      renderer.autoClear = true; uniforms.uOpen.value = open;
+    },
+    dispose() { geometry.dispose(); material.dispose(); picture.dispose(); small?.dispose(); }
+  };
+}

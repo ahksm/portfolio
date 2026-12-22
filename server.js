@@ -31,16 +31,17 @@ const mimeTypes = {
 // The simple pages, llms.txt and sitemap.xml are files only in the built site (work/simple-site.mjs);
 // here they are made anew for every request, so a change shows at once.
 const MADE = { "/simple/": "simple/index.html", "/en/simple/": "en/simple/index.html", "/llms.txt": "llms.txt", "/llms-full.txt": "llms-full.txt", "/sitemap.xml": "sitemap.xml" };
+let stageFiles = {}; // the code of the stage as it was bundled for the last page
 async function made(path) {
-  const { CUTS, pictureSource, simpleFiles } = await import(`./work/simple-site.mjs?${Date.now()}`);
+  const { cracks, CUTS, pictureSource, simpleFiles, stageCode } = await import(`./work/simple-site.mjs?${Date.now()}`);
   const picture = (slug) => (pictureSource(slug) ? `/${pictureSource(slug)}` : "");
   // One size of every render, and a piece cut out of one (CUTS) is the whole of it here: the build makes the others.
   const island = (name) => `/work/simple-pictures/${CUTS[name]?.from ?? name}.webp`;
   const tex = (path) => `/assets/minecraft/textures/${path}.png`;
   const face = (name) => `/assets/fonts/${name}.woff2`;
-  // The 3D first screen straight from src/, with three.js from node_modules (the build bundles them into one file).
-  const hero = { src: "/src/simple-hero.js", map: { three: "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } };
-  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", face, tex, picture, island, resume: "/assets/portfolio/resume.pdf", hero })[path];
+  const { files, ...stage } = await stageCode();
+  stageFiles = files;
+  return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", face, tex, picture, island, resume: "/assets/portfolio/resume.pdf", stage, crack: await cracks() })[path];
 }
 
 createServer((request, response) => {
@@ -51,6 +52,11 @@ createServer((request, response) => {
       response.writeHead(200, { "Content-Type": mimeTypes[extname(MADE[url.pathname])], "Cache-Control": "no-store" });
       response.end(text);
     }, (error) => { response.writeHead(500); response.end(String(error.stack)); });
+    return;
+  }
+  if (stageFiles[url.pathname]) {
+    response.writeHead(200, { "Content-Type": mimeTypes[extname(url.pathname)], "Cache-Control": "no-store" });
+    response.end(stageFiles[url.pathname]);
     return;
   }
   const decodedPath = decodeURIComponent(url.pathname);

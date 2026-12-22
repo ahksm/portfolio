@@ -1,0 +1,63 @@
+// The words at the edges of the window: whose page it is and the time in his city, the sections, the way to the island, the
+// strip at the left, the list of what turns round him, the year, the language, the way to the plain page, "Zero gravity".
+// Everything that can be pressed is a link or a button, in the order of the window, so Tab goes through it as the eye does.
+import { makeStrip } from "./strip.js";
+
+const el = (tag, props = {}, ...children) => { const { data, attrs, ...rest } = props, node = Object.assign(document.createElement(tag), rest); for (const [key, value] of Object.entries(attrs ?? {})) node.setAttribute(key, value); node.append(...children.filter((child) => child != null)); return node; };
+export { el };
+
+// say: the words of this page's language (stageData in work/simple-site.mjs)
+export function makeWords(root, { say, lang, sections, face, calm, on }) {
+  const mark = el("canvas", { className: "st-face", width: 8, height: 8, attrs: { "aria-hidden": "true" } });
+  const pen = mark.getContext("2d"), pixels = pen.createImageData(8, 8);
+  for (let y = 0; y < 8; y += 1) for (let x = 0; x < 8; x += 1) for (let k = 0; k < 4; k += 1) pixels.data[(y * 8 + x) * 4 + k] = face[((8 + y) * 64 + 8 + x) * 4 + k]; // his face, out of the skin
+  pen.putImageData(pixels, 0, 0);
+
+  const time = el("b"), clock = el("p", { className: "st-time" }, `${say.city} `, time);
+  const list = el("a", { className: "st-list", href: "#top", textContent: say.asList, title: say.asListLong, onclick: (event) => { event.preventDefault(); on.list(); } });
+  const links = new Map(sections.map((id) => [id, el("a", { href: `#${id}`, textContent: say.sections[id], onclick: (event) => { event.preventDefault(); on.section(id); } })]));
+  const label = el("p", { className: "st-strip-label" }), strip = el("div", { className: "st-strip-word" });
+  const items = el("ol"), more = el("button", { type: "button", className: "st-more", attrs: { "aria-expanded": "false" } }), panel = el("nav", { className: "st-items" }, more, items);
+  const zero = el("button", { type: "button", className: "st-zero", attrs: { role: "switch", "aria-checked": "false" } }, el("span", { textContent: say.zero }), el("i", { attrs: { "aria-hidden": "true" } }));
+  zero.addEventListener("click", () => on.zero());
+  for (const [name, show] of [["pointerenter", true], ["focus", true], ["pointerleave", false], ["blur", false]]) zero.addEventListener(name, (event) => { if (event.pointerType !== "touch") on.peek(show); });
+
+  const words = el("div", { className: "st-words" },
+    el("a", { className: "st-mark", href: "#projects", attrs: { "aria-label": say.home }, onclick: (event) => { event.preventDefault(); on.section("projects"); } }, "akasymov"), clock,
+    el("nav", { className: "st-nav", attrs: { "aria-label": say.sectionsLabel } }, ...links.values()),
+    el("div", { className: "st-strip" }, label, strip), panel,
+    el("div", { className: "st-foot" }, el("p", { className: "st-year", textContent: `${new Date().getFullYear()} © ${say.owner}` }), list, el("a", { className: "st-lang", href: say.otherPage, hreflang: say.otherLang, lang: say.otherLang, textContent: say.other, onclick() { this.href = `${say.otherPage}${location.hash}`; } })),
+    zero);
+  const play = el("a", { className: "st-play", href: "/", attrs: { "aria-label": say.playLong } }, el("span", { className: "st-block", attrs: { "aria-hidden": "true" } }), el("span", { textContent: say.play }));
+  root.append(mark, words, play);
+
+  const run = makeStrip(strip, { calm });
+  const tick = () => { const now = new Date(Date.now() + 5 * 3600e3).toISOString().slice(11, 16); if (time.textContent !== now) time.textContent = now; }; // Tashkent, UTC+5 all year
+  tick(); const clockwork = setInterval(tick, 5000);
+
+  // On a phone the list hides behind one button that says what is in front of him now.
+  const open = (yes) => { more.setAttribute("aria-expanded", String(yes)); panel.classList.toggle("open", yes); };
+  more.addEventListener("click", () => open(more.getAttribute("aria-expanded") !== "true"));
+  panel.addEventListener("keydown", (event) => { if (event.key === "Escape" && panel.classList.contains("open")) { event.stopPropagation(); open(false); more.focus(); } });
+  let rows = [], current = -1;
+
+  return {
+    links, zero, play, more,
+    // What a section says: { strip: { label, words }, listLabel, list: [name] }; pick(i) when a row is pressed
+    show(id, { strip: said, listLabel, list: names = [] }, pick) {
+      for (const [key, link] of links) { if (key === id) link.setAttribute("aria-current", "true"); else link.removeAttribute("aria-current"); }
+      label.textContent = said?.label ?? ""; run.set(said?.words);
+      rows = names.map((name, i) => el("button", { type: "button", onclick: () => { open(false); pick(i); } }, name));
+      items.replaceChildren(...rows.map((row, i) => { const li = el("li", {}, row); li.style.setProperty("--n", i); return li; }));
+      panel.hidden = !names.length; panel.setAttribute("aria-label", listLabel ?? ""); current = -1; open(false);
+    },
+    mark(i) {
+      if (i === current || !rows[i]) return;
+      rows[current]?.removeAttribute("aria-current"); current = i; rows[i].setAttribute("aria-current", "true"); more.textContent = rows[i].textContent;
+    },
+    weightless(yes) { zero.setAttribute("aria-checked", String(yes)); },
+    row: (i) => rows[i],
+    size: () => run.size(),
+    dispose() { clearInterval(clockwork); run.dispose(); }
+  };
+}

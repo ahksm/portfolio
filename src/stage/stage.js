@@ -1,0 +1,307 @@
+// The stage: one fixed picture that fills the window, him in the middle, a world round him for every section. This file ties
+// the parts together; src/stage/boot.js decides whether it runs and shows the loader until it can.
+//
+// A SECTION is one file in src/stage/sections/, loaded when it is wanted (SECTIONS below). It exports:
+//   id, palette, zero      its colours by day and without weight (src/stage/palettes.js)
+//   look, zeroLook         what he is made of there (LOOK in src/stage/figure.js)
+//   words({ data, say })   { strip: { label, words: [..] }, listLabel, list: [names of the rows at the right] }
+//   build(stage)           makes its things once, async; gives back:
+//     ready                a promise: enough is loaded to be seen
+//     enter(), leave()     its things come and go; leave() has LEAVE seconds until dispose() or the next enter()
+//     current              the row that is in front now
+//     frame(dt)            once a frame: its own life
+//     pose(zero, palette, time)   puts its things in place for a world: called twice a frame while the little window is open
+//     glows()              [{ at, colour, power }]: things whose colour falls on him
+//     targets(), hint(thing), tap(thing)   what the pointer can hit (mesh.userData.thing), what it says ({ text, pixel }), a click
+//     go(row), openCurrent(row)   a row of the list was pressed: bring it to the front; pressed again: open it
+//     place(slug)          the row of an address, or -1
+//     dispose()
+// What it gets, `stage`: world (put meshes here), camera, input.turn as turn, view, palette (the colours of this moment), data
+// and say (the page's own words), figure, phone, calm, first, hover, open(slug), go(id), detail({ text, href }).
+import * as THREE from "three";
+import { makeAddress } from "./address.js";
+import { makeBackdrop } from "./backdrop.js";
+import { makeBurst } from "./burst.js";
+import { makeFigure } from "./figure.js";
+import { makeInput } from "./input.js";
+import { makePost } from "./post.js";
+import { makeSheet } from "./sheet.js";
+import { makeSnow } from "./snow.js";
+import { blank, blendInto, read, SNOW } from "./palettes.js";
+import { el, makeWords } from "./words.js";
+
+const SECTIONS = {
+  projects: () => import("./sections/projects.js"),
+  skills: () => import("./sections/skills.js"),
+  experience: () => import("./sections/experience.js"),
+  about: () => import("./sections/about.js"),
+  contact: () => import("./sections/contact.js")
+};
+const LEAVE = 0.5; // seconds a section gets to take its things away
+const SLOPE = 0.6; // height of the picture at one unit from the eye: a lens of 33 degrees
+const DRIFT = 0.075; // places a second the helix winds by itself
+
+// What fits into this window: on a computer he takes seven tenths of the height, on a phone he must fit its width.
+function viewOf(width, height) {
+  const wide = width / height, narrow = wide < 0.85, tall = Math.max(6.15, 3.35 / (0.8 * wide));
+  return { width, height, wide, narrow, tall, far: tall / SLOPE, radius: narrow ? 2.35 : 3.05, rise: narrow ? 1.24 : 0.93, step: Math.PI / 3, front: narrow ? -1.7 : -1.3, cardScale: narrow ? 1.02 : 1, house: narrow ? 0.95 : 0.92 };
+}
+
+export async function makeStage({ root, data, say, lang, calm, phone, progress, onList, onPage, onFail }) {
+  const canvas = el("canvas", { className: "st-canvas", attrs: { "aria-hidden": "true" } });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
+  renderer.info.autoReset = false;
+  const scene = new THREE.Scene(), world = new THREE.Group(), camera = new THREE.PerspectiveCamera(33.4, 1, 0.5, 60);
+  scene.matrixAutoUpdate = false;
+  const figure = makeFigure({ phone }), backdrop = makeBackdrop(), snow = makeSnow({ phone }), post = makePost({ phone });
+  scene.add(backdrop.mesh, world, figure.mesh, snow.mesh);
+
+  // ---------- What the parts share ----------
+  const live = blank(), other = blank();
+  const stage = {
+    scene, world, camera, renderer, figure, data, say, lang, calm, phone, first: true, hover: null, view: viewOf(innerWidth, innerHeight), palette: live,
+    get turn() { return input.turn; }, get input() { return input; },
+    open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), detail: (row) => detail(row)
+  };
+  let section = null, made = null, zeroAim = 0, zero = 0, time = 0, over = false, peek = 0, peekAim = 0;
+  const built = new Map(); // id -> { module, made }
+  const bring = async (id) => { if (!built.has(id)) { const module = (await SECTIONS[id]()).default; built.set(id, { module, made: await module.build(stage) }); } return built.get(id); };
+
+  root.append(canvas);
+  const input = makeInput(root, { busy: () => sheet.open !== null, onTap: tap, onMove: hover });
+  const words = makeWords(root, { say, lang, sections: Object.keys(SECTIONS), face: figure.face, calm, on: { list: onList, section: (id) => { closeSheet(true); go(id); }, zero: weightless, peek: (yes) => { peekAim = yes ? 1 : 0; wake(); } } });
+  const said = el("p", { className: "st-detail" }), chip = el("p", { className: "st-chip", hidden: true, attrs: { "aria-hidden": "true" } }), pane = el("div", { className: "st-pane", attrs: { "aria-hidden": "true" } });
+  root.querySelector(".st-strip").append(said);
+  root.append(chip, pane);
+  const sheet = makeSheet(root, { say, data, photo, on: { close: () => closeSheet(), go: (slug) => { address.write(slug, { instead: true }); showProject(slug); } } });
+  const address = makeAddress({ sections: Object.keys(SECTIONS), projects: data.projects.map(({ slug }) => slug), page: onPage, open: ({ section: id, project }) => { if (id !== section?.id) go(id, { write: false }); if (project) showProject(project); else hideSheet(); } });
+  function detail(row) { said.replaceChildren(...(row?.href ? [el("a", { href: row.href, textContent: row.text })] : [row?.text ?? ""])); }
+
+  // ---------- The window ----------
+  let ratio = 1, level = 0, width = 0, height = 0;
+  function size() {
+    width = root.clientWidth || innerWidth; height = root.clientHeight || innerHeight;
+    Object.assign(stage.view, viewOf(width, height));
+    // Never more pixels than the picture gains from: about 3 million on a computer, 1.4 on a phone, fewer if it turns out slow.
+    ratio = Math.min(devicePixelRatio || 1, phone ? 1.75 : 2, Math.sqrt((phone ? 1.4e6 : 3e6) / (width * height))) * [1, 0.8, 0.66, 0.52][level];
+    renderer.setPixelRatio(ratio); renderer.setSize(width, height, false);
+    const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
+    post.size(w, h, Math.max(8, Math.round(height / 30)) * ratio);
+    figure.uniforms.uCell.value = Math.max(2, Math.round(height / 190 * ratio)); backdrop.uniforms.uPixel.value = Math.max(1, ratio);
+    snow.uniforms.uPixels.value = h; snow.uniforms.uHigh.value = width / height; snow.uniforms.uTall.value = SLOPE;
+    camera.aspect = width / height; camera.fov = 2 * Math.atan(SLOPE / 2) * 180 / Math.PI; camera.updateProjectionMatrix();
+    words.size(); wake();
+  }
+
+  // ---------- Colours ----------
+  let from = null, mixed = 1, dayRead = read(SNOW), nightRead = dayRead;
+  function recolour(module) {
+    from = mixed < 1 || section ? blendInto(blank(), live, live, 0) : null; mixed = from ? 0 : 1;
+    dayRead = read(module.palette); nightRead = read(module.zero);
+    dress();
+  }
+  // The page's own colours follow: the words turn into the opposite of what is behind them, or into the ink.
+  function dress() {
+    const now = zeroAim ? section.zero : section.palette;
+    root.style.setProperty("--st-paper", now.paper); root.style.setProperty("--st-ink", now.ink); root.dataset.blend = now.blend; root.classList.toggle("zero", Boolean(zeroAim));
+    const back = zeroAim ? section.palette : section.zero; root.style.setProperty("--st-other", back.paper);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", now.paper);
+  }
+  const smooth = (k) => k * k * (3 - 2 * k);
+  function colours(dt) {
+    zero += Math.max(-dt / 1.1, Math.min(dt / 1.1, zeroAim - zero));
+    const target = blendInto(other, dayRead, nightRead, smooth(zero));
+    if (mixed < 1) { mixed = Math.min(1, mixed + dt / 0.9); blendInto(live, from, target, smooth(mixed)); } else blendInto(live, target, target, 0);
+  }
+  function light(palette) {
+    const u = figure.uniforms;
+    u.uKey.value.copy(palette.key).multiplyScalar(palette.keyPower); u.uSky.value.copy(palette.sky); u.uGround.value.copy(palette.ground); u.uBack.value.copy(palette.back); u.uEdge.value.copy(palette.edge);
+  }
+
+  // ---------- From one section to the next ----------
+  let going = 0;
+  async function go(id, { write = true, place = null, entrance = false } = {}) {
+    if (section?.id === id && !entrance) { if (place !== null) input.jump(place); return; }
+    const turn = ++going;
+    if (write) address.write(id);
+    root.dataset.words = "out"; chip.hidden = true; stage.hover = null;
+    const was = made, wasId = section?.id;
+    was?.leave();
+    const [next] = await Promise.all([bring(id), was ? new Promise((done) => { setTimeout(done, LEAVE * 600); }) : null]);
+    if (turn !== going) return;
+    if (!section) { section = next.module; recolour(section); blendInto(live, dayRead, nightRead, 0); } else { recolour(next.module); section = next.module; dress(); }
+    made = next.made; stage.made = made; root.dataset.section = id;
+    if (place !== null) input.jump(place); else if (wasId) input.jump(0);
+    detail(null); words.show(id, section.words(stage), (i) => { wake(); if (made.current === i && Math.abs(input.turn.aim - input.turn.at) < 0.3) made.openCurrent(i); else made.go(i); });
+    if (entrance) return;
+    figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.2 });
+    made.enter();
+    setTimeout(() => { if (turn === going) { root.dataset.words = "in"; words.size(); } }, calm ? 0 : 420);
+    wake();
+  }
+  function weightless() {
+    zeroAim = zeroAim ? 0 : 1;
+    words.weightless(Boolean(zeroAim)); dress();
+    figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.1 });
+    wake();
+  }
+
+  // ---------- Projects ----------
+  let pushed = false;
+  function showProject(slug, focus) {
+    const place = built.get("projects")?.made.place(slug) ?? -1;
+    if (place >= 0) built.get("projects").made.go(place);
+    sheet.show(slug, focus); root.classList.add("sheet"); chip.hidden = true; setTimeout(() => { if (sheet.open) resting = true; }, 900);
+    for (const node of root.children) if (!node.matches(".st-sheet, .st-veil")) node.inert = true;
+  }
+  function openProject(slug) { pushed = true; address.write(slug); const row = made?.place(slug) ?? -1; showProject(slug, document.activeElement?.closest?.(".st-items") ? document.activeElement : row >= 0 && !words.more.offsetParent ? words.row(row) : null); }
+  function hideSheet() { if (!sheet.open) return; for (const node of root.children) node.inert = false; sheet.hide(); root.classList.remove("sheet"); pushed = false; wake(); }
+  function closeSheet(quiet) { if (!sheet.open) return; const back = pushed; hideSheet(); if (quiet) return; if (back) history.back(); else address.write("projects", { instead: true }); }
+
+  // ---------- The pointer ----------
+  const ray = new THREE.Raycaster(), spot = new THREE.Vector2();
+  function find() {
+    if (!made || input.pointer.px < 0) return null;
+    spot.set(input.pointer.px / width * 2 - 1, 1 - input.pointer.py / height * 2);
+    ray.setFromCamera(spot, camera);
+    const hits = ray.intersectObjects([...made.targets().map(({ mesh }) => mesh)], false);
+    return hits[0]?.object.userData.thing ?? null;
+  }
+  const inWords = (event) => event?.target?.closest?.("a, button, .st-sheet");
+  function hover(event) {
+    wake();
+    if (!event || event.pointerType !== "mouse" || inWords(event)) { over = false; return; }
+    over = true;
+    chip.style.transform = `translate3d(${input.pointer.px + 16}px, ${input.pointer.py + 14}px, 0)`;
+  }
+  function look() {
+    const thing = over && !sheet.open ? find() : null;
+    if (thing === stage.hover) return;
+    stage.hover = thing;
+    const hint = thing && made.hint(thing);
+    chip.hidden = !hint; canvas.style.cursor = thing ? "pointer" : "";
+    if (hint) { chip.textContent = hint.text; chip.classList.toggle("pixel", Boolean(hint.pixel)); }
+  }
+  function tap(event) { if (inWords(event)) return; const thing = find(); if (thing) made.tap(thing); }
+  function keys(event) {
+    if (event.altKey || event.ctrlKey || event.metaKey || root.hidden) return;
+    if (sheet.open) { const n = { ArrowLeft: -1, ArrowRight: 1 }[event.key]; if (event.key === "Escape") closeSheet(); else if (n) { const all = data.projects, at = all.findIndex(({ slug }) => slug === sheet.open), to = all[(at + n + all.length) % all.length].slug; address.write(to, { instead: true }); showProject(to); } return; }
+    if (event.target.closest?.("input, textarea")) return;
+    const n = { ArrowDown: 1, ArrowRight: 1, PageDown: 3, ArrowUp: -1, ArrowLeft: -1, PageUp: -3 }[event.key];
+    if (n) { event.preventDefault(); input.step(n); wake(); }
+    else if (event.key === "Enter" && (event.target === document.body || event.target === root) && made) made.openCurrent(made.current);
+  }
+  addEventListener("keydown", keys);
+
+  // ---------- A portrait of the house for the sheet ----------
+  async function photo(slug) {
+    const { BUILDINGS, another, loadBuildings } = await import("./models.js");
+    if (!BUILDINGS.includes(slug)) return null;
+    const mesh = another((await loadBuildings([slug]))[slug]), [w, h] = phone ? [720, 480] : [1200, 800];
+    const room = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, w / h, 0.1, 50), far = mesh.userData.radius / Math.sin(12 * Math.PI / 180) * 0.98;
+    room.background = new THREE.Color(section?.palette.breath ?? "#d3e5f4"); mesh.rotation.y = -0.55; room.add(mesh);
+    eye.position.set(0, far * 0.34, far * 0.94); eye.lookAt(0, 0, 0);
+    const target = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); target.texture.colorSpace = THREE.SRGBColorSpace;
+    renderer.setRenderTarget(target); renderer.render(room, eye);
+    const pixels = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels); renderer.setRenderTarget(null); target.dispose(); mesh.material.dispose();
+    const out = el("canvas", { width: w, height: h }), pen = out.getContext("2d"), image = pen.createImageData(w, h);
+    for (let y = 0; y < h; y += 1) image.data.set(pixels.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    pen.putImageData(image, 0, 0);
+    return out;
+  }
+
+  // ---------- A frame ----------
+  let running = false, resting = false, last = 0, skip = false, burst = null, opening = 1;
+  const times = [];
+  const wake = () => { resting = false; if (!running && !document.hidden && !root.hidden) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
+  function draw(palette, weight, target) {
+    backdrop.frame(camera, palette, time, input.turn.at); light(palette);
+    made?.pose(weight, palette, time);
+    const lit = (made?.glows() ?? []).filter(({ power }) => power > 0.02).sort((a, b) => b.power - a.power), { uGlow, uGlowColour } = figure.uniforms;
+    for (let i = 0; i < 3; i += 1) { if (lit[i]) { uGlow.value[i].set(lit[i].at.x, lit[i].at.y, lit[i].at.z, lit[i].power * palette.glow * 1.5); uGlowColour.value[i].copy(lit[i].colour); } else uGlow.value[i].set(0, 0, 9, 0); }
+    snow.uniforms.uFlake.value = palette.flake; snow.uniforms.uShare.value = palette.flakes;
+    figure.castShadow(renderer);
+    renderer.setRenderTarget(target); renderer.render(scene, camera);
+  }
+  function frame(dt) {
+    if (!calm) time += dt;
+    input.frame(dt, { drift: calm || stage.hover || sheet.open || !opening ? 0 : DRIFT, calm });
+    colours(dt);
+    const { pointer, turn } = input;
+    // The eye moves a little with the pointer, so that near and far come apart.
+    const aimX = pointer.x * 0.34, aimY = pointer.y * 0.2;
+    camera.position.x += (aimX - camera.position.x) * (1 - Math.exp(-dt * 3)); camera.position.y += (aimY - camera.position.y) * (1 - Math.exp(-dt * 3)); camera.position.z = stage.view.far; camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+    figure.frame(dt, { pointer, speed: turn.speed, turn: turn.at, zero: zeroAim, calm });
+    snow.frame(dt, { palette: live, time, speed: turn.speed, zero, calm });
+    made?.frame(dt);
+    look();
+    if (made) words.mark(made.current);
+    if (burst) { burst.uniforms.uTime.value += dt; if (burst.uniforms.uTime.value > burst.seconds) { scene.remove(burst.mesh); burst.dispose(); burst = null; } }
+    if (post.uniforms.uOpen.value < 1 && opening) post.uniforms.uOpen.value = Math.min(1, post.uniforms.uOpen.value + dt / 0.75);
+    renderer.info.reset();
+    draw(live, zero, post.picture); renderer.setViewport(0, 0, width, height); post.draw(renderer);
+    // The other world in a little window over the switch.
+    peek += (peekAim - peek) * (1 - Math.exp(-dt * 9));
+    if (peek > 0.02 && !sheet.open && section) {
+      const w = Math.min(248, width * 0.4), h = Math.round(w * 0.6), box = words.zero.getBoundingClientRect(), home = root.getBoundingClientRect(), x = Math.round(box.right - home.left - w), y = Math.round(box.top - home.top - h - 14 + (1 - peek) * 18);
+      const small = post.small(Math.round(w * Math.min(2, ratio * 1.25)), Math.round(h * Math.min(2, ratio * 1.25))), flip = zeroAim ? 0 : 1;
+      blendInto(other, dayRead, nightRead, flip);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      const pixels = snow.uniforms.uPixels.value; snow.uniforms.uPixels.value = small.height;
+      figure.asIf(flip, flip ? section.zeroLook : section.look, () => draw(other, flip, small));
+      snow.uniforms.uPixels.value = pixels; camera.aspect = width / height; camera.updateProjectionMatrix();
+      const grown = 0.9 + peek * 0.1; pane.style.cssText = `width:${w}px;height:${h}px;transform:translate3d(${x}px,${y}px,0) scale(${grown});opacity:${Math.min(1, peek * 1.4)}`;
+      if (peek > 0.5) post.drawSmall(renderer, [x * ratio, (height - y - h) * ratio, w * ratio, h * ratio], 6 * ratio, ratio);
+      renderer.setViewport(0, 0, width, height);
+    } else if (pane.style.opacity !== "0") pane.style.opacity = "0";
+  }
+  function loop(now) {
+    if (!running) return;
+    if (document.hidden || root.hidden || resting) { running = false; return; }
+    requestAnimationFrame(loop);
+    // Nothing has been touched for a while: every second frame is enough for a slow sway.
+    const still = input.idle > 6000 && !burst && !peekAim && !over && Math.abs(input.turn.speed) < 0.12;
+    skip = still && !skip; if (skip) return;
+    const dt = (now - last) / 1000; last = now;
+    if (dt > 0.0001) frame(Math.min(dt, 0.05));
+    // Slow on this machine: fewer pixels, step by step.
+    if (!still && stage.first === false && dt < 0.5) { times.push(dt); if (times.length >= 60) { const middle = times.sort((a, b) => a - b)[30]; times.length = 0; if (middle > 0.027 && level < 3) { level += 1; size(); } } }
+  }
+  const hidden = () => { if (!document.hidden) wake(); };
+  document.addEventListener("visibilitychange", hidden);
+  const watch = new ResizeObserver(() => size()); watch.observe(root);
+  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); running = false; onFail("the picture was lost"); });
+
+  // ---------- The first look ----------
+  const start = address.read();
+  size();
+  await go(start.section ?? "projects", { write: false, entrance: true });
+  progress(0.75);
+  await Promise.race([made.ready, new Promise((done) => { setTimeout(done, 4000); })]);
+  progress(1);
+  figure.frame(0.016, { pointer: input.pointer, speed: 0, turn: 0, zero: 0, calm });
+  post.uniforms.uOpen.value = 1; frame(0.016); renderer.compile(scene, camera); // everything is drawn once under the loader, so nothing stutters after it
+
+  return {
+    stage,
+    // field: the colour of the loader; block: { size: its edge in pixels of the window, turn } or null when there was no loader
+    async open({ field, block }) {
+      const id = section.id, look2 = section.look, turn = going;
+      if (block && !calm) {
+        post.uniforms.uField.value.set(field); post.uniforms.uOpen.value = 0; opening = 0;
+        const edge = block.size / height * stage.view.tall;
+        burst = makeBurst({ size: edge, side: phone ? 7 : 9, turn: new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...block.turn)), edge: 0.085 });
+        burst.to(figure.places(burst.count)); scene.add(burst.mesh); opening = 1;
+        setTimeout(() => figure.change(look2, { seconds: 1 }), 330); setTimeout(() => made.enter(), 620);
+      } else { post.uniforms.uOpen.value = 1; figure.change(look2, { seconds: calm ? 0 : 0.8 }); made.enter(); }
+      setTimeout(() => { if (turn === going || section.id === id) root.dataset.words = "in"; }, calm ? 0 : block ? 900 : 350);
+      setTimeout(() => { stage.first = false; }, 2500);
+      wake();
+      if (start.project) setTimeout(() => showProject(start.project), calm ? 0 : 1000);
+    },
+    show(yes) { root.hidden = !yes; if (yes) { size(); wake(); } else { hideSheet(); running = false; } },
+    follow: () => { const to = address.read(); if (to.page) return false; if (to.section !== section.id) go(to.section, { write: false }); if (to.project) showProject(to.project); return true; },
+    info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio, level, programs: renderer.info.programs.length, textures: renderer.info.memory.textures }),
+    freeze: (yes) => { running = !yes; if (!yes) wake(); }, frame
+  };
+}

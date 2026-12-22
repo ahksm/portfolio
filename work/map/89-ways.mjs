@@ -13,12 +13,16 @@
 //   export const round = { inner: 1, outer: 0 }         blocks laid into the inner corners, taken off the outer ones
 //   export const wall = "cobblestone"                   what holds the ground up where it drops: under a way, at the terrace, round the pit
 //   export const porch = "stone_bricks"                 the calm floor before some doors (FLOORS of the plan)
-//   export const models = (define) => { ... }           shapes the game has no block for, see define() in work/build-map.mjs
+//   export const models = (define) => { ... }           shapes the game has no block for, see define() in work/build-map.mjs; their
+//                                                       names begin with "way_", by that the page and the checks know them for ground
 //   export const shape = (cell) => true                 false gives a block of the outer row back to the snow, for an uneven edge.
 //                                                       Never where the way would be less than two blocks wide, at a step or a door
 //   export default (tools) => ({ ground, beside, lamp, dress })
 //     ground(cell)  what one walks on: a state, or { state, over }. over: a layer or two of snow (outer row only), petals, a
-//                   carpet, a mat (trapdoor), a slab. A step (cell.step) has to be stairs that climb that way, or a slab.
+//                   carpet, a mat (trapdoor), a slab. A step (cell.step) has to be stairs that climb that way; where no other step
+//                   comes after it (cell.flight "top" or "only") a slab will do.
+//                   A state may be lower than a block (a slab, a gutter of models()): then nothing lies on it, snow in a gutter is
+//                   part of its shape, and from one block to the next it goes up by half a block at most.
 //     beside(spot)  the ground beside a way: nothing (flat snow), a state that stands on the snow, or { ground, over }; over is
 //                   one state or a list from below upwards, null for bare ground. No more than spot.most blocks high.
 //     lamp({ x, y, z, tall, spot })  the blocks of a light at a place of LAMPS, from below upwards
@@ -94,7 +98,7 @@ export default function ways(map) {
 let laid = null; // what was laid: for clear() below
 function lay(map) {
   prepare(map);
-  const paved = cells(style.wide), wrong = [], count = { dug: 0, wall: 0 };
+  const paved = cells(style.wide), wrong = [], count = { dug: 0, wall: 0, leaves: 0 };
   let sides = null; // "x,z" -> what lies beside the ways, once their shape is final
   const free = (x, z) => !within([...OPEN, ...INSIDE, ...TERRACE, ...PIT.rail, ...PLAN.flatMap(({ but = [] }) => but)], x, z) && !LAMPS.some(({ at }) => at[0] === x && at[2] === z);
   for (const c of paved.values()) dig(c);
@@ -115,6 +119,7 @@ function lay(map) {
   for (const c of cellsOf) {
     const said = ground(c), { state, over = null } = typeof said === "string" ? { state: said } : said, at = `${c.x}, ${c.y}, ${c.z} on "${c.way}"`;
     if (c.step && !(new RegExp(`_stairs\\[.*facing=${c.step}`).test(state) || LOW.test(state))) wrong.push(`${state} is no step to the ${c.step} at ${at}`);
+    if (c.step && LOW.test(state) && /bottom|middle/.test(c.flight)) wrong.push(`the next step after ${state} is a whole block high at ${at}`);
     if (over && !LOW.test(over)) wrong.push(`${over} stands on the way at ${at}`);
     if (/^snow/.test(over ?? "") && (c.edge > 1 || !/layers=[12]\]|^snow$/.test(over))) wrong.push(`${over} is not for the middle of a way at ${at}`);
     put(c.x, c.y, c.z, c.step ? state.replace("[", "[seat=false,") : state, !over); // no bench: src/seats.js
@@ -167,7 +172,7 @@ function lay(map) {
   laid = { paved, sides, stands };
   const lies = new Map(); for (const { state } of cellsOf) lies.set(state, (lies.get(state) ?? 0) + 1);
   console.log(`  the ways, style ${picked}, ${style.name}: ${cellsOf.length} blocks: ${[...lies].sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n} ${k}`).join(", ")}`);
-  console.log(`  ${spotsOf.length} blocks beside them, ${things} with something on them; ${count.dug} blocks of earth dug away, ${count.wall} of wall under them`);
+  console.log(`  ${spotsOf.length} blocks beside them, ${things} with something on them; ${count.dug} blocks of earth dug away, ${count.wall} of wall under them, ${count.leaves} leaves cut over them`);
 
   // ---- How it is done ----
   // One block of ground; over a slope it stands on a wall, not on air. Over y 52 the world keeps only what says so free of snow
@@ -186,6 +191,7 @@ function lay(map) {
     for (const h of [y + 1, y + 2]) if (EARTH.test(map.name(x, h, z) ?? "")) { map.set(x, h, z, null); count.dug += 1; }
     for (const h of [y + 1, y + 2]) { wipe(map, x, h, z); const n = there(map, x, h, z); if (sure && n && !HUNG.test(n)) wrong.push(`${n} at ${x}, ${h}, ${z} on "${way}"`); }
     wipe(map, x, y + 3, z);
+    if (/leaves$/.test(map.name(x, y + 3, z) ?? "")) { map.set(x, y + 3, z, null); count.leaves += 1; } // under it nobody could step up onto a mat or a slab
   }
 
   // The corners of a turn and of a mouth, and the blocks the style gives back to the snow.
@@ -414,7 +420,7 @@ function models(map) {
   map.define("way_field", { textures: { stone: `block/${WALL}`, earth: "block/farmland_moist" }, elements: [{ from: [0, 0, 0], to: [16, 15, 16], faces: Object.fromEntries(SIDES.map((side) => [side, { texture: side === "up" ? "#earth" : "#stone" }])) }] });
   shrine(map);
   petals(map);
-  style.models?.(map.define);
+  style.models?.((name, model) => { if (!name.startsWith("way_")) throw new Error(`the name of a shape of the ways begins with "way_", not ${name}`); map.define(name, model); });
 }
 
 // What fell from a cherry on the snow: three ways of lying, on snow of two depths (as src/world.js lays it). The catalogue of

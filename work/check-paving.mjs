@@ -1,10 +1,11 @@
 // The ways of the island (work/map/89-ways.mjs and work/map/ways), measured in the built map. It holds for every style: nobody is
-// blocked, every step is a step, there is no hole, nothing floats, nothing is buried, it is light enough by night. How a style
+// blocked, one walks on without a jump, there is no hole, nothing floats, nothing is buried, it is light enough by night. How a style
 // looks is only told: the share of every stone and how many blocks lie alone among others (many of them make a patchwork).
 // Usage: node work/build-map.mjs && node work/check-paving.mjs [--all]     --all: every way, not only the worst ones
 import { readFileSync } from "node:fs";
 import { ANIMALS, CAMPFIRES, HOUSES, LUCKY, OWNER, PRESENTS, WARPS } from "../src/places.js";
 import { OPEN, PLAN, within } from "./map/ways/plan.mjs";
+import { createBody } from "./physics-world.mjs";
 
 const { center: [cx, cy, cz], palette, blocks } = JSON.parse(readFileSync("assets/imported/world.json", "utf8"));
 const world = new Map(blocks.map(([x, y, z, p]) => [`${x - cx},${y - cy},${z - cz}`, palette[p]]));
@@ -15,6 +16,7 @@ const PLANT = /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bl
 const LOOSE = /^(light|rail|pink_petals|leaf_litter)$|_carpet$|^board_|wall_torch$|_wall_banner$|_trapdoor$/; // what may be on a way or over it
 const HOLLOW = /^(light|snow|water|lava|rail)$|^bubble|_carpet$|torch$|_fence$|_wall$|_pane$|lantern$|petals$|litter$/; // nothing stands firm on these
 const SIDES = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }, ROUND = [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b])).filter(([a, b]) => a || b);
+const body = await createBody(), topOf = (x, y, z) => { const boxes = body.cells.get(`${x},${y},${z}`)?.boxes ?? []; return boxes.length ? Math.max(...boxes.map((b) => b[4])) : 0.5; }; // 0.5: a full block
 const all = process.argv.includes("--all"), faults = [], fault = (c, what, y = c.y) => faults.push(`"${c.way}": ${what} at ${c.x}, ${y}, ${c.z}`);
 const paved = new Map(cells.map((c) => [`${c.x},${c.z}`, c])), cell = (x, z) => paved.get(`${x},${z}`);
 
@@ -37,27 +39,41 @@ for (const c of [...cells, ...spots.filter(({ state }) => state)]) {
   if (!name(x, y, z)) { fault(c, "nothing to stand on"); continue; }
   if (PLANT.test(below ?? "")) fault(c, `${below} is buried`, y - 1);
   else if (!below && open(x, y - 1, z)) fault(c, `${name(x, y, z)} hangs over a drop`);
-  for (let h = y + 1; h <= y + (c.over?.length ?? 0) && typeof c.over !== "string"; h += 1) { // what a style put there
+  const over = [c.over ?? []].flat(); // what a style put there
+  for (let h = y + 1; h <= y + over.length; h += 1) {
     const n = name(x, h, z), under = name(x, h - 1, z);
     if (!n) fault(c, "nothing under a thing", h);
-    if (h > y + 1 && /^snow$|^toro_|_carpet$/.test(n ?? "") && (!under || PLANT.test(under) || /^snow$|_carpet$/.test(under))) fault(c, `${n} lies on ${under ?? "nothing"}`, h);
+    else if (!under || PLANT.test(under) || topOf(x, h - 1, z) < 0.45) fault(c, `${n} hangs over ${under ?? "nothing"}`, h);
   }
 }
 
-// ---- One net: from the main street one comes to every block of the ways on the ways alone, up and down by steps only. Where a
-// gate, a bridge or a floor of the plan (OPEN) parts two ways, over that floor. ----
+// ---- One net, walked with the player of the game (src/player.js): from the main street one comes to every block of the ways and
+// back again, from the middle of one block to the middle of the next, without a jump. A style may lay slabs, mats, snow and shapes
+// of its own: what they add up to is felt only by feet. Where a gate, a bridge or a floor of the plan (OPEN) parts two ways, over it. ----
 const floor = (x, y, z) => { for (const h of [y, y + 1, y - 1]) if (within(OPEN, x, z) && name(x, h, z) && !/_door$|_gate$/.test(name(x, h, z))) return h; return null; };
-const even = (from, to, a, b) => { // may one go from a block to its neighbour without a jump?
-  if (from.y === to.y) return true;
-  const high = to.y > from.y ? to : from, [u, v] = to.y > from.y ? [a, b] : [-a, -b];
-  return Math.abs(from.y - to.y) === 1 && (high.floor || from.floor || to.floor || (high.step && SIDES[high.step][0] === u && SIDES[high.step][1] === v));
+const { player, camera, keys } = body;
+const goes = (from, to, a, b) => {
+  keys.clear();
+  for (const h of [0.52, 0.7, 0.85, 1.05]) { player.place(from.x, from.y + h, from.z); if (!player.stuck()) break; } // over what lies there
+  for (let tick = 0; tick < 5; tick += 1) player.tick();
+  camera.rotation.set(0, Math.atan2(-a, -b), 0, "YXZ"); camera.updateMatrixWorld(); keys.add("KeyW");
+  for (let tick = 0; tick < 16; tick += 1) { player.tick(); if ((player.pos.x - from.x) * a + (player.pos.z - from.z) * b > 0.9) return player.pos.y > to.y - 0.1; }
+  return false;
 };
-const start = cell(1, -20), reached = new Map([["1,-20", { x: 1, z: -20, y: start.y }]]);
+const level = (from, to, a, b) => { // two blocks between which nothing may stop one: of one height, or a step and what it climbs to
+  if (from.y === to.y) return true;
+  const high = to.y > from.y ? to : from, s = to.y > from.y ? 1 : -1;
+  return Math.abs(from.y - to.y) === 1 && Boolean(high.step) && SIDES[high.step][0] === a * s && SIDES[high.step][1] === b * s;
+};
+const start = cell(1, -20), reached = new Map([["1,-20", start]]), met = new Map();
 for (const [, from] of reached) for (const [a, b] of Object.values(SIDES)) {
-  const x = from.x + a, z = from.z + b, k = `${x},${z}`; if (reached.has(k)) continue;
-  const c = cell(x, z), h = c ? null : floor(x, from.y, z), to = c ?? (h === null ? null : { x, z, y: h, floor: true });
-  if (to && even(from, to, a, b)) reached.set(k, to);
+  const x = from.x + a, z = from.z + b, k = `${x},${z}`, c = cell(x, z), h = c ? null : floor(x, from.y, z), to = c ?? (h === null ? null : { x, z, y: h, floor: true });
+  if (!to || Math.abs(from.y - to.y) > 1 || (reached.has(k) && (from.floor || to.floor))) continue;
+  const both = goes(from, to, a, b) && goes(to, from, -a, -b);
+  if (both && !reached.has(k)) reached.set(k, to);
+  if (!both && !from.floor && !to.floor && level(from, to, a, b)) met.set(from.way, [...(met.get(from.way) ?? []), `${from.x}, ${from.z} to ${x}, ${z}`]);
 }
+for (const [way, list] of met) faults.push(`"${way}": one cannot walk on without a jump: ${list.slice(0, all ? 99 : 4).join("; ")}${!all && list.length > 4 ? ` and at ${list.length - 4} more places` : ""}`);
 const cut = cells.filter(({ x, z }) => !reached.has(`${x},${z}`));
 for (const way of new Set(cut.map((c) => c.way))) { const list = cut.filter((c) => c.way === way); fault(list[0], `${list.length} blocks cannot be reached from the main street without a jump, the first`); }
 

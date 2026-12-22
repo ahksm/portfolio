@@ -86,8 +86,9 @@ export const LAMPS = [
 
 // ---- What the ways found when they came ----
 // What stood in the way of a way: the old steps to the wood (its street goes on at one height to the gate), the ragged foot of
-// the steps to the parkour, a hedge over the stair of Genesis. [x0, x1, y0, y1, z0, z1, which blocks: all where nothing is said]
-export const AWAY = [[18, 18, 50, 50, -1, -1], [-15, -15, 50, 51, -31, -31], [14, 17, 50, 51, 11, 13], [18, 18, 50, 52, 11, 13], [-15, -13, 50, 50, 15, 16], [-15, -15, 50, 50, 17, 17], [22, 36, 51, 57, -9, -9, /leaves/], [22, 36, 51, 57, -5, -5, /leaves/]];
+// the steps to the parkour, a hedge over the stair of Genesis, a piece of a wall on the hill that held nothing any more.
+// [x0, x1, y0, y1, z0, z1, which blocks: all where nothing is said]
+export const AWAY = [[18, 18, 50, 50, -1, -1], [-15, -15, 50, 51, -31, -31], [14, 17, 50, 51, 11, 13], [18, 18, 50, 52, 11, 13], [-15, -13, 50, 50, 15, 16], [-15, -15, 50, 50, 17, 17], [22, 36, 51, 57, -9, -9, /leaves/], [22, 36, 51, 57, -5, -5, /leaves/], [26, 27, 56, 57, 29, 29]];
 // The old mixed floors that a way touches are calm, one stone and no patches: the porch of IronLab, the floor under the noren of
 // Sorevis and its two flower beds, the porch of the dropper, the foot of the shop of Kartext, the terrace of Genesis, the floor
 // of the range, the gate of the mine with the feet of its two posts, the threshold of the dirt hut, the edge of the hot spring

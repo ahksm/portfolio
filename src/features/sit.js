@@ -46,6 +46,7 @@ export function sit(game) {
     }
     // In the cart, by the fire or in bed nothing is offered: those come first (sitDown).
     if (player.vehicle && player.vehicle !== seated?.vehicle) return null;
+    if (game.creative?.takes(x, y, z)) return null; // stairs are for building there
     return entry.seat && within(entry.seat) ? entry.target : null;
   });
 

@@ -555,6 +555,7 @@ canvas.addEventListener("mousedown", (event) => {
   if (!lockedClick || menuOpen) return;
   // What is under the crosshair comes first, for either button; then the right one uses the held item.
   if (useAt(undefined, event.button)) return;
+  if (!player.touchActive && game.creative?.press(event.button)) return; // building by hand on the plot: every button has its job
   if (HOTBAR[selected]?.hold || event.button === 2) useSlot(selected);
 });
 canvas.addEventListener("click", (event) => {
@@ -604,7 +605,8 @@ window.addEventListener("keydown", (event) => {
   }
   if (gui.screen) {
     // Esc goes back one screen, and so does the key that has opened it.
-    if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen)) {
+    const typing = event.target?.tagName === "INPUT";
+    if (!event.repeat && gui.screen !== "title" && (code === "Escape" || MENU_KEYS[code] === gui.screen || (code === "KeyE" && gui.screen === "blocks" && !typing))) {
       event.preventDefault();
       lockAfter = Math.max(lockAfter, performance.now() + 300);
       gui.back();
@@ -641,7 +643,7 @@ window.addEventListener("keydown", (event) => {
     const index = Number(code.at(-1)) - 1;
     if (index < HOTBAR.length) pressSlot(index, false);
   } else if (MENU_KEYS[code]) {
-    gui.open(MENU_KEYS[code]);
+    if (!(code === "KeyE" && game.creative?.inventory())) gui.open(MENU_KEYS[code]); // on the plot E opens the blocks
   } else if (code === "KeyN") {
     toggleSound();
   } else {

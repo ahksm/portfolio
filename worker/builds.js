@@ -10,25 +10,31 @@
 //   GET  /api/builds?page=0&adult=1               only the builds for adults; never in the other lists
 //   GET  /api/builds/:id                          one build with its plan -> { id, prompts, plan, nick, created, likes, adult, parent }
 //   POST /api/builds/:id/like { visit?, key? }    -> { likes }
+//   POST /api/builds/hand { title, hand, parent?, key?, visit? }   keeps a build made by hand (src/handmade.js) -> { id, adult };
+//        its title is sorted as a request is, its blocks must be of the catalogue (src/creative.js) or of the builder;
+//        400 { error: "no title" | "shape" | "big" | "block" | "empty" }, 403 refused, 429 { error: "slow" | "today" }.
+//        In the lists it has hand: true; GET /api/builds/:id gives its plan as { hand }.
 // A build the owner has taken down (removed: when) is in none of these, as if it were not there; he can put it back from
 // /admin/builds (worker/panel.js), and only "delete for good" takes the row away.
 // A plan is kept for a day as a ticket, so that only what a model has made gets into the gallery, never a plan written by
 // hand. The tables make themselves.
 import { escape, form, link, ready as telling, telegram, when } from "./admin.js";
 import { SORTING, clean, keep, messages, never, rating, read, unfinished, verdict } from "../src/plan.js";
+import { ALLOWED } from "../src/creative.js";
+import { filled, pack, unpack } from "../src/handmade.js";
 import { own } from "./own.js";
 import { player } from "./players.js";
 import { first, MODELS } from "./talk.js";
 
 // Plans cost more of the free share than lines of talk: a few cloud answers a day, the own model as many as it likes. The
 // cloud is counted by the answers asked of it, a plan or not (one plan may take two: whole, then brief).
-const DAILY = { qwen: 10, cloud: 30, all: 400, visit: 15, saves: 20 };
+const DAILY = { qwen: 10, cloud: 30, all: 400, visit: 15, saves: 20, hand: 10, hands: 60 }; // hand: builds by hand of one visit, hands: of everybody (a visit is easy to make up)
 const PATIENCE = 6000, LIMIT = 22000; // ms: the sorting, a word
 // A plan of twenty shapes is 500 tokens and more. The cloud models get room for all of it at once; the owner's model writes
 // 160 tokens an answer (its line on his computer), about 3.5 seconds, and is asked to go on where it stopped. It is free and
 // the cloud's share is small, so it is given the time for that before the next model is asked.
 const ROOM = 1800, TURNS = 6, DRAWING = { patience: 30000, limit: 80000 };
-const PAGE = 8, KEPT = 24 * 3600 * 1000, PROMPTS = 6, LENGTH = 200;
+const PAGE = 8, KEPT = 24 * 3600 * 1000, PROMPTS = 6, LENGTH = 200, TITLE = 60, HAND_BODY = 260000; // letters of a body with a build
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS plans (id TEXT PRIMARY KEY, visit TEXT, at INTEGER NOT NULL, prompts TEXT NOT NULL, plan TEXT NOT NULL, adult INTEGER NOT NULL, model TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS plans_at ON plans (at)`,
@@ -39,7 +45,8 @@ const TABLES = [
 ];
 // plans.qwen and plans.gemma, how many answers a request took of each cloud model, and builds.removed, when the owner took a
 // build down, came later: added here, once per database and isolate; "duplicate column" means they are there already.
-const COLUMNS = ["ALTER TABLE plans ADD COLUMN qwen INTEGER NOT NULL DEFAULT 0", "ALTER TABLE plans ADD COLUMN gemma INTEGER NOT NULL DEFAULT 0", "ALTER TABLE builds ADD COLUMN removed INTEGER"];
+// builds.visit, the visit that saved a build made by hand, came with those: counts its day.
+const COLUMNS = ["ALTER TABLE plans ADD COLUMN qwen INTEGER NOT NULL DEFAULT 0", "ALTER TABLE plans ADD COLUMN gemma INTEGER NOT NULL DEFAULT 0", "ALTER TABLE builds ADD COLUMN removed INTEGER", "ALTER TABLE builds ADD COLUMN visit TEXT"];
 const ready = new WeakMap(); // database -> its tables are there: once in the life of an isolate
 export function tables(db) {
   const added = (sql) => db.prepare(sql).run().catch((error) => { if (!/duplicate column/i.test(error.message)) throw error; });
@@ -50,8 +57,8 @@ export function tables(db) {
 const reply = (data, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const plain = (text) => String(text).replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim();
 const ticketOf = () => [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, "0")).join("");
-async function body(request) {
-  try { const text = await request.text(); if (text.length < 8000) return JSON.parse(text) ?? null; } catch { /* answered below */ }
+async function body(request, most = 8000) {
+  try { const text = await request.text(); if (text.length < most) return JSON.parse(text) ?? null; } catch { /* answered below */ }
   return null;
 }
 const address = (request) => request.headers.get("CF-Connecting-IP") ?? "nobody";
@@ -174,7 +181,7 @@ export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIM
 }
 
 const row = (one, withPlan) => ({
-  id: one.id, prompts: JSON.parse(one.prompts), nick: one.nick ?? null, created: one.created, likes: one.likes,
+  id: one.id, prompts: JSON.parse(one.prompts), nick: one.nick ?? null, created: one.created, likes: one.likes, ...(one.model === "hand" ? { hand: true } : {}),
   ...(withPlan ? { plan: JSON.parse(one.plan), adult: Boolean(one.adult), parent: one.parent ?? null } : {})
 });
 
@@ -190,7 +197,7 @@ export async function builds(request, env, ctx) {
   if (!path.length && request.method === "GET") {
     const page = Math.min(500, Math.max(0, Number.parseInt(url.searchParams.get("page") ?? "0", 10) || 0)), adult = url.searchParams.get("adult") === "1" ? 1 : 0;
     const order = url.searchParams.get("sort") === "top" ? "likes DESC, created DESC" : "created DESC";
-    const { results } = await env.DB.prepare(`SELECT id, prompts, nick, created, likes FROM builds WHERE adult = ? AND removed IS NULL ORDER BY ${order} LIMIT ? OFFSET ?`).bind(adult, PAGE + 1, page * PAGE).all();
+    const { results } = await env.DB.prepare(`SELECT id, prompts, nick, created, likes, model FROM builds WHERE adult = ? AND removed IS NULL ORDER BY ${order} LIMIT ? OFFSET ?`).bind(adult, PAGE + 1, page * PAGE).all();
     return Response.json({ builds: results.slice(0, PAGE).map((one) => row(one)), more: results.length > PAGE }, { headers: { "Cache-Control": "public, max-age=20" } });
   }
   // Keeping a plan.
@@ -219,6 +226,7 @@ export async function builds(request, env, ctx) {
     if (telling(env) && id) ctx.waitUntil(tell(env, { id, prompts: made.prompts, nick: who?.name ?? null, adult, model: made.model }).catch(quiet));
     return reply({ id, adult: Boolean(adult) });
   }
+  if (path.length === 1 && path[0] === "hand" && POST) return keepHand(request, env, ctx);
   const id = Number.parseInt(path[0], 10);
   if (!(id > 0) || String(id) !== path[0]) return reply({ error: "Not found" }, 404);
   // One build, to build it again.
@@ -241,15 +249,45 @@ export async function builds(request, env, ctx) {
   return POST || request.method === "GET" ? reply({ error: "Not found" }, 404) : new Response(null, { status: 405 });
 }
 
+/** POST /api/builds/hand: a build made by hand, into the gallery as an AI build goes, with the same watch over it. */
+async function keepHand(request, env, ctx) {
+  if (await slow(env.PLAYER_LIMIT, request)) return reply({ error: "slow" }, 429);
+  const asked = await body(request, HAND_BODY), title = plain(asked?.title ?? "").slice(0, TITLE);
+  if (!title) return reply({ error: "no title" }, 400);
+  if (never(title)) return reply({ error: "refused" }, 403);
+  const { cells, error, block } = unpack(asked.hand, ALLOWED);
+  if (!cells) return reply({ error, ...(block ? { block } : {}) }, 400);
+  if (!filled(cells)) return reply({ error: "empty" }, 400);
+  const visit = /^[\w-]{16,40}$/.test(asked.visit ?? "") ? asked.visit : null;
+  const kept = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(visit = ?) AS mine FROM builds WHERE model = 'hand' AND created >= ?").bind(visit, today()).first();
+  if (kept?.n >= DAILY.hands || kept?.mine >= DAILY.hand) return reply({ error: "today" }, 429);
+  // The title is all the words there are: sorted as a request is, before everybody sees it.
+  const left = await share(env, null), models = modelsOf(env, ctx);
+  const word = await first(models, (model) => sort(models, model, [title], null), { qwen: left.qwen, gemma: left.gemma, patience: PATIENCE, limit: LIMIT }).catch(quiet);
+  const sorted = settle(word, title);
+  if (sorted === "refused") return reply({ error: "refused" }, 403);
+  const prompts = JSON.stringify([title]), who = await player(request, env, asked).catch(() => null);
+  // Made from a build for adults, it is for adults as well: its title alone does not say so.
+  const parent = Number.isInteger(asked.parent) && asked.parent > 0 ? asked.parent : null;
+  const from = parent ? await env.DB.prepare("SELECT adult FROM builds WHERE id = ?").bind(parent).first() : null;
+  const adult = sorted === "adult" || from?.adult ? 1 : 0;
+  const made = await env.DB.prepare("INSERT INTO builds (prompts, plan, nick, player, created, adult, parent, model, visit) VALUES (?, ?, ?, ?, ?, ?, ?, 'hand', ?) RETURNING id")
+    .bind(prompts, JSON.stringify({ hand: pack(cells) }), who?.name ?? null, who?.id ?? null, Date.now(), adult, parent, visit).first();
+  const id = made?.id;
+  if (telling(env) && id) ctx.waitUntil(tell(env, { id, prompts, nick: who?.name ?? null, adult, model: "hand" }).catch(quiet));
+  return reply({ id, adult: Boolean(adult) });
+}
+
 // ---------- The owner hears of every build that goes into the gallery, and can take it down ----------
 // The models sort what is asked, but the owner's one is small and uncensored: whatever they let through, he sees it the
 // same minute, without a sound, with URL buttons to signed pages (worker/admin.js; the bot takes no updates).
 
 const asked = (one) => JSON.parse(one.prompts).join(" + ");
 const where = (one) => (one.removed ? "скрыта, в галерее её нет" : one.adult ? "в галерее 18+" : "в общей галерее");
-export const MODEL = { own: "своя модель", qwen: "Qwen", gemma: "Gemma" };
+export const MODEL = { own: "своя модель", qwen: "Qwen", gemma: "Gemma", hand: "вручную" };
 export function notice(one) {
-  return [`<b>Новая постройка ${where(one)}</b>`, `«${escape(asked(one).slice(0, 600))}»`, `<i>${one.nick ? `От ${escape(one.nick)}` : "Без ника"}, модель: ${escape(NAMES[one.model] ?? one.model ?? "?")}</i>`].join("\n");
+  const made = one.model === "hand" ? "построена вручную" : `модель: ${escape(NAMES[one.model] ?? one.model ?? "?")}`;
+  return [`<b>Новая ${one.model === "hand" ? "ручная " : ""}постройка ${where(one)}</b>`, `«${escape(asked(one).slice(0, 600))}»`, `<i>${one.nick ? `От ${escape(one.nick)}` : "Без ника"}, ${made}</i>`].join("\n");
 }
 async function tell(env, one) {
   const button = async (text, act) => ({ text, url: await link(env, "build", { id: one.id, do: act }) });

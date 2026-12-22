@@ -4,6 +4,7 @@
 //
 //   { style, ground, parts: [{ type, w, d, floors, roof, room, kind, at, shapes, m }, ...], adult, refuse }
 //   A sculpture is anything that is not a building (a thing, an animal, a symbol, a crude joke): shapes, see SHAPES.
+import { BUILDS } from "./places.js";
 
 export const STYLES = ["japanese", "sakura", "castle", "medieval", "rustic", "nether", "ice", "modern", "desert", "fantasy", "dark", "ocean"];
 export const GROUNDS = ["grass", "moss", "stone", "sand", "snow", "water", "rock", "nether"];
@@ -14,14 +15,15 @@ export const PLACES = ["center", "north", "south", "east", "west", "ne", "nw", "
 
 // Every kind of part: how many a plan may have and the limits of its sizes.
 export const TYPES = {
-  house: { most: 3, w: [7, 15, 9], d: [7, 13, 7], floors: [1, 3, 1] }, // smaller than 7 had no room inside its walls
-  atrium: { most: 1, w: [11, 17, 13], d: [11, 17, 13], floors: [1, 2, 1] },
-  tower: { most: 2, w: [3, 7, 5], floors: [2, 5, 3] },
-  pagoda: { most: 1, w: [5, 9, 7], floors: [3, 5, 3] },
-  castle: { most: 1, w: [14, 20, 18], d: [12, 18, 16] },
-  dome: { most: 1, w: [7, 13, 9] },
-  pyramid: { most: 1, w: [9, 19, 15] },
-  wall: { most: 1 }, torii: { most: 1 }, gate: { most: 1 }, bridge: { most: 1 }, pond: { most: 1, w: [4, 9, 6], d: [3, 7, 4] },
+  // The plot is 34 by 34 (BUILDS in src/places.js): the largest sizes grew with it, plans kept before keep theirs.
+  house: { most: 3, w: [7, 21, 11], d: [7, 17, 9], floors: [1, 5, 1] }, // smaller than 7 had no room inside its walls
+  atrium: { most: 1, w: [11, 25, 15], d: [11, 25, 15], floors: [1, 2, 1] },
+  tower: { most: 2, w: [3, 9, 5], floors: [2, 7, 3] },
+  pagoda: { most: 1, w: [5, 13, 9], floors: [3, 5, 3] },
+  castle: { most: 1, w: [14, 30, 26], d: [12, 28, 24] },
+  dome: { most: 1, w: [7, 19, 11] },
+  pyramid: { most: 1, w: [9, 29, 21] },
+  wall: { most: 1 }, torii: { most: 1 }, gate: { most: 1 }, bridge: { most: 1 }, pond: { most: 1, w: [4, 13, 7], d: [3, 11, 5] },
   fountain: { most: 1 }, garden: { most: 1 }, rock: { most: 1 }, tree: { most: 4 }, lanterns: { most: 1 }, sculpture: { most: 3 }
 };
 export const BUILDINGS = ["castle", "atrium", "house", "pagoda", "tower", "dome", "pyramid"];
@@ -249,19 +251,20 @@ const MOOSE = { type: "sculpture", what: "moose", m: "brown", shapes: [
   { n: "body", egg: [0, 9, -2, 3.5, 3.5, 6.5] }, { n: "front legs", rod: [2, 0, 2, 2, 7, 2, 1], pair: true }, { n: "back legs", rod: [2, 0, -6, 2, 7, -6, 1], pair: true },
   { n: "neck", rod: [0, 10, 3, 0, 13, 6, 2] }, { n: "head", egg: [0, 13, 8, 2, 2, 3.5] }, { n: "nose", egg: [0, 12, 11, 1.5, 1.5, 1.5], m: "dark_wood" },
   { n: "eyes", ball: [1.5, 14, 9, 0.5], m: "black", pair: true }, { n: "antlers", egg: [4, 16, 7, 3, 0.8, 2], m: "sand", pair: true }, { n: "tail", ball: [0, 10, -9, 1] }] };
-export const INSTRUCTIONS = `You plan Minecraft builds for a flat 22x22 plot with 24 blocks of air above it. A program places every block from your plan. Answer with one compact JSON object and nothing else.
+export const INSTRUCTIONS = `You plan Minecraft builds for a flat ${BUILDS.size[0]}x${BUILDS.size[2]} plot with ${BUILDS.size[1]} blocks of air above it. A program places every block from your plan. Answer with one compact JSON object and nothing else.
 {"style":S,"ground":G,"parts":[P,...],"adult":false,"refuse":false}
 S: ${STYLES.join("|")}
-G: ${GROUNDS.join("|")} (rock = a cliff under the main building)
+G: ${GROUNDS.join("|")} (rock: a cliff under it)
 P is {"type":T,...} with options:
-house {"w":7-15,"d":7-13,"floors":1-3,"roof":R,"room":"${ROOMS.join("|")}"}
-atrium {"w":11-17,"d":11-17,"roof":R} rooms around an open court with a tree
-tower {"w":3-7,"floors":2-5,"roof":R}
+house {"w":7-21,"d":7-17,"floors":1-5,"roof":R,"room":"${ROOMS.join("|")}"}
+atrium {"w":11-25,"d":11-25,"roof":R} rooms around an open court with a tree
+tower {"w":3-9,"floors":2-7,"roof":R}
 pagoda {"floors":3-5}
 castle {} walls, corner towers and a keep
 dome, pyramid, wall (around the plot), torii, gate, bridge, pond, fountain, garden, rock, lanterns
 tree {"kind":"${TREES.join("|")}"}
-sculpture {"what":"...","m":M,"shapes":[...]} everything else, drawn by you: an animal, a person, a vehicle, a thing, food, a plant, a symbol, a body part, a monument, and any building the types above cannot make (in a tree, shaped like a fruit, a boot or an animal): then all of it is one sculpture with its door and windows, not a house and a thing
+sculpture {"what":"...","m":M,"shapes":[...]} everything else, drawn by you: an animal, a person, a vehicle, a thing, food, a plant, a symbol, a body part, a monument, and a building the types above cannot make (in a tree, shaped like a fruit or a boot): then all of it is one sculpture with its door and windows
+Ordinary buildings, glass or tall ones too (villa, skyscraper), are house or tower, not sculpture.
 Any part may have "at":"${PLACES.join("|")}".
 R: ${ROOFS.join("|")}
 1 to 5 parts. The first part is what was asked for; then up to 3 small parts that suit it (trees, lanterns, a pond...).
@@ -269,7 +272,7 @@ Shapes of a sculpture, in blocks: x left to right, y up from the ground, z from 
 {"box":[x1,y1,z1,x2,y2,z2]} corner block to corner block
 {"ball":[x,y,z,r]}
 {"egg":[x,y,z,rx,ry,rz]} a ball stretched along x, y and z
-{"rod":[x1,y1,z1,x2,y2,z2,r]} a round bar from point to point, any direction
+{"rod":[x1,y1,z1,x2,y2,z2,r]} a round bar, any direction
 {"cone":[x1,y1,z1,x2,y2,z2,r1,r2]} radius r1 at the first point to r2 at the second, 0 is a tip
 {"ring":[x,y,z,R,r]} lying flat; "axis":"z" stands it up facing the viewer, "axis":"x" sideways
 {"arc":[x,y,z,R,r]} the upper half of a standing ring

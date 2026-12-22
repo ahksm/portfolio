@@ -145,5 +145,5 @@ export function createInteraction({ camera, world, touch, sight = () => camera }
     outline.visible = true;
   }
 
-  return { addTarget, addBlock, addKind, toward, blockAlong(origin, direction, reach) { ray.set(origin, direction); return blockAlong(origin, direction, reach); }, hit, showOutline, outline };
+  return { addTarget, addBlock, addKind, aim, toward, blockAlong(origin, direction, reach) { ray.set(origin, direction); return blockAlong(origin, direction, reach); }, hit, showOutline, outline };
 }

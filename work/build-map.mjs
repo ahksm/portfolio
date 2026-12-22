@@ -6,6 +6,7 @@
 //
 // Coordinates are those of the game code: from the middle of the island, y = height of the block.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { BLOCKS, FURNITURE_NAMES } from "../src/creative.js";
 
 const MC = "assets/minecraft";
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -87,6 +88,7 @@ const cells = new Map(base.blocks.map(([x, y, z, p]) => [key(x - cx, y - cy, z -
 const festive = new Map();
 const dynamic = new Map();
 const needed = new Map(); // state -> palette index
+const later = new Map(); // state -> palette index: the blocks for building by hand, which the page asks for when wanted
 const swept = new Set(); // columns where the ground is kept free of snow
 const snowed = new Set(); // columns whose roof is white all over, wherever the snow would lie in patches
 const touched = { base: new Set(), festive: new Set() }; // cells the map files have set
@@ -133,6 +135,8 @@ export const map = {
   unhang(take) { const down = banners.filter(take); for (const one of down) banners.splice(banners.indexOf(one), 1); return down; },
   // Blocks that only the code of the site uses (src/features/): the world knows them although they stand nowhere.
   need(...states) { for (const state of states) needed.set(state, paletteIndex(state)); },
+  // States the page prepares only when somebody builds by hand (src/features/creative.js): assets/imported/hand.json.
+  later(...states) { for (const state of states) later.set(state, paletteIndex(state)); },
   // A door of two halves that opens and closes; it fills the opening and its hinge is on the left or right side.
   // It stands open at first, so that a house is never locked. facing: where someone looks who walks in. Returns what places.DOORS wants.
   door(id, [x, y, z], kind, facing, hinge = "left", initial = "open") {
@@ -271,11 +275,50 @@ const keep = {}, want = (name) => { const k = strip(name); if (!models[k] && exi
 for (const { parts } of compact) for (const { model } of parts) want(model);
 for (const name of ["block/snow_height2", "block/snow_height4", "block/grass_block_snow", "block/ice"]) { addModel(name); want(name); } // src/world.js
 
+// The blocks for building by hand, apart: thousands of kinds that few use. The page loads their pictures at the start
+// (world.json: later) and this list of kinds when somebody comes to build (src/world.js extend()). Written short: the models
+// once, and for every state the parts it is made of, [model, x, y, ...], and its properties where the name does not say
+// them all; own: the models that are not in models.json; icons: the flat ones.
+const isGlassy = (name) => /^glass$|_stained_glass$|glass_pane$/.test(name); // as src/world.js draws glass
+function texturesOf(name) {
+  const chain = [];
+  for (let k = strip(name); k && models[k] && chain.length < 12; k = models[k].parent ? strip(models[k].parent) : null) chain.push(models[k]);
+  const textures = Object.assign({}, ...chain.slice().reverse().map((m) => m.textures ?? {}));
+  const resolve = (ref, n = 0) => { const path = typeof ref === "object" && ref ? ref.sprite : ref; return typeof path === "string" && path.startsWith("#") && n < 12 ? resolve(textures[path.slice(1)], n + 1) : path; };
+  const elements = chain.find((m) => m.elements)?.elements ?? [];
+  return elements.flatMap((e) => Object.values(e.faces ?? {}).map((face) => resolve(face.texture))).filter((path) => typeof path === "string" && !path.startsWith("#")).map(strip);
+}
+const hand = { models: [], states: {}, props: {}, own: {}, icons: {} }, handModels = new Map(), handTextures = new Set(), handGlass = new Set(), blank = new Set();
+for (const [state, p] of later) { // all of them, also those the map uses: the file depends on the catalogue only
+  const { name, props, parts } = palette[p];
+  hand.states[state] = parts.flatMap(({ model, x, y }) => {
+    if (!handModels.has(model)) {
+      handModels.set(model, hand.models.push(model) - 1);
+      for (let k = strip(model); k && models[k] && !keep[k] && !hand.own[k]; k = models[k].parent ? strip(models[k].parent) : null) hand.own[k] = models[k];
+      for (const path of texturesOf(model)) if (existsSync(`${MC}/textures/${path}.png`)) handTextures.add(path); // the lucky block's is drawn by the page
+    }
+    return [handModels.get(model), x, y];
+  });
+  if (JSON.stringify(props ?? {}) !== JSON.stringify(parse(state)[1])) hand.props[state] = props;
+  if (isGlassy(name)) { const path = `block/${name.replace(/_pane$/, "")}`; handTextures.add(path); handGlass.add(path); }
+  if (!parts.some(({ model }) => texturesOf(model).length) && !isGlassy(name) && !/^(water|lava|ender_chest|trapped_chest|purple_shulker_box)$/.test(name)) blank.add(name);
+}
+// Things with a flat picture of their own in the inventory, as in the game: a door, a bell, a torch. The rest is drawn from its model.
+const FLAT = { carrots: "item/carrot", potatoes: "item/potato", beetroots: "item/beetroot", wheat: "item/wheat", cocoa: "item/cocoa_beans", melon_stem: "item/melon_seeds", pumpkin_stem: "item/pumpkin_seeds", sweet_berry_bush: "item/sweet_berries", cave_vines: "item/glow_berries", redstone_wire: "item/redstone", water: "item/water_bucket", lava: "item/lava_bucket", powder_snow: "item/powder_snow_bucket", fire: "item/fire_charge", torchflower_crop: "item/torchflower_seeds", tripwire_hook: "block/tripwire_hook" };
+for (const { name } of BLOCKS) {
+  if (FURNITURE_NAMES.has(name) || !existsSync(`${MC}/blockstates/${name}.json`)) continue;
+  const flat = /^(lever|ladder|cobweb|.*torch|.*rail|.*_bars)$/.test(name) ? `block/${name}` : /glass_pane$/.test(name) ? `block/${name.replace("_pane", "")}` : `item/${name}`, path = FLAT[name] ?? flat;
+  if (existsSync(`${MC}/textures/${path}.png`)) hand.icons[name] = path;
+}
+if (blank.size) console.log(`  nothing to see of: ${[...blank].join(" ")}`);
+
 // The cloth on the walls, where there still is a wall.
 const behind = { south: [0, -1], north: [0, 1], east: [-1, 0], west: [1, 0] };
 const hanging = banners.filter(({ at: [x, y, z], facing: f, turn, wall }) => turn !== undefined || wall && !cells.has(key(x, y, z)) && cells.has(key(x + behind[f][0], y, z + behind[f][1])));
 
-writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, deeps: deeps.map(([x, y, z]) => [x + cx, y + cy, z + cz]), swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), snowed: [...snowed].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging }));
+writeFileSync("assets/imported/world.json", JSON.stringify({ bounds, center: base.center, palette: compact, blocks, festive: decorations, dynamic: changing, needs, toggles, glow, deeps: deeps.map(([x, y, z]) => [x + cx, y + cy, z + cz]), swept: [...swept].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), snowed: [...snowed].map((k) => k.split(",").map(Number)).map(([x, z]) => [x + cx, z + cz]), banners: hanging, later: { textures: [...handTextures].sort(), glass: [...handGlass].sort() } }));
 writeFileSync("assets/imported/models.json", JSON.stringify(keep));
+writeFileSync("assets/imported/hand.json", JSON.stringify(hand));
+console.log(`${later.size} kinds for building by hand, apart, with ${handTextures.size} pictures`);
 console.log(`${hanging.length} of ${banners.length} banners`);
 console.log(`${blocks.length} blocks, ${compact.length} kinds, ${Object.keys(keep).length} models, from ${bounds.lo.map((v, i) => v - base.center[i])} to ${bounds.hi.map((v, i) => v - base.center[i])}`);

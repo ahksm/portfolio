@@ -10,6 +10,8 @@ import { OwnModel, line, watchLine } from "./own.js";
 import { pictures, pages as picturePages, sweep as sweepPictures } from "./pictures.js";
 import { pages as pictureList } from "./pictures-admin.js";
 import { playlist, refresh } from "./playlist.js";
+import { Room, room } from "./room.js";
+import { pages as roomPages } from "./room-admin.js";
 import { door, pages as panel } from "./panel.js";
 export const PLAYLIST_CRON = "*/20 * * * *";
 import { pages as renames } from "./rename.js";
@@ -54,7 +56,7 @@ async function github(request, env, ctx) {
   return data ? answer(data) : Response.json({ error: "GitHub is unavailable" }, { status: 502, headers: { "Cache-Control": "no-store" } });
 }
 
-export { OwnModel };
+export { OwnModel, Room };
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -68,6 +70,7 @@ export default {
     }
     if (pathname === "/api/music" || pathname.startsWith("/api/music/")) return music(request, env, ctx);
     if (pathname === "/api/own") return line(request, env, ctx);
+    if (pathname === "/api/room") return room(request, env, ctx); // the others on the island (worker/room.js)
     if (pathname === "/api/scores") {
       return request.method === "GET" ? scores(request, env, ctx) : new Response(null, { status: 405, headers: { Allow: "GET" } });
     }
@@ -85,7 +88,7 @@ export default {
     }
     if (pathname.startsWith("/api/")) return Response.json({ error: "Not found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
     if (pathname === "/admin" || pathname === "/admin/") return door(request, env, ctx); // the owner's way in (worker/panel.js)
-    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages, ...picturePages, ...pictureList, ...panel, ...musicPages });
+    if (pathname.startsWith("/admin/")) return admin(request, env, ctx, { ...renames, ...watch, ...buildPages, ...picturePages, ...pictureList, ...panel, ...musicPages, ...roomPages });
     // The 404 page, without the year-long caching that _headers gives to /a/ and /src/.
     const page = await env.ASSETS.fetch(request);
     const headers = new Headers(page.headers);

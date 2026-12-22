@@ -418,12 +418,18 @@ export function radio(game, { link, local = (text) => text }) {
   // Tab frees the cursor for the buttons, of the panel or of the small player, without the game's menu, beside which the
   // panel would have little room. A click on the game takes the cursor back (src/main.js).
   // How to take it back is said in the panel, or over the hotbar when only the small player is there.
-  game.on?.("key", (code) => {
-    if (code !== "Tab" || game.isTouch || !document.pointerLockElement || !(shown || on)) return;
+  // While others are on the island Tab held down lists them (src/features/company.js): then only a short press frees the
+  // cursor, when the key goes up, and whoever looks at the list keeps the mouse.
+  const BRIEF = 300; // ms
+  let pressed = -Infinity;
+  function free() {
+    if (game.isTouch || !document.pointerLockElement || !(shown || on)) return;
     freed = true;
     game.releasePointer?.();
     if (!shown) game.gui?.actionBar?.(pick(TEXT.resume), true);
-  });
+  }
+  game.on?.("key", (code) => { if (code === "Tab") { if (game.multi?.count) pressed = performance.now(); else free(); } });
+  window.addEventListener("keyup", ({ code }) => { if (code === "Tab") { if (performance.now() - pressed < BRIEF) free(); pressed = -Infinity; } });
 
   // P plays and pauses, wherever the visitor is, once the player has been on or is in sight; the panel's own list scrolls with
   // the wheel while it is shown (src/main.js asks game.wheel first).

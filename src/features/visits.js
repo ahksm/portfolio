@@ -39,8 +39,9 @@ export function visits(game) {
     if (progress.lucky.length > lucky) seen.games.add("lucky");
     const data = { id, visitor, over, played, seconds: Math.round(time() / 1000), day: progress.days.length, lang: settings.lang, touch: document.body.classList.contains("touch"), from: came.replace(/^www\./, "") };
     for (const [name, values] of Object.entries(seen)) data[name] = [...values];
+    data.together = Math.max(same ? before.together ?? 0 : 0, game.multi?.met ?? 0); // the others met on the island (src/features/multi.js)
     send(data);
-    store(VISIT, { visitor, id, since: since0, here: time(), played, came, ...Object.fromEntries(Object.keys(seen).map((name) => [name, data[name]])) });
+    store(VISIT, { visitor, id, since: since0, here: time(), played, came, together: data.together, ...Object.fromEntries(Object.keys(seen).map((name) => [name, data[name]])) });
   }
 
   for (const wait of [WAIT, STAYED]) window.setTimeout(() => { if (since) tell(); }, wait + 100);

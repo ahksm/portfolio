@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
@@ -43,6 +44,47 @@ async function made(path) {
   return simpleFiles({ font: "/assets/minecraft/font/minecraft.woff2", face, tex, picture, island, resume: "/assets/portfolio/resume.pdf", hero })[path];
 }
 
+// The island's room (worker/room.js) for `npm start`: the same class, with the sockets of the ws package in place of a
+// Durable Object's. The name others see comes from the page's own cookie, as there is no database here; ROOM=off turns it off.
+let local = null;
+async function localRoom() {
+  if (local) return local;
+  const [{ Room }, { WebSocketServer }, { shown, wrong }] = await Promise.all([import("./worker/room.js"), import("ws"), import("./worker/players.js")]);
+  const sockets = new Set(), pinged = new WeakMap();
+  const now = () => Math.round(performance.timeOrigin + performance.now()); // the clock on the wall of a virtual machine jumps back now and then, and the times of a round with it
+  let alarm = 0;
+  const room = new Room({
+    acceptWebSocket: (socket) => sockets.add(socket), getWebSockets: () => [...sockets], setWebSocketAutoResponse() {},
+    getWebSocketAutoResponseTimestamp: (socket) => pinged.get(socket) ?? null,
+    storage: { get: async () => undefined, put: async () => {}, setAlarm: async (at) => { clearTimeout(alarm); alarm = setTimeout(() => room.alarm(), at - now()); } }
+  }, {}, { now });
+  local = { room, sockets, pinged, shown, wrong, server: new WebSocketServer({ noServer: true, maxPayload: 4096 }) };
+  return local;
+}
+async function upgrade(request, socket, head) {
+  const url = new URL(request.url || "/", `http://${request.headers.host}`);
+  const refuse = (status) => { socket.end(`HTTP/1.1 ${status} No\r\nConnection: close\r\n\r\n`); };
+  if (url.pathname !== "/api/room") return refuse(404);
+  if (request.headers.origin !== `http://${request.headers.host}`) return refuse(403);
+  if (process.env.ROOM === "off") return refuse(503);
+  const { room, sockets, pinged, shown, wrong, server } = await localRoom();
+  const name = decodeURIComponent(/(?:^|;\s*)voxelName=([^;]*)/.exec(request.headers.cookie ?? "")?.[1] ?? "");
+  const id = createHash("sha256").update(name).digest("hex");
+  const [nick, mask] = name && !wrong(name) ? shown({ id, name, rated: null }) : [null, null];
+  server.handleUpgrade(request, socket, head, (ws) => {
+    let kept = null;
+    const one = { send: (text) => ws.send(text), close: (code, reason) => ws.close(code, reason), serializeAttachment: (value) => { kept = value; }, deserializeAttachment: () => kept, get readyState() { return ws.readyState; } };
+    ws.on("message", (data, binary) => {
+      const text = binary ? data : data.toString();
+      if (text === "ping") { pinged.set(one, new Date(performance.timeOrigin + performance.now())); ws.send("pong"); return; } // as the runtime answers without waking the room
+      room.webSocketMessage(one, text);
+    });
+    ws.on("close", (code) => { sockets.delete(one); room.webSocketClose(one, code); });
+    ws.on("error", () => room.webSocketError(one));
+    room.join(one, { nick, mask, who: name ? id.slice(0, 16) : null });
+  });
+}
+
 createServer((request, response) => {
   const url = new URL(request.url || "/", `http://${request.headers.host}`);
   if (/^\/(en\/)?simple$/.test(url.pathname)) { response.writeHead(308, { Location: `${url.pathname}/` }); response.end(); return; }
@@ -78,6 +120,6 @@ createServer((request, response) => {
   response.setHeader("Pragma", "no-cache");
   response.setHeader("Expires", "0");
   createReadStream(filePath).pipe(response);
-}).listen(port, () => {
+}).on("upgrade", (request, socket, head) => { upgrade(request, socket, head).catch((error) => { console.error(error); socket.destroy(); }); }).listen(port, () => {
   console.log(`Voxel portfolio running at http://localhost:${port}`);
 });

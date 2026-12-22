@@ -2,11 +2,12 @@
 
 Does what work/import-minecraft-assets.ps1 does, without a local game install:
 the jar comes from Mojang's own download server. 1.21.10 is the version the
-world models in assets/imported/models.json were exported from.
+world models in assets/imported/models.json were exported from. What came into the
+game since then is added from a later jar (LATER).
 
 Usage: python -I work/fetch-minecraft-assets.py [version]
 """
-import hashlib, io, json, sys, urllib.request, zipfile
+import hashlib, io, json, re, sys, urllib.request, zipfile
 from pathlib import Path
 
 VERSION = sys.argv[1] if len(sys.argv) > 1 else "1.21.10"
@@ -16,6 +17,10 @@ KEEP = ("textures/block/", "textures/item/", "textures/gui/", "textures/font/", 
         "textures/entity/banner/", "textures/entity/banner_base", "models/block/", "blockstates/",
         "font/include/", "textures/particle/", "textures/entity/chest/ender.png", "textures/entity/chest/normal.png", "textures/entity/chest/christmas.png", "textures/entity/minecart.png",
         "textures/entity/shulker/shulker_purple.png",
+        # What the game draws as creatures, for the blocks one builds with on the plot (work/bundle-made.mjs).
+        "textures/entity/chest/", "textures/entity/shulker/shulker", "textures/entity/skeleton/skeleton.png", "textures/entity/skeleton/wither_skeleton.png",
+        "textures/entity/zombie/zombie.png", "textures/entity/piglin/piglin.png", "textures/entity/enderdragon/dragon.png", "textures/entity/decorated_pot/decorated_pot",
+        "textures/entity/conduit/base.png", "textures/entity/bell/", "textures/entity/copper_golem/", "textures/entity/enchanting_table_book.png", "textures/entity/armorstand/", "textures/entity/end_crystal/end_crystal.png", "textures/entity/shield_base_nopattern.png",
         *(f"textures/mob_effect/{name}.png" for name in ("speed", "jump_boost", "slow_falling", "night_vision", "glowing")),
         # Creatures, for work/bundle-entities.mjs.
         "textures/misc/shadow.png", "textures/misc/powder_snow_outline.png", "textures/entity/cat/", "textures/entity/wolf/", "textures/entity/villager/", "textures/entity/parrot/",
@@ -33,12 +38,16 @@ def checked(url, sha1):
         sys.exit(f"{url} failed its checksum")
     return data
 
-def unpack(archive, prefix, keep, out):
+def names(archive):
+    with zipfile.ZipFile(io.BytesIO(archive)) as z:
+        return set(z.namelist())
+
+def unpack(archive, prefix, keep, out, leave=lambda rel: False):
     files = 0
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         for name in z.namelist():
             rel = name.removeprefix(prefix)
-            if (prefix and rel == name) or not rel.startswith(keep) or ".." in rel or name.endswith("/"):
+            if (prefix and rel == name) or not rel.startswith(keep) or ".." in rel or name.endswith("/") or leave(rel):
                 continue
             target = out / rel
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -49,7 +58,19 @@ def unpack(archive, prefix, keep, out):
 versions = {v["id"]: v["url"] for v in json.loads(get(MANIFEST))["versions"]}
 version = json.loads(get(versions[VERSION]))
 client = version["downloads"]["client"]
-count = unpack(checked(client["url"], client["sha1"]), "assets/minecraft/", KEEP, OUT)
+jar = checked(client["url"], client["sha1"])
+count = unpack(jar, "assets/minecraft/", KEEP, OUT)
+
+# The game goes on, the island keeps its look: from 26.3 come only the files that 1.21.10 does not have, for building on
+# the plot (poplar, cinnabar, sulfur, stairs of wool), pinned by the checksum of the jar, which is its address too. What
+# is taken from it all the same: how a thing is held and shown in a slot (items/, models/item/, which nothing else here
+# uses), and the states of beds and signs, which 1.21.10 draws as creatures and 26.3 as blocks.
+LATER = "e877b6a07acd633fb3bb475002175cec036e7b87"
+older = {name.removeprefix("assets/minecraft/") for name in names(jar)}
+said = re.compile(r"(items|models/item)/|blockstates/\w+_(bed|sign)\.json$")
+count += unpack(checked(f"https://piston-data.mojang.com/v1/objects/{LATER}/client.jar", LATER), "assets/minecraft/",
+                ("textures/block/", "textures/item/", "textures/entity/cushion/", "models/block/", "models/item/", "items/", "blockstates/"), OUT,
+                lambda rel: (rel in older and not said.match(rel)) or rel.endswith(".mcmeta"))
 
 # The old Steve, whom the shrine of Herobrine paints (work/bundle-entities.mjs): the game still ships its old
 # textures as a resource pack, "Programmer Art".

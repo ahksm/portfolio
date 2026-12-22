@@ -437,7 +437,7 @@ export const REGIONS = [
   { id: "spawn", from: [-5, 51, -2], to: [7, 60, 10], name: { en: "in the pavilion where visitors arrive", ru: "в павильоне, где появляются посетители" } },
   { id: "parkour", from: [-28, 53, 14], to: [-21, 58, 20], name: { en: "at the start of the parkour", ru: "на старте паркура" } },
   { id: "course", from: [-48, 56, -16], to: [-8, 82, 34], name: { en: "up on the parkour course", ru: "наверху, на трассе паркура" } },
-  { id: "builds", from: [24, 30, -62], to: [48, 72, -36], name: { en: "on the plot of the AI builder, off the north-east edge of the winter square", ru: "на площадке ИИ-строителя, у северо-восточного края зимней площади" } },
+  { id: "builds", from: [24, 30, -74], to: [60, 80, -36], name: { en: "on the plot of the AI builder, off the north-east edge of the winter square", ru: "на площадке ИИ-строителя, у северо-восточного края зимней площади" } },
   { id: "square", from: [-10, 47, -33], to: [24, 64, -11], name: { en: "on the winter square with the New Year tree", ru: "на зимней площади с ёлкой" } },
   { id: "north", from: [-14, 47, -70], to: [24, 70, -34], name: { en: "in the northern quarter (anime club, igloo, snowball range)", ru: "в северном квартале (аниме-клуб, иглу, снежный тир)" } },
   { id: "plaza", from: [-18, 47, -10], to: [18, 62, 16], name: { en: "on the plaza in the middle of the island, among the houses of the projects", ru: "на площади в центре острова, среди домов проектов" } }
@@ -482,7 +482,9 @@ export const PICTURES = {
 // The plot of the AI builder (src/features/builder.js, work/map/93-builds.mjs) over the void north-east of the winter square:
 // corner: its north-west block at floor level, size: x, height of the air over the floor, z; the lectern where one asks for
 // a build; the board of the gallery (middle of its face, facing west); where one stands to watch.
+// It grew from 22 by 22 to 34 by 34 and 32 high, to the north and the east, over the void: the south side, the lectern and
+// the board stay where they were.
 export const BUILDS = {
-  corner: [27, 48, -62], size: [22, 24, 22], lectern: [26, 49, -40],
-  board: { at: [35.49, 50, -38.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 48.5, -38], yaw: 218, pitch: -10 }
+  corner: [27, 48, -74], size: [34, 32, 34], lectern: [26, 49, -40],
+  board: { at: [35.49, 50, -37.5], yaw: 90, width: 4, height: 3 }, view: { feet: [27, 48.5, -38], yaw: 218, pitch: -10 }
 };

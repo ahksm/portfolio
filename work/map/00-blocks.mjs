@@ -1,6 +1,8 @@
 // Things the game has no block model for: lights on the tree, wreaths, icicles, presents, screens,
 // beds and the bell (the game draws the last ones as entities). All of them use the game's textures.
 // A model faces south (towards +z); [facing=...] turns it.
+import { COLOURS } from "../../src/creative.js";
+
 const SIDES = ["down", "up", "north", "south", "west", "east"];
 const box = (from, to, texture, more = {}) => ({ from, to, faces: Object.fromEntries(SIDES.map((side) => [side, { texture, ...more }])) });
 
@@ -45,7 +47,7 @@ export default function things(map) {
   screen("site", "white_concrete", [[2, 12.5, 12, 1.5, "b"], [3, 8, 5, 3.5, "c"], [9, 10, 4, 1, "e"], [9, 8, 4, 1, "e"], [3, 6, 10, 1, "e"]]);
   screen("table", "white_concrete", [[2, 12.5, 12, 1.5, "h"], [3, 10.5, 10, 0.6, "e"], [3, 9, 10, 0.6, "e"], [3, 7.5, 10, 0.6, "e"], [3, 6, 10, 0.6, "e"], [6, 5.5, 0.6, 7, "e"], [10, 5.5, 0.6, 7, "e"]]);
   map.define("cup", { textures: { cup: "block/white_concrete", coffee: "block/brown_concrete", sleeve: "block/stripped_jungle_log" }, elements: [box([6, 0, 6], [10, 5, 10], "#cup"), box([5.9, 1.5, 5.9], [10.1, 3.5, 10.1], "#sleeve"), box([6.5, 5, 6.5], [9.5, 5.1, 9.5], "#coffee")] });
-  for (const colour of ["red", "white", "pink", "green", "blue"]) {
+  for (const colour of COLOURS) {
     const textures = { wool: `block/${colour}_wool`, pillow: "block/white_wool", wood: "block/oak_planks" };
     map.define(`bed_${colour}_foot`, { textures, elements: [box([0, 3, 0], [16, 9, 16], "#wool"), box([0, 0, 13], [3, 3, 16], "#wood"), box([13, 0, 13], [16, 3, 16], "#wood")] });
     map.define(`bed_${colour}_head`, { textures, elements: [box([0, 3, 0], [16, 9, 16], "#wool"), box([1, 9, 1], [15, 10, 8], "#pillow"), box([0, 0, 0], [3, 3, 3], "#wood"), box([13, 0, 0], [16, 3, 3], "#wood")] });

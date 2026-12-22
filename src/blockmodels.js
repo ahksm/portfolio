@@ -363,5 +363,6 @@ export function createModelBaker(THREE) {
     return resolve(name);
   }
 
-  return { bake, bakeCube, getTexture, ingest, model };
+  // The same at once, once the bundle is there: for kinds of blocks asked for one by one later (src/world.js, extend()).
+  return { bake, bakeCube, getTexture, ingest, model, modelNow: resolve };
 }

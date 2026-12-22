@@ -7,7 +7,7 @@ import { tooltip } from "./tooltip.js";
 import { onTap } from "./touch.js";
 import { t, pick, SPLASHES } from "./lang.js";
 import { PRESENTS } from "./places.js";
-import { simplePage, chose, lastChoice } from "./simple-view.js";
+import { simplePage, chose } from "./simple-view.js";
 import { ADVANCEMENTS, HINTS, progress, earn, mark } from "./progress.js";
 
 const texture = (name) => `url(./assets/minecraft/textures/${name.includes("/") ? name : `item/${name}`}.png)`;
@@ -21,12 +21,15 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-// A label that is wider than its button slides to and fro, as in the game.
+// A label that is wider than its button slides to and fro, as in the game; one that lacks only a little is set a bit smaller.
 function scrollLabels(root) {
   for (const button of root.querySelectorAll(".button:not(.icon-button)")) {
     button.querySelector(".sliding")?.replaceWith(button.textContent);
-    const over = (textWidth(button.textContent) - 1) * guiPixel() - button.clientWidth;
+    button.style.fontSize = "";
+    const wide = (textWidth(button.textContent) - 1) * guiPixel(), over = wide - button.clientWidth;
     if (button.children.length || over < 1) continue;
+    const fit = (button.clientWidth - guiPixel() * 2) / wide;
+    if (fit > 0.86) { button.style.fontSize = px((8 * fit).toFixed(2)); continue; }
     const text = el("span", { className: "sliding", textContent: button.textContent });
     text.style.setProperty("--over", `${-over}px`);
     text.style.animationDuration = `${Math.max(3, over / guiPixel() / 2)}s`;
@@ -98,6 +101,16 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   // ---------- Screens ----------
 
+  // A pause menu taller than the window (a row more for a game) closes up as in low windows, where the buttons are as low
+  // as their rows ask for (styles.css).
+  function fitMenu() {
+    menu.classList.remove("tight");
+    const grid = menu.querySelector(".pause-menu");
+    if (!grid) return;
+    grid.style.setProperty("--rows", grid.querySelectorAll(".wide").length + Math.ceil(grid.querySelectorAll(".half").length / 2));
+    if (grid.scrollHeight > grid.clientHeight + 1 || grid.getBoundingClientRect().bottom > window.innerHeight) menu.classList.add("tight");
+  }
+
   function show(name) {
     leaving?.(); leaving = null;
     screen = name;
@@ -112,10 +125,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     menu.replaceChildren(...(SCREENS[name]?.() ?? []));
     document.body.classList.toggle("in-menu", !menu.hidden);
     scrollLabels(menu);
-    // A pause menu taller than the window (a row more for a game or for the simple mode) closes up as in low windows.
-    menu.classList.remove("tight");
-    const grid = menu.querySelector(".pause-menu");
-    if (grid && (grid.scrollHeight > grid.clientHeight + 1 || grid.getBoundingClientRect().bottom > window.innerHeight)) menu.classList.add("tight");
+    fitMenu();
     $("#toasts").hidden = name !== null; // they would cover the buttons
     if (!name) nextToast();
     if (!menu.hidden) {
@@ -163,23 +173,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   const resume = (className) => button(t("menu.resume"), () => openLink(portfolio.resume), { className });
   // The simple view: the portfolio as a plain page in the game's language (src/simple-view.js), in this tab.
   const leave = () => { click(); chose("simple"); linkOpened(simplePage()); };
-  const simple = (className) => el("a", { className: `button ${className}`, href: simplePage(), textContent: t("title.simple"), onclick: leave });
   const heading = (text) => el("h2", { className: "menu-title", textContent: text });
   const listBox = (props, ...rows) => el("div", { className: "menu-list" }, el("div", { className: "scroll", ...props }, ...rows));
   const footer = (...children) => el("div", { className: "menu-footer" }, ...children);
   const done = () => button(t("gui.done"), back, { className: "wide" });
-
-  // The music on and off in one tap; how loud it is stays in the options.
-  let volume = settings.music || 0.5;
-  function musicButton() {
-    const label = () => `${t("options.music")}: ${t(settings.music > 0 ? "options.on" : "options.off")}`;
-    const node = button(label(), () => {
-      if (settings.music > 0) volume = settings.music;
-      setSetting("music", settings.music > 0 ? 0 : volume);
-      node.textContent = label();
-    }, { className: "half" });
-    return node;
-  }
 
   // A button that steps a setting through its values.
   function cycle(key, values, label, className = "") {
@@ -189,7 +186,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     }, { className });
     return node;
   }
-  const allayButton = (className) => cycle("allay", ["on", "off"], (v) => `${t("options.allay")}: ${t(`options.${v}`)}`, className);
+  const allayButton = () => cycle("allay", ["on", "off"], (v) => `${t("options.allay")}: ${t(`options.${v}`)}`);
   // What visitors made for adults (src/adult.js): switched on only through the question, switched off at once.
   let adultThen = null;
   function askAdult(then) { adultThen = then; open("adult"); }
@@ -198,7 +195,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     const node = button(label(), () => { if (adult()) { setAdult(false); node.textContent = label(); } else askAdult(null); });
     return node;
   }
-  const snowButton = (className) => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`, className);
+  const snowButton = () => cycle("snow", ["light", "heavy", "off"], (v) => `${t("options.snow")}: ${t(v === "off" ? "options.off" : `options.snow.${v}`)}`);
 
   // A phone is put into full screen by the first touch, where that is possible at all.
   let fullNode = null;
@@ -234,17 +231,13 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
         el("h2", { textContent: t("menu.game") }),
         button(t("menu.returnToGame"), play, { className: "wide" }),
         ...extras().map(([label, run]) => button(label, () => { play(); run(); }, { className: "wide" })),
+        // Row for row the game's. Where it asks for feedback and for bugs, the projects and the résumé.
         opens("advancements", t("gui.advancements"), "half"),
-        opens("records", t("gui.records"), "half"),
         opens("stats", t("gui.stats"), "half"),
         opens("servers", t("menu.projects"), "half"),
         resume("half"),
         opens("options", t("menu.options"), "half"),
-        simple("wide"),
         opens("contact", t("menu.offers"), "half"), // where the game has "Open to LAN"
-        musicButton(),
-        snowButton("half"),
-        allayButton("half"),
         button(t("menu.returnToMenu"), toTitle, { className: "wide" }))
     ],
 
@@ -343,7 +336,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       return [
         heading(t("gui.stats")),
         listBox({}, ...Object.entries(values).map(([key, value]) => row("stat", t(`stat.${key}`), el("span", { textContent: value })))),
-        footer(done())
+        footer(opens("records", t("gui.records"), "half"), button(t("gui.done"), back, { className: "half" }))
       ];
     },
 
@@ -717,20 +710,15 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
 
   const playButton = $("#play-button");
   playButton.onclick = () => { click(); chose("game"); play(); };
-  // The two answers to the first question; the one taken last time comes first, the other is still a tap away. Moved in
-  // the page rather than by CSS, so that Tab goes in the order one sees.
-  if (lastChoice() === "simple") $("#title-choice").prepend($("#simple-button").parentNode);
   function worldState(text) {
     playButton.dataset.t = text;
     playButton.textContent = t(text);
     playButton.disabled = false;
   }
   $("#lang-button").onclick = () => { click(); setSetting("lang", settings.lang === "en" ? "ru" : "en"); };
-  $("#resume-button").href = portfolio.resume;
-  $("#resume-button").onclick = () => { click(); linkOpened(portfolio.resume); };
   $("#quit-button").onclick = () => { click(); open("quit"); };
   $("#simple-button").onclick = leave;
-  // What the play and the simple button give is written under them; the list of projects says it when pointed at.
+  // The list of projects says what it is when pointed at.
   {
     const node = title.querySelector('[data-screen="servers"]'), say = (text) => { $("#title-about").textContent = text; };
     node.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") say(t("title.servers")); });
@@ -762,7 +750,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
   // A phone that is turned: what has been measured for the old width is laid out again.
   let width = window.innerWidth;
   window.addEventListener("resize", () => {
-    if (window.innerWidth === width) return;
+    if (window.innerWidth === width) { fitMenu(); return; } // only the bars of the browser came or went
     width = window.innerWidth;
     if (!SCREENS[screen]) { scrollLabels(title); return; }
     const at = menu.querySelector(".scroll")?.scrollTop ?? 0;
@@ -790,7 +778,7 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
     buildHotbar, refreshHotbar, selectSlot, card, hideCard,
     get toasts() { return shown.filter(Boolean).length + waiting.length; },
     get cardShown() { return cardNode.classList.contains("visible"); },
-    worldReady() { worldState("title.play"); },
+    worldReady() { worldState("menu.singleplayer"); },
     worldFailed() {
       worldState("title.failed");
       document.body.classList.add("no-world");

@@ -186,6 +186,15 @@ async function stages(browser, site) {
     await page.waitForFunction(() => document.querySelector(".st-sheet:not([hidden]) h2")?.textContent === "Genesis", null).catch(() => fail("the stage", "a link to a project does not open its sheet after the loader"));
     await context.close();
   }
+  { // Less motion, and the stage chosen all the same: nothing moves by itself there, but it may not come to rest half built.
+    const { page, context, up } = await open("/simple/?stage", { width: 1024, height: 700, reducedMotion: "reduce" });
+    await page.click(".to-stage"); if (!await up()) fail("the calm stage", "did not come up");
+    await page.waitForFunction(() => { // every card and every house of the first section, whole
+      const parts = []; window.stage?.stage.world.traverse(({ material }) => { const { uGone, uShow } = material?.uniforms ?? {}; if (uGone || uShow) parts.push(uGone ? uGone.value <= 0.01 : uShow.value >= 0.99); });
+      return parts.length > 15 && parts.every(Boolean);
+    }, null).catch(() => fail("the calm stage", "it rests before its cards and houses are there"));
+    await context.close();
+  }
   // Addresses, keys, the sheet of a project, the way to the list and back.
   const { page, context, errors, up } = await open("/simple/#genesis", { width: 1024, height: 700 });
   const at = () => page.evaluate(() => ({ hash: location.hash, sheet: document.querySelector(".st-sheet:not([hidden]) h2")?.textContent ?? null, section: document.querySelector("#stage").dataset.section, focus: document.activeElement?.className ?? "" }));

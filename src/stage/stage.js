@@ -26,7 +26,7 @@
 //     dispose()
 // What it gets, `stage`: camera, input.turn as turn, view, palette (the colours of this moment), data
 // and say (the page's own words), figure, phone, calm, first, hover, open(slug), go(id), ratio (pixels of the screen for one of
-// the window), family (the face of the page), zero (0 or 1: which world), shatter(tint): he bursts and comes back,
+// the window), family (the face of the page), zero (0 or 1: which world), arrived(): something loaded has to be drawn, shatter(tint): he bursts and comes back,
 // chip(pointer, tint, count): splinters fly from where he was hit.
 import * as THREE from "three";
 import { makeAddress } from "./address.js";
@@ -71,7 +71,8 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
   const stage = {
     scene, world, camera, renderer, figure, data, say, lang, calm, phone, first: true, hover: null, view: viewOf(innerWidth, innerHeight), palette: live,
     get turn() { return input.turn; }, get input() { return input; }, get ratio() { return sharp; }, get family() { return getComputedStyle(root).fontFamily; },
-    open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), shatter: (tint) => shatter(tint), chip: (at, tint, count) => splinters(at, tint, count), get zero() { return zeroAim; }
+    open: (slug, thing) => openProject(slug, { thing }), go: (id) => go(id), shatter: (tint) => shatter(tint), chip: (at, tint, count) => splinters(at, tint, count), get zero() { return zeroAim; },
+    arrived: () => { if (!sheet.open) wake(2.5); }
   };
   let section = null, made = null, leaving = [], zeroAim = 0, zero = 0, time = 0, over = false, peek = 0, peekAim = 0;
   const built = new Map(); // id -> { module, made }
@@ -160,13 +161,13 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.2 });
     made.enter();
     setTimeout(() => { if (turn === going) { root.dataset.words = "in"; words.size(); } }, calm ? 0 : 420);
-    wake();
+    wake(2.5);
   }
   function weightless() {
     zeroAim = zeroAim ? 0 : 1;
     words.weightless(Boolean(zeroAim)); turnColours(); dress();
     figure.change(zeroAim ? section.zeroLook : section.look, { seconds: calm ? 0 : 1.1 });
-    wake();
+    wake(2.5);
   }
 
   // ---------- Projects ----------
@@ -180,7 +181,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     for (const node of root.children) if (!node.matches(".st-sheet, .st-veil")) node.inert = true;
   }
   function openProject(slug) { pushed = true; address.write(slug); const row = made?.place(slug) ?? -1; showProject(slug, document.activeElement?.closest?.(".st-items") ? document.activeElement : row >= 0 && !words.more.offsetParent ? words.row(row) : null); }
-  function hideSheet() { if (!sheet.open) return; const row = document.activeElement?.closest?.(".st-sheet") && !words.more.offsetParent ? words.row(data.projects.findIndex(({ slug }) => slug === sheet.open)) : null; for (const node of root.children) node.inert = false; sheet.hide(); root.classList.remove("sheet"); pushed = false; row?.focus({ preventScroll: true }); wake(); }
+  function hideSheet() { if (!sheet.open) return; const row = document.activeElement?.closest?.(".st-sheet") && !words.more.offsetParent ? words.row(data.projects.findIndex(({ slug }) => slug === sheet.open)) : null; for (const node of root.children) node.inert = false; sheet.hide(); root.classList.remove("sheet"); pushed = false; row?.focus({ preventScroll: true }); wake(2); }
   function closeSheet(quiet) { if (!sheet.open) return; const back = pushed; hideSheet(); if (quiet) return; if (back) history.back(); else address.write("projects", { instead: true }); }
 
   // ---------- The pointer ----------
@@ -285,9 +286,11 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     else if (middle < 0.021 && level) set(level - 1);
   }
 
-  let running = false, resting = false, last = 0, skip = false, burst = null, opening = 1;
+  let running = false, resting = false, held = 0, last = 0, skip = false, burst = null, opening = 1;
   const times = [];
-  const wake = () => { resting = false; if (!running && !document.hidden && !root.hidden) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
+  // seconds: something is on its way (a new world, a picture that has just come), so no rest before that much has been drawn;
+  // counted in frames, not by the clock, or a slow machine would come to rest half way.
+  const wake = (seconds = 1) => { resting = false; held = Math.max(held, seconds); if (!running && !document.hidden && !root.hidden) { running = true; last = performance.now(); requestAnimationFrame(loop); } };
   // Ice shows what is behind him: that is drawn first, small, without him and without the words before him.
   function behind(target) {
     const back = post.behind(Math.round(target.width / 2), Math.round(target.height / 2), target), { uBehind, uScreen } = figure.uniforms;
@@ -352,9 +355,9 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     // Nothing has been touched for a while: every second frame is enough for a slow sway.
     const still = input.idle > 6000 && !burst && !shards.length && !peekAim && !over && Math.abs(input.turn.speed) < 0.12;
     skip = still && !skip; if (skip) return;
-    if (calm && input.idle > 1500 && !burst && !shards.length && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
+    if (calm && input.idle > 1500 && held <= 0 && !burst && !shards.length && mixed >= 1) resting = true; // nothing moves by itself for whoever asked for that
     const dt = (now - last) / 1000; last = now;
-    if (dt > 0.0001) frame(Math.min(dt, 0.05));
+    if (dt > 0.0001) { const step = Math.min(dt, 0.05); held -= step; frame(step); }
     if (!still && !stage.first && dt < 0.5) { times.push(dt); if (times.length >= 60) { judge(times.sort((a, b) => a - b)[30], now); times.length = 0; } } else times.length = 0;
   }
   const hidden = () => { if (!document.hidden) wake(); };
@@ -388,12 +391,12 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
       const speak = () => { if (post.uniforms.uOpen.value < 1) setTimeout(speak, 60); else if (turn === going || section.id === id) root.dataset.words = "in"; };
       setTimeout(speak, calm ? 0 : 350);
       setTimeout(() => { stage.first = false; }, 5000); // by then the houses are there too
-      wake();
+      wake(2.5);
       // The sheet of an address waits for the field too, and does not come after somebody who has gone elsewhere already.
       const unfold = () => { if (post.uniforms.uOpen.value < 1) setTimeout(unfold, 60); else if (address.read().project === start.project && !sheet.open) showProject(start.project); };
       if (start.project) setTimeout(unfold, calm ? 0 : 1000);
     },
-    show(yes) { root.hidden = !yes; if (yes) { size(); dress(); wake(); } else { hideSheet(); running = false; for (const [node, was] of bars) node.content = was; } },
+    show(yes) { root.hidden = !yes; if (yes) { size(); dress(); wake(2.5); } else { hideSheet(); running = false; for (const [node, was] of bars) node.content = was; } },
     follow: () => { const to = address.read(); if (to.page) return false; if (to.section !== section.id) go(to.section, { write: false }); if (to.project) showProject(to.project); return true; },
     info: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio, level, programs: renderer.info.programs.length, textures: renderer.info.memory.textures }),
     // For choosing colours by eye: other colours for this section, by day and without weight.

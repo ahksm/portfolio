@@ -58,6 +58,7 @@ export default {
         const one = helix.add({ mesh, at: i * 0.7, up: [0.1, -0.22, 0.26, -0.05, 0.18, -0.28][i % 6], out: (i % 3) * 0.16 - 0.1, name, scale: size, base: size, spin: 0.34 + (i % 4) * 0.09, flat: true, born: 0, ring: 0 });
         mesh.userData.thing = one; mesh.material.uniforms.uGone.value = 1; one.glow = new THREE.Color(THROWS[name]); things.push(one);
       });
+      stage.arrived();
     }).catch((error) => console.warn(error.message));
 
     // Amethyst: two soft notes, the way the crystal of the game sounds. Only when somebody touches it.

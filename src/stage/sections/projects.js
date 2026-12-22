@@ -19,7 +19,7 @@ export default {
     const cards = data.projects.map((project, i) => {
       const card = makeCard(sheet, stage.phone ? project.small : project.card, { aniso: stage.phone ? 2 : 8 });
       const one = helix.add({ mesh: card.mesh, at: i, up: bump[i % bump.length], card, project, kind: "card", scale: view.cardScale });
-      card.mesh.userData.thing = one;
+      card.mesh.userData.thing = one; card.loaded.then(() => stage.arrived());
       return one;
     });
     let shown = 0, target = 0, houses = false, gone = false;
@@ -36,7 +36,7 @@ export default {
           if (gone) return;
           const size = view.house / Math.max(1, mesh.userData.radius * 1.25);
           const one = helix.add({ mesh, at: i + 0.5, up: bump[i % bump.length] * 0.5 - 0.02, out: -0.12, project, kind: "house", scale: size, spin: 0.22, flat: true, born: 0 });
-          mesh.userData.thing = one; mesh.material.uniforms.uGone.value = 1;
+          mesh.userData.thing = one; mesh.material.uniforms.uGone.value = 1; stage.arrived();
         } catch (error) { console.warn(error.message); return; } // the cards alone are enough
         await new Promise((done) => { setTimeout(done, 60); });
       }

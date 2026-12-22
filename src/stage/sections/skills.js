@@ -51,7 +51,7 @@ export default {
     const things = { ores: [], items: [] };
     function add(mesh, kind, skill, at, up) {
       const size = (kind === "ore" ? 0.86 : 0.78) * view.house, one = helix.add({ mesh, at, up, out: kind === "ore" ? -0.1 : -0.02, kind, skill, scale: size, base: size, spin: kind === "ore" ? 0.3 : 0.42, flat: true, born: 0, name: mesh.userData.name[lang], stands: mesh.userData.stands?.[lang] });
-      mesh.userData.thing = one; mesh.material.uniforms.uGone.value = 1; things[kind === "ore" ? "ores" : "items"].push(one);
+      mesh.userData.thing = one; mesh.material.uniforms.uGone.value = 1; stage.arrived(); things[kind === "ore" ? "ores" : "items"].push(one);
     }
     const ores = loadOres().then((all) => all.forEach((mesh, i) => add(mesh, "ore", i, i, RISE[i])));
     ores.then(() => loadItems(Object.keys(ITEMS).filter((name) => ITEMS[name].skill !== null))).then((all) => {

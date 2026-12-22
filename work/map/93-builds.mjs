@@ -17,7 +17,7 @@ export default function builds(map) {
   const land = new Map(); // "x,z" -> steps to the edge
   const add = (x, z) => land.set(`${x},${z}`, 0);
   for (let x = x0; x <= x1; x += 1) for (let z = z0; z <= z1; z += 1) add(x, z);
-  for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z)) add(x, z);
+  for (let x = apron.x0; x <= apron.x1; x += 1) for (let z = apron.z0; z <= apron.z1; z += 1) if (!map.name(x, y, z) || !map.name(x, y - 1, z)) add(x, z); // the way to the plot (89-ways.mjs) lies there already and needs rock under it
   const { at: [bx, by, bz], width, height } = BUILDS.board, wx = Math.round(bx + 0.51), za = Math.round(bz - width / 2 + 0.5), zb = za + width - 1, ya = Math.round(by - height / 2 + 0.5);
   if (za - 1 <= z1) throw new Error("the board stands on the plot"); // its posts could not be built over, nor cleared
   for (const z of [za - 1, zb + 1]) if (!map.name(wx, y, z)) add(wx, z);

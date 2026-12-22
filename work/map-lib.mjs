@@ -11,6 +11,12 @@ export function chance(x, y = 0, z = 0, salt = 0) {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+// A soft field of the same "random" numbers, 0..1: neighbours are alike, patches come about `size` blocks wide.
+export function field(x, z, size = 4, salt = 0) {
+  const fx = x / size, fz = z / size, ix = Math.floor(fx), iz = Math.floor(fz), ease = (t) => t * t * (3 - 2 * t), u = ease(fx - ix), v = ease(fz - iz);
+  const mix = (a, b, t) => a + (b - a) * t;
+  return mix(mix(chance(ix, 0, iz, salt), chance(ix + 1, 0, iz, salt), u), mix(chance(ix, 0, iz + 1, salt), chance(ix + 1, 0, iz + 1, salt), u), v);
+}
 // blend({ stone: 5, andesite: 2 }) -> a state for a place, mixed by weight.
 export function blend(weights, salt = 0) {
   const list = Object.entries(weights), sum = list.reduce((s, [, w]) => s + w, 0);

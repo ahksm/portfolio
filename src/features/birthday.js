@@ -17,9 +17,9 @@ const TEXT = {
 };
 const [OX, , OZ] = OWNER.feet, Y = 50;
 const CAKE = [OX + 2, Y, OZ];
-const GIFTS = [[[OX + 3, Y, OZ - 1], "gift_gold"], [[OX + 2, Y, OZ - 1], "gift_blue"]];
+const GIFTS = [[[OX + 3, Y, OZ + 1], "gift_gold"], [[OX + 2, Y, OZ + 1], "gift_blue"]]; // a way is behind him
 // [x, y of the hand, z], colour, when it is in its sway
-const BALLOONS = [[[OX + 3.1, Y + 0.6, OZ - 0.8], [1, 0.2, 0.25], 0], [[OX + 2.7, Y + 0.9, OZ - 1.1], [1, 0.78, 0.15], 2], [[OX + 3.4, Y + 1, OZ - 1.2], [0.25, 0.6, 1], 4]];
+const BALLOONS = [[[OX + 3.1, Y + 0.6, OZ + 0.8], [1, 0.2, 0.25], 0], [[OX + 2.7, Y + 0.9, OZ + 1.1], [1, 0.78, 0.15], 2], [[OX + 3.4, Y + 1, OZ + 1.2], [0.25, 0.6, 1], 4]];
 const CANDLES = [[8, 8], [5.5, 5.5], [10.5, 5.5], [5.5, 10.5], [10.5, 10.5]].map(([x, z]) => [CAKE[0] + x / 16 - 0.5, Y - 0.5 + 25.8 / 16, CAKE[2] + z / 16 - 0.5]);
 const CONFETTI = { count: 70, spread: [0.3, 0.1, 0.3] };
 

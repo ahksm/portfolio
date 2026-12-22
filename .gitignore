@@ -5,3 +5,4 @@ dist/
 .cloudflare/
 __pycache__/
 .versions/
+work/map/ways/laid.json

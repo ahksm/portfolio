@@ -209,12 +209,17 @@ for (const [name, lang, path] of [["simple/index.html", "ru", "/simple/"], ["en/
     if (+tag > level + 1) fail(name, `<h${tag}> after <h${level}>`);
     level = +tag;
   }
-  // The colours of :root are set nowhere else: the hero once named its width --text, and its buttons lost their borders.
+  // The colours of :root are set nowhere else: the hero once named its width --text, and its buttons lost their borders. Only
+  // "Zero gravity" (html.zero) sets them again, and then every one that the dark scheme of :root sets but --sky, which goes
+  // with the picture of the island: a scheme, not a slip.
   const css = (/<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
   const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), [...body.matchAll(/(--[\w-]+)\s*:/g)].map(([, prop]) => prop)]);
   const palette = new Set(blocks.filter(([selector]) => selector === ":root").flatMap(([, props]) => props));
   if (!palette.has("--ink") || !palette.has("--paper")) fail(name, "no colours in :root");
-  for (const [selector, props] of blocks) if (selector !== ":root") for (const prop of props) if (palette.has(prop)) fail(name, `"${selector}" sets ${prop}, a colour of :root`);
+  const ZERO = "html.zero";
+  for (const [selector, props] of blocks) if (selector !== ":root" && selector !== ZERO) for (const prop of props) if (palette.has(prop)) fail(name, `"${selector}" sets ${prop}, a colour of :root`);
+  const scheme = blocks.filter(([selector]) => selector === ":root").at(-1)?.[1] ?? [];
+  for (const [selector, props] of blocks) if (selector === ZERO) for (const prop of scheme) if (prop !== "--sky" && !props.includes(prop)) fail(name, `"${ZERO}" leaves ${prop} as it was`);
   // The first screen, compressed as it is sent: the page, the fonts this language can ask for (the game's pixel font too),
   // the biggest picture of the door in the name and the block of grass.
   const preload = /<link rel="preload" href="([^"]+)" as="font"/.exec(html)?.[1] ?? "";

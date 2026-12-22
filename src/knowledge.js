@@ -328,8 +328,8 @@ export const CARDS = [
       ru: "В доме Montix, студии гравюр, посетитель пишет на кафедре перед алтарём, что нарисовать, ИИ рисует, и картина проявляется на стене с подписью и ником. Новые висят на северо-восточной стене, самые залайканные — над расписными ширмами: /tp montix." } },
   { id: "montix-living", kind: "island", topic: "montix", src: "worker/people.js (montix more); README.md (The Montix pictures)",
     keys: [...MONTIX, "живые картины", "living picture", "видео", "video", "лайк*", "откровен*", "nsfw", "18", "сколько картин", "лимит*", "limit", "liked"],
-    text: { en: "The island's pictures are 'living pictures': they drift slowly with snow or light, but they are not videos; real videos are made on the Montix site. Nothing explicit is drawn, and each player gets only a few pictures a day.",
-      ru: "Картины на острове — «живые картины»: они медленно плывут, со снегом или светом, но это не видео; настоящие видео делают на сайте Montix. Откровенное не рисуется, а в день на игрока — всего несколько картин." } },
+    text: { en: "The island's pictures are 'living pictures': they drift slowly with snow or light, but they are not videos; real videos are made on the Montix site. Explicit ones are drawn only while the owner's computer is on and hang only in the 18+ tab of the gallery; each player gets only a few pictures a day.",
+      ru: "Картины на острове — «живые картины»: они медленно плывут, со снегом или светом, но это не видео; настоящие видео делают на сайте Montix. Откровенное рисуется, только когда включён компьютер хозяина, и висит лишь во вкладке 18+ галереи; в день на игрока — всего несколько картин." } },
 
   // ---------------- IronLab ----------------
   { id: "ironlab-what", kind: "project", lead: true, topic: "ironlab", src: "src/portfolio.js (projects: ironlab)",

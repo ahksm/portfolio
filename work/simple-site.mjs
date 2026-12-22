@@ -41,6 +41,7 @@ const TEXT = {
 // The words of the page that are not in src/portfolio.js.
 const WORDS = {
   toStage: { en: "3D stage", ru: "3D-сцена" },
+  stageLabel: { en: "Portfolio, 3D stage", ru: "Портфолио, 3D-сцена" },
   toStageLong: { en: "Show the portfolio as a 3D stage", ru: "Показать портфолио 3D-сценой" },
   skip: { en: "Skip to content", ru: "Перейти к содержанию" },
   sections: { en: "Sections", ru: "Разделы" },
@@ -600,7 +601,8 @@ html.on-stage, html.on-stage body { height: 100%; overflow: hidden; overscroll-b
 html.on-stage body > :not(#stage):not(.stage-loader) { display: none; }
 html.on-stage .stage-loader:not([hidden]) { display: grid; place-items: center; position: fixed; inset: 0; z-index: 60; background: #0f9f5c; perspective: 1400px; }
 }
-.stage-skip { position: absolute; bottom: 12vh; min-height: 44px; padding: 0 18px; border: 1px solid #fff; background: none; color: #fff; font: 500 15px/1 var(--f-text); cursor: pointer; }
+.stage-skip { position: absolute; bottom: 12vh; min-height: 44px; padding: 0 18px; border: 1px solid #fff; background: none; color: #fff; font: 500 15px/1 var(--f-text); cursor: pointer; visibility: hidden; animation: skip 0s 3s forwards; } /* on a slow line: a way out, counted from the first look at the loader and not from its script */
+@keyframes skip { to { visibility: visible; } }
 .stage-block { --s: clamp(104px, 17vh, 168px); position: relative; width: var(--s); height: var(--s); transform-style: preserve-3d; transform: rotateX(-28deg) rotateY(45deg); }
 .stage-block i { position: absolute; inset: 0; background: ${crack} 0 calc(var(--n, 0) * 100% / 9) / 100% 1000%, url(${tex("block/snow")}) 0 0 / 100% 100%, #f2fafa; background-blend-mode: multiply; image-rendering: pixelated; }
 .stage-block i:nth-child(1) { transform: translateZ(calc(var(--s) / 2)); filter: brightness(.93); }
@@ -727,11 +729,18 @@ html.on-stage .stage-loader:not([hidden]) { display: grid; place-items: center; 
 // last time, and for a link to a part that only the page has. If the stage does not come, the page is back after a while.
 const FIRST = `(() => {
   const html = document.documentElement, line = navigator.connection; html.classList.add("js");
+  // The page instead of the stage, at the part with this id or the one in the address: at its full length first (PAGE_SCRIPT
+  // cuts the long texts, which it cannot while nothing of the page is shown), or the part would lie somewhere else.
+  window.thePage = (at) => {
+    html.classList.remove("on-stage"); window.pageShown?.();
+    try { at ??= decodeURIComponent(location.hash.slice(1)); } catch {}
+    const node = at && document.getElementById(at); if (node) node.scrollIntoView({ behavior: "instant" }); else scrollTo({ top: 0, behavior: "instant" });
+  };
   let view = null; try { view = localStorage.getItem("simpleView"); } catch {}
   const less = matchMedia("(prefers-reduced-motion: reduce)").matches || line?.saveData === true || /2g/.test(line?.effectiveType ?? "");
   if (/^#(island|watchlist|services)$/.test(location.hash) || /bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent) || !window.WebGL2RenderingContext || view === "list" || (less && view !== "stage")) return;
   html.classList.add("on-stage");
-  setTimeout(() => { if (!window.stageAlive) html.classList.remove("on-stage"); }, 9000);
+  setTimeout(() => { if (!window.stageAlive) thePage(); }, 9000);
 })()`;
 
 // The words of the stage that the page does not have.
@@ -954,7 +963,7 @@ function page(lang, { font, face, tex, picture, island, resume, date, stage, cra
   <script>${FIRST}</script>
 </head>
 <body>
-  <div class="stage-loader" aria-hidden="true"><div class="stage-block"><i></i><i></i><i></i></div></div>
+  <div class="stage-loader"><div class="stage-block" aria-hidden="true"><i></i><i></i><i></i></div><button type="button" class="stage-skip" onclick="stageSkipped = true; thePage()">${esc(STAGE_WORDS.asList[lang])}</button></div>
   <a class="skip" href="#main">${esc(t("skip"))}</a>
   <header class="mast"><div class="wrap">
     <a class="brand" href="#top">akasymov</a>
@@ -1110,10 +1119,10 @@ function page(lang, { font, face, tex, picture, island, resume, date, stage, cra
     <p><a class="u" href="/credits.html">${esc(t("credits"))}</a></p>
     ${door(t("game"))}
   </div></footer>
-  <div id="stage" class="st" role="region" aria-label="${esc(t("work"))}" hidden></div>
+  <div id="stage" class="st" role="region" aria-label="${esc(t("stageLabel"))}" hidden></div>
   <script type="application/json" id="stage-data">${JSON.stringify(stageData(lang, { css: stage.css, picture, island, resume })).replace(/</g, "\\u003c")}</script>
   <script>${script}</script>
-  <script type="module" src="${esc(stage.src)}" onerror="document.documentElement.classList.remove('on-stage')"></script>
+  <script type="module" src="${esc(stage.src)}" onerror="thePage()"></script>
 </body>
 </html>
 `;
@@ -1192,14 +1201,19 @@ const PAGE_SCRIPT = `
     more.addEventListener("click", () => { open(); more.remove(); after.tabIndex = -1; after.focus({ preventScroll: true }); });
     after.after(more);
   };
-  for (const text of $$(".case-blurb")) {
-    const stack = text.nextElementSibling;
-    if (!stack?.classList.contains("case-stack")) continue;
-    text.classList.add("cut");
-    if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove("cut"); continue; }
-    stack.hidden = true; // the stack comes with the rest of the text
-    button(say.more, text, () => { text.classList.remove("cut"); stack.hidden = false; });
-  }
+  // What is not shown has no height: under the stage this waits until the page is (window.thePage in the head).
+  window.pageShown = () => {
+    window.pageShown = null;
+    for (const text of $$(".case-blurb")) {
+      const stack = text.nextElementSibling;
+      if (!stack?.classList.contains("case-stack")) continue;
+      text.classList.add("cut");
+      if (text.scrollHeight <= text.clientHeight + 2) { text.classList.remove("cut"); continue; }
+      stack.hidden = true; // the stack comes with the rest of the text
+      button(say.more, text, () => { text.classList.remove("cut"); stack.hidden = false; });
+    }
+  };
+  if (!document.documentElement.classList.contains("on-stage")) window.pageShown();
   if (phone) {
     for (const list of $$(".job-what[data-clamp]")) {
       const hidden = list.children.length - 2;

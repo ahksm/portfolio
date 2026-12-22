@@ -4,11 +4,11 @@
 // and float, each turning by itself.
 //
 //   const helix = makeHelix({ slots: 10, view }); // view: { radius, rise, step, front }, read again for every frame
-//   helix.add({ mesh, at: 3.5, scale, spin, out }) // at: its place on the line, in slots
+//   helix.add({ mesh, at: 3.5, scale, spin, out, tip }) // at: its place on the line, in slots; tip: see below
 //   helix.place(turn, zero, time) // puts everything where it belongs
 import * as THREE from "three";
 
-const ease = (k) => k * k * (3 - 2 * k);
+const ease = (k) => k * k * (3 - 2 * k), SIDE = new THREE.Vector3(1, 0, 0);
 
 export function makeHelix({ slots, view, lean = -0.07 }) {
   const group = new THREE.Group(), things = [];
@@ -17,7 +17,9 @@ export function makeHelix({ slots, view, lean = -0.07 }) {
 
   function add(thing) {
     const n = things.length;
-    const one = { scale: 1, spin: 0, out: 0, up: 0, grow: 1, lift: 0, ...thing, n };
+    // tip: a house that is above the eye bows, so that one looks at its roof from this much above (radians) and never at the
+    // earth under it.
+    const one = { scale: 1, spin: 0, out: 0, up: 0, grow: 1, lift: 0, tip: 0, ...thing, n };
     // Its own way of floating: where it drifts to, what it turns about and how fast.
     one.drift = new THREE.Vector3((noise(n) - 0.5) * 1.5, (noise(n + 40) - 0.5) * 1.5, (noise(n + 80) - 0.5) * 1.2);
     one.axis = new THREE.Vector3(noise(n + 5) - 0.5, noise(n + 6) - 0.5, (noise(n + 7) - 0.5) * 2.2);
@@ -34,6 +36,7 @@ export function makeHelix({ slots, view, lean = -0.07 }) {
       one.q = q;
       home.set(Math.sin(angle) * r, front - q * rise + one.up, Math.cos(angle) * r);
       euler.set(0, angle + one.spin * time, lean * (one.flat ? 0 : 1), "YXZ"); turned.setFromEuler(euler);
+      if (one.tip) { const up = Math.atan2(home.y, view.far - home.z) + one.tip; if (up > 0) turned.premultiply(loose.setFromAxisAngle(SIDE, up)); }
       if (free > 0) {
         const k = 1 + Math.sin(time * 0.21 + one.n) * 0.25;
         away.copy(home).multiplyScalar(1.06).addScaledVector(one.drift, k);

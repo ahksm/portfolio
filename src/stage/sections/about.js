@@ -3,11 +3,11 @@
 // comes again. Whoever hits the ice cracks it: at the fourth blow he bursts, and is there again.
 import * as THREE from "three";
 import { fontsFor, linesOf, makeLetters } from "../letters.js";
+import { makeBeside } from "../beside.js";
 import { END_INK, ICE } from "../palettes.js";
 import { el } from "../words.js";
 
-const ROWS = 56; // his outline is asked for in so many rows of the window
-const REACH = 1.6; // how far his hands go to the side, in units of the stage
+const REACH = 1.68; // how far his hands go to the side, in units of the stage
 const BLOWS = [0.26, 0.56, 0.9]; // how much is cracked after each; the next one is the last
 const CAP = 0.71; // height of a capital, in sizes of the letters
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
@@ -25,11 +25,12 @@ export default {
     let shown = 0, target = 0;
 
     // ---------- What can be read and pressed without seeing the picture ----------
-    const said = el("div", { className: "st-own st-said" }, el("h2", { textContent: about.name.join(" ") }), ...phrases.map((text) => el("p", { textContent: text })));
-    const hint = el("p", { className: "st-own st-hint", attrs: { "aria-hidden": "true" }, textContent: view.narrow || stage.phone ? say.swipe : say.scroll });
+    const said = el("div", { className: "st-own st-said" }, ...phrases.map((text) => el("p", { textContent: text })));
+    const hint = el("p", { className: "st-own st-hint", attrs: { "aria-hidden": "true" }, textContent: stage.finger ? say.swipe : say.scroll });
     const blow = el("button", { type: "button", className: "st-own st-blow", textContent: say.hit, onclick: () => strike(null) });
 
     // ---------- Where everything is, in pixels of the window; the whole of it is `long`, then it begins again ----------
+    const beside = makeBeside(stage);
     let lines = [], big = [], size = 40, step = 50, long = 1000, slot = 340, last = 0, before = "";
     function lay() {
       const { width, height, narrow, tall } = view, key = `${width} ${height} ${stage.ratio}`;
@@ -61,29 +62,8 @@ export default {
       const whole = down + height * 0.16, turns = Math.round(whole / (height * 0.42));
       long = whole; slot = whole / turns; last = (last - height * 0.4) / slot;
       for (const one of [giant, letters]) one.uniforms.uWindow.value.set(width, height);
-      sides = null;
+      beside.reset();
     }
-
-    // ---------- His outline ----------
-    const rows = new Array(ROWS), free = [new Float32Array(ROWS), new Float32Array(ROWS)];
-    let sides = null; // how far from the middle of the window he goes, for every row: [left, right], in pixels, smoothed
-    function follow(dt) {
-      const { height, tall, far } = view, scale = height / tall, near = 0.3;
-      figure.outline(rows, { far, tall });
-      for (let i = 0; i < ROWS; i += 1) for (const side of [0, 1]) {
-        // What is close above and below counts too, or a line would touch his elbow with its corner.
-        let most = near;
-        for (let k = Math.max(0, i - 2); k <= Math.min(ROWS - 1, i + 2); k += 1) if (rows[k]) most = Math.max(most, side ? rows[k][1] : -rows[k][0]);
-        free[side][i] = most * scale;
-      }
-      const soft = sides ? 1 - Math.exp(-dt * 7) : 1; sides ??= [new Float32Array(ROWS), new Float32Array(ROWS)];
-      for (const side of [0, 1]) for (let i = 0; i < ROWS; i += 1) {
-        let sum = 0, weight = 0;
-        for (let k = -4; k <= 4; k += 1) { const at = clamp(i + k, 0, ROWS - 1), w = 5 - Math.abs(k); sum += free[side][at] * w; weight += w; }
-        sides[side][i] += (sum / weight - sides[side][i]) * soft;
-      }
-    }
-    const beside = (y, side) => { const at = clamp(y / view.height * ROWS - 0.5, 0, ROWS - 1), i = Math.floor(at), k = at - i; return sides[side][i] * (1 - k) + sides[side][Math.min(ROWS - 1, i + 1)] * k; };
 
     // ---------- The ice ----------
     let blows = 0, crack = 0;
@@ -106,14 +86,14 @@ export default {
       frame(dt) {
         shown += Math.max(-dt * 3.2, Math.min(dt * 0.95, target - shown));
         if (!lines.length) return;
-        follow(dt);
+        beside.follow(dt);
         if (!figure.mesh.visible) crack = 0;
         crack += ((BLOWS[blows - 1] ?? 0) - crack) * (1 - Math.exp(-dt * 16));
         if (target) figure.uniforms.uCrack.value = crack;
         const begun = Math.abs(stage.turn.at) > 0.35; for (const node of [hint, blow]) node.classList.toggle("gone", begun);
       },
       pose(zero, palette, time) {
-        if (!lines.length || !sides) return;
+        if (!lines.length || !beside.known) return;
         const { width, height } = view, loose = ease(zero), at = stage.turn.at * slot, ink = palette.ink;
         const free = view.narrow ? 5 : 9; // the name goes from edge to edge: it has little room to float
         const show = (y) => clamp(shown * 1.9 - 0.9 * clamp(y / height));
@@ -131,7 +111,7 @@ export default {
           for (const { line, y, side, pad, gap, wide } of lines) {
             const down = y + from; if (down < -step || down > height + step) continue;
             const long2 = letters.width(line), drift = Math.sin(time * 0.6 + line * 1.7) * size * 0.16 * loose;
-            const x = view.narrow ? (side < 0 ? pad : width - pad - long2) : side < 0 ? Math.max(pad, width / 2 - beside(down, 0) - gap - long2) : Math.min(width - pad - wide, width / 2 + beside(down, 1) + gap);
+            const x = view.narrow ? (side < 0 ? pad : width - pad - long2) : side < 0 ? Math.max(pad, width / 2 - beside.at(down, 0) - gap - long2) : Math.min(width - pad - wide, width / 2 + beside.at(down, 1) + gap);
             // On a phone the switches are under the text, not beside it: the lines are gone before they get there.
             const strong = view.narrow ? clamp((height - 88 - down) / (step * 1.6)) : 1;
             if (strong) letters.put(line, x + drift, down, { strong, show: show(down), tilt: Math.sin(time * 0.41 + line * 2.1) * 0.035 * loose });

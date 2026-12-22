@@ -3,7 +3,7 @@
 // and dark change places, the colours stay.
 import * as THREE from "three";
 
-export const CARD = { width: 1.44, height: 0.96 };
+const CARD = { width: 1.44, height: 0.96 };
 const FRAGMENT = /* glsl */`
 uniform sampler2D uMap;
 uniform vec3 uPaper, uEmpty;
@@ -33,7 +33,7 @@ void main() {
   vec3 n = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   c *= 0.93 + 0.1 * clamp(dot(n, normalize(vec3(-0.35, 0.6, 0.72))), 0.0, 1.0) + uLift * 0.05;
   c = mix(c, vec3(grey), uFar * 0.2);
-  c = mix(c, uPaper, uFar * 0.4);
+  c = mix(c, uPaper, max(uFar * 0.4, uDim));
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;

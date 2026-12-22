@@ -16,7 +16,9 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   const time = el("b"), clock = el("p", { className: "st-time" }, `${say.city} `, time);
   const list = el("a", { className: "st-list", href: "#top", textContent: say.asList, title: say.asListLong, onclick: (event) => { event.preventDefault(); on.list(); } });
   const links = new Map(sections.map((id) => [id, el("a", { href: `#${id}`, textContent: say.sections[id], onclick: (event) => { event.preventDefault(); on.section(id); } })]));
-  const label = el("p", { className: "st-strip-label" }), strip = el("div", { className: "st-strip-word" });
+  const owner = el("p", { className: "st-name" }), label = el("p", { className: "st-strip-label" }), strip = el("div", { className: "st-strip-word" }), changing = el("div", { className: "st-strip", hidden: true }, owner, label, strip);
+  // For whoever listens: whose page it is, which section, and what has just come to the front.
+  const section = el("h2", { className: "st-said" }), told = el("p", { className: "st-said", attrs: { role: "status" } });
   const items = el("ol"), more = el("button", { type: "button", className: "st-more", attrs: { "aria-expanded": "false" } }), panel = el("nav", { className: "st-items" }, more, items);
   const zero = el("button", { type: "button", className: "st-zero", attrs: { role: "switch", "aria-checked": "false" } }, el("span", { textContent: say.zero }), el("i", { attrs: { "aria-hidden": "true" } }));
   zero.addEventListener("click", () => on.zero());
@@ -25,12 +27,12 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   // After a full turn it names the next section, so that nobody who only scrolls stays in the first one for ever.
   const following = el("b"), nextSays = el("span"), next = el("button", { type: "button", className: "st-next", hidden: true, onclick: () => on.next() }, nextSays, " ", following);
   const play = el("a", { className: "st-play", href: "/", attrs: { "aria-label": say.playLong } }, el("span", { className: "st-block", attrs: { "aria-hidden": "true" } }), el("span", { textContent: say.play }));
-  const words = el("div", { className: "st-words" },
+  const words = el("div", { className: "st-words" }, el("h1", { className: "st-said", textContent: say.owner }),
     el("a", { className: "st-mark", href: "#projects", attrs: { "aria-label": say.home }, onclick: (event) => { event.preventDefault(); on.section("projects"); } }, "akasymov"), clock,
     el("nav", { className: "st-nav", attrs: { "aria-label": say.sectionsLabel } }, ...links.values()), play,
-    el("div", { className: "st-strip" }, label, strip), panel, next,
+    section, changing, panel, next,
     el("div", { className: "st-foot" }, el("p", { className: "st-year", textContent: `${new Date().getFullYear()} © ${say.owner}` }), list, el("a", { className: "st-lang", href: say.otherPage, hreflang: say.otherLang, lang: say.otherLang, textContent: say.other, onclick() { this.href = `${say.otherPage}${location.hash}`; } })),
-    zero);
+    zero, told);
   root.append(mark, words);
 
   const run = makeStrip(strip, { calm });
@@ -40,19 +42,28 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   // On a phone the list hides behind one button that says what is in front of him now.
   const open = (yes) => { more.setAttribute("aria-expanded", String(yes)); panel.classList.toggle("open", yes); };
   more.addEventListener("click", () => open(more.getAttribute("aria-expanded") !== "true"));
+  // Whatever is touched beside the open list only closes it.
+  const beside = (event) => { if (panel.classList.contains("open") && !panel.contains(event.target)) { event.stopPropagation(); open(false); } };
+  root.addEventListener("pointerdown", beside, true);
   panel.addEventListener("keydown", (event) => { if (event.key === "Escape" && panel.classList.contains("open")) { event.stopPropagation(); open(false); more.focus(); } });
   let rows = [], current = -1;
 
   let own = [];
   return {
-    links, zero, play, more,
-    // What a section says: { strip: { label, words }, listLabel, list: [name] }; pick(i) when a row is pressed; nodes: words of
+    links, zero, more, strip: changing,
+    say(text) { told.textContent = text; },
+    // How far the words at the upper edge go in from both sides, in shares of the window: behind them the mist is thick.
+    edges() {
+      const wide = root.clientWidth || 1, from = root.getBoundingClientRect().left, [last] = [clock, words.querySelector(".st-mark")].filter((node) => node.offsetWidth), nav = words.querySelector(".st-nav");
+      return root.classList.contains("thin") || !last ? [1, 0] : [(last.getBoundingClientRect().right - from) / wide, (nav.getBoundingClientRect().left - from) / wide];
+    },
+    // What a section says: { strip: { name, label, words }, listLabel, list: [name] }; pick(i) when a row is pressed; nodes: words of
     // its own, class st-own, that it puts in their place itself. They stand between the strip and the list, for Tab too.
     show(id, { strip: said, listLabel, list: names = [] }, pick, nodes = []) {
       for (const node of own) node.remove();
       own = nodes; panel.before(...own); next.hidden = true; root.classList.toggle("nolist", !names.length);
       for (const [key, link] of links) { if (key === id) link.setAttribute("aria-current", "true"); else link.removeAttribute("aria-current"); }
-      label.textContent = said?.label ?? ""; run.set(said?.words);
+      section.textContent = say.sections[id]; changing.hidden = !said; owner.textContent = said?.name ?? ""; label.textContent = said?.label ?? ""; run.set(said?.words);
       rows = names.map((name, i) => el("button", { type: "button", onclick: () => { open(false); pick(i); } }, name));
       items.replaceChildren(...rows.map((row, i) => { const li = el("li", {}, row); li.style.setProperty("--n", i); return li; }));
       panel.hidden = !names.length; panel.setAttribute("aria-label", listLabel ?? ""); current = -1; open(false);
@@ -65,6 +76,6 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
     weightless(yes) { zero.setAttribute("aria-checked", String(yes)); },
     row: (i) => rows[i],
     size: () => run.size(),
-    dispose() { clearInterval(clockwork); run.dispose(); }
+    dispose() { clearInterval(clockwork); root.removeEventListener("pointerdown", beside, true); run.dispose(); }
   };
 }

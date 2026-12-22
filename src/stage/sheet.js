@@ -11,7 +11,7 @@ export function makeSheet(root, { say, data, photo, on }) {
   const box = el("div", { className: "st-sheet", hidden: true, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "st-sheet-title" } });
   const veil = el("div", { className: "st-veil", hidden: true, onclick: () => on.close() });
   root.append(veil, box);
-  let slug = null, back = null, asked = 0;
+  let slug = null, asked = 0;
 
   function fill(id) {
     const from = document.getElementById(id), at = order.indexOf(id), find = (name) => from.querySelector(name);
@@ -60,8 +60,7 @@ export function makeSheet(root, { say, data, photo, on }) {
 
   return {
     get open() { return slug; },
-    show(id, focus) {
-      if (!slug) back = focus ?? (document.activeElement === document.body ? null : document.activeElement);
+    show(id) {
       const fresh = !slug; slug = id; fill(id);
       box.hidden = veil.hidden = false; box.scrollTop = 0;
       if (fresh) { box.classList.remove("in"); veil.classList.remove("in"); void box.offsetWidth; }
@@ -72,8 +71,6 @@ export function makeSheet(root, { say, data, photo, on }) {
       if (!slug) return;
       slug = null; asked += 1; box.classList.remove("in"); veil.classList.remove("in");
       setTimeout(() => { if (!slug) { box.hidden = veil.hidden = true; box.replaceChildren(); } }, 450);
-      const to = back?.isConnected ? back : null; back = null;
-      if (to) to.focus({ preventScroll: true }); else document.activeElement?.blur();
     }
   };
 }

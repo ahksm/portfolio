@@ -2,6 +2,7 @@
 // items of the game that stand for something in the group (ITEMS in src/stage/models.js says what). He is deepslate himself,
 // and the ore in him is that of the group in front. Its technologies stand at the left in large letters.
 import * as THREE from "three";
+import { makeHush } from "../beside.js";
 import { makeHelix } from "../helix.js";
 import { twoSkin } from "../looks.js";
 import { ITEMS, loadItems, loadOres, ORES } from "../models.js";
@@ -13,7 +14,7 @@ const MINERAL = {
   diamond_ore: ["#0f8a8c", "#3fe0d8", "#d9fffb"], lapis_ore: ["#142f9c", "#3565e6", "#9db9ff"], iron_ore: ["#8a5a3c", "#dda77f", "#ffe2cc"], gold_ore: ["#b06a00", "#ffc02e", "#fff3a0"],
   emerald_ore: ["#0a7a32", "#22d860", "#c8ffd6"], redstone_ore: ["#8c0000", "#ff2a1c", "#ffb0a2"], coal_ore: ["#050507", "#2b2b33", "#8e8ea0"], copper_ore: ["#2f7d5f", "#f0764a", "#ffc9a8"]
 };
-const SLATE = ["#1b1c23", "#51525e", "#9b9cab"], skin = twoSkin({ blot: 2.4, seed: 3, flat: 0.45 });
+const SLATE = ["#1b1c23", "#51525e", "#9b9cab"], skin = twoSkin({ blot: 2.4, seed: 3, flat: 0.45, face: true });
 const SHARE = 0.2;
 const RISE = [0, 0.2, -0.16, 0.24, -0.1, 0.14, -0.22, 0.08];
 const colours = ORES.map(({ block }) => MINERAL[block].map((hex) => new THREE.Color(hex)));
@@ -25,7 +26,7 @@ export default {
   words: ({ data, say }) => ({ strip: null, listLabel: say.sections.skills, list: data.skills.map(({ name }) => name) }),
 
   async build(stage) {
-    const { data, view, say, lang } = stage, count = data.skills.length, helix = makeHelix({ slots: count, view, lean: 0 });
+    const { data, view, say, lang } = stage, count = data.skills.length, helix = makeHelix({ slots: count, view, lean: 0 }), hush = makeHush(stage);
     let shown = 0, target = 0, current = -1, gone = false;
 
     // ---------- Its words ----------
@@ -38,6 +39,7 @@ export default {
       // On a phone they run on in lines above him, one after another.
       const { narrow, width, height } = view, most = narrow ? Math.min(44, width * 0.074) : Math.min(76, width * 0.042), least = narrow ? 15 : 17, room = height * (narrow ? 0.125 : 0.44);
       for (let size = most; size > least; size -= size > 40 ? 2 : 1) { list.style.fontSize = `${size}px`; if (list.scrollWidth <= list.clientWidth + 1 && list.offsetHeight <= room && (narrow || [...list.children].every((li) => li.offsetHeight < size * 2.5))) break; }
+      hush.over([list, legend, label]);
     }
     function say2(i) {
       const { name, items } = data.skills[i], ore = ORES[i].name[lang];
@@ -61,7 +63,7 @@ export default {
 
     const accent = colours[0].map((colour) => colour.clone());
     return {
-      group: helix.group, helix, nodes: [box], slots: count, feel: { wheel: 0.3, touch: 0.66, drift: 0.055 },
+      group: helix.group, nodes: [box], slots: count, feel: { wheel: 0.3, touch: 0.6, drift: 0.055, rest: true },
       ready: ores,
       him: { hint: () => ({ text: stage.zero ? say.ofEnd : say.ofOre }), tap() {} },
       enter() { target = 1; }, leave() { target = 0; },
@@ -84,7 +86,8 @@ export default {
         helix.place(stage.turn.at, zero, time);
         for (const one of helix.things) {
           const u = one.mesh.material.uniforms, mine = one.skill === current ? 1 : 0;
-          u.uFar.value = Math.min(0.72, one.far * 0.5 + (one.kind === "item" && !mine ? 0.12 : 0)); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(1 + one.lift * 0.2); u.uNight.value = palette.night * (1 - one.lift * 0.5);
+          const behind = hush.of(one.mesh, view.house * (one.kind === "ore" ? 0.42 : 0.34)) * (1 - one.lift * (one === stage.hover ? 1 : 0));
+          u.uFar.value = Math.max(0.9 * behind, Math.min(0.72, one.far * 0.5 + (one.kind === "item" && !mine ? 0.12 : 0))); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(1 + one.lift * 0.2); u.uNight.value = palette.night * (1 - one.lift * 0.5);
         }
       },
       glows: () => things.ores.map((one) => ({ at: one.mesh.position, colour: colours[one.skill][1], power: one.mesh.visible ? Math.max(0, one.mesh.position.z / view.radius + 0.4) * Math.max(0, 1 - Math.abs(one.mesh.position.y) / 2.8) * shown * 0.9 : 0 })),

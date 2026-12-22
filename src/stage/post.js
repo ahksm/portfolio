@@ -11,7 +11,7 @@ uniform sampler2D uPicture;
 uniform vec3 uField, uTop, uFoot;
 uniform vec3 uVeil; // how thick, and from where to the upper and to the lower edge
 uniform float uRim, uOpen, uCell, uRound;
-uniform vec2 uSize;
+uniform vec2 uSize, uWords; // uWords: how far the words at the upper edge go in from the left, where those at the right begin
 varying vec2 vUv;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
@@ -30,11 +30,15 @@ void main() {
       sum += texture2D(uPicture, at + 0.5).rgb * share; weight += share;
     }
     colour = sum / weight;
+    float grey = dot(colour, vec3(0.2126, 0.7152, 0.0722)); // what is torn keeps its colour, or it would be a dirty smear
+    colour = max(vec3(0.0), mix(vec3(grey), colour, 1.0 + 0.8 * t));
   }
   // Mist of the background's own colour at both edges, so that the small words there can be read over whatever passes.
-  // In a dark world it is thicker: a pale card shines through mist of night far more than a dark one through snow.
-  vec3 mist = from.y > 0.0 ? uTop : uFoot; float night = 1.0 - smoothstep(0.1, 0.5, mist.g);
-  colour = mix(colour, mist, min(uVeil.x * (1.0 + 0.5 * night), 0.94) * smoothstep(from.y > 0.0 ? uVeil.y : uVeil.z, 0.96 - 0.06 * night, abs(from.y) * 2.0));
+  // In a dark world it is thicker: a pale card shines through mist of night far more than a dark one through snow. At the
+  // upper edge it is thick only where there are words; between them, over his head, the cards tear in their full colour.
+  vec3 mist = from.y > 0.0 ? uTop : uFoot; float night = 1.0 - smoothstep(0.1, 0.5, mist.g), behind = 0.5;
+  if (from.y > 0.0) behind = max(1.0 - smoothstep(uWords.x, uWords.x + 0.08, vUv.x), smoothstep(uWords.y - 0.08, uWords.y, vUv.x));
+  colour = mix(colour, mist, min(uVeil.x * mix(0.5, 1.5, behind) * (1.0 + 0.5 * night), 0.94) * smoothstep(from.y > 0.0 ? uVeil.y : uVeil.z, 0.96 - max(0.06 * night, 0.05 * behind * step(0.0, from.y)), abs(from.y) * 2.0));
   if (uOpen < 1.0) { // the field of the loader leaves in squares, from the middle outwards
     vec2 cell = floor(gl_FragCoord.xy / uCell), middle = floor(uSize * 0.5 / uCell);
     float far = length((cell - middle) * uCell) / length(uSize * 0.5), edge = uOpen * 1.5 - far - hash(cell) * 0.42;
@@ -46,7 +50,7 @@ void main() {
 }`;
 
 export function makePost({ phone }) {
-  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? new THREE.Vector3(0.86, 0.6, 0.6) : new THREE.Vector3(0.62, 0.8, 0.8) }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) } };
+  const uniforms = { uPicture: { value: null }, uField: { value: new THREE.Color("#0f9f5c") }, uTop: { value: new THREE.Color(1, 1, 1) }, uFoot: { value: new THREE.Color(1, 1, 1) }, uVeil: { value: phone ? new THREE.Vector3(0.86, 0.6, 0.6) : new THREE.Vector3(0.62, 0.8, 0.8) }, uRim: { value: phone ? 0.065 : 0.09 }, uOpen: { value: 1 }, uCell: { value: 24 }, uRound: { value: 0 }, uWords: { value: new THREE.Vector2(1, 0) }, uSize: { value: new THREE.Vector2(1, 1) } };
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const material = new THREE.ShaderMaterial({ name: "post", vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { TAPS: phone ? 10 : 20 }, depthTest: false, depthWrite: false });

@@ -6,8 +6,7 @@ import { festiveNow } from "../season.js";
 import { BONES, makeShape } from "./shape.js";
 import { FRAGMENT, SHADOW, VERTEX } from "./figure-shader.js";
 
-const SCALE = 0.1, MIDDLE = 17.4; // ten pixels of the skin are one unit of the stage; the point he turns round
-const TALL = 4.9; // from the tips of his hands to his toes, with a little air: what the line of pixels runs over
+const TALL = 4.9; // from the tip of his hat to his toes, with a little air: what the line of pixels runs over
 const RAD = Math.PI / 180;
 
 // ---------- What a section can make of him ----------
@@ -15,12 +14,12 @@ const RAD = Math.PI / 180;
 // gloss: 0 cloth, 1 polished. glow: light of its own. rim, rimLight: colour and strength of the light on his outline.
 // two: null or two stuffs in one body, { one: [dark, middle, light], other: [..], share, light } with a skin from twoSkin
 // (src/stage/looks.js); figure.tune() turns share and other while he stands there.
-export const LOOK = { skin: null, tint: "#ffffff", clear: 0, gloss: 0, glow: 0, rim: "#ffffff", rimLight: 0, two: null };
+const LOOK = { skin: null, tint: "#ffffff", clear: 0, gloss: 0, glow: 0, rim: "#ffffff", rimLight: 0, two: null };
 
 // ---------- How he hangs in the air. Degrees: [outwards, forwards, turned about itself] for a limb, a number for a joint ----------
-export const POSES = {
-  // Free fall: arms up, one knee drawn up to the side, the other leg trailing.
-  fall: { body: [8, -10, -8], chest: 14, head: [-6, 4, 12], armR: [-126, -6, -40], handR: -26, armL: [140, 8, 48], handL: -46, legR: [-20, 2, 26], footR: 54, legL: [64, -40, 36], footL: 86 },
+const POSES = {
+  // Free fall: one arm out to the side, the other stretched up past his hat, one knee drawn up, the other leg trailing.
+  fall: { body: [13, -5, -10], chest: 12, head: [-11, 9, 12], armR: [-102, -8, -84], handR: -34, armL: [132, -4, 88], handL: -4, legR: [-20, 6, 32], footR: 42, legL: [70, -38, 44], footL: 86 },
   // No weight at all: everything half bent, as one floats asleep in water.
   float: { body: [0, 8, 0], chest: 22, head: [8, 0, 0], armR: [-62, -34, -30], handR: -46, armL: [74, -24, 34], handL: -58, legR: [-16, -34, -12], footR: 58, legL: [20, -14, 14], footL: 40 }
 };
@@ -38,6 +37,9 @@ const turned = (out, [z, x, y]) => out.identity().multiply(Z.makeRotationZ(z * R
 
 export function makeFigure({ phone }) {
   const festive = festiveNow();
+  // How many units of the stage a pixel of his skin is, and the point he turns round. Without the hat he is a fifth shorter:
+  // he comes nearer then, so that he fills the window as well in summer.
+  const SCALE = festive ? 0.1 : 0.115, MIDDLE = festive ? 17.4 : 15.6;
   const paint = (draw) => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const context = c.getContext("2d", { willReadFrequently: true });
@@ -120,8 +122,10 @@ export function makeFigure({ phone }) {
   // Cloth on a spring: the air that streams past him lifts it.
   const cloth = { hat: { x: 0, z: 0, dx: 0, dz: 0 }, string: { x: 14, z: 0, dx: 0, dz: 0 } };
   const spring = (one, x, z, stiff, damp, dt) => { one.dx += ((x - one.x) * stiff - one.dx * damp) * dt; one.dz += ((z - one.z) * stiff - one.dz * damp) * dt; one.x += one.dx * dt; one.z += one.dz * dt; };
-  const gaze = { x: 0, y: 0 }, lean = { x: 0, y: 0 }, jolt = { x: 0, dx: 0 }; // jolt: a blow from the side, on a spring
+  const gaze = { x: 0, y: 0 }, lean = { x: 0, y: 0 }, limit = (v, low, high) => Math.max(low, Math.min(high, v)), jolt = { x: 0, dx: 0 }; // jolt: a blow from the side, on a spring
   const knock = (force) => { jolt.dx += force * 9; };
+  let greeting = 0; // seconds for which he looks at the visitor and not after the pointer
+  const greet = (seconds) => { greeting = seconds; };
   let time = 0, float = 0, blink = 3, tumbled = 0, wasYaw = 0, rush = 0, wound = 0, rock = 0; // rock: with words at his sides he only rocks without weight, so far to each side; 0: he turns right over
   const rocking = () => Math.sin(time * 0.31) * rock;
   // Puts him into the pose of this moment. free: 0 he falls, 1 he floats without weight; round: how far he has tumbled.
@@ -134,9 +138,13 @@ export function makeFigure({ phone }) {
     now.legR[1] += wave(0.8, 3.1) * 5 * k - rush * 6; now.legL[1] += wave(0.72, 1.2) * 5 * k + rush * 6; now.footR += wave(0.9, 0.9) * 6 * k + rush * 10; now.footL += wave(0.85, 2.8) * 4 * k - rush * 8;
     now.armR[0] -= jolt.x * 16; now.armL[0] -= jolt.x * 16; now.legR[0] -= jolt.x * 9; now.legL[0] -= jolt.x * 9;
     now.chest += wave(0.6, 0.5) * 2;
-    now.head[2] += gaze.x * 42 - lean.x * 12; now.head[1] += -gaze.y * 20 + wave(0.5, 1) * 2; now.head[0] += -gaze.x * 5 + wave(0.43) * 1.6;
-    const yaw = lean.x * 14 + wave(0.31) * 9 + Math.sin(wound * 0.5) * 7 - jolt.x * 22;
-    euler.set((now.body[1] + wave(0.42, 0.7) * 2.4 + lean.y * -5) * RAD, (now.body[2] + yaw) * RAD, (now.body[0] + wave(0.37) * 2.2 - lean.x * 2 + jolt.x * 9) * RAD);
+    const yaw = lean.x * 12 + wave(0.31) * 8 + Math.sin(wound * 0.5) * 6 - jolt.x * 22, nod = now.body[1] + wave(0.42, 0.7) * 2.4 - lean.y * 3;
+    // His head goes after the pointer, but only as far as his face can be seen: the eye is a little below it, so he never
+    // looks up by more than a hair, or there would be nothing but the underside of his chin.
+    now.head[0] += -gaze.x * 4 + wave(0.43) * 1.6;
+    now.head[1] = Math.max(-nod - 1, now.head[1] - gaze.y * (gaze.y > 0 ? 6 : 15) + wave(0.5, 1) * 2);
+    now.head[2] = limit(now.head[2] * (1 - Math.min(1, greeting) * 0.7) + gaze.x * 26, -34 - now.body[2] - yaw, 34 - now.body[2] - yaw);
+    euler.set(nod * RAD, (now.body[2] + yaw) * RAD, (now.body[0] + wave(0.37) * 2.2 - lean.x * 2 + jolt.x * 9) * RAD);
     spin.setFromEuler(euler);
     if (free > 0.002) spin.premultiply(tumble.setFromEuler(euler.set(Math.sin(time * 0.13) * 0.35 * free, Math.sin(time * 0.1) * 0.5 * free, round)));
     place.set(0, wave(0.7) * 0.05 + 0.08, 0);
@@ -152,7 +160,8 @@ export function makeFigure({ phone }) {
     const soft = 1 - Math.exp(-dt * 5), slow = 1 - Math.exp(-dt * 2.2);
     rush = Math.max(-1, Math.min(1, speed * 0.22)); wound = turn;
     float += (zero - float) * (1 - Math.exp(-dt * 2.4));
-    gaze.x += (pointer.x - gaze.x) * soft; gaze.y += (pointer.y - gaze.y) * soft;
+    greeting = Math.max(0, greeting - dt); const away = greeting > 0 ? 0.12 : 1;
+    gaze.x += (pointer.x * away - gaze.x) * soft; gaze.y += (pointer.y * away - gaze.y) * soft;
     lean.x += (pointer.x - lean.x) * slow; lean.y += (pointer.y - lean.y) * slow;
     // Without weight he slowly goes head over heels; with it he rights himself the shorter way.
     const full = Math.PI * 2;
@@ -261,5 +270,5 @@ export function makeFigure({ phone }) {
     return { from, colour };
   }
   function dispose() { geometry.dispose(); material.dispose(); cast.material.dispose(); shade.dispose(); for (const map of skins.values()) map.dispose(); }
-  return { mesh, uniforms, frame, asIf, change, tune, knock, clear, hit, outline, castShadow, places, dispose, tall: TALL, face: own.data, get look() { return current; }, POSES };
+  return { mesh, uniforms, frame, asIf, change, tune, knock, greet, clear, hit, outline, castShadow, places, dispose, face: own.data, POSES };
 }

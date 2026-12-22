@@ -12,7 +12,7 @@ const TURN = ["ender_pearl", "paper", "amethyst_shard", "feather", "ender_pearl"
 const THROWS = { ender_pearl: "#1f9c84", paper: "#fff7e0", amethyst_shard: "#b36bff", feather: "#ffffff" }; // the colour each leaves on him
 
 export default {
-  id: "contact", rocks: 0.5, palette: EMERALD, zero: END_INK,
+  id: "contact", rocks: 0.3, palette: EMERALD, zero: END_INK,
   look: { gloss: 0.1, rim: "#d9ffe9", rimLight: 0.55 }, zeroLook: { skin: endSkin, glow: 0.1, rim: "#b77dff", rimLight: 0.5 },
   words: () => ({ strip: null, list: [] }),
 
@@ -38,7 +38,7 @@ export default {
     const block = (side, one, text, more) => {
       const copies = el("button", { type: "button", className: "st-line", textContent: say.copy, attrs: { "aria-label": `${say.copy} ${text}` }, onclick: (event) => copy(text, event.currentTarget) });
       const away = /^https?:/.test(one.href) ? outward : {};
-      return el("div", { className: `st-own st-contact ${side}` }, el("p", { className: "st-strip-label", textContent: one.name }), el("a", { className: "st-large", href: one.href, ...away }, ...broken(one.text)),
+      return el("div", { className: `st-own st-contact ${side}` }, el("p", { className: "st-strip-label", textContent: one.name }), el("a", { className: "st-large", href: one.href, ...away, onclick: () => { if (!away.target) copy(text, copies); } }, ...broken(one.text)),
         el("p", { className: "st-acts" }, copies, el("a", { className: "st-line", href: more.href, ...outward, textContent: more.text })));
     };
     const left = block("left", telegram, telegram.text, { href: github.href, text: `GitHub ${github.text}` }), right = block("right", mail, mail.text, { href: resume.href, text: `${resume.name}, ${resume.text}` });
@@ -76,7 +76,7 @@ export default {
     }
 
     return {
-      group: helix.group, helix, nodes: [left, right, tower, told], slots: count * 0.7, feel: { wheel: 0.26, touch: 0.6, drift: 0.05 },
+      group: helix.group, nodes: [left, right, tower, told], slots: count * 0.7, feel: { wheel: 0.26, touch: 0.6, drift: 0.05 },
       ready: loaded, current: 0,
       enter() { target = 1; }, leave() { target = 0; },
       size: fit,

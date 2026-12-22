@@ -1,7 +1,7 @@
 // What every block sounds like: the SoundType the game gives it, as a list of rules, the first match wins.
 // A material is the middle of the game's own names: block.<material>.step, .break, .place, .hit and .fall.
 const COLOURS = "(white|orange|magenta|light_blue|yellow|lime|pink|gray|light_gray|cyan|purple|blue|brown|green|red|black)";
-const WOODS = "(stripped_)?(oak|spruce|birch|jungle|acacia|dark_oak|pale_oak|mangrove)";
+const WOODS = "(stripped_)?(oak|spruce|birch|jungle|acacia|dark_oak|pale_oak|mangrove|poplar)";
 const SHAPES = "(_(block|stairs|slab|wall|fence|fence_gate|door|trapdoor|button|pressure_plate|sign|wall_sign|planks|log|wood|mosaic(_stairs|_slab)?))?";
 
 const RULES = [
@@ -15,13 +15,16 @@ const RULES = [
   // what the miners left standing about (work/map/01-furniture-mine.mjs)
   ["wool", "mine_(sacks|cot_\\w+)|cup_mine_rope"], ["iron", "mine_(tub_\\w+|stove|pipe|lamp|helmets|buckets)"], ["wood", "mine_\\w+|cup_mine_map"],
   // the hot spring (work/map/87-garden.mjs)
+  ["snow", "ny_(snowman|kamakura|petals\\w*)"], ["iron", "ny_(postbox|steamer)"], ["stone", "ny_(yukimi|stones_carpet)|fox_statue|savanna_rock\\w*|test_(instance_)?block"], ["mud", "savanna_mud\\w*"],
+  ["wood", "ny_\\w+|torii_\\w+|taiko_mat|daruma_wish|savanna_trunk\\w*|boards_carpet|vat_\\w+"], ["wool", "futon_\\w+|cake_layer|candy_stick|sack"], ["bamboo_wood", "tatami_wa_\\w*deck"],
   ["wool", "onsen_(noren_\\w+|towels|ropes)"], ["wood", "onsen_(shelf|buckets?|geta\\w*|umbrella)"], ["bamboo_wood", "onsen_shishi_\\w+"],
   // silence
   ["", "air|cave_air|void_air|water|lava|bubble_column(_up|_down)?|light|barrier|structure_void"],
   // wood and its relatives
   ["bamboo_wood_hanging_sign", "bamboo_(wall_)?hanging_sign"], ["cherry_wood_hanging_sign", "cherry_(wall_)?hanging_sign"],
-  ["nether_wood_hanging_sign", "(crimson|warped)_(wall_)?hanging_sign"], ["hanging_sign", `${WOODS}_(wall_)?hanging_sign`],
+  ["nether_wood_hanging_sign", "(crimson|warped)_(wall_)?hanging_sign"], ["hanging_sign", `${WOODS}_(wall_)?hanging_sign`], ["wood", "petrified_oak_slab|\\w*item_frame"],
   ["shelf", "(\\w+_)?shelf"], ["chiseled_bookshelf", "chiseled_bookshelf"],
+  ["poplar_leaves", "(red|orange|yellow)_poplar_leaves"], ["shelf_mushroom", "shelf_mushroom"], ["straw_bed", "bed_straw_(foot|head)"],
   ["cherry_leaves", "cherry_leaves"], ["cherry_sapling", "cherry_sapling"], ["cherry_wood", `(stripped_)?cherry${SHAPES}`],
   ["bamboo", "bamboo"], ["bamboo_sapling", "bamboo_sapling"], ["bamboo_wood", `(stripped_)?bamboo${SHAPES}`],
   ["stem", "(stripped_)?(crimson|warped)_(stem|hyphae)"], ["nylium", "(crimson|warped)_nylium"], ["fungus", "(crimson|warped)_fungus"],
@@ -33,7 +36,7 @@ const RULES = [
   ["ladder", "ladder"], ["scaffolding", "scaffolding"],
   // ground
   ["grass", "grass_block|mycelium|dirt_path|hay_block|dried_kelp_block|target|tnt"],
-  ["grass", "(short|tall)_grass|(large_)?fern|dead_bush|bush|(short|tall)_dry_grass|dandelion|torchflower|poppy|blue_orchid|allium|azure_bluet|\\w+_tulip|oxeye_daisy|cornflower|wither_rose|lily_of_the_valley|(brown|red)_mushroom|sugar_cane|sunflower|lilac|rose_bush|peony|(open|closed)_eyeblossom"],
+  ["grass", "savanna_(grass|dry|crown)\\w*|golden_dandelion|(short|tall)_grass|(large_)?fern|dead_bush|bush|(short|tall)_dry_grass|dandelion|torchflower|poppy|blue_orchid|allium|azure_bluet|\\w+_tulip|oxeye_daisy|cornflower|wither_rose|lily_of_the_valley|(brown|red)_mushroom|sugar_cane|sunflower|lilac|rose_bush|peony|(open|closed)_eyeblossom"],
   ["gravel", "dirt|coarse_dirt|podzol|gravel|farmland|clay"], ["rooted_dirt", "rooted_dirt"],
   ["sand", `sand|red_sand|${COLOURS}_concrete_powder`],
   ["suspicious_sand", "suspicious_sand"], ["suspicious_gravel", "suspicious_gravel"],
@@ -42,7 +45,7 @@ const RULES = [
   ["moss_carpet", "(pale_)?moss_carpet|pale_hanging_moss"], ["moss", "(pale_)?moss_block"],
   ["soul_sand", "soul_sand"], ["soul_soil", "soul_soil"],
   // cloth, glass, metal
-  ["wool", `${COLOURS}_(wool|carpet)|fire|soul_fire|cactus|cake|(${COLOURS}_)?candle_cake`],
+  ["wool", `${COLOURS}_(wool(_stairs|_slab)?|carpet|cushion)|fire|soul_fire|cactus|cake|(${COLOURS}_)?candle_cake`],
   ["glass", `glass|glass_pane|tinted_glass|${COLOURS}_stained_glass(_pane)?|ice|(packed|blue|frosted)_ice|glowstone|sea_lantern|redstone_lamp|nether_portal|end_portal_frame`],
   ["iron", "iron_(block|bars|door|trapdoor)|heavy_weighted_pressure_plate"], ["chain", "(\\w+_)?chain"],
   ["metal", "(powered_|detector_|activator_)?rail|(gold|diamond|emerald|redstone)_block|hopper|light_weighted_pressure_plate|turtle_egg|sniffer_egg"],
@@ -56,6 +59,7 @@ const RULES = [
   ["deepslate_bricks", "(cracked_)?deepslate_brick(s|_\\w+)|chiseled_deepslate"], ["deepslate_tiles", "(cracked_)?deepslate_tile(s|_\\w+)"],
   ["polished_deepslate", "polished_deepslate\\w*"], ["deepslate", "deepslate(_\\w+_ore)?|cobbled_deepslate\\w*|infested_deepslate|reinforced_deepslate"],
   ["tuff_bricks", "tuff_brick(s|_\\w+)|chiseled_tuff_bricks"], ["polished_tuff", "polished_tuff\\w*"], ["tuff", "(chiseled_)?tuff\\w*"],
+  ["cinnabar", "\\w*cinnabar\\w*"], ["potent_sulfur", "potent_sulfur"], ["sulfur_spike", "sulfur_spike"], ["sulfur", "\\w*sulfur\\w*"],
   ["calcite", "calcite"], ["dripstone_block", "dripstone_block"], ["pointed_dripstone", "pointed_dripstone"],
   ["amethyst_block", "amethyst_block|budding_amethyst"], ["amethyst_cluster", "amethyst_cluster|\\w+_amethyst_bud"],
   ["basalt", "(polished_|smooth_)?basalt"], ["bone_block", "bone_block"], ["coral_block", "\\w+_coral_block|honeycomb_block"],
@@ -68,14 +72,14 @@ const RULES = [
   ["wet_grass", "(tall_)?seagrass|kelp(_plant)?|\\w+_coral(_fan|_wall_fan)?"], ["lily_pad", "lily_pad"], ["frogspawn", "frogspawn"],
   ["vine", "vine|glow_lichen"], ["cave_vines", "cave_vines(_plant)?"], ["weeping_vines", "(weeping|twisting)_vines(_plant)?"],
   ["sweet_berry_bush", "sweet_berry_bush|firefly_bush"], ["crop", "wheat|carrots|potatoes|beetroots|torchflower_crop|pitcher_(crop|plant)"],
-  ["nether_wart", "nether_wart"], ["nether_sprouts", "nether_sprouts"], ["pink_petals", "pink_petals|wildflowers"], ["leaf_litter", "leaf_litter"],
-  ["azalea_leaves", "(flowering_)?azalea_leaves"], ["azalea", "(flowering_)?azalea"], ["cactus_flower", "cactus_flower"], ["spore_blossom", "spore_blossom"],
+  ["nether_wart", "nether_wart"], ["nether_sprouts", "nether_sprouts"], ["pink_petals", "pink_petals|wildflowers"], ["red_shrub", "red_shrub"], ["leaf_litter", "leaf_litter"],
+  ["azalea_leaves", "(flowering_)?azalea_leaves"], ["flowering_azalea", "flowering_azalea"], ["azalea", "azalea"], ["cactus_flower", "cactus_flower"], ["spore_blossom", "spore_blossom"],
   ["big_dripleaf", "big_dripleaf(_stem)?"], ["small_dripleaf", "small_dripleaf"], ["hanging_roots", "hanging_roots"],
   ["sculk_sensor", "(calibrated_)?sculk_sensor"], ["sculk_catalyst", "sculk_catalyst"], ["sculk_shrieker", "sculk_shrieker"], ["sculk_vein", "sculk_vein"], ["sculk", "sculk"],
   ["creaking_heart", "creaking_heart"], ["dried_ghast", "dried_ghast"],
   // Everything below is stone in the game as well. The list is here to tell it from a forgotten block.
   ["stone", "(\\w+_)?stone(_\\w+)?|\\w*cobblestone\\w*|\\w*bricks?(_(stairs|slab|wall))?|\\w*(granite|diorite|andesite|blackstone|sandstone|prismarine|quartz|purpur)\\w*"],
-  ["stone", `\\w+_ore|(coal|lapis|raw_iron|raw_gold|raw_copper)_block|${COLOURS}_(concrete|(glazed_)?terracotta)|terracotta|bedrock|obsidian|crying_obsidian|magma_block`],
+  ["stone", `\\w+_ore|(coal|lapis|raw_iron|raw_gold|raw_copper)_block|${COLOURS}_(concrete(_stairs|_slab)?|(glazed_)?terracotta)|terracotta|bedrock|obsidian|crying_obsidian|magma_block`],
   ["stone", "furnace|blast_furnace|smoker|grindstone|stonecutter|dispenser|dropper|observer|crafter|(sticky_)?piston(_head)?|lever|repeater|comparator|redstone_wire|tripwire|ender_chest|enchanting_table|brewing_stand|(\\w+_)?cauldron|beacon|conduit|respawn_anchor|dragon_egg|end_portal|end_gateway|flower_pot|(\\w+_)?shulker_box|\\w+_(wall_)?(skull|head)|\\w*command_block|structure_block|jigsaw"]
 ].map(([material, names]) => [material, new RegExp(`^(${names})$`)]);
 
@@ -84,6 +88,7 @@ const VOLUME = { anvil: 0.3 }, PITCH = { metal: 1.5, twisting_vines: 0.5 };
 // Where a material has no recording of its own for an action, the game borrows one.
 const BORROWED = {
   bamboo_sapling: { step: "bamboo", fall: "bamboo" }, sweet_berry_bush: { step: "grass", hit: "grass", fall: "grass" },
+  red_shrub: { step: "grass", hit: "grass", fall: "grass" },
   crop: { step: "grass", hit: "grass", fall: "grass" }, nether_wart: { step: "stone", hit: "stone", fall: "stone" },
   lily_pad: { break: "big_dripleaf", step: "big_dripleaf", hit: "big_dripleaf", fall: "big_dripleaf" }
 };

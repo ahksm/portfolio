@@ -5,7 +5,8 @@
 // plot can be touched.
 // As in the game: doors, gates, trapdoors and levers open with the right button (sneak to build against them), fences,
 // panes and walls join, stairs turn round corners, two slabs make a block, a bed and a door take two blocks, a new block
-// takes the place of grass and water. Water and lava stay where they are put; the left button takes them away.
+// takes the place of grass and water, flowers want earth, torches a wall or a floor, and what loses its hold falls (src/placing.js).
+// Water and lava stay where they are put; the left button takes them away.
 // Changes can be undone (Ctrl+Z, Ctrl+Y, or the buttons), the plot cleared, an AI build started from or asked to change:
 // what was done by hand stays on top of the AI's new answer. The plot outlives a reload, and can be saved to the gallery
 // (worker/builds.js, POST /api/builds/hand) under a title; the owner watches those as he watches AI builds.
@@ -16,7 +17,8 @@
 import { span } from "../chat.js";
 import { pick, t } from "../lang.js";
 import { BUILDS } from "../places.js";
-import { BLOCKS, FIRST, HEADS, NAMES, TABS, TAB_ICONS, WALLED, called, search } from "../creative.js";
+import { BACK, LEFT, STEP, placing } from "../placing.js";
+import { ALLOWED, BLOCKS, FIRST, HEADS, NAMES, TABS, TAB_ICONS, WALLED, called, search } from "../creative.js";
 import { CELLS, cellOf, filled, pack, placeOf, unpack } from "../handmade.js";
 import { tooltip } from "../tooltip.js";
 import { call, who } from "../who.js";
@@ -34,6 +36,7 @@ const TEXT = {
   },
   found: { en: "Search", ru: "Поиск" }, wait: { en: "The blocks are loading…", ru: "Блоки загружаются…" },
   none: { en: "Nothing found", ru: "Ничего не нашлось" },
+  grows: { en: "It grows on: %s", ru: "Растёт на блоке: %s" }, wet: { en: "It lives in water", ru: "Растёт только в воде" }, hold: { en: "Nothing to hold on to here", ru: "Здесь не на чем держаться" },
   noRoom: { en: "No room for it here", ru: "Здесь не помещается" },
   undo: { en: "Undo", ru: "Отменить" }, redo: { en: "Redo", ru: "Вернуть" }, clear: { en: "Clear", ru: "Очистить" },
   ai: { en: "AI builder", ru: "ИИ-строитель" }, gallery: { en: "To the gallery", ru: "В галерею" }, save: { en: "Save", ru: "Сохранить" }, done: { en: "Done", ru: "Готово" },
@@ -55,20 +58,10 @@ const REPEAT = 0.22, HOLD = 0.35; // seconds: a held button acts again, a finger
 const UNDO = 100; // steps
 const NEAR = 64; // blocks from the middle of the plot: the blocks for building by hand are loaded from here on
 const REACH = 5, TOUCH_REACH = 12; // as far as the outline goes (src/interact.js); a finger points from further away
-const DIRS = [["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]];
-const BACK = { north: "south", south: "north", east: "west", west: "east" };
-const STEP = Object.fromEntries(DIRS.map(([side, dx, dz]) => [side, [dx, dz]]));
-const COUNTER = { north: "west", west: "south", south: "east", east: "north" }; // a quarter turn against the clock
-const FAMILY = (name) => (/_stairs$/.test(name) ? "stairs" : /(^|_)fence$/.test(name) ? "fence" : /(^|_)pane$|_bars$/.test(name) ? "pane" : /_wall$/.test(name) && !/^wa_/.test(name) ? "wall" : null);
-const LOOKING = /_stairs$|_door$|_trapdoor$|fence_gate$/; // these face where one looks; the rest face whoever puts them
-const POINTING = /end_rod$|_bud$|amethyst_cluster$|lightning_rod$/; // these point away from the face they are put on
-const FACED = /_button$|^lever$|^grindstone$/; // on a floor, a wall or a ceiling; on a wall turned away from it
-const CLINGING = /^(vine|glow_lichen|sculk_vein|resin_clump|ladder)$/; // these hang on the side they are put on
-const OPENS = /(_door|_trapdoor|_fence_gate)$|^lever$/;
 const FLUID = /^(water|lava)$/;
 // A new block takes the place of these, as in the game.
-const GIVES_WAY = /^(short_grass|tall_grass|fern|large_fern|bush|short_dry_grass|tall_dry_grass|dead_bush|leaf_litter|snow|water|lava|fire|soul_fire|vine|glow_lichen|seagrass|crimson_roots|warped_roots|nether_sprouts|hanging_roots)$/;
-const TALL = /^(tall_grass|large_fern|tall_dry_grass|sunflower|lilac|rose_bush|peony|pitcher_plant)$/;
+const GIVES_WAY = /^(short_grass|tall_grass|fern|large_fern|bush|short_dry_grass|tall_dry_grass|dead_bush|leaf_litter|snow|water|lava|fire|soul_fire|vine|glow_lichen|resin_clump|red_shrub|seagrass|crimson_roots|warped_roots|nether_sprouts|hanging_roots)$/;
+const TALL = /^(small_dripleaf|tall_grass|large_fern|tall_dry_grass|sunflower|lilac|rose_bush|peony|pitcher_plant)$/;
 const FEET = Object.fromEntries(Object.entries(HEADS).map(([foot, head]) => [head, foot])); // the head of a bed -> its foot
 const KNOWN = new Map(BLOCKS.map((one) => [one.name, one])), blockOf = (name) => KNOWN.get(name);
 
@@ -107,7 +100,7 @@ export function creative(game) {
       ways = new Map();
       for (const state of new Set([...Object.keys(world.needs), ...kinds])) {
         const name = nameOf(state);
-        if (!NAMES.has(name) && !Object.values(WALLED).includes(name) && !FEET[name]) continue;
+        if (!ALLOWED.has(name)) continue;
         if (!ways.has(name)) ways.set(name, []);
         ways.get(name).push({ state, props: propsOf(state) });
       }
@@ -190,43 +183,7 @@ export function creative(game) {
     }
     return null;
   }
-  const lookWay = () => { const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw); return Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? "east" : "west") : fz > 0 ? "south" : "north"; };
-  function facingFor(name, normal) {
-    const look = lookWay(), away = normal[0] > 0 ? "east" : normal[0] < 0 ? "west" : normal[2] > 0 ? "south" : "north";
-    if (POINTING.test(name)) return normal[1] > 0 ? "up" : normal[1] < 0 ? "down" : away;
-    if ((FACED.test(name) || CLINGING.test(name) || Object.values(WALLED).includes(name)) && !normal[1]) return away;
-    return LOOKING.test(name) || FACED.test(name) ? look : BACK[look];
-  }
-  // A fence, pane or wall joins its own kind and whole blocks on its four sides; stairs turn round a corner, as in the game.
-  function joined(name, [X, Y, Z], props) {
-    const family = FAMILY(name), wish = { ...props };
-    if (family === "stairs") {
-      const beside = (side) => { const [dx, dz] = STEP[side], at = [X + dx, Y, Z + dz]; return /_stairs$/.test(world.nameAt(...at) ?? "") && (world.propsAt(...at).half ?? "bottom") === (props.half ?? "bottom") ? world.propsAt(...at).facing : null; };
-      const across = (facing) => facing && facing !== props.facing && facing !== BACK[props.facing];
-      const front = beside(props.facing), behind = beside(BACK[props.facing]);
-      wish.shape = "straight";
-      if (across(front) && beside(BACK[front]) !== props.facing) wish.shape = front === COUNTER[props.facing] ? "outer_left" : "outer_right";
-      else if (across(behind) && beside(behind) !== props.facing) wish.shape = behind === COUNTER[props.facing] ? "inner_left" : "inner_right";
-      return choose(name, wish);
-    }
-    for (const [side, dx, dz] of DIRS) {
-      const other = world.nameAt(X + dx, Y, Z + dz), theirs = other && FAMILY(other);
-      const kin = theirs && theirs !== "stairs" && (theirs === family || (family !== "fence" && theirs !== "fence")), gate = other && family !== "pane" && /fence_gate$/.test(other);
-      const on = Boolean(kin || gate || (other && world.opaqueAt(X + dx, Y, Z + dz)) || (family === "pane" && other && /glass/.test(other)));
-      wish[side] = family === "wall" ? (on ? "low" : "none") : String(on);
-    }
-    if (family === "wall") wish.up = "true";
-    return choose(name, wish);
-  }
-  // After a change, the fences, panes, walls and stairs beside it join it or let go.
-  function neighbours(list) {
-    for (const { at } of list.slice()) {
-      for (const [, dx, dz] of DIRS) {
-        const there = [at[0] + dx, at[1], at[2] + dz], name = world.nameAt(...there);
-        if (name && FAMILY(name) && cellAt(there) >= 0 && !list.some((one) => one.at.join() === there.join())) list.push({ at: there, rejoin: name });
-      }
-    }
-  }
+  const rules = placing({ world, choose, knows: (name) => NAMES.has(name) });
   // The other block of a door, a tall flower or a bed, if the one here has one: [x, y, z] or null.
   function partner(at) {
     const name = world.nameAt(...at), props = world.propsAt(...at);
@@ -239,12 +196,11 @@ export function creative(game) {
     const other = [at[0] + STEP[props.facing][0] * way, at[1], at[2] + STEP[props.facing][1] * way];
     return world.nameAt(...other) === (HEADS[name] ?? FEET[name]) && cellAt(other) >= 0 ? other : null;
   }
-  // A door, a gate, a trapdoor or a lever moves, unless one sneaks.
+  // A door, a gate, a trapdoor or a lever moves, a statue takes another pose, unless one sneaks.
   function used(block) {
-    const at = [block.x, block.y, block.z], props = world.propsAt(...at);
-    if (!OPENS.test(block.name ?? "") || player.sneaking) return false;
-    const key = block.name === "lever" ? "powered" : "open", flip = String(props[key] !== "true"), both = [at, partner(at)].filter(Boolean);
-    const list = both.map((cell) => ({ at: cell, to: choose(block.name, { ...world.propsAt(...cell), [key]: flip }) })).filter(({ to }) => to);
+    const at = [block.x, block.y, block.z], turned = !player.sneaking && rules.switched(block.name ?? "", world.propsAt(...at));
+    if (!turned) return false;
+    const list = [at, partner(at)].filter(Boolean).map((cell) => ({ at: cell, to: choose(block.name, { ...turned, half: world.propsAt(...cell).half }) })).filter(({ to }) => to);
     if (!put(list).length) return false;
     audio.blockSound(block.name, "place", at, { volume: 0.6 });
     return true;
@@ -253,41 +209,41 @@ export function creative(game) {
   function place(screen, again = false) {
     const inHand = slots[game.slot]?.block;
     let block = aimed(screen);
-    if (inHand === "lily_pad") { const water = fluidOnTheWay(screen, block?.distance ?? reach()); if (water) block = { x: water[0], y: water[1], z: water[2], normal: [0, 1, 0], point: { y: water[1] + 0.5 } }; }
+    if (/^(lily_pad|frogspawn)$/.test(inHand)) { const water = fluidOnTheWay(screen, block?.distance ?? reach()); if (water) block = { x: water[0], y: water[1], z: water[2], normal: [0, 1, 0], point: { y: water[1] + 0.5 } }; }
     if (!block) return null;
     if (!again && used(block)) return "used";
     if (!inHand) return null;
     const { normal } = block, there = [block.x, block.y, block.z], next = there.map((v, i) => v + normal[i]);
     const slabThere = (at) => /_slab$/.test(inHand) && world.nameAt(...at) === inHand && world.propsAt(...at).type;
-    let at = GIVES_WAY.test(block.name ?? "") && block.name !== inHand ? there : next, state = null;
-    const name = WALLED[inHand] && !normal[1] && at !== there ? WALLED[inHand] : inHand;
-    const high = normal[1] < 0 || (!normal[1] && block.point.y - at[1] > 0), wish = {
-      facing: facingFor(name, normal), axis: normal[0] ? "x" : normal[2] ? "z" : "y",
-      half: high ? "top" : "bottom", type: high ? "top" : "bottom", open: "false", powered: "false", hinge: "left",
-      hanging: String(normal[1] < 0), face: normal[1] > 0 ? "floor" : normal[1] < 0 ? "ceiling" : "wall",
-      shape: /east|west/.test(lookWay()) ? "east_west" : "north_south"
-    };
-    // The second half of a slab: into the block one points at, or into the one beside it.
+    const givesWay = (at) => { const name = world.nameAt(...at); return !name || (GIVES_WAY.test(name) && name !== inHand && !(Number(world.propsAt(...at).layers) > 1)); };
+    let at = givesWay(there) ? there : next, name = inHand, wish = null, state = null;
+    // The second half of a slab: into the block one points at, or into the one beside it. One more candle, a flower into its pot.
     if ((slabThere(there) === "bottom" && normal[1] > 0) || (slabThere(there) === "top" && normal[1] < 0)) at = there;
+    const potted = player.sneaking ? null : rules.into(inHand, block.name), more = player.sneaking || block.name !== inHand ? null : rules.more(inHand, world.propsAt(...there));
+    if (potted || more) at = there;
     if (cellAt(at) < 0) { warn(TEXT.outside); return null; }
-    if (/^(bottom|top)$/.test(slabThere(at) || "")) state = choose(name, { type: "double" });
-    else if (world.nameAt(...at) && !(GIVES_WAY.test(world.nameAt(...at)) && world.nameAt(...at) !== inHand)) return null;
-    if (CLINGING.test(name) && name !== "ladder") { // on the side it is put on
-      const side = normal[1] > 0 ? "down" : normal[1] < 0 ? "up" : BACK[wish.facing];
-      if (!waysOf(name).some(({ props }) => props[side])) return null;
-      wish[side] = "true";
+    if (potted || more) state = more ?? choose(potted, { lit: "true" });
+    else if (/^(bottom|top)$/.test(slabThere(at) || "")) state = choose(name, { type: "double" });
+    else {
+      if (!givesWay(at)) return null;
+      const tall = waysOf(name).some(({ props }) => props.half === "upper"); // a door, a tall flower: two blocks, as a bed is
+      let why = "hold";
+      for (const [as, how] of rules.forms(name, { normal, point: block.point, at }, player)) {
+        if (tall) how.half = "lower";
+        const one = rules.joined(as, at, how), no = one ? rules.stands(as, at, propsOf(one)) : "hold";
+        if (!no) { [name, wish, state] = [as, how, one]; break; }
+        if (no !== "hold") why = no;
+      }
+      if (!state) { warn(why === "hold" ? TEXT.hold : why === "water" ? TEXT.wet : { en: TEXT.grows.en.replace("%s", blockOf(why)?.en ?? why), ru: TEXT.grows.ru.replace("%s", blockOf(why)?.ru ?? why) }); return null; }
+      wish.tall = tall;
     }
-    state ??= FAMILY(name) ? joined(name, at, wish) : choose(name, wish);
-    if (!state) return null;
     const list = [{ at, to: state }], over = partner(at);
     if (over) list.push({ at: over, to: null }); // the other half of tall grass
-    // A door, a tall flower, a bed: two blocks.
-    const tall = waysOf(name).some(({ props }) => props.half === "upper");
-    if (tall || HEADS[name]) {
-      const [dx, dz] = tall ? [0, 0] : STEP[BACK[wish.facing]], other = [at[0] + dx, at[1] + (tall ? 1 : 0), at[2] + dz], taken = world.nameAt(...other);
-      if (cellAt(other) < 0 || (taken && !GIVES_WAY.test(taken))) { warn(TEXT.noRoom); return null; }
+    if (wish?.tall || (wish && HEADS[name])) {
+      const { tall } = wish, [dx, , dz] = tall ? [0, 0, 0] : STEP[BACK[wish.facing]], other = [at[0] + dx, at[1] + (tall ? 1 : 0), at[2] + dz];
+      if (cellAt(other) < 0 || !givesWay(other)) { warn(TEXT.noRoom); return null; }
       if (/_door$/.test(name)) { // two doors side by side open away from each other
-        const [lx, lz] = STEP[COUNTER[wish.facing]], [left, right] = [[at[0] + lx, at[1], at[2] + lz], [at[0] - lx, at[1], at[2] - lz]];
+        const [lx, , lz] = STEP[LEFT[wish.facing]], [left, right] = [[at[0] + lx, at[1], at[2] + lz], [at[0] - lx, at[1], at[2] - lz]];
         const doors = (cell) => /_door$/.test(world.nameAt(...cell) ?? ""), wall = (cell) => world.opaqueAt(...cell);
         if ((doors(left) && world.propsAt(...left).hinge !== "right") || (!doors(right) && wall(right) && !wall(left))) wish.hinge = "right";
       }
@@ -297,7 +253,6 @@ export function creative(game) {
     // Not into the visitor's own body.
     const { x, y, z } = player.pos;
     if (list.some(({ at: [X, Y, Z], to }) => to && Math.abs(X - x) < 0.8 && Math.abs(Z - z) < 0.8 && world.boxesOf(to).some(([, y0, , , y1]) => Y + y1 > y + 0.01 && Y + y0 < y + 1.8))) { warn(TEXT.body); return null; }
-    neighbours(list);
     finish(list);
     audio.blockSound(inHand, "place", at, { volume: 0.8 });
     game.emit("swing");
@@ -309,22 +264,27 @@ export function creative(game) {
     if (!block && !water) return;
     const at = water ?? [block.x, block.y, block.z], name = world.nameAt(...at), other = partner(at), list = [{ at, to: null }];
     if (other) list.push({ at: other, to: null });
-    neighbours(list);
     finish(list);
     if (!water) particles.burst(`block:${name}`, at, { count: 10 });
     audio.blockSound(name, "break", at);
     game.emit("swing");
   }
-  // Fences beside a change join it or let go once it is in place; all of it is one step to undo.
-  function finish(list) {
-    const steps = put(list.filter((one) => !one.rejoin));
-    steps.push(...put(list.filter((one) => one.rejoin).map(({ at, rejoin }) => ({ at, to: joined(rejoin, at, world.propsAt(...at)) })).filter(({ to }) => to)));
-    record(steps);
+  // What is beside a change joins it or lets go, and what held on to it falls; all of it is one step to undo.
+  function finish(list) { record(change(list)); }
+  function change(list) {
+    const cells = new Map(list.flatMap(({ at }) => rules.near(at)).map((at) => [at.join(), at]));
+    for (const { at } of list) cells.delete(at.join());
+    const around = [...cells.values()].filter((at) => cellAt(at) >= 0 && world.nameAt(...at)), loose = (at) => rules.stands(world.nameAt(...at), at, world.propsAt(...at));
+    const stood = around.filter((at) => !loose(at)), steps = put(list), fallen = stood.filter((at) => world.nameAt(...at) && loose(at)); // what an AI left hanging stays
+    steps.push(...put(around.filter((at) => !fallen.includes(at) && rules.joins(world.nameAt(...at))).map((at) => ({ at, to: rules.joined(world.nameAt(...at), at, world.propsAt(...at)) })).filter(({ to }) => to)));
+    if (!fallen.length) return steps;
+    for (const at of fallen.slice(0, 6)) particles.burst(`block:${world.nameAt(...at)}`, at, { count: 6 });
+    return [...steps, ...change(fallen.flatMap((at) => [at, partner(at)]).filter(Boolean).map((at) => ({ at, to: null })))];
   }
   function pickAt(screen) {
     const { origin, direction } = interact.aim(screen), block = interact.blockAlong(origin, direction, reach());
     const there = block && world.nameAt(block.x, block.y, block.z);
-    const name = Object.keys(WALLED).find((one) => WALLED[one] === there) ?? FEET[there] ?? there; // a torch on a wall is a torch in the hand
+    const name = Object.keys(WALLED).find((one) => WALLED[one] === there) ?? FEET[there] ?? rules.kin(there); // a torch on a wall is a torch in the hand
     if (!name || !NAMES.has(name)) return;
     const slot = slots.findIndex((one) => one.block === name);
     if (slot >= 0) game.selectSlot(slot); else setSlot(game.slot, name);

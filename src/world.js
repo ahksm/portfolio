@@ -32,7 +32,7 @@ const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy
 const isGlass = (n) => /^glass$|_stained_glass$/.test(n);
 const isPane = (n) => /glass_pane$/.test(n);
 // Columns of bubbles are water that pushes up or pulls down.
-const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/.test(n); // plants under water stand in it
+const isWater = (n) => n === "water" || /^(bubble_column|(tall_)?seagrass$|kelp|sea_pickle$)/.test(n); // plants under water stand in it
 const isFluid = (n) => /^(lava|water|bubble_column.*)$/.test(n);
 const POOL = { tint: TINT.cave, emit: 0, liquid: "water", opaque: false }; // the water that a plant stands in
 // Snow falls past these onto what is below them.
@@ -453,6 +453,26 @@ export function modelBoxes(model, rx, ry, tall) {
     return [...lo, ...hi];
   });
 }
+// What one points at of a plant: the game's box, [name, from its middle to its side, from, to], in pixels.
+const PLANT_BOXES = [
+  [/^(kelp|fire|soul_fire)$/, 8, 0, 9], [/^(kelp_plant|cobweb|pitcher_plant|(tall_grass|large_fern|tall_dry_grass|sunflower|lilac|rose_bush|peony|tall_seagrass))$/, 8, 0, 16], [/^(cave_vines|weeping_vines_plant)/, 7, 0, 16], [/^sweet_berry_bush$/, 7, 0, 16],
+  [/^(wheat|carrots|potatoes|beetroots|nether_wart|torchflower_crop)$/, 8, 0, 14], [/^(melon|pumpkin)_stem$/, 1, 0, 16], [/^twisting_vines/, 4, 0, 15], [/^weeping_vines$/, 4, 9, 16], [/^pale_hanging_moss$/, 7, 2, 16], [/^hanging_roots$/, 6, 10, 16], [/^spore_blossom$/, 6, 13, 16],
+  [/^(brown|red)_mushroom$/, 3, 0, 6], [/^(crimson|warped)_fungus$/, 4, 0, 9], [/^nether_sprouts$/, 6, 0, 3], [/^bamboo_sapling$/, 4, 0, 12], [/_sapling$|^mangrove_propagule$|^seagrass$/, 6, 0, 12], [/^sugar_cane$/, 6, 0, 16], [/_coral$/, 6, 0, 15], [/^cactus_flower$/, 7, 0, 12],
+  [/^(short_grass|fern|dead_bush|bush|firefly_bush|short_dry_grass|red_shrub|(crimson|warped)_roots)$/, 6, 0, 13],
+  [/^((golden_)?dandelion|torchflower|poppy|blue_orchid|allium|azure_bluet|\w+_tulip|oxeye_daisy|cornflower|wither_rose|lily_of_the_valley|(open|closed)_eyeblossom)$/, 3, 0, 10]
+];
+const SPIKES = { tip: [3, 0, 11], tip_merge: [3, 0, 16], frustum: [4, 0, 16], middle: [5, 0, 16], base: [6, 0, 16] }, BUDS = { amethyst_cluster: [5, 7], large_amethyst_bud: [5, 5], medium_amethyst_bud: [5, 4], small_amethyst_bud: [4, 3] };
+function plantBox(name, props = {}) {
+  const upright = (half, from, to) => [-half, from - 8, -half, half, to - 8, half].map((v) => v / PX);
+  if (/^(pointed_dripstone|sulfur_spike)$/.test(name)) { const [half, from, to] = SPIKES[props?.thickness ?? "tip"]; return props?.vertical_direction === "down" ? upright(half, 16 - to, 16 - from) : upright(half, from, to); }
+  if (BUDS[name]) { // out of the face it grows on
+    const [half, long] = BUDS[name], way = { up: [1, 1], down: [1, -1], south: [2, 1], north: [2, -1], east: [0, 1], west: [0, -1] }[props?.facing ?? "up"], lo = [-half, -half, -half], hi = [half, half, half];
+    [lo[way[0]], hi[way[0]]] = way[1] > 0 ? [-8, long - 8] : [8 - long, 8];
+    return [...lo, ...hi].map((v) => v / PX);
+  }
+  const found = PLANT_BOXES.find(([names]) => names.test(name));
+  return found ? upright(...found.slice(1)) : null;
+}
 // The pictures on the faces of every box of a model, in the order of modelBoxes().
 function modelSkins({ elements, textures, boxes }) {
   if (boxes) return boxes.map(() => []);
@@ -480,7 +500,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|(^|_)bush$|_fungus$|(crimson|warped)_roots$|^sugar_cane$|dry_grass$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|torch$|(corn|sun|torch|cactus_)flower|wildflower|^flower_|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|(brown|red)_mushroom$|vines?(_plant)?$|^ladder$|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|(^|_)bush$|_fungus$|(crimson|warped)_roots$|^sugar_cane$|dry_grass$|hanging_roots|spore_blossom|^small_dripleaf$|seagrass$|^kelp|_coral(_wall)?(_fan)?$|glow_lichen|sculk_vein|resin_clump|hanging_moss|pitcher_plant|eyeblossom|lily_of_the_valley|wither_rose|propagule|frogspawn|red_shrub|^nether_portal$|^(soul_)?fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -645,7 +665,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       if (!type.glass && !type.pane && !type.fluid && (name !== "chest" || isMade(part))) type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name) && name !== "bamboo_fence", part.lift ?? 0));
     }
     if (name.startsWith("savanna_")) type.boxes.length = 1; // the ground; nobody gets caught in its grass
-    if (/^cave_vines/.test(name)) type.boxes = [[-0.4375, -0.5, -0.4375, 0.4375, 0.5, 0.4375]]; // two crossed planes are hard to point at
+    const plant = !type.parts.some((part) => part.own) && plantBox(name, type.props); // two crossed planes are hard to point at
+    if (plant) { type.outline = [plant]; if (!PASSABLE.test(name) || /^cave_vines/.test(name)) { type.boxes = [plant]; type.skins = [[]]; } }
     if (/^guide_sign/.test(name)) type.boxes = []; // the arrows of a signpost are turned; the feature that writes on them makes them clickable
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }

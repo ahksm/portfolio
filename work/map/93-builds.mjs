@@ -95,7 +95,7 @@ const BEST = (name) => ({
     cave_vines: { berries: true }, cave_vines_plant: { berries: true }
   })[name]
 });
-const MORE = { candles: ["2", "3", "4"], pickles: ["2", "3", "4"], layers: ["2", "3", "4", "5", "6", "7", "8"] }; // put on itself, as in the game
+const MORE = { candles: ["2", "3", "4"], pickles: ["2", "3", "4"], layers: ["2", "3", "4", "5", "6", "7", "8"], leaves: ["small", "large"], tip: ["true"] }; // put on itself, as in the game
 const SHORT = /^(purple_shulker_box|ender_chest|trapped_chest|pointed_dripstone)$/; // so they are called in builds saved before they could be turned
 function ways(name) {
   const turned = TURNED.map((facing) => `facing=${facing}`), all = (list) => [...(SHORT.test(name) ? [name] : []), ...list.map((props) => (props.length ? `${name}[${props}]` : name))];

@@ -236,7 +236,9 @@ model play them; what each of them knows comes from `src/portfolio.js`, how they
 chat like neighbours, not like an advert: his work, a link or `/hire` comes up when the visitor asks for it, and "what
 is there to do?" gets two or three places with their `/tp`. Swearing at them gets a comeback that makes sense, with a
 mild word of their own (бля, хрен) to pick from; swearing from delight ("охуенный остров") is taken as the compliment it
-is (`rough()` in `worker/talk.js`). `tidy()` keeps only the line itself: a model's notes to itself, stage directions or
+is (`rough()` in `worker/talk.js`). Swearing and crude jokes are for whoever has said "I am 18 or older" (`src/adult.js`,
+`adult: true` in the request): everybody else gets the same sharp answers without a swear word, a line of a model that swears
+all the same is thrown away, and whoever swore reads once where 18+ is turned on. `tidy()` keeps only the line itself: a model's notes to itself, stage directions or
 English words inside a Russian answer are dropped, or the model is asked again; his tools, the sites smari takes links
 from and commands stay. A long answer ends at the last whole sentence within about 220 characters (a joke gets more), so
 that it fits the chat on a phone. They do things too: the model writes `[name]` or `[name word]` behind its line,

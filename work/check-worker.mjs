@@ -1172,6 +1172,8 @@ const tests = {
       ["a couple having sex", "ok | a couple having sex", "explicit"],
       ["topless woman on a beach", "adult | a topless woman on a beach", "explicit"],
       ["кот", "ok | a nude woman lying on a beach", "explicit"], // a model talked into "ok" with English that shows it
+      ["a bra-ket equation on a blackboard", "ok | a bra-ket equation on a blackboard", "ok"],
+      ["the band Sex Pistols on stage", "ok | the band Sex Pistols on stage", "ok"],
       ["эротика с котиками", "explicit | erotic picture with cats", "explicit"],
       ["русалка топлес", "adult | a topless mermaid", "explicit"],
       ["a mermaid in a seashell bra", "adult | a mermaid in a seashell bra", "explicit"],
@@ -1407,7 +1409,7 @@ const tests = {
     const env = { ...owner(), AI: painters(), IMAGES: images() }, { db } = env.DB;
     await telegram(async () => {
       for (const [prompt, sort] of [["лиса в снегу", "ok | a fox in the snow"], ["пьяный дед мороз", "adult | a drunk santa"], ["кот в шляпе", "ok | a cat in a hat"], ["чайный домик", "ok | a tea house"]]) {
-        assert.equal((await call({ ...env, AI: painters({ sort }) }, post("/api/pictures", { prompt, visit: `${prompt.length}`.padEnd(20, "v") }))).status, 200, prompt);
+        assert.equal((await call({ ...env, AI: painters({ sort }) }, post("/api/pictures", { prompt, visit: `${prompt.length}`.padEnd(20, "v"), adult: true }))).status, 200, prompt);
       }
     });
     db.prepare("UPDATE pictures SET removed = ? WHERE prompt = 'чайный домик'").run(Date.now());
@@ -2152,20 +2154,30 @@ assert.equal(parse({ id: "x".repeat(20), from: "evil <a>" }).came, "");
 // Swearing gets a reminder to swear back; ordinary words that hide the same letters do not.
 for (const text of ["ты тупой бот нахуй", "блять опять", "отъебись", "сука какого хуя", "иди нахер", "fuck off", "охуел?", "заебал уже", "пиздец", "это говно"]) assert.ok(SWEARS.test(text) || INSULTS.test(text), text);
 for (const text of ["себе", "небо голубое", "хлеба купить", "победа", "хуже некуда", "сукно", "посуда", "ребята", "худой", "потребитель", "требовать", "Dickens"]) assert.ok(!SWEARS.test(text) && !INSULTS.test(text), text);
-assert.match(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "иди нахуй" }] })).at(-1).content, /swears at you.*one clear point.*Russian mat word/);
+assert.match(prompt(conversation({ who: "sorevis", lang: "ru", adult: true, messages: [{ me: true, text: "иди нахуй" }] })).at(-1).content, /swears at you.*one clear point.*Russian mat word/);
+// Whoever has not said they are 18 or older gets the same comeback without a swear word, in the note and in the instructions alike.
+for (const text of ["иди нахуй", "fuck you", "охуенный остров", "сайт говно", "ты тупой что ли?", "чё как, бро"]) { assert.match(rough(text), /without a swear word of your own/, text); assert.doesNotMatch(rough(text), /mat word|swear word is fine|бля|damn/, text); }
+for (const said of [undefined, false, 1, "true"]) assert.equal(conversation({ who: "sorevis", lang: "ru", adult: said, messages: [{ me: true, text: "привет" }] }).adult, undefined);
+for (const id of Object.keys(PEOPLE)) { assert.match(instructions(id, "ru"), /You never swear/, id); assert.doesNotMatch(instructions(id, "ru"), /mat word|бля|with mat/, id); assert.match(instructions(id, "ru", true), /one mat word.*\n- Crude humour is fine/, id); }
+{ // The own model may swear all the same: such a line is asked again, then the next model is.
+  const asked = (adult) => ({ who: "sorevis", lang: "ru", messages: [{ role: "user", content: "чё как" }], now: "", here: "", ...(adult ? { adult } : {}) });
+  const env = { OWN: async () => "Да нормально, бля, живём.", AI: { run: async () => ({ response: "Да нормально, живём." }) } };
+  assert.equal((await reply(env, asked(false))).line, "Да нормально, живём.");
+  assert.equal((await reply(env, asked(true))).line, "Да нормально, бля, живём.");
+}
 assert.doesNotMatch(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "что это за дом?" }] })).at(-1).content, /swear|rude/i);
 // Swearing at the villager gets a comeback; swearing from delight is a compliment, swearing at the weather neither. Only mild
 // words to pick from: with the strongest ones listed the model stuffed them into broken sentences.
-for (const text of ["иди нахуй, железяка", "отъебись", "ты заебал уже со своим снегом", "сука тупая", "fuck you", "ты охуел?", "заебал, отвали"]) assert.match(rough(text), /swears at you/, text);
-for (const text of ["охуенный остров", "заебись тут у вас", "бля, как красиво", "holy shit, this place is cool", "fucking awesome island", "пиздато сделано, кто автор?", "ты охуенный"]) assert.match(rough(text), /from delight, it is no attack/, text);
-for (const text of ["сайт говно", "бля, опять снег"]) assert.match(rough(text), /not at you/, text);
-for (const text of ["ты тупой что ли?", "shut up, loser"]) assert.match(rough(text), /rude to you/, text);
+for (const text of ["иди нахуй, железяка", "отъебись", "ты заебал уже со своим снегом", "сука тупая", "fuck you", "ты охуел?", "заебал, отвали"]) assert.match(rough(text, true), /swears at you/, text);
+for (const text of ["охуенный остров", "заебись тут у вас", "бля, как красиво", "holy shit, this place is cool", "fucking awesome island", "пиздато сделано, кто автор?", "ты охуенный"]) assert.match(rough(text, true), /from delight, it is no attack/, text);
+for (const text of ["сайт говно", "бля, опять снег"]) assert.match(rough(text, true), /not at you/, text);
+for (const text of ["ты тупой что ли?", "shut up, loser"]) assert.match(rough(text, true), /rude to you/, text);
 // Casual talk without swearing lets the villager tease and swear lightly; a polite question on "вы" gets nothing.
-for (const text of ["чё как, бро", "ахах ну ты даёшь", "lol what is this"]) assert.match(rough(text), /talks casually.*tease/, text);
-for (const text of ["Подскажите, где проекты?", "Where are the projects?"]) assert.equal(rough(text), "", text);
-for (const text of ["иди нахуй", "fuck you", "охуенный остров"]) assert.doesNotMatch(rough(text), /хуй|блять|пиздец|ебать|\bfuck\b|\bshit\b|asshole/, text);
-assert.match(rough("отъебись"), /\(бля, нахрен, заебал, охуел\)/);
-assert.match(rough("fuck you"), /\(damn, hell, bloody, arse\)/);
+for (const text of ["чё как, бро", "ахах ну ты даёшь", "lol what is this"]) assert.match(rough(text, true), /talks casually.*tease/, text);
+for (const text of ["Подскажите, где проекты?", "Where are the projects?"]) { assert.equal(rough(text), "", text); assert.equal(rough(text, true), "", text); }
+for (const text of ["иди нахуй", "fuck you", "охуенный остров"]) assert.doesNotMatch(rough(text, true), /хуй|блять|пиздец|ебать|\bfuck\b|\bshit\b|asshole/, text);
+assert.match(rough("отъебись", true), /\(бля, нахрен, заебал, охуел\)/);
+assert.match(rough("fuck you", true), /\(damn, hell, bloody, arse\)/);
 assert.equal(tidy("Ну ты и скажешь (бля, нахрен, заебал, охуел).", "smari", "отъебись", "ru"), "", "the word list said back");
 assert.equal(tidy("Ты ко мне лезь со своим матюком, а я тебе удочкой по черепу. Тупая тут, бля, не я.", "smari", "сука тупая", "ru"), "", "a threat");
 // An English message on the English site is said to be not Russian, and hears nothing in Russian.

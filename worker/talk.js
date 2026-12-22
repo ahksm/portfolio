@@ -48,7 +48,7 @@ export function conversation(body) {
     if (messages.at(-1)?.role === role) messages.at(-1).content = `${messages.at(-1).content} ${content}`.slice(-LENGTH);
     else messages.push({ role, content });
   }
-  return messages.at(-1)?.role === "user" ? { who: body.who, lang: body.lang === "ru" ? "ru" : "en", messages, now: NOW.map((words, i) => (Object.hasOwn(words, body.now?.[i]) ? words[body.now[i]] : null)).filter(Boolean).join(", "), here: place(body.here) } : null;
+  return messages.at(-1)?.role === "user" ? { who: body.who, lang: body.lang === "ru" ? "ru" : "en", messages, now: NOW.map((words, i) => (Object.hasOwn(words, body.now?.[i]) ? words[body.now[i]] : null)).filter(Boolean).join(", "), here: place(body.here), ...(body.adult === true ? { adult: true } : {}) } : null;
 }
 
 // What the model says about its own answer when it thinks aloud.
@@ -115,7 +115,7 @@ export function tidy(text, who, question, lang) {
   line = line.replace(/https?:\/\/(www\.)?/g, "");
   if (/\p{Script=Han}|\p{Script=Hangul}/u.test(line) && !/\p{Script=Han}|\p{Script=Hangul}/u.test(question)) return "";
   // Its instructions. The headings only in capitals: "here is what you can do" is an answer.
-  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters|as rough but smarter|quick-witted neighbour|one clear point|нахрен, заебал, охуел|хрен, нахрена|hell, bloody|бля, нахрен, охуеть|talks casually|from delight, it is no attack/i.test(line)) return "";
+  if (/HOW TO ANSWER|WHO YOU ARE|WHAT YOU KNOW|WHAT YOU CAN DO|LIMITS\b/.test(line) || /You play one character|in one line, with capital letters|no markdown, no emoji|Never more than 180 characters|as rough but smarter|quick-witted neighbour|one clear point|without a swear word|нахрен, заебал, охуел|хрен, нахрена|hell, bloody|бля, нахрен, охуеть|talks casually|from delight, it is no attack/i.test(line)) return "";
   if (/\ba visitor (?:asks|asked|says|wants|writes|is (?:asking|rude|swearing|saying|being|greeting))\b|\b(?:asks|asked) for a joke\b|\bin character\b/i.test(line)) return ""; // it tells itself the scene: "A plumber villager... A visitor asks for a joke."
   line = line.replace(/\s*Answer in the language of the [^.]*\.?/gi, " ").replace(/ {2,}/g, " ").trim(); // the note before the message, said again
   // It thinks aloud, or says the question again and starts anew: what came before that can stay.
@@ -161,7 +161,15 @@ export const ATTACK = /(?<!\p{L})(?:(?:иди|идите|пош[её]л|пошл
 export const PRAISE = /(?<!\p{L})(?:[оа]ху(?:[её]н|[её]ть|ит)|офиге|охрене|заебись|зашибись|пиздат|круто|круть|красив|класс|кайф|прикольн|шикарн|обалде|супер|awesome|cool|nice|great|amazing|beautiful|gorgeous|love|wow|epic|incredible|insane|dope|best)/iu;
 // Casual talk without swearing ("чё как, бро", "ахах ну ты даёшь", "lol"): the villager may tease and swear lightly too.
 export const CASUAL = /(?<!\p{L})(?:ты|тебя|тебе|чё|че|чо|бро|братан|брат|брателло|ахах\p{L}*|хаха\p{L}*|лол|кек|кринж|норм|збс|ваще|щас|bro|dude|lol|lmao|haha\p{L}*)(?!\p{L})/iu;
-export function rough(text) {
+// adult: the visitor has said they are 18 or older (src/adult.js). Everybody else gets the same sharp answers without a swear word.
+export function rough(text, adult = false) {
+  if (!adult) {
+    const clean = "without a swear word of your own";
+    if (SWEARS.test(text) && (ATTACK.test(text) || INSULTS.test(text))) return `The visitor swears at you. Answer smarter, like a quick-witted neighbour: one or two short sentences with one clear point, ${clean}. Do not repeat their words, no threats.`;
+    if (SWEARS.test(text)) return PRAISE.test(text) ? `The visitor swears from delight, it is no attack: answer the compliment itself in easy words, ${clean}.` : `The visitor swears, but not at you: answer what was said in easy words, ${clean}.`;
+    if (INSULTS.test(text)) return `The visitor is rude to you: hit back in one or two short sentences that make sense, smarter and ${clean}.`;
+    return CASUAL.test(text) ? `The visitor talks casually: answer as a friend would, tease them a little, ${clean}.` : "";
+  }
   const mat = /\p{Script=Cyrillic}/u.test(text) ? "Russian mat" : "swear";
   if (SWEARS.test(text) && (ATTACK.test(text) || INSULTS.test(text))) return `The visitor swears at you. Answer as rough but smarter, like a quick-witted neighbour: one or two short sentences with one clear point and one ${mat} word of your own in them (${mat === "swear" ? "damn, hell, bloody, arse" : "бля, нахрен, заебал, охуел"}). Do not repeat their words, no threats.`;
   if (SWEARS.test(text)) return PRAISE.test(text) ? `The visitor swears from delight, it is no attack: answer the compliment itself in the same easy words, a light ${mat} word of your own is fine.`
@@ -171,8 +179,8 @@ export function rough(text) {
 }
 // The own model answered English insults in Russian more often than not: a message without Cyrillic on the English site says so outright.
 const tongue = (text, lang) => (lang === "en" && !/\p{Script=Cyrillic}/u.test(text) ? "Answer in the language of the message below, which is not Russian." : "Answer in the language of the message below.");
-const note = (now, here, text, lang) => [now && `Right now ${now}.`, here, rough(text), tongue(text, lang)].filter(Boolean).join(" ");
-export const prompt = ({ who, lang, messages, now, here }) => [{ role: "system", content: instructions(who, lang) }, ...messages.slice(0, -1), { role: "user", content: `(${note(now, here, messages.at(-1).content, lang)})\n${messages.at(-1).content}` }];
+const note = (now, here, text, lang, adult) => [now && `Right now ${now}.`, here, rough(text, adult), tongue(text, lang)].filter(Boolean).join(" ");
+export const prompt = ({ who, lang, messages, now, here, adult }) => [{ role: "system", content: instructions(who, lang, adult) }, ...messages.slice(0, -1), { role: "user", content: `(${note(now, here, messages.at(-1).content, lang, adult)})\n${messages.at(-1).content}` }];
 
 async function ask(env, model, talk, again = model === OWN) { // the own one is quick and free: it may try twice
   let said;
@@ -183,7 +191,8 @@ async function ask(env, model, talk, again = model === OWN) { // the own one is 
   }
   const { text, deeds: all } = deedsIn(String(said ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, ""), talk.who);
   const deeds = LOOKING.test(talk.messages.at(-1).content) ? all.filter(([name]) => name !== "lead" && name !== "tp") : all;
-  const line = tidy(text, talk.who, talk.messages.at(-1).content, talk.lang) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
+  let line = tidy(text, talk.who, talk.messages.at(-1).content, talk.lang) || (deeds.length && !text.trim() ? "…" : ""); // a deed may do without words
+  if (!talk.adult && SWEARS.test(line)) line = ""; // the own model may swear whatever it is told: such a line is for adults only
   if (!line && again) return ask(env, model, talk, false);
   if (!line) throw new Error(`${model}: nothing usable`);
   return { line, deeds, model };
@@ -234,7 +243,9 @@ export async function talk(request, env, ctx) {
   if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO talks (visit, at, who, question, answer, model, ms) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(visit, started, asked.who, asked.messages.at(-1).content, said.line + written(said.deeds), { [OWN]: "own", [QWEN]: "qwen", [GEMMA]: "gemma" }[said.model], Date.now() - started).run()
     .catch((error) => console.warn("talk:", error.message)));
-  return Response.json({ text: said.line, deeds: said.deeds }, { headers: { "Cache-Control": "no-store" } });
+  // clean: the visitor swore and was answered without it; the page says once where 18+ is turned on (src/features/talk.js).
+  const clean = !asked.adult && SWEARS.test(asked.messages.at(-1).content);
+  return Response.json({ text: said.line, deeds: said.deeds, ...(clean ? { clean } : {}) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 // The names of the models, for worker/builds.js and worker/nick.js.

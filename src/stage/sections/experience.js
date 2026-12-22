@@ -85,7 +85,8 @@ export default {
         shown += Math.max(-dt * 3.2, Math.min(dt * 1.1, target - shown));
         const at = stage.turn.at, near = ((Math.round(at) % count) + count) % count;
         if (near !== current && target) { current = near; fill(near); rows.forEach((row, i) => { if (i === near) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current"); }); }
-        open = clamp(1.25 - Math.abs(at - Math.round(at)) * 4);
+        // A name comes up through the place of the texts: they wait until it is over them.
+        const d = Math.round(at) - at; open = d > 0 ? clamp(1.4 - (d * line + gap * ease(d)) / (size * 0.45)) : clamp(1.25 + d * 4);
         // Not before the new world has come down to them: on a phone what he did stands low.
         for (const node of [left, right]) { node.style.opacity = target ? open * (node === right && view.narrow ? clamp((shown - 0.8) * 6) : clamp((shown - 0.3) * 4)) : ""; node.style.visibility = open < 0.02 ? "hidden" : ""; }
         // How green: between two places, on the way.

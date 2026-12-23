@@ -21,7 +21,8 @@
 //   run.shared: the round with others on the island it is part of (src/features/rounds.js), or null
 // The clock counts ticks of the world, so it stands still in the menus; run.hold = true stops it as well. In a round with
 // others it is the one on the wall (run.shared.clock()), the same for all: a slow page makes fewer ticks a second.
-// Nobody can fly while a game is on.
+// Nobody can fly while a game is on, and nothing makes anybody faster or lighter: what /effect, a villager or /give brings
+// meanwhile is taken back at once (wings are there again after the game).
 import { span } from "./chat.js";
 import { pick, t } from "./lang.js";
 import { progress, saveProgress } from "./progress.js";
@@ -36,6 +37,7 @@ const TEXT = {
   leave: { en: "Leave the mini-game", ru: "Выйти из мини-игры" },
   left: { en: "You left %s.", ru: "Вы вышли из игры «%s»." },
   fast: { en: "akasymov-anticheat: %s moved too quickly!", ru: "akasymov-anticheat: %s двигается слишком быстро!" },
+  fair: { en: "Effects don't work in a mini-game", ru: "В мини-игре эффекты не действуют" },
   lost: { en: "Game over", ru: "Игра окончена" }
 };
 const LEAP = 5; // blocks in one tick: nobody moves like that on foot
@@ -166,6 +168,9 @@ export function games(game) {
     if (player.vehicle) { leave(); return; }
     if (Math.hypot(pos.x - last.x, pos.y - last.y, pos.z - last.z) > LEAP) { leave(fill(TEXT.fast, t("chat.player"))); return; } // /tp, /kill, the void
     here();
+    const { speed, jump, slowFalling } = player.effects;
+    if (speed || jump || slowFalling) { game.powers?.clear(); gui.chat(span(pick(TEXT.fair), "gray")); }
+    if (player.hasElytra) { run.elytra = true; player.hasElytra = false; }
     if (!run.hold) run.ticks = run.shared ? run.shared.clock() : run.ticks + 1;
     const now = run;
     run.def.tick?.(run);

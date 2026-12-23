@@ -825,6 +825,23 @@ const tests = {
       assert.match(await (await call(owner(), open(await link(env, "players")))).text(), /Пока никто/);
     });
   },
+  async "the owner takes a result out of the tables"() {
+    await telegram(async () => {
+      const env = owner(), { db } = env.DB, id = idOf(await join(env, "Ledge_1")), other = idOf(await join(env, "Fair_2"));
+      for (const [player, game, result] of [[id, "tntrun", 9000], [id, "range", 700], [other, "tntrun", 800]]) db.prepare("INSERT INTO scores (player, game, result, at) VALUES (?, ?, ?, 1)").run(player, game, result);
+      const url = await link(env, "rename", { p: id }), [, html] = await page(await call(env, open(url)));
+      assert.match(html, /TNT Run: <b>7:30\.00<\/b>[\s\S]*name="drop" value="tntrun"/); assert.match(html, /тир: <b>700 очков<\/b>/);
+      assert.equal((await call(env, open(url, { drop: "tntrun" }, { Origin: "https://evil.example" }))).status, 403);
+      const table = () => db.prepare("SELECT game, result FROM scores WHERE player = ? ORDER BY game").all(id).map(({ game, result }) => `${game} ${result}`).join();
+      assert.equal(table(), "range 700,tntrun 9000", "opening the page takes nothing away");
+      const [status, text] = await page(await call(env, open(url, { drop: "tntrun" })));
+      assert.equal(status, 200); assert.match(text, /Ledge_1[\s\S]*TNT Run: 7:30\.00/);
+      assert.equal(table(), "range 700", "only that one"); assert.equal(db.prepare("SELECT name FROM players WHERE id = ?").get(id).name, "Ledge_1");
+      assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/scores"))).json()).tntrun, [["Fair_2", 800]]);
+      for (const drop of ["tntrun", "constructor", ""]) assert.equal((await call(env, open(url, { drop }))).status, 404, drop);
+      assert.doesNotMatch((await page(await call(env, open(await link(env, "rename", { p: idOf(await join(env, "New_3")) })))))[1], /Рекорды/);
+    });
+  },
   "suggestions lose links and markup"() {
     for (const title of ["Mr. Robot", "S.W.A.T.", "Dune (2021)", "[REC]", "Ocean's Eleven", "Брат 2", "Wall-E"]) assert.equal(clean(title), title);
     assert.equal(clean("<b>Dune</b>  https://evil.example/x www.spam.ru t.me/spam (spam.com) mail@spam.io @spam_bot"), "Dune");

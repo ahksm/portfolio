@@ -178,7 +178,8 @@ best result. A game describes itself with `game.games.add({ id, name, begin, tic
 `src/course.js`), `dropper.js` (`src/dropper-levels.js`), `tntrun.js`, `range.js`, and `lucky.js`, where a new surprise is
 one more function in `SURPRISES`. Blocks that come and go are put by `src/blocks.js`; a state that stands nowhere on
 the map has to be asked for with `map.need("sand")` in `work/map/70-games.mjs` or `86-lucky.mjs`. After a change of
-the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: they play both through without a browser.
+the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: they play both through without a browser. `node work/check-tntrun.mjs`
+plays TNT Run in a browser, honestly and in every way somebody has tried to gather time without running.
 `node work/check-views.mjs` says what stands between the places where one arrives and the boards and the clock.
 `node work/check-props.mjs` lists the things (lucky blocks, chests, lanterns, glass cases...) that stand in the middle of
 a way between the doors, the warps and the spawn, or leave less than two blocks of it to pass; it must end with "0 things in the way".

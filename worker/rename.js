@@ -12,6 +12,9 @@ import { retell } from "./visits.js";
 import { listed } from "./nick.js";
 
 const GAMES = { parkour: "паркур", dropper: "дроппер", tntrun: "TNT Run", range: "тир" };
+// A result in words, as the tables on the site show it.
+const clock = (ticks) => { const all = Math.round(ticks * 5), rest = all % 6000; return `${Math.floor(all / 6000)}:${String(Math.floor(rest / 100)).padStart(2, "0")}.${String(rest % 100).padStart(2, "0")}`; };
+const result = ({ game, result }) => (game === "range" ? `${result} очков` : clock(result));
 const MOST = 32;
 const WRONG = {
   shape: `Нужен хотя бы один знак и не больше ${MOST}.`,
@@ -68,6 +71,8 @@ async function ask(env, signed, { error, value = "" } = {}) {
   const row = typeof signed.params.p === "string" ? await env.DB.prepare("SELECT p.id, p.name, p.seen, p.created, p.rated, n.model, (SELECT GROUP_CONCAT(game) FROM scores WHERE player = p.id) AS games FROM players p LEFT JOIN nicks n ON n.same = p.same WHERE p.id = ?").bind(signed.params.p).first() : null;
   if (!row) return { title: "Игрока нет", body: `<p class="card">${escape(WRONG.nobody)}</p>${await everyone(env, signed)}`, status: 404 };
   const facts = [`выбрал ник ${when(row.created)}`, `заходил ${when(row.seen)}`, games(row.games), mark(row) && `ИИ: ${mark(row)}`].filter(Boolean).join(" · ");
+  const { results } = await env.DB.prepare("SELECT game, result, at FROM scores WHERE player = ? ORDER BY game").bind(row.id).all().catch((failure) => { absent(failure); return { results: [] }; });
+  const scores = results.filter(({ game }) => Object.hasOwn(GAMES, game)).map((one) => form(signed, `<p>${escape(GAMES[one.game])}: <b>${escape(result(one))}</b> <span class="muted">${escape(when(one.at))}</span></p><input type="hidden" name="drop" value="${escape(one.game)}">`, "Убрать результат", { danger: true })).join("");
   const field = `<label for="name">Новый ник</label><input id="name" name="name" required maxlength="${MOST * 2}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${escape(value)}">`;
   return {
     title: "Сменить ник",
@@ -76,14 +81,25 @@ async function ask(env, signed, { error, value = "" } = {}) {
       + (error ? `<p class="bad">${escape(WRONG[error] ?? error)}</p>` : "")
       + form(signed, field, "Сменить ник")
       + `<p class="muted">Любой ник до ${MOST} знаков: пробелы, любые буквы, эмодзи. Нельзя только ник другого игрока. Если ИИ сочтёт ник грубым, его увидят только в таблицах 18+. Старый ник игроки больше не смогут взять себе сами.</p>`
+      + (scores ? `<h2>Рекорды</h2>${scores}<p class="muted">Для накрученных результатов. Строка исчезнет из таблицы; сыграв снова, игрок попадёт в неё с новым результатом.</p>` : "")
       + await everyone(env, signed)
   };
+}
+
+// Takes one result out of the tables.
+async function drop(env, signed, game) {
+  const { p } = signed.params, row = Object.hasOwn(GAMES, game) && typeof p === "string" ? await env.DB.prepare("SELECT p.name, s.game, s.result FROM scores s JOIN players p ON p.id = s.player WHERE s.player = ? AND s.game = ?").bind(p, game).first() : null;
+  if (!row) return { title: "Такого результата нет", status: 404, body: `<p class="card">Его уже убрали.</p>${await everyone(env, signed)}` };
+  await env.DB.prepare("DELETE FROM scores WHERE player = ? AND game = ?").bind(p, game).run();
+  return { title: "Результат убран", body: `<div class="card"><p><b>${escape(row.name)}</b>, ${escape(GAMES[game])}: ${escape(result(row))}</p></div><p class="muted">На сайте таблица обновится в течение минуты.</p>${await everyone(env, signed)}` };
 }
 
 export const pages = {
   rename: {
     show: (env, signed) => ask(env, signed),
     async act(env, signed, data, ctx) {
+      const game = data.get("drop");
+      if (game !== null) return drop(env, signed, String(game));
       const value = String(data.get("name") ?? ""), done = await rename(env, signed.params.p, value, ctx);
       if (done.error) return ask(env, signed, { error: done.error, value });
       // The message about that visit shows the new name at once.

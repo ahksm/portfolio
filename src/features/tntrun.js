@@ -25,6 +25,7 @@ const TEXT = {
   jumps: { en: "Double jumps", ru: "Двойных прыжков" },
   jump: { en: "Double jump", ru: "Двойной прыжок" },
   noJumps: { en: "No double jumps left", ru: "Двойные прыжки кончились" },
+  off: { en: "Only the floors of the arena count: the run ended where you left them", ru: "Считается только пол арены: забег закончился там, где вы с него ушли" },
   out: { en: "%s is out. Still running: %n", ru: "%s выбывает. Осталось: %n" },
   last: { en: "You're the last one left!", ru: "Остались только вы!" },
   on: { en: "Now only the time counts", ru: "Теперь считается только время" },
@@ -44,6 +45,11 @@ const [TOP] = FLOORS, LOW = FLOORS.at(-1), MIDDLE = [(TOP.x0 + TOP.x1) / 2, (TOP
 const DELAY = 8; // ticks from the first step on a block to its fall
 const COUNT = 60; // ticks before it begins
 const JUMPS = 3;
+// What ends a run is not a list of places: the arena hangs in an open cave, and there are hundreds of ledges, ladders and vines
+// around it on which one could stand for ever. Whoever is carried by anything but its floors is out after OFF ticks (a block
+// that has just gone still counts as ground for one), and so is whoever has stepped on no new block for ADRIFT ticks: the
+// longest way through the air, three double jumps and a fall from the first floor to the last, takes about 75.
+const OFF = 3, ADRIFT = 100;
 const GROW = 45; // blocks a tick come back
 
 export function tntrun(game) {
@@ -218,7 +224,7 @@ export function tntrun(game) {
     id: "tntrun", name: TEXT.name, award: "tntrun", more: true, won: TEXT.won, lost: TEXT.lost, backName: TEXT.back,
     items: [{ icon: "feather", instant: true, label: () => pick(TEXT.jump), use: () => { if (!leap()) gui.actionBar(pick(TEXT.noJumps)); } }],
     begin(run) {
-      Object.assign(run, { hold: true, count: COUNT, jumps: JUMPS, splash: 0 });
+      Object.assign(run, { hold: true, count: COUNT, jumps: JUMPS, splash: 0, off: 0, adrift: 0, fresh: 0 });
       missing.length && grow(Infinity);
       dismiss();
       pack = run.shared ? [] : RUNNERS.map((who) => new Runner(who));
@@ -280,11 +286,17 @@ export function tntrun(game) {
       for (const one of pack) if (one.out && !one.told) { one.told = true; gui.chat(span(fill(TEXT.out, { "%s": pick(one.who.name), "%n": left + 1 }), "yellow")); }
       if (!left) { audio.play("levelup", { volume: 0.6 }); gui.title(pick(TEXT.last), pick(TEXT.on), { in: 2, stay: 24, out: 8, color: "#ffaa00" }); }
     }
-    if (player.onGround) { const cell = under(pos.x, pos.y, pos.z, 0.295); if (doom(cell) && run.shared) { gone.add(cell.join()); game.emit("tntstep", cell); } }
+    const cell = player.onGround ? under(pos.x, pos.y, pos.z, 0.3) : null, stepped = doom(cell); // as wide as the player is
+    if (stepped) run.fresh = run.ticks;
+    if (stepped && run.shared) { gone.add(cell.join()); game.emit("tntstep", cell); }
+    run.adrift = stepped ? 0 : run.adrift + 1;
+    run.off = (player.onGround ? !cell : player.climbing || player.gliding || player.flying || player.inWater) ? run.off + 1 : 0;
     // In the water, over the edge, or saved on the platform or a beam, which is cheating.
     const beside = pos.y < LOW.y && (Math.abs(pos.x - MIDDLE[0]) > 7.2 || Math.abs(pos.z - MIDDLE[1]) > 7.2);
-    if (beside || (pos.y < LOW.y - 1 && (player.inWater || player.onGround)) || (player.onGround && pos.y > TOP.y + 0.9)) {
+    if (beside || (pos.y < LOW.y - 1 && (player.inWater || player.onGround)) || (player.onGround && pos.y > TOP.y + 0.9) || run.off > OFF || run.adrift > ADRIFT) {
       run.hold = true; run.splash = 14;
+      // Away from the floors without falling into the water: the time counts up to the last block that was stepped on.
+      if ((run.off > OFF || run.adrift > ADRIFT) && !player.inWater) { if (!run.shared) run.ticks = run.fresh; gui.chat(span(pick(TEXT.off), "gray")); }
       if (!player.inWater) audio.play("oof");
       if (!run.shared) gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": alive() }), "yellow"));
     }

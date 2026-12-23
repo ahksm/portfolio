@@ -20,10 +20,11 @@ const YEAR = 400 * 24 * 3600; // seconds: the longest a cookie may live
 export const TOP = 10;
 
 // What a result can be. Times are ticks, 20 a second; more: the higher the better; lasts: seconds a round takes at least.
+// TNT Run: 507 blocks, each good for 8 ticks and a jump of 12 at the very best.
 export const GAMES = {
   parkour: { least: 400, most: 72000 },
   dropper: { least: 240, most: 72000 },
-  tntrun: { least: 1, most: 12000, more: true },
+  tntrun: { least: 1, most: 10200, more: true },
   range: { least: 1, most: 1500, more: true, lasts: 30 }
 };
 

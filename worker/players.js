@@ -113,13 +113,14 @@ export async function rate(env, ctx, name, { address = null, player = null, was,
     return kept.class;
   }
   // No model makes a name better than the list says it is.
-  if (listed(name, { sure: true }) === "refused") return keep("refused", "list");
+  const sure = listed(name, { sure: true });
+  if (sure === "refused") return keep("refused", "list");
   if (asking.has(same) || (address && env.NICK_LIMIT && !(await env.NICK_LIMIT.limit({ key: address })).success)) return kept?.class ?? null;
   asking.add(same);
   try {
     const day = new Date(now).setUTCHours(0, 0, 0, 0); // the free share is counted by UTC days
     const used = await env.DB.prepare("SELECT COUNT(*) AS \"all\", SUM(model = 'qwen') AS qwen, SUM(model IN ('qwen', 'gemma')) AS cloud FROM nicks WHERE at >= ? AND model NOT IN ('words', 'list')").bind(day).first();
-    const cloud = !(used?.cloud >= ASK.cloud);
+    const cloud = sure !== "adult" && !(used?.cloud >= ASK.cloud); // a name for adults is asked of the owner's computer alone
     // A name nobody waits for (background: the tables, the page's minute ping) is never worth the cloud: the own model has
     // its time, and without its answer the list's word stands until a model is asked again (AGAIN).
     const said = used?.all >= ASK.all ? { rated: listed(name), by: "words" }

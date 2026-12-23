@@ -19,7 +19,7 @@
 // A plan is kept for a day as a ticket, so that only what a model has made gets into the gallery, never a plan written by
 // hand. The tables make themselves.
 import { escape, form, link, ready as telling, telegram, when } from "./admin.js";
-import { SORTING, clean, keep, messages, never, rating, read, unfinished, verdict } from "../src/plan.js";
+import { SORTING, clean, crude, keep, messages, never, rating, read, unfinished, verdict } from "../src/plan.js";
 import { ALLOWED } from "../src/creative.js";
 import { filled, pack, unpack } from "../src/handmade.js";
 import { own } from "./own.js";
@@ -132,6 +132,10 @@ async function sort(env, model, prompts, plan) {
  * small model let "замок, блять, побольше" through as ok. */
 const settle = (word, words) => (word ? stricter(word, rating(words) === "adult" ? "adult" : "ok") : rating(words));
 
+// Crude and sexual words are for the owner's computer alone: no model of Workers AI is asked about them.
+const grown = (words) => rating(words) === "adult" || crude(words);
+const cloudOf = (left, words) => ({ qwen: left.qwen && !grown(words), gemma: left.gemma && !grown(words) });
+
 const NAMES = { [MODELS.own]: "own", [MODELS.qwen]: "qwen", [MODELS.gemma]: "gemma" };
 const today = () => new Date().setUTCHours(0, 0, 0, 0); // the free share is counted by UTC days
 /** What is left of today's share: which models may be asked, and whether this visit may ask at all. */
@@ -159,7 +163,7 @@ export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIM
   if (left.over) return reply({ error: "today" }, 429);
 
   // The plan and the sorting at once: the sorting is a word, it comes first and does not keep the visitor waiting.
-  const models = modelsOf(env, ctx), options = { qwen: left.qwen, gemma: left.gemma, patience, limit };
+  const models = modelsOf(env, ctx), options = { ...cloudOf(left, words), patience, limit };
   const sorting = first(models, (model) => sort(models, model, prompts, null), options).catch(quiet);
   const made = await first(models, (model) => draw(models, model, prompts, base), { ...options, ...drawing }).catch(quiet);
   models.done = true;
@@ -172,7 +176,7 @@ export async function plan(request, env, ctx, { patience = PATIENCE, limit = LIM
       .bind(ticket, visit, Date.now(), JSON.stringify(prompts), JSON.stringify(plan), adult ? 1 : 0, model, models.spent.qwen, models.spent.gemma).run().catch(quiet));
   };
   // Nothing whole from any model: nothing is built, and the visitor is told so. The try counts towards the day all the same.
-  if (!made) { keeping(null, sorted === "adult", "none"); return reply({ error: "no plan" }, 503); }
+  if (!made) { keeping(null, sorted === "adult", "none"); return reply({ error: grown(words) ? "home" : "no plan" }, 503); }
   const adult = sorted === "adult" || Boolean(made.plan.adult) || Boolean(made.plan.refuse);
   const { adult: _a, refuse: _r, ...kept } = made.plan;
   const model = NAMES[made.model];
@@ -214,7 +218,7 @@ export async function builds(request, env, ctx) {
     if (made.visit && kept?.n >= DAILY.saves) return reply({ error: "today" }, 429);
     // Sorted again with the plan, before it is shown to everybody. Adult once is adult for good.
     const prompts = JSON.parse(made.prompts), left = await share(env, null), models = modelsOf(env, ctx);
-    const word = await first(models, (model) => sort(models, model, prompts, JSON.parse(made.plan)), { qwen: left.qwen, gemma: left.gemma, patience: PATIENCE, limit: LIMIT }).catch(quiet);
+    const word = await first(models, (model) => sort(models, model, prompts, JSON.parse(made.plan)), { ...(made.adult ? { qwen: false, gemma: false } : cloudOf(left, prompts.join(". "))), patience: PATIENCE, limit: LIMIT }).catch(quiet);
     const sorted = word ? settle(word, prompts.join(". ")) : null; // without a word the sorting of the asking stands
     if (sorted === "refused") return reply({ error: "refused" }, 403);
     const adult = made.adult || sorted === "adult" ? 1 : 0;
@@ -263,7 +267,7 @@ async function keepHand(request, env, ctx) {
   if (kept?.n >= DAILY.hands || kept?.mine >= DAILY.hand) return reply({ error: "today" }, 429);
   // The title is all the words there are: sorted as a request is, before everybody sees it.
   const left = await share(env, null), models = modelsOf(env, ctx);
-  const word = await first(models, (model) => sort(models, model, [title], null), { qwen: left.qwen, gemma: left.gemma, patience: PATIENCE, limit: LIMIT }).catch(quiet);
+  const word = await first(models, (model) => sort(models, model, [title], null), { ...cloudOf(left, title), patience: PATIENCE, limit: LIMIT }).catch(quiet);
   const sorted = settle(word, title);
   if (sorted === "refused") return reply({ error: "refused" }, 403);
   const prompts = JSON.stringify([title]), who = await player(request, env, asked).catch(() => null);

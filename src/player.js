@@ -53,7 +53,10 @@ export function createPlayer({ camera, keys, touch, world, on }) {
 
   function update(delta) {
     if (!on.active()) return;
+    // A finger turns player.yaw, a mouse turns the camera: the other one follows, or everybody who asks where the player looks
+    // (the others on the island, the allay, the villagers) would hear where they looked after the last teleport.
     if (player.touchActive) camera.rotation.set(player.pitch, player.yaw, 0, "YXZ");
+    else { player.yaw = camera.rotation.y; player.pitch = camera.rotation.x; } // its order is YXZ, see main.js
     time += delta;
     for (let i = 0; time >= TICK && i < MAX_TICKS_PER_FRAME; i += 1) { on.tick?.(); tick(); time -= TICK; }
     if (time > TICK) time = 0; // the tab was asleep

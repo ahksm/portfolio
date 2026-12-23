@@ -13,7 +13,7 @@ const TURN = ["ender_pearl", "paper", "amethyst_shard", "feather", "ender_pearl"
 const THROWS = { ender_pearl: "#1f9c84", paper: "#fff7e0", amethyst_shard: "#b36bff", feather: "#ffffff" }; // the colour each leaves on him
 
 export default {
-  id: "contact", rocks: 0.3, palette: EMERALD, zero: END_INK,
+  id: "contact", rocks: 0.2, raised: true, palette: EMERALD, zero: END_INK,
   look: { gloss: 0.1, rim: "#d9ffe9", rimLight: 0.55 }, zeroLook: { skin: endSkin, glow: 0.1, rim: "#b77dff", rimLight: 0.5 },
   words: () => ({ strip: null, list: [] }),
 

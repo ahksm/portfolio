@@ -6,6 +6,7 @@
 //   look, zeroLook         what he is made of there (LOOK in src/stage/figure.js)
 //   mist                   where the mist at the upper edge begins, if its own words stand there: 0 the middle .. 1 the edge
 //   rocks                  how far (radians) he rocks to each side without weight, where words stand beside him; without it he turns right over
+//   raised                 without weight his arms stay up, over words that stand still at his sides
 //   words({ data, say })   { strip: { label, words: [..] }, listLabel, list: [names of the rows at the right] }
 //   build(stage)           makes its things once, async; gives back:
 //     group                a THREE.Object3D with everything it shows; the stage puts it into the world and takes it out again
@@ -341,7 +342,7 @@ export async function makeStage({ root, data, say, lang, calm, phone, progress, 
     // The eye moves a little with the pointer, so that near and far come apart.
     const aimX = pointer.x * 0.34, aimY = pointer.y * 0.2;
     camera.position.x += (aimX - camera.position.x) * (1 - Math.exp(-dt * 3)); camera.position.y += (aimY - camera.position.y) * (1 - Math.exp(-dt * 3)); camera.position.z = stage.view.far; camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
-    figure.frame(dt, { pointer, speed: turn.speed, turn: turn.at, zero: zeroAim, calm, rocks: section?.rocks });
+    figure.frame(dt, { pointer, speed: turn.speed, turn: turn.at, zero: zeroAim, calm, rocks: section?.rocks, raised: section?.raised });
     snow.frame(dt, { palette: live, time, speed: turn.speed, zero, calm });
     made?.frame(dt);
     for (const one of leaving) { if (one.made !== made) one.made.frame(dt); one.left -= dt; if (one.left <= 0 && one.made !== made && one.made.group) world.remove(one.made.group); }

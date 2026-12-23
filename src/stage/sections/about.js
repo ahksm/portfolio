@@ -7,7 +7,6 @@ import { makeBeside } from "../beside.js";
 import { END_INK, ICE } from "../palettes.js";
 import { el } from "../words.js";
 
-const REACH = 1.68; // how far his hands go to the side, in units of the stage
 const BLOWS = [0.26, 0.56, 0.9]; // how much is cracked after each; the next one is the last
 const CAP = 0.71; // height of a capital, in sizes of the letters
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
@@ -37,7 +36,7 @@ export default {
       if (key === before) return;
       before = key;
       const scale = height / tall, pad = narrow ? 18 : clamp(width * 0.022, 16, 44), gap = narrow ? 0 : clamp(width * 0.02, 12, 34);
-      const wide = narrow ? width - pad * 2 : width / 2 - REACH * scale - gap - pad;
+      const wide = narrow ? width - pad * 2 : width / 2 - figure.reach * scale - gap - pad;
       const word = Math.max(...phrases.flatMap((text) => text.split(" ")).map((text) => letters.measure({ text, size: 100 }))) / 100;
       size = Math.floor(Math.min(narrow ? width * 0.071 : height * 0.052, 62, wide / (narrow ? 11 : 9.8), wide / word));
       step = Math.round(size * 1.28);

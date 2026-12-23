@@ -225,6 +225,27 @@ async function stages(browser, site) {
     }
     await context.close();
   }
+  { // In winter with the hat and in spring without it: the name of a job in front is clear of his hand, and with the mouse left on the menu one sees his face and not the underside of his chin.
+    for (const [day, width, height] of [["2026-12-22", 1024, 768], ["2026-12-22", 1440, 900], ["2026-03-20", 1024, 768], ["2026-03-20", 844, 390]]) {
+      const context = await browser.newContext({ viewport: { width, height } }), page = await context.newPage(), where = `#experience of the stage at ${width}x${height} on ${day}`; page.setDefaultTimeout(120000);
+      await context.addInitScript(() => { window.stageForce = true; sessionStorage.setItem("stageSeen", "1"); }); await page.clock.install({ time: new Date(`${day}T15:00:00+05:00`) }); await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.abort());
+      await page.goto(`${site}/simple/?stage#experience`, { waitUntil: "load" }); await page.waitForFunction(() => window.stage && document.querySelector("#stage").dataset.words === "in").catch(() => fail(where, "did not come up"));
+      await page.mouse.move(width * 0.85, height * 0.02, { steps: 3 });
+      const longest = await page.evaluate(() => {
+        const rows = [...document.querySelectorAll(".st-rows button")], row = rows.reduce((most, one, i) => (one.offsetWidth > rows[most].offsetWidth ? i : most), 0), { input } = window.stage.stage;
+        input.touched(60000); input.bring(row, rows.length); return row;
+      });
+      await page.waitForFunction((row) => { const { turn } = window.stage.stage; return document.querySelectorAll(".st-rows button")[row].hasAttribute("aria-current") && Math.abs(turn.aim - turn.at) < 0.01; }, longest).catch(() => fail(where, "the longest name does not come to the front")); await page.waitForTimeout(3000);
+      const { room, back } = await page.evaluate((row) => {
+        const { figure, view } = window.stage.stage, unit = view.height / view.tall, rows = figure.outline(new Array(200), view), box = document.querySelectorAll(".st-rows button")[row].getBoundingClientRect(), caps = figure.uniforms.uCaps.value;
+        let left = 1e9; for (let i = Math.floor((box.top + box.height * 0.2) / view.height * 200); i <= (box.bottom - box.height * 0.2) / view.height * 200; i += 1) if (rows[i]) left = Math.min(left, view.width / 2 + rows[i][0] * unit);
+        return { room: (left - box.right) / unit, back: Math.atan2(caps[4].z - caps[5].z, caps[5].y - caps[4].y) * 180 / Math.PI }; // the third of his parts is the head: from the chin up
+      }, longest);
+      if (room < 0) fail(where, "his hand covers the name in front");
+      if (back > 10) fail(where, `his head is tipped back by ${Math.round(back)} degrees with the mouse on the menu`);
+      await context.close();
+    }
+  }
   { // The page is as long and its links land in the same place, whether one comes to it directly, from the stage, or because the stage failed.
     const measure = (page) => page.evaluate(() => ({ high: document.querySelector("#projects").offsetHeight, off: Math.round(document.querySelector("#experience").getBoundingClientRect().top) }));
     for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 810 }]) {

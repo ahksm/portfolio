@@ -38,8 +38,8 @@ const turned = (out, [z, x, y]) => out.identity().multiply(Z.makeRotationZ(z * R
 export function makeFigure({ phone }) {
   const festive = festiveNow();
   // How many units of the stage a pixel of his skin is, and the point he turns round. Without the hat he is a fifth shorter:
-  // he comes nearer then, so that he fills the window as well in summer.
-  const SCALE = festive ? 0.1 : 0.115, MIDDLE = festive ? 18.2 : 15.8;
+  // he comes nearer then, so that he fills the window as well in summer; on a phone his hands are at its edges before that.
+  const SCALE = festive ? 0.1 : phone ? 0.115 : 0.12, MIDDLE = festive ? 18.2 : 15.8;
   const paint = (draw) => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const context = c.getContext("2d", { willReadFrequently: true });
@@ -270,5 +270,6 @@ export function makeFigure({ phone }) {
     return { from, colour };
   }
   function dispose() { geometry.dispose(); material.dispose(); cast.material.dispose(); shade.dispose(); for (const map of skins.values()) map.dispose(); }
-  return { mesh, uniforms, frame, asIf, change, tune, knock, greet, clear, hit, outline, castShadow, places, dispose, face: own.data };
+  // reach: how far his hands go to the side, in units of the stage.
+  return { mesh, uniforms, reach: SCALE * 17, frame, asIf, change, tune, knock, greet, clear, hit, outline, castShadow, places, dispose, face: own.data };
 }

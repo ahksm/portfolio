@@ -238,7 +238,10 @@ is there to do?" gets two or three places with their `/tp`. Swearing at them get
 mild word of their own (бля, хрен) to pick from; swearing from delight ("охуенный остров") is taken as the compliment it
 is (`rough()` in `worker/talk.js`). Swearing and crude jokes are for whoever has said "I am 18 or older" (`src/adult.js`,
 `adult: true` in the request): everybody else gets the same sharp answers without a swear word, a line of a model that swears
-all the same is thrown away, and whoever swore reads once where 18+ is turned on. `tidy()` keeps only the line itself: a model's notes to itself, stage directions or
+all the same is thrown away, and whoever swore reads once where 18+ is turned on. What is for adults goes to no model of Workers AI:
+a message with swearing or crude words, a request for a crude build or picture (`grown` in `worker/talk.js`, `worker/builds.js`,
+`worker/pictures.js`) and a crude nickname are asked of the owner's computer alone, and with it off the visitor is told so.
+Only what the words do not show, a cloud model may still be the one to sort. `tidy()` keeps only the line itself: a model's notes to itself, stage directions or
 English words inside a Russian answer are dropped, or the model is asked again; his tools, the sites smari takes links
 from and commands stay. A long answer ends at the last whole sentence within about 220 characters (a joke gets more), so
 that it fits the chat on a phone. They do things too: the model writes `[name]` or `[name word]` behind its line,
@@ -375,8 +378,9 @@ In the Montix house a visitor writes at the lectern before the altar what to dra
   that a picture costs only its painting. Its word is one of four:
   - `ok`: for everybody, on the walls and in the gallery;
   - `adult`: drawn, but shown only in the gallery's 18+ tab, behind the same question as the builds' 18+ (`src/adult.js`), never
-    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. The cloud's
-    painters get ", no nudity, fully clothed" with it when people are in it; the owner's own painter gets the request as it is. Asked for by a page
+    on the walls: crude jokes, toilet humour, swearing, horror with blood, drink, smoking, swimwear, flirting. Drawn by
+    the owner's own painter alone, never by the cloud's; with his computer off the visitor reads «Картины 18+ рисует только
+    компьютер хозяина». Asked for by a page
     that has not said "I am 18 or older" it is not drawn: 403 `age`, the page puts the question and sends the request again;
   - `explicit`: nudity, genitals in any form, sex, fetish, underwear: drawn only by the owner's own painter (FLUX.2 klein on his
     computer, the request as it is), for the 18+ tab only; while that computer is off, and by the cloud's painters, never: the

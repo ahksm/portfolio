@@ -7,6 +7,7 @@
 import { deedsIn, written } from "./deeds.js";
 import { own } from "./own.js";
 import { PEOPLE, instructions } from "./people.js";
+import { crude } from "../src/plan.js";
 import { portfolio } from "../src/portfolio.js";
 
 const OWN = "own", QWEN = "@cf/qwen/qwen3.8-27b", GEMMA = "@cf/google/gemma-4-26b-a4b-it";
@@ -180,9 +181,14 @@ export function rough(text, adult = false) {
 // The own model answered English insults in Russian more often than not: a message without Cyrillic on the English site says so outright.
 const tongue = (text, lang) => (lang === "en" && !/\p{Script=Cyrillic}/u.test(text) ? "Answer in the language of the message below, which is not Russian." : "Answer in the language of the message below.");
 const note = (now, here, text, lang, adult) => [now && `Right now ${now}.`, here, rough(text, adult), tongue(text, lang)].filter(Boolean).join(" ");
+// What is for adults is for the owner's computer alone: a message with swearing or crude words is asked of no model of Workers AI,
+// and those answer everybody cleanly, without the swearing said before.
+export const grown = (text) => SWEARS.test(text) || crude(text);
+export const forCloud = ({ adult, messages, ...talk }) => ({ ...talk, messages: messages.some(({ content }) => grown(content)) ? messages.slice(-1) : messages });
 export const prompt = ({ who, lang, messages, now, here, adult }) => [{ role: "system", content: instructions(who, lang, adult) }, ...messages.slice(0, -1), { role: "user", content: `(${note(now, here, messages.at(-1).content, lang, adult)})\n${messages.at(-1).content}` }];
 
 async function ask(env, model, talk, again = model === OWN) { // the own one is quick and free: it may try twice
+  if (model !== OWN) talk = forCloud(talk);
   let said;
   if (model === OWN) said = await env.OWN(prompt(talk));
   else {
@@ -233,12 +239,12 @@ export async function talk(request, env, ctx) {
     .catch((error) => { console.warn("talk:", error.message); return null; });
   if (used?.all >= DAILY.all || used?.visit >= DAILY.visit) return sorry("enough for today", 429);
 
-  const started = Date.now();
+  const started = Date.now(), home = grown(asked.messages.at(-1).content), cloud = !home && !(used?.cloud >= DAILY.cloud);
   let said;
-  try { said = await reply({ AI: env.AI, OWN: own(env, ctx, "talk") }, asked, { own: OWN_ALONE, qwen: !(used?.qwen >= DAILY.qwen || used?.cloud >= DAILY.cloud), gemma: !(used?.cloud >= DAILY.cloud) }); }
+  try { said = await reply({ AI: env.AI, OWN: own(env, ctx, "talk") }, asked, { own: OWN_ALONE, qwen: cloud && !(used?.qwen >= DAILY.qwen), gemma: cloud }); }
   catch (error) {
     console.warn("talk:", error.errors?.map((e) => e.message).join("; ") ?? error.message);
-    return sorry("nobody answers", 503);
+    return sorry(home ? "home" : "nobody answers", 503);
   }
   if (env.DB) ctx.waitUntil(env.DB.prepare("INSERT INTO talks (visit, at, who, question, answer, model, ms) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(visit, started, asked.who, asked.messages.at(-1).content, said.line + written(said.deeds), { [OWN]: "own", [QWEN]: "qwen", [GEMMA]: "gemma" }[said.model], Date.now() - started).run()

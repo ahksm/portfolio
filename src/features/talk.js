@@ -11,6 +11,8 @@ import { plain } from "./plain.js";
 const TEXT = {
   notice: { en: "The villagers are played by an AI, so they can get things wrong. akasymov can read these chats.", ru: "За жителей отвечает ИИ, он может ошибаться. Переписку видит akasymov." },
   // Said once to whoever swears and has not said they are 18 or older: the villagers keep it clean until then (worker/talk.js).
+  // The owner's computer alone hears what is for adults (worker/talk.js); with it off nobody else is asked.
+  home: { en: "Only the owner's computer answers swearing, and it is off now. Without it the villagers still answer.", ru: "На мат отвечает только компьютер хозяина, а он сейчас выключен. Без мата жители ответят." },
   clean: { en: "The villagers don't swear back. If you are 18 or older, turn it on: Options, \"Show 18+\".", ru: "Жители отвечают без мата. Если вам есть 18, его можно включить: «Настройки», «Показывать 18+»." },
 };
 const NEAR = 6; // blocks
@@ -79,10 +81,11 @@ export function talk(game) {
       fetch("/api/talk", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(PATIENCE),
         body: JSON.stringify({ who: who.id, lang: settings.lang, visit: game.talk.visit, now: game.deeds?.now(who.mob), here, messages: talk.slice(-KEPT), adult: adult() || undefined })
-      }).then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error(`talk: ${answer.status}`)))).then(answered).catch(() => {
+      }).then(async (answer) => (answer.ok ? answer.json() : Promise.reject(await answer.json().catch(() => null)))).then(answered).catch((failure) => {
         const answer = plain(who.id, text, here); // the AI is away: by the words alone
         if (answer) { answered(answer); return; }
-        line.remove(); talk.pop(); failed();
+        line.remove(); talk.pop();
+        if (failure?.error === "home") gui.chat(span(pick(TEXT.home), "gray")); else failed();
       }).finally(() => { if (waiting === line) waiting = null; });
       return true;
     }

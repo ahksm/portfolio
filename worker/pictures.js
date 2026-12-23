@@ -1,8 +1,9 @@
 // The gallery of the Montix house (src/features/pictures.js): a visitor writes what to draw, a model of Workers AI draws it, and
 // the picture hangs on the walls of the house and in the gallery for everybody, or only in its 18+ tab.
 //   POST /api/pictures { prompt, lang, visit?, key?, adult? }  -> { id, prompt, english, nick, created, likes, adult? }; adult: drawn, shown only
-//                                                        in the 18+ tab, never on the walls. 403 { error: "explicit" | "refused" | "age" }; age:
-//                                                        for adults, and the page did not send adult: true ("I am 18 or older")
+//                                                        in the 18+ tab, never on the walls. 403 { error: "explicit" | "refused" | "age" | "home" }; age:
+//                                                        for adults, and the page did not send adult: true ("I am 18 or older");
+//                                                        home: for adults, and the owner's computer, which alone draws them, is off
 //                                                        (nothing sexual or naked is drawn here at all), 429 { error: "slow" | "hour" },
 //                                                        429 { error: "today", until, mine? } when today's pictures are used up: the
 //                                                        visitor's own share (mine) or the free share of Workers AI (worker/budget.js);
@@ -20,7 +21,7 @@
 // The tables make themselves.
 import { escape, form, link, ready as telling, tables as made, telegram, when } from "./admin.js";
 import { closed, estimate, tomorrow } from "./budget.js";
-import { never, rating, verdict } from "../src/plan.js";
+import { rating, verdict } from "../src/plan.js";
 import { own, paint as ownPaint, painting } from "./own.js";
 import { player, rating as rated, shown } from "./players.js";
 import { first, MODELS, SWEARS } from "./talk.js";
@@ -152,10 +153,6 @@ export function settle(word, ...texts) {
   const words = listed(texts.filter(Boolean).join("\n").normalize("NFKC"));
   return word ? stricter(word, words) : words;
 }
-// The cloud's painters are told to keep people in a picture for adults clothed; the owner's own painter (FLUX.2 klein on his
-// computer) draws what was asked, and explicit pictures are drawn by it alone, for the 18+ tab.
-const PEOPLE = /\b(?:m[ae]n|wom[ae]n|girls?|boys?|guys?|lad(?:y|ies)|persons?|people|someone|somebody|she|he|her|him|his|they|couples?|wife|husband|girlfriend|boyfriend|friends?|teachers?|nurses?|maids?|waitress|waiters?|students?|soldiers?|police\w*|cops?|kings?|queens?|princess|princes?|workers?|brides?|grooms?|dancers?|models?|singers?|actors?|actress|grandma|grandpa|mom|dad|mother|father|uncle|aunt|neighbou?rs?|boss|crowd|humans?|body|bodies|santa|elf|elves)\b/i;
-export const brief = (english, adult) => (adult && PEOPLE.test(english) ? `${english}, no nudity, fully clothed` : english);
 
 // ---------- Drawing ----------
 
@@ -178,12 +175,12 @@ const DRAW = {
 };
 const within = (promise, ms) => Promise.race([promise, new Promise((_, fail) => { setTimeout(() => fail(new Error("too slow")), ms); })]);
 /** The picture of the first painter that draws one: { bytes, type, model }. */
-async function draw(env, prompt, { painter = null, cloud = true, home = prompt } = {}) {
+async function draw(env, prompt, { painter = null, cloud = true } = {}) {
   // The owner's computer first (worker/own.js, ?role=paint): free and without a daily share. It has its own time, longer than
   // DRAWING, because it may first have to make room on its graphics card.
   if (painter) {
     try {
-      const made = await painter(home, SIDE), type = made?.bytes && typeOf(made.bytes);
+      const made = await painter(prompt, SIDE), type = made?.bytes && typeOf(made.bytes);
       if (type) return { bytes: made.bytes, type, model: "own" };
       if (made) console.warn("pictures: the own painter gave no picture");
     } catch (error) { quiet(error); }
@@ -285,7 +282,10 @@ async function paint(request, env, ctx) {
   if (await slow(env.PICTURE_LIMIT, request)) return reply({ error: "slow" }, 429);
   const asked = await body(request), prompt = plain(typeof asked?.prompt === "string" ? asked.prompt : "").slice(0, LENGTH);
   if (!prompt) return reply({ error: "no request" }, 400);
-  if (never(innocent(prompt))) return reply({ error: "refused" }, 403);
+  // What the words alone say (settle() never makes it milder): a refusal needs no model, and what is for adults goes to no model
+  // and no painter of Workers AI, only to the owner's computer.
+  const words = listed(prompt.normalize("NFKC")), grown = words === "adult" || words === "explicit";
+  if (words === "refused") return reply({ error: "refused" }, 403);
   const visit = /^[\w-]{16,40}$/.test(asked.visit ?? "") ? asked.visit : null, who = await player(request, env, asked).catch(() => null);
   // A player's name cannot be made up, a visit can: whoever has a name draws from its share.
   const asker = who ? `player:${who.id}` : visit ? `visit:${visit}` : null, now = Date.now();
@@ -294,6 +294,7 @@ async function paint(request, env, ctx) {
   // The owner's computer paints for free: while its painting line is up, the day's share of Workers AI does not stop a picture,
   // and the day may have more of them (the per-visitor and hourly shares stay, so that nobody keeps the computer busy).
   const painter = env.OWN_PAINTER ?? ownPaint(env, ctx), home = painter ? await (env.OWN_PAINTER ? Promise.resolve(true) : painting(env, ctx)) : false;
+  if (grown && !home) return reply({ error: words === "explicit" ? "explicit" : "home" }, 403);
   const cloudy = used?.drawn >= DAILY.all; // past the cloud's share of the day; the computer may still paint
   if (used?.asks >= DAILY.asks || (cloudy && !home) || used?.drawn >= DAILY.all * DAILY.home) return over();
   if (used?.mine >= (asker ? DAILY.visit : DAILY.strangers)) return over({ mine: true });
@@ -304,22 +305,22 @@ async function paint(request, env, ctx) {
   if (shut && !home) return over();
 
   const models = { AI: env.AI, OWN: env.OWN_MODEL ?? own(env, ctx) }; // OWN_MODEL: a stand-in in work/check-worker.mjs
-  const said = await first(models, (model) => check(models, model, prompt), { patience: PATIENCE, limit: LIMIT }).catch(quiet);
+  const said = await first(models, (model) => check(models, model, prompt), { patience: PATIENCE, limit: LIMIT, qwen: !grown, gemma: !grown }).catch(quiet);
   const started = Date.now(), log = (drawn) => env.DB.prepare("INSERT INTO picture_asks (at, asker, drawn) VALUES (?, ?, ?)").bind(started, asker, drawn).run().catch(quiet);
   // Nothing goes to a painter that no model has looked at: a list of words misses too much of what a picture can be asked to show.
   // A model that failed because the day's share is gone has closed the day (worker/budget.js): that is said as it is.
   const failed = async () => ((await closed(env, "pictures", COST)) ? over() : reply({ error: "busy" }, 503));
-  if (!said) return failed();
+  if (!said) return grown ? reply({ error: "home" }, 503) : failed();
   const sorted = settle(said.word, prompt, said.english);
-  // Explicit pictures are drawn only by the owner's computer and go to the 18+ tab; with it off they wait for another time.
-  if (sorted === "refused" || (sorted === "explicit" && !home)) { ctx.waitUntil(log(0)); return reply({ error: sorted }, 403); }
-  const explicit = sorted === "explicit", adult = explicit || sorted === "adult";
+  // Pictures for adults are drawn only by the owner's computer and go to the 18+ tab; with it off they wait for another time.
+  const adult = sorted === "explicit" || sorted === "adult";
+  if (sorted === "refused" || (adult && !home)) { ctx.waitUntil(log(0)); return reply({ error: sorted === "adult" ? "home" : sorted }, 403); }
   // Nothing for adults is drawn for whoever has not said they are 18 or older (src/adult.js): the page asks and sends it again.
   if (adult && asked.adult !== true) { ctx.waitUntil(log(0)); return reply({ error: "age" }, 403); }
 
   // Without a model's English the visitor's own words go: klein reads other languages too, if worse.
   const english = said.english || prompt;
-  const drawn = await draw(env, brief(english, adult), { painter: home ? painter : null, cloud: !explicit && !shut && !cloudy, home: english });
+  const drawn = await draw(env, english, { painter: home ? painter : null, cloud: !adult && !shut && !cloudy });
   if (!drawn) { ctx.waitUntil(log(0)); return failed(); }
   const kept = await sizes(env, drawn);
   if (kept.image.length > MOST) { ctx.waitUntil(log(0)); return reply({ error: "busy" }, 503); }

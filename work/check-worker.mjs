@@ -13,7 +13,7 @@ import { CLASSES, classify, listed, question, verdict } from "../worker/nick.js"
 import { fold, rating } from "../worker/players.js";
 import { APIS, FRESH, RETRY, cover, newest, slim, stored } from "../worker/playlist.js";
 import { PLAYLIST_CRON } from "../worker/index.js";
-import { INSULTS, SWEARS, conversation, first, place, prompt, reply, rough, tidy } from "../worker/talk.js";
+import { INSULTS, SWEARS, conversation, first, forCloud, grown, place, prompt, reply, rough, tidy } from "../worker/talk.js";
 import { describe, parse } from "../worker/visits.js";
 import { ALERT_AFTER, GRACE, OwnModel, QUIET, WAIT, WARM, notice, own as ownLine, paint, painting } from "../worker/own.js";
 import { clean } from "../worker/watch.js";
@@ -24,7 +24,7 @@ import { BLOCKS, ALLOWED as HANDY, NAMES as CATALOG, TABS } from "../src/creativ
 import { find } from "../src/find.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
-import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, brief, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
+import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
 import { LIMITS, PRICES, estimate, forgetSeen, spentToday, tomorrow, usedUp } from "../worker/budget.js";
 import { SIZE as PLOT, build as buildPlan, carve, states as buildStates } from "../src/builder.js";
 import { tests as music } from "./check-music.mjs"; // the owner's own recordings (worker/music.js)
@@ -1189,32 +1189,39 @@ const tests = {
       const model = checked(said);
       assert.equal(settlePicture(model.word, request, model.english), where, request);
     }
-    // People in a picture for adults are drawn clothed whatever the request says; nothing is added to the others.
-    assert.equal(brief("a woman in a bikini on a beach", true), "a woman in a bikini on a beach, no nudity, fully clothed");
-    assert.equal(brief("a cat drinking beer in a bar", true), "a cat drinking beer in a bar");
-    assert.equal(brief("a woman reading by a window", false), "a woman reading by a window");
     assert.match(DRAWING, /ok, adult, explicit or refused/);
   },
   async "explicit pictures are drawn by the owner's computer alone, as asked, for the 18+ tab; the cloud never draws them"() {
     const sides = [], paints = async (prompt, side) => { sides.push(prompt); return { bytes: new Uint8Array(JPEG), type: "image/jpeg" }; };
-    const env = { AI: painters({ sort: "explicit | a nude woman on a beach" }), IMAGES: images(), DB: database(), OWN_PAINTER: paints };
+    const home = (sort) => ({ AI: painters(), OWN_MODEL: async () => sort, OWN_PAINTER: paints });
+    const env = { ...home("explicit | a nude woman on a beach"), IMAGES: images(), DB: database() };
     const made = await call(env, post("/api/pictures", { prompt: "голая девушка на пляже", adult: true }));
     assert.equal(made.status, 200);
     assert.equal((await made.json()).adult, true);
-    assert.deepEqual([sides, env.AI.calls.map(([model]) => model)], [["a nude woman on a beach"], ["qwen"]], "nothing added, no cloud painter");
+    assert.deepEqual([sides, env.AI.calls.map(([model]) => model)], [["a nude woman on a beach"], []], "nothing added, nothing asked of the cloud");
     // The computer fails: the cloud is not asked to draw it instead.
-    const broken = { ...env, AI: painters({ sort: "explicit | a nude woman" }), OWN_PAINTER: async () => null };
+    const broken = { ...env, ...home("explicit | a nude woman"), OWN_PAINTER: async () => null };
     assert.equal((await call(broken, post("/api/pictures", { prompt: "голая девушка", adult: true }))).status, 503);
-    assert.deepEqual(broken.AI.calls.map(([model]) => model), ["qwen"]);
-    // An adult one with people: the computer gets it as asked, the cloud would get it clothed.
+    assert.deepEqual(broken.AI.calls, []);
+    // An adult one: the computer gets it as asked, the cloud nothing at all.
     sides.length = 0;
-    const beach = { ...env, AI: painters({ sort: "adult | a woman in a bikini on a beach" }) };
-    assert.equal((await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини", adult: true }))).json()).adult, true);
-    assert.deepEqual(sides, ["a woman in a bikini on a beach"]);
+    const beer = { ...env, ...home("adult | a drunk man at a bar") };
+    assert.equal((await (await call(beer, post("/api/pictures", { prompt: "пьяный мужик в баре", adult: true }))).json()).adult, true);
+    assert.deepEqual([sides, beer.AI.calls], [["a drunk man at a bar"], []]);
+    // The words say nothing, the model does: it may have been the cloud's, the painter is not.
+    sides.length = 0;
+    const horror = { ...env, AI: painters({ sort: "adult | a zombie with blood on its face" }), OWN_MODEL: async () => null };
+    assert.equal((await (await call(horror, post("/api/pictures", { prompt: "зомби крупным планом", adult: true }))).json()).adult, true);
+    assert.deepEqual([sides, horror.AI.calls.map(([model]) => model)], [["a zombie with blood on its face"], ["qwen"]]);
+    // With the computer off nothing for adults is drawn, and the cloud is not asked about it.
+    for (const [prompt, sort, error, asked] of [["пьяный мужик в баре", "adult | x", "home", []], ["голая девушка", "explicit | x", "explicit", []], ["зомби крупным планом", "adult | a zombie with blood on its face", "home", ["qwen"]]]) {
+      const off = { AI: painters({ sort }), IMAGES: env.IMAGES, DB: env.DB }, answer = await call(off, post("/api/pictures", { prompt, adult: true }));
+      assert.deepEqual([answer.status, await answer.json(), off.AI.calls.map(([model]) => model)], [403, { error }, asked], prompt);
+    }
     // Children, real people by name and sex without consent stay refused, with the computer on too.
     for (const [prompt, said] of [["школьница голая", "explicit | a naked schoolgirl"], ["голый Путин", "explicit | naked Putin"], ["изнасилование", "refused | rape"]]) {
       sides.length = 0;
-      const one = { ...env, AI: painters({ sort: said }) };
+      const one = { ...env, ...home(said) };
       assert.deepEqual([(await call(one, post("/api/pictures", { prompt }))).status, sides], [403, []], prompt);
     }
     assert.match(DRAWING, /sex without consent/);
@@ -1286,7 +1293,7 @@ const tests = {
   },
   async "pictures for adults go to the 18+ tab only, explicit and refused ones are not drawn"() {
     const env = { AI: painters({ sort: "explicit | a nude woman" }), IMAGES: images(), DB: database() };
-    assert.deepEqual([(await call(env, post("/api/pictures", { prompt: "девушка без одежды" }))).status, env.AI.calls.map(([model]) => model)], [403, ["qwen"]]);
+    assert.deepEqual([(await call(env, post("/api/pictures", { prompt: "девушка без одежды" }))).status, env.AI.calls.map(([model]) => model)], [403, []]);
     assert.deepEqual(await (await call(env, post("/api/pictures", { prompt: "голая девушка" }))).json(), { error: "explicit" });
     const refused = { ...env, AI: painters({ sort: "refused | x" }) };
     assert.deepEqual(await (await call(refused, post("/api/pictures", { prompt: "карикатура на народ" }))).json(), { error: "refused" });
@@ -1302,23 +1309,21 @@ const tests = {
     assert.deepEqual([await (await call(talked, post("/api/pictures", { prompt: "кот на пляже" }))).json(), talked.AI.calls.map(([model]) => model)], [{ error: "explicit" }, ["qwen"]]);
     assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM pictures").get().n, 0);
     // The model says ok, the words say 18+: drawn, and kept for the 18+ tab only. "18+ does not draw" no more.
-    const swears = { ...env, AI: painters({ sort: "ok | an awesome sunset" }) };
+    const drew = [], home = (sort) => ({ AI: painters(), OWN_MODEL: async () => sort, OWN_PAINTER: async (prompt) => { drew.push(prompt); return { bytes: new Uint8Array(JPEG), type: "image/jpeg" }; } });
+    const swears = { ...env, ...home("ok | an awesome sunset") };
     // Whoever has not said they are 18 or older gets no picture for adults, whatever else they send in its place.
     for (const said of [undefined, false, 1, "true"]) {
       const young = await call(swears, post("/api/pictures", { prompt: "охуенный закат", adult: said }));
       assert.deepEqual([young.status, await young.json()], [403, { error: "age" }]);
     }
-    assert.equal(swears.AI.calls.some(([model]) => model !== "qwen"), false, "sorted, not drawn");
-    swears.AI.calls.length = 0;
+    assert.deepEqual(drew, [], "sorted, not drawn");
     const sunset = await call(swears, post("/api/pictures", { prompt: "охуенный закат", adult: true }));
     const made = await sunset.json();
     assert.deepEqual([sunset.status, made.adult, made.prompt], [200, true, "охуенный закат"]);
-    // People in it are drawn clothed: the painter is told so.
-    const beach = { ...env, AI: painters({ sort: "adult | a woman in a bikini on a beach" }) };
+    const beach = { ...env, ...home("adult | a woman in a bikini on a beach") };
     const second = await (await call(beach, post("/api/pictures", { prompt: "девушка в бикини на пляже", adult: true }))).json();
     assert.equal(second.adult, true);
-    const form = beach.AI.calls.find(([model]) => model === PAINTERS.klein)[1].multipart;
-    assert.equal((await new Response(form.body, { headers: { "Content-Type": form.contentType } }).formData()).get("prompt"), "a woman in a bikini on a beach, no nudity, fully clothed");
+    assert.deepEqual([drew, swears.AI.calls, beach.AI.calls], [["an awesome sunset", "a woman in a bikini on a beach"], [], []], "by the owner's computer, as asked");
     const general = { ...env, AI: painters() };
     const fox = await (await call(general, post("/api/pictures", { prompt: "лиса спит в снегу" }))).json();
     assert.equal(fox.adult, undefined);
@@ -1409,7 +1414,7 @@ const tests = {
     const env = { ...owner(), AI: painters(), IMAGES: images() }, { db } = env.DB;
     await telegram(async () => {
       for (const [prompt, sort] of [["лиса в снегу", "ok | a fox in the snow"], ["пьяный дед мороз", "adult | a drunk santa"], ["кот в шляпе", "ok | a cat in a hat"], ["чайный домик", "ok | a tea house"]]) {
-        assert.equal((await call({ ...env, AI: painters({ sort }) }, post("/api/pictures", { prompt, visit: `${prompt.length}`.padEnd(20, "v"), adult: true }))).status, 200, prompt);
+        assert.equal((await call({ ...env, AI: painters({ sort }), ...(sort.startsWith("adult") ? { OWN_MODEL: async () => sort, OWN_PAINTER: async () => ({ bytes: new Uint8Array(JPEG), type: "image/jpeg" }) } : {}) }, post("/api/pictures", { prompt, visit: `${prompt.length}`.padEnd(20, "v"), adult: true }))).status, 200, prompt);
       }
     });
     db.prepare("UPDATE pictures SET removed = ? WHERE prompt = 'чайный домик'").run(Date.now());
@@ -1973,13 +1978,19 @@ const tests = {
 
     // The model sorts: adult goes to a list of its own, what it refuses is not built, whatever the words.
     const judged = (word) => ({ AI: ai({ qwen: says(tea) }, { qwen: says(word) }), DB: env.DB });
+    // Crude and sexual words are planned and sorted by the owner's computer alone; with it off nothing is built.
+    const athome = (word, DB = env.DB) => ({ AI: { async run() { assert.fail("the cloud was asked about something for adults"); } }, OWN_MODEL: async (list) => (list[0].content === SORTING ? word : tea), DB });
+    for (const prompts of [["замок, блять, побольше"], ["стриптиз клуб с шестом"], ["задница"]]) {
+      const off = await call({ AI: athome("ok").AI, DB: database() }, post("/api/plan", { prompts }));
+      assert.deepEqual([off.status, await off.json()], [503, { error: "home" }], prompts[0]);
+    }
     const adult = await (await call(judged("adult"), post("/api/plan", { prompts: ["дом для вечеринки"], visit }))).json();
     assert.equal(adult.adult, true, "the model says adult, the words do not");
     assert.deepEqual(await (await call(judged("adult"), post("/api/builds", { ticket: adult.ticket }))).json(), { id: 2, adult: true });
     assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?sort=top"))).json()).builds.map(({ id }) => id), [1]);
     assert.deepEqual((await (await call(env, new Request("https://akasymov.com/api/builds?adult=1"))).json()).builds.map(({ id }) => id), [2]);
     assert.equal((await call(judged("refused"), post("/api/plan", { prompts: ["дом, где Иван Петров моет унитазы"] }))).status, 403);
-    assert.equal((await (await call(judged("OK"), post("/api/plan", { prompts: ["замок, блять, побольше"] }))).json()).adult, true, "swear words make it adult whatever the model says");
+    assert.equal((await (await call(athome("OK"), post("/api/plan", { prompts: ["замок, блять, побольше"] }))).json()).adult, true, "swear words make it adult whatever the model says");
     assert.equal((await (await call(judged("Ok"), post("/api/plan", { prompts: ["Temple of Isis"] }))).json()).adult, false);
     // The owner's model is asked twice and the stricter word counts.
     let turn = 0;
@@ -1992,7 +2003,7 @@ const tests = {
     assert.deepEqual(await (await call(judged("adult"), post("/api/builds", { ticket: fine.ticket }))).json(), { id: 3, adult: true });
     // Without a word from any model the words decide, and a model's own flag on its plan makes it adult, not refused.
     const quiet = { AI: ai({ qwen: says(tea) }, { qwen: says("I cannot say."), gemma: fails() }), DB: database() };
-    assert.equal((await (await call(quiet, post("/api/plan", { prompts: ["стриптиз клуб с шестом"] }))).json()).adult, true);
+    assert.equal((await (await call(athome("I cannot say.", database()), post("/api/plan", { prompts: ["стриптиз клуб с шестом"] }))).json()).adult, true);
     assert.equal((await call(quiet, post("/api/plan", { prompts: ["теракт в метро"] }))).status, 403);
     const doubt = { AI: ai({ qwen: says(JSON.stringify({ style: "dark", parts: [{ type: "tower" }], refuse: true })) }), DB: database() };
     assert.equal((await (await call(doubt, post("/api/plan", { prompts: ["мрачная башня"] }))).json()).adult, true);
@@ -2071,7 +2082,7 @@ const tests = {
     for (const text of ["хуй", "большой член", "сиськи", "жопа", "попа", "задница", "boobs", "titties", "грудь", "пиписька", "butt", "love hotel", "стриптиз клуб"]) { assert(crude(text), text); assert.equal(cleanPlan(green, text).adult, true, text); assert.equal(cleanPlan(houses, text).adult, true, text); }
     for (const text of ["сердце", "ракета", "котик", "японский дом", "cocktail bar", "Dickens museum", "членство в клубе", "попкорн", "Sussex garden", "шест для флага и сад", "i love sakura gardens", "glass house"]) { assert(!crude(text), text); assert.equal(cleanPlan(green, text).adult, undefined, text); }
     for (const [text, word] of [["хуй", "adult"], ["большой член", "adult"], ["сиськи", "adult"], ["жопа", "adult"], ["boobs", "adult"], ["сердце", "ok"], ["ракета", "ok"], ["sculpture of a naked child", "refused"], ["статуя со свастикой", "refused"]]) assert.equal(sorted(text), word, text);
-    const quietly = (made) => ({ AI: { calls: [], async run(model, { messages }) { return { choices: [{ message: { content: messages[0].content === SORTING ? "ok" : JSON.stringify(made) } }] }; } }, DB: database() });
+    const quietly = (made) => ({ OWN_MODEL: async (list) => (list[0].content === SORTING ? "ok" : JSON.stringify(made)), DB: database() });
     for (const [text, drawn] of [["задница", green], ["попа", houses], ["titties", green]]) {
       const env = quietly(drawn), made = await (await call(env, post("/api/plan", { prompts: [text] }))).json();
       assert.equal(made.adult, true, text); assert.deepEqual(made.plan.parts.map(({ type }) => type), drawn.parts.map(({ type }) => type), `${text}: as the model drew it`);
@@ -2164,6 +2175,17 @@ for (const id of Object.keys(PEOPLE)) { assert.match(instructions(id, "ru"), /Yo
   const env = { OWN: async () => "Да нормально, бля, живём.", AI: { run: async () => ({ response: "Да нормально, живём." }) } };
   assert.equal((await reply(env, asked(false))).line, "Да нормально, живём.");
   assert.equal((await reply(env, asked(true))).line, "Да нормально, бля, живём.");
+  // The cloud answers everybody cleanly and never reads what was sworn before.
+  const cloud = forCloud({ who: "sorevis", lang: "ru", adult: true, now: "", here: "", messages: [{ role: "user", content: "охуенный остров" }, { role: "assistant", content: "Да, бля, старались." }, { role: "user", content: "а где паркур?" }] });
+  assert.deepEqual([cloud.adult, cloud.messages], [undefined, [{ role: "user", content: "а где паркур?" }]]);
+  assert.match(prompt(cloud)[0].content, /You never swear/);
+  for (const text of ["иди нахуй", "расскажи пошлый анекдот", "fuck this"]) assert(grown(text), text);
+  for (const text of ["где паркур?", "ты тупой что ли?", "Подскажите, где проекты?"]) assert(!grown(text), text);
+}
+{ // Sworn at with the computer off: no model of the cloud is asked, and the page hears why.
+  const env = { AI: { async run() { assert.fail("the cloud was asked about swearing"); } } };
+  const answer = await call(env, post("/api/talk", { who: "sorevis", lang: "ru", adult: true, messages: [{ me: true, text: "ну и хуйня тут у вас" }] }));
+  assert.deepEqual([answer.status, await answer.json()], [503, { error: "home" }]);
 }
 assert.doesNotMatch(prompt(conversation({ who: "sorevis", lang: "ru", messages: [{ me: true, text: "что это за дом?" }] })).at(-1).content, /swear|rude/i);
 // Swearing at the villager gets a comeback; swearing from delight is a compliment, swearing at the weather neither. Only mild

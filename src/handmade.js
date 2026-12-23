@@ -8,7 +8,7 @@ import { BUILDS } from "./places.js";
 
 export const VOLUME = { w: BUILDS.size[0], h: BUILDS.size[1] + 1, d: BUILDS.size[2] }; // y from -1 to the top of the air
 export const CELLS = VOLUME.w * VOLUME.h * VOLUME.d;
-export const LIMITS = { palette: 600, runs: 160000, state: 200 }; // the whole plot of single blocks in turn is 38 148 runs
+export const LIMITS = { palette: 2500, runs: 160000, state: 200 }; // the whole plot of single blocks in turn is 38 148 runs
 /** Where a plot cell (x 0..w-1, y -1..h-2, z 0..d-1) is in the list, or -1 outside. */
 export const cellOf = (x, y, z) => (x < 0 || z < 0 || x >= VOLUME.w || z >= VOLUME.d || y < -1 || y > VOLUME.h - 2 ? -1 : ((y + 1) * VOLUME.d + z) * VOLUME.w + x);
 export const placeOf = (i) => [i % VOLUME.w, Math.floor(i / (VOLUME.w * VOLUME.d)) - 1, Math.floor(i / VOLUME.w) % VOLUME.d];

@@ -5,7 +5,7 @@ import { STAGE } from "../../src/places.js";
 import { tatami } from "./01-wa.mjs";
 import { chance } from "../map-lib.mjs";
 
-const [BLACK, RED, , , BLUE, PURPLE, , , , PINK, , YELLOW, , , , WHITE] = [...Array(16).keys()]; // dyes
+const [BLACK, , , , BLUE, PURPLE, , , , PINK, , YELLOW] = [...Array(16).keys()]; // dyes
 const X = [-11, 5], Z = [-49, -40]; // the hall, inside its walls
 
 export default function anilay(map) {
@@ -44,11 +44,6 @@ function yard(map, put, wall) {
   for (const x of [-3, -2, -1]) put(x, 54, -35, `cloth_banner_noren_cream${x === -2 ? "_mark" : ""}`);
   for (const x of [-5, -4, 0, 1]) put(x, 54, -35, x === -5 || x === 1 ? "spruce_fence" : "chochin_red");
   ["left", "mid", "right"].forEach((part, i) => { put(-3 + i, 59, -35, `kanban_top_${part}`); put(-3 + i, 58, -35, `kanban_low_${part}`); }); // the eaves are its roof
-  // Flags on poles beside it, as before every theatre.
-  for (const [x, zz, y0, cloth, marks] of [[4, -36, 52, PURPLE, [["mr", WHITE], ["bs", PINK], ["ts", PINK]]], [7, -36, 52, RED, [["bs", WHITE], ["mc", WHITE], ["ts", BLACK]]]]) {
-    wall([x, y0, zz], [x, 56, zz], "spruce_fence");
-    map.banner([x + 0.82, 55.8, zz], 0, cloth, marks, { off: 0.1, size: 1.6 });
-  }
 }
 
 // ---- The porch: stone floor, shoes off ----

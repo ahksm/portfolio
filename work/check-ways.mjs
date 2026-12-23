@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import { HOUSES, MINE, OWNER, SPAWN, WARPS } from "../src/places.js";
 
 const { center: [cx, cy, cz], palette, blocks } = JSON.parse(readFileSync("assets/imported/world.json", "utf8"));
-const SOFT = /carpet|grass$|rail$|torch|button|lever|bluet|dandelion|poppy|tulip|daisy|fern|snow$|pressure_plate|_door$|vine|lichen|mushroom$|lantern$|bubble|flower|rug/;
-const solid = new Map(blocks.filter(([, , , p]) => !SOFT.test(palette[p].name)).map(([x, y, z, p]) => [`${x - cx},${y - cy},${z - cz}`, palette[p].name]));
+const SOFT = /carpet|grass$|rail$|torch|button|lever|bluet|dandelion|poppy|tulip|daisy|fern|snow$|pressure_plate|_door$|vine|lichen|mushroom$|lantern$|bubble|flower|rug|petals$|litter$|bush$/;
+const mat = ({ name, props }) => /_trapdoor$/.test(name) && props?.half !== "top" && String(props?.open) !== "true"; // it lies before a door
+const solid = new Map(blocks.filter(([, , , p]) => !SOFT.test(palette[p].name) && !mat(palette[p])).map(([x, y, z, p]) => [`${x - cx},${y - cy},${z - cz}`, palette[p].name]));
 const full = (x, y, z) => solid.has(`${x},${y},${z}`);
 // The height one stands at in a column, close to y.
 const floor = (x, y, z) => { for (const h of [y, y + 1, y - 1]) if (full(x, h - 1, z) && !full(x, h, z) && !full(x, h + 1, z)) return h; return null; };

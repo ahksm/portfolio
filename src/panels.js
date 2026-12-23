@@ -574,6 +574,7 @@ function tag(lines, pad) {
   return { canvas: p.canvas, width, height };
 }
 export const nameTag = (text) => tag([{ text, size: 1, color: WHITE }], 2);
+export const linesTag = (lines) => tag(lines.map((text) => ({ text, size: 1, color: WHITE })), 2); // what somebody says, over their head (src/features/multi.js)
 export function namePlaque(portfolio, lang) {
   const { canvas, width, height } = tag([
     { text: inLang(portfolio.owner, lang), size: 3, color: YELLOW },

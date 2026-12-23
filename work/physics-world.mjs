@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { createModelBaker } from "../src/blockmodels.js";
 import { createPlayer } from "../src/player.js";
-import { PASSABLE, modelBoxes } from "../src/world.js";
+import { PASSABLE, bumpOf, modelBoxes } from "../src/world.js";
 
 /** { cells: "x,y,z" -> { name, boxes, cube, solid }, types by state, player, camera, keys, touch } */
 export async function createBody(on = {}) {
@@ -14,7 +14,7 @@ export async function createBody(on = {}) {
   for (const { name, parts } of data.palette) {
     const tall = /_fence$|_wall$|_fence_gate$/.test(name), fluid = /^(water|lava|bubble)/.test(name), boxes = [];
     for (const { model, x, y } of fluid ? [] : parts) boxes.push(...modelBoxes(await baker.model(model), x, y, tall));
-    types.push({ name, boxes, cube: !/glass_pane$/.test(name) && boxes.some((b) => b.every((v) => Math.abs(v) === 0.5)), solid: !fluid && !PASSABLE.test(name) && !/_tulip$|fern$|^cornflower$/.test(name) });
+    types.push({ name, boxes: bumpOf(name) ?? boxes, cube: !bumpOf(name) && !/glass_pane$/.test(name) && boxes.some((b) => b.every((v) => Math.abs(v) === 0.5)), solid: !fluid && name !== "snow" && !PASSABLE.test(name) && !/_tulip$|fern$|^cornflower$/.test(name) });
   }
   const [cx, cy, cz] = data.center;
   for (const list of [data.blocks, data.festive]) for (const [x, y, z, p] of list) if (p < 0) cells.delete(key(x - cx, y - cy, z - cz)); else cells.set(key(x - cx, y - cy, z - cz), types[p]);

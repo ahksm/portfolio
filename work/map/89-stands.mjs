@@ -1,4 +1,5 @@
-// A glass case before every house, three blocks by two: what the project is about, in miniature. Here are the cases and the
+// A glass case for every house, three blocks by two: what the project is about, in miniature. They stand in the beds round the
+// pavilion, each facing the street with its house (STANDS in src/places.js). Here are the cases and the
 // scenery; who lives in them is in src/features/stands.js. A scene is 48 wide, 32 deep and 16 high, in pixels of a block:
 // u from the left of whoever looks at it, h upwards, w from the back to the front; the ground is at h = 2.
 import { STANDS } from "../../src/places.js";
@@ -92,6 +93,8 @@ const glass = () => {
   for (const u of [0, 16, 32]) out.push(pane(box(u, 2, 31.7, 16, 13.6, 0.2, "glass", ["south"])), pane(box(u, 2, 0.1, 16, 13.6, 0.2, "glass", ["north"])), ...[0, 16].map((w) => pane(box(u, 15.8, w, 16, 0.1, 16, "glass", ["up"]))), ...[-0.2, 31.2].flatMap((w) => [box(u, 15.2, w, 16, 1, 1, wood), box(u, 0, w, 16, 2.4, 1, wood)]));
   for (const w of [0, 16]) out.push(pane(box(0.1, 2, w, 0.2, 13.6, 16, "glass", ["west"])), pane(box(47.7, 2, w, 0.2, 13.6, 16, "glass", ["east"])), ...[-0.2, 47.2].flatMap((u) => [box(u, 15.2, w, 1, 1, 16, wood), box(u, 0, w, 1, 2.4, 16, wood)]));
   for (const [u, w] of [[-0.2, -0.2], [47.2, -0.2], [-0.2, 31.2], [47.2, 31.2]]) out.push(box(u, 0, w, 1, 16.2, 1, wood));
+  // Two small paper lanterns on the front corners, the same on every case.
+  for (const u of [-1, 46.4]) out.push(box(u, 16.2, 30.4, 2.6, 3.4, 2.6, "bone_block_side"), box(u - 0.5, 19.6, 29.9, 3.6, 0.8, 3.6, "dark_oak_planks"));
   return out;
 };
 
@@ -104,14 +107,16 @@ export default function stands(map) {
     }
     cells.forEach((elements, n) => map.define(`stand_${project}_${n}`, { textures: Object.fromEntries([...new Set(elements.flatMap((e) => Object.values(e.faces).map((f) => f.texture.slice(1))))].map((t) => [t, `block/${t}`])), elements }));
   }
+  map.fill([-18, 50, 11], [-17, 52, 13], null); // a niche in the garden wall of Sorevis for the case of Kartext, off the west street
   for (const { project, at: [x, y, z], face: [fx, fz] } of STANDS) {
     const facing = fx > 0 ? "east" : fx < 0 ? "west" : fz > 0 ? "south" : "north", [rx, rz] = [fz, -fx];
     for (let i = 0; i < 3; i += 1) for (let k = 0; k < 2; k += 1) {
       const a = x + rx * (i - 1) + fx * k, c = z + rz * (i - 1) + fz * k;
-      for (let h = 0; h < 3; h += 1) { const n = map.name(a, y + h, c); if (n && !/snow|carpet|grass|petals|litter|light|dandelion|poppy|bluet|daisy|tulip|cornflower|allium|fern/.test(n)) throw new Error(`${n} stands where the case of ${project} should: ${a}, ${y + h}, ${c}`); map.set(a, y + h, c, null); }
+      for (let h = 0; h < 3; h += 1) { const n = map.name(a, y + h, c); if (n && !/snow|carpet|grass|petals|litter|light|dandelion|poppy|bluet|daisy|tulip|cornflower|allium|fern|^spruce_wood$|leaves$/.test(n)) throw new Error(`${n} stands where the case of ${project} should: ${a}, ${y + h}, ${c}`); map.set(a, y + h, c, null); }
       map.set(a, y, c, k ? "dark_oak_planks" : "stripped_dark_oak_log[axis=y]");
       map.set(a, y + 1, c, `stand_${project}_${k * 3 + i}[facing=${facing}]`);
     }
+    map.set(x + fx, y + 2, z + fz, "light[level=11]");
   }
   console.log(`  ${STANDS.length} glass cases`);
 }

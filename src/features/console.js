@@ -134,9 +134,10 @@ export function consoleCommands(game) {
     say(`<${t("chat.player")}> ${text}`);
     const now = performance.now();
     recent = [...recent.filter((time) => now - time < 8000), now];
-    if (recent.length > 5) fail(pick(TEXT.quiet));
-    else if (game.talk.ask(text, () => reply(text))) return "talk";
-    else reply(text);
+    if (recent.length > 5) { fail(pick(TEXT.quiet)); return "stay"; }
+    const heard = game.multi?.say(text); // the others on the island read it too (src/features/multi.js); the script keeps quiet then
+    if (game.talk.ask(text, () => { if (!heard) reply(text); }, { heard })) return "talk";
+    if (!heard) reply(text);
     return "stay";
   };
   for (const command of commandTable(game, { say, fail, piece, offer, reply })) game.commands.add(command);

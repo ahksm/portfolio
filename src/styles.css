@@ -1616,6 +1616,45 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .rotate-simple { margin-top: 10px; padding: 8px 14px; border: 6px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch; image-rendering: pixelated; color: #e0e0e0; text-decoration: none; }
 .turn-phone :is(.touch-pad, .touch-buttons, .radio-mini) { visibility: hidden; }
 
+/* ---------- Others on the island (src/features/company.js, src/features/rounds.js) ---------- */
+
+/* How many at the top in the middle, the list, the lobby and the results of a shared round under it. Everything that comes
+   from the room is put in as text, never as HTML. */
+.others-count { position: absolute; top: calc(var(--top) + var(--px) * 2); left: 50%; transform: translateX(-50%); display: flex; gap: calc(var(--px) * 3); align-items: center; height: calc(var(--px) * 11); padding: 0 calc(var(--px) * 3); border: 0; background: rgba(0, 0, 0, 0.4); color: #e0e0e0; font: inherit; text-shadow: inherit; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.others-count[hidden], .touch .others-count, .others-list[hidden], .round-box[hidden], .touch-who[hidden] { display: none; }
+.others-count kbd, .round-box .button kbd { padding: 0 var(--px); background: rgba(0, 0, 0, 0.45); color: #a0a0a0; font: inherit; }
+.others-list { position: fixed; z-index: 47; top: calc(var(--top) + var(--px) * 16); left: 50%; transform: translateX(-50%); width: min(var(--px) * 230, 100vw - 24px); max-height: calc(100% - var(--px) * 80); overflow: auto; padding: calc(var(--px) * 4); background: rgba(0, 0, 0, 0.85); }
+.others-list h2, .round-box h2 { margin: 0 0 calc(var(--px) * 3); font: inherit; color: #ffff55; text-align: center; }
+.others-rows :is(p, button), .round-box .rows p { display: flex; gap: calc(var(--px) * 4); width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-shadow: inherit; text-align: left; line-height: calc(var(--px) * 11); white-space: nowrap; }
+.others-rows { margin-bottom: calc(var(--px) * 4); }
+.others-rows .me { color: #ffff55; }
+:is(.others-rows, .round-box) .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.others-rows .where { max-width: 50%; overflow: hidden; text-overflow: ellipsis; color: #a0e0ff; }
+.others-rows .far { min-width: calc(var(--px) * 24); color: #a0a0a0; text-align: right; }
+.others-list .tip { margin: 0; color: #a0a0a0; text-align: center; }
+.others-buttons, .round-box .buttons { display: flex; gap: calc(var(--px) * 3); justify-content: center; margin-top: calc(var(--px) * 4); }
+:is(.others-buttons, .round-box) .button { width: auto; min-width: calc(var(--px) * 70); padding: 0 calc(var(--px) * 5); pointer-events: auto; }
+.round-box .button kbd { margin-left: calc(var(--px) * 3); color: #c8c8c8; }
+.round-box { position: absolute; z-index: 45; top: calc(var(--top) + var(--px) * 16); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(var(--px) * 230, 100vw - 24px); padding: calc(var(--px) * 4); background: rgba(0, 0, 0, 0.6); text-align: center; pointer-events: auto; }
+.round-box.board { width: min(var(--px) * 200, 100vw - 24px); background: rgba(0, 0, 0, 0.8); }
+.round-box p { margin: 0; }
+.round-box .rows .me { color: #ffff55; }
+.round-box .place { min-width: calc(var(--px) * 12); color: #ffaa00; }
+.round-box .rows :is(.how, .value) { color: #c0c0c0; }
+.hud-off .others-list, .reading :is(.others-count, .round-box), .in-menu .round-box { visibility: hidden; }
+/* On a phone the last of the top row (src/touch.js), right of the camera: at the left an upright phone has the corner button. */
+.touch-top .touch-who { position: absolute; left: 150%; top: 0; }
+.touch-who b { position: absolute; right: 5px; bottom: 8px; padding: 0 2px; background: rgba(0, 0, 0, 0.7); color: #fff; font-weight: normal; line-height: 1.2; }
+.touch :is(.round-box, .others-list) { top: calc(var(--top) + var(--dot) * 18 + 12px); }
+.touch .others-list { max-height: calc(100% - var(--top) - var(--dot) * 18 - 24px); }
+.touch .others-rows :is(p, button) { min-height: 32px; align-items: center; }
+.touch .others-buttons { position: sticky; bottom: calc(var(--px) * -4); margin: 0 calc(var(--px) * -4) calc(var(--px) * -4); padding: calc(var(--px) * 3) 0 calc(var(--px) * 4); background: #111; } /* in sight however long the list is */
+.touch :is(.round-box, .others-buttons) .button { min-height: 44px; line-height: 38px; }
+.touch.chatting :is(.round-box, .others-list) { visibility: hidden; }
+.touch:has(.round-box.board:not([hidden])) .chat:not(.open) .chat-log { visibility: hidden; } /* the chat is under the board there */
+/* On the map (src/features/overview.js). */
+.overview-map button.label.other { z-index: 1; background: rgba(0, 40, 60, 0.75); color: #a0e0ff; }
+
 /* ---------- Building by hand on the plot (src/features/creative.js) ---------- */
 
 .building .stats { display: none; } /* no hearts, as in creative mode */
@@ -1651,7 +1690,7 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .below .creative-tab .item { top: calc(var(--c) * 7); }
 .creative-tab:focus-visible { outline: none; }
 .creative-tab:focus-visible .item { outline: var(--c) solid #fff; }
-.creative-title { position: absolute; left: calc(var(--c) * 8); top: calc(var(--c) * 6); margin: 0; font: inherit; color: #404040; text-shadow: none; }
+.creative-title { position: absolute; left: calc(var(--c) * 8); top: calc(var(--c) * 6); max-width: calc(var(--c) * 71); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: #404040; text-shadow: none; }
 .creative-find { position: absolute; left: calc(var(--c) * 80); top: 0; width: calc(var(--c) * 90); height: calc(var(--c) * 17); margin: 0; padding: calc(var(--c) * 3) calc(var(--c) * 2) 0; border: 0; border-radius: 0; background: none; color: #fff; font: inherit; text-shadow: none; outline: none; appearance: none; -webkit-appearance: none; }
 .creative-find::placeholder { color: #a0a0a0; opacity: 1; }
 .creative-find::-webkit-search-cancel-button { display: none; }

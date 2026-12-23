@@ -196,7 +196,7 @@ export function builder(game) {
     if (batch.length) {
       game.changeBlocks(batch);
       const last = batch.at(-1), name = typeof last.to === "string" ? last.to.replace(/\[.*$/, "") : null;
-      if (name && job.next % (job.step * 3) < job.step) { particles.burst(`block:${name}`, last.at, { count: 6 }); audio.blockSound(name, "place", last.at, { volume: 0.5 }); }
+      if (name && job.next % (job.step * 3) < job.step) { particles.burst(`block:${name}`, last.at, { count: 6, from: world.pixelsOf(last.to) }); audio.blockSound(name, "place", last.at, { volume: 0.5 }); }
       mason?.look(last.at);
     }
     if (job.next >= job.list.length) {
@@ -213,7 +213,7 @@ export function builder(game) {
   const [lx, ly, lz] = BUILDS.lectern;
   let mason = null;
   if (game.mobs) {
-    const mob = new game.mobs.Mob("villager", { skin: "villager/toolsmith", feet: [lx - 1, ly - 0.5, lz + 1], yaw: 200, roam: 0, fixed: true, range: 40 });
+    const mob = new game.mobs.Mob("villager", { skin: "villager/toolsmith", feet: [lx - 2, ly - 0.5, lz], yaw: 200, roam: 0, fixed: true, range: 40 });
     mob.touchable({ label: () => pick(TEXT.use), use: () => open(), tag: TEXT.builder });
     const eye = mob.pos.clone();
     mason = {

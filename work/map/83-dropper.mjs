@@ -1,6 +1,6 @@
 // The dropper used to stand in the middle of the mine, a tower of sixteen blocks that hid the whole cave. It hangs under the
-// northern square now, in a root of rock like those every floating island has. Nobody can walk there: the old room beside
-// the plaza has a portal to it (src/features/dropper.js), and there is one back.
+// northern square now, in a root of rock like those every floating island has. Stairs lead down into the room one jumps from
+// (88-gatehouse.mjs); it was reached by a portal from a pit in the plaza before.
 import { blend, chance } from "../map-lib.mjs";
 import { DROPPER } from "../../src/places.js";
 import { pool } from "./70-games.mjs";
@@ -22,7 +22,6 @@ export default function dropper(map) {
   for (const x of [X - 3, X + 3]) map.set(x, 47, n + 1, "wall_torch[facing=south]");
   for (const x of [X - 5, X + 4]) map.set(x, 48, n + 2, "lantern[hanging=true]");
   map.set(X + 5, 46, n + 1, "barrel[facing=up]"); map.set(X + 5, 47, n + 1, "lantern"); map.set(X + 5, 46, n + 2, "barrel[facing=west]"); map.set(X - 7, 46, s - 1, "water_cauldron[level=3]");
-  gate(map, DROPPER.back, "south");
 
   // ---- The lift: in at the bottom of the shaft, out into the room ----
   for (let y = 18; y <= 45; y += 1) {
@@ -60,11 +59,4 @@ export default function dropper(map) {
   }
   map.deep(X, 46, n + 2);
   console.log(`  the dropper under the north: ${SHAFT.length} blocks moved, ${put} of rock`);
-}
-
-// A frame of obsidian in a wall with the purple film in it. film: both corners; side: where the wall goes on behind it.
-export function gate(map, { film: [[a, b, z], [c, d]] }, side) {
-  const back = side === "south" ? 1 : -1;
-  map.fill([a - 1, b - 1, z], [c + 1, d + 1, z], (x, y) => (x < a || x > c || y < b || y > d ? (chance(x, y, z, 10) < 0.2 ? "crying_obsidian" : "obsidian") : "nether_portal[axis=x]"));
-  map.fill([a - 1, b - 1, z + back], [c + 1, d + 1, z + back], "stone_bricks");
 }

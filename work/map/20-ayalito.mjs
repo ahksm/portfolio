@@ -20,7 +20,6 @@ function outside(map, sign) {
   kanban(map, sign, { roof: null, lamp: null, rim: "stripped_dark_oak_log" });
   for (const z of [3, 9]) map.set(18, 55, z, "wa_chochin_red");
   for (const z of [5, 6, 7]) map.set(24, 57, z, `noren_wa_brown${z === 6 ? "_mark" : ""}_banner[facing=west]`);
-  for (const z of [4, 8]) map.set(17, 50, z, "wa_toro");
 }
 
 // Three drinks machines in a wall of boards under a little roof, as in the side streets of Tokyo.

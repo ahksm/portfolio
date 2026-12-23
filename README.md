@@ -11,7 +11,8 @@ Needs Node.js 22 or newer. Works on Windows, macOS and Linux.
 
 ```bash
 npm install
-npm run fetch-assets     # once: downloads the game's textures, font and models
+npm run fetch-assets     # once, and after a change of work/fetch-*.py or work/bundle-*.mjs: the game's textures, font, models and sounds
+node work/build-map.mjs  # after a clone or a pull: the island and the blocks from their sources, the ones in git are older
 npm start                # http://localhost:4173, straight from the source files
 ```
 
@@ -107,6 +108,7 @@ Keep the lines in the order watching, planned, watched, then run `node work/chec
 | `src/music.js`, `src/features/noteblocks.js` | the music, the note blocks and the jukebox |
 | `src/features/pavilion.js` | the music pavilion at the start of the parkour (`work/map/86-pavilion.mjs`): the temple bell and its count of strikes towards 108 for the New Year, the taiko drums, the koto |
 | `src/features/footsteps.js`, `src/features/ambience.js` | steps, falls, wind, caves, fire, water |
+| `src/features/multi.js`, `src/features/company.js`, `src/features/rounds.js`, `src/track.js` | the other visitors on the island: the line to the room and their bodies, who is where, the shared rounds, how a few positions a second become a walk; see "Playing together" |
 | `worker/` | the Cloudflare Worker: `/api/...`, the owner's pages under `/admin/...` and the 404 answer |
 | `work/` | tools: asset download, font, world import, map, build |
 | `work/music/` | the scores of the music and the scripts that render them |
@@ -130,6 +132,36 @@ roof of a column all over (the music room's, which its cherry would otherwise le
 stalls, are in `work/map-lib.mjs`. Coordinates come from `src/places.js`, so that the map and the features
 cannot disagree. `?festive=1` and `?festive=0` in the address show the island with and without the decorations.
 
+### The ways
+
+Where the ways run and what they look like are two things.
+
+- `work/map/ways/plan.mjs`, the plan: every way with its kind (`main`, the street from the clock to the club; `lane`, the streets
+  past the houses; `garden`, the walks), its points, landings and steps, the places of the lights, the floors a way runs onto.
+  To change a way, change its line there. Widths are 5, 3 and 2; a way with a `wide` of its own has no room for more.
+- `work/map/ways/<name>.mjs`, a style: which stone lies on a block and what stands beside the way. `flagstones.mjs` is the one in use;
+  `WAYS=<name> node work/build-map.mjs` tries another. Its pictures are drawn by `work/map/ways/stones.mjs`: stones of every size over
+  a field of 8 by 8 blocks, cut into one picture for each block, and the snow that comes back over their edge. A picture for a single
+  block shows five small stones at best, and from the eyes of a walker that flickers. The build writes them to `assets/minecraft`,
+  which is not in git.
+- `work/map/89-ways.mjs` brings them together. It tells the style about every block (kind, distance to the edge, direction,
+  neighbours, what is beside it, crossing, corner, step, door, soft noise and `patches()` for clusters) and about every block of
+  the two rows beside the way: how high a thing may stand there (`most`) and why (a door, a signpost, a glass case, a bench, the
+  line of sight to the owner, to the clock or to the sign of a house). The head of the file describes the interface.
+
+A new style is a new file. The build stops with `N things are wrong on the ways: ...` when a style puts something on a way, too high
+beside it or into something else, and also when a later file of the map stands on a way. A good way has one stone for more than
+half of it and three or four more of nearly the same brightness in clusters, no line of a dark stone along it, and an edge made by
+snow, posts and hedges. Shapes of its own have names that begin with `way_`: the page and the checks take them for ground.
+
+These hold for every style; run them after every change (the build writes what it laid to `work/map/ways/laid.json` for them):
+
+- `work/check-paving.mjs`: no hole, nothing on a way, every step climbs the right way, nothing floats, no plant under a block, two blocks
+  wide or more, eight blocks at most to the next light, nobody and no door behind a post. The player of `src/player.js` walks from
+  every block to the next, from the main street to all of them and back, and never has to jump. It also prints the shares of the
+  stones and how many blocks lie alone. `--all` lists every way.
+- `work/check-props.mjs`: nothing stands where people walk between the places. `work/check-ways.mjs`: three blocks wide to every door.
+
 ## Features
 
 A feature is a function that gets `game` (see `src/main.js`) and adds its part. The most used things:
@@ -150,6 +182,36 @@ the map run `node work/check-parkour.mjs` and `node work/check-dropper.mjs`: the
 `node work/check-views.mjs` says what stands between the places where one arrives and the boards and the clock.
 `node work/check-props.mjs` lists the things (lucky blocks, chests, lanterns, glass cases...) that stand in the middle of
 a way between the doors, the warps and the spawn, or leave less than two blocks of it to pass; it must end with "0 things in the way".
+
+## Playing together
+
+Whoever is on the island at the same time sees each other: bodies with names over them, the chat (everybody reads it, and a
+line floats over the head for a few seconds), snowballs, a wave (G). «На острове: N» at the top or Tab shows who is where (with
+music playing a short press of Tab still frees the cursor for the player), on a phone the button with a head in the top row; `/tp name` goes to somebody. Parkour, the dropper, TNT Run and the range can be
+played by several at once: starting one with somebody within reach, or «Позвать всех» in the hotbar of the game, opens a lobby
+of 20 seconds, the others get an invitation (J or its button takes them to the start), all start after one countdown, and a board
+shows the places. A game alone is as before, and its results go to the same tables either way.
+
+- The room is `worker/room.js`: a Durable Object with hibernating WebSockets behind `GET /api/room` (Origin checked, 12 new lines a
+  minute from one address by `ROOM_LIMIT`), one for 40 people, then the next. It checks every message by type, size and rate, closes a line
+  that floods or has been silent for two minutes, gathers what has happened and sends it once in 150 ms. It decides what must be
+  the same for all: who is in a round, when it starts, which blocks of TNT Run fall (only those near the runner who names them), who
+  was last, and the clock when a page's own is off. A shared round runs on the clock on the wall, not on the ticks of a page, so the
+  time on the screen and on the board is one. In a race the others are see-through when they come close.
+- Lines of the chat pass `worker/words.js`, no AI is asked: swearing and sexual words become stars, a line with a slur is not passed on
+  and its writer is told so. The rule looks at how a word begins, so ordinary words that only hold such letters stay as they are; new words
+  go into its lists, `node work/check-room.mjs` holds the examples. A visitor is known to the others by a
+  number and the nickname that `shown()` allows, nothing else; nothing said in the chat is stored or sent to Telegram, the note about a
+  visit only counts («Играли вместе: N»).
+- What it costs on the free plan is worked out at the top of that file and in its `cost()`: 5 requests an hour for somebody alone (a ping
+  every 45 s that does not wake the room), about 400 for an hour among others, so a free day holds some 245 such hours. Past `ROOM.daily`
+  messages the others stand still until the next day (UTC), and the chat goes on.
+- Two switches: `/admin/room` (from the panel, at once, kept in the table `settings`) and `ROOM=off` in the Worker's variables. Without the
+  room the island is the one-visitor island it always was.
+- `npm start` runs the same room code on `ws` (`server.js`, `ROOM=off` works there too): open two windows, one of them private.
+  `node work/check-room.mjs`, also part of `work/check-worker.mjs`, plays visitors on fake sockets: joining, batching, limits, floods, words, rounds,
+  the switches, the costs, and the smoothness of `src/track.js`. `node work/check-together.mjs` opens three pages in a real
+  browser against `npm start`: they see each other walk, chat, and play a round of TNT Run.
 
 ## Commands
 
@@ -289,14 +351,16 @@ same. F1 hides the HUD and the hand. On the title screen and in menus F5 reloads
 
 `src/places.js` says where everything that names a place stands, `work/map/88-guides.mjs` builds it, the features write on it
 and make it lead there. `GUIDES`: the signposts where ways cross, with arrows. `FLAGS`: tall flags where the way to a place
-turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower and on the mine gate. `ISLAND_MAP`: the map at the
+turns off, seen from the spawn. `LANDMARKS`: the large boards on the tower, on the gates of the mine and of the dropper and on the well. `ISLAND_MAP`: the map at the
 spawn, the same as the map of M (`src/features/overview.js`, the parts are `DISTRICTS`; those with a `short` name are on the
 board). Letters come from `src/features/signs.js`: `writeAll` puts any number of boards into one draw call. After moving one
-of these run `work/check-props.mjs`: nothing may stand in the middle of a way.
+of these build the map and run `work/check-props.mjs` and `work/check-paving.mjs`: nothing may stand on a way.
 
 ## The glass cases
 
-Before every house stands a case with the project in miniature: where, `STANDS` in `src/places.js`; the scenery,
+Every house but Genesis has a case with the project in miniature. All of them stand in the beds round the pavilion where
+visitors arrive, clear of its bridges, their backs to it, each facing the street or the square with its house, so that none is in front of a
+door, a board or a villager and nobody has to walk round one. The arrows "Glass cases" of the signposts say where to look. Where: `STANDS` in `src/places.js`; the scenery,
 `work/map/89-stands.mjs`; the people and their small scripts, `src/features/stands.js`. The people of Genesis live by rules of
 their own in `src/features/genesis.js`.
 
@@ -367,15 +431,36 @@ a plan (`src/plan.js`) and `src/builder.js` turns it into blocks. Every storey o
 the edge of the plot with the visitor's body and step (`work/plot-walk.mjs`), without jumping.
 
 Whoever stands on the plot can build by hand (`src/features/creative.js`), as in the game's creative mode, in their own world
-only: break, place, take a block, fly, undo, and the creative inventory with a search in both languages. Clearing the plot can
-be undone as well; before a build of the gallery takes the place of an unsaved one, the visitor is asked.
+only: break, place, take a block, fly, undo, and the creative inventory with a search. Clearing the plot can be undone as well;
+before a build of the gallery takes the place of an unsaved one, the visitor is asked.
 
-- `src/creative.js` is the catalogue: the names of the 1400 blocks in both languages and their tabs. The page, the map and the
-  Worker read it: a block that is not in it cannot be saved.
-- `work/map/93-builds.mjs` lists the states a hand can put (`ways()`), `work/map/01-creative.mjs` has models for what the game
-  draws as creatures (signs, banners, shulker boxes). `work/build-map.mjs` writes them to `assets/imported/hand.json`, which the
-  page loads near the plot; a kind of block is made ready when it is first used. Their pictures are in the array of pictures
-  from the start, because it cannot grow, and phones allow 2048 of them.
+The search (`src/find.js`) takes Russian and English in one request, a word typed in the wrong keyboard layout ("cntrkj"), Russian
+in Latin letters ("steklo") and English in Cyrillic ("гласс"), other forms of a word, slips, everyday words ("чтобы сидеть",
+"кухня", "новый год"), colours, and a minus ("стекло -красный"). It runs in the page and asks no model. When it read a request
+otherwise than it was written, the title of the window says how; Enter puts the first block into the hand. New words go into
+`MEANT`, `SHADES` and `SAID`, then `node work/check-find.mjs`; `node work/check-find.mjs "a request"` shows what one finds.
+
+- `src/creative.js` is the catalogue: the names of the 1634 blocks in both languages and their tabs. The page, the map and the
+  Worker read it: a block that is not in it cannot be saved. It holds every block of the game (26.3) that can be seen, the 51
+  paintings, cushions, item frames, and the furniture of this map. The game's own names come with `hand.json`.
+- `work/map/93-builds.mjs` lists the states a hand can put (`ways()`), `src/placing.js` has the rules of the game for them: what
+  grows on what, what holds on to what, which way a block turns, how it joins its neighbours, how many of a kind go into one
+  block, what falls when they go. A state that was offered once has to stay in the list, or a saved build with it does not open.
+- Some stand lit or awake as soon as they are put, on purpose and unlike the game: a redstone lamp, copper bulbs, candles, a
+  creaking heart, a respawn anchor, a vault, a trial spawner, an end portal frame. Crops stand full grown, a chiseled
+  bookshelf is full. There is no redstone here, no flint and no ender eye to wake them with, and a build wants their light
+  (`BEST` in `work/map/93-builds.mjs`). A sea pickle glows on dry land too. Furnaces are cold, as in the game.
+- The island keeps the look of 1.21.10. Only what that version does not have, and how a thing is held and shown in a slot,
+  comes from 26.3 (`LATER` in `work/fetch-minecraft-assets.py` and `work/fetch-minecraft-sounds.py`, pinned by checksum).
+- `work/bundle-made.mjs` (part of `npm run fetch-assets`) makes models of what the game draws as creatures: chests, shulker
+  boxes, heads, banners, statues, paintings. Their large pictures are cut into tiles of 16 x 16, which is what the world keeps.
+- `work/build-map.mjs` writes it all to `assets/imported/hand.json`, which the page loads near the plot. The pictures only the
+  plot needs are in a second array (`world.extend()`, `uMore` in the shaders), loaded with it; both arrays hold 2048 pictures at
+  most, for phones. `npm run build` packs them into `more.png`, and the flat pictures of the slots into `flat.png`.
+- What one bumps into is the model of a block, or the box the game has for it where that is another one (`BUMPS` in
+  `src/world.js`: a campfire, a stonecutter, soul sand); one points at what is drawn.
+- `src/items.js` draws a block for a slot and for a hand, turned and lit as the game says of it (`display` in its models);
+  `src/hand.js` holds it before the eyes with the game's own numbers, `items.lend()` gives it to a figure or the allay.
 - `src/handmade.js` is the form a build by hand is kept in: a palette and runs over the whole plot. The gallery keeps it like an
   AI build with `model = 'hand'` (`POST /api/builds/hand`); its title is sorted as the requests are, and the owner's list draws
   it. After new blocks run `node work/sketch-colours.mjs`, so that the list knows their colours.
@@ -396,7 +481,7 @@ them on paper, `render.py <folder of the Salamander Grand>` plays them into MP3 
 
 ## The music room
 
-A small house by the lantern path to the hot spring (`work/map/91-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
+A small house by the lantern path to the hot spring (`work/map/88-records.mjs`, `RECORDS` in `src/places.js`, `/tp playlist`)
 where the owner's own recordings play. `src/features/playlist.js` fills two boards with his Yandex Music playlist (the address
 is `links.music` in `src/portfolio.js`): its name with a link to it and the list of its tracks; on the way in the player of
 `src/radio.js` slides out. It plays his recordings in full, in the order of that playlist, and its button «Слушать в Яндекс

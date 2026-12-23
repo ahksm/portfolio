@@ -76,7 +76,8 @@ export function range(game) {
   // To and fro at an even pace.
   const sway = (one) => { const wide = one.high - one.low, way = ((time * one.pace) / wide + one.start) % 2; return one.low + wide * (way > 1 ? 2 - way : way) + one.off; };
   function fly(delta) {
-    time += delta;
+    const { shared, hold } = game.games.running ?? {};
+    time = shared && !hold ? shared.clock() / 20 : time + delta; // in a round the same targets in the same places for everybody
     for (const one of things) {
       one.x = sway(one);
       one.back *= 0.02 ** delta; // it swings back after a hit
@@ -169,33 +170,40 @@ export function range(game) {
     id: "range", name: TEXT.name, award: "range", more: true, won: TEXT.won, show: points, noClock: true, backName: TEXT.back,
     items: [snowballs.item],
     begin(run) {
-      Object.assign(run, { hold: true, count: COUNT, score: 0, hits: 0, golden: Math.round(between(180, 420)) });
+      // In a round with others the golden block comes at the same moment for all (src/features/rounds.js).
+      Object.assign(run, { hold: true, count: COUNT, score: 0, hits: 0, golden: run.shared ? 180 + (run.shared.seed % 241) : Math.round(between(180, 420)) });
       if (!shown) show();
       gold.on = false; gold.block.move(0, -60, 0);
       player.autoJump = false;
       clear(true); // the visitor stands right behind it
       turn = 0.4;
     },
-    enter(run) { run.warp([RANGE.feet[0], RANGE.feet[1], CZ + 1.6], RANGE.yaw, -UP); },
+    enter(run) {
+      const { ids = [] } = run.shared ?? {}, i = Math.max(0, ids.indexOf(game.multi?.me)), side = ids.length > 1 ? (i - (ids.length - 1) / 2) * 1.6 : 0; // with others, side by side
+      run.warp([RANGE.feet[0] + side, RANGE.feet[1], CZ + 1.6], RANGE.yaw, -UP);
+    },
     rows: (run) => [[pick(TEXT.left), Math.ceil((LASTS - run.ticks) / 20)], [pick(TEXT.score), run.score], [pick(TEXT.hits), run.hits]],
     bar: (run) => (run.count > 0 ? pick(TEXT.soon) : `0:${String(Math.ceil((LASTS - run.ticks) / 20)).padStart(2, "0")}`),
     leash: (at) => !onDeck(at),
     tick(run) {
       if (run.count > 0) {
-        if (run.count % 20 === 0) {
+        const second = Math.ceil(run.count / 20);
+        if (second !== run.told) {
+          run.told = second;
           audio.note("pling", 12, undefined, 0.7);
-          gui.title(String(run.count / 20), pick(TEXT.ready), { in: 0, stay: 18, out: 4, color: ["#ff5555", "#ffaa00", "#ffff55"][run.count / 20 - 1] });
+          gui.title(String(second), pick(TEXT.ready), { in: 0, stay: 18, out: 4, color: ["#ff5555", "#ffaa00", "#ffff55"][second - 1] });
         }
-        if ((run.count -= 1)) return;
+        if ((run.count = run.shared ? run.shared.left() : run.count - 1)) return; // with others everybody starts at the same moment
         run.hold = false;
         audio.note("pling", 24, undefined, 0.8);
         gui.title(pick(TEXT.go), "", { in: 0, stay: 10, out: 6, color: "#55ff55" });
         return;
       }
-      if (run.ticks === run.golden) { gold.on = true; gold.x = -13; audio.play("bell", { volume: 0.5, pitch: 1.6 }); gui.actionBar(pick(TEXT.gold)); }
-      const left = LASTS - run.ticks;
-      if (left <= 100 && left % 20 === 0 && left) audio.note("hat", 12, undefined, 0.8);
+      if (run.ticks >= run.golden) { run.golden = Infinity; gold.on = true; gold.x = -13; audio.play("bell", { volume: 0.5, pitch: 1.6 }); gui.actionBar(pick(TEXT.gold)); }
+      const left = LASTS - run.ticks, second = Math.ceil(left / 20);
+      if (left <= 100 && left > 0 && second !== run.told) { run.told = second; audio.note("hat", 12, undefined, 0.8); }
       if (left > 0) return;
+      run.over = true; // the time is up (src/features/rounds.js tells it from giving up)
       audio.play("bell", { volume: 0.8 });
       if (!run.score) { run.lose(pick(TEXT.zero)); return; }
       const rank = RANKS.findLast(([from]) => run.score >= from)[1];

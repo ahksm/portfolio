@@ -25,9 +25,13 @@ export default defineConfig({
       BUILD_LIMIT: bindings.rateLimit({ namespace: "7010", simple: { limit: 6, period: 60 } }), // plans of the AI builder (worker/builds.js)
       PICTURE_LIMIT: bindings.rateLimit({ namespace: "7040", simple: { limit: 3, period: 60 } }), // pictures asked for in the Montix house (worker/pictures.js)
       IMAGES: bindings.images(), // makes the pictures of worker/pictures.js smaller; the free plan transforms 5,000 a month and never bills
-      ADMIN_LIMIT: bindings.rateLimit({ namespace: "7050", simple: { limit: 3, period: 60 } }) // "send me a link" on /admin (worker/panel.js)
+      ADMIN_LIMIT: bindings.rateLimit({ namespace: "7050", simple: { limit: 3, period: 60 } }), // "send me a link" on /admin (worker/panel.js)
+      ROOM_LIMIT: bindings.rateLimit({ namespace: "7060", simple: { limit: 12, period: 60 } }) // sockets to the island's room from one address (worker/room.js)
     },
-    exports: { OwnModel: exports.durableObject({ storage: "sqlite" }) }, // the line to a model of akasymov's own (worker/own.js)
+    exports: {
+      OwnModel: exports.durableObject({ storage: "sqlite" }), // the line to a model of akasymov's own (worker/own.js)
+      Room: exports.durableObject({ storage: "sqlite" }) // the visitors on the island at the same time (worker/room.js); ROOM=off in the variables turns it off
+    },
     triggers: [triggers.scheduled({ schedule: "17 3 * * *" }), triggers.scheduled({ schedule: "*/20 * * * *" })] // old rows go; the playlist (worker/playlist.js)
   }
 });

@@ -20,7 +20,8 @@ import { clean } from "../worker/watch.js";
 import { hide as hideBuilds, requests } from "../worker/builds.js";
 import { known as colourKnown, sketch, sketchBlocks } from "../src/sketch.js";
 import { CELLS, LIMITS as HAND, VOLUME, cellOf, pack, placeOf, unpack } from "../src/handmade.js";
-import { BLOCKS, ALLOWED as HANDY, NAMES as CATALOG, TABS, search as searchBlocks } from "../src/creative.js";
+import { BLOCKS, ALLOWED as HANDY, NAMES as CATALOG, TABS } from "../src/creative.js";
+import { find } from "../src/find.js";
 import * as PLAN from "../src/plan.js";
 import { INSTRUCTIONS, SORTING, clean as cleanPlan, crude, keep, messages as planMessages, never, rating as sorted, read as readPlan, unfinished, verdict as sorting } from "../src/plan.js";
 import { DAILY as PICTURES_DAILY, PAINTERS, SORTING as DRAWING, brief, checked, settle as settlePicture, typeOf } from "../worker/pictures.js";
@@ -1563,7 +1564,7 @@ const tests = {
       const home = await call(env, open(await link(env, "home", {}, { days: 30 }))), menu = await home.text();
       assert.equal(home.status, 200); assert.match(menu, /в галерее 2, 18\+ 1, скрыто 1/);
       const links = Object.fromEntries([...menu.matchAll(/href="(https:\/\/akasymov\.com\/admin\/([a-z]+)\?[^"]+)"/g)].map(([, href, action]) => [action, href.replace(/&amp;/g, "&")]));
-      assert.deepEqual(Object.keys(links).sort(), ["builds", "music", "nicks", "pictures", "players", "suggestions"]);
+      assert.deepEqual(Object.keys(links).sort(), ["builds", "music", "nicks", "pictures", "players", "room", "suggestions"]);
       for (const href of Object.values(links)) assert.equal((await call(env, open(href))).status, 200, href);
       const rowsOf = (html) => [...html.matchAll(/<div class="card build" id="b(\d+)">/g)].map(([, id]) => Number(id));
       const [status, html] = await page(await call(env, open(links.builds)));
@@ -1843,7 +1844,7 @@ const tests = {
     assert(BLOCKS.every(({ en, ru }) => en && ru && !/[а-яё]/i.test(en)), "the English name has no Cyrillic");
     assert.equal(BLOCKS.find(({ name }) => name === "oak_stairs").ru, "Дубовые ступени");
     assert.equal(BLOCKS.find(({ name }) => name === "white_wool").ru, "Белая шерсть");
-    assert(searchBlocks("дубов ступ").some(({ name }) => name === "oak_stairs") && searchBlocks("oak stairs").some(({ name }) => name === "oak_stairs"));
+    assert(find("дубов ступ").list.some(({ name }) => name === "oak_stairs") && find("oak stairs").list.some(({ name }) => name === "oak_stairs"));
     assert(![...CATALOG].some((name) => /^(wa_post_github|stand_\w+)$|genesis/.test(name)), "the projects' own things are not for building");
     // The compact form: the whole plot, back as it was.
     const cells = new Array(CELLS).fill(null);
@@ -2166,6 +2167,7 @@ assert.equal(tidy("Ты ко мне лезь со своим матюком, а 
 for (const id of Object.keys(PEOPLE)) assert.match(instructions(id, "en"), /"What is there to do\?".*\/tp command/, id);
 // The villagers are nobody's advert: the instructions send to /hire only for what only he can answer.
 for (const id of Object.keys(PEOPLE)) assert((instructions(id, "ru").match(/\/hire/g) ?? []).length <= (PEOPLE[id].more?.includes("/hire") ? 3 : 2), id);
+tests["the island's room (work/check-room.mjs)"] = () => import("./check-room.mjs");
 let bad = 0;
 Object.assign(tests, music);
 for (const [name, run] of Object.entries(tests)) { try { await run(); console.log("ok  ", name); } catch (error) { bad += 1; console.log("FAIL", name, "\n", error.message); } }

@@ -162,7 +162,7 @@ export function view(game) {
 
   let body = null;
   if (entities) {
-    entities.paint("visitor", 64, 64, drawSkin);
+    dress(entities, 0);
     body = entities.add("visitor", { feet: player.pos.toArray(), range: 80 });
     body.visible = false;
   }
@@ -171,15 +171,12 @@ export function view(game) {
   game.on("swing", swing); game.on("used", swing); game.on("touched", swing);
   // What is in the hand, in the right hand of the body as well.
   function take(item) {
-    const icon = typeof item?.icon === "function" ? item.icon() : item?.icon;
-    if (icon === heldIcon || !body) return;
-    heldIcon = icon;
+    const what = game.inHand(item), key = what ? what.icon ?? `${what.block}|${what.state ?? ""}` : null;
+    if (key === heldIcon || !body) return;
+    heldIcon = key;
     held?.remove();
     held = null;
-    if (!icon) return;
-    held = body.hold("rightArm", { item: icon.includes("/") ? icon : `item/${icon}`, at: [1, 9.6, -3.6], turn: [0.1, -Math.PI / 2, 1.95], size: 0.62 });
-    const mine = held;
-    held.ready?.catch(() => { mine.remove(); if (held === mine) held = null; }); // a picture that is not there
+    if (what) held = game.models.lend(body, "rightArm", what);
   }
   game.on("slot", take);
 
@@ -252,11 +249,24 @@ const COLOURS = {
   a: "#2f3e69", A: "#25304f", c: "#ece6d8", K: "#3a3d46", b: "#5a2f24", r: "#c8372d", R: "#a32b22", f: "#efe9dc",
   t: "#5c6370", T: "#4b515c", o: "#4a3324", O: "#35251a"
 };
-function drawSkin(context) {
+// The others on the island (src/features/multi.js) wear the same clothes in other colours, so that one can tell them apart:
+// haori, scarf, hair. The first is the visitor's own while nobody else is there.
+const LOOKS = [
+  {}, { a: "#2f5a45", A: "#254738", r: "#e7dcc0", R: "#cbbd9b", h: "#2b2624", H: "#1f1b1a" }, { a: "#7a2b3a", A: "#60212d", r: "#9fb2c6", R: "#7f94aa", h: "#3a2a22", H: "#2c1f19" },
+  { a: "#b5802f", A: "#946724", r: "#2c7a78", R: "#215f5d", h: "#2b2624", H: "#1f1b1a" }, { a: "#4a4e58", A: "#383b44", r: "#e07b2a", R: "#ba621d", h: "#7d4426", H: "#63351d" },
+  { a: "#6a4a86", A: "#543a6b", r: "#f2ecdf", R: "#d6cdb9", h: "#b08a55", H: "#967244" }
+];
+/** The skin of the n-th look, painted when it is first asked for. */
+export function dress(entities, n) {
+  const i = n % LOOKS.length, name = i ? `visitor ${i}` : "visitor";
+  try { if (!entities.places[name]) entities.paint(name, 64, 64, (context) => drawSkin(context, { ...COLOURS, ...LOOKS[i] })); } catch { return "visitor"; } // no room left in the picture of the skins
+  return name;
+}
+export function drawSkin(context, colours = COLOURS) {
   let seed = 11;
   const noise = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const draw = (x, y, rows, grain = 0.06) => rows.forEach((row, dy) => [...row].forEach((letter, dx) => {
-    const colour = COLOURS[letter];
+    const colour = colours[letter];
     if (!colour) return;
     const k = 1 + (noise() - 0.5) * 2 * grain, [r, g, b] = [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(colour.slice(i, i + 2), 16) * k))));
     context.fillStyle = `rgb(${r},${g},${b})`;

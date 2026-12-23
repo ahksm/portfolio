@@ -1,5 +1,5 @@
-// The dropper: three levels in a shaft inside the rock under the northern square, one after another. A portal in the room
-// beside the plaza leads to it. Every level is a few pictures of
+// The dropper: three levels in a shaft inside the rock under the northern square, one after another. Stairs lead down to it from
+// the gatehouse at the end of the main street (work/map/88-gatehouse.mjs). Every level is a few pictures of
 // blocks with a hole to steer through; under them is the water. Whoever hits a picture hears the old "oof" and
 // starts from the top. The map leaves the shaft empty, the pictures come from game.blocks.
 import * as THREE from "three";
@@ -54,7 +54,11 @@ export function dropper(game) {
   const def = game.games.add({
     id: "dropper", name: TEXT.name, award: "dropper", won: TEXT.won, backName: TEXT.back,
     begin(run) { run.level = 0; run.falls = 0; run.splash = 0; player.air = LEVELS[0].air; show(0); }, // no title: whoever has just jumped has to see the hole
-    enter(run) { run.hold = true; top(run); announce(run); },
+    enter(run) {
+      run.hold = true;
+      if (run.shared) run.warp(run.shared.place(DROPPER.start, 180), 180, 50); else top(run); // in a race, side by side
+      announce(run);
+    },
     back: top,
     rows: (run) => [[pick(TEXT.level), `${run.level + 1}/${LEVELS.length}`], [pick(TEXT.falls), run.falls]],
     tick,
@@ -109,22 +113,6 @@ export function dropper(game) {
     }
   });
 
-  // ---- The portals: whoever steps into the film is there, and has to leave it before it works again ----
-  const films = [[DROPPER.gate, DROPPER.back], [DROPPER.back, DROPPER.gate]].map(([{ film: [a, b] }, { feet, yaw }]) => ({ a, b, to: { feet, yaw, pitch: 0 } }));
-  const within = ({ a, b }) => pos.x > a[0] - 0.5 && pos.x < b[0] + 0.5 && pos.y > a[1] - 0.7 && pos.y < b[1] + 0.5 && Math.abs(pos.z - a[2]) < 0.8;
-  let passing = false;
-  game.onTick(() => {
-    for (const { a, b } of films) if (Math.random() < 0.5 && Math.hypot(pos.x - a[0], pos.y - a[1], pos.z - a[2]) < 20) {
-      game.particles?.burst("portal", [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2] + (a[2] < 0 ? -1 : 1) * (0.5 + Math.random())], { count: 1, spread: [1.4, 1.2, 0.2], velocity: [0, Math.random() * 0.02, (a[2] < 0 ? 1 : -1) * 0.03] });
-    }
-    const film = films.find(within);
-    if (!film) { passing = false; return; }
-    if (passing || player.flying) return;
-    passing = true;
-    audio.play("block.portal.trigger", { volume: 0.7 });
-    game.travel.to(film.to, () => {});
-  });
-
   // ---- The feeling of falling: lines of wind, a wider view, the rush of air ----
   const LINES = 70, points = new Float32Array(LINES * 6), seeds = Array.from({ length: LINES }, () => [Math.random() * Math.PI * 2, 0.9 + Math.random() * 2.6, Math.random() * 9, 0.5 + Math.random()]);
   const geometry = new THREE.BufferGeometry();
@@ -157,7 +145,7 @@ export function dropper(game) {
     }
   });
 
-  // ---- The name over the way in ----
+  // ---- The name over the shaft ----
   let best = null;
   const label = (y, text, [x, , z] = DROPPER.start) => { const place = new THREE.Object3D(); place.position.set(x, y, z - 0.6); game.scene.add(place); return reader.addTag(place, 0, text, { range: 9 }); };
   function tag() {
@@ -166,6 +154,5 @@ export function dropper(game) {
     best = label(47.95, { en: line("en"), ru: line("ru") });
   }
   label(48.3, TEXT.name);
-  label(48.6, TEXT.name, [1, 0, 11.6]);
   tag();
 }

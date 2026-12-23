@@ -5,7 +5,7 @@
 // chat about a place, it leads there too (companion.follow).
 import * as THREE from "three";
 import { pick } from "../lang.js";
-import { COMMITS, DROPPER, FORGE, HOUSES, ISLAND_MAP, MINE, OWNER, TOWER, WARPS } from "../places.js";
+import { COMMITS, FORGE, HOUSES, ISLAND_MAP, MINE, OWNER, TOWER, WARPS } from "../places.js";
 import { mark, progress } from "../progress.js";
 import { wrap } from "../mobs.js";
 import { settings } from "../settings.js";
@@ -31,8 +31,8 @@ const STOPS = [
   { id: "github", at: () => COMMITS.feet },
   { id: "contact", at: () => TOWER.feet }
 ];
-// Where it leads only if asked. Into the dropper's hall there is no way on foot, only the portal.
-const ASKED = WARPS.filter(({ section, secret }) => !section && !secret).map((warp) => ({ id: warp.id, warp, at: () => (warp.id === "dropper" ? DROPPER.gate.feet : warp.feet) }));
+// Where it leads only if asked.
+const ASKED = WARPS.filter(({ section, secret }) => !section && !secret).map((warp) => ({ id: warp.id, warp, at: () => warp.feet }));
 const warpOf = ({ id, warp }) => warp ?? WARPS.find(({ section }) => section === id);
 
 export function companion(game) {
@@ -68,7 +68,7 @@ export function companion(game) {
     stop = next; place = next?.at() ?? null; route = null; path = null; arrived = false; stayed = 0;
     thing?.remove();
     thing = null;
-    if (next) thing = allay.hold("", { item: `item/${warpOf(next).icon}`, at: [0, 21.2, -4.2], turn: [0.2, Math.PI, 0], size: 0.36, glow: 0.45 });
+    if (next) thing = game.models.lend(allay, "body", { icon: warpOf(next).icon }, { glow: 0.45 });
     tag?.redraw();
   }
   choose();

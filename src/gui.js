@@ -314,10 +314,10 @@ export function createGui({ portfolio, sections, play, showProject, screenChange
       const rows = touch
         ? [head("movement"), key("walk", t("key.dpad")), key("sprint", t("key.dpad2")), key("look", t("key.drag")), key("jump", t("key.jump")), key("fly", t("key.jump2")), key("sneak", t("key.sneakTouch")),
           head("gameplay"), key("open", t("key.tap")), key("slots", t("key.tapSlot")), key("use", t("key.useTouch")), key("pages", t("key.pagesTouch")),
-          head("interface"), key("travel", t("key.more")), key("map", t("key.mapTouch")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
+          head("interface"), key("travel", t("key.more")), key("map", t("key.mapTouch")), key("others", t("key.othersTouch")), key("chat", t("key.chatTouch")), row("", t("menu.game"), keyCap(t("key.pause")))]
         : [head("movement"), key("walk", "W, A, S, D"), key("sprint", t("key.sprint")), key("look", t("key.mouse")), key("jump", t("key.space")), key("fly", t("key.fly")), key("sneak", t("key.sneak")),
           head("gameplay"), key("open", t("key.left")), key("slots", t("key.slots")), key("use", t("key.right")), key("pages", t("key.pages")),
-          head("interface"), key("travel", "E"), key("chat", "T"), key("command", "/"), row("", t("gui.advancements"), keyCap("L")), row("", t("options.fullscreen"), keyCap("F11")), key("map", "M"), key("sound", "N"), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
+          head("interface"), key("travel", "E"), key("chat", "T"), key("command", "/"), row("", t("gui.advancements"), keyCap("L")), row("", t("options.fullscreen"), keyCap("F11")), key("map", "M"), key("others", "Tab"), key("wave", "G"), key("sound", "N"), key("help", "H"), row("", t("menu.game"), keyCap(t("key.escape")))];
       return [heading(t(touch ? "controls.titleTouch" : "controls.title")), listBox({}, ...rows), footer(done())];
     },
 

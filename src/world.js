@@ -7,6 +7,7 @@ import { early, PAUSES, pause } from "./early.js";
 const PX = 16;
 const KINDS = ["solid", "cutout", "blend"];
 const CHUNK = { solid: 26, cutout: 52 }; // a mesh costs time when it is first sent to the graphics card, so there are not too many
+const isWhole = (box) => box.every((v) => Math.abs(v) === 0.5);
 const DIRS = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
 const SHADE = [0.5, 1, 0.8, 0.8, 0.6, 0.6];
 const FACE_NAMES = ["down", "up", "north", "south", "west", "east"];
@@ -25,18 +26,18 @@ const PROJECT = [
   (x, y) => [x, 16 - y], (x, y, z) => [z, 16 - y], (x, y, z) => [16 - z, 16 - y]
 ];
 const rgb = (hex) => new THREE.Color(hex).toArray(); // linear
-const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
+const TINT = { grass: rgb(0x80b497), foliage: rgb(0x60a17b), birch: rgb(0x80a755), spruce: rgb(0x619961), water: rgb(0x3938c9), cave: rgb(0x3f76e4), warm: rgb(0x7fc9d8), savanna: rgb(0xbfb755), lush: rgb(0x79c05a), lushleaf: rgb(0x59ae30), river: rgb(0x3f86d4), item: rgb(0x7cbd6b), litter: rgb(0x8f7a5a), ripe: rgb(0xe0c71c), dust: rgb(0x4b0000) }; // frozen outside, the usual blue in the mine, milky in the hot spring, clear under the glass of Genesis
 const WHITE = [1, 1, 1];
 
 const isPlant = (n) => /^(short_grass|tall_grass|fern|large_fern|dandelion|poppy|azure_bluet|oxeye_daisy|.*_tulip|cornflower|allium)$/.test(n);
 const isGlass = (n) => /^glass$|_stained_glass$/.test(n);
 const isPane = (n) => /glass_pane$/.test(n);
 // Columns of bubbles are water that pushes up or pulls down.
-const isWater = (n) => n === "water" || /^(bubble_column|seagrass$|sea_pickle$)/.test(n); // plants under water stand in it
+const isWater = (n) => n === "water" || /^(bubble_column|(tall_)?seagrass$|kelp|sea_pickle$)/.test(n); // plants under water stand in it
 const isFluid = (n) => /^(lava|water|bubble_column.*)$/.test(n);
 const POOL = { tint: TINT.cave, emit: 0, liquid: "water", opaque: false }; // the water that a plant stands in
 // Snow falls past these onto what is below them.
-const isThin = (n) => /_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$|^toro_|^onsen_|^bamboo$|^guide_/.test(n);
+const isThin = (n) => /(^|_)bush$|_painting$|_fence$|_gate$|_wall$|_door$|_trapdoor$|torch$|_pane$|_bars$|^potted_|flower_pot|_carpet$|anvil|chest$|(^|_)lantern$|banner|rail$|_button$|^lever$|candle|campfire|chain$|_rod$|_head$|_skull$|dripstone$|amethyst_(cluster|bud)|lichen|^ladder$|vine|^cobweb$|hopper|cauldron|_bed$|^bell$|grindstone|lectern|stonecutter|brewing_stand|_sign$|^board|^bulb|^string|^wreath|^icicle|pressure_plate|coral|pickle|^barrel$|composter|_cake$|^cake$|scaffolding|^bed_|decorated_pot|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^globe$|^warning$|^pickaxes$|^scratcher$|^armor_stand$|^leaf_litter$|_petals$|^head_|^rug_|^present_|^deer$|^candy$|^chochin|^andon|^cloth_|^shoji|^kanban|^barber_pole$|^toro_|^onsen_|^bamboo$|^guide_/.test(n);
 // Furniture of work/map/01-furniture-wa.mjs: no snow on it, and some of it is lit from inside.
 const isFurniture = (n) => /^(wa|cloth_wa|mine|cup_mine|stand)_/.test(n);
 const isLitFurniture = (n) => /^(wa_(andon|chochin|shoji_lit|vending_\w+_top)|mine_(lamp|helmets|stove|table)$|stand_)/.test(n);
@@ -54,31 +55,44 @@ function emission(name, props) {
   if (props?.lit === "false") return 0;
   if (/^cave_vines/.test(name)) return props?.berries === "true" ? 14 : 0;
   if (/candle/.test(name)) return props?.lit === "true" ? 3 * Number(props.candles ?? 1) : 0;
-  if (/^(waxed_)?copper_bulb$/.test(name)) return props?.lit === "true" ? 15 : 0;
-  if (/^(redstone_lamp|.*furnace|smoker)$/.test(name)) return props?.lit === "true" ? 14 : 0;
-  if (/^(glowstone|sea_lantern|lava|lantern|jack_o_lantern|shroomlight|campfire|beacon|conduit|end_portal|.*_froglight)$/.test(name)) return 15;
+  if (/copper_bulb$/.test(name)) return props?.lit === "true" ? /oxidized/.test(name) ? 4 : /weathered/.test(name) ? 8 : /exposed/.test(name) ? 12 : 15 : 0;
+  if (/^(redstone_lamp|.*furnace|smoker)$/.test(name)) return props?.lit === "true" ? (name === "redstone_lamp" ? 15 : 13) : 0;
+  if (name === "sea_pickle") return 3 + 3 * Number(props?.pickles ?? 1); // in the game only under water; here it always glows
+  if (/^(glowstone|sea_lantern|lava|lava_cauldron|lantern|\w*copper_lantern|respawn_anchor|jack_o_lantern|shroomlight|campfire|fire|beacon|conduit|end_portal|.*_froglight)$/.test(name)) return 15;
   if (/^redstone_(wall_)?torch$/.test(name)) return 7;
   if (/^soul_(wall_)?(torch|lantern|campfire|fire)$/.test(name)) return 10;
   if (/torch$|fire$|^end_rod$/.test(name)) return 14;
-  return { nether_portal: 11, crying_obsidian: 10, sea_pickle: 12, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, amethyst_cluster: 5, lucky_block: 5, magma_block: 3 }[name] ?? 0;
+  return { nether_portal: 11, crying_obsidian: 10, ender_chest: 7, glow_lichen: 7, enchanting_table: 7, sculk_catalyst: 6, vault: 6, trial_spawner: 4, amethyst_cluster: 5, large_amethyst_bud: 4, medium_amethyst_bud: 2, small_amethyst_bud: 1, firefly_bush: 2, lucky_block: 5, magma_block: 3, brown_mushroom: 1, sculk_sensor: 1, calibrated_sculk_sensor: 1, brewing_stand: 1, dragon_egg: 1, end_portal_frame: 1 }[name] ?? 0;
 }
 
 // The dyes of old Japanese cloth, for the parts of the furniture that are marked for it; and mats that are still a little green.
 const DYES = { indigo: 0x35507f, red: 0x9c352c, green: 0x5d6e42, ochre: 0xbf8a3c, brown: 0x70492f };
 
+// What the game dyes its banners with (work/bundle-made.mjs has them white).
+export const CLOTH = {
+  white: 0xf9fffe, light_gray: 0x9d9d97, gray: 0x474f52, black: 0x1d1d21, brown: 0x835432, red: 0xb02e26, orange: 0xf9801d, yellow: 0xfed83d,
+  lime: 0x80c71f, green: 0x5e7c16, cyan: 0x169c9c, light_blue: 0x3ab3da, blue: 0x3c44aa, purple: 0x8932b8, magenta: 0xc74ebd, pink: 0xf38baa
+};
+
 function tintFor(name, props) {
+  const cloth = CLOTH[/^(\w+?)(?:_wall)?_banner$/.exec(name)?.[1]];
+  if (cloth) return rgb(cloth);
   const dye = /^(?:tatami|\w+_wa)_(\w+?)(?:_|$)/.exec(name)?.[1];
   if (dye === "wa") return rgb(0xd9dfab);
   if (DYES[dye]) return rgb(DYES[dye]);
   if (name.startsWith("savanna_")) return TINT.savanna; // under the dome of Genesis it is another climate
   if (props?.lush) return /grass/.test(name) ? TINT.lush : TINT.lushleaf; // down in the cave it is never winter
-  if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane)$/.test(name)) return TINT.grass;
+  if (/^(grass_block|short_grass|tall_grass|fern|large_fern|bush|potted_fern|sugar_cane|pink_petals|wildflowers)$/.test(name)) return TINT.grass; // of the petals the stems
+  if (name === "water_cauldron") return TINT.cave; // fetched from somewhere warmer
   if (isWater(name)) return props?.warm ? TINT.warm : props?.river ? TINT.river : TINT.water;
   if (name === "wreath") return TINT.spruce;
-  if (/^(cherry|azalea|flowering_azalea)_leaves$/.test(name)) return WHITE; // their pictures have their own colours
+  if (/(cherry|azalea|pale_oak|poplar)_leaves$/.test(name)) return WHITE; // their pictures have their own colours
   if (name === "birch_leaves") return TINT.birch;
   if (name === "spruce_leaves") return TINT.spruce;
   if (/_leaves$|vine|^lily_pad$/.test(name)) return TINT.foliage;
+  if (name === "leaf_litter") return TINT.litter;
+  if (/^(melon|pumpkin)_stem$/.test(name)) return TINT.ripe;
+  if (name === "redstone_wire") return TINT.dust;
   return WHITE;
 }
 
@@ -100,10 +114,10 @@ const FRAME_TICKS = { prismarine: 60, sea_lantern: 5, lantern: 8, magma: 8, camp
 // The built site has the textures of all blocks in one picture (work/build-site.mjs), because 400 files took a phone
 // seconds. list: the first tile of a texture and how many there are, 32 in a row.
 /* global __BUILT__ */
-async function packedTiles(base) {
+export async function packedTiles(base, sheetName) {
   if (typeof __BUILT__ === "undefined") return () => null;
   const [list, sheet] = await Promise.all([
-    early(`${base}/blocks.json`).then((r) => { if (!r.ok) throw new Error(`no textures: ${r.status}`); return r.json(); }), image(`${base}/blocks.png`)
+    early(`${base}/${sheetName}.json`).then((r) => { if (!r.ok) throw new Error(`no textures: ${r.status}`); return r.json(); }), image(`${base}/${sheetName}.png`)
   ]);
   const { data } = sheet.getContext("2d").getImageData(0, 0, sheet.width, sheet.height), row = sheet.width * 4;
   const cut = (i) => {
@@ -114,18 +128,22 @@ async function packedTiles(base) {
   return (path) => list[path] && Array.from({ length: list[path][1] }, (_, i) => cut(list[path][0] + i));
 }
 
+// The pictures of the blocks for building by hand (src/features/creative.js) are an array of their own, which comes when
+// somebody is near the plot: a phone's array holds 2048 pictures, both together are more. Its layers count from here on, and
+// the shader looks into the other array for them (src/sky.js).
+export const MORE = 4096;
 class TextureLayers {
-  constructor(base) { this.base = base; this.info = new Map(); this.tiles = []; }
+  constructor(base, sheet = "blocks", first = 0) { this.base = base; this.sheet = sheet; this.first = first; this.info = new Map(); this.tiles = []; }
 
   add(name, tiles, alpha) {
-    const info = { layer: this.tiles.length, frames: tiles.length, alpha };
+    const info = { layer: this.first + this.tiles.length, frames: tiles.length, alpha };
     this.tiles.push(...tiles);
     this.info.set(name, info);
     return info;
   }
 
   async load(paths) {
-    const packed = await packedTiles(this.base);
+    const packed = await packedTiles(this.base, this.sheet);
     const single = async (path) => {
       const canvas = await image(`${this.base}/${path}.png`);
       return Array.from({ length: Math.max(1, Math.floor(canvas.height / canvas.width)) }, (_, f) => tile(canvas, 0, f * canvas.width, canvas.width));
@@ -154,6 +172,13 @@ class TextureLayers {
     texture.needsUpdate = true;
     return texture;
   }
+}
+
+/** An array of one empty picture, until the real one is there: a shader may not be left without. */
+export function emptyLayers() {
+  const texture = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1);
+  texture.format = THREE.RGBAFormat; texture.needsUpdate = true;
+  return texture;
 }
 
 export function image(src) {
@@ -272,10 +297,11 @@ const box = (from, to, side, top, front = side) => ({
 });
 const ENTITY_MODELS = {
   ender_chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top", "chest/front"),
-  trapped_chest: box([1, 0, 1], [15, 14, 15], "chest/oak_side", "chest/oak_top", "chest/oak_front"), // a chest put by hand (src/features/creative.js)
+  trapped_chest: box([1, 0, 1], [15, 14, 15], "chest/oak_side", "chest/oak_top", "chest/oak_front"),
   purple_shulker_box: box([0, 0, 0], [16, 16, 16], "shulker/side", "shulker/top"),
   chest: box([1, 0, 1], [15, 14, 15], "chest/side", "chest/top") // src/features/presents.js draws it, this is what one bumps into
 };
+const isMade = (part) => /^(made|cut)\//.test(part.model ?? ""); // drawn from a model of work/bundle-made.mjs, as on the plot
 const FACING = { north: 0, east: 90, south: 180, west: 270 };
 
 // ---------- Models -> quads ----------
@@ -419,16 +445,46 @@ function untangle(quads, solid) {
 
 // Collision boxes of a model, in cell units around the centre. Also used by work/check-parkour.mjs.
 export function modelBoxes(model, rx, ry, tall) {
-  return model.elements.map(({ from, to }) => {
-    const a = rotate(rotate(from.map((v) => v - 8), "x", -rx), "y", -ry), b = rotate(rotate(to.map((v) => v - 8), "x", -rx), "y", -ry);
+  // What was cut to pieces says itself what one bumps into; a head that looks between two sides has the box of the nearest.
+  const list = model.boxes ? model.boxes.map((b) => ({ from: b.slice(0, 3), to: b.slice(3) })) : model.elements, way = Math.round(ry / 90) * 90;
+  return list.map(({ from, to }) => {
+    const a = rotate(rotate(from.map((v) => v - 8), "x", -rx), "y", -way), b = rotate(rotate(to.map((v) => v - 8), "x", -rx), "y", -way);
     const whole = (v) => Math.round(v * 1e4) / 1e4 / PX; // turning leaves crumbs behind the comma
     const lo = a.map((v, i) => whole(Math.min(v, b[i]))), hi = a.map((v, i) => whole(Math.max(v, b[i])));
     if (tall) { lo[1] = -0.5; hi[1] = 1; } // fences and walls cannot be jumped
     return [...lo, ...hi];
   });
 }
+// What one points at of a plant: the game's box, [name, from its middle to its side, from, to], in pixels.
+const PLANT_BOXES = [
+  [/^(kelp|fire|soul_fire)$/, 8, 0, 9], [/^(kelp_plant|cobweb|pitcher_plant|(tall_grass|large_fern|tall_dry_grass|sunflower|lilac|rose_bush|peony|tall_seagrass))$/, 8, 0, 16], [/^(cave_vines|weeping_vines_plant)/, 7, 0, 16], [/^sweet_berry_bush$/, 7, 0, 16],
+  [/^(wheat|carrots|potatoes|beetroots|nether_wart|torchflower_crop)$/, 8, 0, 14], [/^(melon|pumpkin)_stem$/, 1, 0, 16], [/^twisting_vines/, 4, 0, 15], [/^weeping_vines$/, 4, 9, 16], [/^pale_hanging_moss$/, 7, 2, 16], [/^hanging_roots$/, 6, 10, 16], [/^spore_blossom$/, 6, 13, 16],
+  [/^(brown|red)_mushroom$/, 3, 0, 6], [/^(crimson|warped)_fungus$/, 4, 0, 9], [/^nether_sprouts$/, 6, 0, 3], [/^bamboo_sapling$/, 4, 0, 12], [/_sapling$|^mangrove_propagule$|^seagrass$/, 6, 0, 12], [/^sugar_cane$/, 6, 0, 16], [/_coral$/, 6, 0, 15], [/^cactus_flower$/, 7, 0, 12],
+  [/^(short_grass|fern|dead_bush|bush|firefly_bush|short_dry_grass|red_shrub|(crimson|warped)_roots)$/, 6, 0, 13],
+  [/^((golden_)?dandelion|torchflower|poppy|blue_orchid|allium|azure_bluet|\w+_tulip|oxeye_daisy|cornflower|wither_rose|lily_of_the_valley|(open|closed)_eyeblossom)$/, 3, 0, 10]
+];
+const SPIKES = { tip: [3, 0, 11], tip_merge: [3, 0, 16], frustum: [4, 0, 16], middle: [5, 0, 16], base: [6, 0, 16] }, BUDS = { amethyst_cluster: [5, 7], large_amethyst_bud: [5, 5], medium_amethyst_bud: [5, 4], small_amethyst_bud: [4, 3] };
+function plantBox(name, props = {}) {
+  const upright = (half, from, to) => [-half, from - 8, -half, half, to - 8, half].map((v) => v / PX);
+  if (/^(pointed_dripstone|sulfur_spike)$/.test(name)) { const [half, from, to] = SPIKES[props?.thickness ?? "tip"]; return props?.vertical_direction === "down" ? upright(half, 16 - to, 16 - from) : upright(half, from, to); }
+  if (BUDS[name]) { // out of the face it grows on
+    const [half, long] = BUDS[name], way = { up: [1, 1], down: [1, -1], south: [2, 1], north: [2, -1], east: [0, 1], west: [0, -1] }[props?.facing ?? "up"], lo = [-half, -half, -half], hi = [half, half, half];
+    [lo[way[0]], hi[way[0]]] = way[1] > 0 ? [-8, long - 8] : [8 - long, 8];
+    return [...lo, ...hi].map((v) => v / PX);
+  }
+  const found = PLANT_BOXES.find(([names]) => names.test(name));
+  return found ? upright(...found.slice(1)) : null;
+}
+// What one bumps into and stands on where the game has another box than the model: not on the flames of a campfire or the
+// saw of a stonecutter, a little into soul sand. In pixels. Also used by the checks in work/.
+const BUMPS = [
+  [/^(soul_)?campfire$/, [0, 0, 0, 16, 7, 16]], [/^stonecutter$/, [0, 0, 0, 16, 9, 16]], [/^(repeater|comparator)$/, [0, 0, 0, 16, 2, 16]], [/^decorated_pot$/, [1, 0, 1, 15, 16, 15]],
+  [/^(soul_sand|mud)$/, [0, 0, 0, 16, 14, 16]], [/^(honey_block|cactus)$/, [1, 0, 1, 15, 15, 15]], [/^enchanting_table$/, [0, 0, 0, 16, 12, 16]], [/^sculk_(sensor|shrieker)$|^calibrated_sculk_sensor$/, [0, 0, 0, 16, 8, 16]]
+];
+export const bumpOf = (name) => { const box = BUMPS.find(([names]) => names.test(name))?.[1]; return box ? [box.map((v) => (v - 8) / PX)] : null; };
 // The pictures on the faces of every box of a model, in the order of modelBoxes().
-function modelSkins({ elements, textures }) {
+function modelSkins({ elements, textures, boxes }) {
+  if (boxes) return boxes.map(() => []);
   const texture = (ref) => { let t = ref; for (let i = 0; i < 8 && t?.startsWith("#"); i += 1) t = textures[t.slice(1)]; return t?.replace("minecraft:", ""); };
   return elements.map((element) => Object.values(element.faces ?? {}).map((face) => texture(face.texture)).filter(Boolean));
 }
@@ -453,7 +509,7 @@ const WINTER_FLOOR = 40;
 const ROOF = 49;
 
 // Decoration the player walks through.
-export const PASSABLE = /(_carpet$|torch$|flower|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|mushroom$|^vine|^ladder$|lily_pad|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|(^|_)bush$|_fungus$|(crimson|warped)_roots$|^sugar_cane$|dry_grass$|hanging_roots|spore_blossom|^cave_vines|^small_dripleaf$|^seagrass$|glow_lichen|^nether_portal$|fire$|redstone_wire|tripwire|_wart$)/;
+export const PASSABLE = /(_carpet$|_painting$|item_frame$|torch$|(corn|sun|torch|cactus_)flower|wildflower|^flower_|dandelion|poppy|orchid|allium|tulip|daisy|bluet|rose_bush|peony|lilac|sunflower|short_grass|^grass$|tall_grass|fern|sapling|sprout|(brown|red)_mushroom$|vines?(_plant)?$|^ladder$|wheat|carrots|potatoes|beetroots|(melon|pumpkin)_stem|sign|banner|lever|_button|^rail$|_rail$|pressure_plate|cobweb|sea_pickle|flower_pot|^bubble_column|^board|^bulb|^string|^wreath|^icicle|^cup|^gift|^ball_|^screen|^cushion|^bowl$|^fish$|^warning$|^pickaxes$|_petals$|wildflowers|leaf_litter|^onsen_(noren|geta|ropes|towels)|(^|_)bush$|_fungus$|(crimson|warped)_roots$|^sugar_cane$|dry_grass$|hanging_roots|spore_blossom|^small_dripleaf$|seagrass$|^kelp|_coral(_wall)?(_fan)?$|glow_lichen|sculk_vein|resin_clump|hanging_moss|pitcher_plant|eyeblossom|lily_of_the_valley|wither_rose|propagule|frogspawn|red_shrub|^nether_portal$|^(soul_)?fire$|redstone_wire|tripwire|_wart$)/;
 
 /**
  * data (assets/imported/world.json, written by work/build-map.mjs):
@@ -609,26 +665,29 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.quads = []; type.boxes = []; type.skins = []; // skins: the pictures on each box, for sightBox()
     const tall = type.tall = /_fence$|_wall$|_fence_gate$/.test(name);
     for (const [i, part] of type.parts.entries()) {
-      let model = ENTITY_MODELS[name], { x, y } = part;
+      let model = isMade(part) ? null : ENTITY_MODELS[name], { x, y } = part;
       if (model) y = FACING[type.props?.facing] ?? 0;
       else model = part.own ?? models[i];
       type.boxes.push(...modelBoxes(model, x, y, tall));
       if (tall) (type.outline ??= []).push(...modelBoxes(model, x, y, false)); // what one points at: the shape, not the 1.5 one bumps into
       type.skins.push(...modelSkins(model));
-      if (!type.glass && !type.pane && !type.fluid && name !== "chest") type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name) && name !== "bamboo_fence", part.lift ?? 0));
+      if (!type.glass && !type.pane && !type.fluid && (name !== "chest" || isMade(part))) type.quads.push(...modelQuads(model, x, y, /_(stairs|wall|fence)$/.test(name) && name !== "bamboo_fence", part.lift ?? 0));
     }
     if (name.startsWith("savanna_")) type.boxes.length = 1; // the ground; nobody gets caught in its grass
-    if (/^cave_vines/.test(name)) type.boxes = [[-0.4375, -0.5, -0.4375, 0.4375, 0.5, 0.4375]]; // two crossed planes are hard to point at
+    const plant = !type.parts.some((part) => part.own) && plantBox(name, type.props); // two crossed planes are hard to point at
+    if (plant) { type.outline = [plant]; if (!PASSABLE.test(name) || /^cave_vines/.test(name)) { type.boxes = [plant]; type.skins = [[]]; } }
+    const bump = bumpOf(name);
+    if (bump) { type.shape = type.boxes; if (!type.boxes.some(isWhole)) type.outline ??= type.boxes; type.boxes = bump; type.skins = [[]]; } // seen and pointed at as it is drawn
     if (/^guide_sign/.test(name)) type.boxes = []; // the arrows of a signpost are turned; the feature that writes on them makes them clickable
     for (const q of type.quads) if (!layers.info.has(q.tex)) wanted.add(q.tex);
   }
-  for (const type of palette) prepare(type, await Promise.all(type.parts.map((part) => (part.own || ENTITY_MODELS[type.name] ? null : baker.model(part.model)))));
-  // The pictures of the blocks for building by hand (src/features/creative.js), whose kinds come later (extend()): a few
-  // hundred small tiles now, so that the array of pictures never has to grow, and none of the work of their kinds.
-  for (const tex of data.later?.textures ?? []) if (!layers.info.has(tex)) wanted.add(tex);
+  for (const type of palette) prepare(type, await Promise.all(type.parts.map((part) => (part.own || (ENTITY_MODELS[type.name] && !isMade(part)) ? null : baker.model(part.model)))));
   await layers.load(wanted);
+  let more = null; // the second array, see extend()
+  const tileAt = (layer) => (layer >= MORE ? more.tiles[layer - MORE] : layers.tiles[layer]);
   // The grass on the side of a block is a second face in the same plane, which flickers from afar: paint it on.
   const painting = layers.info.has("block/grass_block_side_overlay");
+  const FOR_ITEMS = "block/grass_block_side@"; // the same in the green a slot and the hand have in the game, whatever grows here in the cold
   const paint = (type) => { if (painting && type.quads.some((q) => /side_overlay/.test(q.tex))) type.quads = type.quads.filter((q) => !/side_overlay/.test(q.tex)).map((q) => (q.tex === "block/grass_block_side" ? { ...q, tex: "block/grass_block_side#" } : q)); };
   if (painting) {
     const tileOf = (name) => layers.tiles[layers.info.get(name).layer];
@@ -639,7 +698,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   const solid = ({ tex, uv }) => {
     const us = uv.map((p) => p[0]), vs = uv.map((p) => p[1]), part = [Math.min(...us), Math.min(...vs), Math.max(...us), Math.max(...vs)], key = `${tex}|${part}`;
     if (!full.has(key)) {
-      const info = layers.info.get(tex), tile = layers.tiles[info.layer];
+      const info = layers.info.get(tex), tile = tileAt(info.layer);
       let whole = info.alpha !== "blend";
       for (let y = Math.max(0, Math.floor(part[1] * PX + 0.01)); whole && y < Math.min(PX, part[3] * PX - 0.01); y += 1) for (let x = Math.max(0, Math.floor(part[0] * PX + 0.01)); x < Math.min(PX, part[2] * PX - 0.01); x += 1) if (tile[(y * PX + x) * 4 + 3] < 128) { whole = false; break; }
       full.set(key, whole);
@@ -649,8 +708,8 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   // What a kind is once its pictures are there: whole or not, what stops light, what one walks through.
   function finish(type) {
     if (type.quads.length > 1) type.quads = untangle(type.quads, solid);
-    if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(layers.tiles[layers.info.get(type.tex).layer]), "blend");
-    const cube = type.boxes.some((b) => b.every((v, i) => Math.abs(v) === 0.5));
+    if (type.glass || type.pane) type.ctm = layers.info.get(`${type.tex}#`) ?? layers.add(`${type.tex}#`, glassTiles(tileAt(layers.info.get(type.tex).layer)), "blend");
+    const cube = (type.shape ?? type.boxes).some(isWhole);
     type.cube = cube && !type.pane && !type.fluid;
     type.opaque = type.cube && !type.glass && type.quads.every((q) => /overlay/.test(q.tex) || layers.info.get(q.tex).alpha === "solid");
     type.shadesCorners = type.cube && !type.glass && type.name !== "ice";
@@ -659,7 +718,6 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     type.solid = !type.fluid && type.name !== "snow" && !isPlant(type.name) && !PASSABLE.test(type.name);
   }
   for (const type of palette) finish(type);
-  for (const tex of data.later?.glass ?? []) if (layers.info.has(tex) && !layers.info.has(`${tex}#`)) layers.add(`${tex}#`, glassTiles(layers.tiles[layers.info.get(tex).layer]), "blend");
   const at = (i) => (cells[i] ? palette[cells[i] - 1] : null);
 
   const glow = new Map((data.glow ?? []).map(([x, y, z, level]) => [index(x - ccx, y - ccy, z - ccz), level])); // cell -> level
@@ -1081,15 +1139,19 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
   // One block by itself around the origin, in full light: [{ kind, geometry }]. The light comes with every copy of it.
   function shape(state) {
-    const type = palette[stateOf(state) - 1], made = new Map(), full = [1, 0, 1];
+    const type = palette[stateOf(state) - 1];
     if (!type) { console.warn("no such block:", state); return []; }
     const faces = type.glass || type.pane ? GLASS_FACES.map((f) => (type.pane ? { ...f, pos: f.pos.map(([a, b, c]) => [a / 8, b, c / 8]) } : f)) : type.quads;
+    return build(faces, type.ctm, type.tint, type.emit);
+  }
+  function build(faces, ctm, tint, emit) {
+    const made = new Map(), full = [1, 0, 1];
     for (const q of faces) {
-      const info = type.ctm ?? layers.info.get(q.tex), tile = type.ctm ? 15 : 0; // glass with a frame on every side
+      const info = ctm ?? layers.info.get(q.tex), tile = ctm ? 15 : 0; // glass with a frame on every side
       if (!made.has(info.alpha)) made.set(info.alpha, new Builder());
       const b = made.get(info.alpha);
       b.grow();
-      for (let k = 0; k < 4; k += 1) b.vertex(q.pos[k], q.normal, q.uv[k], info.layer + tile, tile ? 1 : info.frames, type.ctm ? 3 : 0, type.emit, full, q.shade, q.tint ? type.tint : WHITE);
+      for (let k = 0; k < 4; k += 1) b.vertex(q.pos[k], q.normal, q.uv[k], info.layer + tile, tile ? 1 : info.frames, ctm ? 3 : 0, emit, full, q.shade, q.tint ? tint : WHITE);
       b.quad(false, 0);
     }
     return [...made].map(([kind, b]) => ({ kind, geometry: b.geometry() }));
@@ -1207,14 +1269,23 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
   }
 
   /**
-   * More kinds after the start (assets/imported/hand.json: { models: [name], states: { "name[props]": [model, x, y, ...] },
-   * props: { state: what the name leaves out }, own: { model: json } }), so that change() can put them. There are thousands
-   * and a visitor uses a few dozen, so each is made ready only when it is first asked for (learn()). Their pictures were loaded at the start (data.later): the array of pictures cannot grow.
+   * More kinds after the start (assets/imported/hand.json, written by work/build-map.mjs), so that change() can put them:
+   * { models: [name], states: { "name[props]": [model, x, y, ...] }, props: { state: what the name leaves out }, own: { model:
+   * json }, anew: [states the island draws otherwise], textures, glass: [their pictures] }. There are thousands and a visitor
+   * uses a few dozen, so each is made ready only when it is first asked for (learn()).
    */
   const waiting = new Map(); // state -> what is known of it until somebody needs it
-  function extend({ models, states, props, own }) {
+  const uMore = { value: emptyLayers() }; // the second array of pictures, as all shaders of blocks have it
+  async function extend({ models, states, props, own, anew = [], textures = [], glass = [] }) {
+    more = new TextureLayers(texturesBase, "more", MORE);
+    await more.load(new Set(textures.filter((tex) => !layers.info.has(tex))));
+    for (const [tex, info] of more.info) layers.info.set(tex, info);
+    if (painting) { const tileOf = (name) => tileAt(layers.info.get(name).layer); layers.info.set(FOR_ITEMS, more.add(FOR_ITEMS, [painted(tileOf("block/grass_block_side"), tileOf("block/grass_block_side_overlay"), TINT.item)], "solid")); }
+    for (const tex of glass) if (!layers.info.has(`${tex}#`)) layers.info.set(`${tex}#`, more.add(`${tex}#`, glassTiles(tileAt(layers.info.get(tex).layer)), "blend"));
+    uMore.value.dispose(); uMore.value = more.texture();
     data.needs ??= {};
     baker.ingest(own);
+    for (const state of anew) delete data.needs[state];
     for (const [state, parts] of Object.entries(states)) if (data.needs[state] === undefined) waiting.set(state, () => {
       const [, name, list] = /^(\w+)(?:\[(.*)\])?$/.exec(state), said = props[state] ?? (list ? Object.fromEntries(list.split(",").map((pair) => pair.split("="))) : null);
       return { name, props: said, parts: Array.from({ length: parts.length / 3 }, (_, i) => ({ model: models[parts[i * 3]], x: parts[i * 3 + 1], y: parts[i * 3 + 2] })) };
@@ -1229,15 +1300,31 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
     finish(type);
     palette.push(type);
     data.needs[state] = palette.length - 1;
-    if (dimming.length <= palette.length) { const more = new Uint8Array(palette.length * 2); more.set(dimming); dimming = more; }
+    if (dimming.length <= palette.length) { const longer = new Uint8Array(palette.length * 2); longer.set(dimming); dimming = longer; }
     dimming[palette.length] = type.stopsLight ? 16 : type.leaves ? 1 : 0;
     named?.set(palette.length, state);
+  }
+  /**
+   * A thing as it is in a slot or in the hand (src/items.js), from models of blocks: [[model, x, y, dx, dy, dz], ...], the last
+   * three in sixteenths. tint: the colour its item has in the game. [{ kind, geometry }] as shape() gives them.
+   */
+  function assemble(parts, tint = WHITE) {
+    let quads = [];
+    for (const [model, x = 0, y = 0, ...off] of parts) for (const q of modelQuads(baker.modelNow(model), x, y, false, 0)) quads.push(off.some(Boolean) ? { ...q, pos: q.pos.map((p) => p.map((v, i) => v + off[i] / PX)) } : q);
+    quads = quads.filter((q) => layers.info.has(q.tex)); // the picture of a particle
+    const made = { quads };
+    paint(made);
+    if (layers.info.has(FOR_ITEMS)) for (const q of made.quads) if (q.tex === "block/grass_block_side#") q.tex = FOR_ITEMS;
+    return build(untangle(made.quads, solid), null, tint, 0);
   }
 
   const texture = layers.texture();
   let named = null; // palette index + 1 -> its name in data.needs
   return {
-    group: new THREE.Group(), texture, parts, effects, dynamic, setState, lightAt, change, shape, putLoose, extend,
+    group: new THREE.Group(), texture, uMore, parts, effects, dynamic, setState, lightAt, change, shape, assemble, putLoose, extend,
+    // The first picture on a block, 16 x 16 x 4 bytes, for the bits it breaks into; null if it has none. What light it gives, 0..15.
+    pixelsOf: (state) => { const type = palette[stateOf(state) - 1], tex = type?.quads[0]?.tex ?? type?.tex; return layers.info.has(tex) ? { data: tileAt(layers.info.get(tex).layer), tint: type.quads[0]?.tint ? type.tint : WHITE } : null; },
+    emits: (state) => palette[stateOf(state) - 1]?.emit ?? 0,
     // What to give change() to bring a block back, and what a door or gate turns into (undefined: it does not move).
     stateAt: (x, y, z) => cells[index(x, y, z)], twinOf: (x, y, z) => twins.get(cells[index(x, y, z)]),
     knows: (state) => stateOf(state) > 0, // a state change() can put: one of data.needs
@@ -1266,7 +1353,7 @@ export async function createWorld({ data, baker, texturesBase, festive = true })
       return found;
     },
     // Collision boxes of a block that is not a full cube.
-    boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.cube ? type.boxes : undefined; },
+    boxesAt(x, y, z) { const type = typeAt(x, y, z); return type && (!type.cube || type.shape) ? type.boxes : undefined; },
     // What the crosshair can point at: everything but air and water.
     outlineAt(x, y, z) { const type = typeAt(x, y, z); return type && !type.fluid && type.boxes.length ? type.outline ?? type.boxes : null; },
     heights: { data: heights, width: sx, depth: sz, x: lo[0], z: lo[2] },

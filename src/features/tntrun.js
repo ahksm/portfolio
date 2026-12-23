@@ -2,7 +2,9 @@
 // water at the bottom is the end. The time counts, and whoever is the last one up there has won.
 //
 // Stepping on the upper floor starts a countdown, and until it is over one can still go back. The map leaves the hall
-// empty, the floors come from game.blocks while somebody is near.
+// empty, the floors come from game.blocks while somebody is near. In a round with other visitors (src/features/rounds.js)
+// the three are not there: the blocks under everybody's feet come from the room, and the room says who stood longest.
+// Whoever has fallen, or has only come to look, sees the same floors until the round is over, and the gate stays shut.
 import * as THREE from "three";
 import { span } from "../chat.js";
 import { clock } from "../games.js";
@@ -54,6 +56,8 @@ export function tntrun(game) {
 
   // ---- The floors ----
   const missing = []; // what has to come back, the next one last
+  let watching = false; // a round with others is on
+  const gone = new Set(); // "x,y,z": the blocks that have fallen in it, which do not come back before its end
   let shown = false;
   const lay = (x, y, z) => { const { block } = FLOORS.find((f) => f.y === y); blocks.put(x, y, z, block); blocks.put(x, y - 1, z, "tnt"); };
   // Everything that is not there, from the middle of the hall outwards, the upper floor last.
@@ -61,7 +65,7 @@ export function tntrun(game) {
     missing.length = 0;
     for (const { y } of FLOORS) {
       const floor = [];
-      for (let x = TOP.x0; x <= TOP.x1; x += 1) for (let z = TOP.z0; z <= TOP.z1; z += 1) if (!blocks.at(x, y, z)) floor.push([x, y, z]);
+      for (let x = TOP.x0; x <= TOP.x1; x += 1) for (let z = TOP.z0; z <= TOP.z1; z += 1) if (!blocks.at(x, y, z) && !gone.has(`${x},${y},${z}`)) floor.push([x, y, z]);
       floor.sort((a, b) => Math.hypot(b[0] - MIDDLE[0], b[2] - MIDDLE[1]) - Math.hypot(a[0] - MIDDLE[0], a[2] - MIDDLE[1]));
       missing.unshift(...floor);
     }
@@ -93,7 +97,26 @@ export function tntrun(game) {
     }
     return found;
   }
-  function doom(cell) { const key = cell?.join(); if (cell && !dying.has(key)) dying.set(key, DELAY); }
+  // true for a block that has only now been stepped on
+  function doom(cell) { const key = cell?.join(); if (!cell || dying.has(key) || !blocks.at(...cell)) return false; dying.set(key, DELAY); return true; }
+  game.tntrun = {
+    /** Somebody else has stepped on a block, says the room (src/features/rounds.js). */
+    doom(cell) { if (!watching) return; gone.add(cell.join()); const run = game.games.running; if (shown && (run?.def.id !== "tntrun" || run.shared)) doom(cell); },
+    /** A round with others begins or is over. cells: what has fallen already, [x, y, z, x, y, z, ...]. */
+    watch(on, cells = []) {
+      if (!on && !watching) return;
+      const runs = game.games.running?.def.id === "tntrun";
+      gone.clear();
+      if (on) for (let i = 0; i + 2 < cells.length; i += 3) gone.add(`${cells[i]},${cells[i + 1]},${cells[i + 2]}`);
+      watching = on;
+      if (runs) return; // whoever plays goes on; the floors are put right when that run is over
+      if (on) for (const key of gone) { const [x, y, z] = key.split(",").map(Number); if (blocks.at(x, y, z)) { blocks.remove(x, y, z); blocks.remove(x, y - 1, z); } }
+      else dying.clear();
+      lack();
+      if (shown) gate(on);
+      if (on && inHall()) game.warp(TNTRUN.start, 270, 12); // off the floor that is about to fall
+    }
+  };
   function decay() {
     let loud = 2; // sounds a tick
     for (const [key, left] of dying) {
@@ -198,19 +221,24 @@ export function tntrun(game) {
       Object.assign(run, { hold: true, count: COUNT, jumps: JUMPS, splash: 0 });
       missing.length && grow(Infinity);
       dismiss();
-      pack = RUNNERS.map((who) => new Runner(who));
+      pack = run.shared ? [] : RUNNERS.map((who) => new Runner(who));
       player.airJump = leap;
       player.autoJump = false;
     },
-    enter(run) { lack(); grow(Infinity); run.warp([TOP.x0 + 1, TOP.y + 0.5, MIDDLE[1]], 270); },
-    rows: (run) => [[pick(TEXT.players), `${alive() + 1}/${pack.length + 1}`], [pick(TEXT.floor), `${Math.max(1, FLOORS.findIndex(({ y }) => pos.y > y) + 1 || FLOORS.length)}/${FLOORS.length}`], [pick(TEXT.jumps), run.jumps]],
+    enter(run) {
+      lack(); grow(Infinity);
+      // With others, side by side along the edge of the floor.
+      const { ids = [] } = run.shared ?? {}, i = Math.max(0, ids.indexOf(game.multi?.me)), row = Math.floor(i / 6), many = Math.min(6, ids.length - row * 6);
+      run.warp([TOP.x0 + 1 + row * 2, TOP.y + 0.5, MIDDLE[1] + (many > 1 ? ((i % 6) - (many - 1) / 2) * 2 : 0)], 270);
+    },
+    rows: (run) => [[pick(TEXT.players), run.shared ? `${run.shared.alive}/${run.shared.ids.length}` : `${alive() + 1}/${pack.length + 1}`], [pick(TEXT.floor), `${Math.max(1, FLOORS.findIndex(({ y }) => pos.y > y) + 1 || FLOORS.length)}/${FLOORS.length}`], [pick(TEXT.jumps), run.jumps]],
     bar: (run) => (run.count > 0 ? pick(TEXT.soon).replace("%s", Math.ceil(run.count / 20)) : clock(run.ticks)),
     tick,
     leash: (at, run) => (run.count > 0 ? !onFloor(Math.round(at.x), Math.round(at.z)) || at.y > TOP.y + 3 : Math.hypot(at.x - MIDDLE[0], at.z - MIDDLE[1]) > 16 || at.y < 8),
     end(run) {
       player.airJump = null;
-      gate(false);
-      dying.clear();
+      gate(watching);
+      if (!watching) dying.clear(); // in a round with others the floors go on falling
       dismiss();
       lack();
       if (inHall()) game.warp(TNTRUN.start, 270, 12); // nobody has to climb up again
@@ -219,12 +247,13 @@ export function tntrun(game) {
   });
   function tick(run) {
     if (run.count > 0) {
-      if (run.count % 20 === 0) {
-        const left = run.count / 20;
+      const left = Math.ceil(run.count / 20);
+      if (left !== run.told) {
+        run.told = left;
         audio.note("pling", 12, undefined, 0.7);
         gui.title(String(left), pick(TEXT.ready), { in: 0, stay: 18, out: 4, color: ["#ff5555", "#ffaa00", "#ffff55"][left - 1] });
       }
-      run.count -= 1;
+      run.count = run.shared ? run.shared.left() : run.count - 1; // with others everybody starts at the same moment
       for (const one of pack) one.tick(false);
       if (run.count) return;
       run.hold = false;
@@ -237,11 +266,13 @@ export function tntrun(game) {
     decay();
     const before = alive();
     for (const one of pack) one.tick(true);
-    if (run.splash) { // a moment in the water
-      if ((run.splash -= 1)) return;
+    if (run.splash) { // a moment in the water; with others by the clock on the wall: a slow page would tell the room so late that it goes by its own time
+      run.splash = run.shared ? Math.max(0, 14 - (run.shared.clock() - run.ticks)) : run.splash - 1;
+      if (run.splash) return;
       const others = alive();
       run.warp(TNTRUN.start, 270, 12);
-      if (others) run.lose(fill(TEXT.place, { "%n": others + 1, "%m": pack.length + 1, "%s": clock(run.ticks) }), run.ticks); else run.win();
+      if (run.shared) { gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": Math.max(1, run.shared.alive - 1) }), "yellow")); run.lose(clock(run.ticks), run.ticks); } // the room tells the places
+      else if (others) run.lose(fill(TEXT.place, { "%n": others + 1, "%m": pack.length + 1, "%s": clock(run.ticks) }), run.ticks); else run.win();
       return;
     }
     if (alive() < before) {
@@ -249,13 +280,13 @@ export function tntrun(game) {
       for (const one of pack) if (one.out && !one.told) { one.told = true; gui.chat(span(fill(TEXT.out, { "%s": pick(one.who.name), "%n": left + 1 }), "yellow")); }
       if (!left) { audio.play("levelup", { volume: 0.6 }); gui.title(pick(TEXT.last), pick(TEXT.on), { in: 2, stay: 24, out: 8, color: "#ffaa00" }); }
     }
-    if (player.onGround) doom(under(pos.x, pos.y, pos.z, 0.295));
+    if (player.onGround) { const cell = under(pos.x, pos.y, pos.z, 0.295); if (doom(cell) && run.shared) { gone.add(cell.join()); game.emit("tntstep", cell); } }
     // In the water, over the edge, or saved on the platform or a beam, which is cheating.
     const beside = pos.y < LOW.y && (Math.abs(pos.x - MIDDLE[0]) > 7.2 || Math.abs(pos.z - MIDDLE[1]) > 7.2);
     if (beside || (pos.y < LOW.y - 1 && (player.inWater || player.onGround)) || (player.onGround && pos.y > TOP.y + 0.9)) {
       run.hold = true; run.splash = 14;
       if (!player.inWater) audio.play("oof");
-      gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": alive() }), "yellow"));
+      if (!run.shared) gui.chat(span(fill(TEXT.out, { "%s": t("chat.player"), "%n": alive() }), "yellow"));
     }
   }
   // Space once more in the air, or the feather: three times a game.
@@ -276,7 +307,8 @@ export function tntrun(game) {
     const run = game.games.running, mine = run?.def.id === "tntrun";
     if (mine) return;
     const near = Math.hypot(pos.x - MIDDLE[0], pos.z - MIDDLE[1]) < 42 && pos.y < 44 && pos.y > 8;
-    if (near && !shown) { shown = true; lack(); grow(Infinity); } else if (!near && shown && !run) hide();
+    if (near && !shown) { shown = true; lack(); grow(Infinity); if (watching) gate(true); } else if (!near && shown && !run) hide();
+    if (watching) { if (shown) decay(); if (shown && missing.length) grow(GROW); return; } // the others run: one can look, not play
     if (missing.length) { if (grow(GROW) && missing.length % 3 === 0) audio.play("pop", { at: [MIDDLE[0], TOP.y, MIDDLE[1]], volume: 0.4 }); return; }
     if (shown && !run && player.onGround && !player.vehicle && Math.abs(pos.y - TOP.y - 0.5) < 0.1 && onFloor(Math.round(pos.x), Math.round(pos.z))) def.start();
   });

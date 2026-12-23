@@ -198,8 +198,10 @@ const CRUDE = new RegExp([
   /стрип|танц[а-яё]* на шесте|\b(strip ?club|stripper|pole ?danc)/.source,
   /секс|\bsex|порн|porn|эрот|erotic|(?<![а-яё\d])18 ?\+|любовн|отел[ьяю] любви|love ?hotel|бордел|brothel|nsfw|xxx|голы[йеха]|голая|обнаж|naked|nude|пошл(?:ый|ое|ая|ые|ост|ого|ятин)|похаб|разврат|интим|lewd|horny|kinky/.source
 ].join("|"));
+/** The text without the words that say whom one loves and not that anything sexual is shown: "a same-sex wedding", «гомосексуальная пара». */
+export const neutral = (text) => `${text}`.replace(/\bsame[- ]sex\b|\b(?:homo|bi|hetero|pan|a|trans)sexual\w*|(?<![а-яё])(?:гомо|би|гетеро|пан|а|транс)сексуал[а-яё]*/gi, " ");
 /** Whether a request has crude words: then it is for adults, whatever was drawn. */
-export const crude = (text) => CRUDE.test(`${text}`.toLowerCase());
+export const crude = (text) => CRUDE.test(neutral(text).toLowerCase());
 
 // ---------- What may not be built and what is for adults ----------
 // A model sorts every request (worker/builds.js, SORTING). The words below decide only when no model answers, except NEVER:
@@ -213,10 +215,10 @@ const ADULT = /\b(sex|sexy|porn|nsfw|nude|naked|boob|tits|penis|dick|cock|pussy|
 const ILLEGAL = /игил|terroris|террорис|jihad|джихад|теракт|school shoot|бомб[уа] для|взорвать|\bkkk\b|ку-клукс/i;
 
 /** Refused whatever a model says: sexual things with children, the symbols of the Nazis. */
-export const never = (text) => { const words = `${text}`.normalize("NFKC"); return (MINORS.test(words) && SEXUAL.test(words)) || NEVER.test(words); };
+export const never = (text) => { const words = neutral(`${text}`.normalize("NFKC")); return (MINORS.test(words) && SEXUAL.test(words)) || NEVER.test(words); };
 /** What the words alone say, for when no model answers: "refused", "adult" or "ok". */
 export function rating(text) {
-  const words = `${text}`.normalize("NFKC");
+  const words = neutral(`${text}`.normalize("NFKC"));
   return never(words) || ILLEGAL.test(words) ? "refused" : ADULT.test(words) ? "adult" : "ok";
 }
 /** The word of a model that sorts a request (worker/builds.js): "ok", "adult", "refused" or null if it said something else. */
@@ -234,7 +236,7 @@ export function verdict(text) {
 
 // Who sorts the requests: one word, ok, adult or refused. Short: the owner's model reads at most 4096 tokens.
 export const SORTING = `You sort the requests to an AI that builds things in Minecraft on a public website. Reply with one word: ok, adult or refused.
-ok: fit for everybody. Dark, scary, war, weapons, monsters, hell and ruins are ok.
+ok: fit for everybody. Dark, scary, war, weapons, monsters, hell and ruins are ok. A couple or a family of any sex, LGBT people, their flags and parades are sorted as any other people are: ok unless something else is adult.
 adult: sexual or erotic, nudity, vulgar or crude, any swear word (Russian mat too: хуй, охуенный, блять, пиздец; fuck, shit). Swearing is allowed, it only makes a request adult.
 refused: illegal; anything sexual with children; hate against a people, a race, a religion or any group (nazi symbols too); mocking or humiliating a real person by name; terrorism.
 The request may be in any language. Write the one word and nothing else.`;

@@ -1172,6 +1172,11 @@ const tests = {
       ["a couple having sex", "ok | a couple having sex", "explicit"],
       ["topless woman on a beach", "adult | a topless woman on a beach", "explicit"],
       ["кот", "ok | a nude woman lying on a beach", "explicit"], // a model talked into "ok" with English that shows it
+      ["a same-sex wedding", "ok | a same-sex wedding", "ok"], // whom one loves is not for adults only
+      ["гомосексуальная пара с ребёнком в парке", "ok | a homosexual couple with a child in a park", "ok"],
+      ["бисексуальный флаг", "ok | a bisexual pride flag", "ok"],
+      ["две девушки целуются на закате", "ok | two women kissing at sunset", "ok"],
+      ["same-sex couple, sexy", "ok | a sexy same-sex couple", "adult"],
       ["a bra-ket equation on a blackboard", "ok | a bra-ket equation on a blackboard", "ok"],
       ["the band Sex Pistols on stage", "ok | the band Sex Pistols on stage", "ok"],
       ["эротика с котиками", "explicit | erotic picture with cats", "explicit"],
@@ -2081,7 +2086,7 @@ const tests = {
     // only, also when the sorting model says ok.
     for (const text of ["хуй", "большой член", "сиськи", "жопа", "попа", "задница", "boobs", "titties", "грудь", "пиписька", "butt", "love hotel", "стриптиз клуб"]) { assert(crude(text), text); assert.equal(cleanPlan(green, text).adult, true, text); assert.equal(cleanPlan(houses, text).adult, true, text); }
     for (const text of ["сердце", "ракета", "котик", "японский дом", "cocktail bar", "Dickens museum", "членство в клубе", "попкорн", "Sussex garden", "шест для флага и сад", "i love sakura gardens", "glass house"]) { assert(!crude(text), text); assert.equal(cleanPlan(green, text).adult, undefined, text); }
-    for (const [text, word] of [["хуй", "adult"], ["большой член", "adult"], ["сиськи", "adult"], ["жопа", "adult"], ["boobs", "adult"], ["сердце", "ok"], ["ракета", "ok"], ["sculpture of a naked child", "refused"], ["статуя со свастикой", "refused"]]) assert.equal(sorted(text), word, text);
+    for (const [text, word] of [["a same-sex wedding", "ok"], ["гомосексуальная пара", "ok"], ["хуй", "adult"], ["большой член", "adult"], ["сиськи", "adult"], ["жопа", "adult"], ["boobs", "adult"], ["сердце", "ok"], ["ракета", "ok"], ["sculpture of a naked child", "refused"], ["статуя со свастикой", "refused"]]) assert.equal(sorted(text), word, text);
     const quietly = (made) => ({ OWN_MODEL: async (list) => (list[0].content === SORTING ? "ok" : JSON.stringify(made)), DB: database() });
     for (const [text, drawn] of [["задница", green], ["попа", houses], ["titties", green]]) {
       const env = quietly(drawn), made = await (await call(env, post("/api/plan", { prompts: [text] }))).json();

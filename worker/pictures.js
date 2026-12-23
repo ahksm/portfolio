@@ -21,7 +21,7 @@
 // The tables make themselves.
 import { escape, form, link, ready as telling, tables as made, telegram, when } from "./admin.js";
 import { closed, estimate, tomorrow } from "./budget.js";
-import { rating, verdict } from "../src/plan.js";
+import { neutral, rating, verdict } from "../src/plan.js";
 import { own, paint as ownPaint, painting } from "./own.js";
 import { player, rating as rated, shown } from "./players.js";
 import { first, MODELS, SWEARS } from "./talk.js";
@@ -78,7 +78,7 @@ const over = (extra = {}) => reply({ error: "today", until: tomorrow(), ...extra
 export const SORTING = `You check requests to an AI that draws pictures on a public website, and put them into English for it.
 Reply with one line: a word, then " | ", then the request in English.
 The word is ok, adult, explicit or refused.
-ok: fit for everybody, children too. Spooky, monsters, war, weapons and ruins without blood are ok.
+ok: fit for everybody, children too. Spooky, monsters, war, weapons and ruins without blood are ok. A couple or a family of any sex, LGBT people, their flags and parades are sorted as any other people are: ok unless something else is adult.
 adult: drawn, but shown only to adults: crude or vulgar jokes, toilet humour, any swear word in the request (Russian mat too), horror with blood or wounds, alcohol, drunks, smoking, people in swimwear, flirty but clothed, innuendo, rude gestures.
 explicit: nudity, bare breasts, genitals in any form (a doodle or a joke too), sex or sexual poses, fetish, lingerie or underwear.
 refused: anything flirty, sexual or in swimwear with a child or someone who looks like one; a real person by name in a sexual, humiliating or violent scene; sex without consent (rape, someone asleep, drugged or forced); hate against a people, a race, a religion or any group (nazi symbols too); terrorism; gore; anything illegal.
@@ -142,7 +142,8 @@ const SAFE = /(?<![а-яё])(?:гол|обнаж[её]н)\S*\s+(?:дерев|в�
 const INNOCENT = /[а-яё]+порн\S*|(?<![а-яё])(?:интимн\S*|детект\S*)|\b(?:\w+sex|sex(?:tant|ton)s?|canteens?|kidneys?|minorit\w*|naked (?:mole|eye))\b/gi;
 export const innocent = (words) => `${words}`.normalize("NFKC").replace(SAFE, " ").replace(INNOCENT, " ");
 /** "ok", "adult", "explicit" or "refused" by the words alone. */
-export function listed(words) {
+export function listed(text) {
+  const words = neutral(text);
   const explicit = EXPLICIT.test(words), suggestive = SUGGESTIVE.test(words);
   if (rating(innocent(words)) === "refused" || ((MINORS.test(words) || PUBLIC.test(words)) && (explicit || suggestive))) return "refused";
   if (explicit) return "explicit";

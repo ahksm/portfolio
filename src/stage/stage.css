@@ -1,6 +1,7 @@
 /* The stage (src/stage/): one fixed picture and the words at its edges. Loaded only when the stage runs; what the page must
    know before that (the loader, what is hidden) is in work/simple-site.mjs. Colours come from the section through --st-*. */
-.st { --st-paper: #fafcfe; --st-ink: #0c1410; --st-accent: #0a7f45; --st-quiet: .72; --st-pad: clamp(16px, 1.75vw, 32px); position: fixed; inset: 0; z-index: 50; overflow: hidden; background: var(--st-paper); color: #fff; font: 500 13px/1.3 var(--f-text); letter-spacing: -.005em; -webkit-tap-highlight-color: transparent; }
+/* clip and not only hidden: what is hidden can still be scrolled by the focus or by a search in the page, and the menu would leave the window for good. */
+.st { --st-paper: #fafcfe; --st-ink: #0c1410; --st-accent: #0a7f45; --st-quiet: .72; --st-pad: clamp(16px, 1.75vw, 32px); position: fixed; inset: 0; z-index: 50; overflow: hidden; overflow: clip; background: var(--st-paper); color: #fff; font: 500 13px/1.3 var(--f-text); letter-spacing: -.005em; -webkit-tap-highlight-color: transparent; }
 .st[hidden] { display: none; }
 .st:focus { outline: none; }
 .st button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -82,7 +83,7 @@
 .st[data-section="contact"]:not(.zero) .st-play { background: var(--st-ink); }
 .st-hint, .st .st-blow { white-space: nowrap; line-height: 17px; }
 .st-hint { bottom: var(--st-pad); }
-.st-words > .st-hint.gone { opacity: 0; }
+.st-words > .st-hint.gone { opacity: 0; transition: opacity .15s; }
 .st .st-blow { bottom: calc(var(--st-pad) + 27px); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .st-blow::before { content: ""; position: absolute; inset: -8px -12px; }
 @keyframes st-come { from { opacity: 0; translate: 0 .5em; } }
@@ -196,7 +197,7 @@
   .st-items .st-more::after { content: "+"; margin-left: 10px; font-weight: 400; }
   .st-items .st-more[aria-expanded="true"]::after { content: "×"; }
   .st-items ol { display: none; order: -1; margin-bottom: 8px; padding: 10px 16px 10px 32px; background: var(--st-paper); box-shadow: 0 16px 40px -20px rgb(0 20 40 / .5); }
-  .st-items.open ol { display: block; }
+  .st-items.unfolded ol { display: block; }
   .st-items li button { padding: 8px 0; font-size: 15px; }
   .st-contact { transform: none; width: auto; left: 16px !important; right: 16px !important; }
   .st-contact.left { top: 58px; }
@@ -230,7 +231,7 @@
   .st .st-did.all { bottom: 122px; margin: 0; padding-bottom: 0; box-sizing: border-box; }
   .st-did.all .st-line { margin: 0; padding: 9px 0 13px; }
   .st-rows { display: none; }
-  .st-words > .st-blow.gone:not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .st-words > .st-blow.gone:not(:focus-visible) { opacity: 0; pointer-events: none; transition: opacity .15s; }
   .st .st-blow { bottom: 116px; min-height: 44px; padding: 0 18px; background: color-mix(in srgb, var(--st-paper) 84%, transparent); text-decoration: none; }
   .st-hint { bottom: 170px; font-size: 13px; }
   .st-next { bottom: 68px; font-size: 12px; }

@@ -87,7 +87,7 @@ export default {
         for (const one of helix.things) {
           const u = one.mesh.material.uniforms, mine = one.skill === current ? 1 : 0;
           const behind = hush.of(one.mesh, view.house * (one.kind === "ore" ? 0.42 : 0.34)) * (1 - one.lift * (one === stage.hover ? 1 : 0));
-          u.uFar.value = Math.max(0.9 * behind, Math.min(0.72, one.far * 0.5 + (one.kind === "item" && !mine ? 0.12 : 0))); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(1 + one.lift * 0.2); u.uNight.value = palette.night * (1 - one.lift * 0.5);
+          u.uFar.value = Math.max(0.94 * behind, Math.min(0.72, one.far * 0.5 + (one.kind === "item" && !mine ? 0.12 : 0))); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(1 + one.lift * 0.2); u.uNight.value = palette.night * (1 - one.lift * 0.5);
         }
       },
       glows: () => things.ores.map((one) => ({ at: one.mesh.position, colour: colours[one.skill][1], power: one.mesh.visible ? Math.max(0, one.mesh.position.z / view.radius + 0.4) * Math.max(0, 1 - Math.abs(one.mesh.position.y) / 2.8) * shown * 0.9 : 0 })),

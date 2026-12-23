@@ -13,7 +13,7 @@ const TURN = ["ender_pearl", "paper", "amethyst_shard", "feather", "ender_pearl"
 const THROWS = { ender_pearl: "#1f9c84", paper: "#fff7e0", amethyst_shard: "#b36bff", feather: "#ffffff" }; // the colour each leaves on him
 
 export default {
-  id: "contact", rocks: 0.3, palette: EMERALD, zero: END_INK,
+  id: "contact", rocks: 0.2, raised: true, palette: EMERALD, zero: END_INK,
   look: { gloss: 0.1, rim: "#d9ffe9", rimLight: 0.55 }, zeroLook: { skin: endSkin, glow: 0.1, rim: "#b77dff", rimLight: 0.5 },
   words: () => ({ strip: null, list: [] }),
 
@@ -95,7 +95,7 @@ export default {
         helix.place(stage.turn.at, zero, time);
         for (const one of things) {
           const u = one.mesh.material.uniforms, bright = 1 + one.lift * 0.25 + one.ring * 1.4;
-          u.uFar.value = Math.max(one.far * 0.45, 0.82 * hush.of(one.mesh, one.scale * 0.45)); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(bright); u.uNight.value = palette.night * 0.6 * (1 - one.lift);
+          u.uFar.value = Math.max(one.far * 0.45, (0.82 + 0.12 * palette.night) * hush.of(one.mesh, one.scale * 0.45)); u.uPale.value.copy(palette.paper); u.uLight.value.copy(palette.light).multiplyScalar(bright); u.uNight.value = palette.night * 0.6 * (1 - one.lift);
         }
       },
       glows: () => things.map((one) => ({ at: one.mesh.position, colour: one.glow, power: one.mesh.visible ? (Math.max(0, one.mesh.position.z / view.radius + 0.35) * 0.7 + one.ring * 2) * Math.max(0, 1 - Math.abs(one.mesh.position.y) / 2.6) * shown : 0 })),

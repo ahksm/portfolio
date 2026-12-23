@@ -38,8 +38,8 @@ const turned = (out, [z, x, y]) => out.identity().multiply(Z.makeRotationZ(z * R
 export function makeFigure({ phone }) {
   const festive = festiveNow();
   // How many units of the stage a pixel of his skin is, and the point he turns round. Without the hat he is a fifth shorter:
-  // he comes nearer then, so that he fills the window as well in summer.
-  const SCALE = festive ? 0.1 : 0.115, MIDDLE = festive ? 18.2 : 15.8;
+  // he comes nearer then, so that he fills the window as well in summer; on a phone his hands are at its edges before that.
+  const SCALE = festive ? 0.1 : phone ? 0.115 : 0.12, MIDDLE = festive ? 18.2 : 15.8;
   const paint = (draw) => {
     const c = document.createElement("canvas"); c.width = c.height = 64;
     const context = c.getContext("2d", { willReadFrequently: true });
@@ -126,11 +126,12 @@ export function makeFigure({ phone }) {
   const knock = (force) => { jolt.dx += force * 9; };
   let greeting = 0; // seconds for which he looks at the visitor and not after the pointer
   const greet = (seconds) => { greeting = seconds; };
+  let raise = 0; // 1: without weight his arms stay up as in falling, for words that stand still at the height of his hands
   let time = 0, float = 0, blink = 3, tumbled = 0, wasYaw = 0, rush = 0, wound = 0, rock = 0; // rock: with words at his sides he only rocks without weight, so far to each side; 0: he turns right over
   const rocking = () => Math.sin(time * 0.31) * rock;
   // Puts him into the pose of this moment. free: 0 he falls, 1 he floats without weight; round: how far he has tumbled.
   function hang(free, round) {
-    for (const key of Object.keys(now)) now[key] = mix(POSES.fall[key], POSES.float[key], free);
+    for (const key of Object.keys(now)) now[key] = mix(POSES.fall[key], POSES.float[key], /^(arm|hand)/.test(key) ? free * (1 - raise) : free);
     // He sways, and every limb on its own time.
     const wave = (rate, late = 0) => Math.sin(time * rate + late), k = 1 + free * 0.8;
     now.armR[0] += wave(0.9) * 4 * k - rush * 9; now.armL[0] += wave(0.8, 1.7) * 4 * k + rush * 9; now.armR[1] += wave(0.7, 0.6) * 5 * k; now.armL[1] += wave(0.76, 2.1) * 5 * k;
@@ -153,8 +154,8 @@ export function makeFigure({ phone }) {
     return yaw;
   }
   // state: { pointer: { x, y } (-1..1), speed: of the wheel, turn: where the wheel is, zero: 0..1 weightless, calm }
-  function frame(dt, { pointer, speed, turn, zero, calm, rocks = 0 }) {
-    rock = rocks;
+  function frame(dt, { pointer, speed, turn, zero, calm, rocks = 0, raised = false }) {
+    rock = rocks; raise += ((raised ? 1 : 0) - raise) * (1 - Math.exp(-dt * 2.4));
     if (!calm) time += dt;
     uniforms.uTime.value = time;
     const soft = 1 - Math.exp(-dt * 5), slow = 1 - Math.exp(-dt * 2.2);
@@ -270,5 +271,6 @@ export function makeFigure({ phone }) {
     return { from, colour };
   }
   function dispose() { geometry.dispose(); material.dispose(); cast.material.dispose(); shade.dispose(); for (const map of skins.values()) map.dispose(); }
-  return { mesh, uniforms, frame, asIf, change, tune, knock, greet, clear, hit, outline, castShadow, places, dispose, face: own.data };
+  // reach: how far his hands go to the side, in units of the stage.
+  return { mesh, uniforms, reach: SCALE * 17, frame, asIf, change, tune, knock, greet, clear, hit, outline, castShadow, places, dispose, face: own.data };
 }

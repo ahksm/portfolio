@@ -7,7 +7,6 @@ import { makeBeside } from "../beside.js";
 import { END_INK, ICE } from "../palettes.js";
 import { el } from "../words.js";
 
-const REACH = 1.68; // how far his hands go to the side, in units of the stage
 const BLOWS = [0.26, 0.56, 0.9]; // how much is cracked after each; the next one is the last
 const CAP = 0.71; // height of a capital, in sizes of the letters
 const ease = (k) => k * k * (3 - 2 * k), clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
@@ -37,7 +36,7 @@ export default {
       if (key === before) return;
       before = key;
       const scale = height / tall, pad = narrow ? 18 : clamp(width * 0.022, 16, 44), gap = narrow ? 0 : clamp(width * 0.02, 12, 34);
-      const wide = narrow ? width - pad * 2 : width / 2 - REACH * scale - gap - pad;
+      const wide = narrow ? width - pad * 2 : width / 2 - figure.reach * scale - gap - pad;
       const word = Math.max(...phrases.flatMap((text) => text.split(" ")).map((text) => letters.measure({ text, size: 100 }))) / 100;
       size = Math.floor(Math.min(narrow ? width * 0.071 : height * 0.052, 62, wide / (narrow ? 11 : 9.8), wide / word));
       step = Math.round(size * 1.28);
@@ -90,7 +89,8 @@ export default {
         if (!figure.mesh.visible) crack = 0;
         crack += ((BLOWS[blows - 1] ?? 0) - crack) * (1 - Math.exp(-dt * 16));
         if (target) figure.uniforms.uCrack.value = crack;
-        const begun = Math.abs(stage.turn.at) > 0.35; for (const node of [hint, blow]) node.classList.toggle("gone", begun);
+        // They leave as soon as it is turned: the first lines come up through their place.
+        const begun = Math.max(Math.abs(stage.turn.at), Math.abs(stage.turn.aim)) > 0.2; for (const node of [hint, blow]) node.classList.toggle("gone", begun);
       },
       pose(zero, palette, time) {
         if (!lines.length || !beside.known) return;

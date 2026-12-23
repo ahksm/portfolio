@@ -63,10 +63,12 @@ export default {
         before = key;
         const { width, height, narrow } = view;
         pad = narrow ? 16 : clamp(width * 0.0625, 24, 110); sway = narrow ? width * 0.03 : width * 0.022;
-        const long = Math.max(...jobs.map(({ name }) => letters.measure({ text: name, size: 100 }))) / 100;
-        size = narrow ? Math.min(44, (width - 32) / long * 0.88) : Math.min(58, Math.max(height * 0.062, 25), (width * (width < 900 ? 0.5 : 0.36) - pad - sway) / long); // in a small window the longest one passes behind him
+        const longs = jobs.map(({ name }) => letters.measure({ text: name, size: 100 }) / 100), long = Math.max(...longs);
+        size = narrow ? Math.min(44, (width - 32) / long * 0.88) : Math.min(58, Math.max(height * 0.062, 25), (width * (width < 900 ? 0.5 : 0.36) - pad - sway) / long);
         line = Math.round(size * (narrow ? 2.1 : 1.32));
-        letters.write([...jobs.map(({ name }) => ({ text: name, size })), ...jobs.map(({ years }) => ({ text: years, size }))], stage.ratio);
+        // A name that would not find room between the edge of the window and his hand is set smaller than the others.
+        const room = width / 2 - stage.figure.reach * height / view.tall - EDGE - size * 0.4;
+        letters.write([...jobs.map(({ name }, i) => ({ text: name, size: narrow ? size : Math.min(size, room / longs[i]) })), ...jobs.map(({ years }) => ({ text: years, size }))], stage.ratio);
         letters.uniforms.uWindow.value.set(width, height);
       }
       // The highest of the texts says how far the waves part, so that nothing jumps from one place to the next.
@@ -109,8 +111,9 @@ export default {
           const under = clamp((foot - y) / line), strong = (FAINT + (1 - FAINT) * ease(clamp(1 - Math.abs(d) * 1.7))) * under * clamp(Math.min(d - first, first + count - d) * 4), show = clamp(shown * 2.1 - Math.abs(y - top) / height * 1.1);
           const off = Math.sin(time * 0.5 + n * 1.9) * free * size * (narrow ? 0.28 : 0.5), tilt = Math.sin(time * 0.37 + n * 2.7) * free * 0.032; // so far and no further, or they lie on each other
           const wide = letters.width(count + i), late = narrow ? line * 0.5 : 0, near = clamp(1.25 - Math.abs(d) * 1.25);
-          // The one in front keeps clear of his hand: as far to the left as it takes. On a phone it stands over its own texts.
-          const x = narrow ? pad + wave(y, 0) * (1 - near) : pad + wave(y, 0) - ease(near) * clamp(pad + wave(y, 0) + letters.width(i) + size * 0.4 - (width / 2 - beside.at(y, 0)), 0, pad + wave(y, 0) - EDGE);
+          // The one in front keeps clear of his hand: as far to the left as it takes, with a good gap, for his outline is followed
+          // softly and falls a little short of a fist. On a phone it stands over its own texts.
+          const x = narrow ? pad + wave(y, 0) * (1 - near) : pad + wave(y, 0) - ease(near) * clamp(pad + wave(y, 0) + letters.width(i) + size * 0.95 - (width / 2 - beside.at(y, 0)), 0, pad + wave(y, 0) - EDGE);
           if (Math.abs(d) < 0.5) begins = x;
           letters.put(i, x + off, y + off * 0.16, { strong, show, tilt });
           letters.put(count + i, width - pad - wave(y + late, 1) - wide - off, y + late - off * 0.16, { strong: narrow ? FAINT * clamp(Math.abs(d) * 2) * clamp((foot - y - late) / line) : strong, show, tilt: -tilt });

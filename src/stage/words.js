@@ -40,12 +40,12 @@ export function makeWords(root, { say, lang, sections, face, calm, on }) {
   tick(); const clockwork = setInterval(tick, 5000);
 
   // On a phone the list hides behind one button that says what is in front of him now.
-  const open = (yes) => { more.setAttribute("aria-expanded", String(yes)); panel.classList.toggle("open", yes); };
+  const open = (yes) => { more.setAttribute("aria-expanded", String(yes)); panel.classList.toggle("unfolded", yes); };
   more.addEventListener("click", () => open(more.getAttribute("aria-expanded") !== "true"));
   // Whatever is touched beside the open list only closes it.
-  const beside = (event) => { if (panel.classList.contains("open") && !panel.contains(event.target)) { event.stopPropagation(); open(false); } };
+  const beside = (event) => { if (panel.classList.contains("unfolded") && !panel.contains(event.target)) { event.stopPropagation(); open(false); } };
   root.addEventListener("pointerdown", beside, true);
-  panel.addEventListener("keydown", (event) => { if (event.key === "Escape" && panel.classList.contains("open")) { event.stopPropagation(); open(false); more.focus(); } });
+  panel.addEventListener("keydown", (event) => { if (event.key === "Escape" && panel.classList.contains("unfolded")) { event.stopPropagation(); open(false); more.focus(); } });
   let rows = [], current = -1;
 
   let own = [];

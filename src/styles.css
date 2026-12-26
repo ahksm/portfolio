@@ -1614,6 +1614,8 @@ body { --corner-top: calc(var(--top) + var(--px) * 2); --corner-h: calc(var(--px
 .rotate-title { margin: 8px 0 0; font-size: 22px; line-height: 1.25; text-wrap: balance; color: #ffff55; }
 .rotate-text { margin: 0; max-width: 320px; color: #e0e0e0; line-height: 1.35; }
 .rotate-simple { margin-top: 10px; padding: 8px 14px; border: 6px solid transparent; border-image: url(../assets/minecraft/textures/gui/sprites/widget/button.png) 3 fill / 6px / 0 stretch; image-rendering: pixelated; color: #e0e0e0; text-decoration: none; }
+button.rotate-simple { font: inherit; text-shadow: inherit; cursor: pointer; }
+.rotate-stay { color: #ffff55; }
 .turn-phone :is(.touch-pad, .touch-buttons, .radio-mini) { visibility: hidden; }
 
 /* ---------- Others on the island (src/features/company.js, src/features/rounds.js) ---------- */

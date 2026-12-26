@@ -35,7 +35,9 @@ import { createWorld, image, sortFarToNear } from "./world.js";
 const canvas = document.querySelector("#world");
 const crosshair = document.querySelector("#crosshair");
 const TEXTURES = "./assets/minecraft/textures";
-const IS_TOUCH = window.matchMedia("(pointer: coarse)").matches; // not for laptops that have a touch screen as well
+// A finger is the main pointer: not for laptops that have a touch screen as well. Some phones and the browsers inside apps
+// do not say "coarse"; a touch screen with no hover, or with no pointer lock to look around with, is a phone all the same.
+const IS_TOUCH = window.matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 0 && (!window.matchMedia("(hover: hover)").matches || !("requestPointerLock" in Element.prototype)));
 document.body.classList.toggle("touch", IS_TOUCH);
 
 // The sections of the portfolio that can be opened and read.

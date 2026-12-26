@@ -134,8 +134,9 @@ const STRINGS = {
     "key.tapSlot": "Tap the Slot",
     "key.useTouch": "Tap the Slot Again",
     "rotate.title": "Turn your phone sideways",
-    "rotate.text": "The game is made for a wide screen. If the picture does not turn, switch on auto-rotate.",
+    "rotate.text": "The game is made for a wide screen. If the picture does not turn, switch on auto-rotate, or play upright.",
     "rotate.simple": "Open the simple view instead",
+    "rotate.stay": "Play upright",
     "key.pause": "Pause Button",
 
     "travel.go": "Right-click to teleport",
@@ -342,8 +343,9 @@ const STRINGS = {
     "key.tapSlot": "Тап по слоту",
     "key.useTouch": "Второй тап по слоту",
     "rotate.title": "Поверните телефон горизонтально",
-    "rotate.text": "Игра сделана для широкого экрана. Если картинка не поворачивается, включите автоповорот.",
+    "rotate.text": "Игра сделана для широкого экрана. Если картинка не поворачивается, включите автоповорот или играйте вертикально.",
     "rotate.simple": "Открыть простой режим",
+    "rotate.stay": "Играть вертикально",
     "key.pause": "Кнопка паузы",
 
     "travel.go": "ПКМ — телепорт",
